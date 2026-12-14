@@ -2,12 +2,13 @@
 # Builds Bitik for Google Play without Gradle:
 #   aapt2 (proto) -> javac -> d8 -> bundletool build-bundle -> jarsigner  =>  Bitik.aab
 #   bundletool build-apks --mode=universal                                 =>  Bitik-sinov.apk (for testing)
+#   ./build.sh --assets  prepares only assets/ (web app + CSP), enough for the browser tests in tests/
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK=${ANDROID_HOME:-/opt/android}
 BT=$SDK/build-tools/36.0.0
 PLAT=$SDK/platforms/android-36/android.jar
-BUNDLETOOL="java -jar $SDK/bundletool/bundletool-all.jar"
+BUNDLETOOL="java -jar ${BUNDLETOOL_JAR:-$SDK/bundletool/bundletool-all.jar}"
 LIBS=${LIBS:-$PWD/libs}   # filled by ./setup-libs.sh
 VERSION_CODE=19
 VERSION_NAME=3.2.4
@@ -74,6 +75,10 @@ for name in ('index.html', 'editor.html', 'licenses.html'):
     open(p, 'w', encoding='utf-8', newline='').write(s)
     print('CSP', name, len(inline), 'inline script(s),', len(scripts), 'script files')
 PY
+
+# "./build.sh --assets" stops here: the web app is complete in assets/ and can be tested in a browser
+# (tests/), without the Android SDK or the signing key.
+if [ "${1:-}" = "--assets" ]; then echo "assets ready"; exit 0; fi
 
 # 2. upload key (created once; keep keys/ safe — every future update must be signed with it)
 if [ ! -f "$KS" ]; then

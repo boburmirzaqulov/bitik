@@ -1,0 +1,12 @@
+{
+  "name": "bitik-tests",
+  "private": true,
+  "description": "Browser tests for the Bitik web app (viewer + editor) as built into assets/",
+  "scripts": {
+    "samples": "python3 make_samples.py",
+    "test": "node --test --test-concurrency=1 units.test.js security.test.js regression.test.js home.test.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
