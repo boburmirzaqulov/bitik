@@ -853,7 +853,7 @@ function clean(html){
     if (n.tagName === 'svg') { drop.push(n); continue; }
     [...n.attributes].forEach(a => {
       const nm = a.name.toLowerCase();
-      if (nm.startsWith('on') || nm === 'id' || nm === 'class' && !n.classList.contains('pb') || nm.startsWith('data-') || nm === 'contenteditable' && !n.classList.contains('pb')) n.removeAttribute(a.name);
+      if (nm.startsWith('on') || nm === 'id' || nm === 'name' || nm === 'class' && !n.classList.contains('pb') || nm.startsWith('data-') || nm === 'contenteditable' && !n.classList.contains('pb')) n.removeAttribute(a.name);
       if ((nm === 'href' || nm === 'src') && (window.BitikSafe ? BitikSafe.classify(a.value) === 'bad' && !/^data:image\//i.test(a.value.trim()) : /^\s*(javascript|vbscript|data:text)/i.test(a.value.replace(/[\u0000-\u0020]/g, '')))) n.removeAttribute(a.name);
     });
     if (n.hasAttribute('style')) { const st = n.getAttribute('style').split(';').filter(d => d.trim() && !/^\s*mso-/i.test(d) && !/^\s*(position|z-index|font-family:\s*(Calibri|Aptos))/i.test(d)).join(';'); st ? n.setAttribute('style', st) : n.removeAttribute('style'); }
@@ -1509,8 +1509,12 @@ setSaveState(restored ? 'Brauzerda saqlandi' : '');
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => layout());
 /* opened from the Bitik viewer app: ?open=<same-origin url>&name=<file name> */
 const qp = new URLSearchParams(location.search);
-if (qp.get('open')) {
-  fetch(qp.get('open')).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+/* ?open= is set by the viewer and may only name a file the app itself handed out (/__file/<token>);
+   anything else (data:, another page, a link planted in a document) is ignored. */
+const openArg = (() => { try { const u = new URL(qp.get('open') || '', location.href); return u.origin === location.origin && /^\/__file\/[0-9a-f]{16}$/.test(u.pathname) && !u.search ? u.pathname : ''; } catch { return ''; } })();
+if (qp.get('open')) history.replaceState(null, '', location.pathname);
+if (openArg) {
+  fetch(openArg).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
     .then(b => openFileObj(new File([b], qp.get('name') || 'Hujjat.docx')))
     .catch(() => toast('Faylni muharrirga yuklab bölmadi'));
   history.replaceState(null, '', location.pathname);

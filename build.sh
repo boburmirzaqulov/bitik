@@ -49,23 +49,30 @@ page = ('<!doctype html>\n<html lang="uz"><head><meta charset="utf-8">'
 open('assets/editor.html', 'w', encoding='utf-8').write(page)
 PY
 
-# Content-Security-Policy: only the app's own scripts may run (its inline scripts are allowed by hash),
-# so javascript: links and on*= handlers smuggled in by a document stay dead even if a filter misses them
+# Content-Security-Policy: only the app's own script files may run (listed one by one; inline scripts by hash),
+# so javascript: links, on*= handlers and any file the user opened (/__file/...) can never become code.
 python3 - <<'PY'
-import base64, hashlib, re
+import base64, glob, hashlib, re
+ORIGIN = 'https://appassets.androidplatform.net'
+scripts = sorted(f[len('assets/'):] for f in glob.glob('assets/**/*.js', recursive=True))
+workers = [f for f in scripts if 'worker' in f]
+assert scripts and workers, 'no scripts found in assets/'
+src = lambda files: ' '.join('%s/%s' % (ORIGIN, f) for f in files)
 for name in ('index.html', 'editor.html', 'licenses.html'):
     p = 'assets/' + name
-    try: s = open(p, encoding='utf-8', newline='').read()
-    except FileNotFoundError: continue
-    hashes = ["'sha256-%s'" % base64.b64encode(hashlib.sha256(m.encode('utf-8')).digest()).decode()
-              for m in re.findall(r'<script>(.*?)</script>', s, re.S)]
-    csp = ("default-src 'self'; script-src 'self' %s; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
-           "media-src 'self' blob:; font-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; "
-           "frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'") % ' '.join(hashes)
+    s = open(p, encoding='utf-8', newline='').read()
+    assert '\r' not in s, p + ': CRLF line endings would change the script hash'
+    inline = re.findall(r'<script>(.*?)</script>', s, re.S)
+    tags = re.findall(r'<script\b[^>]*>', s)
+    assert len([t for t in tags if 'src=' not in t]) == len(inline), p + ': an inline <script> with attributes would not be hashed'
+    hashes = ' '.join("'sha256-%s'" % base64.b64encode(hashlib.sha256(m.encode('utf-8')).digest()).decode() for m in inline)
+    csp = ("default-src 'self'; script-src %s %s 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+           "media-src 'self' blob:; font-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src %s; "
+           "frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'") % (src(scripts), hashes, src(workers))
     s, n = re.subn(r'(<meta charset="utf-8">)', lambda m: m.group(1) + '<meta http-equiv="Content-Security-Policy" content="%s">' % csp, s, count=1)
-    assert n == 1, p
+    assert n == 1, p + ': <meta charset="utf-8"> not found'
     open(p, 'w', encoding='utf-8', newline='').write(s)
-    print('CSP', name, len(hashes), 'inline script(s)')
+    print('CSP', name, len(inline), 'inline script(s),', len(scripts), 'script files')
 PY
 
 # 2. upload key (created once; keep keys/ safe — every future update must be signed with it)

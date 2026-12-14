@@ -712,7 +712,7 @@ VIEW.docx = async function(){
   const buf = await getBuf();
   vbody.innerHTML = '<div class="zwrap"><div class="zin docxhost" id="docxHost"></div></div>';
   const host = $('#docxHost');
-  await window.docx.renderAsync(buf, host, null, { className: 'docx', inWrapper: true, ignoreWidth: false, ignoreHeight: false, breakPages: true, renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true, useBase64URL: true, experimental: true });
+  await window.docx.renderAsync(buf, host, null, { className: 'docx', inWrapper: true, ignoreWidth: false, ignoreHeight: false, breakPages: true, renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true, useBase64URL: true, experimental: true, renderAltChunks: false });   // altChunk = raw HTML embedded in the .docx
   const secs = [...host.querySelectorAll('section.docx')];
   setMeta(secs.length > 1 ? `${secs.length} sahifa` : '');
   const fit = () => { const w = Math.max(...secs.map(x => x.offsetWidth), 1); return Math.min(1, (vbody.clientWidth - 12) / w); };
@@ -1384,7 +1384,10 @@ async function readLib(blob, name, password){
 }
 async function gunzip(blob){
   if (typeof DecompressionStream === 'undefined') throw new Error('nogz');
-  return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob();
+  // count the output while it is produced: a tiny .gz can expand to gigabytes
+  let total = 0;
+  const cap = new TransformStream({ transform(chunk, ctl) { total += chunk.byteLength; if (total > ENTRY_LIMIT) ctl.error(new Error('toobig')); else ctl.enqueue(chunk); } });
+  return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip')).pipeThrough(cap)).blob();
 }
 function buildTree(files){
   const root = { dirs: new Map(), files: [] };
