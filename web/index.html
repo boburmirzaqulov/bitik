@@ -525,6 +525,7 @@ async function getBuf(){
   if (!cur.buf && cur.blob) cur.buf = await cur.blob.arrayBuffer();
   if (!cur.buf && cur.size > FULL_LIMIT) throw new Error('toobig'); if (!cur.buf) { const r = await fetch(cur.url); if (!r.ok) throw new Error('read ' + r.status); cur.buf = await r.arrayBuffer(); } return cur.buf; }
 function closeViewer(force){
+  savePos();
   if (!force && cur && cur.dirty) {
     return dialog('Jadvaldagi özgarişlar saqlanmagan.', [
       ['Saqlaş', 'primary', () => cur.save && cur.save(true)],
@@ -549,6 +550,7 @@ function closeViewer(force){
 }
 function clearStack(){ while (STACK.length) { const p = STACK.pop(); if (p.f.url.startsWith('blob:')) URL.revokeObjectURL(p.f.url); } }
 async function openFile(f, opts = {}){
+  savePos();
   if (!opts.child && !opts.restore) clearStack();
   closeFind();
   if (ZM) { ZM.destroy(); ZM = null; }
@@ -572,6 +574,7 @@ async function openFile(f, opts = {}){
     const c = await fn();
     if (token !== cur) { if (c) c(); return; }
     cleanup = c || null;
+    restorePos();
   } catch (err) {
     console.error(err);
     if (token !== cur) return;
@@ -770,6 +773,61 @@ $('#findClose').onclick = closeFind;
 $('#findBtn').onclick = openFind;
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F') && !$('#viewer').hidden && canFind()) { e.preventDefault(); openFind(); } });
 
+/* ================= reading position =================
+   A file is reopened where it was left: the page (PDF), the scroll position, the zoom and the sheet (Excel).
+   Kept per file (name + size, so the same file sent again by a messenger is recognised) for the last 150 files. */
+const PKEY = 'bitik.pos.v1', POS_MAX = 150;
+const POS_KINDS = new Set(['pdf', 'docx', 'doc', 'rtf', 'odt', 'odp', 'pptx', 'ppt', 'csv', 'sheet', 'text', 'vsdx', 'xps']);
+const posKey = f => (f.inArchive ? f.inArchive + '/' : '') + f.name + '|' + (f.size || 0);
+const loadPos = () => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}') || {}; } catch { return {}; } };
+const posScroller = () => $('#sw') || vbody;          // a sheet scrolls inside its own box
+const posViewShown = () => !!cur && POS_KINDS.has(cur.d.kind) && !vbody.querySelector('.loading,.pw,.info-card');
+function savePos(){
+  if (!cur || !cur.posReady || !posViewShown()) return;
+  const sc = posScroller(), maxY = sc.scrollHeight - sc.clientHeight, maxX = sc.scrollWidth - sc.clientWidth;
+  const rec = { t: Date.now(), y: maxY > 0 ? +(sc.scrollTop / maxY).toFixed(5) : 0, x: maxX > 0 ? +(sc.scrollLeft / maxX).toFixed(5) : 0, z: ZM ? +ZM.z.toFixed(3) : 1 };
+  const pg = vbody.querySelectorAll('.pdfpage');
+  if (pg.length) {          // PDF: the page at the top of the screen and how far into it
+    const top = vbody.getBoundingClientRect().top; let lo = 0, hi = pg.length - 1, k = 0;
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (pg[m].getBoundingClientRect().bottom > top + 1) { k = m; hi = m - 1; } else lo = m + 1; }
+    const r = pg[k].getBoundingClientRect(); rec.p = k; rec.f = +Math.max(0, Math.min(1, (top - r.top) / (r.height || 1))).toFixed(4);
+  }
+  const tab = document.querySelector('#stabs button[aria-pressed="true"]'); if (tab && +tab.dataset.i > 0) rec.s = +tab.dataset.i;
+  const all = loadPos(), k = posKey(cur);
+  if (rec.y < 0.002 && rec.x < 0.002 && Math.abs(rec.z - 1) < 0.02 && !rec.p && !rec.f && !rec.s) delete all[k];      // at the very start: nothing to remember
+  else all[k] = rec;
+  const keys = Object.keys(all);
+  if (keys.length > POS_MAX) keys.sort((a, b) => all[a].t - all[b].t).slice(0, keys.length - POS_MAX).forEach(x => delete all[x]);
+  try { localStorage.setItem(PKEY, JSON.stringify(all)); } catch {}
+}
+let posT = 0;
+vbody.addEventListener('scroll', () => { clearTimeout(posT); posT = setTimeout(savePos, 300); }, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) savePos(); });
+addEventListener('pagehide', savePos);
+/* called when a document has been drawn; nothing is saved for this file before this has finished */
+function restorePos(){
+  const me = cur; if (!me) return;
+  const rec = posViewShown() && !me.restore ? loadPos()[posKey(me)] : null;
+  if (!rec) { me.posReady = posViewShown(); return; }
+  let tries = 0, touched = false;
+  const stop = () => { touched = true; };          // the reader takes over: stop correcting
+  vbody.addEventListener('touchstart', stop, { capture: true, passive: true, once: true });
+  vbody.addEventListener('wheel', stop, { capture: true, passive: true, once: true });
+  const apply = () => {
+    if (cur !== me) return;
+    if (touched || !posViewShown()) { me.posReady = true; return; }
+    if (rec.s) { const tab = document.querySelector(`#stabs button[data-i="${rec.s}"]`); if (tab && tab.getAttribute('aria-pressed') !== 'true') tab.click(); }
+    if (ZM && rec.z && Math.abs(rec.z - ZM.z) > 0.01) { ZM.to(rec.z); ZM.commit(); }
+    const sc = posScroller(), pg = vbody.querySelectorAll('.pdfpage');
+    if (pg.length && rec.p != null && pg[rec.p]) { const r = pg[rec.p].getBoundingClientRect(); vbody.scrollTop += r.top + (rec.f || 0) * r.height - vbody.getBoundingClientRect().top; }
+    else sc.scrollTop = rec.y * (sc.scrollHeight - sc.clientHeight);
+    sc.scrollLeft = rec.x * (sc.scrollWidth - sc.clientWidth);
+    // pictures and fonts may still be changing the layout: correct a few more times, then hand over
+    if (++tries < 4) setTimeout(apply, 220 * tries); else me.posReady = true;
+  };
+  apply();
+}
+
 /* ================= pinch zoom (all document viewers) ================= */
 let ZM = null;
 function zoomable(scroller, inner, opts = {}){
@@ -951,7 +1009,7 @@ VIEW.pdf = async function(password){
 function askPassword(wrong){
   vbody.innerHTML = `<form class="pw" id="pwForm"><b>PDF parol bilan himoyalangan</b><input id="pwIn" type="password" placeholder="Parol" autocomplete="off">${wrong ? '<span style="color:var(--danger);font-size:13.5px">Parol notöğri. Qayta kiriting.</span>' : ''}<button class="btn primary" type="submit">Oçiş</button></form>`;
   setTimeout(() => $('#pwIn').focus(), 50);
-  $('#pwForm').onsubmit = async e => { e.preventDefault(); const pw = $('#pwIn').value; loading(); try { cleanup = await VIEW.pdf(pw); } catch (err) { viewUnknown(errorText(err)); } };
+  $('#pwForm').onsubmit = async e => { e.preventDefault(); const pw = $('#pwIn').value; loading(); try { cleanup = await VIEW.pdf(pw); restorePos(); } catch (err) { viewUnknown(errorText(err)); } };
   return null;
 }
 
