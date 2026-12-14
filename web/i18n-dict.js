@@ -293,6 +293,11 @@ const R = [
 ['Özgartiradigan matn topilmadi', 'Nothing to change', 'Нечего изменять', 'Ózgertetuǵın tekst tabılmadı'],
 
 /* ---------- editor: find bar ---------- */
+["Hujjatdan qidiriş", "Find in document", "Поиск в документе", "Hújjetten izlew"],
+["Qidiriş…", "Find…", "Найти…", "Izlew…"],
+["Oldingi", "Previous", "Предыдущее", "Aldınǵı"],
+["Keyingi", "Next", "Следующее", "Keyingi"],
+["Bu PDF skanerlangan: unda qidiriladigan matn yöq.", "This PDF is a scan: it has no text to search.", "Этот PDF — скан: в нём нет текста для поиска.", "Bul PDF skanerlengen: onda izlenetuǵın tekst joq."],
 ['Topiş', 'Find', 'Найти', 'Tabıw'],
 ['Topiş…', 'Find…', 'Найти…', 'Tabıw…'],
 ['Almaştiriş', 'Replace', 'Заменить', 'Almastırıw'],

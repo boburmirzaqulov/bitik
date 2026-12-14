@@ -152,4 +152,40 @@ with tarfile.open(out('arxiv.tar'), 'w') as t:
     t.add(out('evil.docx'), 'papka/evil.docx')
     t.add(out('data.json'), 'data.json')
 
+# --- files for the find-in-document tests
+d = docx.Document()
+d.add_paragraph('Toshkent shahri hokimligi qarori')
+par = d.add_paragraph()                                   # one word split over two runs, as Word often stores it
+par.add_run('Hiso').bold = True
+par.add_run('bot 2026-yil uchun')
+d.add_paragraph('Yangi alifbo: Özbekiston şaharlari va çöllari')
+d.add_paragraph('Eski alifbo: Oʻzbekiston shaharlari va choʻllari')
+for i in range(1, 61):
+    d.add_paragraph('Band %d. Tomonlar oʻz majburiyatlarini bajaradi.' % i)
+d.add_paragraph('Yakuniy kelishuv imzolandi. Kelishuv ikki nusxada.')
+t = d.add_table(rows=2, cols=2)
+t.cell(0, 0).text, t.cell(0, 1).text, t.cell(1, 0).text, t.cell(1, 1).text = 'Viloyat', 'Reja', 'Navoiy', 'kelishuv'
+d.save(out('qidiruv.docx'))
+
+c = canvas.Canvas(out('qidiruv.pdf'))
+c.setFont('Helvetica', 14)
+c.drawString(72, 760, 'Shartnoma matni: birinchi sahifa')
+c.drawString(72, 730, 'Tomonlar shahar markazida uchrashdi')
+c.showPage()
+c.setFont('Helvetica', 14)
+c.drawString(72, 760, 'Ikkinchi sahifa. Bu yerda izlangan narsa yozilmagan.')
+c.showPage()
+c.setFont('Helvetica', 14)
+c.drawString(72, 760, 'Uchinchi sahifa: yakuniy kelishuv imzolandi')
+c.drawString(72, 400, 'Kelishuv ikki nusxada tuzildi')
+c.drawString(72, 370, 'Shahar hokimi')
+c.save()
+
+c = canvas.Canvas(out('skaner.pdf'))                       # a "scan": a drawing only, no text
+c.rect(72, 600, 300, 120, fill=1)
+c.save()
+
+with open(out('qidiruv.txt'), 'w', encoding='utf-8') as f:
+    f.write('\n'.join(['Qator %d: oddiy matn' % i for i in range(1, 201)] + ['Oxirgi qator: KELISHUV shu yerda', 'kelishuv yana bir marta']))
+
 print('samples:', ', '.join(sorted(os.listdir(OUT))))
