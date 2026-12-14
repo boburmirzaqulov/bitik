@@ -49,10 +49,11 @@ svg.i{width:22px;height:22px;flex:none}
 /* Supported formats are information, not controls: a quiet legend with no boxes, so nobody tries to tap it */
 .fmtbox{margin-top:16px;cursor:default;-webkit-user-select:none;user-select:none}
 .fmtcap{margin:0 0 9px;font-size:12.5px;color:var(--muted)}
-.fmts{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:9px 16px}
-.fmt{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;line-height:1;color:var(--muted);white-space:nowrap}
+/* an even table: two columns read top to bottom, labels all the same width so the names line up */
+.fmts{list-style:none;margin:0;padding:0;display:grid;grid-template-rows:repeat(4,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9px 20px}
+.fmt{display:flex;align-items:center;gap:9px;min-width:0;font-size:12.5px;line-height:1;color:var(--muted);white-space:nowrap}
 .tag{display:inline-grid;place-items:center;min-width:44px;height:28px;padding:0 6px;border-radius:7px;font:700 11px/1 var(--ui);letter-spacing:.04em;color:#fff;background:var(--fc,var(--f-other))}
-.fmt .tag{min-width:0;height:17px;padding:0 5px;border-radius:4px;font-size:9px;color:var(--fc,var(--muted));background:color-mix(in srgb,var(--fc,var(--muted)) 15%,transparent)}
+.fmt .tag{flex:none;width:42px;min-width:0;height:18px;padding:0;border-radius:4px;font-size:9px;color:var(--fc,var(--muted));background:color-mix(in srgb,var(--fc,var(--muted)) 15%,transparent)}
 h2.sec{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin:22px 0 8px}
 .recent{list-style:none;margin:0;padding:0 0 28px;display:flex;flex-direction:column;gap:6px}
 .recent li{display:flex;align-items:center;gap:12px;background:var(--chrome);border:1px solid var(--line);border-radius:12px;padding:10px 6px 10px 10px;cursor:pointer;min-width:0}
@@ -201,7 +202,7 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 .info-card .acts{display:flex;flex-direction:column;gap:8px;width:100%}
 .pw{display:flex;flex-direction:column;gap:10px;max-width:360px;margin:40px auto;padding:20px;background:var(--chrome);border:1px solid var(--line);border-radius:14px}
 .pw input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--paper);color:#000;font-size:16px}
-@media (min-width:700px){.hero{flex-direction:row}.hero .btn{flex:1}}
+@media (min-width:700px){.fmts{grid-template-rows:repeat(2,auto)}.hero{flex-direction:row}.hero .btn{flex:1}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
 </style>
 </head>
