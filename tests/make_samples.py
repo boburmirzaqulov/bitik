@@ -188,4 +188,14 @@ c.save()
 with open(out('qidiruv.txt'), 'w', encoding='utf-8') as f:
     f.write('\n'.join(['Qator %d: oddiy matn' % i for i in range(1, 201)] + ['Oxirgi qator: KELISHUV shu yerda', 'kelishuv yana bir marta']))
 
+# --- a workbook with two long sheets (reading-position tests)
+wb = openpyxl.Workbook()
+for title in ('Yanvar', 'Fevral'):
+    ws = wb.active if title == 'Yanvar' else wb.create_sheet(title)
+    ws.title = title
+    for r in range(1, 201):
+        ws.cell(r, 1, '%s %d-qator' % (title, r))
+        ws.cell(r, 2, r * 1000)
+wb.save(out('kop-varaq.xlsx'))
+
 print('samples:', ', '.join(sorted(os.listdir(OUT))))
