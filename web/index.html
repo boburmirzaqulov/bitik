@@ -1,0 +1,1506 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Bitik</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* Layout: two screens — a home shelf (open button, formats, recent files) and a full-height viewer with a slim top bar and an optional bottom tool strip. */
+:root{
+  --desk:#E4E8E6; --chrome:#F8F9F8; --chrome-2:#EDF1EF; --line:#D2D9D6;
+  --ink:#1A2422; --muted:#5C6966; --accent:#0F6E7A; --accent-soft:#D5EBEC; --on-accent:#FFFFFF; --danger:#B3261E;
+  --paper:#FFFFFF; --paper-ink:#111111;
+  --f-word:#2F5DA8; --f-sheet:#2E7D4F; --f-slide:#C0582B; --f-pdf:#B3261E; --f-text:#5C6966; --f-image:#7D3C98; --f-video:#0F6E7A; --f-audio:#9A7412; --f-archive:#7A5A3A; --f-other:#6B6F76;
+  --code-bg:#FBFCFB; --c-key:#0F6E7A; --c-str:#2E7D4F; --c-num:#B4541A; --c-lit:#7D3C98; --c-punc:#7A8784;
+  --ui:"Golos Text", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono:ui-monospace, "Roboto Mono", "Droid Sans Mono", "Cousine", monospace;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){:root{
+  --desk:#111816; --chrome:#19211F; --chrome-2:#232D2A; --line:#2F3B38;
+  --ink:#E3EAE8; --muted:#93A19D; --accent:#52B5BE; --accent-soft:#1D3A3D; --on-accent:#0A1A1C; --danger:#F2867E;
+  --f-word:#7DA2E0; --f-sheet:#6CC08F; --f-slide:#EE9466; --f-pdf:#F2867E; --f-text:#A9B6B2; --f-image:#C49ADB; --f-video:#52B5BE; --f-audio:#D9B45A; --f-archive:#CDA27A; --f-other:#A4A9B0;
+  --code-bg:#151D1B; --c-key:#6FC7CF; --c-str:#8BD3A5; --c-num:#F0A36B; --c-lit:#C9A3E0; --c-punc:#7F8D89;
+  color-scheme:dark;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--desk);color:var(--ink);font-family:var(--ui);font-size:15px;-webkit-tap-highlight-color:transparent;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.screen{height:100%;display:flex;flex-direction:column;min-height:0}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+svg.i{width:22px;height:22px;flex:none}
+
+/* ---------- home ---------- */
+#home{overflow-y:auto}
+.h-top{display:flex;align-items:center;gap:10px;padding-block:18px 6px}
+.h-top .star{width:30px;height:30px;color:var(--accent)}
+.h-top h1{margin:0;font-size:22px;font-weight:600;letter-spacing:.01em}
+.h-top small{display:block;font-size:12.5px;color:var(--muted);font-weight:400;margin-top:1px}
+.hero{display:flex;flex-direction:column;gap:10px;padding-block:14px 8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--line);background:var(--chrome);border-radius:12px;padding:12px 16px;cursor:pointer;font-size:15px;font-weight:500}
+.btn:active{transform:scale(.99)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-size:16.5px;padding:16px;font-weight:600}
+.btn.small{padding:8px 12px;font-size:14px;border-radius:10px}
+.fmts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-block:14px 4px}
+.fmt{background:var(--chrome);border:1px solid var(--line);border-radius:12px;padding:10px 6px 9px;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.fmt b{font-size:12.5px;font-weight:600}
+.fmt span{font-size:10.5px;color:var(--muted);text-align:center;line-height:1.25;overflow-wrap:anywhere}
+.tag{display:inline-grid;place-items:center;min-width:44px;height:28px;padding:0 6px;border-radius:7px;font:700 11px/1 var(--ui);letter-spacing:.04em;color:#fff;background:var(--fc,var(--f-other))}
+.fmt .tag{min-width:40px;height:24px;font-size:10px;color:#fff}
+h2.sec{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin:22px 0 8px}
+.recent{list-style:none;margin:0;padding:0 0 28px;display:flex;flex-direction:column;gap:6px}
+.recent li{display:flex;align-items:center;gap:12px;background:var(--chrome);border:1px solid var(--line);border-radius:12px;padding:10px 6px 10px 10px;cursor:pointer;min-width:0}
+.recent li:active{background:var(--chrome-2)}
+.recent .nm{flex:1;min-width:0}
+.recent .nm b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recent .nm span{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.icon-btn{width:42px;height:42px;display:grid;place-items:center;border:0;background:none;border-radius:10px;cursor:pointer;color:var(--muted);flex:none}
+.icon-btn:active{background:var(--chrome-2)}
+.about{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;padding:8px 0 28px;font-size:13px;color:var(--muted)}
+.about a{color:var(--accent);text-decoration:none;font-weight:500}
+.empty{color:var(--muted);font-size:14px;line-height:1.5;background:var(--chrome);border:1px dashed var(--line);border-radius:12px;padding:16px;margin:0 0 28px}
+
+/* ---------- viewer ---------- */
+.v-top{display:flex;align-items:center;gap:6px;background:var(--chrome);border-bottom:1px solid var(--line);padding-block:6px;min-width:0;flex:none}
+.v-top .tt{flex:1;min-width:0;display:flex;flex-direction:column}
+.v-top .tt b{font-weight:600;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-top .tt span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.v-top .icon-btn{color:var(--ink)}
+.star-btn svg{width:23px;height:23px}
+.star-btn[aria-pressed="true"]{color:var(--f-audio)}
+.star-btn[aria-pressed="true"] svg path{fill:currentColor}
+.recent .row-star{color:var(--muted)}
+.recent .row-star[aria-pressed="true"]{color:var(--f-audio)}
+.recent .row-star[aria-pressed="true"] svg path{fill:currentColor}
+.recent li.missing .tag{opacity:.45}
+.recent li.missing .nm b{color:var(--muted)}
+.recent .warn{display:inline-flex;align-items:center;gap:4px;color:var(--danger);font-weight:500}
+.recent .warn svg{width:14px;height:14px}
+.recent .chip{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:5px;background:var(--accent-soft);color:var(--accent);margin-left:2px}
+.fav-hint{color:var(--muted);font-size:13.5px;line-height:1.45;margin:0 0 4px;padding:0 2px}
+.toast .tact{margin-left:14px;border:0;background:none;color:var(--accent-soft);font:600 14px var(--ui);cursor:pointer;padding:4px 2px;text-decoration:underline}
+.vbody{flex:1;min-height:0;overflow:auto;position:relative;-webkit-overflow-scrolling:touch}
+.vfoot{flex:none;background:var(--chrome);border-top:1px solid var(--line);display:flex;align-items:center;gap:6px;padding-block:6px;min-width:0}
+.vfoot .sp{flex:1}
+.vfoot .lbl{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;flex:none}
+.seg button{border:0;background:none;padding:7px 11px;font-size:13.5px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px}
+.loading div{display:flex;flex-direction:column;align-items:center;gap:12px}
+.spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.note{margin:10px auto;max-width:720px;background:var(--accent-soft);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.45}
+.menu{position:fixed;z-index:30;background:var(--chrome);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.22);padding:6px;min-width:220px;display:flex;flex-direction:column}
+.menu button{border:0;background:none;text-align:left;padding:12px 12px;border-radius:8px;cursor:pointer;display:flex;gap:12px;align-items:center;font-size:15px}
+.menu button:active{background:var(--chrome-2)}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--chrome-2);color:var(--ink);border-radius:10px;padding:7px 11px;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;flex:none}
+.pill svg{width:17px;height:17px}
+.pill.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.editbar{flex:none;display:flex;align-items:center;gap:8px;background:var(--accent-soft);border-bottom:1px solid var(--line);padding-block:7px;font-size:13.5px;min-width:0}
+.editbar span{flex:1;min-width:0;line-height:1.35}
+.cellbar input{flex:1;min-width:0;height:38px;border:1px solid var(--accent);border-radius:8px;padding:0 10px;background:var(--paper);color:#000;font-size:16px}
+.cellbar .ok{flex:none;height:38px;border:0;border-radius:8px;padding:0 14px;background:var(--accent);color:var(--on-accent);font-weight:600;cursor:pointer}
+.dlg-back{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:35;display:grid;place-items:center;padding:16px}
+.dlg{background:var(--chrome);border-radius:16px;padding:18px;max-width:360px;width:100%;display:flex;flex-direction:column;gap:12px;box-shadow:0 16px 40px rgba(0,0,0,.3)}
+.dlg p{margin:0;line-height:1.45}
+.dlg .acts{display:flex;flex-direction:column;gap:8px}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:10px 0 6px;font-size:14px;min-width:0}
+.crumbs button{border:0;background:none;color:var(--accent);font-weight:500;padding:6px 6px;border-radius:7px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crumbs button:last-child{color:var(--ink);cursor:default}
+.crumbs .sep{color:var(--muted)}
+.arc-list{list-style:none;margin:0;padding:0 0 28px;display:flex;flex-direction:column;gap:6px}
+.arc-list li{display:flex;align-items:center;gap:12px;background:var(--chrome);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;min-width:0}
+.arc-list li:active{background:var(--chrome-2)}
+.arc-list .nm{flex:1;min-width:0}
+.arc-list .nm b{display:block;font-weight:500;overflow-wrap:anywhere;line-height:1.3}
+.arc-list .nm span{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.arc-list .chev{color:var(--muted);flex:none}
+.tag.dir{background:var(--accent-soft);color:var(--accent)}
+.tag.dir svg{width:20px;height:20px}
+.arc-sum{font-size:13px;color:var(--muted);padding:0 0 10px;font-variant-numeric:tabular-nums}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--chrome);padding:10px 16px;border-radius:10px;font-size:14px;z-index:40;max-width:calc(100vw - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+
+/* paper-based viewers */
+.zwrap{width:max-content;min-width:100%}
+.zin{margin:0 auto}
+.pages{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 8px 28px}
+.pdfpage{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);position:relative;flex:none}
+.pdfpage canvas{display:block;width:100%;height:100%}
+.pdfpage .pn{position:absolute;right:6px;bottom:4px;font:500 10px var(--ui);color:#8A9894}
+.docxhost{padding:8px 0 24px}
+.docxhost .docx-wrapper{background:transparent!important;padding:4px 0 16px!important}
+.docxhost .docx-wrapper>section.docx{box-shadow:0 1px 3px rgba(0,0,0,.18)!important;margin-bottom:12px!important}
+.paper{background:var(--paper);color:var(--paper-ink);max-width:820px;margin:12px auto 28px;padding:28px 22px;box-shadow:0 1px 3px rgba(0,0,0,.15);border-radius:3px;font-family:Tinos,'Times New Roman',serif;font-size:17px;line-height:1.5;overflow-wrap:break-word}
+.paper p{margin:0 0 .6em;white-space:pre-wrap}
+.paper.wdoc{font-size:16px;line-height:1.35;overflow-x:auto}
+.paper.wdoc p{white-space:normal;margin:0 0 .35em}
+.paper.wdoc table{border-collapse:collapse;max-width:100%}
+.paper.wdoc td,.paper.wdoc th{border:0}
+.paper.wdoc a[href]{color:#0563C1}
+.paper h1,.paper h2,.paper h3{font-family:Tinos,serif;line-height:1.25}
+.paper table{border-collapse:collapse;margin:.4em 0 .8em;max-width:100%}
+.paper td,.paper th{border:1px solid #888;padding:3px 6px;vertical-align:top}
+.paper img{max-width:100%;height:auto}
+.slides{display:flex;flex-direction:column;gap:12px;padding:12px 8px 28px;max-width:900px;margin:0 auto}
+.slide-card{background:var(--paper);color:var(--paper-ink);border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.15);padding:16px 18px 18px;font-family:Arimo,Arial,sans-serif}
+.slide-card .sn{font:600 11px var(--ui);color:#7A8784;letter-spacing:.05em;text-transform:uppercase;margin-bottom:8px}
+.slide-card p{margin:0 0 .4em;font-size:15.5px;line-height:1.4;white-space:pre-wrap}
+.slide-card p:first-of-type{font-size:19px;font-weight:700}
+.pptxhost{padding:10px 8px 28px;display:flex;flex-direction:column;align-items:center}
+.pptxhost > div{max-width:100%}
+
+/* sheet */
+.sheet-wrap{position:absolute;inset:0;overflow:auto}
+table.grid{border-collapse:separate;border-spacing:0;font-size:13.5px;background:var(--paper);color:var(--paper-ink)}
+table.grid td,table.grid th{border-right:1px solid #DDE3E1;border-bottom:1px solid #DDE3E1;padding:4px 8px;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis;height:26px}
+table.grid thead th{position:sticky;top:0;background:#EEF2F1;color:#5C6966;font-weight:500;font-size:12px;z-index:2;text-align:center;min-width:56px}
+table.grid tbody th{position:sticky;left:0;background:#EEF2F1;color:#5C6966;font-weight:500;font-size:12px;z-index:1;text-align:center;min-width:42px;font-variant-numeric:tabular-nums}
+table.grid thead th:first-child{left:0;z-index:3}
+table.grid td.n{text-align:right;font-variant-numeric:tabular-nums}
+table.grid td.sel{outline:2px solid #0F6E7A;outline-offset:-2px}
+table.grid td.ed{background:#FFF6CC}
+.sheet-wrap.editing table.grid td{cursor:cell}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{border:1px solid var(--line);background:var(--chrome);border-radius:8px;padding:7px 12px;font-size:13.5px;white-space:nowrap;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.cellbar{flex:none;background:var(--chrome);border-top:1px solid var(--line);padding-block:7px;font-size:13.5px;display:flex;gap:10px;min-width:0;align-items:center}
+.cellbar b{color:var(--accent);font-variant-numeric:tabular-nums;flex:none}
+.cellbar span{min-width:0;overflow-wrap:anywhere;max-height:4.5em;overflow:auto}
+
+/* text / code */
+.code{display:flex;min-height:100%;background:var(--code-bg);font-family:var(--mono);font-size:13.5px;line-height:1.55}
+.code pre{margin:0;padding:12px 14px 40px;tab-size:4}
+.code .gutter{color:var(--c-punc);text-align:right;user-select:none;-webkit-user-select:none;border-right:1px solid var(--line);padding-right:10px;padding-left:10px;flex:none}
+.code .src{flex:1;min-width:0;color:var(--ink)}
+.code.wrap .src{white-space:pre-wrap;overflow-wrap:anywhere}
+.code.wrap .gutter{display:none}
+.code .k{color:var(--c-key)}.code .s{color:var(--c-str)}.code .n{color:var(--c-num)}.code .l{color:var(--c-lit);font-weight:600}.code .p{color:var(--c-punc)}
+.code .err{color:var(--danger)}
+iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
+
+/* media */
+.imgstage{position:absolute;inset:0;overflow:hidden;touch-action:none;display:grid;place-items:center;background:var(--desk)}
+.imgstage img{max-width:100%;max-height:100%;transform-origin:0 0;user-select:none;-webkit-user-drag:none;position:absolute;left:0;top:0}
+.media{position:absolute;inset:0;display:grid;place-items:center;background:#000}
+.media video{max-width:100%;max-height:100%;width:100%;height:100%;background:#000}
+.audio-card{max-width:520px;margin:40px auto;padding:28px 20px;background:var(--chrome);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;gap:18px;align-items:center;text-align:center}
+.audio-card audio{width:100%}
+.audio-card .disc{width:120px;height:120px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;color:var(--accent)}
+.audio-card .disc svg{width:52px;height:52px}
+.info-card{max-width:520px;margin:32px auto;padding:24px 20px;background:var(--chrome);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center}
+.info-card .tag{min-width:64px;height:40px;font-size:14px;border-radius:10px}
+.info-card p{margin:0;color:var(--muted);line-height:1.5;font-size:14.5px}
+.info-card .acts{display:flex;flex-direction:column;gap:8px;width:100%}
+.pw{display:flex;flex-direction:column;gap:10px;max-width:360px;margin:40px auto;padding:20px;background:var(--chrome);border:1px solid var(--line);border-radius:14px}
+.pw input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--paper);color:#000;font-size:16px}
+@media (min-width:700px){.fmts{grid-template-columns:repeat(8,minmax(0,1fr))}.hero{flex-direction:row}.hero .btn{flex:1}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+</style>
+</head>
+<body>
+
+<div id="home" class="screen">
+  <div class="gut">
+    <header class="h-top">
+      <svg class="star" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.5" fill="#12355B"/><rect x="6.31" y="3.6" width="2.39" height="14.36" rx="0.7" fill="#fff"/><circle cx="12.6" cy="13.19" r="3.9" fill="none" stroke="#fff" stroke-width="2.38"/><rect x="6.31" y="19.3" width="10.4" height="1.4" rx="0.7" fill="#E0B341"/></svg>
+      <h1>Bitik<small>Har qanday hujjatni oçiş</small></h1>
+      <span style="flex:1"></span><span id="langSlot"></span>
+    </header>
+    <section class="hero">
+      <button class="btn primary" id="openBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Fayl oçiş</button>
+      <button class="btn" id="newBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 12v6M9 15h6"/></svg>Yangi hujjat yoziş</button>
+    </section>
+    <div class="fmts" id="fmts"></div>
+    <h2 class="sec">Tanlanganlar</h2>
+    <ul class="recent" id="favList"></ul>
+    <p class="fav-hint" id="favEmpty">Faylni oçib, yuqoridagi yulduzçani bosing — u şu yerda turadi va keyin tez oçiladi.</p>
+    <h2 class="sec">Sönggi fayllar</h2>
+    <ul class="recent" id="recent"></ul>
+    <p class="empty" id="recentEmpty">Hali heç qanday fayl oçilmagan. «Fayl oçiş» tugmasini bosing yoki Telegram, fayl menejeri kabi ilovalardan faylni «Bitik bilan oçiş» orqali yuboring.</p>
+    <footer class="about"><span>Bitik __VERSION__</span><a href="https://claude.ai/artifact/63eks6HrSmFnH6pBCbfmTt">Maxfiylik siyosati</a><a href="licenses.html">Litsenziyalar</a></footer>
+  </div>
+</div>
+
+<div id="viewer" class="screen" hidden>
+  <header class="v-top gut">
+    <button class="icon-btn" id="backBtn" aria-label="Orqaga" style="margin-left:-8px"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <span class="tag" id="vTag"></span>
+    <div class="tt"><b id="vName"></b><span id="vMeta"></span></div>
+    <button class="icon-btn star-btn" id="favBtn" hidden aria-pressed="false" aria-label="Tanlanganlarga qöşiş"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></button>
+    <button class="pill" id="editBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span id="editLbl">Tahrirlaş</span></button>
+    <button class="icon-btn" id="moreBtn" aria-label="Boşqa amallar" style="margin-right:-8px"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
+  </header>
+  <div class="vbody" id="vbody"></div>
+  <div class="vfoot gut" id="vfoot" hidden></div>
+</div>
+
+<input type="file" id="fileIn" hidden>
+
+<script src="i18n.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const NATIVE = window.BitikAndroid || null;
+
+/* ---------- formats ---------- */
+const FAM = {
+  archive:{ c:'--f-archive', name:'Arxiv' },
+  word:  { c:'--f-word',  name:'Word' }, sheet:{ c:'--f-sheet', name:'Excel' }, slide:{ c:'--f-slide', name:'PowerPoint' },
+  pdf:   { c:'--f-pdf',   name:'PDF' },  text: { c:'--f-text',  name:'Matn' },  image:{ c:'--f-image', name:'Rasm' },
+  video: { c:'--f-video', name:'Video' },audio:{ c:'--f-audio', name:'Audio' }, other:{ c:'--f-other', name:'Fayl' }
+};
+const EXT = {};
+const reg = (kind, fam, list) => list.split(' ').forEach(e => EXT[e] = { kind, fam });
+reg('docx','word','docx docm dotx dotm'); reg('doc','word','doc dot wbk'); reg('rtf','word','rtf'); reg('odt','word','odt ott fodt');
+reg('sheet','sheet','xlsx xlsm xlsb xls xltx xltm xlt xla ods ots fods numbers slk dif'); reg('csv','sheet','csv tsv');
+reg('pptx','slide','pptx pptm ppsx ppsm potx potm'); reg('ppt','slide','ppt pps pot'); reg('odp','slide','odp otp');
+reg('pdf','pdf','pdf');
+reg('text','text','txt text log md markdown json jsonl ndjson geojson har xml xsd xsl svgz yaml yml ini cfg conf toml env properties sql js mjs cjs ts tsx jsx java kt kts groovy gradle py rb go rs c h cc cpp hpp cs php pl sh bash zsh bat cmd ps1 css scss less lua r swift dart vb srt vtt sub ass eml ics vcf plist tex bib gitignore dockerfile makefile lock');
+reg('html','text','html htm xhtml mht');
+reg('image','image','jpg jpeg jpe jfif png gif webp bmp ico svg avif heic heif');
+reg('video','video','mp4 m4v webm mkv 3gp 3g2 mov ts mts');
+reg('audio','audio','mp3 m4a aac wav ogg oga opus flac amr mid midi weba');
+reg('vsdx','other','vsdx vsdm vssx vstx'); reg('xps','other','xps oxps');
+reg('archive','archive','zip zipx rar 7z tar tgz gz tbz tbz2 bz2 txz xz iso cab lzh lha');
+reg('office','other','vsd vss vst mpp mpt one onetoc2 onepkg pub accdb accde mdb msg oft pst ost xsn');
+const MIME = [
+  [/zip|rar|7z|x-tar|gzip|x-bzip|x-xz|x-compress/, 'archive'],
+  [/wordprocessingml/, 'docx'], [/msword/, 'doc'], [/rtf/, 'rtf'], [/opendocument\.text/, 'odt'],
+  [/spreadsheetml|ms-excel|opendocument\.spreadsheet/, 'sheet'], [/text\/(csv|tab-separated)/, 'csv'],
+  [/presentationml/, 'pptx'], [/ms-powerpoint/, 'ppt'], [/opendocument\.presentation/, 'odp'],
+  [/pdf/, 'pdf'], [/text\/html/, 'html'], [/json|xml|text\//, 'text'],
+  [/^image\//, 'image'], [/^video\//, 'video'], [/^audio\//, 'audio']
+];
+const KIND_FAM = { docx:'word', doc:'word', rtf:'word', odt:'word', sheet:'sheet', csv:'sheet', pptx:'slide', ppt:'slide', odp:'slide', pdf:'pdf', text:'text', html:'text', image:'image', video:'video', audio:'audio', vsdx:'other', xps:'other', office:'other', archive:'archive', unknown:'other' };
+const extOf = n => { const m = /\.([a-z0-9]+)$/i.exec(n || ''); return m ? m[1].toLowerCase() : ''; };
+function detect(name, mime){
+  const e = extOf(name);
+  if (EXT[e]) return { kind: EXT[e].kind, fam: EXT[e].fam, ext: e };
+  for (const [re, k] of MIME) if (re.test(mime || '')) return { kind: k, fam: KIND_FAM[k], ext: e };
+  return { kind: 'unknown', fam: 'other', ext: e };
+}
+const tagFor = (d) => (d.ext || FAM[d.fam].name).toUpperCase().slice(0, 5);
+const famColor = f => `var(${FAM[f].c})`;
+
+const FMTS = [['word','DOCX','Word'],['sheet','XLSX','Excel'],['slide','PPTX','PowerPoint'],['pdf','PDF','PDF'],['text','TXT','Matn, JSON'],['image','JPG','Rasmlar'],['video','MP4','Video, audio'],['archive','ZIP','Arxivlar']];
+$('#fmts').innerHTML = FMTS.map(([f, t, n]) => `<div class="fmt"><span class="tag" style="--fc:${famColor(f)}">${t}</span><b>${n}</b></div>`).join('');
+
+/* ---------- helpers ---------- */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtSize = n => { if (!(n >= 0)) return ''; const u = ['B','KB','MB','GB']; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return (i ? n.toFixed(n < 10 ? 1 : 0) : n).toString().replace('.', ',') + ' ' + u[i]; };
+const UZ_M = ['yan','fev','mar','apr','may','iyun','iyul','avg','sen','okt','noy','dek'];
+function fmtWhen(t){ const d = new Date(t), now = new Date(); const hm = d.toTimeString().slice(0,5); if (d.toDateString() === now.toDateString()) return T('bugun {t}', { t: hm }); const y = new Date(now - 864e5); if (d.toDateString() === y.toDateString()) return T('keça {t}', { t: hm }); return I18N.shortDate(d, d.getFullYear() !== now.getFullYear()); }
+let toastT;
+function toast(m, action, onAction, ms){
+  let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
+  t.textContent = m; t.hidden = false; clearTimeout(toastT);
+  if (action) { const b = document.createElement('button'); b.className = 'tact'; b.textContent = action; b.onclick = () => { t.hidden = true; clearTimeout(toastT); onAction(); }; t.appendChild(b); }
+  toastT = setTimeout(() => t.hidden = true, ms || 3000);
+}
+const scripts = {};
+function need(src){ return scripts[src] || (scripts[src] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { delete scripts[src]; rej(new Error('lib ' + src)); }; document.head.appendChild(s); })); }
+const needZip = () => need('jszip.min.js');
+const needXlsx = () => need('xlsx.full.min.js');
+function decodeText(buf){
+  const u8 = new Uint8Array(buf);
+  if (u8[0] === 0xFF && u8[1] === 0xFE) return { text: new TextDecoder('utf-16le').decode(u8.subarray(2)), enc: 'UTF-16' };
+  if (u8[0] === 0xFE && u8[1] === 0xFF) return { text: new TextDecoder('utf-16be').decode(u8.subarray(2)), enc: 'UTF-16' };
+  try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(u8), enc: 'UTF-8' }; }
+  catch { return { text: new TextDecoder('windows-1251').decode(u8), enc: 'Windows-1251' }; }
+}
+function looksText(u8){ const n = Math.min(u8.length, 8192); let bad = 0; for (let i = 0; i < n; i++) { const c = u8[i]; if (c === 0) return false; if (c < 9 || (c > 13 && c < 32)) bad++; } return bad < n * 0.02; }
+const svgI = p => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const IC = {
+  down:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  chev:'<path d="m9 6 6 6-6 6"/>',
+  share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
+  ext:'<path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>',
+  edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>', copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'
+};
+
+/* ---------- recent files ---------- */
+const RKEY = 'bitik.recent.v1';
+/* Files handed over by messengers live in their temporary cache: the app loses access to them later,
+   so they are shown but never kept in the recent list (Telegram, Telegram X and Telegram-based clients). */
+const TEMP_SOURCE = /^content:\/\/([^/]*(telegram|challegram|nekogram|nekox|plus\.messenger)|uz\.bitik\.muharrir\.fav)/i;
+const isTempFile = f => !!f && TEMP_SOURCE.test(f.uri || '');
+const loadRecent = () => { try { return JSON.parse(localStorage.getItem(RKEY) || '[]').filter(x => !isTempFile(x)); } catch { return []; } };
+const saveRecent = list => { try { localStorage.setItem(RKEY, JSON.stringify(list.slice(0, 40))); } catch {} };
+function addRecent(f){ if (!f.uri || isTempFile(f)) return; const list = loadRecent().filter(x => x.uri !== f.uri); list.unshift({ uri: f.uri, name: f.name, mime: f.mime, size: f.size, t: Date.now() }); saveRecent(list); }
+function renderRecent(){
+  const list = loadRecent(), ul = $('#recent');
+  $('#recentEmpty').hidden = list.length > 0;
+  ul.innerHTML = list.map((r, i) => { const d = detect(r.name, r.mime); return `<li data-i="${i}"><span class="tag" style="--fc:${famColor(d.fam)}">${esc(tagFor(d))}</span><div class="nm"><b>${esc(r.name)}</b><span>${[fmtSize(r.size), fmtWhen(r.t)].filter(Boolean).join(' · ')}</span></div>${NATIVE && NATIVE.favAdd ? `<button class="icon-btn row-star" data-fav="${i}" aria-pressed="${favOf(r) ? 'true' : 'false'}" aria-label="${esc(T(favOf(r) ? 'Tanlanganlardan olib taşlaş' : 'Tanlanganlarga qöşiş'))}">${STAR}</button>` : ''}<button class="icon-btn" data-del="${i}" aria-label="Röyxatdan olib taşlaş">${svgI(IC.x)}</button></li>`; }).join('');
+}
+$('#recent').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  const list = loadRecent();
+  if (del) { list.splice(+del.dataset.del, 1); saveRecent(list); renderRecent(); return; }
+  const fv = e.target.closest('[data-fav]');
+  if (fv) {
+    const r = list[+fv.dataset.fav]; if (!r) return;
+    const ex = favOf(r); if (ex) { removeFav(ex); return; }
+    let res = ''; try { res = NATIVE.openUri(r.uri); } catch {}
+    if (!res) { toast(T('Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.')); return; }
+    addFav(JSON.parse(res)); return;
+  }
+  const li = e.target.closest('li'); if (!li) return;
+  const r = list[+li.dataset.i]; if (!r) return;
+  if (!NATIVE) { toast('Bu yerda faqat yangi fayl oçiş mumkin'); return; }
+  let res = ''; try { res = NATIVE.openUri(r.uri); } catch {}
+  if (!res) { toast('Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.'); list.splice(+li.dataset.i, 1); saveRecent(list); renderRecent(); return; }
+  openFile(JSON.parse(res));
+});
+
+/* ---------- favourites ----------
+   A favourite is either a lasting reference to the file (picked from the phone's folders) or, for files from
+   temporary sources such as Telegram, a private copy kept inside the app. Entries that can no longer be
+   opened stay in the list with a warning until the user removes them. */
+const FKEY = 'bitik.fav.v1';
+const loadFav = () => { try { return JSON.parse(localStorage.getItem(FKEY) || '[]'); } catch { return []; } };
+const saveFav = l => { try { localStorage.setItem(FKEY, JSON.stringify(l)); } catch {} };
+const CB = new Map(); let cbN = 0;
+window.bitikCb = (id, json) => { const f = CB.get(id); CB.delete(id); if (f) { let v = null; try { v = JSON.parse(json); } catch {} f(v); } };
+const nativeCall = (method, ...args) => new Promise(res => { const id = 'cb' + (++cbN); CB.set(id, res); try { NATIVE[method](...args, id); } catch { CB.delete(id); res(null); } });
+const favOf = f => f ? loadFav().find(x => x.uri === f.uri || (f.uri && x.src === f.uri) || (f.favId && x.id === f.favId)) : null;
+const canFav = () => !!(NATIVE && NATIVE.favAdd && cur && (cur.token || cur.blob));
+const STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>';
+const WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
+function syncFavBtn(){
+  const b = $('#favBtn'); b.hidden = !canFav() && !favOf(cur); if (b.hidden) return;
+  const on = !!favOf(cur);
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  b.setAttribute('aria-label', T(on ? 'Tanlanganlardan olib taşlaş' : 'Tanlanganlarga qöşiş'));
+}
+let favBusy = false;
+async function addFav(f){
+  if (favBusy) return; favBusy = true;
+  try {
+    let r;
+    if (f.token) { toast(T('Saqlanmoqda…'), null, null, 60000); r = await nativeCall('favAdd', f.token); }
+    else if (f.blob) {
+      if (f.blob.size > 50 * 1024 * 1024) { toast(T('Fayl juda katta: uni tanlanganlarga saqlab bölmaydi.')); return; }
+      toast(T('Saqlanmoqda…'), null, null, 60000);
+      const b64 = await new Promise(res => { const rd = new FileReader(); rd.onload = () => res(String(rd.result).split(',')[1] || ''); rd.readAsDataURL(f.blob); });
+      r = await nativeCall('favSaveBlob', f.name.split('/').pop(), f.mime || MIME_OF[extOf(f.name)] || 'application/octet-stream', b64);
+    }
+    if (!r || r.error) { toast(T(r && r.error === 'toobig' ? 'Fayl juda katta: uni tanlanganlarga saqlab bölmaydi.' : 'Tanlanganlarga qöşib bölmadi.')); return; }
+    const list = loadFav().filter(x => x.uri !== r.uri);
+    const e = { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), uri: r.uri, src: f.uri || (f.inArchive ? 'arc:' + f.inArchive + '/' + f.name : ''), name: (r.name || f.name).split('/').pop(), mime: r.mime || f.mime || '', size: r.size >= 0 ? r.size : f.size, t: Date.now(), copied: !!r.copied };
+    list.unshift(e); saveFav(list);
+    if (cur && (cur === f || cur.uri === f.uri)) cur.favId = e.id;
+    toast(T(e.copied ? 'Tanlanganlarga qöşildi — nusxasi ilova içida saqlandi' : 'Tanlanganlarga qöşildi'));
+  } finally { favBusy = false; syncFavBtn(); renderFav(); renderRecent(); }
+}
+const pendingDelete = new Map();
+function removeFav(e){
+  const list = loadFav(), idx = list.findIndex(x => x.id === e.id); if (idx < 0) return;
+  list.splice(idx, 1); saveFav(list); syncFavBtn(); renderFav(); renderRecent();
+  /* the private copy is deleted only after the undo window */
+  const timer = setTimeout(() => { pendingDelete.delete(e.id); if (e.copied && NATIVE && NATIVE.favRemove) NATIVE.favRemove(e.uri); }, 5500);
+  pendingDelete.set(e.id, timer);
+  toast(T('Tanlanganlardan olib taşlandi'), T('Qaytariş'), () => {
+    clearTimeout(pendingDelete.get(e.id)); pendingDelete.delete(e.id);
+    const l = loadFav(); if (!l.some(x => x.id === e.id)) { l.splice(Math.min(idx, l.length), 0, e); saveFav(l); }
+    syncFavBtn(); renderFav(); renderRecent();
+  }, 5000);
+}
+$('#favBtn').onclick = () => { if (!cur) return; const e = favOf(cur); if (e) removeFav(e); else addFav(cur); };
+
+let favAvail = new Map();
+function renderFav(){
+  const list = loadFav(), ul = $('#favList');
+  $('#favEmpty').hidden = list.length > 0 || !NATIVE;
+  ul.innerHTML = list.map(r => {
+    const d = detect(r.name, r.mime), missing = favAvail.get(r.uri) === false;
+    const meta = missing ? `<span class="warn">${WARN}${esc(T('Oçib bölmaydi'))}</span>` : [fmtSize(r.size), fmtWhen(r.t)].filter(Boolean).map(esc).join(' · ') + (r.copied ? ` <span class="chip">${esc(T('nusxa'))}</span>` : '');
+    return `<li data-id="${esc(r.id)}"${missing ? ' class="missing"' : ''}><span class="tag" style="--fc:${famColor(d.fam)}">${esc(tagFor(d))}</span><div class="nm"><b>${esc(r.name)}</b><span>${meta}</span></div><button class="icon-btn row-star" data-unfav="${esc(r.id)}" aria-pressed="true" aria-label="${esc(T('Tanlanganlardan olib taşlaş'))}">${STAR}</button></li>`;
+  }).join('');
+}
+async function checkFav(){
+  const list = loadFav(); if (!list.length || !NATIVE || !NATIVE.favCheck) return;
+  const r = await nativeCall('favCheck', JSON.stringify(list.map(x => x.uri)));
+  if (!Array.isArray(r)) return;
+  favAvail = new Map(list.map((x, i) => [x.uri, r[i] !== false]));
+  renderFav();
+}
+$('#favList').addEventListener('click', e => {
+  const un = e.target.closest('[data-unfav]'); const list = loadFav();
+  if (un) { const f = list.find(x => x.id === un.dataset.unfav); if (f) removeFav(f); return; }
+  const li = e.target.closest('li'); if (!li) return;
+  const f = list.find(x => x.id === li.dataset.id); if (!f || !NATIVE) return;
+  let res = ''; try { res = NATIVE.openUri(f.uri); } catch {}
+  if (!res) { favAvail.set(f.uri, false); renderFav(); toast(T('Fayl endi mavjud emas yoki unga ruxsat yöq. U tanlanganlarda qoladi — kerak bölmasa, yulduzçani bosib olib taşlang.'), null, null, 5000); return; }
+  favAvail.set(f.uri, true);
+  openFile({ ...JSON.parse(res), favId: f.id });
+});
+
+/* ---------- opening ---------- */
+$('#openBtn').onclick = () => { if (NATIVE) NATIVE.pickFile(); else $('#fileIn').click(); };
+$('#newBtn').onclick = () => { location.href = 'editor.html'; };
+$('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; openFile({ url: URL.createObjectURL(f), name: f.name, mime: f.type, size: f.size }); });
+window.bitikPicked = json => { if (json) openFile(typeof json === 'string' ? JSON.parse(json) : json); };
+window.bitikIncoming = window.bitikPicked;
+window.bitikBack = () => { if (dlgEl) { closeDlg(); return true; } if (menuEl) { closeMenu(); return true; } if (window.bitikBackArchive && window.bitikBackArchive()) return true; if (!$('#viewer').hidden) { closeViewer(); return true; } return false; };
+
+function syncBars(){
+  if (!NATIVE || !NATIVE.setBars) return;
+  const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+  const inViewer = !$('#viewer').hidden;
+  try { NATIVE.setBars(inViewer ? v('--chrome') : v('--desk'), inViewer ? v('--chrome') : v('--desk')); } catch {}
+}
+window.bitikSyncBars = syncBars;
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncBars);
+let cur = null, cleanup = null;
+const STACK = [];   /* parent views (an archive) to return to on Back */
+const vbody = $('#vbody'), vfoot = $('#vfoot');
+function setMeta(extra){ if (!cur) return; $('#vMeta').textContent = [cur.inArchive ? T('{s} içida', { s: cur.inArchive }) : FAM[cur.d.fam].name, fmtSize(cur.size), extra].filter(Boolean).join(' · '); }
+function loading(msg){ vbody.innerHTML = `<div class="loading"><div><span class="spin"></span>${esc(msg || 'Oçilmoqda…')}</div></div>`; }
+const FULL_LIMIT = 400 * 1024 * 1024;
+async function getHead(n){
+  if (cur.buf) return cur.buf.slice(0, n);
+  if (cur.blob) return cur.blob.slice(0, n).arrayBuffer();
+  try { const r = await fetch(cur.url, { headers: { Range: `bytes=0-${n - 1}` } }); const b = await r.arrayBuffer(); return b.byteLength > n ? b.slice(0, n) : b; }
+  catch { return new ArrayBuffer(0); }
+}
+async function getBuf(){
+  if (!cur.buf && cur.blob) cur.buf = await cur.blob.arrayBuffer();
+  if (!cur.buf && cur.size > FULL_LIMIT) throw new Error('toobig'); if (!cur.buf) { const r = await fetch(cur.url); if (!r.ok) throw new Error('read ' + r.status); cur.buf = await r.arrayBuffer(); } return cur.buf; }
+function closeViewer(force){
+  if (!force && cur && cur.dirty) {
+    return dialog('Jadvaldagi özgarişlar saqlanmagan.', [
+      ['Saqlaş', 'primary', () => cur.save && cur.save(true)],
+      ['Saqlamasdan çiqiş', '', () => closeViewer(true)],
+      ['Bekor qiliş', '', null]
+    ]);
+  }
+  if (ZM) { ZM.destroy(); ZM = null; }
+  document.querySelectorAll('.editbar,.cellbar').forEach(x => x.remove());
+  if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
+  vbody.innerHTML = ''; vfoot.innerHTML = ''; vfoot.hidden = true;
+  if (cur && cur.url.startsWith('blob:')) URL.revokeObjectURL(cur.url);
+  if (STACK.length) { const prev = STACK.pop(); cur = null; openFile(prev.f, { restore: prev }); return; }
+  /* a file picked from the phone's folders: Back returns to that folder in the picker */
+  const backTo = cur && cur.fromPicker && NATIVE && NATIVE.pickFileAt ? (cur.pickerAt || '') : null;
+  /* a file sent by another app (Telegram, file manager…): Back returns to that app */
+  const leave = !!(cur && cur.external && NATIVE && NATIVE.finishView);
+  cur = null; $('#viewer').hidden = true; $('#home').hidden = false; renderFav(); renderRecent(); syncBars(); checkFav();
+  if (leave) { try { NATIVE.finishView(); } catch {} return; }
+  if (backTo !== null) { try { NATIVE.pickFileAt(backTo); } catch {} }
+}
+function clearStack(){ while (STACK.length) { const p = STACK.pop(); if (p.f.url.startsWith('blob:')) URL.revokeObjectURL(p.f.url); } }
+async function openFile(f, opts = {}){
+  if (!opts.child && !opts.restore) clearStack();
+  if (ZM) { ZM.destroy(); ZM = null; }
+  document.querySelectorAll('.editbar,.cellbar').forEach(x => x.remove());
+  if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
+  const d = detect(f.name, f.mime);
+  cur = { ...f, d, buf: null, restore: opts.restore || null };
+  if (!f.inArchive && !opts.restore) addRecent(f);
+  $('#home').hidden = true; $('#viewer').hidden = false; syncBars();
+  vfoot.hidden = true; vfoot.innerHTML = ''; vbody.scrollTop = 0;
+  const tag = $('#vTag'); tag.textContent = tagFor(d); tag.style.setProperty('--fc', famColor(d.fam));
+  $('#vName').textContent = f.name.split('/').pop(); setMeta('');
+  $('#editBtn').hidden = !EDITABLE.includes(d.kind) || /^(json|jsonl|ndjson|geojson|har)$/.test(d.ext);
+  $('#editBtn').classList.remove('on'); $('#editLbl').textContent = 'Tahrirlaş';
+  syncFavBtn();
+  loading();
+  const token = cur;
+  try {
+    const fn = VIEW[d.kind] || viewUnknown;
+    const c = await fn();
+    if (token !== cur) { if (c) c(); return; }
+    cleanup = c || null;
+  } catch (err) {
+    console.error(err);
+    if (token !== cur) return;
+    viewUnknown(errorText(err));
+  }
+}
+function errorText(err){
+  const m = String(err && (err.message || err));
+  if (/lib /.test(m)) return 'Içki kutubxona yuklanmadi. Ilovani qayta oçib köring.';
+  if (/password|encrypt/i.test(m)) return 'Fayl parol bilan himoyalangan.';
+  if (/toobig/.test(m)) return T('Fayl juda katta ({s}): uni içida oçiş uçun telefon xotirasi yetmaydi. «Boşqa ilovada oçiş»ni tanlang.', { s: fmtSize(cur && cur.size) });
+  if (/multivol/.test(m)) return 'Köp qismli RAR arxivni (part1, part2…) oçib bölmaydi. Birinçi qismini (.part1.rar) oçing yoki arxivni bitta fayl qilib yuboring.';
+  if (/nogz/.test(m)) return 'Bu telefonda .gz faylni oçib bölmaydi.';
+  if (cur && cur.d && cur.d.kind === 'archive') return 'Arxivni oçib bölmadi: fayl buzilgan yoki bu arxiv turi qöllab-quvvatlanmaydi.';
+  if (/read /.test(m)) return 'Faylni öqib bölmadi. Ruxsat tugagan bölişi mumkin — faylni qaytadan oçing.';
+  return 'Bu faylni oçişda xato böldi. Fayl buzilgan yoki format qöllab-quvvatlanmaydi.';
+}
+
+/* ---------- top bar actions ---------- */
+let menuEl = null;
+function closeMenu(){ if (menuEl) { menuEl.remove(); menuEl = null; } }
+document.addEventListener('pointerdown', e => { if (menuEl && !menuEl.contains(e.target) && !$('#moreBtn').contains(e.target)) closeMenu(); }, true);
+const EDITABLE = ['docx','doc','rtf','odt','text','html','sheet','csv'];
+$('#backBtn').onclick = () => { if (!(window.bitikBackArchive && window.bitikBackArchive())) closeViewer(); };
+$('#editBtn').onclick = () => { if (!cur) return; if (cur.onEdit) cur.onEdit(); else openInEditor(); };
+function openInEditor(){
+  if (!cur) return;
+  const base = cur.name.replace(/\.[^.]+$/, '');
+  if (['doc','rtf','odt'].includes(cur.d.kind)) {
+    const paper = vbody.querySelector('.paper'); if (!paper) return;
+    try { sessionStorage.setItem('bitik.import', JSON.stringify({ name: base, html: paper.innerHTML })); } catch { toast('Muharrirga ötkazib bölmadi'); return; }
+    location.href = 'editor.html?import=1'; return;
+  }
+  if (cur.url.startsWith('blob:')) {   /* a file from inside an archive lives only in this page: hand it over through IndexedDB */
+    const blob = cur.blob, name = cur.name.split('/').pop();
+    idbPut('handoff', { name, blob }).then(() => { location.href = 'editor.html?handoff=1'; }, () => toast(T('Muharrirga ötkazib bölmadi')));
+    return;
+  }
+  location.href = 'editor.html?open=' + encodeURIComponent(cur.url) + '&name=' + encodeURIComponent(cur.name);
+}
+function idb(){ return new Promise((res, rej) => { const r = indexedDB.open('bitik', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function idbPut(k, v){ const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
+let dlgEl = null;
+function closeDlg(){ if (dlgEl) { dlgEl.remove(); dlgEl = null; } }
+function dialog(text, buttons){
+  closeDlg();
+  dlgEl = document.createElement('div'); dlgEl.className = 'dlg-back';
+  dlgEl.innerHTML = `<div class="dlg" role="dialog"><p>${esc(text)}</p><div class="acts"></div></div>`;
+  buttons.forEach(([label, cls, fn]) => { const b = document.createElement('button'); b.className = 'btn' + (cls ? ' ' + cls : ''); b.textContent = label; b.onclick = () => { closeDlg(); fn && fn(); }; dlgEl.querySelector('.acts').appendChild(b); });
+  dlgEl.addEventListener('click', e => { if (e.target === dlgEl) closeDlg(); });
+  document.body.appendChild(dlgEl);
+}
+$('#moreBtn').onclick = () => {
+  if (menuEl) { closeMenu(); return; }
+  if (!cur) return;
+  menuEl = document.createElement('div'); menuEl.className = 'menu';
+  const items = [];
+  if (NATIVE && cur.token) { items.push(['share', 'Ulaşiş', () => NATIVE.share(cur.token)]); items.push(['ext', 'Boşqa ilovada oçiş', () => NATIVE.openWith(cur.token)]); }
+  if (cur.blob) items.push(['down', 'Qurilmaga saqlaş', () => saveBlob(cur.blob, cur.name.split('/').pop())]);
+  if (!$('#editBtn').hidden) items.push(['edit', cur.onEdit ? 'Jadvalni tahrirlaş' : 'Bitik muharririda tahrirlaş', () => cur.onEdit ? cur.onEdit() : openInEditor()]);
+  if (!items.length) items.push(['x', 'Yopiş', closeViewer]);
+  items.forEach(([ic, label, fn]) => { const b = document.createElement('button'); b.innerHTML = svgI(IC[ic]) + esc(label); b.onclick = () => { closeMenu(); fn(); }; menuEl.appendChild(b); });
+  document.body.appendChild(menuEl);
+  const r = $('#moreBtn').getBoundingClientRect();
+  menuEl.style.top = (r.bottom + 4) + 'px'; menuEl.style.right = Math.max(8, innerWidth - r.right) + 'px';
+};
+
+/* ================= pinch zoom (all document viewers) ================= */
+let ZM = null;
+function zoomable(scroller, inner, opts = {}){
+  const st = { scroller, inner, z: opts.z || 1, base: opts.base || 1, min: opts.min || 0.5, max: opts.max || 5, fluid: !!opts.fluid };
+  scroller.style.touchAction = 'pan-x pan-y';
+  st.apply = () => { if (st.fluid) inner.style.width = scroller.clientWidth + 'px'; inner.style.zoom = st.base * st.z; opts.onChange && opts.onChange(st.z); };
+  st.to = (nz, fx, fy) => {
+    nz = Math.max(st.min, Math.min(st.max, nz)); if (Math.abs(nz - st.z) < 1e-3) return;
+    const vr = scroller.getBoundingClientRect(); if (fx == null) { fx = vr.width / 2; fy = vr.height / 2; }
+    const r = inner.getBoundingClientRect();
+    const px = (vr.left + fx - r.left) / (r.width || 1), py = (vr.top + fy - r.top) / (r.height || 1);
+    st.z = nz; st.apply();
+    const r2 = inner.getBoundingClientRect();
+    scroller.scrollLeft += r2.left + px * r2.width - (vr.left + fx);
+    scroller.scrollTop += r2.top + py * r2.height - (vr.top + fy);
+  };
+  st.commit = () => { opts.onCommit && opts.onCommit(st.z); };
+  let pinch = null, raf = 0, last = 0, lx = 0, ly = 0, sx = 0, sy = 0, moved = false, wt = 0;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const onStart = e => {
+    if (e.touches.length === 2) { pinch = { d: dist(e.touches) || 1, z: st.z }; moved = true; e.preventDefault(); }
+    else if (e.touches.length === 1) { moved = false; sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+  };
+  const onMove = e => {
+    if (pinch && e.touches.length === 2) {
+      e.preventDefault();
+      const t = e.touches, vr = scroller.getBoundingClientRect();
+      const cx = (t[0].clientX + t[1].clientX) / 2 - vr.left, cy = (t[0].clientY + t[1].clientY) / 2 - vr.top, nz = pinch.z * dist(t) / pinch.d;
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(() => st.to(nz, cx, cy));
+    } else if (e.touches.length === 1 && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 12) moved = true;
+  };
+  const onEnd = e => {
+    if (pinch) { if (e.touches.length < 2) { pinch = null; cancelAnimationFrame(raf); st.commit(); } return; }
+    if (opts.doubleTap === false || moved || e.touches.length || e.changedTouches.length !== 1) return;
+    const t = e.changedTouches[0], now = Date.now();
+    if (now - last < 320 && Math.hypot(t.clientX - lx, t.clientY - ly) < 36) {
+      const vr = scroller.getBoundingClientRect(); st.to(st.z > 1.05 ? 1 : 2.2, t.clientX - vr.left, t.clientY - vr.top); st.commit(); last = 0; e.preventDefault();
+    } else { last = now; lx = t.clientX; ly = t.clientY; }
+  };
+  const onWheel = e => { if (!e.ctrlKey) return; e.preventDefault(); const vr = scroller.getBoundingClientRect(); st.to(st.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12), e.clientX - vr.left, e.clientY - vr.top); clearTimeout(wt); wt = setTimeout(st.commit, 220); };
+  scroller.addEventListener('touchstart', onStart, { passive: false });
+  scroller.addEventListener('touchmove', onMove, { passive: false });
+  scroller.addEventListener('touchend', onEnd, { passive: false });
+  scroller.addEventListener('touchcancel', onEnd, { passive: false });
+  scroller.addEventListener('wheel', onWheel, { passive: false });
+  let lw = scroller.clientWidth;
+  const ro = new ResizeObserver(() => { if (scroller.clientWidth !== lw) { lw = scroller.clientWidth; opts.onResize && opts.onResize(st); st.apply(); } });
+  ro.observe(scroller);
+  st.destroy = () => { ro.disconnect(); cancelAnimationFrame(raf); clearTimeout(wt); ['touchstart','touchmove','touchend','touchcancel'].forEach((ev, i) => scroller.removeEventListener(ev, [onStart, onMove, onEnd, onEnd][i])); scroller.removeEventListener('wheel', onWheel); inner.style.zoom = ''; };
+  st.apply();
+  return st;
+}
+/* page-like content: wrap it so it can grow past the screen edges in every direction */
+const ZW = html => `<div class="zwrap"><div class="zin" id="zin">${html}</div></div>`;
+function zoomFluid(){ if (ZM) ZM.destroy(); ZM = zoomable(vbody, $('#zin'), { fluid: true, min: .6, max: 5 }); }
+
+/* ================= viewers ================= */
+const VIEW = {};
+
+/* ---------- PDF ---------- */
+VIEW.pdf = async function(password){
+  await need('pdfjs/pdf.min.js');
+  const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = 'pdfjs/pdf.worker.min.js';
+  const data = new Uint8Array((await getBuf()).slice(0));
+  let pdf;
+  try { pdf = await lib.getDocument({ data, password, cMapUrl: 'pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: 'pdfjs/standard_fonts/', isEvalSupported: false }).promise; }
+  catch (e) { if (e && e.name === 'PasswordException') return askPassword(e.code === 2); throw e; }
+  const n = pdf.numPages; setMeta(`${n} sahifa`);
+  const first = await pdf.getPage(1); const base = first.getViewport({ scale: 1 });
+  vbody.innerHTML = '<div class="zwrap"><div class="zin pages" id="pdfPages"></div></div>';
+  const host = $('#pdfPages');
+  const fitW = () => Math.min(1.6, (vbody.clientWidth - 16) / base.width);
+  const pages = [];
+  for (let i = 1; i <= n; i++) { const el = document.createElement('div'); el.className = 'pdfpage'; el.dataset.p = i; el.innerHTML = `<span class="pn">${i}</span>`; host.appendChild(el); pages.push({ el, vp: i === 1 ? base : null, task: null, key: '' }); }
+  const size = () => { const s = fitW(); pages.forEach(p => { const v = p.vp || base; p.el.style.width = v.width * s + 'px'; p.el.style.height = v.height * s + 'px'; }); };
+  size();
+  const MAXPX = 16e6;
+  async function render(p){
+    const s = fitW(), z = ZM ? ZM.z : 1, dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const page = await pdf.getPage(+p.el.dataset.p);
+    if (!p.vp) { p.vp = page.getViewport({ scale: 1 }); size(); }
+    let q = s * z * dpr; const area = p.vp.width * p.vp.height * q * q; if (area > MAXPX) q *= Math.sqrt(MAXPX / area);
+    const key = q.toFixed(3); if (p.canvas && p.key === key) return;
+    const vp = page.getViewport({ scale: q });
+    const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+    if (p.task) { try { p.task.cancel(); } catch {} }
+    const task = page.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp }); p.task = task;
+    try { await task.promise; } catch { return; }
+    if (p.task !== task) return;
+    if (p.canvas) { p.canvas.width = 0; p.canvas.remove(); } p.canvas = c; p.key = key; p.el.prepend(c);
+  }
+  function release(p){ if (p.task) { try { p.task.cancel(); } catch {} p.task = null; } if (p.canvas) { p.canvas.width = 0; p.canvas.remove(); p.canvas = null; p.key = ''; } }
+  const visible = new Set();
+  const io = new IntersectionObserver(es => es.forEach(e => { const p = pages[+e.target.dataset.p - 1]; if (e.isIntersecting) { visible.add(p); render(p); } else { visible.delete(p); release(p); } }), { root: vbody, rootMargin: '900px 900px' });
+  pages.forEach(p => io.observe(p.el));
+  vfoot.hidden = false;
+  vfoot.innerHTML = `<span class="lbl" id="pgLbl">1 / ${n}</span><span class="sp"></span><button class="icon-btn" id="zOut" aria-label="Kiçiklaştiriş">${svgI('<path d="M5 12h14"/>')}</button><span class="lbl" id="zLbl" style="min-width:46px;text-align:center">100%</span><button class="icon-btn" id="zIn" aria-label="Kattalaştiriş">${svgI('<path d="M12 5v14M5 12h14"/>')}</button>`;
+  ZM = zoomable(vbody, host, { min: .5, max: 6, onChange: z => { const l = $('#zLbl'); if (l) l.textContent = Math.round(z * 100) + '%'; }, onCommit: () => visible.forEach(render), onResize: () => { size(); } });
+  $('#zIn').onclick = () => { ZM.to(ZM.z * 1.25); ZM.commit(); };
+  $('#zOut').onclick = () => { ZM.to(ZM.z / 1.25); ZM.commit(); };
+  const onScroll = () => {
+    const mid = vbody.getBoundingClientRect().top + vbody.clientHeight / 3; let lo = 0, hi = pages.length - 1, k = 0;
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (pages[m].el.getBoundingClientRect().top <= mid) { k = m; lo = m + 1; } else hi = m - 1; }
+    $('#pgLbl').textContent = `${k + 1} / ${n}`;
+  };
+  vbody.addEventListener('scroll', onScroll, { passive: true });
+  return () => { io.disconnect(); vbody.removeEventListener('scroll', onScroll); pages.forEach(release); pdf.destroy(); };
+};
+function askPassword(wrong){
+  vbody.innerHTML = `<form class="pw" id="pwForm"><b>PDF parol bilan himoyalangan</b><input id="pwIn" type="password" placeholder="Parol" autocomplete="off">${wrong ? '<span style="color:var(--danger);font-size:13.5px">Parol notöğri. Qayta kiriting.</span>' : ''}<button class="btn primary" type="submit">Oçiş</button></form>`;
+  setTimeout(() => $('#pwIn').focus(), 50);
+  $('#pwForm').onsubmit = async e => { e.preventDefault(); const pw = $('#pwIn').value; loading(); try { cleanup = await VIEW.pdf(pw); } catch (err) { viewUnknown(errorText(err)); } };
+  return null;
+}
+
+/* ---------- Word (.docx) ---------- */
+VIEW.docx = async function(){
+  const head = new Uint8Array(await getHead(4));
+  if (head.length >= 2 && !(head[0] === 0x50 && head[1] === 0x4B)) return VIEW.doc();
+  await needZip(); await need('docx-preview.min.js');
+  const buf = await getBuf();
+  vbody.innerHTML = '<div class="zwrap"><div class="zin docxhost" id="docxHost"></div></div>';
+  const host = $('#docxHost');
+  await window.docx.renderAsync(buf, host, null, { className: 'docx', inWrapper: true, ignoreWidth: false, ignoreHeight: false, breakPages: true, renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true, useBase64URL: true, experimental: true });
+  const secs = [...host.querySelectorAll('section.docx')];
+  setMeta(secs.length > 1 ? `${secs.length} sahifa` : '');
+  const fit = () => { const w = Math.max(...secs.map(x => x.offsetWidth), 1); return Math.min(1, (vbody.clientWidth - 12) / w); };
+  ZM = zoomable(vbody, host, { base: fit(), min: .6, max: 5, onResize: st => { st.base = fit(); } });
+};
+
+/* ---------- Word 97-2003 (.doc): text from the piece table ---------- */
+VIEW.doc = async function(){
+  await needXlsx();
+  const u8 = new Uint8Array(await getBuf());
+  if (u8[0] === 0x7B && u8[1] === 0x5C) return VIEW.rtf();
+  if (u8[0] === 0x50 && u8[1] === 0x4B) return VIEW.docx();
+  const inner = sniffDoc(u8);
+  if (inner) return showWordHtml(inner, u8);
+  if (looksText(u8)) return VIEW.text();
+  const cfb = XLSX.CFB.read(u8, { type: 'array' });
+  const wdE = XLSX.CFB.find(cfb, 'WordDocument'); if (!wdE) throw new Error('not a Word file');
+  const wd = new Uint8Array(wdE.content); const dv = new DataView(wd.buffer, wd.byteOffset, wd.byteLength);
+  const flags = dv.getUint16(0x0A, true);
+  if (flags & 0x0100) throw new Error('encrypted');
+  const tbl = XLSX.CFB.find(cfb, (flags & 0x0200) ? '1Table' : '0Table');
+  if (!tbl) throw new Error('no table stream');
+  const tb = new Uint8Array(tbl.content); const tdv = new DataView(tb.buffer, tb.byteOffset, tb.byteLength);
+  const ccpText = dv.getInt32(0x4C, true);
+  const fcClx = dv.getUint32(0x1A2, true), lcbClx = dv.getUint32(0x1A6, true);
+  let pos = fcClx, end = fcClx + lcbClx, plc = -1, lcb = 0;
+  while (pos < end) {
+    const t = tb[pos];
+    if (t === 1) { pos += 3 + tdv.getUint16(pos + 1, true); }
+    else if (t === 2) { lcb = tdv.getUint32(pos + 1, true); plc = pos + 5; break; }
+    else break;
+  }
+  if (plc < 0) throw new Error('no piece table');
+  const np = (lcb - 4) / 12; let text = '';
+  const cp1252 = new TextDecoder('windows-1252'), u16 = new TextDecoder('utf-16le');
+  for (let i = 0; i < np; i++) {
+    const cpS = tdv.getUint32(plc + i * 4, true), cpE = tdv.getUint32(plc + (i + 1) * 4, true);
+    const pcd = plc + (np + 1) * 4 + i * 8; const fcv = tdv.getUint32(pcd + 2, true);
+    const comp = (fcv & 0x40000000) !== 0, fc = fcv & 0x3FFFFFFF, len = cpE - cpS;
+    text += comp ? cp1252.decode(wd.subarray(fc / 2, fc / 2 + len)) : u16.decode(wd.subarray(fc, fc + len * 2));
+  }
+  if (ccpText > 0) text = text.slice(0, ccpText);
+  text = text.replace(/\x13[^\x13\x14\x15]*\x14/g, '').replace(/\x13[^\x14\x15]*\x15/g, '').replace(/[\x14\x15]/g, '')
+             .replace(/\x07/g, '\t').replace(/\x0B/g, '\n').replace(/\x0C/g, '\n\n').replace(/[\x00-\x08\x0E-\x1F]/g, '');
+  const paras = text.split('\r');
+  vbody.innerHTML = `<div class="note">Eski Word (.doc) formati: matn körsatilmoqda, rasmlar va bezaklar körinmaydi. Töliq köriniş uçun «Boşqa ilovada oçiş»ni tanlang.</div>${ZW(`<div class="paper">${paras.map(p => `<p>${esc(p) || '&nbsp;'}</p>`).join('')}</div>`)}`;
+  setMeta(`${paras.length} xatboşi`); zoomFluid();
+};
+
+/* ---------- "Word" files that are really HTML, MHT (web archive) or Word 2003 XML ----------
+   Sites such as lex.uz save HTML with a .doc name; Word opens these, so Bitik must too. */
+function sniffDoc(u8){
+  if (u8[0] === 0xD0 && u8[1] === 0xCF) return null;              /* real binary Word (OLE) */
+  const { text } = decodeText(u8.slice(0, 8192).buffer);
+  const h = text.replace(/^﻿/, '').trimStart().toLowerCase();
+  if (/^(mime-version:|from:|subject:|date:|x-mimeole:|content-type:\s*multipart)/.test(h) && /content-type:\s*multipart\/related/.test(h)) return 'mht';
+  if (/^<\?xml[\s\S]{0,600}<w:worddocument/.test(h)) return 'wordxml';
+  if (/^(<!doctype html|<html|<\?xml[\s\S]{0,400}<html|<head[\s>]|<body[\s>]|<meta[\s>]|<style[\s>]|<div[\s>]|<p[\s>]|<table[\s>]|<!--)/.test(h) && /<(html|body|p|div|table|span|br)[\s>/]/.test(h)) return 'html';
+  return null;
+}
+function qpDecode(s){ const out = []; s = s.replace(/=\r?\n/g, ''); for (let i = 0; i < s.length; i++) { const c = s[i]; if (c === '=' && /^[0-9A-Fa-f]{2}$/.test(s.substr(i + 1, 2))) { out.push(parseInt(s.substr(i + 1, 2), 16)); i += 2; } else out.push(s.charCodeAt(i) & 0xFF); } return new Uint8Array(out); }
+function b64Decode(s){ const bin = atob(s.replace(/[^A-Za-z0-9+/=]/g, '')); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+function parseMht(u8){
+  const raw = new TextDecoder('latin1').decode(u8);
+  const bm = /boundary="?([^";\r\n]+)"?/i.exec(raw); if (!bm) throw new Error('mht');
+  const parts = raw.split('--' + bm[1]).slice(1);
+  let html = null; const files = new Map(), urls = [];
+  for (const part of parts) {
+    const sep = part.search(/\r?\n\r?\n/); if (sep < 0) continue;
+    const head = part.slice(0, sep), body = part.slice(sep).replace(/^\r?\n\r?\n/, '').replace(/\r?\n$/, '');
+    const hv = n => { const m = new RegExp('^' + n + ':\\s*([^\\r\\n]+(?:\\r?\\n[ \\t][^\\r\\n]+)*)', 'im').exec(head); return m ? m[1].replace(/\r?\n[ \t]/g, ' ').trim() : ''; };
+    const type = hv('Content-Type').toLowerCase(), enc = hv('Content-Transfer-Encoding').toLowerCase();
+    const bytes = enc === 'base64' ? b64Decode(body) : enc === 'quoted-printable' ? qpDecode(body) : new Uint8Array([...body].map(c => c.charCodeAt(0) & 0xFF));
+    if (!html && type.startsWith('text/html')) { const cs = (/charset="?([\w-]+)/.exec(type) || [])[1] || 'utf-8'; try { html = new TextDecoder(cs).decode(bytes); } catch { html = new TextDecoder('utf-8').decode(bytes); } continue; }
+    const loc = hv('Content-Location'), cid = hv('Content-ID').replace(/^<|>$/g, '');
+    if (/^image\//.test(type)) { const u = URL.createObjectURL(new Blob([bytes], { type: type.split(';')[0] })); urls.push(u); if (loc) { files.set(loc, u); files.set(loc.replace(/^.*[\\/]/, ''), u); } if (cid) files.set('cid:' + cid, u); }
+  }
+  if (!html) throw new Error('mht');
+  return { html, files, urls };
+}
+function wordXmlToHtml(text){
+  const d = new DOMParser().parseFromString(text, 'application/xml'), W = 'http://schemas.microsoft.com/office/word/2003/wordml';
+  let h = '';
+  for (const p of d.getElementsByTagNameNS(W, 'p')) {
+    let ph = '';
+    for (const r of p.getElementsByTagNameNS(W, 'r')) {
+      let t = [...r.getElementsByTagNameNS(W, 't')].map(x => x.textContent).join('');
+      if (!t) { if (r.getElementsByTagNameNS(W, 'br').length) ph += '<br>'; continue; }
+      t = esc(t); const pr = r.getElementsByTagNameNS(W, 'rPr')[0];
+      if (pr && pr.getElementsByTagNameNS(W, 'b').length) t = `<b>${t}</b>`;
+      if (pr && pr.getElementsByTagNameNS(W, 'i').length) t = `<i>${t}</i>`;
+      if (pr && pr.getElementsByTagNameNS(W, 'u').length) t = `<u>${t}</u>`;
+      ph += t;
+    }
+    const jc = p.getElementsByTagNameNS(W, 'jc')[0], al = jc ? jc.getAttributeNS(W, 'val') || jc.getAttribute('w:val') : '';
+    h += `<p${al && al !== 'left' ? ` style="text-align:${al === 'both' ? 'justify' : al}"` : ''}>${ph || '&nbsp;'}</p>`;
+  }
+  return '<body>' + h + '</body>';
+}
+/* keep the document's own CSS but confine it to the page so it can't restyle the app */
+function scopeCss(css, scope){
+  if (!css.trim() || typeof CSSStyleSheet === 'undefined') return '';
+  const sheet = new CSSStyleSheet(); try { sheet.replaceSync(css.replace(/@import[^;]+;/g, '')); } catch { return ''; }
+  const out = [];
+  const walk = (rules, wrap) => { for (const r of rules) {
+    if (r.type === 1) {
+      const sel = r.selectorText.split(',').map(x => { x = x.trim().replace(/^(html|body)\b\s*/i, ''); return (scope + ' ' + x).trim(); }).join(', ');
+      const body = r.style.cssText.replace(/position\s*:\s*(fixed|absolute)/gi, 'position:static');
+      if (body) out.push(wrap(`${sel}{${body}}`));
+    } else if (r.type === 4) { const c = r.conditionText || (r.media && r.media.mediaText) || ''; if (/print/i.test(c) && !/screen|all/i.test(c)) continue; walk(r.cssRules, x => wrap(`@media ${c}{${x}}`)); }
+  } };
+  walk(sheet.cssRules, x => x);
+  return out.join('\n');
+}
+async function showWordHtml(kind, u8){
+  let html, files = new Map(), urls = [];
+  if (kind === 'mht') ({ html, files, urls } = parseMht(u8));
+  else { let { text } = decodeText(u8.buffer.byteLength === u8.byteLength ? u8.buffer : u8.slice().buffer);
+    /* a page declaring windows-1251 that is not valid UTF-8 was already decoded as 1251 by decodeText */
+    html = kind === 'wordxml' ? wordXmlToHtml(text) : text; }
+  const d = new DOMParser().parseFromString(html, 'text/html');
+  const css = [...d.querySelectorAll('style')].map(x => x.textContent).join('\n');
+  d.querySelectorAll('script,noscript,iframe,frame,frameset,object,embed,applet,link,meta,base,form,input,button,select,textarea,style,title,xml,template').forEach(e => e.remove());
+  const tw = d.createTreeWalker(d.body, NodeFilter.SHOW_COMMENT); const cm = []; let c; while ((c = tw.nextNode())) cm.push(c); cm.forEach(x => x.remove());
+  d.body.querySelectorAll('*').forEach(el => {
+    for (const a of [...el.attributes]) if (/^on/i.test(a.name)) el.removeAttribute(a.name);
+    if (el.tagName === 'A') { const href = el.getAttribute('href') || ''; if (!/^(https?:|mailto:|tel:|#)/i.test(href.trim())) el.removeAttribute('href'); else el.setAttribute('rel', 'noopener'); }
+    if (el.tagName === 'IMG') { const src = (el.getAttribute('src') || '').trim(); const m = files.get(src) || files.get(src.replace(/^.*[\\/]/, '')); if (m) el.setAttribute('src', m); else if (!/^data:image\//i.test(src)) el.removeAttribute('src'); el.removeAttribute('srcset'); }
+  });
+  const scoped = scopeCss(css, '.paper.wdoc');
+  vbody.innerHTML = ZW('<div class="paper wdoc"></div>');
+  if (scoped) { const st = document.createElement('style'); st.textContent = scoped; vbody.prepend(st); }
+  const paper = vbody.querySelector('.wdoc');
+  paper.append(...[...d.body.childNodes].map(n => document.adoptNode(n)));
+  if (!paper.textContent.trim() && !paper.querySelector('img,table')) throw new Error('empty');
+  zoomFluid();
+  return () => urls.forEach(URL.revokeObjectURL);
+}
+
+/* ---------- RTF ---------- */
+VIEW.rtf = async function(){
+  const u8 = new Uint8Array(await getBuf());
+  const src = new TextDecoder('latin1').decode(u8);
+  const html = rtfToHtml(src);
+  vbody.innerHTML = ZW(`<div class="paper">${html}</div>`); zoomFluid();
+};
+function rtfToHtml(s){
+  let i = 0, out = '', para = '', st = { b:0, i:0, u:0, skip:0, uc:1 }; const stack = [];
+  let cp = 'windows-1252', bytes = [];
+  const SKIP = new Set(['fonttbl','colortbl','stylesheet','info','pict','object','header','footer','headerl','headerr','footerl','footerr','listtable','listoverridetable','rsidtbl','generator','themedata','colorschememapping','datastore','latentstyles','xmlnsTbl','mmathPr','fldinst','bkmkstart','bkmkend','pgdsctbl','revtbl','filetbl','wgrffmtfilter','nonshppict','shppict']);
+  const flushBytes = () => { if (bytes.length) { try { addText(new TextDecoder(cp).decode(new Uint8Array(bytes))); } catch { addText(String.fromCharCode(...bytes)); } bytes = []; } };
+  const addText = t => { if (st.skip) return; let h = esc(t); if (st.b) h = `<b>${h}</b>`; if (st.i) h = `<i>${h}</i>`; if (st.u) h = `<u>${h}</u>`; para += h; };
+  const endPara = () => { flushBytes(); out += `<p>${para || '&nbsp;'}</p>`; para = ''; };
+  let ucSkip = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (c === '{') { flushBytes(); stack.push({ ...st }); i++; if (s.startsWith('\\*', i)) { st.skip = 1; } continue; }
+    if (c === '}') { flushBytes(); st = stack.pop() || st; i++; continue; }
+    if (c === '\\') {
+      const n = s[i + 1];
+      if (n === "'") { const h = parseInt(s.substr(i + 2, 2), 16); if (ucSkip > 0) ucSkip--; else if (!st.skip) bytes.push(h); i += 4; continue; }
+      if (n === '\\' || n === '{' || n === '}') { flushBytes(); addText(n); i += 2; continue; }
+      if (n === '~') { flushBytes(); addText(' '); i += 2; continue; }
+      if (n === '-' || n === '_') { i += 2; continue; }
+      if (n === '\n' || n === '\r') { endPara(); i += 2; continue; }
+      const m = /^([a-zA-Z]+)(-?\d+)? ?/.exec(s.slice(i + 1, i + 40));
+      if (!m) { i += 2; continue; }
+      i += 1 + m[0].length; const w = m[1], arg = m[2] !== undefined ? parseInt(m[2]) : null;
+      flushBytes();
+      if (SKIP.has(w)) { st.skip = 1; continue; }
+      switch (w) {
+        case 'par': case 'sect': if (!st.skip) endPara(); break;
+        case 'line': if (!st.skip) para += '<br>'; break;
+        case 'tab': addText('\t'); break;
+        case 'cell': addText('\t'); break;
+        case 'row': if (!st.skip) endPara(); break;
+        case 'page': if (!st.skip) endPara(); break;
+        case 'b': st.b = arg === 0 ? 0 : 1; break;
+        case 'i': st.i = arg === 0 ? 0 : 1; break;
+        case 'ul': st.u = arg === 0 ? 0 : 1; break;
+        case 'ulnone': st.u = 0; break;
+        case 'plain': st.b = st.i = st.u = 0; break;
+        case 'ansicpg': if (arg) cp = arg === 65001 ? 'utf-8' : 'windows-' + arg; break;
+        case 'uc': st.uc = arg || 0; break;
+        case 'u': { let code = arg < 0 ? arg + 65536 : arg; addText(String.fromCharCode(code)); ucSkip = st.uc; break; }
+        case 'emdash': addText('—'); break; case 'endash': addText('–'); break;
+        case 'lquote': addText('‘'); break; case 'rquote': addText('’'); break; case 'ldblquote': addText('“'); break; case 'rdblquote': addText('”'); break;
+        case 'bullet': addText('•'); break;
+      }
+      continue;
+    }
+    if (c === '\r' || c === '\n') { i++; continue; }
+    if (ucSkip > 0) { ucSkip--; i++; continue; }
+    if (!st.skip) { bytes.push(c.charCodeAt(0) & 0xFF); }
+    i++;
+  }
+  flushBytes(); if (para) endPara();
+  return out;
+}
+
+/* ---------- OpenDocument text & slides ---------- */
+async function odfDoc(){ await needZip(); const z = await JSZip.loadAsync(await getBuf()); const xml = await z.file('content.xml').async('string'); return { z, dom: new DOMParser().parseFromString(xml, 'application/xml') }; }
+const T_NS = 'urn:oasis:names:tc:opendocument:xmlns:text:1.0';
+async function odfInline(node, z, urls){
+  let h = '';
+  for (const n of node.childNodes) {
+    if (n.nodeType === 3) { h += esc(n.nodeValue); continue; }
+    if (n.nodeType !== 1) continue;
+    const ln = n.localName;
+    if (ln === 's') h += ' '.repeat(+(n.getAttributeNS(T_NS, 'c') || 1));
+    else if (ln === 'tab') h += '\t';
+    else if (ln === 'line-break') h += '<br>';
+    else if (ln === 'image') { const href = n.getAttribute('xlink:href'); const f = href && z.file(href); if (f) { const u = URL.createObjectURL(await f.async('blob')); urls.push(u); h += `<img src="${u}" alt="">`; } }
+    else if (ln === 'note') continue;
+    else h += await odfInline(n, z, urls);
+  }
+  return h;
+}
+async function odfBlocks(node, z, urls){
+  let h = '';
+  for (const n of node.children) {
+    const ln = n.localName;
+    if (ln === 'h') { const l = Math.min(3, +(n.getAttributeNS(T_NS, 'outline-level') || 1)); h += `<h${l}>${await odfInline(n, z, urls)}</h${l}>`; }
+    else if (ln === 'p') h += `<p>${await odfInline(n, z, urls) || '&nbsp;'}</p>`;
+    else if (ln === 'list') { h += '<ul>'; for (const li of n.children) h += `<li>${await odfBlocks(li, z, urls)}</li>`; h += '</ul>'; }
+    else if (ln === 'table') { h += '<table>'; for (const row of n.getElementsByTagNameNS('*', 'table-row')) { h += '<tr>'; for (const c of row.children) if (c.localName === 'table-cell') h += `<td>${await odfBlocks(c, z, urls)}</td>`; h += '</tr>'; } h += '</table>'; }
+    else if (ln === 'section' || ln === 'frame' || ln === 'text-box' || ln === 'list-item' || ln === 'list-header') h += await odfBlocks(n, z, urls);
+  }
+  return h;
+}
+VIEW.odt = async function(){
+  const { z, dom } = await odfDoc(); const urls = [];
+  const body = dom.getElementsByTagNameNS('*', 'text')[0];
+  vbody.innerHTML = ZW(`<div class="paper">${body ? await odfBlocks(body, z, urls) : ''}</div>`); zoomFluid();
+  return () => urls.forEach(URL.revokeObjectURL);
+};
+VIEW.odp = async function(){
+  const { z, dom } = await odfDoc(); const urls = [];
+  const pagesEl = [...dom.getElementsByTagNameNS('*', 'page')];
+  let h = '';
+  for (let k = 0; k < pagesEl.length; k++) {
+    const ps = [...pagesEl[k].getElementsByTagNameNS('*', 'p')];
+    const txt = []; for (const p of ps) { const t = await odfInline(p, z, urls); if (t.trim()) txt.push(t); }
+    h += `<div class="slide-card"><div class="sn">${k + 1}-slayd</div>${txt.map(t => `<p>${t}</p>`).join('') || '<p style="color:#888;font-size:14px;font-weight:400">Matn yöq</p>'}</div>`;
+  }
+  vbody.innerHTML = `<div class="note" style="margin:10px 8px">OpenDocument taqdimoti: slaydlar matni körsatilmoqda.</div>${ZW(`<div class="slides">${h}</div>`)}`;
+  setMeta(`${pagesEl.length} slayd`); zoomFluid();
+  return () => urls.forEach(URL.revokeObjectURL);
+};
+
+/* ---------- PowerPoint (.pptx) ---------- */
+VIEW.pptx = async function(){
+  await need('pptx-preview.umd.js');
+  const buf = await getBuf();
+  vbody.innerHTML = '<div class="zwrap"><div class="zin pptxhost" id="pptxHost"></div></div>';
+  const host = $('#pptxHost');
+  const w = Math.max(280, Math.min(960, vbody.clientWidth - 16));
+  const pv = window.pptxPreview.init(host, { width: w, height: Math.round(w * 9 / 16), mode: 'list' });
+  await pv.preview(buf);
+  const count = host.querySelectorAll('.pptx-preview-slide-wrapper').length;
+  if (count) setMeta(`${count} slayd`);
+  ZM = zoomable(vbody, host, { min: .6, max: 5 });
+  return () => { try { pv.destroy && pv.destroy(); } catch {} };
+};
+
+/* ---------- PowerPoint 97-2003 (.ppt): slide text ---------- */
+VIEW.ppt = async function(){
+  await needXlsx();
+  const u8 = new Uint8Array(await getBuf());
+  if (u8[0] === 0x50 && u8[1] === 0x4B) return VIEW.pptx();
+  const cfb = XLSX.CFB.read(u8, { type: 'array' });
+  const st = XLSX.CFB.find(cfb, 'PowerPoint Document'); if (!st) throw new Error('not a PowerPoint file');
+  const b = new Uint8Array(st.content); const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const u16 = new TextDecoder('utf-16le'), l1 = new TextDecoder('windows-1252');
+  const slides = []; let curS = null; const loose = [];
+  function walk(start, end, inSlide, skip){
+    let p = start;
+    while (p + 8 <= end) {
+      const verInst = dv.getUint16(p, true), type = dv.getUint16(p + 2, true), len = dv.getUint32(p + 4, true);
+      const ver = verInst & 0xF, body = p + 8, next = body + len;
+      if (next > end || len < 0) break;
+      if (ver === 0xF) {
+        if (type === 0x03EE) { curS = []; slides.push(curS); walk(body, next, true, false); curS = null; }
+        else if (type === 0x03F0 || type === 0x03F8 || type === 0x0FC9 || type === 0x0FD9) { /* notes, masters, handouts */ }
+        else walk(body, next, inSlide, skip);
+      } else if (type === 0x0FA0 || type === 0x0FA8) {
+        const t = (type === 0x0FA0 ? u16.decode(b.subarray(body, next)) : l1.decode(b.subarray(body, next))).replace(/\x0B/g, '\n').trim();
+        if (t && !/^\*$/.test(t)) (inSlide && curS ? curS : loose).push(t);
+      }
+      p = next;
+    }
+  }
+  walk(0, b.length, false, false);
+  let groups = slides.filter(s => s.length);
+  if (!groups.length && loose.length) groups = [loose];
+  const cards = groups.map((g, k) => `<div class="slide-card"><div class="sn">${k + 1}-slayd</div>${g.map(t => t.split('\r').map(x => `<p>${esc(x)}</p>`).join('')).join('')}</div>`).join('') || '<p class="note">Bu faylda matn topilmadi.</p>';
+  vbody.innerHTML = `<div class="note" style="margin:10px 8px">Eski PowerPoint (.ppt) formati: slaydlar matni körsatilmoqda. Töliq köriniş uçun «Boşqa ilovada oçiş»ni tanlang.</div>${ZW(`<div class="slides">${cards}</div>`)}`;
+  zoomFluid();
+  setMeta(`${groups.length} slayd`);
+};
+
+/* ---------- spreadsheets ---------- */
+VIEW.csv = async function(){ const { text, enc } = decodeText(await getBuf()); await needXlsx(); return showWorkbook(Object.assign(XLSX.read(text, { type: 'string', raw: true }), { __preferW: true }), enc); };
+VIEW.sheet = async function(){
+  await needXlsx();
+  const u8 = new Uint8Array(await getBuf());
+  let wb;
+  try { wb = /^(ods|ots|fods)$/.test(cur.d.ext) ? Object.assign(XLSX.read(u8, { type: 'array', cellDates: true }), { __preferW: true }) : XLSX.read(u8, { type: 'array', cellNF: true, cellText: false, sheetStubs: true }); }
+  catch (e) { if (/password|encrypt/i.test(e.message)) throw new Error('password'); throw e; }
+  return showWorkbook(wb);
+};
+function excelDate(v, z){
+  const d = new Date(Math.round((v - 25569) * 864e5)), p2 = n => String(n).padStart(2, '0');
+  const MON = ['yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentabr','oktabr','noyabr','dekabr'];
+  const toks = z.replace(/\[[^\]]*\]|"[^"]*"|\\./g, '').toLowerCase().match(/yyyy|yy|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s|am\/pm|[^a-z]+|[a-z]/g) || [];
+  let out = '', prevH = false;
+  toks.forEach((t, i) => {
+    const nextS = toks.slice(i + 1).find(x => /^[a-z]/.test(x)); const minute = (t === 'mm' || t === 'm') && (prevH || (nextS && nextS[0] === 's'));
+    if (/^h/.test(t)) prevH = true; else if (/^[ymd]/.test(t)) prevH = false;
+    switch (t) {
+      case 'yyyy': out += d.getUTCFullYear(); break; case 'yy': out += p2(d.getUTCFullYear() % 100); break;
+      case 'mmmm': case 'mmm': out += MON[d.getUTCMonth()]; break;
+      case 'mm': out += minute ? p2(d.getUTCMinutes()) : p2(d.getUTCMonth() + 1); break;
+      case 'm': out += minute ? d.getUTCMinutes() : d.getUTCMonth() + 1; break;
+      case 'dd': out += p2(d.getUTCDate()); break; case 'd': out += d.getUTCDate(); break;
+      case 'dddd': case 'ddd': out += ['yakşanba','duşanba','seşanba','çorşanba','payşanba','juma','şanba'][d.getUTCDay()]; break;
+      case 'hh': out += p2(d.getUTCHours()); break; case 'h': out += d.getUTCHours(); break;
+      case 'ss': out += p2(d.getUTCSeconds()); break; case 's': out += d.getUTCSeconds(); break;
+      case 'am/pm': break;
+      default: if (!/^[a-z]$/.test(t)) out += t;
+    }
+  });
+  return out.trim() || d.toISOString().slice(0, 10);
+}
+function cellText(c, preferW){
+  if (preferW && c.w != null) return c.w;
+  if (c.t === 'z') return c.f ? '=' + c.f : '';
+  if (c.t === 'e') return c.w || '#XATO';
+  if (c.t === 'b') return c.v ? 'TRUE' : 'FALSE';
+  if (c.t === 'n') {
+    const z = c.z && c.z !== 'General' ? String(c.z) : '';
+    if (z) { try { return XLSX.SSF.format(z, c.v); } catch {} if (/[dy]/i.test(z.replace(/\[[^\]]*\]|"[^"]*"|\\./g, ''))) return excelDate(c.v, z); }
+    try { return XLSX.SSF.format('General', c.v); } catch { return String(c.v); }
+  }
+  if (c.t === 'd' && c.v instanceof Date) return c.v.toISOString().slice(0, 10);
+  return c.w != null ? c.w : c.v != null ? String(c.v) : '';
+}
+function colName(n){ let s = ''; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+function showWorkbook(wb, enc){
+  const names = wb.SheetNames.filter(n => wb.Sheets[n]);
+  const MAXR = 3000, MAXC = 200;
+  let si = 0, editing = false, selAddr = null;
+  vbody.innerHTML = '<div class="sheet-wrap" id="sw"><div class="zwrap"><div class="zin" id="szin"></div></div></div>';
+  const sw = $('#sw'), szin = $('#szin');
+  vfoot.innerHTML = `<div class="tabs" id="stabs">${names.map((n, i) => `<button data-i="${i}">${esc(n)}</button>`).join('')}</div>`;
+  vfoot.hidden = names.length < 2;
+  const cellbar = document.createElement('div'); cellbar.className = 'cellbar gut'; cellbar.hidden = true; $('#viewer').insertBefore(cellbar, vfoot);
+  let editbar = null;
+  ZM = zoomable(sw, szin, { min: .4, max: 4, doubleTap: false });
+
+  function show(i, keepScroll){
+    si = i; const ws = wb.Sheets[names[i]];
+    document.querySelectorAll('#stabs button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i ? 'true' : 'false'));
+    const ref = ws['!ref'];
+    const r = ref ? XLSX.utils.decode_range(ref) : { s: { r: 0, c: 0 }, e: { r: 0, c: 0 } };
+    if (!ref && !editing) { szin.innerHTML = '<p class="note">Bu varaq böş.</p>'; setMeta(`${names.length} varaq`); return; }
+    const extraR = editing ? 20 : 0, extraC = editing ? 5 : 0;
+    const rows = Math.min(r.e.r + 1 + extraR, MAXR), cols = Math.min(r.e.c + 1 + extraC, MAXC);
+    const span = new Map(), hide = new Set();
+    (ws['!merges'] || []).forEach(m => { span.set(m.s.r + ':' + m.s.c, [m.e.r - m.s.r + 1, m.e.c - m.s.c + 1]); for (let y = m.s.r; y <= m.e.r; y++) for (let x = m.s.c; x <= m.e.c; x++) if (y !== m.s.r || x !== m.s.c) hide.add(y + ':' + x); });
+    let h = '<table class="grid"><thead><tr><th></th>';
+    for (let c = 0; c < cols; c++) h += `<th>${colName(c)}</th>`;
+    h += '</tr></thead><tbody>';
+    for (let R = 0; R < rows; R++) {
+      h += `<tr><th>${R + 1}</th>`;
+      for (let C = 0; C < cols; C++) {
+        const key = R + ':' + C; if (hide.has(key)) continue;
+        const addr = colName(C) + (R + 1), cell = ws[addr];
+        const sp = span.get(key); const at = sp ? ` rowspan="${sp[0]}" colspan="${sp[1]}"` : '';
+        const v = cell ? cellText(cell, wb.__preferW) : '';
+        h += `<td${at}${cell && cell.t === 'n' ? ' class="n"' : ''} data-a="${addr}">${esc(v)}</td>`;
+      }
+      h += '</tr>';
+    }
+    h += '</tbody></table>';
+    const big = (r.e.r + 1 > MAXR || r.e.c + 1 > MAXC) ? `<p class="note">Varaq katta: birinçi ${MAXR} qator va ${MAXC} ustun körsatildi.</p>` : '';
+    szin.innerHTML = h + big;
+    if (!keepScroll) sw.scrollTo(0, 0);
+    if (selAddr) { const td = szin.querySelector(`td[data-a="${selAddr}"]`); if (td) td.classList.add('sel'); }
+    setMeta([`${names.length} varaq`, `${r.e.r + 1} qator`, enc, cur && cur.dirty ? 'saqlanmagan' : ''].filter(Boolean).join(' · '));
+  }
+
+  function rawOf(cell){
+    if (!cell) return '';
+    if (cell.f) return '=' + cell.f;
+    if (cell.t === 'n' && !cell.z) return String(cell.v);
+    if (cell.t === 'd' && cell.v instanceof Date) return cell.v.toISOString().slice(0, 10);
+    return cellText(cell, wb.__preferW);
+  }
+  function setCell(addr, raw){
+    const ws = wb.Sheets[names[si]], old = ws[addr], t = raw.trim();
+    if (t === '') delete ws[addr];
+    else if (t[0] === '=' && t.length > 1) ws[addr] = { t: 'z', f: t.slice(1) };
+    else if (/^-?\d+(?:[.,]\d+)?$/.test(t)) ws[addr] = { t: 'n', v: parseFloat(t.replace(',', '.')), ...(old && old.t === 'n' && old.z ? { z: old.z } : {}) };
+    else ws[addr] = { t: 's', v: raw };
+    const pos = XLSX.utils.decode_cell(addr);
+    const rg = ws['!ref'] ? XLSX.utils.decode_range(ws['!ref']) : { s: { r: pos.r, c: pos.c }, e: { r: pos.r, c: pos.c } };
+    rg.s.r = Math.min(rg.s.r, pos.r); rg.s.c = Math.min(rg.s.c, pos.c); rg.e.r = Math.max(rg.e.r, pos.r); rg.e.c = Math.max(rg.e.c, pos.c);
+    ws['!ref'] = XLSX.utils.encode_range(rg);
+    cur.dirty = true; $('#editLbl').textContent = 'Saqlaş';
+  }
+  function select(td){
+    szin.querySelectorAll('td.sel').forEach(x => x.classList.remove('sel'));
+    if (!td) { cellbar.hidden = true; selAddr = null; return; }
+    td.classList.add('sel'); selAddr = td.dataset.a;
+    const cell = wb.Sheets[names[si]][selAddr];
+    cellbar.hidden = false;
+    if (!editing) { cellbar.innerHTML = `<b>${selAddr}</b><span>${esc(cell ? (cell.f ? '=' + cell.f + '  →  ' : '') + cellText(cell, wb.__preferW) : '')}</span>`; return; }
+    cellbar.innerHTML = `<b>${selAddr}</b><input id="cellIn" type="text" enterkeyhint="next" autocomplete="off" aria-label="${selAddr} qiymati"><button class="ok" id="cellOk">OK</button>`;
+    const inp = $('#cellIn'); inp.value = rawOf(cell); inp.focus(); inp.select();
+    const commit = move => {
+      const before = rawOf(wb.Sheets[names[si]][selAddr]);
+      if (inp.value !== before) { setCell(selAddr, inp.value); td.textContent = cellText(wb.Sheets[names[si]][selAddr] || { t: 's', v: '' }, false); td.classList.add('ed'); }
+      if (move) { const p = XLSX.utils.decode_cell(selAddr); const nx = szin.querySelector(`td[data-a="${colName(p.c)}${p.r + 2}"]`); if (nx) { select(nx); nx.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return; } }
+      select(null);
+    };
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); commit(true); } if (e.key === 'Escape') select(null); };
+    $('#cellOk').onclick = () => commit(false);
+  }
+  sw.addEventListener('click', e => { const td = e.target.closest('td[data-a]'); select(td || null); });
+  vfoot.onclick = e => { const b = e.target.closest('[data-i]'); if (b) { select(null); show(+b.dataset.i); } };
+
+  async function save(thenClose){
+    const isCsv = cur.d.kind === 'csv';
+    const base = cur.name.split('/').pop().replace(/\.[^.]+$/, ''), outName = base + (isCsv ? '.csv' : '.xlsx');
+    let data, mime;
+    if (isCsv) { data = new Blob(['﻿' + XLSX.utils.sheet_to_csv(wb.Sheets[names[0]], { FS: /;/.test(XLSX.utils.sheet_to_csv(wb.Sheets[names[0]]).split('\n')[0]) ? ';' : ',' })], { type: 'text/csv' }); mime = 'text/csv'; }
+    else { data = new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true })]); mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; }
+    pendingSave = { thenClose };
+    if (NATIVE) { const b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(data); }); NATIVE.saveFile(outName, mime, b64); }
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = outName; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); window.bitikSaved(true, outName); }
+  }
+  function startEdit(){
+    if (editing) { save(false); return; }
+    editing = true; $('#editBtn').classList.add('on'); $('#editLbl').textContent = 'Saqlaş'; sw.classList.add('editing');
+    editbar = document.createElement('div'); editbar.className = 'editbar gut';
+    const ext = cur.d.ext;
+    editbar.innerHTML = `<span>${esc(T('Tahrirlaş rejimi: katakka bosing.'))}${cur.d.kind === 'csv' ? '' : ' ' + esc(T('Fayl .xlsx bölib saqlanadi; şrift va ranglar saqlanmaydi.'))}${(cur.d.kind !== 'csv' && ext !== 'xlsx') || cur.inArchive ? ' ' + esc(T('Asl fayl özgarmaydi.')) : ''}</span><button class="btn small" id="editDone">${esc(T('Tugatiş'))}</button>`;
+    $('#viewer').insertBefore(editbar, vbody);
+    $('#editDone').onclick = stopEdit;
+    show(si, true);
+  }
+  function stopEdit(){
+    const done = () => { editing = false; $('#editBtn').classList.remove('on'); $('#editLbl').textContent = 'Tahrirlaş'; sw.classList.remove('editing'); if (editbar) { editbar.remove(); editbar = null; } select(null); show(si, true); };
+    if (cur.dirty) return dialog('Özgarişlar saqlanmagan.', [['Saqlaş', 'primary', () => save(false).then(done)], ['Saqlamasdan tugatiş', '', () => { cur.dirty = false; reloadOriginal(); done(); }], ['Bekor qiliş', '', null]]);
+    done();
+  }
+  async function reloadOriginal(){ /* drop edits: reopen the same file */ const f = { url: cur.url, name: cur.name, mime: cur.mime, size: cur.size, token: cur.token, uri: cur.uri }; setTimeout(() => openFile(f), 0); }
+  cur.onEdit = startEdit;
+  cur.save = thenClose => save(thenClose);
+  show(0);
+  return () => { cellbar.remove(); if (editbar) editbar.remove(); };
+}
+let pendingSave = null;
+window.bitikSaved = (ok, name) => {
+  toast(ok ? `«${name}» saqlandi` : 'Saqlaş bekor qilindi');
+  const ps = pendingSave; pendingSave = null;
+  if (ok && cur) { cur.dirty = false; if (!$('#editBtn').classList.contains('on')) $('#editLbl').textContent = 'Tahrirlaş'; if (ps && ps.thenClose) closeViewer(true); }
+};
+
+/* ---------- text, JSON, code ---------- */
+function jsonPretty(src){
+  // re-indents without parsing numbers, so long IDs and exact decimals stay as written
+  let out = '', ind = 0, i = 0; const n = src.length; const pad = () => '\n' + '  '.repeat(ind);
+  while (i < n) {
+    const c = src[i];
+    if (c === '"') { let j = i + 1; while (j < n && src[j] !== '"') j += src[j] === '\\' ? 2 : 1; out += src.slice(i, j + 1); i = j + 1; continue; }
+    if (c === ' ' || c === '\n' || c === '\r' || c === '\t') { i++; continue; }
+    if (c === '{' || c === '[') {
+      let j = i + 1; while (j < n && /\s/.test(src[j])) j++;
+      if (src[j] === (c === '{' ? '}' : ']')) { out += c + src[j]; i = j + 1; continue; }
+      ind++; out += c + pad(); i++; continue;
+    }
+    if (c === '}' || c === ']') { ind--; out += pad() + c; i++; continue; }
+    if (c === ',') { out += ',' + pad(); i++; continue; }
+    if (c === ':') { out += ': '; i++; continue; }
+    out += c; i++;
+  }
+  return out;
+}
+function jsonHighlight(s){
+  return s.replace(/("(?:[^"\\]|\\.)*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false|null)\b|([{}\[\],])|([&<>])/g, (m, str, colon, num, lit, punc, special) => {
+    if (str) return colon ? `<span class="k">${esc(str)}</span><span class="p">${colon}</span>` : `<span class="s">${esc(str)}</span>`;
+    if (num) return `<span class="n">${num}</span>`;
+    if (lit) return `<span class="l">${lit}</span>`;
+    if (punc) return `<span class="p">${punc}</span>`;
+    return esc(special);
+  });
+}
+function detectJson(text, ext){
+  const t = text.trim(); if (!t) return null;
+  if (/^[\[{]/.test(t)) { try { JSON.parse(t); return { mode: 'json', pretty: jsonPretty(t) }; } catch (e) { if (/^(json|geojson|har)$/.test(ext)) return { mode: 'bad', err: e.message }; } }
+  const lines = t.split(/\r?\n/).filter(l => l.trim());
+  if (lines.length > 1 && lines.length < 200000 && /^[\[{]/.test(lines[0].trim())) {
+    try { lines.forEach(l => JSON.parse(l)); return { mode: 'jsonl', pretty: lines.map(l => jsonPretty(l.trim())).join('\n\n'), count: lines.length }; } catch {}
+  }
+  return null;
+}
+VIEW.text = async function(){
+  const LIMIT = 4 * 1024 * 1024;
+  const cut = cur.size > LIMIT;
+  const buf = cut ? await getHead(LIMIT) : await getBuf(); const u8 = new Uint8Array(buf);
+  if (!looksText(u8) && !/^(json|xml|txt)$/.test(cur.d.ext)) return viewUnknown();
+  let { text, enc } = decodeText(buf);
+  const js = cut ? null : detectJson(text, cur.d.ext);
+  let mode = js && js.mode !== 'bad' ? 'pretty' : 'raw', wrap = !js;
+  const render = () => {
+    const body = mode === 'pretty' ? js.pretty : text;
+    const lines = body.split('\n').length;
+    const hl = (mode === 'pretty' || (js && js.mode === 'json')) && body.length < 2.5e6 ? jsonHighlight(body) : esc(body);
+    const gutter = wrap ? '' : `<pre class="gutter">${Array.from({ length: lines }, (_, k) => k + 1).join('\n')}</pre>`;
+    vbody.innerHTML = (cut ? '<div class="note" style="margin:8px">Fayl katta: birinçi 4 MB körsatildi.</div>' : '') + (js && js.mode === 'bad' ? `<div class="note" style="margin:8px">JSON xatosi: ${esc(js.err)}</div>` : '')
+      + ZW(`<div class="code${wrap ? ' wrap' : ''}">${gutter}<pre class="src">${hl}</pre></div>`);
+    const z = ZM ? ZM.z : 1; if (ZM) ZM.destroy(); ZM = zoomable(vbody, $('#zin'), { fluid: true, min: .5, max: 4, z });
+    setMeta([enc, `${lines.toLocaleString('ru-RU')} qator`, js && js.mode === 'jsonl' ? `${js.count} ta JSON yozuv` : js && js.mode === 'json' ? 'JSON' : ''].filter(Boolean).join(' · '));
+    syncFoot();
+  };
+  const syncFoot = () => {
+    vfoot.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode ? 'true' : 'false'));
+    const w = vfoot.querySelector('[data-w]'); if (w) w.setAttribute('aria-pressed', wrap ? 'true' : 'false');
+  };
+  vfoot.hidden = false;
+  vfoot.innerHTML = (js && js.mode !== 'bad' ? '<div class="seg"><button data-m="pretty">Çiroyli</button><button data-m="raw">Asl</button></div>' : '')
+    + '<div class="seg"><button data-w="1">Qatorni öraş</button></div><span class="sp"></span>'
+    + `<button class="btn small" id="copyBtn">${svgI(IC.copy)}Nusxa</button>`;
+  vfoot.onclick = e => {
+    const m = e.target.closest('[data-m]'); if (m) { mode = m.dataset.m; render(); return; }
+    if (e.target.closest('[data-w]')) { wrap = !wrap; render(); return; }
+    if (e.target.closest('#copyBtn')) { const t = mode === 'pretty' ? js.pretty : text; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Nusxa olindi'), () => { if (NATIVE && NATIVE.copy) { NATIVE.copy(t.slice(0, 900000)); toast('Nusxa olindi'); } else toast('Nusxa olib bölmadi'); }); }
+  };
+  render();
+};
+VIEW.html = async function(){
+  const { text, enc } = decodeText(await getBuf());
+  let src = false;
+  const render = () => {
+    if (src) { vbody.innerHTML = `<div class="code wrap"><pre class="src">${esc(text)}</pre></div>`; }
+    else { vbody.innerHTML = '<iframe class="htmlview" sandbox="" referrerpolicy="no-referrer"></iframe>'; vbody.querySelector('iframe').srcdoc = text; }
+    vfoot.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.m === 'src') === src ? 'true' : 'false'));
+  };
+  vfoot.hidden = false; vfoot.innerHTML = '<div class="seg"><button data-m="view">Sahifa</button><button data-m="src">Kod</button></div>';
+  vfoot.onclick = e => { const b = e.target.closest('[data-m]'); if (b) { src = b.dataset.m === 'src'; render(); } };
+  setMeta(enc); render();
+};
+
+/* ---------- images ---------- */
+VIEW.image = async function(){
+  vbody.innerHTML = '<div class="imgstage" id="stage"><img id="pic" alt=""></div>';
+  const stage = $('#stage'), img = $('#pic');
+  await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('image')); img.src = cur.url; }).catch(async () => {
+    if (/^(heic|heif)$/.test(cur.d.ext)) throw new Error('HEIC');
+    throw new Error('image');
+  });
+  setMeta(`${img.naturalWidth} × ${img.naturalHeight}`);
+  let s = 1, tx = 0, ty = 0, base = 1;
+  const fit = () => { const W = stage.clientWidth, H = stage.clientHeight; base = Math.min(W / img.naturalWidth, H / img.naturalHeight, 1); s = base; tx = (W - img.naturalWidth * s) / 2; ty = (H - img.naturalHeight * s) / 2; apply(); };
+  const apply = () => { img.style.maxWidth = 'none'; img.style.maxHeight = 'none'; img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; };
+  const clamp = () => { const W = stage.clientWidth, H = stage.clientHeight, w = img.naturalWidth * s, h = img.naturalHeight * s; tx = w <= W ? (W - w) / 2 : Math.min(0, Math.max(W - w, tx)); ty = h <= H ? (H - h) / 2 : Math.min(0, Math.max(H - h, ty)); };
+  const zoomAt = (ns, cx, cy) => { ns = Math.max(base, Math.min(base * 8, ns)); tx = cx - (cx - tx) * ns / s; ty = cy - (cy - ty) * ns / s; s = ns; clamp(); apply(); };
+  fit();
+  const pts = new Map(); let last = null, lastTap = 0;
+  stage.onpointerdown = e => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); last = null;
+    const now = Date.now(); if (pts.size === 1 && now - lastTap < 300) { const r = stage.getBoundingClientRect(); zoomAt(s > base * 1.05 ? base : base * 2.5, e.clientX - r.left, e.clientY - r.top); lastTap = 0; } else lastTap = now; };
+  stage.onpointermove = e => {
+    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const r = stage.getBoundingClientRect(); const p = [...pts.values()];
+    if (p.length === 1) { if (last && last.n === 1) { tx += p[0].x - last.x; ty += p[0].y - last.y; clamp(); apply(); } last = { n: 1, x: p[0].x, y: p[0].y }; }
+    else { const d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), cx = (p[0].x + p[1].x) / 2 - r.left, cy = (p[0].y + p[1].y) / 2 - r.top; if (last && last.n === 2) { tx += cx - last.cx; ty += cy - last.cy; zoomAt(s * d / last.d, cx, cy); } last = { n: 2, d, cx, cy }; }
+  };
+  const up = e => { pts.delete(e.pointerId); last = null; };
+  stage.onpointerup = up; stage.onpointercancel = up;
+  stage.onwheel = e => { e.preventDefault(); const r = stage.getBoundingClientRect(); zoomAt(s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); };
+  const ro = new ResizeObserver(fit); ro.observe(stage);
+  return () => ro.disconnect();
+};
+
+/* ---------- video & audio ---------- */
+function nativePlayerCard(){
+  const play = () => NATIVE.playMedia(cur.token);
+  vbody.innerHTML = `<div class="gut"><div class="audio-card"><button class="disc" id="playDisc" aria-label="Ijro etiş" style="border:0;cursor:pointer">${svgI('<path d="M8 5v14l11-7z" fill="currentColor"/>')}</button><b>${esc(cur.name)}</b><p style="margin:0;color:var(--muted);font-size:14px">${fmtSize(cur.size)} · telefon pleyerida oçiladi</p><button class="btn primary" id="playBtn" style="width:100%">Ijro etiş</button></div></div>`;
+  $('#playBtn').onclick = play; $('#playDisc').onclick = play;
+  return play;
+}
+VIEW.video = async function(){
+  if (NATIVE && NATIVE.playMedia && cur.token) { nativePlayerCard()(); return null; }
+  vbody.innerHTML = '<div class="media"><video id="vid" controls playsinline preload="metadata"></video></div>';
+  const v = $('#vid');
+  await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('video')); v.src = cur.url; }).catch(() => { throw new Error('codec'); });
+  const t = Math.round(v.duration || 0); setMeta([v.videoWidth ? `${v.videoWidth}×${v.videoHeight}` : '', t ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : ''].filter(Boolean).join(' · '));
+  return () => { v.pause(); v.removeAttribute('src'); v.load(); };
+};
+VIEW.audio = async function(){
+  vbody.innerHTML = `<div class="gut"><div class="audio-card"><div class="disc">${svgI(IC.music)}</div><b>${esc(cur.name)}</b><audio id="aud" controls preload="metadata"></audio></div></div>`;
+  const a = $('#aud');
+  await new Promise((res, rej) => { a.onloadedmetadata = res; a.onerror = () => rej(new Error('codec')); a.src = cur.url; });
+  const t = Math.round(a.duration || 0); if (t) setMeta(`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
+  return () => { a.pause(); a.removeAttribute('src'); a.load(); };
+};
+
+/* ---------- Visio (.vsdx) and XPS: text ---------- */
+VIEW.vsdx = async function(){
+  await needZip(); const z = await JSZip.loadAsync(await getBuf());
+  const files = Object.keys(z.files).filter(n => /^visio\/pages\/page\d+\.xml$/.test(n)).sort((a, b) => parseInt(a.match(/\d+/)) - parseInt(b.match(/\d+/)));
+  let h = '';
+  for (let k = 0; k < files.length; k++) {
+    const dom = new DOMParser().parseFromString(await z.file(files[k]).async('string'), 'application/xml');
+    const ts = [...dom.getElementsByTagNameNS('*', 'Text')].map(t => t.textContent.trim()).filter(Boolean);
+    h += `<div class="slide-card"><div class="sn">${k + 1}-sahifa</div>${ts.map(t => `<p>${esc(t)}</p>`).join('') || '<p style="font-weight:400;color:#888;font-size:14px">Matn yöq</p>'}</div>`;
+  }
+  vbody.innerHTML = `<div class="note" style="margin:10px 8px">Visio çizmasi: şakllardagi matnlar körsatilmoqda.</div>${ZW(`<div class="slides">${h}</div>`)}`;
+  setMeta(`${files.length} sahifa`); zoomFluid();
+};
+VIEW.xps = async function(){
+  await needZip(); const z = await JSZip.loadAsync(await getBuf());
+  const files = Object.keys(z.files).filter(n => /\.fpage$/i.test(n)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  let h = '';
+  for (let k = 0; k < files.length; k++) {
+    const dom = new DOMParser().parseFromString(await z.file(files[k]).async('string'), 'application/xml');
+    const ts = [...dom.getElementsByTagNameNS('*', 'Glyphs')].map(g => g.getAttribute('UnicodeString') || '').filter(t => t.trim());
+    h += `<div class="slide-card"><div class="sn">${k + 1}-sahifa</div>${ts.map(t => `<p style="font-size:15px;font-weight:400">${esc(t)}</p>`).join('')}</div>`;
+  }
+  vbody.innerHTML = `<div class="note" style="margin:10px 8px">XPS hujjati: sahifalar matni körsatilmoqda.</div>${ZW(`<div class="slides">${h}</div>`)}`;
+  setMeta(`${files.length} sahifa`); zoomFluid();
+};
+
+/* ---------- archives: ZIP (JSZip), RAR / 7z / TAR / ISO … (libarchive) ---------- */
+const SAVE_LIMIT = 150 * 1024 * 1024;
+async function saveBlob(blob, name){
+  if (blob.size > SAVE_LIMIT) { toast(T('Fayl juda katta: uni arxivdan saqlab bölmaydi.')); return; }
+  const mime = MIME_OF[extOf(name)] || 'application/octet-stream';
+  if (NATIVE) { const b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.readAsDataURL(blob); }); NATIVE.saveFile(name, mime, b64); }
+  else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
+}
+const MIME_OF = { pdf:'application/pdf', docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc:'application/msword', xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls:'application/vnd.ms-excel', pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation', ppt:'application/vnd.ms-powerpoint', txt:'text/plain', csv:'text/csv', html:'text/html', json:'application/json', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', mp4:'video/mp4', mp3:'audio/mpeg', zip:'application/zip', rar:'application/vnd.rar' };
+let LIBARCHIVE = null;
+async function libarchive(){
+  if (!LIBARCHIVE) { const m = await import('./libarchive/libarchive.js'); m.Archive.init({ workerUrl: new URL('libarchive/worker-bundle.js', location.href).href }); LIBARCHIVE = m.Archive; }
+  return LIBARCHIVE;
+}
+const decodeName = bytes => { try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { try { return new TextDecoder('ibm866').decode(bytes); } catch { return new TextDecoder('windows-1251').decode(bytes); } } };
+const junk = p => /(^|\/)(__MACOSX\/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i.test(p);
+
+async function readZip(blob){
+  await needZip();
+  const zip = await JSZip.loadAsync(blob, { decodeFileName: decodeName });
+  const files = [];
+  zip.forEach((path, f) => { if (f.dir || junk(path)) return; files.push({ path, size: f._data && f._data.uncompressedSize, date: f.date, get: () => f.async('blob') }); });
+  return { files, close(){} };
+}
+async function readLib(blob, name, password){
+  const Archive = await libarchive();
+  const arc = await Archive.open(new File([blob], name));
+  if (password) await arc.usePassword(password);
+  const arr = await arc.getFilesArray();
+  const enc = password ? false : await arc.hasEncryptedData().catch(() => null);
+  const files = arr.map(({ file, path }) => ({ path: (path || '') + file.name, size: file.size, date: file.lastModified ? new Date(file.lastModified) : null, get: () => file.extract() })).filter(f => !junk(f.path));
+  return { files, encrypted: enc === true, close(){ try { arc.close && arc.close(); } catch {} } };
+}
+async function gunzip(blob){
+  if (typeof DecompressionStream === 'undefined') throw new Error('nogz');
+  return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob();
+}
+function buildTree(files){
+  const root = { dirs: new Map(), files: [] };
+  for (const f of files) {
+    const parts = f.path.split('/').filter(Boolean); let node = root;
+    for (const dir of parts.slice(0, -1)) { if (!node.dirs.has(dir)) node.dirs.set(dir, { dirs: new Map(), files: [] }); node = node.dirs.get(dir); }
+    node.files.push({ ...f, name: parts[parts.length - 1] || f.path });
+  }
+  return root;
+}
+const countFiles = n => n.files.length + [...n.dirs.values()].reduce((a, d) => a + countFiles(d), 0);
+
+VIEW.archive = async function(){
+  const name = cur.name.split('/').pop(), lower = name.toLowerCase();
+  if (/\.(part([2-9]|\d\d+)\.rar|r\d\d)$/.test(lower)) throw new Error('multivol');
+  const state = cur.restore && cur.restore.arc;
+  let arc = state;
+  if (!arc) {
+    if (cur.size > FULL_LIMIT) throw new Error('toobig');
+    const blob = cur.blob || await (await fetch(cur.url)).blob();
+    /* single compressed file (report.json.gz): unpack it and open what is inside */
+    if (/\.(gz|tgz)$/.test(lower) && !/\.tar\.gz$/.test(lower)) {
+      const inner = await gunzip(blob); const innerName = lower.endsWith('.tgz') ? name.replace(/\.tgz$/i, '.tar') : name.replace(/\.gz$/i, '');
+      return void openFile({ url: URL.createObjectURL(inner), name: innerName, size: inner.size, blob: inner, inArchive: name }, { child: true });
+    }
+    let r;
+    const isZip = /\.(zip|zipx)$/.test(lower) || cur.d.kind === 'archive' && new Uint8Array(await blob.slice(0, 2).arrayBuffer()).join() === '80,75';
+    if (isZip) { try { r = await readZip(blob); } catch (e) { if (!/encrypt/i.test(String(e && e.message))) throw e; r = null; } }
+    if (!r) r = await readLib(blob, name);
+    arc = { blob, name, files: r.files, tree: buildTree(r.files), folder: [], encrypted: !!r.encrypted };
+    if (arc.encrypted && !cur.restore) { cur.arcPending = arc; return askArchivePassword(false); }
+  }
+  cur.arc = arc;
+  renderArchive();
+  return () => {};
+};
+function stripCur(){ const { d, buf, restore, arc, ...f } = cur; return f; }
+function askArchivePassword(wrong){
+  vbody.innerHTML = `<form class="pw" id="pwForm"><b>${esc(T('Arxiv parol bilan himoyalangan'))}</b><input id="pwIn" type="password" placeholder="${esc(T('Parol'))}" autocomplete="off">${wrong ? `<span style="color:var(--danger);font-size:13.5px">${esc(T('Parol notöğri yoki bu şifrlaş turi qöllab-quvvatlanmaydi.'))}</span>` : ''}<button class="btn primary" type="submit">${esc(T('Oçiş'))}</button></form>`;
+  setTimeout(() => $('#pwIn').focus(), 50);
+  $('#pwForm').onsubmit = async e => {
+    e.preventDefault(); const pw = $('#pwIn').value; const a = cur.arcPending; loading();
+    try {
+      const r = await readLib(a.blob, a.name, pw);
+      if (r.files.length) await r.files[0].get();   /* a wrong password only shows up on extraction */
+      cur.arc = { ...a, files: r.files, tree: buildTree(r.files), encrypted: false, password: pw };
+      renderArchive();
+    } catch { askArchivePassword(true); }
+  };
+  return null;
+}
+function renderArchive(){
+  const a = cur.arc; let node = a.tree;
+  for (const d of a.folder) node = node.dirs.get(d) || node;
+  const total = a.files.length, bytes = a.files.reduce((s2, f) => s2 + (f.size || 0), 0);
+  setMeta(T('{n} ta fayl', { n: total }));
+  const dirs = [...node.dirs.entries()].sort((x, y) => x[0].localeCompare(y[0], undefined, { numeric: true }));
+  const files = node.files.slice().sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
+  const crumbs = [a.name, ...a.folder].map((c, i, arr) => `<button data-up="${i}"${i === arr.length - 1 ? ' aria-current="location"' : ''}>${esc(c)}</button>`).join('<span class="sep">›</span>');
+  const rows = dirs.map(([n, d]) => `<li data-dir="${esc(n)}"><span class="tag dir">${svgI(IC.folder)}</span><div class="nm"><b>${esc(n)}</b><span>${esc(T('{n} ta fayl', { n: countFiles(d) }))}</span></div><span class="chev">${svgI(IC.chev)}</span></li>`)
+    .concat(files.map((f, i) => { const dd = detect(f.name, ''); return `<li data-file="${i}"><span class="tag" style="--fc:${famColor(dd.fam)}">${esc(tagFor(dd))}</span><div class="nm"><b>${esc(f.name)}</b><span>${[fmtSize(f.size), f.date && !isNaN(f.date) ? I18N.shortDate(f.date, true) : ''].filter(Boolean).join(' · ')}</span></div></li>`; }));
+  vbody.innerHTML = `<div class="gut"><nav class="crumbs" data-noi18n>${crumbs}</nav>${a.folder.length ? '' : `<div class="arc-sum">${esc(T('{n} ta fayl', { n: total }))} · ${fmtSize(bytes)}</div>`}<ul class="arc-list" data-noi18n>${rows.join('') || `<p class="note">${esc(T('Arxiv böş.'))}</p>`}</ul></div>`;
+  vbody.scrollTop = a.scroll || 0; a.scroll = 0;
+  vbody.querySelector('.crumbs').onclick = e => { const b = e.target.closest('[data-up]'); if (b && +b.dataset.up < a.folder.length + 0) { a.folder = a.folder.slice(0, +b.dataset.up); renderArchive(); } };
+  vbody.querySelector('.arc-list').onclick = async e => {
+    const li = e.target.closest('li'); if (!li) return;
+    if (li.dataset.dir != null) { a.folder = [...a.folder, li.dataset.dir]; renderArchive(); return; }
+    const f = files[+li.dataset.file]; if (!f) return;
+    const me = cur; a.scroll = vbody.scrollTop;
+    loading(T('Arxivdan çiqarilmoqda…'));
+    let blob;
+    try { blob = await f.get(); } catch (err) { console.error(err); if (cur === me) { renderArchive(); toast(T('Bu faylni arxivdan çiqarib bölmadi.')); } return; }
+    if (cur !== me) return;
+    STACK.push({ f: stripCur(), arc: a });
+    openFile({ url: URL.createObjectURL(blob), name: [...a.folder, f.name].join('/'), size: blob.size, blob, inArchive: a.name }, { child: true });
+  };
+}
+window.bitikBackArchive = () => { if (cur && cur.arc && cur.arc.folder.length && !$('#viewer').hidden) { cur.arc.folder.pop(); renderArchive(); return true; } return false; };
+
+/* ---------- formats shown as a file card ---------- */
+const OFFICE_NAMES = { vsd:'Visio çizmasi (eski format)', vss:'Visio trafareti', vst:'Visio şabloni', mpp:'Project rejasi', mpt:'Project şabloni', one:'OneNote daftari', onetoc2:'OneNote daftari', onepkg:'OneNote paketi', pub:'Publisher naşri', accdb:'Access maʼlumotlar bazasi', accde:'Access maʼlumotlar bazasi', mdb:'Access maʼlumotlar bazasi', msg:'Outlook xati', oft:'Outlook şabloni', pst:'Outlook arxivi', ost:'Outlook arxivi', xsn:'InfoPath formasi' };
+VIEW.office = () => viewUnknown(T(OFFICE_NAMES[cur.d.ext] || 'Office fayli') + '. ' + T('Bu turdagi faylni içida körsatib bölmaydi — uni Microsoft ilovasida oçing.'));
+VIEW.unknown = async function(){
+  try { const u8 = new Uint8Array(await getHead(8192)); if (u8.length && looksText(u8)) return VIEW.text(); } catch {}
+  return viewUnknown();
+};
+function viewUnknown(msg){
+  if (!cur) return null;
+  const d = cur.d;
+  const text = msg === 'codec' || (msg && /codec/.test(msg)) ? T('Bu audio yoki videoni içki pleyer öqiy olmadi.') : msg;
+  vfoot.hidden = true; vfoot.innerHTML = '';
+  vbody.innerHTML = `<div class="gut"><div class="info-card"><span class="tag" style="--fc:${famColor(d.fam)}">${esc(tagFor(d))}</span><b>${esc(cur.name.split('/').pop())}</b><p>${esc(text || T('Bu turdagi faylni içida körsatib bölmaydi.'))}${cur.size ? '<br>' + fmtSize(cur.size) : ''}</p><div class="acts">${NATIVE && cur.token ? `<button class="btn primary" id="uWith">${svgI(IC.ext)}Boşqa ilovada oçiş</button><button class="btn" id="uShare">${svgI(IC.share)}Ulaşiş</button>` : ''}</div></div></div>`;
+  if (NATIVE && NATIVE.playMedia && cur.token && /^(video|audio)$/.test(cur.d.kind)) {
+    const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'Telefon pleyerida oçiş'; b.onclick = () => NATIVE.playMedia(cur.token);
+    const acts = vbody.querySelector('.acts'); acts.prepend(b); const w = $('#uWith'); if (w) w.classList.remove('primary');
+  }
+  if (cur.blob) { const b = document.createElement('button'); b.className = 'btn primary'; b.innerHTML = svgI(IC.down) + esc(T('Qurilmaga saqlaş')); b.onclick = () => saveBlob(cur.blob, cur.name.split('/').pop()); vbody.querySelector('.acts').prepend(b); }
+  const a = $('#uWith'), s = $('#uShare');
+  if (a) a.onclick = () => NATIVE.openWith(cur.token);
+  if (s) s.onclick = () => NATIVE.share(cur.token);
+  return null;
+}
+const _vu = viewUnknown;
+VIEW.image = (orig => async function(){ try { return await orig(); } catch (e) { return _vu(/HEIC/.test(e.message) ? 'HEIC rasm formatini bu yerda körsatib bölmaydi. «Boşqa ilovada oçiş»ni tanlang.' : 'Rasmni oçib bölmadi.'); } })(VIEW.image);
+VIEW.video = (orig => async function(){ try { return await orig(); } catch { return _vu('codec'); } })(VIEW.video);
+VIEW.audio = (orig => async function(){ try { return await orig(); } catch { return _vu('codec'); } })(VIEW.audio);
+
+/* ---------- start ---------- */
+$('#langSlot').replaceWith(I18N.button());
+saveRecent(loadRecent());
+renderFav();
+renderRecent();
+syncBars();
+checkFav();
+try { NATIVE && NATIVE.favPrune && NATIVE.favPrune(JSON.stringify(loadFav().map(x => x.uri))); } catch {}
+if (NATIVE && NATIVE.ready) setTimeout(() => NATIVE.ready(), 0);
+window.__bitikViewer = { openFile, detect, jsonPretty, rtfToHtml, zoom: () => ZM ? ZM.z : null };
+})();
+</script>
+</body>
+</html>

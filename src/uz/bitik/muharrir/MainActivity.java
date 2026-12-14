@@ -1,0 +1,800 @@
+package uz.bitik.muharrir;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.ComponentName;
+import android.content.UriPermission;
+import android.content.Context;
+import android.content.Intent;
+import android.content.res.Configuration;
+import android.database.Cursor;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Parcelable;
+import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
+import android.util.Base64;
+import android.graphics.Insets;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.window.OnBackInvokedDispatcher;
+import android.webkit.JavascriptInterface;
+import android.webkit.MimeTypeMap;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public class MainActivity extends Activity {
+    private static final String HOST = "appassets.androidplatform.net";
+    private static final String BASE = "https://" + HOST + "/";
+    private static final int REQ_PICK = 1, REQ_SAVE = 2, REQ_OPEN = 3;
+
+    /** A file the web page may read through https://HOST/__file/<token>. */
+    private static final class FileRef {
+        final Uri uri; final String name; final String mime; final long size;
+        FileRef(Uri u, String n, String m, long s) { uri = u; name = n; mime = m; size = s; }
+    }
+
+    private final Map<String, FileRef> files = new ConcurrentHashMap<>();
+    private WebView web;
+    private ValueCallback<Uri[]> pickCallback;
+    private byte[] pendingBytes;
+    private String pendingName;
+    private String pendingIncoming;
+    private boolean indexReady;
+    /* the file this screen was opened for (OpenActivity); re-shown when returning from the editor */
+    private String lastIncoming;
+
+    /** True in OpenActivity: the screen belongs to the app that sent the file. */
+    protected boolean isExternalLaunch() {
+        return false;
+    }
+    /* edge-to-edge (required on Android 15+): the page sits between two painted strips for the system bars */
+    private FrameLayout root;
+    private View statusBg, navBg;
+    private int barTop = Color.parseColor("#E4E8E6"), barBottom = Color.parseColor("#F8F9F8");
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        web = new WebView(this);
+        root = new FrameLayout(this);
+        statusBg = new View(this);
+        navBg = new View(this);
+        root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root.addView(statusBg, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 0, Gravity.TOP));
+        root.addView(navBg, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 0, Gravity.BOTTOM));
+        setContentView(root);
+        setupEdgeToEdge();
+        setupBack();
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(true);
+        s.setTextZoom(100);
+        s.setSupportZoom(false);
+        s.setMediaPlaybackRequiresUserGesture(true);
+
+        web.addJavascriptInterface(new Bridge(), "BitikAndroid");
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (pickCallback != null) pickCallback.onReceiveValue(null);
+                pickCallback = callback;
+                boolean image = false;
+                for (String a : params.getAcceptTypes()) if (a != null && a.contains("image")) image = true;
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType(image ? "image/*" : "*/*");
+                try {
+                    startActivityForResult(i, REQ_PICK);
+                } catch (ActivityNotFoundException e) {
+                    pickCallback.onReceiveValue(null);
+                    pickCallback = null;
+                    return false;
+                }
+                return true;
+            }
+        });
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                if (!HOST.equals(u.getHost())) return null;
+                String path = u.getPath() == null ? "/" : u.getPath();
+                if (path.startsWith("/__file/")) return serveFile(path.substring(8), req.getRequestHeaders());
+                return serveAsset(path);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                if (HOST.equals(u.getHost())) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException ignored) { }
+                return true;
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                indexReady = false;
+            }
+        });
+
+        web.loadUrl(BASE + "index.html");
+        handleIntent(getIntent());
+    }
+
+    /* ---------------- serving ---------------- */
+
+    private static String mimeForPath(String p) {
+        String e = p.substring(p.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+        switch (e) {
+            case "html": return "text/html";
+            case "js": case "mjs": return "application/javascript";
+            case "css": return "text/css";
+            case "json": return "application/json";
+            case "woff2": return "font/woff2";
+            case "svg": return "image/svg+xml";
+            case "png": return "image/png";
+            case "wasm": return "application/wasm";
+            default: return "application/octet-stream";
+        }
+    }
+
+    private WebResourceResponse serveAsset(String path) {
+        String p = path.equals("/") ? "index.html" : path.substring(1);
+        try {
+            InputStream in = getAssets().open(p);
+            String mime = mimeForPath(p);
+            String enc = mime.startsWith("text/") || mime.contains("javascript") || mime.contains("json") ? "UTF-8" : null;
+            WebResourceResponse r = new WebResourceResponse(mime, enc, in);
+            Map<String, String> h = new HashMap<>();
+            h.put("Cache-Control", "no-cache");
+            r.setResponseHeaders(h);
+            return r;
+        } catch (IOException e) {
+            return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", new HashMap<>(), new ByteArrayInputStream(new byte[0]));
+        }
+    }
+
+    private static final Pattern RANGE = Pattern.compile("bytes=(\\d*)-(\\d*)");
+
+    private WebResourceResponse serveFile(String token, Map<String, String> reqHeaders) {
+        FileRef f = files.get(token);
+        Map<String, String> h = new HashMap<>();
+        h.put("Accept-Ranges", "bytes");
+        h.put("Cache-Control", "no-store");
+        if (f == null) return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", h, new ByteArrayInputStream(new byte[0]));
+        try {
+            InputStream in = getContentResolver().openInputStream(f.uri);
+            if (in == null) throw new IOException("no stream");
+            String range = null;
+            if (reqHeaders != null) for (Map.Entry<String, String> e : reqHeaders.entrySet())
+                if ("range".equalsIgnoreCase(e.getKey())) range = e.getValue();
+            if (range != null && f.size > 0) {
+                Matcher m = RANGE.matcher(range);
+                if (m.matches()) {
+                    long start, end;
+                    if (m.group(1).isEmpty()) { start = Math.max(0, f.size - Long.parseLong(m.group(2))); end = f.size - 1; }
+                    else { start = Long.parseLong(m.group(1)); end = m.group(2).isEmpty() ? f.size - 1 : Math.min(Long.parseLong(m.group(2)), f.size - 1); }
+                    if (start > end || start >= f.size) {
+                        in.close();
+                        h.put("Content-Range", "bytes */" + f.size);
+                        return new WebResourceResponse(f.mime, null, 416, "Range Not Satisfiable", h, new ByteArrayInputStream(new byte[0]));
+                    }
+                    boolean seeked = false;
+                    if (in instanceof java.io.FileInputStream) {
+                        try { ((java.io.FileInputStream) in).getChannel().position(start); seeked = true; } catch (Exception ignored) { }
+                    }
+                    if (!seeked) { long skipped = 0; while (skipped < start) { long k = in.skip(start - skipped); if (k <= 0) break; skipped += k; } }
+                    long len = end - start + 1;
+                    h.put("Content-Range", "bytes " + start + "-" + end + "/" + f.size);
+                    h.put("Content-Length", String.valueOf(len));
+                    return new WebResourceResponse(f.mime, null, 206, "Partial Content", h, new Limited(in, len));
+                }
+            }
+            if (f.size > 0) h.put("Content-Length", String.valueOf(f.size));
+            return new WebResourceResponse(f.mime, null, 200, "OK", h, in);
+        } catch (Exception e) {
+            return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", h, new ByteArrayInputStream(new byte[0]));
+        }
+    }
+
+    private static final class Limited extends FilterInputStream {
+        private long left;
+        Limited(InputStream in, long n) { super(in); left = n; }
+        @Override public int read() throws IOException { if (left <= 0) return -1; int b = super.read(); if (b >= 0) left--; return b; }
+        @Override public int read(byte[] b, int off, int len) throws IOException {
+            if (left <= 0) return -1;
+            int n = super.read(b, off, (int) Math.min(len, left));
+            if (n > 0) left -= n;
+            return n;
+        }
+    }
+
+    /* ---------------- file registry ---------------- */
+
+    private String register(Uri uri) {
+        String name = null; long size = -1;
+        try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE}, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                if (!c.isNull(0)) name = c.getString(0);
+                if (!c.isNull(1)) size = c.getLong(1);
+            }
+        } catch (Exception ignored) { }
+        if (name == null) name = uri.getLastPathSegment();
+        if (name == null) name = "Fayl";
+        String mime = getContentResolver().getType(uri);
+        String ext = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
+        if (mime == null || mime.equals("application/octet-stream")) {
+            String m = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+            if (m != null) mime = m;
+        }
+        if (mime == null) mime = "application/octet-stream";
+        if (ext.isEmpty()) {
+            String e = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
+            if (e != null) name = name + "." + e;
+        }
+        if (size < 0) {
+            try (android.content.res.AssetFileDescriptor afd = getContentResolver().openAssetFileDescriptor(uri, "r")) {
+                if (afd != null) size = afd.getLength();
+            } catch (Exception ignored) { }
+        }
+        String token = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+        files.put(token, new FileRef(uri, name, mime, size));
+        try {
+            JSONObject o = new JSONObject();
+            o.put("token", token);
+            o.put("url", "/__file/" + token);
+            o.put("name", name);
+            o.put("mime", mime);
+            o.put("size", size);
+            o.put("uri", uri.toString());
+            return o.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** Document URI of the folder containing a picked file; falls back to the file itself (the picker then opens near it). */
+    private String folderOf(Uri uri) {
+        try {
+            if (DocumentsContract.isDocumentUri(this, uri) && "com.android.externalstorage.documents".equals(uri.getAuthority())) {
+                String id = DocumentsContract.getDocumentId(uri);           // e.g. "primary:Download/Hujjatlar/buyruq.pdf"
+                int slash = id.lastIndexOf('/'), colon = id.indexOf(':');
+                String parent = slash > colon ? id.substring(0, slash) : (colon >= 0 ? id.substring(0, colon + 1) : null);
+                if (parent != null) return DocumentsContract.buildDocumentUri(uri.getAuthority(), parent).toString();
+            }
+        } catch (Exception ignored) { }
+        return uri.toString();
+    }
+
+    /* ---------------- favourites ---------------- */
+    private static final long FAV_MAX = 300L * 1024 * 1024;
+
+    private boolean isPersisted(Uri uri) {
+        try {
+            for (UriPermission p : getContentResolver().getPersistedUriPermissions())
+                if (p.isReadPermission() && p.getUri().equals(uri)) return true;
+        } catch (Exception ignored) { }
+        return false;
+    }
+
+    private static String safeName(String n) {
+        String s = n == null ? "fayl" : n.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", "_").trim();
+        if (s.isEmpty() || s.equals(".") || s.equals("..")) s = "fayl";
+        return s.length() > 120 ? s.substring(s.length() - 120) : s;
+    }
+
+    private static void deleteTree(File f) {
+        File[] kids = f.listFiles();
+        if (kids != null) for (File k : kids) deleteTree(k);
+        //noinspection ResultOfMethodCallIgnored
+        f.delete();
+    }
+
+    /** Copies bytes into a new favourites folder; returns the provider URI, or null if too large / failed. */
+    private Uri saveCopy(String name, InputStream in) throws IOException {
+        String id = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+        File dir = new File(FavProvider.root(this), id);
+        if (!dir.mkdirs() && !dir.isDirectory()) throw new IOException("mkdir");
+        String safe = safeName(name);
+        File out = new File(dir, safe);
+        long total = 0;
+        try (OutputStream os = new FileOutputStream(out)) {
+            byte[] buf = new byte[256 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                total += n;
+                if (total > FAV_MAX) { os.close(); deleteTree(dir); return null; }
+                os.write(buf, 0, n);
+            }
+        } catch (IOException e) {
+            deleteTree(dir);
+            throw e;
+        }
+        return FavProvider.uriFor(id, safe);
+    }
+
+    /** Can this URI still be opened? Uses a metadata query, so cloud files are not downloaded. */
+    private boolean available(Uri uri) {
+        if (FavProvider.AUTH.equals(uri.getAuthority())) {
+            try { FavProvider.fileFor(this, uri); return true; } catch (Exception e) { return false; }
+        }
+        try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            return c != null && c.moveToFirst();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void callback(String id, String json) {
+        runOnUiThread(() -> web.evaluateJavascript("window.bitikCb && window.bitikCb(" + JSONObject.quote(id) + "," + JSONObject.quote(json) + ")", null));
+    }
+
+    private boolean readable(Uri uri) {
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            return in != null;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /* ---------------- incoming files ---------------- */
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIntent(intent);
+    }
+
+    private void handleIntent(Intent intent) {
+        if (intent == null) return;
+        Uri uri = null;
+        String action = intent.getAction();
+        if (Intent.ACTION_VIEW.equals(action) || Intent.ACTION_EDIT.equals(action)) uri = intent.getData();
+        else if (Intent.ACTION_SEND.equals(action)) {
+            Parcelable p = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (p instanceof Uri) uri = (Uri) p;
+        }
+        if (uri == null) return;
+        try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
+        pendingIncoming = register(uri);
+        if (isExternalLaunch()) {
+            try { JSONObject o = new JSONObject(pendingIncoming); o.put("external", true); pendingIncoming = o.toString(); } catch (Exception ignored) { }
+        }
+        deliverIncoming();
+    }
+
+    private void deliverIncoming() {
+        if (pendingIncoming == null) return;
+        String url = web.getUrl();
+        if (url != null && !url.contains("/index.html")) { web.loadUrl(BASE + "index.html"); return; }
+        if (!indexReady) return;
+        String json = pendingIncoming;
+        pendingIncoming = null;
+        if (isExternalLaunch()) lastIncoming = json;
+        web.evaluateJavascript("window.bitikIncoming && window.bitikIncoming(" + JSONObject.quote(json) + ")", null);
+    }
+
+    /* ---------------- results ---------------- */
+
+    @Override
+    protected void onActivityResult(int req, int result, Intent data) {
+        super.onActivityResult(req, result, data);
+        if (req == REQ_PICK) {
+            if (pickCallback == null) return;
+            Uri[] r = null;
+            if (result == RESULT_OK && data != null && data.getData() != null) r = new Uri[]{data.getData()};
+            pickCallback.onReceiveValue(r);
+            pickCallback = null;
+        } else if (req == REQ_OPEN) {
+            if (result != RESULT_OK || data == null || data.getData() == null) return;
+            Uri uri = data.getData();
+            try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
+            String json = register(uri);
+            /* remember where the file came from, so Back can return to that folder in the picker */
+            try { JSONObject o = new JSONObject(json); o.put("fromPicker", true); o.put("pickerAt", folderOf(uri)); json = o.toString(); } catch (Exception ignored) { }
+            web.evaluateJavascript("window.bitikPicked && window.bitikPicked(" + JSONObject.quote(json) + ")", null);
+        } else if (req == REQ_SAVE) {
+            final String name = pendingName;
+            final byte[] bytes = pendingBytes;
+            pendingBytes = null;
+            if (result != RESULT_OK || data == null || data.getData() == null || bytes == null) { notifySaved(false, name); return; }
+            final Uri uri = data.getData();
+            new Thread(() -> {
+                boolean ok = false;
+                try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                    if (out != null) { out.write(bytes); ok = true; }
+                } catch (Exception e) {
+                    try (OutputStream out = getContentResolver().openOutputStream(uri, "w")) {
+                        if (out != null) { out.write(bytes); ok = true; }
+                    } catch (Exception ignored) { }
+                }
+                final boolean fok = ok;
+                runOnUiThread(() -> notifySaved(fok, name));
+            }).start();
+        }
+    }
+
+    private void notifySaved(boolean ok, String name) {
+        web.evaluateJavascript("window.bitikSaved && window.bitikSaved(" + ok + "," + JSONObject.quote(name == null ? "" : name) + ")", null);
+    }
+
+    /* ---------------- chrome ---------------- */
+
+    private boolean night() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    @SuppressWarnings("deprecation")
+    private void setupEdgeToEdge() {
+        Window w = getWindow();
+        if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(false);
+        if (Build.VERSION.SDK_INT < 35) { w.setStatusBarColor(Color.TRANSPARENT); w.setNavigationBarColor(Color.TRANSPARENT); }
+        if (Build.VERSION.SDK_INT >= 29) { w.setStatusBarContrastEnforced(false); w.setNavigationBarContrastEnforced(false); }
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams lp = w.getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            w.setAttributes(lp);
+        }
+        if (!night()) { barTop = Color.parseColor("#E4E8E6"); barBottom = Color.parseColor("#F8F9F8"); }
+        else { barTop = Color.parseColor("#111816"); barBottom = Color.parseColor("#19211F"); }
+        applyBarColors();
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int l, t, r, bt;
+            if (Build.VERSION.SDK_INT >= 30) {
+                Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                Insets ime = insets.getInsets(WindowInsets.Type.ime());
+                l = bars.left; t = bars.top; r = bars.right; bt = Math.max(bars.bottom, ime.bottom);
+            } else {
+                l = insets.getSystemWindowInsetLeft(); t = insets.getSystemWindowInsetTop();
+                r = insets.getSystemWindowInsetRight(); bt = insets.getSystemWindowInsetBottom();
+                if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
+                    l = Math.max(l, insets.getDisplayCutout().getSafeInsetLeft());
+                    r = Math.max(r, insets.getDisplayCutout().getSafeInsetRight());
+                    t = Math.max(t, insets.getDisplayCutout().getSafeInsetTop());
+                }
+            }
+            FrameLayout.LayoutParams wp = (FrameLayout.LayoutParams) web.getLayoutParams();
+            if (wp.leftMargin != l || wp.topMargin != t || wp.rightMargin != r || wp.bottomMargin != bt) {
+                wp.setMargins(l, t, r, bt); web.setLayoutParams(wp);
+            }
+            FrameLayout.LayoutParams sp = (FrameLayout.LayoutParams) statusBg.getLayoutParams();
+            if (sp.height != t) { sp.height = t; statusBg.setLayoutParams(sp); }
+            FrameLayout.LayoutParams np = (FrameLayout.LayoutParams) navBg.getLayoutParams();
+            if (np.height != bt) { np.height = bt; navBg.setLayoutParams(np); }
+            return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : insets.consumeSystemWindowInsets();
+        });
+        root.requestApplyInsets();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applyBarColors() {
+        statusBg.setBackgroundColor(barTop);
+        navBg.setBackgroundColor(barBottom);
+        root.setBackgroundColor(barBottom);
+        boolean lightTop = isLight(barTop), lightBottom = isLight(barBottom);
+        Window w = getWindow();
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = w.getInsetsController();
+            if (c != null) {
+                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                int val = (lightTop ? WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS : 0) | (lightBottom ? WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS : 0);
+                c.setSystemBarsAppearance(val, mask);
+            }
+        } else {
+            int f = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+            if (Build.VERSION.SDK_INT >= 23 && lightTop) f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (Build.VERSION.SDK_INT >= 26 && lightBottom) f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            w.getDecorView().setSystemUiVisibility(f);
+        }
+    }
+
+    private static boolean isLight(int c) {
+        return (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) > 150;
+    }
+
+    /* Back: Android 13+ delivers it through OnBackInvokedCallback (onBackPressed is no longer called when targeting 36) */
+    private void setupBack() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
+    }
+
+    private void handleBack() {
+        web.evaluateJavascript("window.bitikBack ? window.bitikBack() : false", value -> {
+            if ("true".equals(value)) return;
+            if (web.canGoBack()) web.goBack();
+            else if (isExternalLaunch()) finish();
+            else moveTaskToBack(true);
+        });
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        if (!night()) { barTop = Color.parseColor("#E4E8E6"); barBottom = Color.parseColor("#F8F9F8"); }
+        else { barTop = Color.parseColor("#111816"); barBottom = Color.parseColor("#19211F"); }
+        applyBarColors();
+        web.evaluateJavascript("window.bitikSyncBars && window.bitikSyncBars()", null);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (web != null) web.evaluateJavascript("window.bitikFlush && window.bitikFlush()", null);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        handleBack();
+    }
+
+    private Intent chooser(Intent target, String title) {
+        Intent c = Intent.createChooser(target, title);
+        c.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[]{new ComponentName(this, MainActivity.class), new ComponentName(this, OpenActivity.class)});
+        return c;
+    }
+
+    /* ---------------- bridge ---------------- */
+
+    private class Bridge {
+        @JavascriptInterface
+        public void setBars(String top, String bottom) {
+            runOnUiThread(() -> {
+                try { barTop = Color.parseColor(top.trim()); barBottom = Color.parseColor(bottom.trim()); applyBarColors(); } catch (Exception ignored) { }
+            });
+        }
+
+        @JavascriptInterface
+        public void setLang(String code) {
+            I18n.setLang(MainActivity.this, code);
+        }
+
+        @JavascriptInterface
+        public void ready() {
+            runOnUiThread(() -> {
+                indexReady = true;
+                if (pendingIncoming == null && isExternalLaunch() && lastIncoming != null) pendingIncoming = lastIncoming;
+                deliverIncoming();
+            });
+        }
+
+        /** Closing the viewer in OpenActivity: go back to the app that sent the file. */
+        @JavascriptInterface
+        public void finishView() {
+            if (isExternalLaunch()) runOnUiThread(MainActivity.this::finish);
+        }
+
+        @JavascriptInterface
+        public void pickFile() {
+            pickFileAt(null);
+        }
+
+        /** Opens the system file picker, starting in the given folder (Android 8+). */
+        @JavascriptInterface
+        public void pickFileAt(String at) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                if (at != null && !at.isEmpty() && Build.VERSION.SDK_INT >= 26) {
+                    try { i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(at)); } catch (Exception ignored) { }
+                }
+                try { startActivityForResult(i, REQ_OPEN); }
+                catch (ActivityNotFoundException e) { Toast.makeText(MainActivity.this, I18n.t(MainActivity.this, "pick_none"), Toast.LENGTH_LONG).show(); }
+            });
+        }
+
+        @JavascriptInterface
+        public String openUri(String s) {
+            try {
+                Uri uri = Uri.parse(s);
+                if (!readable(uri)) return "";
+                return register(uri);
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public void share(String token) {
+            final FileRef f = files.get(token);
+            if (f == null) return;
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType(f.mime);
+                i.putExtra(Intent.EXTRA_STREAM, f.uri);
+                i.setClipData(ClipData.newRawUri(f.name, f.uri));
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try { startActivity(chooser(i, I18n.t(MainActivity.this, "share"))); } catch (Exception e) { Toast.makeText(MainActivity.this, I18n.t(MainActivity.this, "share_fail"), Toast.LENGTH_LONG).show(); }
+            });
+        }
+
+        @JavascriptInterface
+        public void openWith(String token) {
+            final FileRef f = files.get(token);
+            if (f == null) return;
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                i.setDataAndType(f.uri, f.mime);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try { startActivity(chooser(i, I18n.t(MainActivity.this, "open_with"))); }
+                catch (Exception e) { Toast.makeText(MainActivity.this, I18n.t(MainActivity.this, "no_app"), Toast.LENGTH_LONG).show(); }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean playMedia(String token) {
+            final FileRef f = files.get(token);
+            if (f == null) return false;
+            runOnUiThread(() -> {
+                Intent i = new Intent(MainActivity.this, PlayerActivity.class);
+                i.setData(f.uri);
+                i.putExtra("title", f.name);
+                i.putExtra("mime", f.mime);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(i);
+            });
+            return true;
+        }
+
+        /**
+         * Adds an opened file to favourites. Files we hold a lasting permission for are kept as a
+         * reference; files from temporary sources (Telegram, "open with" grants) are copied into the app.
+         * Answers through window.bitikCb(cb, json): {uri,name,mime,size,copied} or {error}.
+         */
+        @JavascriptInterface
+        public void favAdd(String token, String cb) {
+            final FileRef f = files.get(token);
+            if (f == null) { callback(cb, "{\"error\":\"gone\"}"); return; }
+            new Thread(() -> {
+                try {
+                    JSONObject o = new JSONObject();
+                    o.put("name", f.name); o.put("mime", f.mime); o.put("size", f.size);
+                    boolean own = FavProvider.AUTH.equals(f.uri.getAuthority());
+                    if (own || isPersisted(f.uri)) {
+                        o.put("uri", f.uri.toString()); o.put("copied", own);
+                    } else {
+                        if (f.size > FAV_MAX) { callback(cb, "{\"error\":\"toobig\"}"); return; }
+                        Uri copy;
+                        try (InputStream in = getContentResolver().openInputStream(f.uri)) {
+                            if (in == null) throw new IOException("no stream");
+                            copy = saveCopy(f.name, in);
+                        }
+                        if (copy == null) { callback(cb, "{\"error\":\"toobig\"}"); return; }
+                        o.put("uri", copy.toString()); o.put("copied", true);
+                        o.put("size", FavProvider.fileFor(MainActivity.this, copy).length());
+                    }
+                    callback(cb, o.toString());
+                } catch (Exception e) {
+                    callback(cb, "{\"error\":\"fail\"}");
+                }
+            }).start();
+        }
+
+        /** Saves a file that exists only inside the page (extracted from an archive) as a favourite copy. */
+        @JavascriptInterface
+        public void favSaveBlob(String name, String mime, String b64, String cb) {
+            new Thread(() -> {
+                try {
+                    byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+                    Uri copy = saveCopy(name, new ByteArrayInputStream(bytes));
+                    if (copy == null) { callback(cb, "{\"error\":\"toobig\"}"); return; }
+                    JSONObject o = new JSONObject();
+                    o.put("uri", copy.toString()); o.put("name", name); o.put("mime", mime); o.put("size", bytes.length); o.put("copied", true);
+                    callback(cb, o.toString());
+                } catch (Exception e) {
+                    callback(cb, "{\"error\":\"fail\"}");
+                }
+            }).start();
+        }
+
+        /** Which favourites can still be opened: answers a JSON array of booleans. */
+        @JavascriptInterface
+        public void favCheck(String urisJson, String cb) {
+            new Thread(() -> {
+                JSONArray out = new JSONArray();
+                try {
+                    JSONArray in = new JSONArray(urisJson);
+                    for (int i = 0; i < in.length(); i++) {
+                        boolean ok;
+                        try { ok = available(Uri.parse(in.getString(i))); } catch (Exception e) { ok = false; }
+                        out.put(ok);
+                    }
+                } catch (Exception ignored) { }
+                callback(cb, out.toString());
+            }).start();
+        }
+
+        /** Deletes the private copy of a removed favourite (references are left alone). */
+        @JavascriptInterface
+        public void favRemove(String uri) {
+            try {
+                Uri u = Uri.parse(uri);
+                if (!FavProvider.AUTH.equals(u.getAuthority()) || u.getPathSegments().size() != 2) return;
+                File dir = new File(FavProvider.root(MainActivity.this), u.getPathSegments().get(0));
+                if (dir.getCanonicalPath().startsWith(FavProvider.root(MainActivity.this).getCanonicalPath() + File.separator)) deleteTree(dir);
+            } catch (Exception ignored) { }
+        }
+
+        /** Deletes copies that no favourite refers to any more (e.g. after an undo window was cut short). */
+        @JavascriptInterface
+        public void favPrune(String keepJson) {
+            try {
+                java.util.HashSet<String> keep = new java.util.HashSet<>();
+                JSONArray a = new JSONArray(keepJson);
+                for (int i = 0; i < a.length(); i++) {
+                    Uri u = Uri.parse(a.getString(i));
+                    if (FavProvider.AUTH.equals(u.getAuthority()) && u.getPathSegments().size() == 2) keep.add(u.getPathSegments().get(0));
+                }
+                File[] dirs = FavProvider.root(MainActivity.this).listFiles();
+                if (dirs != null) for (File d : dirs) if (!keep.contains(d.getName())) deleteTree(d);
+            } catch (Exception ignored) { }
+        }
+
+        @JavascriptInterface
+        public void copy(String text) {
+            runOnUiThread(() -> {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Bitik", text));
+            });
+        }
+
+        @JavascriptInterface
+        public void saveFile(String name, String mime, String b64) {
+            final byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+            runOnUiThread(() -> {
+                pendingBytes = bytes;
+                pendingName = name;
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType(mime);
+                i.putExtra(Intent.EXTRA_TITLE, name);
+                try { startActivityForResult(i, REQ_SAVE); }
+                catch (ActivityNotFoundException e) {
+                    pendingBytes = null;
+                    Toast.makeText(MainActivity.this, I18n.t(MainActivity.this, "save_fail"), Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+    }
+}

@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Builds Bitik for Google Play without Gradle:
+#   aapt2 (proto) -> javac -> d8 -> bundletool build-bundle -> jarsigner  =>  Bitik.aab
+#   bundletool build-apks --mode=universal                                 =>  Bitik-sinov.apk (for testing)
+set -euo pipefail
+cd "$(dirname "$0")"
+SDK=${ANDROID_HOME:-/opt/android}
+BT=$SDK/build-tools/36.0.0
+PLAT=$SDK/platforms/android-36/android.jar
+BUNDLETOOL="java -jar $SDK/bundletool/bundletool-all.jar"
+LIBS=${LIBS:-$PWD/libs}   # filled by ./setup-libs.sh
+VERSION_CODE=15
+VERSION_NAME=3.2.0
+KEYS=keys; KS=$KEYS/bitik-upload.jks; ALIAS=upload; PW=$KEYS/parol.txt
+
+rm -rf build && mkdir -p build/gen build/classes build/dex build/base
+
+# 1. web app into assets (offline: local libraries and fonts)
+rm -rf assets/pdfjs assets/libarchive assets/*.js assets/*.html
+mkdir -p assets/pdfjs assets/libarchive
+cp "$LIBS/jszip-3.10.1/package/dist/jszip.min.js" assets/
+cp "$LIBS/mammoth-1.6.0/package/mammoth.browser.min.js" assets/
+cp "$LIBS/xlsx-0.18.5/package/dist/xlsx.full.min.js" assets/
+cp "$LIBS/docx-preview-0.4.1/package/dist/docx-preview.min.js" assets/
+cp "$LIBS/pptx-preview-1.0.7/package/dist/pptx-preview.umd.js" assets/
+cp "$LIBS/pdfjs-dist-3.11.174/package/legacy/build/pdf.min.js" "$LIBS/pdfjs-dist-3.11.174/package/legacy/build/pdf.worker.min.js" assets/pdfjs/
+cp -r "$LIBS/pdfjs-dist-3.11.174/package/cmaps" "$LIBS/pdfjs-dist-3.11.174/package/standard_fonts" assets/pdfjs/
+cp "$LIBS/libarchive/package/dist/libarchive.js" "$LIBS/libarchive/package/dist/worker-bundle.js" "$LIBS/libarchive/package/dist/libarchive.wasm" assets/libarchive/
+cp web/index.html assets/index.html
+[ -f web/licenses.html ] && cp web/licenses.html assets/licenses.html
+cat web/i18n-dict.js web/i18n-core.js > assets/i18n.js
+sed -i "s/__VERSION__/$VERSION_NAME/g" assets/index.html
+python3 - <<'PY'
+import re
+s = open('editor-src.html', encoding='utf-8').read()
+s = re.sub(r'<link rel="preconnect"[^>]*>\n', '', s)
+s = re.sub(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com[^"]*">', '<link rel="stylesheet" href="fonts/fonts.css">', s)
+s = s.replace('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', 'jszip.min.js')
+s = s.replace('https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js', 'mammoth.browser.min.js')
+s = s.replace('Kutubxona yuklanmadi. Internetni tekshirib, qayta urining.', 'Ichki kutubxona yuklanmadi. Ilovani qayta oching.')
+assert 'googleapis' not in s and 'jsdelivr' not in s
+page = ('<!doctype html>\n<html lang="uz"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">'
+        '<style>:root{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}body{margin:0}img{max-width:100%}</style>'
+        '</head><body>\n' + s + '\n</body></html>\n')
+open('assets/editor.html', 'w', encoding='utf-8').write(page)
+PY
+
+# 2. upload key (created once; keep keys/ safe — every future update must be signed with it)
+if [ ! -f "$KS" ]; then
+  mkdir -p "$KEYS"
+  python3 -c "import secrets,string; a=string.ascii_letters+string.digits; print(''.join(secrets.choice(a) for _ in range(32)))" > "$PW"
+  keytool -genkeypair -keystore "$KS" -storetype PKCS12 -alias "$ALIAS" -keyalg RSA -keysize 4096 -validity 12000 \
+    -storepass:file "$PW" -dname "CN=Bitik, O=Bitik, L=Tashkent, C=UZ" >/dev/null 2>&1
+fi
+
+# 3. resources + manifest in protobuf form (what an app bundle needs)
+"$BT/aapt2" compile --dir res -o build/res.zip
+"$BT/aapt2" link --proto-format -o build/proto.zip -I "$PLAT" --manifest AndroidManifest.xml -A assets \
+  --java build/gen build/res.zip --min-sdk-version 24 --target-sdk-version 36 \
+  --version-code $VERSION_CODE --version-name $VERSION_NAME
+
+# 4. code
+javac -source 8 -target 8 -bootclasspath "$PLAT:$BT/core-lambda-stubs.jar" -encoding UTF-8 -nowarn -Xlint:-options \
+  -d build/classes $(find src build/gen -name '*.java')
+(cd build/classes && jar cf ../classes.jar .)
+"$BT/d8" --release --lib "$PLAT" --min-api 24 --output build/dex build/classes.jar
+
+# 5. base module: manifest/, dex/, res/, assets/, resources.pb
+(cd build/base && unzip -q ../proto.zip && mkdir -p manifest dex && mv AndroidManifest.xml manifest/ && cp ../dex/classes.dex dex/)
+(cd build/base && zip -qr ../base.zip .)
+cat > build/BundleConfig.json <<'JSON'
+{ "compression": { "uncompressedGlob": ["assets/**/*.woff2", "assets/**/*.wasm", "assets/**/*.bcmap"] } }
+JSON
+$BUNDLETOOL build-bundle --modules=build/base.zip --config=build/BundleConfig.json --output=build/unsigned.aab 2>&1 | grep -v "^Picked up" || true
+
+# 6. sign the bundle with the upload key, check it
+jarsigner -keystore "$KS" -storepass:file "$PW" -sigalg SHA256withRSA -digestalg SHA-256 \
+  -signedjar Bitik.aab build/unsigned.aab "$ALIAS" 2>&1 | grep -v "^Picked up" | grep -iv "warning\|timestamp\|POSIX\|signer\|jar signed\|^$\|-tsa\|No -tsa" || true
+$BUNDLETOOL validate --bundle=Bitik.aab > build/validate.txt 2>&1 || { cat build/validate.txt; exit 1; }
+echo "bundle valid: $(grep -c 'Feature modules' build/validate.txt) module(s) listed"
+
+# 7. test APK built from the bundle exactly as Play would (universal)
+$BUNDLETOOL build-apks --bundle=Bitik.aab --output=build/universal.apks --mode=universal --overwrite \
+  --ks="$KS" --ks-pass="file:$PW" --ks-key-alias="$ALIAS" --key-pass="file:$PW" --aapt2="$BT/aapt2" 2>&1 | grep -v "^Picked up" || true
+(cd build && unzip -q -o universal.apks universal.apk && mv universal.apk ../Bitik-sinov.apk)
+ls -la Bitik.aab Bitik-sinov.apk

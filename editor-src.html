@@ -1,0 +1,1536 @@
+<title>Bitik muharriri</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Tinos:ital,wght@0,400;0,700;1,400;1,700&family=Arimo:ital,wght@0,400;0,700;1,400;1,700&family=Cousine:wght@400;700&family=PT+Serif:ital,wght@0,400;0,700;1,400&family=PT+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+/* Layout: writing desk — chrome bands on top (title, tabs, ribbon), a scrollable desk holding one paper sheet scaled to fit, a thin status band at the bottom. */
+:root{
+  --desk:#E4E8E6; --chrome:#F8F9F8; --chrome-2:#EDF1EF; --line:#D2D9D6;
+  --ink:#1A2422; --muted:#5C6966; --accent:#0F6E7A; --accent-soft:#D5EBEC; --on-accent:#FFFFFF;
+  --danger:#B3261E;
+  --paper:#FFFFFF; --paper-ink:#000000; --paper-shadow:0 1px 2px rgba(20,35,32,.08),0 8px 28px rgba(20,35,32,.10);
+  --ui:"Golos Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --doc-font:'Times New Roman', Tinos, serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --desk:#111816; --chrome:#19211F; --chrome-2:#232D2A; --line:#2F3B38;
+  --ink:#E3EAE8; --muted:#93A19D; --accent:#52B5BE; --accent-soft:#1D3A3D; --on-accent:#0A1A1C; --danger:#F2867E;
+  --paper-shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.45);
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --desk:#111816; --chrome:#19211F; --chrome-2:#232D2A; --line:#2F3B38;
+  --ink:#E3EAE8; --muted:#93A19D; --accent:#52B5BE; --accent-soft:#1D3A3D; --on-accent:#0A1A1C; --danger:#F2867E;
+  --paper-shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.45);
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--desk);color:var(--ink);font-family:var(--ui);font-size:14px;overflow:hidden}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.app{height:100%;display:grid;grid-template-rows:auto auto auto auto minmax(0,1fr) auto}
+.top{grid-row:1}.tabs{grid-row:2}.ribbon{grid-row:3}.find{grid-row:4}.desk{grid-row:5}.status{grid-row:6}
+.band{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* top bar */
+.top{background:var(--chrome);display:flex;align-items:center;gap:12px;padding-block:8px;min-width:0}
+.mark{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px;letter-spacing:.01em;flex:none}
+.mark svg{width:22px;height:22px;color:var(--accent)}
+.title-in{flex:1 1 auto;min-width:0;max-width:380px;border:1px solid transparent;background:transparent;border-radius:6px;padding:5px 8px;font-size:14px;text-overflow:ellipsis}
+.title-in:hover{border-color:var(--line)}
+.title-in:focus{border-color:var(--accent);background:var(--paper);color:#000;outline:none}
+.savestate{font-size:12px;color:var(--muted);white-space:nowrap;flex:none}
+.top .sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--chrome);border-radius:7px;padding:6px 11px;cursor:pointer;white-space:nowrap;font-size:13px}
+.btn:hover{background:var(--chrome-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:500}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn svg{width:16px;height:16px}
+.btn.danger{color:var(--danger)}
+
+/* tabs */
+.tabs{background:var(--chrome);display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
+.tabs::-webkit-scrollbar{display:none}
+.tab{border:0;background:none;padding:7px 12px 8px;cursor:pointer;color:var(--muted);font-weight:500;font-size:13px;border-bottom:2px solid transparent;white-space:nowrap}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+
+/* ribbon */
+.ribbon{background:var(--chrome);border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden}
+.panel{display:flex;align-items:stretch;padding-block:6px 4px;min-height:94px;width:max-content}
+.grp{display:flex;flex-direction:column;justify-content:space-between;gap:4px;padding:0 12px;border-right:1px solid var(--line)}
+.grp:first-child{padding-left:0}
+.grp:last-child{border-right:0}
+.gbody{display:flex;flex-direction:column;gap:4px;flex:1;justify-content:center}
+.row{display:flex;align-items:center;gap:2px}
+.glabel{font-size:11px;color:var(--muted);text-align:center;letter-spacing:.02em;white-space:nowrap}
+.rb{width:32px;height:30px;display:inline-grid;place-items:center;border:0;background:none;border-radius:6px;cursor:pointer;padding:0;position:relative;flex:none}
+.rb:hover:not(:disabled){background:var(--chrome-2)}
+.rb[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.rb:disabled{opacity:.35;cursor:default}
+.rb svg{width:18px;height:18px}
+.rb .t{font-family:Georgia,'PT Serif',serif;font-size:16px;line-height:1}
+.rb.wide{width:auto;padding:0 8px;gap:6px;display:inline-flex;align-items:center;font-size:12.5px}
+.big{display:flex;flex-direction:column;align-items:center;gap:4px;max-width:104px;border:0;background:none;border-radius:8px;cursor:pointer;padding:6px 8px;min-width:62px;font-size:12px;line-height:1.2;text-align:center}
+.big:hover:not(:disabled){background:var(--chrome-2)}
+.big svg{width:24px;height:24px;color:var(--accent)}
+.big[aria-pressed="true"]{background:var(--accent-soft)}
+.big:disabled{opacity:.35;cursor:default}
+.sel{height:30px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:#000;padding:0 6px;font-size:13px}
+.sel.font{width:150px}.sel.size{width:64px}
+.swatchbar{position:absolute;left:7px;right:7px;bottom:4px;height:3px;border-radius:1px}
+.styles{display:flex;gap:4px}
+.sty{border:1px solid var(--line);background:var(--paper);color:#000;border-radius:6px;cursor:pointer;width:84px;height:56px;padding:6px 8px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;font-family:var(--doc-font)}
+.sty small{font-family:var(--ui);font-size:10.5px;color:#5C6966;white-space:nowrap}
+.sty[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.sty .p{font-size:13px}.sty .h1{font-size:17px;font-weight:700}.sty .h2{font-size:15px;font-weight:700}.sty .h3{font-size:13px;font-weight:700}.sty .q{font-size:13px;font-style:italic;color:#444}
+.chip{height:28px;min-width:30px;padding:0 7px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:#000;cursor:pointer;font-family:var(--doc-font);font-size:15px}
+.chip:hover{border-color:var(--accent)}
+.hint{font-size:11.5px;color:var(--muted);max-width:170px;line-height:1.35}
+.mcard{display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid transparent;background:none;border-radius:8px;padding:5px 6px;cursor:pointer;font-size:11.5px;min-width:74px}
+.mcard:hover{background:var(--chrome-2)}
+.mcard[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.mcard svg{width:30px;height:38px}
+.mcard .v{font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* find bar */
+.find{background:var(--chrome);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-block:7px}
+.find input[type=text]{height:30px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:#000;padding:0 8px;width:190px;min-width:0;flex:0 1 190px}
+.find .cnt{font-size:12px;color:var(--muted);min-width:64px;font-variant-numeric:tabular-nums}
+.find label{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--muted)}
+
+/* desk & paper */
+.desk{overflow:auto;padding-block:24px 40px;position:relative;-webkit-overflow-scrolling:touch}
+.zoomer{position:relative;margin:0 auto}
+.sheet{position:absolute;left:0;top:0;transform-origin:0 0;background:var(--paper);box-shadow:var(--paper-shadow)}
+.doc{outline:none;font-family:var(--doc-font);font-size:14pt;line-height:1.15;color:var(--paper-ink);overflow-wrap:break-word;caret-color:#000;position:relative}
+.doc ::selection{background:#B6DDE1}
+.doc>:first-child{margin-top:0}
+.doc p{margin:0 0 6pt}
+.doc h1{font-size:20pt;font-weight:700;margin:12pt 0 6pt}
+.doc h2{font-size:16pt;font-weight:700;margin:10pt 0 6pt}
+.doc h3,.doc h4,.doc h5,.doc h6{font-size:13pt;font-weight:700;margin:8pt 0 4pt}
+.doc ul,.doc ol{margin:0 0 6pt;padding-left:36pt}
+.doc li{margin:0 0 2pt}
+.doc ul{list-style-type:disc}.doc ul ul{list-style-type:circle}.doc ul ul ul{list-style-type:square}
+.doc ol{list-style-type:decimal}.doc ol ol{list-style-type:lower-alpha}.doc ol ol ol{list-style-type:lower-roman}
+.doc li>ul,.doc li>ol{margin:2pt 0 0;padding-left:18pt}
+.doc blockquote{margin:0 0 6pt 36pt;font-style:italic;color:#444}
+.doc blockquote[style]{font-style:normal;color:inherit}
+.doc table{border-collapse:collapse;width:100%;table-layout:fixed;margin:0 0 6pt}
+.doc td,.doc th{border:1px solid #000;padding:1pt 5.4pt;vertical-align:top;text-align:left}
+.doc th{font-weight:700}
+.doc td p,.doc th p{margin:0}
+.doc td.cur,.doc th.cur{background-image:linear-gradient(rgba(15,110,122,.07),rgba(15,110,122,.07))}
+.doc a{color:#0563C1;text-decoration:underline}
+.doc hr{border:0;border-top:1px solid #999;margin:6pt 0}
+.doc img{max-width:100%;height:auto;vertical-align:bottom}
+.doc img.on{outline:2px solid #0F6E7A;outline-offset:2px}
+.doc .pb{display:block;position:relative;margin:0;user-select:none;-webkit-user-select:none;border-top:1px dashed #7FA9AD;cursor:default}
+.doc .pb::after{content:var(--pb-label,"Sahifa uzilişi");position:absolute;top:-8px;left:50%;transform:translateX(-50%);background:#fff;color:#4F8A90;font:500 10px/14px var(--ui);padding:0 6px;letter-spacing:.04em}
+.pmark{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(0,0,0,.16);pointer-events:none}
+.pmark span{position:absolute;right:10px;top:4px;font:500 10px var(--ui);color:#8A9894;font-variant-numeric:tabular-nums}
+.marks-off .pmark{display:none}
+::highlight(find){background:#FFE58A;color:#000}
+::highlight(findcur){background:#F6A623;color:#000}
+
+/* image toolbar */
+.imgbar{position:absolute;z-index:5;display:flex;gap:2px;background:var(--chrome);border:1px solid var(--line);border-radius:8px;padding:3px;box-shadow:0 4px 14px rgba(0,0,0,.14);color:var(--ink);font-family:var(--ui)}
+.imgbar button{border:0;background:none;border-radius:5px;padding:4px 7px;font-size:12px;cursor:pointer;font-variant-numeric:tabular-nums}
+.imgbar button:hover{background:var(--chrome-2)}
+.imgbar .x{color:var(--danger)}
+
+/* status */
+.status{background:var(--chrome);border-top:1px solid var(--line);display:flex;align-items:center;gap:12px;padding-block:5px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:0}
+.status .info{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zoom{display:flex;align-items:center;gap:4px;flex:none}
+.zoom button{border:0;background:none;border-radius:5px;width:26px;height:24px;cursor:pointer;font-size:15px;color:var(--ink)}
+.zoom button.txt{width:auto;padding:0 6px;font-size:12px}
+.zoom button:hover{background:var(--chrome-2)}
+.zoom button[aria-pressed="true"]{color:var(--accent)}
+.zoom input{width:96px;accent-color:var(--accent)}
+.zoom .zv{min-width:38px;text-align:right}
+
+/* popovers & toast */
+.pop{position:fixed;z-index:50;background:var(--chrome);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 32px rgba(0,0,0,.18);padding:10px;max-width:calc(100vw - 16px)}
+.pop h4{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.03em}
+.pal{display:grid;grid-template-columns:repeat(8,22px);gap:4px}
+.pal button{width:22px;height:22px;border-radius:4px;border:1px solid rgba(0,0,0,.15);cursor:pointer;padding:0}
+.pal button:hover{transform:scale(1.12)}
+.pop .wide-btn{margin-top:8px;width:100%;justify-content:center}
+.grid{display:grid;gap:3px}
+.grid i{width:18px;height:18px;border:1px solid var(--line);background:var(--paper);border-radius:2px;display:block;cursor:pointer}
+.grid i.h{background:var(--accent-soft);border-color:var(--accent)}
+.gsize{font-size:12px;color:var(--muted);margin-top:6px;text-align:center;font-variant-numeric:tabular-nums}
+.menu{display:flex;flex-direction:column;min-width:150px}
+.menu button{border:0;background:none;text-align:left;padding:7px 10px;border-radius:6px;cursor:pointer;font-variant-numeric:tabular-nums}
+.menu button:hover{background:var(--chrome-2)}
+.menu button[aria-pressed="true"]{color:var(--accent);font-weight:600}
+.symgrid{display:grid;grid-template-columns:repeat(8,32px);gap:3px}
+.symgrid button{height:32px;border:1px solid var(--line);background:var(--paper);color:#000;border-radius:5px;cursor:pointer;font-family:var(--doc-font);font-size:16px}
+.symgrid button:hover{border-color:var(--accent)}
+.form{display:flex;flex-direction:column;gap:8px;width:270px;max-width:100%}
+.form label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.form input{height:32px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:#000;padding:0 8px}
+.form .acts{display:flex;gap:6px;justify-content:flex-end}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.confirm p{margin:0 0 10px;max-width:260px;line-height:1.45}
+.toast{position:fixed;left:50%;bottom:calc(48px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--chrome);padding:9px 14px;border-radius:8px;font-size:13px;z-index:60;max-width:calc(100vw - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+
+.sheet.reflow{border-radius:4px}
+.app.kb .top,.app.kb .status,.app.kb .glabel{display:none}
+.app.kb .panel{min-height:0}
+@media (pointer:coarse){
+  .rb{width:40px;height:38px}.rb svg{width:20px;height:20px}
+  .sel{height:38px;font-size:15px}.chip{height:36px;min-width:38px}
+  .zoom button{width:34px;height:32px}.zoom button.txt{width:auto}
+  .find input[type=text]{height:38px;font-size:16px}
+  .form input{height:40px;font-size:16px}
+}
+@media (max-width:640px){
+  .top .bk-langbtn span{display:none}
+  .top .bk-langbtn{padding:6px 7px}
+  .savestate,.hide-s{display:none}
+  .title-in{max-width:none}
+  .zoom input{display:none}
+  .btn .lbl{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="app" id="app">
+  <header class="top band">
+    <button class="btn" id="appBack" hidden aria-label="Orqaga" style="padding:6px 8px;border:0;background:none"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="mark" aria-label="Bitik">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.5" fill="#12355B"/><rect x="6.31" y="3.6" width="2.39" height="14.36" rx="0.7" fill="#fff"/><circle cx="12.6" cy="13.19" r="3.9" fill="none" stroke="#fff" stroke-width="2.38"/><rect x="6.31" y="19.3" width="10.4" height="1.4" rx="0.7" fill="#E0B341"/></svg>
+      <span>Bitik</span>
+    </div>
+    <input id="title" class="title-in" type="text" value="Nomsiz hujjat" aria-label="Hujjat nomi" spellcheck="false">
+    <span class="savestate" id="savestate"></span>
+    <span class="sp"></span>
+    <span id="langSlot"></span>
+    <button class="btn" data-act="open" title="Oçiş (Ctrl+O)"><span data-i="folder"></span><span class="lbl">Oçiş</span></button>
+    <button class="btn primary" data-act="saveDocx" title="Word fayli sifatida saqlaş (Ctrl+S)"><span data-i="download"></span><span class="lbl">Word (.docx)</span></button>
+  </header>
+
+  <nav class="tabs band" role="tablist" id="tabs">
+    <button class="tab" role="tab" data-tab="file" aria-selected="false">Fayl</button>
+    <button class="tab" role="tab" data-tab="home" aria-selected="true">Boş sahifa</button>
+    <button class="tab" role="tab" data-tab="insert" aria-selected="false">Qöşiş</button>
+    <button class="tab" role="tab" data-tab="page" aria-selected="false">Sahifa</button>
+    <button class="tab" role="tab" data-tab="lang" aria-selected="false">Til</button>
+  </nav>
+
+  <div class="ribbon band" id="ribbon">
+    <!-- FILE -->
+    <div class="panel" data-panel="file" hidden>
+      <div class="grp"><div class="gbody"><div class="row">
+        <button class="big" data-act="newDoc"><span data-i="filePlus"></span>Yangi hujjat</button>
+        <button class="big" data-act="open"><span data-i="folder"></span>Oçiş<br><small>.docx .html .txt</small></button>
+      </div></div><div class="glabel">Hujjat</div></div>
+      <div class="grp"><div class="gbody"><div class="row">
+        <button class="big" data-act="saveDocx"><span data-i="fileWord"></span>Word (.docx)</button>
+        <button class="big" data-act="saveHtml"><span data-i="code"></span>Veb-sahifa (.html)</button>
+        <button class="big" data-act="saveTxt"><span data-i="fileText"></span>Oddiy matn (.txt)</button>
+      </div></div><div class="glabel">Yuklab oliş</div></div>
+      <div class="grp"><div class="gbody"><p class="hint">Hujjat şu brauzerda avtomatik saqlanadi. Boşqa qurilmaga ötkaziş uçun Word faylini yuklab oling.</p></div><div class="glabel">Saqlaş</div></div>
+    </div>
+
+    <!-- HOME -->
+    <div class="panel" data-panel="home">
+      <div class="grp"><div class="gbody">
+        <div class="row"><button class="rb" data-act="undo" title="Bekor qiliş (Ctrl+Z)"><span data-i="undo"></span></button></div>
+        <div class="row"><button class="rb" data-act="redo" title="Qaytariş (Ctrl+Y)"><span data-i="redo"></span></button></div>
+      </div><div class="glabel">Tarix</div></div>
+
+      <div class="grp"><div class="gbody">
+        <div class="row">
+          <select class="sel font" id="fontSel" title="Şrift" aria-label="Şrift"></select>
+          <select class="sel size" id="sizeSel" title="Şrift ölçami" aria-label="Şrift ölçami"></select>
+        </div>
+        <div class="row">
+          <button class="rb" data-act="cmd" data-cmd="bold" data-state="bold" title="Qalin (Ctrl+B)"><span class="t" style="font-weight:700">B</span></button>
+          <button class="rb" data-act="cmd" data-cmd="italic" data-state="italic" title="Kursiv (Ctrl+I)"><span class="t" style="font-style:italic">I</span></button>
+          <button class="rb" data-act="cmd" data-cmd="underline" data-state="underline" title="Tagiga çizilgan (Ctrl+U)"><span class="t" style="text-decoration:underline">U</span></button>
+          <button class="rb" data-act="cmd" data-cmd="strikeThrough" data-state="strikeThrough" title="Ustidan çizilgan"><span class="t" style="text-decoration:line-through">S</span></button>
+          <button class="rb" data-act="cmd" data-cmd="superscript" data-state="superscript" title="Yuqori indeks"><span class="t" style="font-size:14px">x<sup style="font-size:9px">2</sup></span></button>
+          <button class="rb" data-act="cmd" data-cmd="subscript" data-state="subscript" title="Quyi indeks"><span class="t" style="font-size:14px">x<sub style="font-size:9px">2</sub></span></button>
+          <button class="rb" data-act="color" id="colorBtn" title="Matn rangi"><span class="t" style="font-family:var(--ui);font-weight:600;margin-top:-4px">A</span><span class="swatchbar" id="colorBar" style="background:#C0392B"></span></button>
+          <button class="rb" data-act="hilite" id="hiliteBtn" title="Ajratiş rangi"><span data-i="marker"></span><span class="swatchbar" id="hiliteBar" style="background:#FFE34D"></span></button>
+          <button class="rb" data-act="clearFmt" title="Formatni tozalaş"><span data-i="eraser"></span></button>
+        </div>
+      </div><div class="glabel">Şrift</div></div>
+
+      <div class="grp"><div class="gbody">
+        <div class="row">
+          <button class="rb" data-act="cmd" data-cmd="insertUnorderedList" data-state="insertUnorderedList" title="Belgili röyxat"><span data-i="ul"></span></button>
+          <button class="rb" data-act="cmd" data-cmd="insertOrderedList" data-state="insertOrderedList" title="Raqamli röyxat"><span data-i="ol"></span></button>
+          <button class="rb" data-act="cmd" data-cmd="outdent" title="Çekinişni kamaytiriş"><span data-i="outdent"></span></button>
+          <button class="rb" data-act="cmd" data-cmd="indent" title="Çekinişni oşiriş"><span data-i="indent"></span></button>
+          <button class="rb" data-act="lineSpacing" title="Qatorlar oraliği"><span data-i="spacing"></span></button>
+        </div>
+        <div class="row">
+          <button class="rb" data-act="cmd" data-cmd="justifyLeft" data-state="justifyLeft" title="Çapga tekislaş"><span data-i="alignL"></span></button>
+          <button class="rb" data-act="cmd" data-cmd="justifyCenter" data-state="justifyCenter" title="Markazga tekislaş"><span data-i="alignC"></span></button>
+          <button class="rb" data-act="cmd" data-cmd="justifyRight" data-state="justifyRight" title="Öngga tekislaş"><span data-i="alignR"></span></button>
+          <button class="rb" data-act="cmd" data-cmd="justifyFull" data-state="justifyFull" title="Ikki tomonga tekislaş"><span data-i="alignJ"></span></button>
+        </div>
+      </div><div class="glabel">Xatboşi</div></div>
+
+      <div class="grp"><div class="gbody"><div class="styles">
+        <button class="sty" data-act="block" data-block="p"><span class="p">Matn Aa</span><small>Oddiy</small></button>
+        <button class="sty" data-act="block" data-block="h1"><span class="h1">Aa</span><small>Sarlavha 1</small></button>
+        <button class="sty" data-act="block" data-block="h2"><span class="h2">Aa</span><small>Sarlavha 2</small></button>
+        <button class="sty" data-act="block" data-block="h3"><span class="h3">Aa</span><small>Sarlavha 3</small></button>
+        <button class="sty" data-act="block" data-block="blockquote"><span class="q">«Aa»</span><small>Iqtibos</small></button>
+      </div></div><div class="glabel">Uslublar</div></div>
+
+      <div class="grp"><div class="gbody"><div class="row">
+        <button class="big" data-act="find"><span data-i="search"></span>Topiş va almaştiriş</button>
+      </div></div><div class="glabel">Tahrirlaş</div></div>
+    </div>
+
+    <!-- INSERT -->
+    <div class="panel" data-panel="insert" hidden>
+      <div class="grp"><div class="gbody"><div class="row">
+        <button class="big" data-act="table"><span data-i="table"></span>Jadval</button>
+        <div class="gbody" style="gap:2px">
+          <div class="row">
+            <button class="rb wide" data-act="tRow" data-tbl disabled>+ Qator</button>
+            <button class="rb wide" data-act="tCol" data-tbl disabled>+ Ustun</button>
+          </div>
+          <div class="row">
+            <button class="rb wide" data-act="tDelRow" data-tbl disabled>− Qator</button>
+            <button class="rb wide" data-act="tDelCol" data-tbl disabled>− Ustun</button>
+            <button class="rb" data-act="tDel" data-tbl disabled title="Jadvalni öçiriş"><span data-i="trash"></span></button>
+          </div>
+        </div>
+      </div></div><div class="glabel">Jadval</div></div>
+      <div class="grp"><div class="gbody"><div class="row">
+        <button class="big" data-act="image"><span data-i="image"></span>Rasm</button>
+        <button class="big" data-act="link"><span data-i="link"></span>Havola</button>
+      </div></div><div class="glabel">Tasvir va havola</div></div>
+      <div class="grp"><div class="gbody"><div class="row">
+        <button class="big" data-act="pageBreak"><span data-i="pageBreak"></span>Sahifa uzilişi</button>
+        <button class="big" data-act="hr"><span data-i="hr"></span>Çiziq</button>
+      </div></div><div class="glabel">Sahifalar</div></div>
+      <div class="grp"><div class="gbody"><div class="row">
+        <button class="big" data-act="date"><span data-i="calendar"></span>Bugungi sana</button>
+        <button class="big" data-act="symbols"><span data-i="omega"></span>Belgilar</button>
+      </div></div><div class="glabel">Matn</div></div>
+      <div class="grp"><div class="gbody">
+        <div class="row" style="gap:4px">
+          <button class="chip" data-act="ins" data-t="ö">ö</button><button class="chip" data-act="ins" data-t="ğ">ğ</button><button class="chip" data-act="ins" data-t="ş">ş</button><button class="chip" data-act="ins" data-t="ç">ç</button><button class="chip" data-act="ins" data-t="Ö">Ö</button><button class="chip" data-act="ins" data-t="Ğ">Ğ</button><button class="chip" data-act="ins" data-t="Ş">Ş</button><button class="chip" data-act="ins" data-t="Ç">Ç</button><button class="chip" data-act="ins" data-t="ʼ" title="Tutuq belgisi">ʼ</button><button class="chip" data-act="ins" data-t="«»" title="Qöştirnoq">«»</button>
+        </div>
+        <div class="row" style="gap:4px">
+          <button class="chip" data-act="ins" data-t="ў">ў</button><button class="chip" data-act="ins" data-t="қ">қ</button><button class="chip" data-act="ins" data-t="ғ">ғ</button><button class="chip" data-act="ins" data-t="ҳ">ҳ</button><button class="chip" data-act="ins" data-t="—" title="Tire">—</button><button class="chip" data-act="ins" data-t="№">№</button>
+        </div>
+      </div><div class="glabel">Özbek harflari</div></div>
+    </div>
+
+    <!-- PAGE -->
+    <div class="panel" data-panel="page" hidden>
+      <div class="grp"><div class="gbody"><div class="row" id="marginCards"></div></div><div class="glabel">Hoşiyalar</div></div>
+      <div class="grp"><div class="gbody"><div class="row">
+        <button class="big" data-act="orient" data-o="p"><span data-i="portrait"></span>Kitob</button>
+        <button class="big" data-act="orient" data-o="l"><span data-i="landscape"></span>Albom</button>
+      </div></div><div class="glabel">Yönaliş</div></div>
+      <div class="grp"><div class="gbody"><div class="row">
+        <button class="big" data-act="psize" data-s="A4"><span data-i="portrait"></span>A4<br><small>210 × 297 mm</small></button>
+        <button class="big" data-act="psize" data-s="A5"><span data-i="portraitS"></span>A5<br><small>148 × 210 mm</small></button>
+      </div></div><div class="glabel">Ölçam</div></div>
+      <div class="grp"><div class="gbody"><div class="row">
+        <button class="big" data-act="marks" id="marksBtn"><span data-i="pages"></span>Sahifa çegaralari</button>
+      </div></div><div class="glabel">Köriniş</div></div>
+    </div>
+
+    <!-- LANG -->
+    <div class="panel" data-panel="lang" hidden>
+      <div class="grp"><div class="gbody"><div class="row">
+        <button class="big" data-act="toCyr"><span class="t" style="font-family:var(--doc-font);font-size:19px;font-weight:700;color:var(--accent);height:24px">Ўз</span>Kirillga ögiriş</button>
+        <button class="big" data-act="toLat"><span class="t" style="font-family:var(--doc-font);font-size:19px;font-weight:700;color:var(--accent);height:24px">Öz</span>Lotinga ögiriş</button>
+        <p class="hint" style="align-self:center">Matn belgilanmagan bölsa, butun hujjat ögiriladi.</p>
+      </div></div><div class="glabel">Yozuv</div></div>
+      <div class="grp"><div class="gbody"><div class="row">
+        <button class="big" data-act="toNew"><span class="t" style="font-family:var(--doc-font);font-size:19px;font-weight:700;color:var(--accent);height:24px">Ö</span>Yangi alifboga</button>
+        <button class="big" data-act="toOld"><span class="t" style="font-family:var(--doc-font);font-size:19px;font-weight:700;color:var(--accent);height:24px">Oʻ</span>Eski alifboga</button>
+        <p class="hint" style="align-self:center">Yangi alifbo: oʻ → ö, gʻ → ğ, sh → ş, ch → ç.</p>
+      </div></div><div class="glabel">Alifbo</div></div>
+      <div class="grp"><div class="gbody"><div class="row">
+        <button class="big" data-act="fixApos"><span class="t" style="font-family:var(--doc-font);font-size:19px;font-weight:700;color:var(--accent);height:24px">ʼ</span>Tutuq belgilarini tuzatiş</button>
+        <p class="hint" style="align-self:center">Söz içidagi ' belgisini ʼ ga, o' va g' ni ö va ğ ga almaştiradi.</p>
+      </div></div><div class="glabel">Imlo</div></div>
+    </div>
+  </div>
+
+  <div class="find band" id="findbar" hidden>
+    <input type="text" id="findIn" placeholder="Topiş…" aria-label="Topiş">
+    <input type="text" id="replIn" placeholder="Almaştiriş…" aria-label="Almaştiriş">
+    <label><input type="checkbox" id="findCase"> Aa</label>
+    <span class="cnt" id="findCnt"></span>
+    <button class="btn" data-act="findPrev" title="Oldingisi">↑</button>
+    <button class="btn" data-act="findNext" title="Keyingisi">↓</button>
+    <button class="btn" data-act="replOne">Almaştiriş</button>
+    <button class="btn" data-act="replAll">Barçasini</button>
+    <button class="btn" data-act="findClose" title="Yopiş">✕</button>
+  </div>
+
+  <main class="desk band" id="desk">
+    <div class="zoomer" id="zoomer">
+      <div class="sheet" id="sheet">
+        <div class="doc" id="doc" contenteditable="true" spellcheck="false" lang="uz"></div>
+        <div id="marks"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="status band">
+    <span class="info" id="info"></span>
+    <div class="zoom">
+      <button data-act="zoomOut" title="Kiçiklaştiriş">−</button>
+      <input type="range" id="zoomRange" min="50" max="200" step="5" value="100" aria-label="Masştab">
+      <button data-act="zoomIn" title="Kattalaştiriş">+</button>
+      <span class="zv" id="zoomVal">100%</span>
+      <button class="txt" data-act="zoomFit" id="fitBtn" title="Kenglikka moslaş">Moslaş</button>
+    </div>
+  </footer>
+</div>
+<input type="file" id="fileIn" accept=".docx,.html,.htm,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/html,text/plain" hidden>
+<input type="file" id="imgIn" accept="image/*" hidden>
+
+<script src="i18n.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const T = window.T || ((s, v) => v ? s.replace(/\{(\w+)\}/g, (m, n) => v[n] != null ? v[n] : m) : s);
+const doc = $('#doc'), sheet = $('#sheet'), zoomer = $('#zoomer'), desk = $('#desk');
+
+/* ---------- icons ---------- */
+const IC = {
+  undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  redo:'<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+  alignL:'<path d="M21 6H3M15 12H3M17 18H3"/>', alignC:'<path d="M21 6H3M17 12H7M19 18H5"/>',
+  alignR:'<path d="M21 6H3M21 12H9M21 18H7"/>', alignJ:'<path d="M3 6h18M3 12h18M3 18h18"/>',
+  ul:'<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/>',
+  ol:'<path d="M10 6h11M10 12h11M10 18h11M4 4.5h1.2V9M3.8 9h2.6M3.6 14.2c.4-.6 1.1-.9 1.7-.6.9.4.7 1.4 0 2L3.6 19h2.8"/>',
+  indent:'<path d="M3 5h18M11 10h10M11 14h10M3 19h18M3 9l3.5 3L3 15"/>',
+  outdent:'<path d="M3 5h18M11 10h10M11 14h10M3 19h18M7 9l-3.5 3L7 15"/>',
+  spacing:'<path d="M11 6h10M11 12h10M11 18h10M3 8l3-3 3 3M3 16l3 3 3-3M6 5v14"/>',
+  marker:'<path d="m14.5 4.5 5 5L11 18H6v-5z"/><path d="M4 21h7" opacity=".0"/>',
+  eraser:'<path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21M22 21H7M5 11l9 9"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.6-4.6"/>',
+  table:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>',
+  image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+  link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  pageBreak:'<path d="M5 9V4h14v5M5 15v5h14v-5M3 12h2M8 12h2M13 12h2M18 12h3"/>',
+  hr:'<path d="M3 12h18M7 7h10M7 17h10" />',
+  calendar:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h2M13 14h2M8 17h2"/>',
+  omega:'<path d="M4 20h5v-2.5A7 7 0 0 1 5 11a7 7 0 0 1 14 0 7 7 0 0 1-4 6.5V20h5"/>',
+  trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+  filePlus:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 12v6M9 15h6"/>',
+  fileText:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',
+  fileWord:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M7.5 12l1.5 6 1.5-4 1.5 4 1.5-6"/>',
+  code:'<path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"/>',
+  portrait:'<rect x="6" y="3" width="12" height="18" rx="1.5"/><path d="M9 8h6M9 11h6M9 14h4"/>',
+  portraitS:'<rect x="7.5" y="6" width="9" height="13" rx="1.5"/><path d="M10 10h4M10 13h4"/>',
+  landscape:'<rect x="3" y="6" width="18" height="12" rx="1.5"/><path d="M7 10h10M7 13h7"/>',
+  pages:'<rect x="5" y="2.5" width="14" height="8.5" rx="1"/><rect x="5" y="13" width="14" height="8.5" rx="1"/><path d="M2 12h1.5M20.5 12H22" />'
+};
+const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+document.querySelectorAll('[data-i]').forEach(e => { e.outerHTML = svg(IC[e.dataset.i] || ''); });
+
+/* ---------- settings ---------- */
+const FONTS = [
+  ['Times New Roman', "'Times New Roman', Tinos, serif"],
+  ['Arial', "Arial, Arimo, sans-serif"],
+  ['Calibri', "Calibri, Carlito, Arimo, sans-serif"],
+  ['PT Serif', "'PT Serif', serif"],
+  ['PT Sans', "'PT Sans', sans-serif"],
+  ['Georgia', "Georgia, 'PT Serif', serif"],
+  ['Courier New', "'Courier New', Cousine, monospace"]
+];
+const DEFAULT_FONT = 'Times New Roman', DEFAULT_PT = 14, DEFAULT_LH = 1.15;
+const SIZES = [8,9,10,10.5,11,12,13,14,16,18,20,22,24,26,28,36,48,72];
+const PAGES = {A4:[210,297], A5:[148,210]};
+const MARGINS = [
+  {id:'std', name:'Davlat standarti', l:30, r:15, t:20, b:20},
+  {id:'normal', name:'Oddiy', l:25.4, r:25.4, t:25.4, b:25.4},
+  {id:'narrow', name:'Tor', l:12.7, r:12.7, t:12.7, b:12.7},
+  {id:'wide', name:'Keng', l:50.8, r:50.8, t:25.4, b:25.4}
+];
+const S = { title:'Nomsiz hujjat', m:{...MARGINS[0]}, orient:'p', size:'A4', marks:true, zoom:null };
+const mm2px = mm => mm * 96 / 25.4;
+const pageMM = () => { const [w,h] = PAGES[S.size]; return S.orient === 'l' ? [h,w] : [w,h]; };
+
+const fontSel = $('#fontSel'), sizeSel = $('#sizeSel');
+FONTS.forEach(([n,s]) => fontSel.add(new Option(n, s)));
+fontSel.querySelectorAll('option').forEach((o,i)=> o.style.fontFamily = FONTS[i][1]);
+SIZES.forEach(n => sizeSel.add(new Option(String(n).replace('.',','), n)));
+sizeSel.value = DEFAULT_PT;
+
+/* ---------- toast ---------- */
+let toastT;
+function toast(msg){ let t = $('.toast'); if(!t){ t=document.createElement('div'); t.className='toast'; t.setAttribute('role','status'); document.body.appendChild(t);} t.textContent = msg; t.hidden=false; clearTimeout(toastT); toastT = setTimeout(()=>t.hidden=true, 2800); }
+
+/* ---------- selection keeping ---------- */
+let savedRange = null;
+document.addEventListener('selectionchange', () => {
+  const s = getSelection();
+  if (s.rangeCount && doc.contains(s.anchorNode)) { savedRange = s.getRangeAt(0).cloneRange(); queueState(); }
+});
+function restoreSel(){
+  doc.focus({preventScroll:true});
+  if (savedRange && doc.contains(savedRange.startContainer)) { const s=getSelection(); s.removeAllRanges(); s.addRange(savedRange); }
+  else { const r=document.createRange(); r.selectNodeContents(doc); r.collapse(false); const s=getSelection(); s.removeAllRanges(); s.addRange(r); savedRange=r.cloneRange(); }
+}
+document.addEventListener('mousedown', e => {
+  if (e.target.closest('.ribbon button, .pop button, .imgbar button, .chip, .sty')) e.preventDefault();
+});
+
+/* ---------- history (own stack, so custom edits undo too) ---------- */
+const H = { undo:[], redo:[], last:null, t:null };
+function caretOffsets(){
+  const s = getSelection(); if(!s.rangeCount || !doc.contains(s.anchorNode)) return null;
+  const r = s.getRangeAt(0); const off = (n,o) => { const x=document.createRange(); x.setStart(doc,0); try{ x.setEnd(n,o);}catch{return 0} return x.toString().length; };
+  return [off(r.startContainer, r.startOffset), off(r.endContainer, r.endOffset)];
+}
+function setCaret(a, b){
+  const w = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT); let n, pos=0, sN=null, sO=0, eN=null, eO=0;
+  while((n = w.nextNode())){ const len = n.nodeValue.length;
+    if(!sN && a <= pos+len){ sN=n; sO=a-pos; }
+    if(!eN && b <= pos+len){ eN=n; eO=b-pos; break; }
+    pos += len; }
+  const r = document.createRange();
+  if(sN){ r.setStart(sN,sO); r.setEnd(eN||sN, eN?eO:sO); } else { r.selectNodeContents(doc); r.collapse(false); }
+  const s=getSelection(); s.removeAllRanges(); s.addRange(r); savedRange = r.cloneRange();
+}
+const snap = () => ({ html: doc.innerHTML, sel: caretOffsets() });
+function commit(){
+  clearTimeout(H.t); H.t = null;
+  const html = doc.innerHTML;
+  if (H.last && html === H.last.html) { H.last.sel = caretOffsets() || H.last.sel; return; }
+  if (H.last) { H.undo.push(H.last); if (H.undo.length > 150) H.undo.shift(); H.redo.length = 0; }
+  H.last = snap();
+}
+function applySnap(sn){ doc.innerHTML = sn.html; H.last = { html: doc.innerHTML, sel: sn.sel }; doc.focus({preventScroll:true}); if (sn.sel) setCaret(sn.sel[0], sn.sel[1]); changed(false); }
+function undo(){ commit(); if(!H.undo.length) return; H.redo.push(H.last); applySnap(H.undo.pop()); }
+function redo(){ commit(); if(!H.redo.length) return; H.undo.push(H.last); applySnap(H.redo.pop()); }
+
+/* ---------- change pipeline ---------- */
+let layoutQ = false, saveT = null;
+function changed(record = true){
+  if (record) { clearTimeout(H.t); H.t = setTimeout(commit, 450); }
+  if (!layoutQ) { layoutQ = true; requestAnimationFrame(() => { layoutQ = false; layout(); }); }
+  clearTimeout(saveT); setSaveState('…'); saveT = setTimeout(persist, 700);
+  if (!findbar.hidden) queueFind();
+}
+doc.addEventListener('input', () => { fixFontTags(); changed(); });
+function run(fn){ commit(); fn(); commit(); changed(false); queueState(); }
+
+/* ---------- formatting helpers ---------- */
+function fixFontTags(){
+  doc.querySelectorAll('font').forEach(f => {
+    const span = document.createElement('span');
+    if (f.size === '7' && pendingSize) span.style.fontSize = pendingSize + 'pt';
+    if (f.face) span.style.fontFamily = f.face;
+    if (f.color) span.style.color = f.color;
+    while (f.firstChild) span.appendChild(f.firstChild);
+    f.replaceWith(span);
+  });
+}
+let pendingSize = null;
+function exec(cmd, val = null){ restoreSel(); document.execCommand(cmd, false, val); }
+function applyInline(prop, value){
+  restoreSel();
+  const s = getSelection();
+  if (s.isCollapsed) {
+    const span = document.createElement('span'); span.style[prop] = value; span.textContent = '​';
+    const r = s.getRangeAt(0); r.insertNode(span);
+    const nr = document.createRange(); nr.setStart(span.firstChild, 1); nr.collapse(true);
+    s.removeAllRanges(); s.addRange(nr); savedRange = nr.cloneRange(); return;
+  }
+  document.execCommand('styleWithCSS', false, false);
+  if (prop === 'fontSize') { pendingSize = value.replace('pt',''); document.execCommand('fontSize', false, '7'); }
+  else document.execCommand('fontName', false, value);
+  const made = [];
+  doc.querySelectorAll(prop === 'fontSize' ? 'font[size="7"]' : 'font[face]').forEach(f => {
+    const span = document.createElement('span'); span.style[prop] = value;
+    while (f.firstChild) span.appendChild(f.firstChild);
+    f.replaceWith(span); made.push(span);
+  });
+  made.forEach(sp => sp.querySelectorAll('span').forEach(inner => { inner.style[prop] = ''; if(!inner.getAttribute('style')) inner.removeAttribute('style'); }));
+  doc.querySelectorAll('span[style*="xxx-large"]').forEach(sp => sp.style.fontSize = value);
+  pendingSize = null;
+  if (made.length) { const r = document.createRange(); r.setStartBefore(made[0]); r.setEndAfter(made[made.length-1]); s.removeAllRanges(); s.addRange(r); savedRange = r.cloneRange(); }
+}
+function selBlocks(){
+  const r = savedRange; if (!r) return [];
+  const leaves = [...doc.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,blockquote,div:not(.pb),td,th')]
+    .filter(b => r.intersectsNode(b) && !b.querySelector('p,h1,h2,h3,h4,h5,h6,li,div,blockquote,table'));
+  return leaves;
+}
+function closestIn(node, sel){ let n = node && (node.nodeType === 1 ? node : node.parentElement); n = n && n.closest(sel); return n && doc.contains(n) ? n : null; }
+
+/* ---------- ribbon state ---------- */
+let stateQ = false;
+function queueState(){ if (stateQ) return; stateQ = true; requestAnimationFrame(() => { stateQ = false; updateState(); }); }
+function updateState(){
+  document.querySelectorAll('[data-state]').forEach(b => { let v=false; try{ v = document.queryCommandState(b.dataset.state);}catch{} b.setAttribute('aria-pressed', v ? 'true' : 'false'); });
+  const node = savedRange && savedRange.startContainer;
+  const el = node && (node.nodeType === 1 ? node : node.parentElement);
+  if (el && doc.contains(el)) {
+    const cs = getComputedStyle(el);
+    const fam = firstFam(cs.fontFamily);
+    const i = FONTS.findIndex(f => f[0].toLowerCase() === fam.toLowerCase());
+    if (i >= 0) fontSel.selectedIndex = i; else { let o = [...fontSel.options].find(o => o.dataset.tmp); if(!o){ o=new Option('', ''); o.dataset.tmp=1; fontSel.add(o);} o.text = fam; o.value = cs.fontFamily; fontSel.value = o.value; }
+    const pt = Math.round(parseFloat(cs.fontSize) * 0.75 * 2) / 2;
+    if (![...sizeSel.options].some(o => +o.value === pt)) { let o=[...sizeSel.options].find(o=>o.dataset.tmp); if(!o){o=new Option('',''); o.dataset.tmp=1; sizeSel.add(o,0);} o.text=String(pt).replace('.',','); o.value=pt; }
+    sizeSel.value = pt;
+    const blk = el.closest('h1,h2,h3,blockquote,p,li,div');
+    const tag = blk && doc.contains(blk) ? blk.tagName.toLowerCase() : 'p';
+    document.querySelectorAll('[data-block]').forEach(b => b.setAttribute('aria-pressed', b.dataset.block === (tag==='li'||tag==='div' ? 'p' : tag) ? 'true':'false'));
+  }
+  const cell = closestIn(node, 'td,th');
+  doc.querySelectorAll('.cur').forEach(c => c !== cell && c.classList.remove('cur'));
+  if (cell) cell.classList.add('cur');
+  document.querySelectorAll('[data-tbl]').forEach(b => b.disabled = !cell);
+}
+function firstFam(f){ return (f || '').split(',')[0].trim().replace(/^["']|["']$/g, ''); }
+
+fontSel.addEventListener('change', () => run(() => applyInline('fontFamily', fontSel.value)));
+sizeSel.addEventListener('change', () => run(() => applyInline('fontSize', sizeSel.value + 'pt')));
+
+/* ---------- popovers ---------- */
+let pop = null;
+function closePop(){ if (pop) { pop.el.remove(); pop = null; } }
+function openPop(anchor, build){
+  closePop();
+  const el = document.createElement('div'); el.className = 'pop'; build(el); document.body.appendChild(el);
+  const r = anchor.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+  let left = Math.min(Math.max(8, r.left), innerWidth - w - 8), top = r.bottom + 6;
+  if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 6);
+  el.style.left = left + 'px'; el.style.top = top + 'px';
+  pop = { el, anchor };
+  return el;
+}
+document.addEventListener('pointerdown', e => { if (pop && !pop.el.contains(e.target) && !pop.anchor.contains(e.target)) closePop(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePop(); } });
+
+const TEXT_COLORS = ['#000000','#434343','#666666','#999999','#C0392B','#E67E22','#D4AC0D','#27AE60','#16A085','#0F6E7A','#2471A3','#1F3A93','#7D3C98','#A93226','#6E2C00','#145A32'];
+const HI_COLORS = ['#FFE34D','#FFF59D','#C8F7C5','#A7F3D0','#BDE5F8','#D7C6F2','#F8C8DC','#FFD3A8'];
+function palette(el, title, colors, onPick, noneLabel){
+  el.innerHTML = `<h4>${title}</h4><div class="pal"></div>`;
+  const pal = el.querySelector('.pal');
+  colors.forEach(c => { const b = document.createElement('button'); b.style.background = c; b.title = c; b.onclick = () => { onPick(c); closePop(); }; pal.appendChild(b); });
+  const n = document.createElement('button'); n.className = 'btn wide-btn'; n.textContent = noneLabel; n.onclick = () => { onPick(null); closePop(); }; el.appendChild(n);
+}
+
+/* ---------- actions ---------- */
+let curColor = '#C0392B', curHi = '#FFE34D';
+const ACT = {
+  cmd: b => run(() => { exec(b.dataset.cmd); }),
+  undo, redo,
+  block: b => run(() => {
+    exec('formatBlock', '<' + b.dataset.block + '>');
+  }),
+  color: b => openPop(b, el => palette(el, 'Matn rangi', TEXT_COLORS, c => {
+    run(() => { exec('styleWithCSS', true); exec('foreColor', c || '#000000'); exec('styleWithCSS', false); });
+    if (c) { curColor = c; $('#colorBar').style.background = c; }
+  }, 'Avtomatik (qora)')),
+  hilite: b => openPop(b, el => palette(el, 'Ajratiş rangi', HI_COLORS, c => {
+    run(() => { exec('styleWithCSS', true); exec('hiliteColor', c || 'transparent'); exec('styleWithCSS', false); });
+    if (c) { curHi = c; $('#hiliteBar').style.background = c; }
+  }, 'Ajratişni olib taşlaş')),
+  clearFmt: () => run(() => { exec('removeFormat'); exec('unlink'); }),
+  lineSpacing: b => openPop(b, el => {
+    el.innerHTML = '<h4>Qatorlar oraliği</h4><div class="menu"></div>';
+    const cur = (() => { const bl = selBlocks()[0]; if(!bl) return DEFAULT_LH; const cs=getComputedStyle(bl); return Math.round(parseFloat(cs.lineHeight)/parseFloat(cs.fontSize)*100)/100; })();
+    [1, 1.15, 1.5, 2, 2.5, 3].forEach(v => {
+      const bt = document.createElement('button'); bt.textContent = String(v).replace('.', ',');
+      bt.setAttribute('aria-pressed', Math.abs(cur - v) < .02 ? 'true' : 'false');
+      bt.onclick = () => { run(() => { restoreSel(); let bl = selBlocks(); if(!bl.length){ exec('formatBlock','<p>'); bl = selBlocks(); } bl.forEach(x => x.style.lineHeight = v === DEFAULT_LH ? '' : String(v)); }); closePop(); };
+      el.querySelector('.menu').appendChild(bt);
+    });
+  }),
+  find: () => openFind(),
+  table: b => openPop(b, el => {
+    const R = 8, C = 10; el.innerHTML = '<h4>Jadval qöşiş</h4>';
+    const g = document.createElement('div'); g.className = 'grid'; g.style.gridTemplateColumns = `repeat(${C},18px)`;
+    const lab = document.createElement('div'); lab.className = 'gsize'; lab.textContent = 'Ölçamni tanlang';
+    const hl = (r, c) => { g.querySelectorAll('i').forEach(x => x.classList.toggle('h', +x.dataset.r <= r && +x.dataset.c <= c)); lab.textContent = `${c} ustun × ${r} qator`; };
+    for (let r = 1; r <= R; r++) for (let c = 1; c <= C; c++) {
+      const i = document.createElement('i'); i.dataset.r = r; i.dataset.c = c;
+      i.onpointerenter = () => hl(r, c);
+      i.onclick = () => { insertTable(r, c); closePop(); };
+      g.appendChild(i);
+    }
+    el.append(g, lab);
+  }),
+  tRow: () => tableOp('row'), tCol: () => tableOp('col'), tDelRow: () => tableOp('delRow'), tDelCol: () => tableOp('delCol'), tDel: () => tableOp('del'),
+  image: () => $('#imgIn').click(),
+  link: b => openPop(b, el => {
+    const a = closestIn(savedRange && savedRange.startContainer, 'a');
+    const collapsed = !savedRange || savedRange.collapsed;
+    el.innerHTML = `<div class="form"><label>Manzil<input id="lnkUrl" type="text" placeholder="https://…" value="${a ? escAttr(a.getAttribute('href')||'') : ''}"></label>${collapsed && !a ? '<label>Körinadigan matn<input id="lnkTxt" type="text"></label>' : ''}<div class="acts">${a ? '<button class="btn danger" id="lnkDel">Havolani olib taşlaş</button>' : ''}<button class="btn primary" id="lnkOk">Qöyiş</button></div></div>`;
+    const u = el.querySelector('#lnkUrl'); setTimeout(() => u.focus(), 0);
+    const ok = () => {
+      let url = u.value.trim(); if (!url) return;
+      if (!/^(https?:|mailto:|tel:|#)/i.test(url)) url = 'https://' + url;
+      const txt = el.querySelector('#lnkTxt');
+      run(() => {
+        if (a) { a.setAttribute('href', url); return; }
+        restoreSel();
+        if (getSelection().isCollapsed) document.execCommand('insertHTML', false, `<a href="${escAttr(url)}">${escHtml((txt && txt.value.trim()) || url)}</a>&nbsp;`);
+        else document.execCommand('createLink', false, url);
+      });
+      closePop();
+    };
+    el.querySelector('#lnkOk').onclick = ok;
+    u.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } };
+    const d = el.querySelector('#lnkDel'); if (d) d.onclick = () => { run(() => { const t = document.createTextNode(a.textContent); a.replaceWith(t); }); closePop(); };
+  }),
+  pageBreak: () => run(() => { restoreSel(); document.execCommand('insertHTML', false, '<div class="pb" contenteditable="false"></div><p><br></p>'); }),
+  hr: () => run(() => { restoreSel(); document.execCommand('insertHTML', false, '<hr><p><br></p>'); }),
+  date: () => run(() => { restoreSel(); document.execCommand('insertText', false, uzDate(new Date())); }),
+  symbols: b => openPop(b, el => {
+    el.innerHTML = '<h4>Belgilar</h4><div class="symgrid"></div>';
+    const SYM = 'ö Ö ğ Ğ ş Ş ç Ç ʼ « » ў Ў қ Қ ғ Ғ ҳ Ҳ „ “ ” — – … № § © ® ° ± × ÷ ≈ ≠ ≤ ≥ ‰ € $ £ ₽ → ← • ✓ ½ ¼ ¾ ² ³ π'.split(' ');
+    SYM.forEach(s => { const bt = document.createElement('button'); bt.textContent = s; bt.onclick = () => insText(s); el.querySelector('.symgrid').appendChild(bt); });
+  }),
+  ins: b => { const t = b.dataset.t; if (t === '«»') { run(() => { restoreSel(); const s = getSelection(); const txt = s.toString(); document.execCommand('insertText', false, '«' + txt + '»'); if (!txt) { const r = s.getRangeAt(0); r.setStart(r.startContainer, r.startOffset - 1); r.collapse(true); s.removeAllRanges(); s.addRange(r); } }); } else insText(t); },
+  newDoc: b => openPop(b, el => {
+    el.className += ' confirm';
+    el.innerHTML = '<p>Joriy hujjat tozalanadi. Kerak bölsa, avval Word faylini yuklab oling.</p><div class="form" style="width:auto"><div class="acts"><button class="btn" id="nNo">Bekor qiliş</button><button class="btn primary" id="nYes">Yangi hujjat</button></div></div>';
+    el.querySelector('#nNo').onclick = closePop;
+    el.querySelector('#nYes').onclick = () => { closePop(); run(() => { doc.innerHTML = '<p><br></p>'; }); setTitle(T('Nomsiz hujjat')); setCaret(0,0); toast(T('Yangi hujjat oçildi')); };
+  }),
+  open: () => $('#fileIn').click(),
+  saveDocx: () => exportDocx(), saveHtml: () => exportHtml(), saveTxt: () => exportTxt(),
+  orient: b => { S.orient = b.dataset.o; pageChanged(); },
+  psize: b => { S.size = b.dataset.s; pageChanged(); },
+  margin: b => { const m = MARGINS.find(x => x.id === b.dataset.m); S.m = {...m}; pageChanged(); },
+  marginCustom: b => openPop(b, el => {
+    el.innerHTML = `<h4>Hoşiyalar, mm</h4><div class="form"><div class="mgrid">
+      <label>Çap<input id="mL" type="number" min="0" max="80" step="0.5" value="${S.m.l}"></label>
+      <label>Öng<input id="mR" type="number" min="0" max="80" step="0.5" value="${S.m.r}"></label>
+      <label>Yuqori<input id="mT" type="number" min="0" max="80" step="0.5" value="${S.m.t}"></label>
+      <label>Pastki<input id="mB" type="number" min="0" max="80" step="0.5" value="${S.m.b}"></label></div>
+      <div class="acts"><button class="btn primary" id="mOk">Qöllaş</button></div></div>`;
+    el.querySelector('#mOk').onclick = () => {
+      const v = id => Math.min(80, Math.max(0, parseFloat(el.querySelector(id).value) || 0));
+      S.m = { id:'custom', name:'Boşqa', l:v('#mL'), r:v('#mR'), t:v('#mT'), b:v('#mB') }; pageChanged(); closePop();
+    };
+  }),
+  marks: () => { S.marks = !S.marks; pageChanged(); },
+  toCyr: () => translit(lat2cyr, 'Kirill yozuviga ögirildi'),
+  toLat: () => translit(cyr2lat, 'Lotin yozuviga ögirildi'),
+  toNew: () => translit(toNewAlpha, 'Yangi alifboga ötkazildi'),
+  toOld: () => translit(toOldAlpha, 'Eski alifboga ötkazildi'),
+  fixApos: () => translit(fixApos, 'Tutuq belgilari tuzatildi'),
+  findNext: () => findStep(1), findPrev: () => findStep(-1), replOne: () => replaceOne(), replAll: () => replaceAll(), findClose: () => closeFind(),
+  zoomIn: () => setZoom(curScale() * 100 + 10), zoomOut: () => setZoom(curScale() * 100 - 10), zoomFit: () => { S.zoom = null; layout(); persistSoon(); }
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const f = ACT[b.dataset.act]; if (f) f(b);
+});
+function insText(t){ run(() => { restoreSel(); document.execCommand('insertText', false, t); }); }
+const escHtml = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const escAttr = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const UZ_MONTHS = ['yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentabr','oktabr','noyabr','dekabr'];
+const uzDate = d => window.I18N ? I18N.longDate(d) : `${d.getFullYear()}-yil ${d.getDate()}-${UZ_MONTHS[d.getMonth()]}`;
+
+/* ---------- tabs ---------- */
+$('#tabs').addEventListener('click', e => {
+  const t = e.target.closest('.tab'); if (!t) return;
+  document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', x === t ? 'true' : 'false'));
+  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== t.dataset.tab);
+  $('#ribbon').scrollLeft = 0;
+});
+
+/* ---------- tables ---------- */
+function insertTable(r, c){
+  const row = '<tr>' + '<td><br></td>'.repeat(c) + '</tr>';
+  run(() => { restoreSel(); document.execCommand('insertHTML', false, `<table><tbody>${row.repeat(r)}</tbody></table><p><br></p>`); });
+}
+function tableOp(op){
+  const cell = closestIn(savedRange && savedRange.startContainer, 'td,th'); if (!cell) return;
+  const tr = cell.parentElement, tbl = cell.closest('table'), idx = cell.cellIndex;
+  run(() => {
+    if (op === 'row') { const n = tr.cloneNode(true); [...n.cells].forEach(c => { c.innerHTML = '<br>'; c.classList.remove('cur'); }); tr.after(n); }
+    if (op === 'col') [...tbl.rows].forEach(r => { const ref = r.cells[Math.min(idx, r.cells.length - 1)]; const n = document.createElement(ref ? ref.tagName.toLowerCase() : 'td'); n.innerHTML = '<br>'; if (ref) ref.after(n); else r.appendChild(n); });
+    if (op === 'delRow') { tr.remove(); if (!tbl.rows.length) tbl.remove(); }
+    if (op === 'delCol') { [...tbl.rows].forEach(r => r.cells[idx] && r.cells[idx].remove()); if (![...tbl.rows].some(r => r.cells.length)) tbl.remove(); }
+    if (op === 'del') tbl.remove();
+  });
+}
+
+/* ---------- images ---------- */
+$('#imgIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const url = await shrinkImage(f);
+    const im = await loadImg(url);
+    const cw = contentWidthPx();
+    const pct = Math.min(100, Math.round(im.naturalWidth / cw * 100));
+    run(() => { restoreSel(); document.execCommand('insertHTML', false, `<img src="${url}" alt="" style="width:${pct}%">`); });
+  } catch { toast('Rasmni oçib bölmadi. PNG yoki JPG faylni tanlang.'); }
+});
+const readAsDataURL = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+async function shrinkImage(f){
+  const url = await readAsDataURL(f); const im = await loadImg(url);
+  const ok = /^data:image\/(png|jpe?g|gif)/i.test(url);
+  if (ok && im.naturalWidth <= 1800 && f.size < 1.5e6) return url;
+  const k = Math.min(1, 1800 / im.naturalWidth), c = document.createElement('canvas');
+  c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+  c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+  return /png/i.test(f.type) ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', .88);
+}
+let selImg = null, imgBar = null;
+function hideImgBar(){ if (selImg) selImg.classList.remove('on'); selImg = null; if (imgBar) { imgBar.remove(); imgBar = null; } }
+function showImgBar(img){
+  hideImgBar(); selImg = img; img.classList.add('on');
+  imgBar = document.createElement('div'); imgBar.className = 'imgbar'; imgBar.contentEditable = 'false';
+  imgBar.innerHTML = [25,50,75,100].map(p => `<button data-w="${p}">${p}%</button>`).join('') + '<button data-al="left">Çap</button><button data-al="center">Markaz</button><button data-al="right">Öng</button><button class="x" data-del>Öçiriş</button>';
+  sheet.appendChild(imgBar);
+  let y = 0, x = 0, n = img; while (n && n !== sheet) { y += n.offsetTop; x += n.offsetLeft; n = n.offsetParent; }
+  imgBar.style.top = Math.max(4, y - imgBar.offsetHeight - 6) + 'px';
+  imgBar.style.left = Math.max(4, Math.min(x, sheet.offsetWidth - imgBar.offsetWidth - 4)) + 'px';
+  imgBar.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; const im = selImg;
+    run(() => {
+      if (b.dataset.w) { im.style.width = b.dataset.w + '%'; im.style.height = ''; }
+      if (b.dataset.al) { const p = im.closest('p,div,li,td,th,h1,h2,h3') || im.parentElement; if (p && doc.contains(p) && p !== doc) p.style.textAlign = b.dataset.al === 'left' ? '' : b.dataset.al; }
+      if (b.dataset.del !== undefined) im.remove();
+    });
+    if (b.dataset.del !== undefined) hideImgBar(); else showImgBar(im);
+  };
+}
+doc.addEventListener('click', e => { if (e.target.tagName === 'IMG') showImgBar(e.target); else hideImgBar(); });
+doc.addEventListener('keydown', () => { if (imgBar) hideImgBar(); });
+
+/* ---------- keyboard ---------- */
+doc.addEventListener('keydown', e => {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const n = savedRange && savedRange.startContainer;
+    const cell = closestIn(n, 'td,th');
+    if (cell) { const cells = [...cell.closest('table').querySelectorAll('td,th')]; const nx = cells[cells.indexOf(cell) + (e.shiftKey ? -1 : 1)]; if (nx) { const r = document.createRange(); r.selectNodeContents(nx); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } else if (!e.shiftKey) { tableOp('row'); } return; }
+    if (closestIn(n, 'li')) { run(() => exec(e.shiftKey ? 'outdent' : 'indent')); return; }
+    if (!e.shiftKey) document.execCommand('insertText', false, '    ');
+  }
+});
+doc.addEventListener('beforeinput', e => {
+  if (e.inputType === 'historyUndo') { e.preventDefault(); undo(); }
+  if (e.inputType === 'historyRedo') { e.preventDefault(); redo(); }
+});
+document.addEventListener('keydown', e => {
+  const mod = e.ctrlKey || e.metaKey; if (!mod) return;
+  const k = e.key.toLowerCase();
+  if (k === 's') { e.preventDefault(); exportDocx(); }
+  else if (k === 'o') { e.preventDefault(); $('#fileIn').click(); }
+  else if (k === 'f' || k === 'h') { e.preventDefault(); openFind(); }
+  else if (k === 'z' && !e.shiftKey && (doc.contains(document.activeElement) || document.activeElement === doc)) { e.preventDefault(); undo(); }
+  else if ((k === 'y' || (k === 'z' && e.shiftKey)) && document.activeElement === doc) { e.preventDefault(); redo(); }
+});
+
+/* ---------- paste & cleaning ---------- */
+function clean(html){
+  const t = document.createElement('template'); t.innerHTML = html;
+  t.content.querySelectorAll('script,style,meta,link,title,iframe,object,embed,form,input,button,textarea,select,xml,noscript,canvas,video,audio').forEach(e => e.remove());
+  const w = document.createTreeWalker(t.content, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_COMMENT); const drop = [], unwrap = [];
+  let n; while ((n = w.nextNode())) {
+    if (n.nodeType === 8) { drop.push(n); continue; }
+    if (n.tagName.includes(':')) { unwrap.push(n); continue; }
+    if (n.tagName === 'svg') { drop.push(n); continue; }
+    [...n.attributes].forEach(a => {
+      const nm = a.name.toLowerCase();
+      if (nm.startsWith('on') || nm === 'id' || nm === 'class' && !n.classList.contains('pb') || nm.startsWith('data-') || nm === 'contenteditable' && !n.classList.contains('pb')) n.removeAttribute(a.name);
+      if ((nm === 'href' || nm === 'src') && /^\s*javascript:/i.test(a.value)) n.removeAttribute(a.name);
+    });
+    if (n.hasAttribute('style')) { const st = n.getAttribute('style').split(';').filter(d => d.trim() && !/^\s*mso-/i.test(d) && !/^\s*(position|z-index|font-family:\s*(Calibri|Aptos))/i.test(d)).join(';'); st ? n.setAttribute('style', st) : n.removeAttribute('style'); }
+  }
+  drop.forEach(x => x.remove()); unwrap.forEach(x => x.replaceWith(...x.childNodes));
+  return t.innerHTML;
+}
+doc.addEventListener('paste', e => {
+  const cd = e.clipboardData; if (!cd) return;
+  const html = cd.getData('text/html');
+  if (html) { e.preventDefault(); run(() => document.execCommand('insertHTML', false, clean(html.replace(/^[\s\S]*<!--StartFragment-->|<!--EndFragment-->[\s\S]*$/g, '')))); }
+});
+
+/* ---------- layout, pages, zoom ---------- */
+let pagesCount = 1, lastPages = -1;
+const contentWidthPx = () => mm2px(pageMM()[0] - S.m.l - S.m.r);
+const gutter = () => Math.max(16, parseFloat(getComputedStyle(desk).paddingLeft) || 16);
+function curScale(){ const W = mm2px(pageMM()[0]); const fit = Math.min(1, (desk.clientWidth - 2 * gutter()) / W); return S.zoom ? S.zoom / 100 : Math.max(.3, fit); }
+/* phones: reflow the text to screen width (like Word's mobile view) instead of shrinking the A4 sheet */
+const isReflow = () => !S.zoom && desk.clientWidth < 640;
+function layout(){
+  const [wmm, hmm] = pageMM(), W = mm2px(wmm), Hp = mm2px(hmm), mt = mm2px(S.m.t);
+  const reflow = isReflow();
+  sheet.classList.toggle('reflow', reflow);
+  const pbs = doc.querySelectorAll('.pb');
+  if (reflow) {
+    const Wm = desk.clientWidth - 2 * gutter();
+    sheet.style.width = Wm + 'px'; sheet.style.transform = 'none';
+    doc.style.padding = '20px 16px 32px';
+    pbs.forEach(p => p.style.height = '22px');
+    doc.style.minHeight = '0px';
+    const h = doc.offsetHeight - 52;
+    const pageContentH = Hp - mt - mm2px(S.m.b);
+    pagesCount = Math.max(1, Math.ceil(h * ((Wm - 32) / contentWidthPx()) / pageContentH));
+    doc.style.minHeight = Math.max(desk.clientHeight - 64, 200) + 'px';
+    $('#marks').innerHTML = ''; lastPages = -1;
+    zoomer.style.width = Wm + 'px'; zoomer.style.height = doc.offsetHeight + 'px';
+    $('#zoomVal').textContent = '';
+  } else {
+    sheet.style.width = W + 'px';
+    doc.style.padding = `${mt}px ${mm2px(S.m.r)}px ${mm2px(S.m.b)}px ${mm2px(S.m.l)}px`;
+    pbs.forEach(p => p.style.height = '0px');
+    pbs.forEach(p => { const y = p.offsetTop; const k = Math.floor(y / Hp) + 1; p.style.height = Math.max(18, k * Hp + mt - y) + 'px'; });
+    doc.style.minHeight = '0px';
+    const h = doc.offsetHeight;
+    pagesCount = Math.max(1, Math.ceil((h - 1) / Hp));
+    doc.style.minHeight = pagesCount * Hp + 'px';
+    if (pagesCount !== lastPages || sheet.dataset.ph != Hp) {
+      const mk = $('#marks'); mk.innerHTML = '';
+      for (let i = 1; i < pagesCount; i++) { const d = document.createElement('div'); d.className = 'pmark'; d.style.top = i * Hp + 'px'; d.innerHTML = `<span>${i + 1}-sahifa</span>`; mk.appendChild(d); }
+      lastPages = pagesCount; sheet.dataset.ph = Hp;
+    }
+    const s = curScale();
+    sheet.style.transform = `scale(${s})`;
+    zoomer.style.width = W * s + 'px'; zoomer.style.height = pagesCount * Hp * s + 'px';
+    $('#zoomVal').textContent = Math.round(s * 100) + '%';
+    $('#zoomRange').value = Math.round(s * 100);
+  }
+  sheet.classList.toggle('marks-off', !S.marks);
+  $('#fitBtn').textContent = desk.clientWidth < 640 ? 'Mobil' : 'Moslaş';
+  $('#fitBtn').setAttribute('aria-pressed', S.zoom ? 'false' : 'true');
+  updateInfo();
+  syncPageUI();
+}
+/* on-screen keyboard: keep the editor inside the visible area */
+const vv = window.visualViewport, app = $('#app');
+function caretIntoView(){
+  const sel = getSelection(); if (!sel.rangeCount || !doc.contains(sel.anchorNode)) return;
+  let r = sel.getRangeAt(0).getBoundingClientRect();
+  if (!r.height) { const el = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement; r = el.getBoundingClientRect(); }
+  const d = desk.getBoundingClientRect(), bottom = Math.min(d.bottom, vv ? vv.offsetTop + vv.height : innerHeight);
+  if (r.bottom > bottom - 16) desk.scrollTop += r.bottom - bottom + 48;
+  else if (r.top < d.top + 8) desk.scrollTop -= d.top + 8 - r.top;
+}
+if (vv) {
+  const onVV = () => {
+    const kb = innerHeight - vv.height > 120 && document.activeElement === doc;
+    app.classList.toggle('kb', kb && innerWidth < 900);
+    if (kb) { const rs = getComputedStyle(document.documentElement); app.style.height = (vv.height - parseFloat(rs.paddingTop) - parseFloat(rs.paddingBottom)) + 'px'; app.style.transform = `translateY(${vv.offsetTop}px)`; requestAnimationFrame(caretIntoView); }
+    else { app.style.height = ''; app.style.transform = ''; }
+  };
+  vv.addEventListener('resize', onVV); vv.addEventListener('scroll', onVV);
+  doc.addEventListener('focus', () => setTimeout(onVV, 300)); doc.addEventListener('blur', () => setTimeout(onVV, 300));
+}
+doc.addEventListener('input', () => { if (app.classList.contains('kb')) requestAnimationFrame(caretIntoView); });
+function setZoom(v){ S.zoom = Math.min(200, Math.max(30, Math.round(v))); layout(); persistSoon(); }
+$('#zoomRange').addEventListener('input', e => setZoom(+e.target.value));
+let lastDeskW = 0; new ResizeObserver(() => { const w = desk.clientWidth; if (w !== lastDeskW) { lastDeskW = w; layout(); } }).observe(desk);
+function updateInfo(){
+  const text = doc.innerText.replace(/​/g, '');
+  const words = (text.match(/[\p{L}\p{N}ʻʼ''’-]+/gu) || []).length;
+  const chars = text.replace(/\n/g, '').length;
+  const f = n => n.toLocaleString('ru-RU');
+  $('#info').textContent = `${isReflow() ? '≈' : ''}${pagesCount} sahifa · ${f(words)} söz · ${f(chars)} belgi · ${S.size}, ${S.orient === 'l' ? 'albom' : 'kitob'}`;
+}
+function pageChanged(){ layout(); persistSoon(); }
+function marginThumb(m){
+  const [w, h] = [30, 38], k = 30 / 210;
+  return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><rect x=".5" y=".5" width="${w-1}" height="${h-1}" rx="2" fill="var(--paper)" stroke="var(--line)"/><rect x="${(m.l*k).toFixed(1)}" y="${(m.t*k).toFixed(1)}" width="${(w - (m.l+m.r)*k).toFixed(1)}" height="${(h - (m.t+m.b)*k).toFixed(1)}" fill="none" stroke="var(--accent)" stroke-dasharray="1.5 1.2" stroke-width=".9"/></svg>`;
+}
+const mmStr = v => String(Math.round(v * 10) / 10).replace('.', ',');
+const mc = $('#marginCards');
+mc.innerHTML = MARGINS.map(m => `<button class="mcard" data-act="margin" data-m="${m.id}">${marginThumb(m)}<span>${m.name}</span><span class="v">${mmStr(m.l)} · ${mmStr(m.r)} · ${mmStr(m.t)} · ${mmStr(m.b)}</span></button>`).join('')
+  + `<button class="mcard" data-act="marginCustom" data-m="custom">${marginThumb({l:20,r:20,t:20,b:20}).replace('stroke-dasharray','stroke-dasharray')}<span>Boşqa…</span><span class="v" id="customM">çap · öng · yuq · past</span></button>`;
+function syncPageUI(){
+  mc.querySelectorAll('.mcard').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === S.m.id ? 'true' : 'false'));
+  if (S.m.id === 'custom') $('#customM').textContent = `${mmStr(S.m.l)} · ${mmStr(S.m.r)} · ${mmStr(S.m.t)} · ${mmStr(S.m.b)}`;
+  document.querySelectorAll('[data-act="orient"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.o === S.orient ? 'true' : 'false'));
+  document.querySelectorAll('[data-act="psize"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === S.size ? 'true' : 'false'));
+  $('#marksBtn').setAttribute('aria-pressed', S.marks ? 'true' : 'false');
+}
+
+/* ---------- persistence (this browser only) ---------- */
+const KEY = 'bitik.doc.v1';
+function setSaveState(s){ $('#savestate').textContent = s === '…' ? 'Saqlanmoqda…' : s; }
+function persist(){
+  try { localStorage.setItem(KEY, JSON.stringify({ html: doc.innerHTML, S })); setSaveState('Brauzerda saqlandi'); }
+  catch { setSaveState(''); }
+}
+window.bitikFlush = () => { commit(); persist(); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { clearTimeout(saveT); persist(); } });
+window.bitikBack = () => { if (pop) { closePop(); return true; } if (!findbar.hidden) { closeFind(); return true; } if (imgBar) { hideImgBar(); return true; } return false; };
+function persistSoon(){ clearTimeout(saveT); saveT = setTimeout(persist, 300); }
+function setTitle(t){ S.title = t; $('#title').value = t; persistSoon(); }
+$('#title').addEventListener('input', e => { S.title = e.target.value; persistSoon(); });
+$('#title').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doc.focus(); } });
+
+/* ---------- transliteration & apostrophes ----------
+   Latin input may be in the 2026 alphabet (ö ğ ş ç) or the older one (oʻ gʻ sh ch).
+   ctx.neu = the text uses the new letters, so "sh"/"ch" there are two separate letters. */
+const APOS = "'ʻʼ‘’`";
+const isL = c => !!c && /\p{L}/u.test(c) && !APOS.includes(c);
+const NEWL = /[öğşçÖĞŞÇ]/;
+const L2C = {a:'а',b:'б',d:'д',f:'ф',g:'г',h:'ҳ',i:'и',j:'ж',k:'к',l:'л',m:'м',n:'н',o:'о',p:'п',q:'қ',r:'р',s:'с',t:'т',u:'у',v:'в',x:'х',y:'й',z:'з',c:'ц',w:'в',ö:'ў',ğ:'ғ',ş:'ш',ç:'ч'};
+function lat2cyr(s, prev, ctx){
+  const neu = ctx ? ctx.neu : NEWL.test(s);
+  let o = '';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i], lo = ch.toLowerCase(), up = ch !== lo, nx = s[i + 1] || '', nlo = nx.toLowerCase();
+    const before = i ? s[i - 1] : prev;
+    const cs = c => up ? c.toUpperCase() : c;
+    if ((lo === 'o' || lo === 'g') && nx && 'ʻ‘`'.concat(neu ? '' : "'’ʼ").includes(nx)) { o += cs(lo === 'o' ? 'ў' : 'ғ'); i++; continue; }
+    if (!neu && lo === 's' && nlo === 'h') { o += cs('ш'); i++; continue; }
+    if (!neu && lo === 'c' && nlo === 'h') { o += cs('ч'); i++; continue; }
+    if (lo === 'y' && nlo && 'oaue'.includes(nlo)) { o += cs({o:'ё', a:'я', u:'ю', e:'е'}[nlo]); i++; continue; }
+    if (lo === 'e') { o += cs(isL(before) ? 'е' : 'э'); continue; }
+    if (APOS.includes(ch)) { o += (isL(before) && isL(nx)) ? 'ъ' : ch; continue; }
+    o += L2C[lo] ? cs(L2C[lo]) : ch;
+  }
+  return o;
+}
+const C2L = {а:'a',б:'b',в:'v',г:'g',д:'d',ё:'yo',ж:'j',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'x',ч:'ç',ш:'ş',щ:'ş',ъ:'ʼ',ы:'i',ь:'',э:'e',ю:'yu',я:'ya',ў:'ö',қ:'q',ғ:'ğ',ҳ:'h'};
+const CV = 'аеёиоуэюяўы';
+function cyr2lat(s, prev){
+  let o = '';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i], lo = ch.toLowerCase(), up = ch !== lo, nx = s[i + 1] || '';
+    const before = (i ? s[i - 1] : prev || '').toLowerCase();
+    let m;
+    if (lo === 'е') m = (!isL(before) || CV.includes(before) || before === 'ъ' || before === 'ь') ? 'ye' : 'e';
+    else if (lo === 'ц') m = CV.includes(before) ? 'ts' : 's';
+    else m = C2L[lo];
+    if (m === undefined) { o += ch; continue; }
+    if (up && m) { const allUp = nx && nx !== nx.toLowerCase() || (!isL(nx) && i > 0 && s[i-1] !== s[i-1].toLowerCase()); m = allUp ? m.toUpperCase() : m[0].toUpperCase() + m.slice(1); }
+    o += m;
+  }
+  return o;
+}
+/* old Latin -> 2026 alphabet; "sʼh" (s + h written apart) stays as it is */
+function toNewAlpha(s){
+  return s.replace(/([OoGg])[ʻ‘`'’ʼ]/g, (m, c, off) => {
+      const nx = s[off + 2] || '', pv = off ? s[off - 1] : '';
+      if (!/\p{L}/u.test(nx) && !/\p{L}/u.test(pv)) return m;      // a lone "o'" is a quote, not a letter
+      return ({O:'Ö', o:'ö', G:'Ğ', g:'ğ'})[c];
+    })
+    .replace(/S[Hh]|sh/g, m => m === 'sh' ? 'ş' : 'Ş')
+    .replace(/C[Hh]|ch/g, m => m === 'ch' ? 'ç' : 'Ç');
+}
+/* 2026 alphabet -> old Latin; in new text a plain "sh" is s + h, written "sʼh" in the old alphabet */
+function toOldAlpha(s, prev, ctx){
+  const neu = ctx ? ctx.neu : NEWL.test(s);
+  if (neu) s = s.replace(/([Ss])([Hh])/g, '$1ʼ$2');
+  const up2 = (i) => { const n = s[i + 1] || ''; return n && n !== n.toLowerCase() && /\p{L}/u.test(n); };
+  let o = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    switch (c) {
+      case 'ö': o += 'oʻ'; break; case 'Ö': o += 'Oʻ'; break;
+      case 'ğ': o += 'gʻ'; break; case 'Ğ': o += 'Gʻ'; break;
+      case 'ş': o += 'sh'; break; case 'Ş': o += up2(i) ? 'SH' : 'Sh'; break;
+      case 'ç': o += 'ch'; break; case 'Ç': o += up2(i) ? 'CH' : 'Ch'; break;
+      default: o += c;
+    }
+  }
+  return o;
+}
+/* stray apostrophes: o'/g' become ö/ğ, an apostrophe inside a word becomes the tutuq ʼ */
+function fixApos(s){
+  return s.replace(/([OoGg])['‘’`ʻ](?=\p{L})/gu, (m, c) => ({O:'Ö', o:'ö', G:'Ğ', g:'ğ'})[c])
+          .replace(/(\p{L})['’`‘ʻ](?=\p{L})/gu, '$1ʼ');
+}
+function textNodesForOp(){
+  const r = savedRange;
+  const all = () => { const w = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT); const a = []; let n; while ((n = w.nextNode())) a.push(n); return a; };
+  if (!r || r.collapsed || !doc.contains(r.commonAncestorContainer)) return { nodes: all(), whole: true };
+  let sc = r.startContainer, so = r.startOffset, ec = r.endContainer, eo = r.endOffset;
+  if (ec.nodeType === 3 && eo < ec.length) ec.splitText(eo);
+  if (sc.nodeType === 3 && so > 0) { const n = sc.splitText(so); if (ec === sc) ec = n; sc = n; so = 0; }
+  const rr = document.createRange(); rr.setStart(sc, so); if (ec.nodeType === 3) rr.setEnd(ec, ec.length); else rr.setEnd(ec, eo);
+  return { nodes: all().filter(n => rr.intersectsNode(n)), whole: false };
+}
+function translit(fn, msg){
+  let count = 0;
+  run(() => {
+    const { nodes } = textNodesForOp(); let prev = '';
+    const ctx = { neu: nodes.some(n => NEWL.test(n.nodeValue)) };
+    nodes.forEach(n => { const v = n.nodeValue, nv = fn(v, prev, ctx); if (nv !== v) { n.nodeValue = nv; count++; } if (v.length) prev = v[v.length - 1]; });
+    doc.normalize();
+  });
+  toast(count ? msg : 'Özgartiradigan matn topilmadi');
+}
+
+/* ---------- find & replace ---------- */
+const findbar = $('#findbar'), findIn = $('#findIn'), replIn = $('#replIn');
+let matches = [], mIdx = -1, findT;
+const HL = typeof CSS !== 'undefined' && CSS.highlights && typeof Highlight !== 'undefined';
+function openFind(){
+  findbar.hidden = false;
+  const s = getSelection(); const t = s.rangeCount && doc.contains(s.anchorNode) ? s.toString() : '';
+  if (t && t.length < 80 && !t.includes('\n')) findIn.value = t;
+  findIn.focus(); findIn.select(); doFind();
+}
+function closeFind(){ findbar.hidden = true; if (HL) { CSS.highlights.delete('find'); CSS.highlights.delete('findcur'); } matches = []; doc.focus(); }
+function queueFind(){ clearTimeout(findT); findT = setTimeout(doFind, 250); }
+function doFind(){
+  matches = []; const q = findIn.value;
+  if (q) {
+    const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $('#findCase').checked ? 'g' : 'gi');
+    const w = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) { let m; re.lastIndex = 0; while ((m = re.exec(n.nodeValue))) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); matches.push(r); if (!m[0].length) break; } }
+  }
+  if (mIdx >= matches.length) mIdx = matches.length - 1;
+  paintFind();
+}
+function paintFind(){
+  $('#findCnt').textContent = !findIn.value ? '' : matches.length ? `${mIdx >= 0 ? mIdx + 1 : 0} / ${matches.length}` : 'Topilmadi';
+  if (!HL) return;
+  CSS.highlights.set('find', new Highlight(...matches));
+  if (matches[mIdx]) CSS.highlights.set('findcur', new Highlight(matches[mIdx])); else CSS.highlights.delete('findcur');
+}
+function findStep(d){
+  if (!matches.length) { doFind(); if (!matches.length) return; }
+  mIdx = (mIdx + d + matches.length) % matches.length;
+  const r = matches[mIdx]; const el = r.startContainer.parentElement; el && el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  savedRange = r.cloneRange();
+  if (!HL) { const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  paintFind();
+}
+function replaceOne(){
+  if (mIdx < 0 || !matches[mIdx]) { findStep(1); return; }
+  const r = matches[mIdx];
+  run(() => { r.deleteContents(); r.insertNode(document.createTextNode(replIn.value)); doc.normalize(); });
+  const keep = mIdx; doFind(); mIdx = Math.min(keep, matches.length - 1) - 1; findStep(1);
+}
+function replaceAll(){
+  if (!findIn.value) return;
+  const re = new RegExp(findIn.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $('#findCase').checked ? 'g' : 'gi');
+  let c = 0;
+  run(() => { const w = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const v = n.nodeValue; const nv = v.replace(re, () => (c++, replIn.value)); if (nv !== v) n.nodeValue = nv; } });
+  mIdx = -1; doFind(); toast(c ? `${c} ta joy almaştirildi` : 'Heç narsa topilmadi');
+}
+findIn.addEventListener('input', () => { mIdx = -1; doFind(); });
+$('#findCase').addEventListener('change', () => { mIdx = -1; doFind(); });
+findIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); findStep(e.shiftKey ? -1 : 1); } if (e.key === 'Escape') closeFind(); });
+replIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); replaceOne(); } if (e.key === 'Escape') closeFind(); });
+
+/* ---------- libraries (loaded on demand) ---------- */
+const LIBS = { JSZip: 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', mammoth: 'https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js' };
+const libP = {};
+function loadLib(name){
+  if (window[name]) return Promise.resolve(window[name]);
+  return libP[name] || (libP[name] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = LIBS[name]; s.onload = () => window[name] ? res(window[name]) : rej(new Error(name)); s.onerror = () => { delete libP[name]; rej(new Error(name)); }; document.head.appendChild(s); }));
+}
+
+/* ---------- saving files ---------- */
+let dlP = null;
+function downloads(){ if (!dlP) dlP = (window.claude && typeof window.claude.use === 'function') ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null); return dlP; }
+downloads();
+const fileBase = () => (S.title || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || T('Hujjat');
+const blobToB64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(b); });
+const MIMES = { docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', html: 'text/html', txt: 'text/plain' };
+async function offerFile(name, data){
+  if (window.BitikAndroid) {
+    const blob = data instanceof Blob ? data : new Blob([data], { type: 'text/plain;charset=utf-8' });
+    window.BitikAndroid.saveFile(name, MIMES[name.split('.').pop()] || 'application/octet-stream', await blobToB64(blob));
+    return;
+  }
+  const dl = await downloads();
+  if (dl) {
+    try { await dl.save({ filename: name, data }); toast(`«${name}» saqlandi`); }
+    catch (e) { const c = e && e.code; if (c === 'declined') return; if (c === 'rate_limited') toast('Oldingi saqlaş oynasi hali oçiq'); else toast('Bu körinişda faylni saqlab bölmadi'); }
+    return;
+  }
+  const blob = data instanceof Blob ? data : new Blob([data], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  toast(`«${name}» yuklab olinmoqda`);
+}
+function exportTxt(){ offerFile(fileBase() + '.txt', doc.innerText.replace(/​/g, '')); }
+function exportHtml(){
+  const [w, h] = pageMM(); const c = doc.cloneNode(true);
+  c.querySelectorAll('.pb').forEach(p => { p.removeAttribute('contenteditable'); p.removeAttribute('style'); });
+  c.querySelectorAll('.on,.cur').forEach(x => x.classList.remove('on', 'cur'));
+  const html = `<!doctype html>\n<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(S.title)}</title><style>
+@page{size:${w}mm ${h}mm;margin:${S.m.t}mm ${S.m.r}mm ${S.m.b}mm ${S.m.l}mm}
+body{font-family:'Times New Roman',serif;font-size:14pt;line-height:1.15;color:#000;max-width:${(w - S.m.l - S.m.r).toFixed(1)}mm;margin:20mm auto;padding:0 16px}
+p{margin:0 0 6pt}h1{font-size:20pt;margin:12pt 0 6pt}h2{font-size:16pt;margin:10pt 0 6pt}h3{font-size:13pt;margin:8pt 0 4pt}
+ul,ol{margin:0 0 6pt;padding-left:36pt}blockquote{margin:0 0 6pt 36pt;font-style:italic;color:#444}blockquote[style]{font-style:normal;color:inherit}
+table{border-collapse:collapse;width:100%;table-layout:fixed;margin:0 0 6pt}td,th{border:1px solid #000;padding:1pt 5.4pt;vertical-align:top;text-align:left}
+img{max-width:100%;height:auto}a{color:#0563C1}.pb{break-after:page;border-top:1px dashed #bbb;margin:12pt 0}
+</style></head><body>\n${c.innerHTML.replace(/​/g, '')}\n</body></html>`;
+  offerFile(fileBase() + '.html', html);
+}
+
+/* ---------- DOCX writer ---------- */
+const MM_TW = 1440 / 25.4, PX_TW = 15, EMU = 9525;
+const BLOCK = new Set(['P','DIV','H1','H2','H3','H4','H5','H6','BLOCKQUOTE','UL','OL','LI','TABLE','HR','PRE','SECTION','ARTICLE','HEADER','FOOTER','FIGURE','TBODY','THEAD','TR']);
+const BASE = { Normal:{sz:28,b:false,i:false,color:'000000'}, Heading1:{sz:40,b:true,i:false,color:'000000'}, Heading2:{sz:32,b:true,i:false,color:'000000'}, Heading3:{sz:26,b:true,i:false,color:'000000'}, Quote:{sz:28,b:false,i:true,color:'444444'} };
+const xesc = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function hex(c){
+  const m = /rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+%?))?\s*\)/.exec(c || '');
+  if (!m) return null;
+  if (m[4] !== undefined && parseFloat(m[4]) === 0) return null;
+  return [m[1], m[2], m[3]].map(v => Math.round(+v).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+let X = null;
+const gcsCache = new Map();
+const gcs = el => { let c = gcsCache.get(el); if (!c) { c = getComputedStyle(el); gcsCache.set(el, c); } return c; };
+function styleOf(el, ctx){
+  const t = el.tagName;
+  if (t === 'H1') return 'Heading1'; if (t === 'H2') return 'Heading2'; if (/^H[3-6]$/.test(t)) return 'Heading3';
+  if (t === 'BLOCKQUOTE' && !el.getAttribute('style')) return 'Quote';
+  return ctx.quote ? 'Quote' : 'Normal';
+}
+function blocksXml(container, ctx){
+  let out = '', inl = [];
+  const flush = () => { if (inl.length && inl.some(n => n.nodeType === 1 || /\S| /.test(n.nodeValue))) out += paraXml(inl, container, ctx); inl = []; };
+  for (const n of container.childNodes) {
+    if (n.nodeType === 3) { inl.push(n); continue; }
+    if (n.nodeType !== 1) continue;
+    if (BLOCK.has(n.tagName) || n.classList.contains('pb')) { flush(); out += blockXml(n, ctx); }
+    else inl.push(n);
+  }
+  flush();
+  return out;
+}
+function ownIndentTw(el){ const cs = gcs(el); return Math.round(((parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.paddingLeft) || 0)) * PX_TW); }
+function blockXml(el, ctx){
+  const t = el.tagName;
+  if (el.classList.contains('pb')) return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+  if (t === 'UL' || t === 'OL') return listXml(el, ctx);
+  if (t === 'TABLE') return tableXml(el, ctx);
+  if (t === 'HR') return '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="999999"/></w:pBdr></w:pPr></w:p>';
+  if (t === 'TBODY' || t === 'THEAD' || t === 'TR' || t === 'LI') return blocksXml(el, ctx);
+  const nctx = { ...ctx };
+  if (t === 'BLOCKQUOTE' && !el.getAttribute('style')) nctx.quote = true;
+  else if (!ctx.li) nctx.indent = (ctx.indent || 0) + ownIndentTw(el);
+  const hasBlocks = [...el.children].some(c => BLOCK.has(c.tagName) || c.classList.contains('pb'));
+  if (!hasBlocks) return paraXml([...el.childNodes], el, nctx, true);
+  return blocksXml(el, nctx);
+}
+function listXml(list, ctx){
+  const depth = ctx.li ? ctx.li.ilvl + 1 : 0;
+  let numId;
+  if (list.tagName === 'UL') numId = 1;
+  else { numId = X.numSeq++; X.nums.push({ id: numId, lvl: Math.min(depth, 8), start: parseInt(list.getAttribute('start')) || 1 }); }
+  let out = '';
+  for (const li of list.children) {
+    if (li.tagName !== 'LI') { out += blockXml(li, ctx); continue; }
+    const lctx = { ...ctx, li: { numId, ilvl: Math.min(depth, 8), used: false } };
+    out += blocksXml(li, lctx);
+    if (!lctx.li.used) out += pPara(lctx, 'Normal', null, '');
+  }
+  return out;
+}
+function tableXml(tbl, ctx){
+  const rows = [...tbl.rows]; if (!rows.length) return '';
+  const ncols = Math.max(...rows.map(r => [...r.cells].reduce((a, c) => a + (c.colSpan || 1), 0)), 1);
+  const total = X.contentTw;
+  let widths = Array(ncols).fill(Math.floor(total / ncols));
+  const ref = rows.find(r => r.cells.length === ncols);
+  if (ref) { const ws = [...ref.cells].map(c => c.offsetWidth || 1); const sum = ws.reduce((a, b) => a + b, 0); widths = ws.map(w => Math.max(200, Math.round(w / sum * total))); }
+  let x = `<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="${widths.reduce((a,b)=>a+b,0)}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`;
+  for (const r of rows) {
+    x += '<w:tr>'; let col = 0;
+    for (const c of r.cells) {
+      const span = Math.min(c.colSpan || 1, ncols - col); const w = widths.slice(col, col + span).reduce((a, b) => a + b, 0); col += span;
+      const bg = hex(gcs(c).backgroundColor);
+      const inner = blocksXml(c, { indent: 0, quote: false, li: null, cell: true });
+      x += `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ''}${bg && bg !== 'FFFFFF' ? `<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>` : ''}</w:tcPr>${inner || '<w:p/>'}</w:tc>`;
+    }
+    x += '</w:tr>';
+  }
+  return x + '</w:tbl>';
+}
+function collect(nodes, out, link){
+  for (const n of nodes) {
+    if (n.nodeType === 3) { const t = n.nodeValue.replace(/​/g, ''); if (t) out.push({ k: 't', t, el: n.parentElement, link }); continue; }
+    if (n.nodeType !== 1) continue;
+    const tg = n.tagName;
+    if (tg === 'BR') out.push({ k: 'br' });
+    else if (tg === 'IMG') out.push({ k: 'img', el: n });
+    else if (tg === 'A') collect(n.childNodes, out, n.getAttribute('href') || link);
+    else if (!/^(SCRIPT|STYLE|SVG)$/.test(tg)) collect(n.childNodes, out, link);
+  }
+  return out;
+}
+function rprXml(el, blockEl, style, link){
+  const cs = gcs(el), base = BASE[style] || BASE.Normal;
+  let u = false, s = false, bg = null, vaEl = null;
+  for (let a = el; a && a !== blockEl && a !== doc; a = a.parentElement) {
+    const c = gcs(a), d = c.textDecorationLine || c.textDecoration || '';
+    if (d.includes('underline')) u = true; if (d.includes('line-through')) s = true;
+    if (!bg) bg = hex(c.backgroundColor);
+    if (!vaEl && (c.verticalAlign === 'super' || c.verticalAlign === 'sub')) vaEl = a;
+  }
+  let x = '';
+  if (link) x += '<w:rStyle w:val="Hyperlink"/>';
+  const fam = firstFam(cs.fontFamily);
+  if (fam && fam.toLowerCase() !== DEFAULT_FONT.toLowerCase()) { const f = xesc(fam); x += `<w:rFonts w:ascii="${f}" w:hAnsi="${f}" w:cs="${f}" w:eastAsia="${f}"/>`; }
+  const b = (parseInt(cs.fontWeight) || 400) >= 600; if (b !== base.b) x += b ? '<w:b/><w:bCs/>' : '<w:b w:val="0"/><w:bCs w:val="0"/>';
+  const i = /italic|oblique/.test(cs.fontStyle); if (i !== base.i) x += i ? '<w:i/><w:iCs/>' : '<w:i w:val="0"/><w:iCs w:val="0"/>';
+  if (s) x += '<w:strike/>';
+  const col = hex(cs.color); if (!link && col && col !== base.color) x += `<w:color w:val="${col}"/>`;
+  const szEl = vaEl ? (vaEl.parentElement || el) : el;
+  const hp = Math.round(parseFloat(gcs(szEl).fontSize) * 1.5); if (hp && hp !== base.sz) x += `<w:sz w:val="${hp}"/><w:szCs w:val="${hp}"/>`;
+  if (u && !link) x += '<w:u w:val="single"/>';
+  if (bg) x += `<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>`;
+  if (vaEl) x += `<w:vertAlign w:val="${gcs(vaEl).verticalAlign === 'super' ? 'superscript' : 'subscript'}"/>`;
+  return x ? `<w:rPr>${x}</w:rPr>` : '';
+}
+function imgRunXml(img){
+  const src = img.getAttribute('src') || '';
+  const m = /^data:image\/([a-z+.-]+);base64,(.*)$/i.exec(src); if (!m) return '';
+  let ext = m[1].toLowerCase(), b64 = m[2];
+  if (ext === 'jpg') ext = 'jpeg';
+  if (!['png', 'jpeg', 'gif'].includes(ext)) {
+    try { const c = document.createElement('canvas'); c.width = img.naturalWidth || 1; c.height = img.naturalHeight || 1; c.getContext('2d').drawImage(img, 0, 0); b64 = c.toDataURL('image/png').split(',')[1]; ext = 'png'; } catch { return ''; }
+  }
+  const n = ++X.img, name = `image${n}.${ext}`, rid = 'rId' + (X.rid++);
+  X.media.push({ name, b64 }); X.exts.add(ext);
+  X.rels.push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${name}"/>`);
+  const dcs = getComputedStyle(doc), inner = doc.clientWidth - parseFloat(dcs.paddingLeft) - parseFloat(dcs.paddingRight);
+  const k = inner > 0 ? contentWidthPx() / inner : 1;
+  let w = (img.offsetWidth || img.naturalWidth || 100) * k, h = img.offsetHeight ? img.offsetHeight * k : (img.naturalHeight ? w * img.naturalHeight / img.naturalWidth : 100);
+  const cx = Math.round(w * EMU), cy = Math.round(h * EMU), id = X.docPr++;
+  return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="${id}" name="Rasm ${id}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+}
+function linkId(href){
+  if (X.links.has(href)) return X.links.get(href);
+  const rid = 'rId' + (X.rid++); X.links.set(href, rid);
+  X.rels.push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${xesc(href)}" TargetMode="External"/>`);
+  return rid;
+}
+function pPara(ctx, style, blockEl, runs){
+  let p = '';
+  if (style !== 'Normal') p += `<w:pStyle w:val="${style}"/>`;
+  if (ctx.li) {
+    if (!ctx.li.used) { p += `<w:numPr><w:ilvl w:val="${ctx.li.ilvl}"/><w:numId w:val="${ctx.li.numId}"/></w:numPr>`; ctx.li.used = true; }
+  }
+  let spacing = '', ind = '', jc = '';
+  if (blockEl && blockEl !== doc) {
+    const cs = gcs(blockEl);
+    const lh = parseFloat(cs.lineHeight), fs = parseFloat(cs.fontSize);
+    if (lh && fs) { const ratio = lh / fs; if (Math.abs(ratio - DEFAULT_LH) > .02) spacing = `<w:spacing w:line="${Math.round(ratio * 240)}" w:lineRule="auto"/>`; }
+    const ta = cs.textAlign; jc = ta === 'center' ? 'center' : (ta === 'right' || ta === 'end') ? 'right' : ta === 'justify' ? 'both' : '';
+    const ti = Math.round((parseFloat(cs.textIndent) || 0) * PX_TW);
+    const left = ctx.li ? (ctx.li.used && !p.includes('numPr') ? (ctx.li.ilvl + 1) * 720 : 0) : (ctx.indent || 0);
+    if (left || ti) ind = `<w:ind${left ? ` w:left="${left}"` : ''}${ti > 0 ? ` w:firstLine="${ti}"` : ''}/>`;
+  } else if (ctx.indent && !ctx.li) ind = `<w:ind w:left="${ctx.indent}"/>`;
+  p += spacing + ind + (jc ? `<w:jc w:val="${jc}"/>` : '');
+  return `<w:p>${p ? `<w:pPr>${p}</w:pPr>` : ''}${runs}</w:p>`;
+}
+function paraXml(nodes, blockEl, ctx, explicit){
+  const style = styleOf(blockEl, ctx);
+  const items = collect(nodes, []);
+  // whitespace collapsing like the browser
+  let prevSpace = true;
+  for (const it of items) {
+    if (it.k === 't') { let t = it.t.replace(/[ \t\n\r\f]+/g, ' '); if (prevSpace) t = t.replace(/^ /, ''); it.t = t; if (t) prevSpace = t.endsWith(' '); }
+    else prevSpace = it.k === 'br';
+  }
+  for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (it.k === 't') { it.t = it.t.replace(/ $/, ''); if (it.t) break; } else break; }
+  while (items.length && items[items.length - 1].k === 'br') items.pop();
+  let runs = '', cur = null;
+  const flushRun = () => { if (!cur) return; const r = `<w:r>${cur.rpr}<w:t xml:space="preserve">${xesc(cur.t)}</w:t></w:r>`; runs += cur.link ? `<w:hyperlink r:id="${linkId(cur.link)}" w:history="1">${r}</w:hyperlink>` : r; cur = null; };
+  for (const it of items) {
+    if (it.k === 't') {
+      if (!it.t) continue;
+      const rpr = rprXml(it.el, blockEl, style, it.link);
+      if (cur && cur.rpr === rpr && cur.link === it.link) cur.t += it.t; else { flushRun(); cur = { rpr, link: it.link, t: it.t }; }
+    } else if (it.k === 'br') { flushRun(); runs += '<w:r><w:br/></w:r>'; }
+    else if (it.k === 'img') { flushRun(); runs += imgRunXml(it.el); }
+  }
+  flushRun();
+  if (!runs && !explicit) return '';
+  return pPara(ctx, style, blockEl, runs);
+}
+function numberingXml(){
+  const BUL = [['•', null], ['o', 'Courier New'], ['▪', 'Wingdings']];
+  const lv = (i, fmt, text, font) => `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${fmt}"/><w:lvlText w:val="${xesc(text)}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${720 * (i + 1)}" w:hanging="360"/></w:pPr>${font ? `<w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:hint="default"/></w:rPr>` : ''}</w:lvl>`;
+  let bul = '', dec = '';
+  for (let i = 0; i < 9; i++) {
+    const [ch, f] = BUL[i % 3]; bul += lv(i, 'bullet', f === 'Wingdings' ? '' : ch, f);
+    dec += lv(i, ['decimal', 'lowerLetter', 'lowerRoman'][i % 3], `%${i + 1}.`, null);
+  }
+  const nums = `<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>` + X.nums.map(n => `<w:num w:numId="${n.id}"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="${n.lvl}"><w:startOverride w:val="${n.start}"/></w:lvlOverride></w:num>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/>${bul}</w:abstractNum><w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="hybridMultilevel"/>${dec}</w:abstractNum>${nums}</w:numbering>`;
+}
+function stylesXml(){
+  const f = DEFAULT_FONT;
+  const h = (id, name, lvl, sz, before, after) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:uiPriority w:val="9"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="${before}" w:after="${after}"/><w:outlineLvl w:val="${lvl}"/></w:pPr><w:rPr><w:b/><w:bCs/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr></w:style>`;
+  const bd = s => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${f}" w:hAnsi="${f}" w:cs="${f}" w:eastAsia="${f}"/><w:sz w:val="${DEFAULT_PT * 2}"/><w:szCs w:val="${DEFAULT_PT * 2}"/><w:lang w:val="uz-Latn-UZ" w:eastAsia="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="${Math.round(DEFAULT_LH * 240)}" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>`
+    + `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>`
+    + h('Heading1', 'heading 1', 0, 40, 240, 120) + h('Heading2', 'heading 2', 1, 32, 200, 120) + h('Heading3', 'heading 3', 2, 26, 160, 80)
+    + `<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:uiPriority w:val="29"/><w:qFormat/><w:pPr><w:ind w:left="720"/></w:pPr><w:rPr><w:i/><w:iCs/><w:color w:val="444444"/></w:rPr></w:style>`
+    + `<w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/></w:style>`
+    + `<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:basedOn w:val="DefaultParagraphFont"/><w:uiPriority w:val="99"/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style>`
+    + `<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>`
+    + `<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:uiPriority w:val="39"/><w:pPr><w:spacing w:after="0" w:line="${Math.round(DEFAULT_LH * 240)}" w:lineRule="auto"/></w:pPr><w:tblPr><w:tblBorders>${bd('top')}${bd('left')}${bd('bottom')}${bd('right')}${bd('insideH')}${bd('insideV')}</w:tblBorders></w:tblPr></w:style>`
+    + `</w:styles>`;
+}
+async function buildDocx(){
+  const JSZip = await loadLib('JSZip');
+  hideImgBar(); gcsCache.clear();
+  const [wmm, hmm] = pageMM();
+  X = { rels: [], media: [], exts: new Set(), nums: [], links: new Map(), rid: 10, img: 0, docPr: 1, numSeq: 2, contentTw: Math.round((wmm - S.m.l - S.m.r) * MM_TW) };
+  let body = blocksXml(doc, { indent: 0, quote: false, li: null });
+  if (!body || body.endsWith('</w:tbl>')) body += '<w:p/>';
+  const tw = v => Math.round(v * MM_TW);
+  const sect = `<w:sectPr><w:pgSz w:w="${tw(wmm)}" w:h="${tw(hmm)}"${S.orient === 'l' ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${tw(S.m.t)}" w:right="${tw(S.m.r)}" w:bottom="${tw(S.m.b)}" w:left="${tw(S.m.l)}" w:header="709" w:footer="709" w:gutter="0"/><w:cols w:space="708"/></w:sectPr>`;
+  const document_xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body}${sect}</w:body></w:document>`;
+  const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  const z = new JSZip();
+  const ct = { png: 'image/png', jpeg: 'image/jpeg', gif: 'image/gif' };
+  z.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${[...X.exts].map(e => `<Default Extension="${e}" ContentType="${ct[e]}"/>`).join('')}<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`);
+  z.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`);
+  z.file('docProps/core.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xesc(S.title)}</dc:title><dc:creator>Bitik</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`);
+  z.file('word/document.xml', document_xml);
+  z.file('word/styles.xml', stylesXml());
+  z.file('word/numbering.xml', numberingXml());
+  z.file('word/settings.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`);
+  z.file('word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>${X.rels.join('')}</Relationships>`);
+  X.media.forEach(m => z.file('word/media/' + m.name, m.b64, { base64: true }));
+  const blob = await z.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', compression: 'DEFLATE' });
+  gcsCache.clear(); X = null;
+  return blob;
+}
+let exporting = false;
+async function exportDocx(){
+  if (exporting) return; exporting = true; toast('Word fayli tayyorlanmoqda…');
+  try { const blob = await buildDocx(); await offerFile(fileBase() + '.docx', blob); }
+  catch (e) { console.error(e); toast(/JSZip/.test(e && e.message) ? 'Kutubxona yuklanmadi. Internetni tekşirib, qayta urining.' : 'Word faylini yaratib bölmadi'); }
+  finally { exporting = false; }
+}
+window.__bitik = { buildDocx, lat2cyr, cyr2lat, fixApos, toNewAlpha, toOldAlpha };
+
+/* ---------- opening files ---------- */
+$('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) openFileObj(f); });
+/* Android app bridge: files handed over from other apps ("Open with Bitik") */
+window.bitikOpenBase64 = (name, b64) => { const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); openFileObj(new File([u8], name)); };
+window.bitikSaved = (ok, name) => toast(ok ? `«${name}» saqlandi` : 'Saqlaş bekor qilindi');
+async function openFileObj(f){
+  const name = f.name.replace(/\.[^.]+$/, '');
+  try {
+    let html;
+    if (/\.docx$/i.test(f.name)) {
+      toast('Fayl oçilmoqda…');
+      const mammoth = await loadLib('mammoth');
+      const res = await mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() }, { styleMap: ['u => u', 'strike => s', "p[style-name='Quote'] => blockquote:fresh", "p[style-name='Title'] => h1:fresh"] });
+      html = res.value;
+    } else if (/\.html?$/i.test(f.name)) {
+      const t = await f.text(); const m = /<body[^>]*>([\s\S]*)<\/body>/i.exec(t); html = m ? m[1] : t;
+    } else {
+      html = (await f.text()).split(/\r?\n/).map(l => `<p>${l ? escHtml(l) : '<br>'}</p>`).join('');
+    }
+    run(() => { doc.innerHTML = clean(html) || '<p><br></p>'; });
+    setTitle(name); setCaret(0, 0); desk.scrollTop = 0;
+    toast(`«${f.name}» oçildi`);
+  } catch (err) { console.error(err); toast(/mammoth/.test(err && err.message) ? 'Kutubxona yuklanmadi. Internetni tekşirib, qayta urining.' : 'Bu faylni oçib bölmadi. .docx, .html yoki .txt tanlang.'); }
+}
+desk.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+desk.addEventListener('drop', e => {
+  const f = e.dataTransfer && e.dataTransfer.files[0]; if (!f) return; e.preventDefault();
+  const inp = /^image\//.test(f.type) ? $('#imgIn') : $('#fileIn');
+  const dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; inp.dispatchEvent(new Event('change'));
+});
+
+/* ---------- start ---------- */
+const SAMPLES = {
+uz: `<h1>Bitik bilan tanişuv</h1>
+<p>Bu namuna hujjat. Uni öçirib, öz matningizni yozişingiz mumkin. Hujjat şu brauzerda avtomatik saqlanadi va <b>Word (.docx)</b> faylga yuklab olinadi.</p>
+<h2>Nimalar qila oladi</h2>
+<ul><li>Şrift, ölçam, <span style="color:#0F6E7A">rang</span> va <span style="background-color:#FFE34D">ajratib körsatiş</span></li><li>Sarlavhalar, röyxatlar, jadval va rasmlar</li><li>.docx fayllarni oçiş va Word formatida saqlaş</li><li>Lotin va kirill yozuvlari orasida bir bosişda ögiriş (<i>Til</i> bölimi)</li><li>Davlat standarti hoşiyalari: çap 30 mm, öng 15 mm, yuqori va pastki 20 mm</li></ul>
+<h2>Tezkor tugmalar</h2>
+<table><tbody><tr><th>Amal</th><th>Tugma</th></tr><tr><td>Qalin, kursiv, tagiga çiziş</td><td>Ctrl + B, I, U</td></tr><tr><td>Topiş va almaştiriş</td><td>Ctrl + F</td></tr><tr><td>Word fayli sifatida saqlaş</td><td>Ctrl + S</td></tr><tr><td>Fayl oçiş</td><td>Ctrl + O</td></tr><tr><td>Bekor qiliş / qaytariş</td><td>Ctrl + Z / Ctrl + Y</td></tr></tbody></table>
+<blockquote>Maslahat: matnni belgilang va Til → «Kirillga ögiriş» tugmasini bosing.</blockquote>
+<p><br></p>`,
+en: `<h1>Welcome to Bitik</h1>
+<p>This is a sample document. Delete it and start writing your own text. The document is saved automatically in this browser and can be downloaded as a <b>Word (.docx)</b> file.</p>
+<h2>What it can do</h2>
+<ul><li>Fonts, sizes, <span style="color:#0F6E7A">colour</span> and <span style="background-color:#FFE34D">highlighting</span></li><li>Headings, lists, tables and pictures</li><li>Open .docx files and save in Word format</li><li>Convert Uzbek text between Latin and Cyrillic in one tap (<i>Script</i> tab)</li><li>Uzbek state-standard margins: left 30 mm, right 15 mm, top and bottom 20 mm</li></ul>
+<h2>Keyboard shortcuts</h2>
+<table><tbody><tr><th>Action</th><th>Keys</th></tr><tr><td>Bold, italic, underline</td><td>Ctrl + B, I, U</td></tr><tr><td>Find and replace</td><td>Ctrl + F</td></tr><tr><td>Save as a Word file</td><td>Ctrl + S</td></tr><tr><td>Open a file</td><td>Ctrl + O</td></tr><tr><td>Undo / redo</td><td>Ctrl + Z / Ctrl + Y</td></tr></tbody></table>
+<blockquote>Tip: select some Uzbek text and tap Script → «To Cyrillic».</blockquote>
+<p><br></p>`,
+ru: `<h1>Знакомство с Bitik</h1>
+<p>Это образец документа. Удалите его и пишите свой текст. Документ автоматически сохраняется в этом браузере и скачивается как файл <b>Word (.docx)</b>.</p>
+<h2>Что умеет редактор</h2>
+<ul><li>Шрифт, размер, <span style="color:#0F6E7A">цвет</span> и <span style="background-color:#FFE34D">выделение</span></li><li>Заголовки, списки, таблицы и рисунки</li><li>Открытие файлов .docx и сохранение в формате Word</li><li>Перевод узбекского текста между латиницей и кириллицей одним нажатием (вкладка <i>Письмо</i>)</li><li>Поля по госстандарту Узбекистана: слева 30 мм, справа 15 мм, сверху и снизу 20 мм</li></ul>
+<h2>Горячие клавиши</h2>
+<table><tbody><tr><th>Действие</th><th>Клавиши</th></tr><tr><td>Полужирный, курсив, подчёркивание</td><td>Ctrl + B, I, U</td></tr><tr><td>Найти и заменить</td><td>Ctrl + F</td></tr><tr><td>Сохранить как файл Word</td><td>Ctrl + S</td></tr><tr><td>Открыть файл</td><td>Ctrl + O</td></tr><tr><td>Отменить / вернуть</td><td>Ctrl + Z / Ctrl + Y</td></tr></tbody></table>
+<blockquote>Совет: выделите узбекский текст и нажмите Письмо → «В кириллицу».</blockquote>
+<p><br></p>`,
+kaa: `<h1>Bitik penen tanısıw</h1>
+<p>Bul úlgi hújjet. Onı óshirip, óz tekstińizdi jazıwıńız múmkin. Hújjet usı brauzerde avtomat túrde saqlanadı hám <b>Word (.docx)</b> fayl retinde júklep alınadı.</p>
+<h2>Ne isley aladı</h2>
+<ul><li>Shrift, ólshem, <span style="color:#0F6E7A">reń</span> hám <span style="background-color:#FFE34D">ajıratıp kórsetiw</span></li><li>Atamalar, dizimler, keste hám súwretler</li><li>.docx fayllardı ashıw hám Word formatında saqlaw</li><li>Ózbek tekstin latın hám kirill jazıwları arasında bir basıwda awdarıw (<i>Jazıw</i> bólimi)</li><li>Mámleketlik standart shetleri: shep 30 mm, oń 15 mm, joqarı hám tómen 20 mm</li></ul>
+<h2>Tez túymeler</h2>
+<table><tbody><tr><th>Ámel</th><th>Túyme</th></tr><tr><td>Qalıń, kursiv, astın sızıw</td><td>Ctrl + B, I, U</td></tr><tr><td>Tabıw hám almastırıw</td><td>Ctrl + F</td></tr><tr><td>Word fayl retinde saqlaw</td><td>Ctrl + S</td></tr><tr><td>Fayl ashıw</td><td>Ctrl + O</td></tr><tr><td>Biykarlaw / qaytarıw</td><td>Ctrl + Z / Ctrl + Y</td></tr></tbody></table>
+<blockquote>Másláhát: tekstti belgileń hám Jazıw → «Kirillge awdarıw» túymesin basıń.</blockquote>
+<p><br></p>`
+};
+function sampleFor(lang){
+  if (lang === 'uzc' && window.I18N) { const t = document.createElement('template'); t.innerHTML = SAMPLES.uz; const w = document.createTreeWalker(t.content, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) n.nodeValue = I18N.cyrUI(n.nodeValue); return t.innerHTML; }
+  return SAMPLES[lang] || SAMPLES.uz;
+}
+const SAMPLE = sampleFor(window.I18N ? I18N.lang : 'uz');
+let restored = false;
+try {
+  const d = JSON.parse(localStorage.getItem(KEY) || 'null');
+  if (d && typeof d.html === 'string') { doc.innerHTML = clean(d.html) || '<p><br></p>'; Object.assign(S, d.S || {}); S.m = { ...MARGINS[0], ...(d.S && d.S.m) }; restored = true; }
+} catch {}
+if (!restored) doc.innerHTML = SAMPLE;
+if (!restored) S.title = T('Nomsiz hujjat');
+$('#title').value = S.title;
+{ const ls = $('#langSlot'); if (ls && window.I18N) ls.replaceWith(I18N.button()); else if (ls) ls.remove(); }
+document.documentElement.style.setProperty('--pb-label', JSON.stringify(T('Sahifa uzilişi')));
+H.last = snap();
+layout();
+setSaveState(restored ? 'Brauzerda saqlandi' : '');
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => layout());
+/* opened from the Bitik viewer app: ?open=<same-origin url>&name=<file name> */
+const qp = new URLSearchParams(location.search);
+if (qp.get('open')) {
+  fetch(qp.get('open')).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+    .then(b => openFileObj(new File([b], qp.get('name') || 'Hujjat.docx')))
+    .catch(() => toast('Faylni muharrirga yuklab bölmadi'));
+  history.replaceState(null, '', location.pathname);
+}
+if (qp.get('handoff')) {
+  new Promise((res, rej) => { const r = indexedDB.open('bitik', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })
+    .then(db => new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'), st = tx.objectStore('kv'), g = st.get('handoff'); g.onsuccess = () => { st.delete('handoff'); res(g.result); }; g.onerror = () => rej(g.error); }))
+    .then(v => { if (!v || !v.blob) throw new Error('empty'); return openFileObj(new File([v.blob], v.name || 'Hujjat.docx')); })
+    .catch(() => toast(T('Faylni muharrirga yuklab bölmadi')));
+  history.replaceState(null, '', location.pathname);
+}
+if (qp.get('import')) {
+  try {
+    const d = JSON.parse(sessionStorage.getItem('bitik.import') || 'null');
+    if (d && typeof d.html === 'string') { run(() => { doc.innerHTML = clean(d.html) || '<p><br></p>'; }); setTitle(d.name || 'Hujjat'); setCaret(0, 0); toast(`«${d.name}» muharrirga oçildi`); }
+    sessionStorage.removeItem('bitik.import');
+  } catch {}
+  history.replaceState(null, '', location.pathname);
+}
+window.bitikSyncBars = () => { try { const cs = getComputedStyle(document.documentElement), c = cs.getPropertyValue('--chrome').trim(); window.BitikAndroid && window.BitikAndroid.setBars && window.BitikAndroid.setBars(c, c); } catch {} };
+window.bitikSyncBars(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', window.bitikSyncBars);
+if (window.BitikAndroid) { const ab = $('#appBack'); ab.hidden = false; ab.onclick = () => { window.bitikFlush && window.bitikFlush(); if (history.length > 1) history.back(); else location.href = 'index.html'; }; }
+})();
+</script>
