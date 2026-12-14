@@ -87,6 +87,22 @@ h2.sec{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.06em;te
 .fav-hint{color:var(--muted);font-size:13.5px;line-height:1.45;margin:0 0 4px;padding:0 2px}
 .toast .tact{margin-left:14px;border:0;background:none;color:var(--accent-soft);font:600 14px var(--ui);cursor:pointer;padding:4px 2px;text-decoration:underline}
 .vbody{flex:1;min-height:0;overflow:auto;position:relative;-webkit-overflow-scrolling:touch}
+/* find in document */
+#findBtn{display:none}
+@media (min-width:520px){#findBtn:not([hidden]){display:grid}}
+.findbar{flex:none;display:flex;align-items:center;gap:4px;background:var(--chrome);border-bottom:1px solid var(--line);padding-block:6px;min-width:0}
+.findbar[hidden]{display:none}
+.findbar input{flex:1;min-width:0;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg,transparent);color:var(--ink);font:15px var(--ui);padding:0 12px;outline:none}
+.findbar input:focus{border-color:var(--accent)}
+.findbar.none input{border-color:var(--danger)}
+.findbar .cnt{flex:none;min-width:58px;text-align:center;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.findbar .icon-btn{color:var(--ink)}
+.findbar .icon-btn:disabled{opacity:.35}
+::highlight(bk-find){background-color:#FFE066;color:#111}
+::highlight(bk-find-cur){background-color:#FF8A1F;color:#111}
+.pdfhl{position:absolute;inset:0;pointer-events:none;z-index:1}
+.pdfhl i{position:absolute;background:#FFD400;opacity:.42;border-radius:2px;mix-blend-mode:multiply}
+.pdfhl i.cur{background:#FF7A00;opacity:.6}
 .vfoot{flex:none;background:var(--chrome);border-top:1px solid var(--line);display:flex;align-items:center;gap:6px;padding-block:6px;min-width:0}
 .vfoot .sp{flex:1}
 .vfoot .lbl{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -235,10 +251,18 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
     <button class="icon-btn" id="backBtn" aria-label="Orqaga" style="margin-left:-8px"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
     <span class="tag" id="vTag"></span>
     <div class="tt"><b id="vName"></b><span id="vMeta"></span></div>
+    <button class="icon-btn" id="findBtn" hidden aria-label="Hujjatdan qidiriş"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
     <button class="icon-btn star-btn" id="favBtn" hidden aria-pressed="false" aria-label="Tanlanganlarga qöşiş"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></button>
     <button class="pill" id="editBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span id="editLbl">Tahrirlaş</span></button>
     <button class="icon-btn" id="moreBtn" aria-label="Boşqa amallar" style="margin-right:-8px"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
   </header>
+  <div class="findbar gut" id="findBar" hidden role="search">
+    <input id="findIn" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Qidiriş…" aria-label="Hujjatdan qidiriş">
+    <span class="cnt" id="findCnt" aria-live="polite"></span>
+    <button class="icon-btn" id="findPrev" aria-label="Oldingi"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></button>
+    <button class="icon-btn" id="findNext" aria-label="Keyingi"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button class="icon-btn" id="findClose" aria-label="Yopiş"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
   <div class="vbody" id="vbody"></div>
   <div class="vfoot gut" id="vfoot" hidden></div>
 </div>
@@ -328,6 +352,7 @@ const IC = {
   ext:'<path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>',
   edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   x:'<path d="M18 6 6 18M6 6l12 12"/>', copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'
 };
 
@@ -474,7 +499,7 @@ $('#newBtn').onclick = () => { location.href = 'editor.html'; };
 $('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; openFile({ url: URL.createObjectURL(f), name: f.name, mime: f.type, size: f.size }); });
 window.bitikPicked = json => { if (json) openFile(typeof json === 'string' ? JSON.parse(json) : json); };
 window.bitikIncoming = window.bitikPicked;
-window.bitikBack = () => { if (dlgEl) { closeDlg(); return true; } if (menuEl) { closeMenu(); return true; } if (window.bitikBackArchive && window.bitikBackArchive()) return true; if (!$('#viewer').hidden) { closeViewer(); return true; } return false; };
+window.bitikBack = () => { if (dlgEl) { closeDlg(); return true; } if (menuEl) { closeMenu(); return true; } if (closeFind()) return true; if (window.bitikBackArchive && window.bitikBackArchive()) return true; if (!$('#viewer').hidden) { closeViewer(); return true; } return false; };
 
 function syncBars(){
   if (!NATIVE || !NATIVE.setBars) return;
@@ -507,6 +532,7 @@ function closeViewer(force){
       ['Bekor qiliş', '', null]
     ]);
   }
+  closeFind();
   if (ZM) { ZM.destroy(); ZM = null; }
   document.querySelectorAll('.editbar,.cellbar').forEach(x => x.remove());
   if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
@@ -524,6 +550,7 @@ function closeViewer(force){
 function clearStack(){ while (STACK.length) { const p = STACK.pop(); if (p.f.url.startsWith('blob:')) URL.revokeObjectURL(p.f.url); } }
 async function openFile(f, opts = {}){
   if (!opts.child && !opts.restore) clearStack();
+  closeFind();
   if (ZM) { ZM.destroy(); ZM = null; }
   document.querySelectorAll('.editbar,.cellbar').forEach(x => x.remove());
   if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
@@ -536,6 +563,7 @@ async function openFile(f, opts = {}){
   $('#vName').textContent = f.name.split('/').pop(); setMeta('');
   $('#editBtn').hidden = !EDITABLE.includes(d.kind) || /^(json|jsonl|ndjson|geojson|har)$/.test(d.ext);
   $('#editBtn').classList.remove('on'); $('#editLbl').textContent = 'Tahrirlaş';
+  $('#findBtn').hidden = NOFIND.has(d.kind);
   syncFavBtn();
   loading();
   const token = cur;
@@ -601,6 +629,7 @@ $('#moreBtn').onclick = () => {
   if (!cur) return;
   menuEl = document.createElement('div'); menuEl.className = 'menu';
   const items = [];
+  if (canFind()) items.push(['search', 'Hujjatdan qidiriş', openFind]);
   if (NATIVE && cur.token) { items.push(['share', 'Ulaşiş', () => NATIVE.share(cur.token)]); items.push(['ext', 'Boşqa ilovada oçiş', () => NATIVE.openWith(cur.token)]); }
   if (cur.blob) items.push(['down', 'Qurilmaga saqlaş', () => saveBlob(cur.blob, cur.name.split('/').pop())]);
   if (!$('#editBtn').hidden) items.push(['edit', cur.onEdit ? 'Jadvalni tahrirlaş' : 'Bitik muharririda tahrirlaş', () => cur.onEdit ? cur.onEdit() : openInEditor()]);
@@ -610,6 +639,136 @@ $('#moreBtn').onclick = () => {
   const r = $('#moreBtn').getBoundingClientRect();
   menuEl.style.top = (r.bottom + 4) + 'px'; menuEl.style.right = Math.max(8, innerWidth - r.right) + 'px';
 };
+
+/* ================= find in document =================
+   Word, Excel, text, slides, archives: the text that is already on the page is searched and marked with the
+   CSS Custom Highlight API, so the document itself is never changed. PDF pages are drawings: the PDF viewer
+   supplies its own provider (cur.find) that searches the page text and paints the hits over the pages. */
+const NOFIND = new Set(['image', 'video', 'audio', 'office', 'unknown']);
+const FIND_CAP = 100000;         // hits counted; more than this is shown as "100000+"
+const FIND_MARKS = 1500;         // hits marked at once, around the current one
+const findBar = $('#findBar'), findIn = $('#findIn'), findCnt = $('#findCnt');
+const canFind = () => !!cur && !NOFIND.has(cur.d.kind) && !vbody.querySelector('iframe.htmlview,.info-card,.pw,.loading');
+/* same length as the input: lower case, every apostrophe sign as ', no-break space as space */
+const NBSP = new RegExp(String.fromCharCode(160), 'g');
+function foldText(s){
+  let l = s.toLowerCase();
+  if (l.length !== s.length) { l = ''; for (let i = 0; i < s.length; i++) { const c = s[i].toLowerCase(); l += c.length === 1 ? c : s[i]; } }
+  return l.replace(/[ʻʼ‘’`´]/g, "'").replace(NBSP, ' ');
+}
+/* Uzbek is written in two Latin alphabets now: "shahar" also finds "şahar", "özbek" also finds "o'zbek" */
+function findVariants(q){
+  const v = new Set([q]);
+  v.add(q.replace(/o'/g, 'ö').replace(/g'/g, 'ğ').replace(/sh/g, 'ş').replace(/ch/g, 'ç'));
+  v.add(q.replace(/ö/g, "o'").replace(/ğ/g, "g'").replace(/ş/g, 'sh').replace(/ç/g, 'ch'));
+  return [...v].filter(Boolean);
+}
+/* all places of q in the folded text hay, as [start, end), in order and without overlaps */
+function findAll(hay, q){
+  const raw = [];
+  for (const v of findVariants(q)) { let i = 0; while ((i = hay.indexOf(v, i)) >= 0) { raw.push([i, i + v.length]); i += v.length; if (raw.length > FIND_CAP * 2) break; } }
+  raw.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const out = []; let end = -1;
+  for (const h of raw) if (h[0] >= end) { out.push(h); end = h[1]; }
+  return out;
+}
+/* bring a spot into view through every scrolling box around it (a sheet scrolls inside the viewer) */
+function revealSpot(el, rectOf){
+  const boxes = [];
+  for (let s = el; s && s !== document.body; s = s.parentElement) {
+    if (s === vbody) { boxes.push(s); break; }
+    if (s.scrollHeight > s.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1) { const cs = getComputedStyle(s); if (/auto|scroll/.test(cs.overflowY + cs.overflowX)) boxes.push(s); }
+  }
+  for (const s of boxes) {
+    const r = rectOf(), b = s.getBoundingClientRect(); if (!r || (!r.width && !r.height)) return;
+    if (r.top < b.top + 10 || r.bottom > b.bottom - 10) s.scrollTop += r.top - b.top - b.height * 0.35;
+    if (r.left < b.left + 8 || r.right > b.right - 8) s.scrollLeft += r.left - b.left - Math.max(16, (b.width - r.width) / 2);
+  }
+}
+const domFind = {
+  search(q){
+    const SKIP = '.gutter,.pn,.loading,.pdfhl,script,style,noscript,[hidden]';
+    const BLOCK = 'p,li,td,th,h1,h2,h3,h4,h5,h6,pre,tr,div,section,article,blockquote,dt,dd,figcaption,summary,text';
+    const w = document.createTreeWalker(vbody, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: n => n.nodeType === 1 ? (n.matches(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP) : NodeFilter.FILTER_ACCEPT });
+    const nodes = [], starts = [], parts = []; let len = 0, last = null, n;
+    while ((n = w.nextNode())) {
+      const v = n.nodeValue; if (!v) continue;
+      const b = n.parentElement.closest(BLOCK);
+      if (b !== last && len) { parts.push('\n'); len++; }      // a match never runs from one paragraph or cell into the next
+      last = b; nodes.push(n); starts.push(len); parts.push(v); len += v.length;
+    }
+    const at = (pos, end) => {          // text position -> (node, offset); an end position belongs to the node it closes
+      let lo = 0, hi = starts.length - 1, k = 0;
+      while (lo <= hi) { const m = (lo + hi) >> 1; if (end ? starts[m] < pos : starts[m] <= pos) { k = m; lo = m + 1; } else hi = m - 1; }
+      return [nodes[k], Math.min(pos - starts[k], nodes[k].nodeValue.length)];
+    };
+    const all = findAll(foldText(parts.join('')), q), hits = all.slice(0, FIND_CAP);
+    hits.more = all.length > FIND_CAP;
+    // only positions are kept for every hit; a Range is made when a hit is shown or marked
+    hits.range = i => { const r = document.createRange(); r.setStart(...at(hits[i][0], false)); r.setEnd(...at(hits[i][1], true)); return r; };
+    hits.from = hits.to = 0;
+    return hits;
+  },
+  paint(){},
+  show(hits, i){
+    const r = hits.range(i), HL = window.CSS && CSS.highlights && window.Highlight;
+    if (HL) {
+      if (i < hits.from || i >= hits.to || hits.to - hits.from < Math.min(hits.length, FIND_MARKS)) {      // mark the hits around the current one
+        hits.from = Math.max(0, Math.min(i - (FIND_MARKS >> 1), hits.length - FIND_MARKS)); hits.to = Math.min(hits.length, hits.from + FIND_MARKS);
+        const all = new Highlight(); for (let k = hits.from; k < hits.to; k++) all.add(hits.range(k));
+        CSS.highlights.set('bk-find', all);
+      }
+      CSS.highlights.set('bk-find-cur', new Highlight(r));
+    } else { const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }      // older WebView: the current hit is shown as a selection
+    const el = r.startContainer.parentElement; if (el) revealSpot(el, () => { const rs = r.getClientRects(); return rs.length ? rs[0] : el.getBoundingClientRect(); });
+  },
+  first(hits){          // the first hit at or below the top of the screen, so searching does not jump back to page one
+    const top = vbody.getBoundingClientRect().top; let lo = 0, hi = hits.length - 1, k = 0;
+    while (lo <= hi) { const m = (lo + hi) >> 1, rs = hits.range(m).getClientRects(); if (rs.length && rs[0].bottom < top) { k = m + 1; lo = m + 1; } else hi = m - 1; }
+    return k < hits.length ? k : 0;
+  },
+  clear(){ if (window.CSS && CSS.highlights) { CSS.highlights.delete('bk-find'); CSS.highlights.delete('bk-find-cur'); } }
+};
+let FIND = null, findSeq = 0, findT = 0, findMO = null;
+function clearFind(){ findSeq++; if (FIND) { try { FIND.prov.clear(); } catch {} FIND = null; } domFind.clear(); findBar.classList.remove('none'); }
+function setFindCount(){
+  const n = FIND ? FIND.hits.length : 0;
+  findCnt.textContent = !FIND ? '' : n ? `${FIND.i + 1} / ${n}${FIND.hits.more ? '+' : ''}` : '0';
+  findBar.classList.toggle('none', !!FIND && !n);
+  $('#findPrev').disabled = $('#findNext').disabled = n < 2;
+}
+async function runFind(){
+  const q = foldText(findIn.value).trim();
+  clearFind(); setFindCount();
+  if (!q || !cur) return;
+  const seq = findSeq, prov = cur.find || domFind;
+  findCnt.textContent = '…';
+  let hits;
+  try { hits = await prov.search(q, c => { if (seq === findSeq) findCnt.textContent = '… ' + c; }, () => seq === findSeq && !findBar.hidden); }
+  catch (e) { console.error(e); hits = []; }
+  if (seq !== findSeq || !hits) return;
+  FIND = { prov, hits, i: 0, q };
+  prov.paint(hits);
+  if (hits.length) { FIND.i = prov.first ? prov.first(hits) : 0; prov.show(hits, FIND.i); }
+  else if (prov.empty) { const m = prov.empty(); if (m) toast(m); }
+  setFindCount();
+}
+function stepFind(d){ if (!FIND || !FIND.hits.length) return; const n = FIND.hits.length; FIND.i = (FIND.i + d + n) % n; FIND.prov.show(FIND.hits, FIND.i); setFindCount(); }
+function openFind(){
+  if (!canFind()) return;
+  findBar.hidden = false; findIn.focus(); findIn.select();
+  if (!findMO) findMO = new MutationObserver(() => { if (findBar.hidden || !cur || cur.find) return; clearTimeout(findT); findT = setTimeout(runFind, 250); });   // the text was redrawn (another sheet, pretty/raw…)
+  findMO.observe(vbody, { childList: true, subtree: true });
+  if (findIn.value.trim()) runFind();
+}
+function closeFind(){ if (findBar.hidden) return false; findBar.hidden = true; clearTimeout(findT); if (findMO) findMO.disconnect(); clearFind(); findIn.blur(); return true; }
+findIn.addEventListener('input', () => { clearTimeout(findT); findT = setTimeout(runFind, 180); });
+findIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(findT); if (FIND && foldText(findIn.value).trim() === FIND.q) stepFind(e.shiftKey ? -1 : 1); else runFind(); } else if (e.key === 'Escape') { e.preventDefault(); closeFind(); } });
+$('#findPrev').onclick = () => stepFind(-1);
+$('#findNext').onclick = () => stepFind(1);
+$('#findClose').onclick = closeFind;
+$('#findBtn').onclick = openFind;
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F') && !$('#viewer').hidden && canFind()) { e.preventDefault(); openFind(); } });
 
 /* ================= pinch zoom (all document viewers) ================= */
 let ZM = null;
@@ -704,7 +863,15 @@ VIEW.pdf = async function(password){
   }
   function release(p){ if (p.task) { try { p.task.cancel(); } catch {} p.task = null; } if (p.canvas) { p.canvas.width = 0; p.canvas.remove(); p.canvas = null; p.key = ''; } }
   const visible = new Set();
-  const io = new IntersectionObserver(es => es.forEach(e => { const p = pages[+e.target.dataset.p - 1]; if (e.isIntersecting) { visible.add(p); render(p); } else { visible.delete(p); release(p); } }), { root: vbody, rootMargin: '900px 900px' });
+  let fnd = null;          // the running search: { hits, byPage: page -> hit numbers, cur }
+  function paintMarks(i){
+    const el = pages[i].el, old = el.querySelector('.pdfhl'); if (old) old.remove();
+    const list = fnd && fnd.byPage.get(i); if (!list) return;
+    const layer = document.createElement('div'); layer.className = 'pdfhl';
+    for (const k of list) for (const [x, y, w, h] of fnd.hits[k].rects) { const m = document.createElement('i'); if (k === fnd.cur) m.className = 'cur'; m.style.cssText = `left:${(x * 100).toFixed(3)}%;top:${(y * 100).toFixed(3)}%;width:${(w * 100).toFixed(3)}%;height:${(h * 100).toFixed(3)}%`; layer.appendChild(m); }
+    el.appendChild(layer);
+  }
+  const io = new IntersectionObserver(es => es.forEach(e => { const k = +e.target.dataset.p - 1, p = pages[k]; if (e.isIntersecting) { visible.add(p); render(p); paintMarks(k); } else { visible.delete(p); release(p); const l = p.el.querySelector('.pdfhl'); if (l) l.remove(); } }), { root: vbody, rootMargin: '900px 900px' });
   pages.forEach(p => io.observe(p.el));
   vfoot.hidden = false;
   vfoot.innerHTML = `<span class="lbl" id="pgLbl">1 / ${n}</span><span class="sp"></span><button class="icon-btn" id="zOut" aria-label="Kiçiklaştiriş">${svgI('<path d="M5 12h14"/>')}</button><span class="lbl" id="zLbl" style="min-width:46px;text-align:center">100%</span><button class="icon-btn" id="zIn" aria-label="Kattalaştiriş">${svgI('<path d="M12 5v14M5 12h14"/>')}</button>`;
@@ -717,6 +884,68 @@ VIEW.pdf = async function(password){
     $('#pgLbl').textContent = `${k + 1} / ${n}`;
   };
   vbody.addEventListener('scroll', onScroll, { passive: true });
+
+  /* find: a PDF page is a drawing, so the page text is read separately and the hits are painted over the page */
+  const texts = new Array(n);
+  const mctx = document.createElement('canvas').getContext('2d'); mctx.font = '20px sans-serif';
+  const measure = str => mctx.measureText(str).width;
+  async function pageText(i){
+    if (texts[i]) return texts[i];
+    const page = await pdf.getPage(i + 1), vp1 = page.getViewport({ scale: 1 });
+    if (!pages[i].vp) pages[i].vp = vp1;
+    const tc = await page.getTextContent();
+    const items = []; let s = '';
+    for (const it of tc.items) {
+      if (typeof it.str !== 'string') continue;
+      if (it.str) {
+        const m = lib.Util.transform(vp1.transform, it.transform), fh = Math.hypot(m[2], m[3]) || it.height || 10;
+        items.push({ a: s.length, b: s.length + it.str.length, str: it.str, x: m[4], y: m[5] - fh * 0.84, w: it.width, h: fh * 1.1 });
+        s += it.str;
+      }
+      if (it.hasEOL && s && !/\s$/.test(s)) s += ' ';       // a phrase may continue on the next line
+    }
+    return texts[i] = { text: foldText(s), items, w: vp1.width, h: vp1.height };
+  }
+  cur.find = {
+    async search(q, progress, alive){
+      const hits = []; let chars = 0, more = false;
+      for (let i = 0; i < n; i++) {
+        if (!alive()) return null;
+        const t = await pageText(i); chars += t.text.trim().length;
+        for (const [s, e] of findAll(t.text, q)) {
+          if (hits.length >= FIND_CAP) { more = true; break; }
+          const rects = [];
+          for (const it of t.items) {
+            if (it.b <= s || it.a >= e) continue;
+            // where the hit sits inside this piece of text: letters differ in width, so measure instead of counting
+            const ls = Math.max(s, it.a) - it.a, le = Math.min(e, it.b) - it.a, full = measure(it.str) || 1;
+            const x0 = measure(it.str.slice(0, ls)) / full, x1 = measure(it.str.slice(0, le)) / full;
+            rects.push([(it.x + it.w * x0) / t.w, it.y / t.h, (it.w * (x1 - x0)) / t.w, it.h / t.h]);
+          }
+          if (rects.length) hits.push({ p: i, rects });
+        }
+        if (more) break;
+        if (i % 6 === 5) { progress(hits.length); await new Promise(r => setTimeout(r)); }      // keep the screen alive on long files
+      }
+      size(); hits.more = more; this.noText = !chars;
+      return hits;
+    },
+    paint(hits){
+      const byPage = new Map(); hits.forEach((h, k) => { const l = byPage.get(h.p); if (l) l.push(k); else byPage.set(h.p, [k]); });
+      fnd = { hits, byPage, cur: -1 };
+      visible.forEach(p => paintMarks(+p.el.dataset.p - 1));
+    },
+    show(hits, i){
+      if (!fnd) return;
+      const before = fnd.cur >= 0 ? hits[fnd.cur].p : -1; fnd.cur = i;
+      if (before >= 0 && before !== hits[i].p) paintMarks(before);
+      paintMarks(hits[i].p);
+      const m = pages[hits[i].p].el.querySelector('.pdfhl i.cur'); if (m) revealSpot(m, () => m.getBoundingClientRect());
+    },
+    first(hits){ const p = +$('#pgLbl').textContent.split('/')[0] - 1; const k = hits.findIndex(h => h.p >= p); return k < 0 ? 0 : k; },
+    empty(){ return this.noText ? T('Bu PDF skanerlangan: unda qidiriladigan matn yöq.') : ''; },
+    clear(){ fnd = null; host.querySelectorAll('.pdfhl').forEach(x => x.remove()); }
+  };
   return () => { io.disconnect(); vbody.removeEventListener('scroll', onScroll); pages.forEach(release); pdf.destroy(); };
 };
 function askPassword(wrong){
@@ -1540,7 +1769,7 @@ addEventListener('storage', e => { if (e.key === null || e.key === FKEY || e.key
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshLists(); });
 addEventListener('pageshow', refreshLists);
 if (NATIVE && NATIVE.ready) setTimeout(() => NATIVE.ready(), 0);
-window.__bitikViewer = { openFile, detect, jsonPretty, rtfToHtml, zoom: () => ZM ? ZM.z : null };
+window.__bitikViewer = { openFile, detect, jsonPretty, rtfToHtml, foldText, findAll, zoom: () => ZM ? ZM.z : null };
 })();
 </script>
 </body>

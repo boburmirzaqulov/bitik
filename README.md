@@ -51,6 +51,7 @@ npm test
 |---|---|
 | `tests/security.test.js` | Zararli fayl (docx, pptx, Word-HTML, html, svg, arxiv) kod ishga tushira olmasligi, ilovani boshqa sahifaga oʻtkaza olmasligi, muharrir qoralamasini almashtira olmasligi; CSP |
 | `tests/regression.test.js` | Oddiy ishlash: arxivlar, PDF va parolli PDF, Word, PowerPoint, Excel tahrirlash va saqlash, JSON, muharrir, 5 til |
+| `tests/find.test.js` | Hujjat ichida qidiruv: Word, PDF, matn, Excel; eski va yangi alifbo; hujjat oʻzgarmasligi |
 | `tests/home.test.js` | Bosh sahifa roʻyxatlari: tanlanganlar, soʻnggi fayllar, oʻchirish animatsiyasi |
 | `tests/units.test.js` | Lugʻat (tarjimalar toʻliqligi, yangi alifbo), lotin ↔ kirill oʻgirish qoidalari, havolalarni tasniflash |
 

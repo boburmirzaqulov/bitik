@@ -10,8 +10,8 @@ BT=$SDK/build-tools/36.0.0
 PLAT=$SDK/platforms/android-36/android.jar
 BUNDLETOOL="java -jar ${BUNDLETOOL_JAR:-$SDK/bundletool/bundletool-all.jar}"
 LIBS=${LIBS:-$PWD/libs}   # filled by ./setup-libs.sh
-VERSION_CODE=21
-VERSION_NAME=3.2.6
+VERSION_CODE=22
+VERSION_NAME=3.3.0
 KEYS=keys; KS=$KEYS/bitik-upload.jks; ALIAS=upload; PW=$KEYS/parol.txt
 
 rm -rf build && mkdir -p build/gen build/classes build/dex build/base
