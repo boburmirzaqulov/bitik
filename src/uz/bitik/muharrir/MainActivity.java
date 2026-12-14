@@ -640,6 +640,13 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        // a file screen opened by another app may have changed the favourites or the recent list meanwhile
+        if (web != null && !webDead && indexReady) web.evaluateJavascript("window.bitikResume && window.bitikResume()", null);
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
         if (web != null) web.evaluateJavascript("window.bitikFlush && window.bitikFlush()", null);
