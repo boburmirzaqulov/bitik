@@ -338,6 +338,19 @@ const isTempFile = f => !!f && TEMP_SOURCE.test(f.uri || '');
 const loadRecent = () => { try { return JSON.parse(localStorage.getItem(RKEY) || '[]').filter(x => !isTempFile(x)); } catch { return []; } };
 const saveRecent = list => { try { localStorage.setItem(RKEY, JSON.stringify(list.slice(0, 40))); } catch {} };
 function addRecent(f){ if (!f.uri || isTempFile(f)) return; const list = loadRecent().filter(x => x.uri !== f.uri); list.unshift({ uri: f.uri, name: f.name, mime: f.mime, size: f.size, t: Date.now() }); saveRecent(list); }
+/* A row leaves a list: it slides aside and fades, then the rows below close the gap. `done` runs exactly once. */
+function animateOut(li, done){
+  let fired = false; const end = () => { if (!fired) { fired = true; done(); } };
+  if (!li || !li.isConnected || !li.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { end(); return; }
+  const cs = getComputedStyle(li), h = li.getBoundingClientRect().height, gap = parseFloat(getComputedStyle(li.parentNode).rowGap) || 0;
+  li.style.pointerEvents = 'none'; li.style.overflow = 'hidden'; li.style.flex = 'none';
+  const from = { height: h + 'px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, borderTopWidth: cs.borderTopWidth, borderBottomWidth: cs.borderBottomWidth, marginBottom: '0px' };
+  // 1) the row slides left and fades; 2) slightly overlapping, its box closes so the rows below glide up
+  li.animate([{ opacity: 1, transform: 'translateX(0)' }, { opacity: 0, transform: 'translateX(-36px)' }], { duration: 220, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+  const a = li.animate([from, { height: '0px', paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', borderBottomWidth: '0px', marginBottom: -gap + 'px' }],
+    { duration: 260, delay: 130, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+  a.onfinish = end; a.oncancel = end; setTimeout(end, 600);
+}
 function renderRecent(){
   const list = loadRecent(), ul = $('#recent');
   $('#recentEmpty').hidden = list.length > 0;
@@ -346,7 +359,12 @@ function renderRecent(){
 $('#recent').addEventListener('click', e => {
   const del = e.target.closest('[data-del]');
   const list = loadRecent();
-  if (del) { list.splice(+del.dataset.del, 1); saveRecent(list); renderRecent(); return; }
+  if (del) {
+    const item = list[+del.dataset.del]; if (!item) return;
+    // the stored list changes only when the row is gone, so the other rows' positions stay valid meanwhile
+    animateOut(del.closest('li'), () => { saveRecent(loadRecent().filter(x => x.uri !== item.uri)); renderRecent(); });
+    return;
+  }
   const fv = e.target.closest('[data-fav]');
   if (fv) {
     const r = list[+fv.dataset.fav]; if (!r) return;
@@ -406,7 +424,9 @@ async function addFav(f){
 const pendingDelete = new Map();
 function removeFav(e){
   const list = loadFav(), idx = list.findIndex(x => x.id === e.id); if (idx < 0) return;
-  list.splice(idx, 1); saveFav(list); syncFavBtn(); renderFav(); renderRecent();
+  list.splice(idx, 1); saveFav(list); syncFavBtn(); renderRecent();
+  const row = $('#home').hidden ? null : [...$('#favList').children].find(li => li.dataset.id === e.id);
+  animateOut(row, renderFav);
   /* the private copy is deleted only after the undo window */
   const timer = setTimeout(() => { pendingDelete.delete(e.id); if (e.copied && NATIVE && NATIVE.favRemove) NATIVE.favRemove(e.uri); }, 5500);
   pendingDelete.set(e.id, timer);
