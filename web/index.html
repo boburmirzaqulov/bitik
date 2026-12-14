@@ -46,12 +46,14 @@ svg.i{width:22px;height:22px;flex:none}
 .btn:active{transform:scale(.99)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-size:16.5px;padding:16px;font-weight:600}
 .btn.small{padding:8px 12px;font-size:14px;border-radius:10px}
-.fmts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-block:14px 4px}
-.fmt{background:var(--chrome);border:1px solid var(--line);border-radius:12px;padding:10px 6px 9px;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
-.fmt b{font-size:12.5px;font-weight:600}
-.fmt span{font-size:10.5px;color:var(--muted);text-align:center;line-height:1.25;overflow-wrap:anywhere}
+/* Supported formats are information, not controls: a quiet legend with no boxes, so nobody tries to tap it */
+.fmtbox{margin-top:16px;cursor:default;-webkit-user-select:none;user-select:none}
+.fmtcap{margin:0 0 9px;font-size:12.5px;color:var(--muted)}
+/* an even table: two columns read top to bottom, labels all the same width so the names line up */
+.fmts{list-style:none;margin:0;padding:0;display:grid;grid-template-rows:repeat(4,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9px 20px}
+.fmt{display:flex;align-items:center;gap:9px;min-width:0;font-size:12.5px;line-height:1;color:var(--muted);white-space:nowrap}
 .tag{display:inline-grid;place-items:center;min-width:44px;height:28px;padding:0 6px;border-radius:7px;font:700 11px/1 var(--ui);letter-spacing:.04em;color:#fff;background:var(--fc,var(--f-other))}
-.fmt .tag{min-width:40px;height:24px;font-size:10px;color:#fff}
+.fmt .tag{flex:none;width:42px;min-width:0;height:18px;padding:0;border-radius:4px;font-size:9px;color:var(--fc,var(--muted));background:color-mix(in srgb,var(--fc,var(--muted)) 15%,transparent)}
 h2.sec{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin:22px 0 8px}
 .recent{list-style:none;margin:0;padding:0 0 28px;display:flex;flex-direction:column;gap:6px}
 .recent li{display:flex;align-items:center;gap:12px;background:var(--chrome);border:1px solid var(--line);border-radius:12px;padding:10px 6px 10px 10px;cursor:pointer;min-width:0}
@@ -200,7 +202,7 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 .info-card .acts{display:flex;flex-direction:column;gap:8px;width:100%}
 .pw{display:flex;flex-direction:column;gap:10px;max-width:360px;margin:40px auto;padding:20px;background:var(--chrome);border:1px solid var(--line);border-radius:14px}
 .pw input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--paper);color:#000;font-size:16px}
-@media (min-width:700px){.fmts{grid-template-columns:repeat(8,minmax(0,1fr))}.hero{flex-direction:row}.hero .btn{flex:1}}
+@media (min-width:700px){.fmts{grid-template-rows:repeat(2,auto)}.hero{flex-direction:row}.hero .btn{flex:1}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
 </style>
 </head>
@@ -217,7 +219,7 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
       <button class="btn primary" id="openBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Fayl oçiş</button>
       <button class="btn" id="newBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 12v6M9 15h6"/></svg>Yangi hujjat yoziş</button>
     </section>
-    <div class="fmts" id="fmts"></div>
+    <div class="fmtbox"><p class="fmtcap">Oçiladigan fayl turlari</p><ul class="fmts" id="fmts"></ul></div>
     <h2 class="sec">Tanlanganlar</h2>
     <ul class="recent" id="favList"></ul>
     <p class="fav-hint" id="favEmpty">Faylni oçib, yuqoridagi yulduzçani bosing — u şu yerda turadi va keyin tez oçiladi.</p>
@@ -291,7 +293,7 @@ const tagFor = (d) => (d.ext || FAM[d.fam].name).toUpperCase().slice(0, 5);
 const famColor = f => `var(${FAM[f].c})`;
 
 const FMTS = [['word','DOCX','Word'],['sheet','XLSX','Excel'],['slide','PPTX','PowerPoint'],['pdf','PDF','PDF'],['text','TXT','Matn, JSON'],['image','JPG','Rasmlar'],['video','MP4','Video, audio'],['archive','ZIP','Arxivlar']];
-$('#fmts').innerHTML = FMTS.map(([f, t, n]) => `<div class="fmt"><span class="tag" style="--fc:${famColor(f)}">${t}</span><b>${n}</b></div>`).join('');
+$('#fmts').innerHTML = FMTS.map(([f, t, n]) => `<li class="fmt"><span class="tag" style="--fc:${famColor(f)}">${t}</span>${n}</li>`).join('');
 
 /* ---------- helpers ---------- */
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

@@ -12,6 +12,7 @@ const R = [
 ['Tahrirlaş', 'Edit', 'Редактировать', 'Ózgertiw'],
 ['Matn', 'Text', 'Текст', 'Tekst'],
 ['Rasm', 'Picture', 'Рисунок', 'Súwret'],
+['Oçiladigan fayl turlari', 'Supported file types', 'Поддерживаемые типы файлов', 'Ashılatuǵın fayl túrleri'],
 ['Rasmlar', 'Images', 'Изображения', 'Súwretler'],
 ['Video', 'Video', 'Видео', 'Video'],
 ['Audio', 'Audio', 'Аудио', 'Audio'],
