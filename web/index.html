@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Bitik</title>
+<script src="safe.js"></script>
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* Layout: two screens — a home shelf (open button, formats, recent files) and a full-height viewer with a slim top bar and an optional bottom tool strip. */
@@ -1349,6 +1350,7 @@ VIEW.xps = async function(){
 
 /* ---------- archives: ZIP (JSZip), RAR / 7z / TAR / ISO … (libarchive) ---------- */
 const SAVE_LIMIT = 150 * 1024 * 1024;
+const ENTRY_LIMIT = 300 * 1024 * 1024;
 async function saveBlob(blob, name){
   if (blob.size > SAVE_LIMIT) { toast(T('Fayl juda katta: uni arxivdan saqlab bölmaydi.')); return; }
   const mime = MIME_OF[extOf(name)] || 'application/octet-stream';
@@ -1451,6 +1453,8 @@ function renderArchive(){
     const li = e.target.closest('li'); if (!li) return;
     if (li.dataset.dir != null) { a.folder = [...a.folder, li.dataset.dir]; renderArchive(); return; }
     const f = files[+li.dataset.file]; if (!f) return;
+    // a "zip bomb" entry would exhaust memory; very large entries are not unpacked inside the app
+    if (f.size > ENTRY_LIMIT) { toast(T('Fayl juda katta: uni arxiv içida oçib bölmaydi. Arxivni boşqa ilovada oçing.')); return; }
     const me = cur; a.scroll = vbody.scrollTop;
     loading(T('Arxivdan çiqarilmoqda…'));
     let blob;

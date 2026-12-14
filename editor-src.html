@@ -843,6 +843,7 @@ document.addEventListener('keydown', e => {
 
 /* ---------- paste & cleaning ---------- */
 function clean(html){
+  if (window.BitikSafe) html = BitikSafe.cleanHtml(html);
   const t = document.createElement('template'); t.innerHTML = html;
   t.content.querySelectorAll('script,style,meta,link,title,iframe,object,embed,form,input,button,textarea,select,xml,noscript,canvas,video,audio').forEach(e => e.remove());
   const w = document.createTreeWalker(t.content, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_COMMENT); const drop = [], unwrap = [];
@@ -853,7 +854,7 @@ function clean(html){
     [...n.attributes].forEach(a => {
       const nm = a.name.toLowerCase();
       if (nm.startsWith('on') || nm === 'id' || nm === 'class' && !n.classList.contains('pb') || nm.startsWith('data-') || nm === 'contenteditable' && !n.classList.contains('pb')) n.removeAttribute(a.name);
-      if ((nm === 'href' || nm === 'src') && /^\s*javascript:/i.test(a.value)) n.removeAttribute(a.name);
+      if ((nm === 'href' || nm === 'src') && (window.BitikSafe ? BitikSafe.classify(a.value) === 'bad' && !/^data:image\//i.test(a.value.trim()) : /^\s*(javascript|vbscript|data:text)/i.test(a.value.replace(/[\u0000-\u0020]/g, '')))) n.removeAttribute(a.name);
     });
     if (n.hasAttribute('style')) { const st = n.getAttribute('style').split(';').filter(d => d.trim() && !/^\s*mso-/i.test(d) && !/^\s*(position|z-index|font-family:\s*(Calibri|Aptos))/i.test(d)).join(';'); st ? n.setAttribute('style', st) : n.removeAttribute('style'); }
   }

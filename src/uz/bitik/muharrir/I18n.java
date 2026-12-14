@@ -19,6 +19,11 @@ final class I18n {
         S.put("open_with", new String[]{"Boşqa ilovada oçiş", "Бошқа иловада очиш", "Basqa qosımshada ashıw", "Открыть в другом приложении", "Open in another app"});
         S.put("no_app", new String[]{"Bu faylni oçadigan ilova topilmadi", "Бу файлни очадиган илова топилмади", "Bul fayldı ashatuǵın qosımsha tabılmadı", "Нет приложения, которое может открыть этот файл", "No app can open this file"});
         S.put("save_fail", new String[]{"Saqlaş oynasini oçib bölmadi", "Сақлаш ойнасини очиб бўлмади", "Saqlaw aynasın ashıw múmkin bolmadı", "Не удалось открыть окно сохранения", "Couldn't open the save dialog"});
+        S.put("link_title", new String[]{"Havola oçilsinmi?", "Ҳавола очилсинми?", "Silteme ashılsın ba?", "Открыть ссылку?", "Open this link?"});
+        S.put("link_note", new String[]{"Havola Bitikdan taşqarida, boşqa ilovada oçiladi. Tanimagan manzilingizni oçmang.", "Ҳавола Bitikдан ташқарида, бошқа иловада очилади. Танимаган манзилингизни очманг.", "Silteme Bitikten tısqarıda, basqa qosımshada ashıladı. Tanımaǵan mánzildi ashpań.", "Ссылка откроется в другом приложении, вне Bitik. Не открывайте незнакомые адреса.", "The link opens in another app, outside Bitik. Don't open addresses you don't recognise."});
+        S.put("link_open", new String[]{"Oçiş", "Очиш", "Ashıw", "Открыть", "Open"});
+        S.put("cancel", new String[]{"Bekor qiliş", "Бекор қилиш", "Biykarlaw", "Отмена", "Cancel"});
+        S.put("render_gone", new String[]{"Bu faylni oçib bölmadi: u juda katta yoki buzilgan.", "Бу файлни очиб бўлмади: у жуда катта ёки бузилган.", "Bul fayldı ashıw múmkin bolmadı: ol júdá úlken yamasa buzılǵan.", "Не удалось открыть файл: он слишком большой или повреждён.", "Couldn't open this file: it is too large or damaged."});
         S.put("player_error", new String[]{
                 "Bu videoni telefon pleyeri oça olmadi. Video formati yoki kodeki (masalan, 4K HEVC) bu qurilmada qöllab-quvvatlanmasligi mumkin.",
                 "Бу видеони телефон плейери оча олмади. Видео формати ёки кодеки (масалан, 4K HEVC) бу қурилмада қўллаб-қувватланмаслиги мумкин.",

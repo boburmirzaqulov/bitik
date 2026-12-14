@@ -9,8 +9,8 @@ BT=$SDK/build-tools/36.0.0
 PLAT=$SDK/platforms/android-36/android.jar
 BUNDLETOOL="java -jar $SDK/bundletool/bundletool-all.jar"
 LIBS=${LIBS:-$PWD/libs}   # filled by ./setup-libs.sh
-VERSION_CODE=16
-VERSION_NAME=3.2.1
+VERSION_CODE=17
+VERSION_NAME=3.2.2
 KEYS=keys; KS=$KEYS/bitik-upload.jks; ALIAS=upload; PW=$KEYS/parol.txt
 
 rm -rf build && mkdir -p build/gen build/classes build/dex build/base
@@ -20,7 +20,7 @@ rm -rf assets/pdfjs assets/libarchive assets/*.js assets/*.html
 mkdir -p assets/pdfjs assets/libarchive
 cp "$LIBS/jszip-3.10.1/package/dist/jszip.min.js" assets/
 cp "$LIBS/mammoth-1.6.0/package/mammoth.browser.min.js" assets/
-cp "$LIBS/xlsx-0.18.5/package/dist/xlsx.full.min.js" assets/
+cp "$LIBS/xlsx-0.20.3/package/dist/xlsx.full.min.js" assets/
 cp "$LIBS/docx-preview-0.4.1/package/dist/docx-preview.min.js" assets/
 cp "$LIBS/pptx-preview-1.0.7/package/dist/pptx-preview.umd.js" assets/
 cp "$LIBS/pdfjs-dist-3.11.174/package/legacy/build/pdf.min.js" "$LIBS/pdfjs-dist-3.11.174/package/legacy/build/pdf.worker.min.js" assets/pdfjs/
@@ -29,6 +29,7 @@ cp "$LIBS/libarchive/package/dist/libarchive.js" "$LIBS/libarchive/package/dist/
 cp web/index.html assets/index.html
 [ -f web/licenses.html ] && cp web/licenses.html assets/licenses.html
 cat web/i18n-dict.js web/i18n-core.js > assets/i18n.js
+cp web/safe.js assets/safe.js
 sed -i "s/__VERSION__/$VERSION_NAME/g" assets/index.html
 python3 - <<'PY'
 import re
@@ -43,8 +44,28 @@ assert 'googleapis' not in s and 'jsdelivr' not in s and 'Internetni' not in s
 page = ('<!doctype html>\n<html lang="uz"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">'
         '<style>:root{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}body{margin:0}img{max-width:100%}</style>'
+        '<script src="safe.js"></script>'
         '</head><body>\n' + s + '\n</body></html>\n')
 open('assets/editor.html', 'w', encoding='utf-8').write(page)
+PY
+
+# Content-Security-Policy: only the app's own scripts may run (its inline scripts are allowed by hash),
+# so javascript: links and on*= handlers smuggled in by a document stay dead even if a filter misses them
+python3 - <<'PY'
+import base64, hashlib, re
+for name in ('index.html', 'editor.html', 'licenses.html'):
+    p = 'assets/' + name
+    try: s = open(p, encoding='utf-8', newline='').read()
+    except FileNotFoundError: continue
+    hashes = ["'sha256-%s'" % base64.b64encode(hashlib.sha256(m.encode('utf-8')).digest()).decode()
+              for m in re.findall(r'<script>(.*?)</script>', s, re.S)]
+    csp = ("default-src 'self'; script-src 'self' %s; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+           "media-src 'self' blob:; font-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; "
+           "frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'") % ' '.join(hashes)
+    s, n = re.subn(r'(<meta charset="utf-8">)', lambda m: m.group(1) + '<meta http-equiv="Content-Security-Policy" content="%s">' % csp, s, count=1)
+    assert n == 1, p
+    open(p, 'w', encoding='utf-8', newline='').write(s)
+    print('CSP', name, len(hashes), 'inline script(s)')
 PY
 
 # 2. upload key (created once; keep keys/ safe — every future update must be signed with it)
