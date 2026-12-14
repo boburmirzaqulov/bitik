@@ -41,3 +41,7 @@ parol.txt
 libs/
 assets/*
 !assets/fonts/
+
+# tests
+tests/.samples/
+tests/node_modules/

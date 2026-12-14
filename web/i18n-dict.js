@@ -176,7 +176,6 @@ const R = [
 ['Qöşiş', 'Insert', 'Вставка', 'Qosıw'],
 ['Til', 'Script', 'Письмо', 'Jazıw'],
 ['Brauzerda saqlandi', 'Saved in this browser', 'Сохранено в браузере', 'Brauzerde saqlandı'],
-['Saqlanmoqda…', 'Saving…', 'Сохранение…', 'Saqlanbaqta…'],
 
 /* ---------- editor: File tab ---------- */
 ['Yangi hujjat', 'New document', 'Новый документ', 'Jańa hújjet'],

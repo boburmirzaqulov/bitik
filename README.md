@@ -34,6 +34,33 @@ Kerak: JDK 17+, Node/npm, Android SDK (`platforms;android-36`, `build-tools;36.0
 `build.sh` imzolash uchun `keys/bitik-upload.jks` va `keys/parol.txt` dan foydalanadi.
 Ular boʻlmasa, yangi kalit yaratiladi. `keys/` papkasi hech qachon repozitoriyga qoʻshilmaydi.
 
+## Sinovlar
+
+Ilovaning veb qismi (koʻruvchi va muharrir) brauzerda, ilovaning haqiqiy manzilida avtomatik sinaladi.
+Android SDK ham, imzo kaliti ham kerak emas.
+
+```bash
+./setup-libs.sh && ./build.sh --assets        # faqat assets/ ni tayyorlaydi
+pip install -r tests/requirements.txt         # namuna fayllarni yasash uchun
+cd tests && npm install && npx playwright install chromium
+python3 make_samples.py                       # zararli va oddiy namuna fayllar
+npm test
+```
+
+| Fayl | Nimani tekshiradi |
+|---|---|
+| `tests/security.test.js` | Zararli fayl (docx, pptx, Word-HTML, html, svg, arxiv) kod ishga tushira olmasligi, ilovani boshqa sahifaga oʻtkaza olmasligi, muharrir qoralamasini almashtira olmasligi; CSP |
+| `tests/regression.test.js` | Oddiy ishlash: arxivlar, PDF va parolli PDF, Word, PowerPoint, Excel tahrirlash va saqlash, JSON, muharrir, 5 til |
+| `tests/home.test.js` | Bosh sahifa roʻyxatlari: tanlanganlar, soʻnggi fayllar, oʻchirish animatsiyasi |
+| `tests/units.test.js` | Lugʻat (tarjimalar toʻliqligi, yangi alifbo), lotin ↔ kirill oʻgirish qoidalari, havolalarni tasniflash |
+
+Namuna fayllardagi "hujum"lar zararsiz: ular faqat `window.PWNED` oʻzgaruvchisini oʻrnatishga urinadi, test esa
+shu sodir boʻlsa yiqiladi. Boshqa buildni sinash uchun: `BITIK_ASSETS=/yoʻl/assets npm test`.
+
+GitHub Actions (`.github/workflows/ci.yml`) har bir pull request va `main`ga pushda ikki ishni bajaradi:
+brauzer sinovlari va Android qismining kompilyatsiyasi (vaqtinchalik kalit bilan; natijasi reliz emas).
+Android qismining oʻzi (tasdiq oynasi, fayl koʻprigi) bu sinovlarda ishlatilmaydi: uni telefonda tekshirish kerak.
+
 ## Litsenziya
 
 Apache 2.0. Uchinchi tomon kutubxonalari litsenziyalari `web/licenses.html` faylida.
