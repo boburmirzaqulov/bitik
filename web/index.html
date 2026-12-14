@@ -1505,6 +1505,18 @@ renderRecent();
 syncBars();
 checkFav();
 try { NATIVE && NATIVE.favPrune && NATIVE.favPrune(JSON.stringify(loadFav().map(x => x.uri))); } catch {}
+/* A file opened from another app (Telegram...) is shown by a second Bitik screen with its own page. When the user
+   stars a file there, this page is still open with the old lists, so re-read them whenever the stored lists change
+   or this screen comes back to the front. */
+let refreshT = 0;
+function refreshLists(){
+  clearTimeout(refreshT);
+  refreshT = setTimeout(() => { syncFavBtn(); if (!$('#home').hidden) { renderFav(); renderRecent(); checkFav(); } }, 60);
+}
+window.bitikResume = refreshLists;
+addEventListener('storage', e => { if (e.key === null || e.key === FKEY || e.key === RKEY) refreshLists(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshLists(); });
+addEventListener('pageshow', refreshLists);
 if (NATIVE && NATIVE.ready) setTimeout(() => NATIVE.ready(), 0);
 window.__bitikViewer = { openFile, detect, jsonPretty, rtfToHtml, zoom: () => ZM ? ZM.z : null };
 })();
