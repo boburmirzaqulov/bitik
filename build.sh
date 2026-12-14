@@ -37,8 +37,9 @@ s = re.sub(r'<link rel="preconnect"[^>]*>\n', '', s)
 s = re.sub(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com[^"]*">', '<link rel="stylesheet" href="fonts/fonts.css">', s)
 s = s.replace('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', 'jszip.min.js')
 s = s.replace('https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js', 'mammoth.browser.min.js')
-s = s.replace('Kutubxona yuklanmadi. Internetni tekshirib, qayta urining.', 'Ichki kutubxona yuklanmadi. Ilovani qayta oching.')
-assert 'googleapis' not in s and 'jsdelivr' not in s
+# offline build: no internet hint (strings must match web/i18n-dict.js so the message is translated)
+s = s.replace('Kutubxona yuklanmadi. Internetni tekşirib, qayta urining.', 'Içki kutubxona yuklanmadi. Ilovani qayta oçing.')
+assert 'googleapis' not in s and 'jsdelivr' not in s and 'Internetni' not in s
 page = ('<!doctype html>\n<html lang="uz"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">'
         '<style>:root{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}body{margin:0}img{max-width:100%}</style>'
