@@ -1,6 +1,7 @@
 package uz.bitik.muharrir;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -15,6 +16,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcelable;
+import android.os.SystemClock;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.util.Base64;
@@ -29,6 +31,7 @@ import android.widget.FrameLayout;
 import android.window.OnBackInvokedDispatcher;
 import android.webkit.JavascriptInterface;
 import android.webkit.MimeTypeMap;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -76,6 +79,60 @@ public class MainActivity extends Activity {
     private boolean indexReady;
     /* the file this screen was opened for (OpenActivity); re-shown when returning from the editor */
     private String lastIncoming;
+
+    /* Only the main screen reads this (file screens and finished activities return earlier), so it survives recreate(). */
+    private static long lastRenderGone;
+    private boolean webDead;
+    private AlertDialog linkDialog;
+
+    /** The app's pages and files live on https://HOST with the default port only. */
+    private static boolean isAppOrigin(Uri u) {
+        return u != null && "https".equalsIgnoreCase(u.getScheme()) && HOST.equalsIgnoreCase(u.getHost()) && u.getPort() == -1;
+    }
+
+    @Override
+    protected void onDestroy() {
+        try { if (linkDialog != null && linkDialog.isShowing()) linkDialog.dismiss(); } catch (Exception ignored) { }
+        linkDialog = null;
+        if (web != null && !webDead) {
+            webDead = true;
+            try { if (root != null) root.removeView(web); web.destroy(); } catch (Exception ignored) { }
+        }
+        super.onDestroy();
+    }
+
+    /** Ask before a document link sends the user to another app; the address is shown in full. */
+    private void confirmExternal(final Uri u) {
+        if (isFinishing() || isDestroyed() || linkDialog != null && linkDialog.isShowing()) return;
+        String shown = u.toString();
+        if (shown.length() > 400) shown = shown.substring(0, 400) + "…";
+        String host = u.getHost();
+        linkDialog = new AlertDialog.Builder(this)
+                .setTitle(I18n.t(this, "link_title"))
+                .setMessage((host != null && !host.isEmpty() ? host + "\n\n" : "") + shown + "\n\n" + I18n.t(this, "link_note"))
+                .setPositiveButton(I18n.t(this, "link_open"), (d, w) -> {
+                    Intent i = new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE);
+                    try { startActivity(i); }
+                    catch (Exception e) { Toast.makeText(MainActivity.this, I18n.t(MainActivity.this, "no_app"), Toast.LENGTH_LONG).show(); }
+                })
+                .setNegativeButton(I18n.t(this, "cancel"), null)
+                .create();
+        try { linkDialog.show(); } catch (Exception e) { linkDialog = null; }   // the window may already be gone
+    }
+
+    /** A file:// address inside the app's own data folder must never be opened on another app's request. */
+    private boolean isPrivatePath(Uri uri) {
+        if (!"file".equals(uri.getScheme())) return false;
+        try {
+            String p = uri.getPath();
+            if (p == null) return true;
+            String own = new File(getApplicationInfo().dataDir).getCanonicalPath();
+            String c = new File(p).getCanonicalPath();
+            return c.startsWith(own) || c.startsWith("/data/user/") || c.startsWith("/data/user_de/") || c.startsWith("/data/data/");
+        } catch (IOException e) {
+            return true;
+        }
+    }
 
     /** True in OpenActivity: the screen belongs to the app that sent the file. */
     protected boolean isExternalLaunch() {
@@ -134,7 +191,7 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
-                if (!HOST.equals(u.getHost())) return null;
+                if (!isAppOrigin(u)) return null;
                 String path = u.getPath() == null ? "/" : u.getPath();
                 if (path.startsWith("/__file/")) return serveFile(path.substring(8), req.getRequestHeaders());
                 return serveAsset(path);
@@ -143,8 +200,33 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
-                if (HOST.equals(u.getHost())) return false;
-                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException ignored) { }
+                String sc = u.getScheme() == null ? "" : u.getScheme().toLowerCase(Locale.ROOT);
+                if (isAppOrigin(u)) {
+                    // inside the app only its three pages may be navigated to, and only in the main frame;
+                    // an opened file (/__file/...) is data and is never shown as a page of the app
+                    String p = u.getPath();
+                    boolean page = "/".equals(p) || "/index.html".equals(p) || "/editor.html".equals(p) || "/licenses.html".equals(p);
+                    return !(req.isForMainFrame() && page);
+                }
+                // Documents are untrusted: only web, mail and phone links may leave the app, and only after the
+                // user has seen the address. intent:, file:, content: and every other scheme are dropped.
+                if (req.isForMainFrame() && ("http".equals(sc) || "https".equals(sc) || "mailto".equals(sc) || "tel".equals(sc))) confirmExternal(u);
+                return true;
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                // A huge or hostile file can kill the WebView renderer; without this the whole app would crash.
+                // Every WebView that shared the dead renderer gets this call, each in its own activity.
+                if (view == web) webDead = true;
+                try { if (root != null) root.removeView(view); view.destroy(); } catch (Exception ignored) { }
+                if (isFinishing() || isDestroyed()) return true;
+                Toast.makeText(MainActivity.this, I18n.t(MainActivity.this, "render_gone"), Toast.LENGTH_LONG).show();
+                if (isExternalLaunch()) { finish(); return true; }   // back to the app that sent the file
+                long now = SystemClock.elapsedRealtime();
+                boolean again = lastRenderGone != 0 && now - lastRenderGone < 15000;
+                lastRenderGone = now;
+                if (again) finish(); else recreate();                // a second crash in a row: do not loop
                 return true;
             }
 
@@ -198,6 +280,8 @@ public class MainActivity extends Activity {
         Map<String, String> h = new HashMap<>();
         h.put("Accept-Ranges", "bytes");
         h.put("Cache-Control", "no-store");
+        h.put("Content-Security-Policy", "sandbox");
+        h.put("X-Content-Type-Options", "nosniff");
         if (f == null) return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", h, new ByteArrayInputStream(new byte[0]));
         try {
             InputStream in = getContentResolver().openInputStream(f.uri);
@@ -392,7 +476,7 @@ public class MainActivity extends Activity {
             Parcelable p = intent.getParcelableExtra(Intent.EXTRA_STREAM);
             if (p instanceof Uri) uri = (Uri) p;
         }
-        if (uri == null) return;
+        if (uri == null || isPrivatePath(uri)) return;
         try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
         pendingIncoming = register(uri);
         if (isExternalLaunch()) {
@@ -628,7 +712,8 @@ public class MainActivity extends Activity {
         public String openUri(String s) {
             try {
                 Uri uri = Uri.parse(s);
-                if (!readable(uri)) return "";
+                // the page may only reopen documents it was given (content:// with a grant), never raw paths
+                if (!"content".equals(uri.getScheme()) || !readable(uri)) return "";
                 return register(uri);
             } catch (Exception e) {
                 return "";

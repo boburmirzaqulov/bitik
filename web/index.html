@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Bitik</title>
+<script src="safe.js"></script>
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* Layout: two screens — a home shelf (open button, formats, recent files) and a full-height viewer with a slim top bar and an optional bottom tool strip. */
@@ -711,7 +712,7 @@ VIEW.docx = async function(){
   const buf = await getBuf();
   vbody.innerHTML = '<div class="zwrap"><div class="zin docxhost" id="docxHost"></div></div>';
   const host = $('#docxHost');
-  await window.docx.renderAsync(buf, host, null, { className: 'docx', inWrapper: true, ignoreWidth: false, ignoreHeight: false, breakPages: true, renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true, useBase64URL: true, experimental: true });
+  await window.docx.renderAsync(buf, host, null, { className: 'docx', inWrapper: true, ignoreWidth: false, ignoreHeight: false, breakPages: true, renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true, useBase64URL: true, experimental: true, renderAltChunks: false });   // altChunk = raw HTML embedded in the .docx
   const secs = [...host.querySelectorAll('section.docx')];
   setMeta(secs.length > 1 ? `${secs.length} sahifa` : '');
   const fit = () => { const w = Math.max(...secs.map(x => x.offsetWidth), 1); return Math.min(1, (vbody.clientWidth - 12) / w); };
@@ -1349,6 +1350,7 @@ VIEW.xps = async function(){
 
 /* ---------- archives: ZIP (JSZip), RAR / 7z / TAR / ISO … (libarchive) ---------- */
 const SAVE_LIMIT = 150 * 1024 * 1024;
+const ENTRY_LIMIT = 300 * 1024 * 1024;
 async function saveBlob(blob, name){
   if (blob.size > SAVE_LIMIT) { toast(T('Fayl juda katta: uni arxivdan saqlab bölmaydi.')); return; }
   const mime = MIME_OF[extOf(name)] || 'application/octet-stream';
@@ -1382,7 +1384,10 @@ async function readLib(blob, name, password){
 }
 async function gunzip(blob){
   if (typeof DecompressionStream === 'undefined') throw new Error('nogz');
-  return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob();
+  // count the output while it is produced: a tiny .gz can expand to gigabytes
+  let total = 0;
+  const cap = new TransformStream({ transform(chunk, ctl) { total += chunk.byteLength; if (total > ENTRY_LIMIT) ctl.error(new Error('toobig')); else ctl.enqueue(chunk); } });
+  return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip')).pipeThrough(cap)).blob();
 }
 function buildTree(files){
   const root = { dirs: new Map(), files: [] };
@@ -1451,6 +1456,8 @@ function renderArchive(){
     const li = e.target.closest('li'); if (!li) return;
     if (li.dataset.dir != null) { a.folder = [...a.folder, li.dataset.dir]; renderArchive(); return; }
     const f = files[+li.dataset.file]; if (!f) return;
+    // a "zip bomb" entry would exhaust memory; very large entries are not unpacked inside the app
+    if (f.size > ENTRY_LIMIT) { toast(T('Fayl juda katta: uni arxiv içida oçib bölmaydi. Arxivni boşqa ilovada oçing.')); return; }
     const me = cur; a.scroll = vbody.scrollTop;
     loading(T('Arxivdan çiqarilmoqda…'));
     let blob;

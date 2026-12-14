@@ -243,6 +243,7 @@ const R = [
 ['Bugungi sana', 'Today’s date', 'Сегодняшняя дата', 'Búgingi sáne'],
 ['Belgilar', 'Symbols', 'Символы', 'Belgiler'],
 ['Özbek harflari', 'Uzbek letters', 'Узбекские буквы', 'Ózbek háripleri'],
+["Fayl juda katta: uni arxiv içida oçib bölmaydi. Arxivni boşqa ilovada oçing.", "This file is too large to open inside the archive. Open the archive in another app.", "Файл слишком большой, чтобы открыть его внутри архива. Откройте архив в другом приложении.", "Fayl júdá úlken: onı arxiv ishinde ashıw múmkin emes. Arxivti basqa qosımshada ashıń."],
 ['Tutuq belgisi', 'Apostrophe (tutuq)', 'Апостроф (тутук)', 'Tutıq belgisi'],
 ['Qöştirnoq', 'Quotation marks', 'Кавычки', 'Qos tırnaq'],
 ['Tire', 'Dash', 'Тире', 'Sızıqsha'],
