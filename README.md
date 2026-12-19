@@ -53,6 +53,7 @@ npm test
 | `tests/regression.test.js` | Oddiy ishlash: arxivlar, PDF va parolli PDF, Word, PowerPoint, Excel tahrirlash va saqlash, JSON, muharrir, 5 til |
 | `tests/find.test.js` | Hujjat ichida qidiruv: Word, PDF, matn, Excel; eski va yangi alifbo; hujjat oʻzgarmasligi |
 | `tests/position.test.js` | Fayl yopilgan joyidan ochilishi: sahifa, joy, masshtab, Excel varagʻi |
+| `tests/image.test.js` | Katta suratlar (kamera, 27 MP): ekranga mos nusxa, burilgan (EXIF) surat, kattalashtirganda aniq qism, yopish |
 | `tests/home.test.js` | Bosh sahifa roʻyxatlari: tanlanganlar, soʻnggi fayllar, oʻchirish animatsiyasi |
 | `tests/units.test.js` | Lugʻat (tarjimalar toʻliqligi, yangi alifbo), lotin ↔ kirill oʻgirish qoidalari, havolalarni tasniflash |
 

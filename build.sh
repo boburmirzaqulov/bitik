@@ -10,8 +10,8 @@ BT=$SDK/build-tools/36.0.0
 PLAT=$SDK/platforms/android-36/android.jar
 BUNDLETOOL="java -jar ${BUNDLETOOL_JAR:-$SDK/bundletool/bundletool-all.jar}"
 LIBS=${LIBS:-$PWD/libs}   # filled by ./setup-libs.sh
-VERSION_CODE=23
-VERSION_NAME=3.3.1
+VERSION_CODE=24
+VERSION_NAME=3.3.2
 KEYS=keys; KS=$KEYS/bitik-upload.jks; ALIAS=upload; PW=$KEYS/parol.txt
 
 rm -rf build && mkdir -p build/gen build/classes build/dex build/base
@@ -31,6 +31,7 @@ cp web/index.html assets/index.html
 [ -f web/licenses.html ] && cp web/licenses.html assets/licenses.html
 cat web/i18n-dict.js web/i18n-core.js > assets/i18n.js
 cp web/safe.js assets/safe.js
+cp web/imgworker.js assets/imgworker.js
 sed -i "s/__VERSION__/$VERSION_NAME/g" assets/index.html
 python3 - <<'PY'
 import re
