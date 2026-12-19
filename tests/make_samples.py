@@ -198,4 +198,26 @@ for title in ('Yanvar', 'Fevral'):
         ws.cell(r, 2, r * 1000)
 wb.save(out('kop-varaq.xlsx'))
 
+# --- big camera-size photos (image viewer tests): a page of text with a red box in the top-left corner
+def photo(name, w, h, orientation=None):
+    from PIL import Image, ImageDraw
+    im = Image.new('RGB', (w, h), (214, 208, 196))
+    d = ImageDraw.Draw(im)
+    m = w // 12
+    d.rectangle([m, m, w - m, h - m], fill=(246, 244, 238))
+    y = m + w // 40
+    while y < h - m - w // 50:
+        d.rectangle([m + w // 30, y, w - m - w // 30, y + w // 160], fill=(40, 40, 40))     # a "line of text"
+        y += w // 50
+    d.rectangle([m, m, m + w // 8, m + w // 8], outline=(220, 0, 0), width=max(6, w // 300))
+    exif = Image.Exif()
+    if orientation:
+        exif[274] = orientation          # phones store the sensor picture and note how to turn it
+    im.save(out(name), 'JPEG', quality=85, exif=exif.tobytes())
+
+photo('foto-katta.jpg', 6000, 4500)              # 27 MP
+photo('foto-burilgan.jpg', 6000, 4500, 6)         # stored landscape, shown portrait
+with zipfile.ZipFile(out('rasmlar.zip'), 'w') as z:
+    z.write(out('foto-burilgan.jpg'), 'foto-burilgan.jpg')
+
 print('samples:', ', '.join(sorted(os.listdir(OUT))))
