@@ -9,6 +9,7 @@ import android.content.ComponentName;
 import android.content.UriPermission;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -692,6 +693,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void finishView() {
             if (isExternalLaunch()) runOnUiThread(MainActivity.this::finish);
+        }
+
+        /** Word: read with the screen turned sideways, also when auto-rotate is off; false gives the choice back. */
+        @JavascriptInterface
+        public void setLandscape(boolean on) {
+            runOnUiThread(() -> setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
         }
 
         @JavascriptInterface
