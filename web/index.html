@@ -103,6 +103,8 @@ h2.sec{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.06em;te
 .pdfhl{position:absolute;inset:0;pointer-events:none;z-index:1}
 .pdfhl i{position:absolute;background:#FFD400;opacity:.42;border-radius:2px;mix-blend-mode:multiply}
 .pdfhl i.cur{background:#FF7A00;opacity:.6}
+/* full screen reading: one tap on the document hides the bars, another brings them back */
+#viewer.full .v-top,#viewer.full .vfoot,#viewer.full .findbar{display:none}
 .vfoot{flex:none;background:var(--chrome);border-top:1px solid var(--line);display:flex;align-items:center;gap:6px;padding-block:6px;min-width:0}
 .vfoot .sp{flex:1}
 .vfoot .lbl{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -511,7 +513,7 @@ $('#newBtn').onclick = () => { location.href = 'editor.html'; };
 $('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; openFile({ url: URL.createObjectURL(f), name: f.name, mime: f.type, size: f.size }); });
 window.bitikPicked = json => { if (json) openFile(typeof json === 'string' ? JSON.parse(json) : json); };
 window.bitikIncoming = window.bitikPicked;
-window.bitikBack = () => { if (dlgEl) { closeDlg(); return true; } if (menuEl) { closeMenu(); return true; } if (closeFind()) return true; if (window.bitikBackArchive && window.bitikBackArchive()) return true; if (!$('#viewer').hidden) { closeViewer(); return true; } return false; };
+window.bitikBack = () => { if (dlgEl) { closeDlg(); return true; } if (menuEl) { closeMenu(); return true; } if (full) { setFull(false); return true; } if (closeFind()) return true; if (window.bitikBackArchive && window.bitikBackArchive()) return true; if (!$('#viewer').hidden) { closeViewer(); return true; } return false; };
 
 function syncBars(){
   if (!NATIVE || !NATIVE.setBars) return;
@@ -546,6 +548,7 @@ function closeViewer(force){
     ]);
   }
   closeFind();
+  if (!STACK.length) setFull(false);          // back in an archive keeps full screen; leaving the viewer does not
   if (imgWorker) { imgWorker.terminate(); imgWorker = null; }
   if (ZM) { ZM.destroy(); ZM = null; }
   document.querySelectorAll('.editbar,.cellbar').forEach(x => x.remove());
@@ -844,6 +847,41 @@ function restorePos(){
   };
   apply();
 }
+
+/* ================= full screen reading =================
+   One tap on the document hides the viewer's bars and, on the phone, the status and navigation bars too;
+   another tap (or Back) brings them back. A tap is a short press that does not move; a second tap soon after
+   is a double tap (zoom) and toggles nothing; taps on links, buttons and list rows do what they always did. */
+let full = false, fullSelfScroll = false;
+const FULL_SKIP = 'a,button,input,select,textarea,label,summary,video,audio,iframe,[role="button"],[data-dir],[data-file],[contenteditable]:not([contenteditable="false"]),.sheet-wrap.editing,.pw,.info-card';
+function setFull(on){
+  on = !!on; if (on === full) return;
+  const viewer = $('#viewer'), t0 = vbody.getBoundingClientRect().top, st0 = vbody.scrollTop;
+  full = on; viewer.classList.toggle('full', on);
+  // keep the text where it was: the area above it grew or shrank (the browser may already have clamped the scroll)
+  const t1 = vbody.getBoundingClientRect().top, want = Math.max(0, st0 + t1 - t0);
+  if (vbody.scrollTop !== want) { fullSelfScroll = true; vbody.scrollTop = want; }
+  try { NATIVE && NATIVE.setImmersive && NATIVE.setImmersive(on); } catch {}
+  if (on) { let seen = false; try { seen = !!localStorage.getItem('bitik.fullHint'); localStorage.setItem('bitik.fullHint', '1'); } catch {} if (!seen) toast(T('Panellarni qaytariş uçun ekranga yana bir marta bosing.')); }
+}
+(() => {
+  let down = null, tapT = 0, lastScroll = 0, lastTap = 0;
+  vbody.addEventListener('scroll', () => { if (fullSelfScroll) { fullSelfScroll = false; return; } lastScroll = Date.now(); }, { capture: true, passive: true });
+  vbody.addEventListener('pointerdown', e => {
+    clearTimeout(tapT);                      // a second press soon after the first: a double tap, not a toggle
+    down = (e.isPrimary && !down) ? { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId, n: 1, scrolling: Date.now() - lastScroll < 200 } : (down ? (down.n++, down) : null);
+  });
+  vbody.addEventListener('pointerup', e => {
+    const d = down; if (!d || e.pointerId !== d.id) return; down = null;
+    if (d.n > 1 || d.scrolling || Date.now() - d.t > 400 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
+    const t = e.target; if (t && t.closest && t.closest(FULL_SKIP)) return;
+    if (!cur || menuEl || dlgEl || !findBar.hidden || document.querySelector('.editbar,.cellbar')) return;
+    const now = Date.now(); if (now - lastTap < 350) { lastTap = 0; return; }      // the second tap of a double tap
+    lastTap = now;
+    tapT = setTimeout(() => { if (!$('#viewer').hidden) setFull(!full); }, 320);
+  });
+  vbody.addEventListener('pointercancel', () => { down = null; });
+})();
 
 /* ================= pinch zoom (all document viewers) ================= */
 let ZM = null;
@@ -1508,7 +1546,7 @@ function showWorkbook(wb, enc){
   }
   function startEdit(){
     if (editing) { save(false); return; }
-    editing = true; $('#editBtn').classList.add('on'); $('#editLbl').textContent = 'Saqlaş'; sw.classList.add('editing');
+    setFull(false); editing = true; $('#editBtn').classList.add('on'); $('#editLbl').textContent = 'Saqlaş'; sw.classList.add('editing');
     editbar = document.createElement('div'); editbar.className = 'editbar gut';
     const ext = cur.d.ext;
     editbar.innerHTML = `<span>${esc(T('Tahrirlaş rejimi: katakka bosing.'))}${cur.d.kind === 'csv' ? '' : ' ' + esc(T('Fayl .xlsx bölib saqlanadi; şrift va ranglar saqlanmaydi.'))}${(cur.d.kind !== 'csv' && ext !== 'xlsx') || cur.inArchive ? ' ' + esc(T('Asl fayl özgarmaydi.')) : ''}</span><button class="btn small" id="editDone">${esc(T('Tugatiş'))}</button>`;
@@ -1717,7 +1755,14 @@ VIEW.image = async function(){
   const up = e => { pts.delete(e.pointerId); last = null; };
   stage.onpointerup = up; stage.onpointercancel = up;
   stage.onwheel = e => { e.preventDefault(); const r = stage.getBoundingClientRect(); zoomAt(s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); };
-  const ro = new ResizeObserver(fit); ro.observe(stage);
+  let lastBox = null;
+  const ro = new ResizeObserver(() => {
+    const r = stage.getBoundingClientRect();
+    if (!lastBox || s <= base * 1.01) { lastBox = r; fit(); return; }          // not zoomed in: fit again
+    tx += lastBox.left - r.left; ty += lastBox.top - r.top; lastBox = r;      // zoomed in: what was under the finger stays there
+    base = Math.min(r.width / RW(), r.height / RH(), 1); if (s < base) s = base; clamp(); apply();
+  });
+  ro.observe(stage);
   vfoot.hidden = false; vfoot.innerHTML = `<span class="sp"></span>${rotButtons()}`; wireRotate();
   return () => {
     ro.disconnect(); clearTimeout(hiT);

@@ -301,6 +301,7 @@ const R = [
 ["Çapga buriş", "Rotate left", "Повернуть влево", "Shepke burıw"],
 ["Öngga buriş", "Rotate right", "Повернуть вправо", "Ońǵa burıw"],
 ["Ekranni yotqiziş", "Turn the screen sideways", "Повернуть экран горизонтально", "Ekrandı jatqızıw"],
+["Panellarni qaytariş uçun ekranga yana bir marta bosing.", "Tap the screen again to bring the bars back.", "Нажмите на экран ещё раз, чтобы вернуть панели.", "Panellerdi qaytarıw ushın ekranǵa jáne bir ret basıń."],
 ['Topiş', 'Find', 'Найти', 'Tabıw'],
 ['Topiş…', 'Find…', 'Найти…', 'Tabıw…'],
 ['Almaştiriş', 'Replace', 'Заменить', 'Almastırıw'],
