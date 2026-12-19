@@ -9,6 +9,7 @@ import android.content.ComponentName;
 import android.content.UriPermission;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -141,6 +142,7 @@ public class MainActivity extends Activity {
     /* edge-to-edge (required on Android 15+): the page sits between two painted strips for the system bars */
     private FrameLayout root;
     private View statusBg, navBg;
+    private boolean immersive;          // full screen reading: status and navigation bars hidden
     private int barTop = Color.parseColor("#E4E8E6"), barBottom = Color.parseColor("#F8F9F8");
 
     @Override
@@ -603,11 +605,36 @@ public class MainActivity extends Activity {
                 c.setSystemBarsAppearance(val, mask);
             }
         } else {
-            int f = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+            int f = View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+            // LAYOUT_STABLE would keep reporting the hidden bars' room, so it is left out while they are hidden
+            if (immersive) f |= View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+            else f |= View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
             if (Build.VERSION.SDK_INT >= 23 && lightTop) f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             if (Build.VERSION.SDK_INT >= 26 && lightBottom) f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             w.getDecorView().setSystemUiVisibility(f);
         }
+    }
+
+    /** Hide or show the status and navigation bars; while hidden, a swipe from the edge shows them for a moment. */
+    private void applyImmersive() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c == null) return;
+            if (immersive) {
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                c.hide(WindowInsets.Type.systemBars());
+            } else {
+                c.show(WindowInsets.Type.systemBars());
+            }
+        } else {
+            applyBarColors();          // the bar flags live together with the colour flags there
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && immersive) applyImmersive();          // a dialog or another app may have brought the bars back
     }
 
     private static boolean isLight(int c) {
@@ -692,6 +719,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void finishView() {
             if (isExternalLaunch()) runOnUiThread(MainActivity.this::finish);
+        }
+
+        /** Full screen reading: hide (true) or show (false) the status and navigation bars. */
+        @JavascriptInterface
+        public void setImmersive(boolean on) {
+            runOnUiThread(() -> { immersive = on; applyImmersive(); });
+        }
+
+        /** Word: read with the screen turned sideways, also when auto-rotate is off; false gives the choice back. */
+        @JavascriptInterface
+        public void setLandscape(boolean on) {
+            runOnUiThread(() -> setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
         }
 
         @JavascriptInterface

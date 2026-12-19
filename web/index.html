@@ -103,6 +103,8 @@ h2.sec{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.06em;te
 .pdfhl{position:absolute;inset:0;pointer-events:none;z-index:1}
 .pdfhl i{position:absolute;background:#FFD400;opacity:.42;border-radius:2px;mix-blend-mode:multiply}
 .pdfhl i.cur{background:#FF7A00;opacity:.6}
+/* full screen reading: one tap on the document hides the bars, another brings them back */
+#viewer.full .v-top,#viewer.full .vfoot,#viewer.full .findbar{display:none}
 .vfoot{flex:none;background:var(--chrome);border-top:1px solid var(--line);display:flex;align-items:center;gap:6px;padding-block:6px;min-width:0}
 .vfoot .sp{flex:1}
 .vfoot .lbl{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -154,6 +156,7 @@ h2.sec{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.06em;te
 .docxhost{padding:8px 0 24px}
 .docxhost .docx-wrapper{background:transparent!important;padding:4px 0 16px!important}
 .docxhost .docx-wrapper>section.docx{box-shadow:0 1px 3px rgba(0,0,0,.18)!important;margin-bottom:12px!important}
+#landBtn[aria-pressed="true"]{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .paper{background:var(--paper);color:var(--paper-ink);max-width:820px;margin:12px auto 28px;padding:28px 22px;box-shadow:0 1px 3px rgba(0,0,0,.15);border-radius:3px;font-family:Tinos,'Times New Roman',serif;font-size:17px;line-height:1.5;overflow-wrap:break-word}
 .paper p{margin:0 0 .6em;white-space:pre-wrap}
 .paper.wdoc{font-size:16px;line-height:1.35;overflow-x:auto}
@@ -346,6 +349,15 @@ function decodeText(buf){
 }
 function looksText(u8){ const n = Math.min(u8.length, 8192); let bad = 0; for (let i = 0; i < n; i++) { const c = u8[i]; if (c === 0) return false; if (c < 9 || (c > 13 && c < 32)) bad++; } return bad < n * 0.02; }
 const svgI = p => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+/* rotate buttons, used by the photo, PDF and Word viewers: each viewer sets cur.getRot / cur.setRot */
+const ROT_L = '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>';
+const ROT_R = '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>';
+const rotButtons = () => `<button class="icon-btn" id="rotL" aria-label="Çapga buriş">${svgI(ROT_L)}</button><button class="icon-btn" id="rotR" aria-label="Öngga buriş">${svgI(ROT_R)}</button>`;
+function wireRotate(){
+  // the reader's own turn wins over a place still being restored, and is saved at once
+  const turn = d => { if (!cur || !cur.setRot) return; if (cur.posStop) cur.posStop(); cur.posReady = true; cur.setRot((cur.getRot() + d + 360) % 360); savePos(); };
+  const l = $('#rotL'), r = $('#rotR'); if (l) l.onclick = () => turn(-90); if (r) r.onclick = () => turn(90);
+}
 const IC = {
   down:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
   folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -501,7 +513,7 @@ $('#newBtn').onclick = () => { location.href = 'editor.html'; };
 $('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; openFile({ url: URL.createObjectURL(f), name: f.name, mime: f.type, size: f.size }); });
 window.bitikPicked = json => { if (json) openFile(typeof json === 'string' ? JSON.parse(json) : json); };
 window.bitikIncoming = window.bitikPicked;
-window.bitikBack = () => { if (dlgEl) { closeDlg(); return true; } if (menuEl) { closeMenu(); return true; } if (closeFind()) return true; if (window.bitikBackArchive && window.bitikBackArchive()) return true; if (!$('#viewer').hidden) { closeViewer(); return true; } return false; };
+window.bitikBack = () => { if (dlgEl) { closeDlg(); return true; } if (menuEl) { closeMenu(); return true; } if (full) { setFull(false); return true; } if (closeFind()) return true; if (window.bitikBackArchive && window.bitikBackArchive()) return true; if (!$('#viewer').hidden) { closeViewer(); return true; } return false; };
 
 function syncBars(){
   if (!NATIVE || !NATIVE.setBars) return;
@@ -536,6 +548,7 @@ function closeViewer(force){
     ]);
   }
   closeFind();
+  if (!STACK.length) setFull(false);          // back in an archive keeps full screen; leaving the viewer does not
   if (imgWorker) { imgWorker.terminate(); imgWorker = null; }
   if (ZM) { ZM.destroy(); ZM = null; }
   document.querySelectorAll('.editbar,.cellbar').forEach(x => x.remove());
@@ -781,7 +794,7 @@ document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.k
    A file is reopened where it was left: the page (PDF), the scroll position, the zoom and the sheet (Excel).
    Kept per file (name + size, so the same file sent again by a messenger is recognised) for the last 150 files. */
 const PKEY = 'bitik.pos.v1', POS_MAX = 150;
-const POS_KINDS = new Set(['pdf', 'docx', 'doc', 'rtf', 'odt', 'odp', 'pptx', 'ppt', 'csv', 'sheet', 'text', 'vsdx', 'xps']);
+const POS_KINDS = new Set(['image', 'pdf', 'docx', 'doc', 'rtf', 'odt', 'odp', 'pptx', 'ppt', 'csv', 'sheet', 'text', 'vsdx', 'xps']);
 const posKey = f => (f.inArchive ? f.inArchive + '/' : '') + f.name + '|' + (f.size || 0);
 const loadPos = () => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}') || {}; } catch { return {}; } };
 const posScroller = () => $('#sw') || vbody;          // a sheet scrolls inside its own box
@@ -797,8 +810,9 @@ function savePos(){
     const r = pg[k].getBoundingClientRect(); rec.p = k; rec.f = +Math.max(0, Math.min(1, (top - r.top) / (r.height || 1))).toFixed(4);
   }
   const tab = document.querySelector('#stabs button[aria-pressed="true"]'); if (tab && +tab.dataset.i > 0) rec.s = +tab.dataset.i;
+  if (cur.getRot && cur.getRot()) rec.r = cur.getRot();
   const all = loadPos(), k = posKey(cur);
-  if (rec.y < 0.002 && rec.x < 0.002 && Math.abs(rec.z - 1) < 0.02 && !rec.p && !rec.f && !rec.s) delete all[k];      // at the very start: nothing to remember
+  if (rec.y < 0.002 && rec.x < 0.002 && Math.abs(rec.z - 1) < 0.02 && !rec.p && !rec.f && !rec.s && !rec.r) delete all[k];      // at the very start: nothing to remember
   else all[k] = rec;
   const keys = Object.keys(all);
   if (keys.length > POS_MAX) keys.sort((a, b) => all[a].t - all[b].t).slice(0, keys.length - POS_MAX).forEach(x => delete all[x]);
@@ -815,12 +829,14 @@ function restorePos(){
   if (!rec) { me.posReady = posViewShown(); return; }
   let tries = 0, touched = false;
   const stop = () => { touched = true; };          // the reader takes over: stop correcting
+  me.posStop = stop;
   vbody.addEventListener('touchstart', stop, { capture: true, passive: true, once: true });
   vbody.addEventListener('wheel', stop, { capture: true, passive: true, once: true });
   const apply = () => {
     if (cur !== me) return;
     if (touched || !posViewShown()) { me.posReady = true; return; }
     if (rec.s) { const tab = document.querySelector(`#stabs button[data-i="${rec.s}"]`); if (tab && tab.getAttribute('aria-pressed') !== 'true') tab.click(); }
+    if (rec.r && me.setRot && me.getRot() !== rec.r) me.setRot(rec.r);          // turned first: the place is measured on the turned pages
     if (ZM && rec.z && Math.abs(rec.z - ZM.z) > 0.01) { ZM.to(rec.z); ZM.commit(); }
     const sc = posScroller(), pg = vbody.querySelectorAll('.pdfpage');
     if (pg.length && rec.p != null && pg[rec.p]) { const r = pg[rec.p].getBoundingClientRect(); vbody.scrollTop += r.top + (rec.f || 0) * r.height - vbody.getBoundingClientRect().top; }
@@ -831,6 +847,41 @@ function restorePos(){
   };
   apply();
 }
+
+/* ================= full screen reading =================
+   One tap on the document hides the viewer's bars and, on the phone, the status and navigation bars too;
+   another tap (or Back) brings them back. A tap is a short press that does not move; a second tap soon after
+   is a double tap (zoom) and toggles nothing; taps on links, buttons and list rows do what they always did. */
+let full = false, fullSelfScroll = false;
+const FULL_SKIP = 'a,button,input,select,textarea,label,summary,video,audio,iframe,[role="button"],[data-dir],[data-file],[contenteditable]:not([contenteditable="false"]),.sheet-wrap.editing,.pw,.info-card';
+function setFull(on){
+  on = !!on; if (on === full) return;
+  const viewer = $('#viewer'), t0 = vbody.getBoundingClientRect().top, st0 = vbody.scrollTop;
+  full = on; viewer.classList.toggle('full', on);
+  // keep the text where it was: the area above it grew or shrank (the browser may already have clamped the scroll)
+  const t1 = vbody.getBoundingClientRect().top, want = Math.max(0, st0 + t1 - t0);
+  if (vbody.scrollTop !== want) { fullSelfScroll = true; vbody.scrollTop = want; }
+  try { NATIVE && NATIVE.setImmersive && NATIVE.setImmersive(on); } catch {}
+  if (on) { let seen = false; try { seen = !!localStorage.getItem('bitik.fullHint'); localStorage.setItem('bitik.fullHint', '1'); } catch {} if (!seen) toast(T('Panellarni qaytariş uçun ekranga yana bir marta bosing.')); }
+}
+(() => {
+  let down = null, tapT = 0, lastScroll = 0, lastTap = 0;
+  vbody.addEventListener('scroll', () => { if (fullSelfScroll) { fullSelfScroll = false; return; } lastScroll = Date.now(); }, { capture: true, passive: true });
+  vbody.addEventListener('pointerdown', e => {
+    clearTimeout(tapT);                      // a second press soon after the first: a double tap, not a toggle
+    down = (e.isPrimary && !down) ? { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId, n: 1, scrolling: Date.now() - lastScroll < 200 } : (down ? (down.n++, down) : null);
+  });
+  vbody.addEventListener('pointerup', e => {
+    const d = down; if (!d || e.pointerId !== d.id) return; down = null;
+    if (d.n > 1 || d.scrolling || Date.now() - d.t > 400 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
+    const t = e.target; if (t && t.closest && t.closest(FULL_SKIP)) return;
+    if (!cur || menuEl || dlgEl || !findBar.hidden || document.querySelector('.editbar,.cellbar')) return;
+    const now = Date.now(); if (now - lastTap < 350) { lastTap = 0; return; }      // the second tap of a double tap
+    lastTap = now;
+    tapT = setTimeout(() => { if (!$('#viewer').hidden) setFull(!full); }, 320);
+  });
+  vbody.addEventListener('pointercancel', () => { down = null; });
+})();
 
 /* ================= pinch zoom (all document viewers) ================= */
 let ZM = null;
@@ -903,10 +954,12 @@ VIEW.pdf = async function(password){
   const first = await pdf.getPage(1); const base = first.getViewport({ scale: 1 });
   vbody.innerHTML = '<div class="zwrap"><div class="zin pages" id="pdfPages"></div></div>';
   const host = $('#pdfPages');
-  const fitW = () => Math.min(1.6, (vbody.clientWidth - 16) / base.width);
+  let rot = 0;          // added to each page's own rotation, clockwise
+  const RWd = v => rot % 180 ? v.height : v.width, RHt = v => rot % 180 ? v.width : v.height;
+  const fitW = () => Math.min(1.6, (vbody.clientWidth - 16) / RWd(base));
   const pages = [];
   for (let i = 1; i <= n; i++) { const el = document.createElement('div'); el.className = 'pdfpage'; el.dataset.p = i; el.innerHTML = `<span class="pn">${i}</span>`; host.appendChild(el); pages.push({ el, vp: i === 1 ? base : null, task: null, key: '' }); }
-  const size = () => { const s = fitW(); pages.forEach(p => { const v = p.vp || base; p.el.style.width = v.width * s + 'px'; p.el.style.height = v.height * s + 'px'; }); };
+  const size = () => { const s = fitW(); pages.forEach(p => { const v = p.vp || base; p.el.style.width = RWd(v) * s + 'px'; p.el.style.height = RHt(v) * s + 'px'; }); };
   size();
   const MAXPX = 16e6;
   async function render(p){
@@ -914,8 +967,8 @@ VIEW.pdf = async function(password){
     const page = await pdf.getPage(+p.el.dataset.p);
     if (!p.vp) { p.vp = page.getViewport({ scale: 1 }); size(); }
     let q = s * z * dpr; const area = p.vp.width * p.vp.height * q * q; if (area > MAXPX) q *= Math.sqrt(MAXPX / area);
-    const key = q.toFixed(3); if (p.canvas && p.key === key) return;
-    const vp = page.getViewport({ scale: q });
+    const key = q.toFixed(3) + '/' + rot; if (p.canvas && p.key === key) return;
+    const vp = page.getViewport({ scale: q, rotation: (page.rotate + rot) % 360 });
     const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
     if (p.task) { try { p.task.cancel(); } catch {} }
     const task = page.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp }); p.task = task;
@@ -926,11 +979,13 @@ VIEW.pdf = async function(password){
   function release(p){ if (p.task) { try { p.task.cancel(); } catch {} p.task = null; } if (p.canvas) { p.canvas.width = 0; p.canvas.remove(); p.canvas = null; p.key = ''; } }
   const visible = new Set();
   let fnd = null;          // the running search: { hits, byPage: page -> hit numbers, cur }
+  /* a hit's box is kept in fractions of the unturned page; turn it with the page */
+  const turnRect = ([x, y, w, h]) => rot === 90 ? [1 - y - h, x, h, w] : rot === 180 ? [1 - x - w, 1 - y - h, w, h] : rot === 270 ? [y, 1 - x - w, h, w] : [x, y, w, h];
   function paintMarks(i){
     const el = pages[i].el, old = el.querySelector('.pdfhl'); if (old) old.remove();
     const list = fnd && fnd.byPage.get(i); if (!list) return;
     const layer = document.createElement('div'); layer.className = 'pdfhl';
-    for (const k of list) for (const [x, y, w, h] of fnd.hits[k].rects) { const m = document.createElement('i'); if (k === fnd.cur) m.className = 'cur'; m.style.cssText = `left:${(x * 100).toFixed(3)}%;top:${(y * 100).toFixed(3)}%;width:${(w * 100).toFixed(3)}%;height:${(h * 100).toFixed(3)}%`; layer.appendChild(m); }
+    for (const k of list) for (const r of fnd.hits[k].rects) { const [x, y, w, h] = turnRect(r), m = document.createElement('i'); if (k === fnd.cur) m.className = 'cur'; m.style.cssText = `left:${(x * 100).toFixed(3)}%;top:${(y * 100).toFixed(3)}%;width:${(w * 100).toFixed(3)}%;height:${(h * 100).toFixed(3)}%`; layer.appendChild(m); }
     el.appendChild(layer);
   }
   const io = new IntersectionObserver(es => es.forEach(e => { const k = +e.target.dataset.p - 1, p = pages[k]; if (e.isIntersecting) { visible.add(p); render(p); paintMarks(k); } else { visible.delete(p); release(p); const l = p.el.querySelector('.pdfhl'); if (l) l.remove(); } }), { root: vbody, rootMargin: '900px 900px' });
@@ -940,6 +995,18 @@ VIEW.pdf = async function(password){
   ZM = zoomable(vbody, host, { min: .5, max: 6, onChange: z => { const l = $('#zLbl'); if (l) l.textContent = Math.round(z * 100) + '%'; }, onCommit: () => visible.forEach(render), onResize: () => { size(); } });
   $('#zIn').onclick = () => { ZM.to(ZM.z * 1.25); ZM.commit(); };
   $('#zOut').onclick = () => { ZM.to(ZM.z / 1.25); ZM.commit(); };
+  vfoot.querySelector('.sp').insertAdjacentHTML('afterend', rotButtons());
+  cur.getRot = () => rot;
+  cur.setRot = r => {
+    const at = Math.max(0, +$('#pgLbl').textContent.split('/')[0] - 1);       // stay on the same page
+    rot = ((r % 360) + 360) % 360;
+    size();
+    pages.forEach(release);
+    vbody.scrollTop += pages[at].el.getBoundingClientRect().top - vbody.getBoundingClientRect().top - 8;
+    vbody.scrollLeft = 0;
+    visible.forEach(p => { render(p); paintMarks(+p.el.dataset.p - 1); });
+  };
+  wireRotate();
   const onScroll = () => {
     const mid = vbody.getBoundingClientRect().top + vbody.clientHeight / 3; let lo = 0, hi = pages.length - 1, k = 0;
     while (lo <= hi) { const m = (lo + hi) >> 1; if (pages[m].el.getBoundingClientRect().top <= mid) { k = m; lo = m + 1; } else hi = m - 1; }
@@ -1030,6 +1097,15 @@ VIEW.docx = async function(){
   setMeta(secs.length > 1 ? `${secs.length} sahifa` : '');
   const fit = () => { const w = Math.max(...secs.map(x => x.offsetWidth), 1); return Math.min(1, (vbody.clientWidth - 12) / w); };
   ZM = zoomable(vbody, host, { base: fit(), min: .6, max: 5, onResize: st => { st.base = fit(); } });
+  /* Word text flows to the width of the screen, so turning the pages would only make a long thin strip:
+     instead the button turns the phone's screen sideways (also when auto-rotate is off) and the text reflows */
+  if (NATIVE && NATIVE.setLandscape) {
+    let land = false;
+    vfoot.hidden = false;
+    vfoot.innerHTML = `<span class="sp"></span><button class="icon-btn" id="landBtn" aria-pressed="false" aria-label="Ekranni yotqiziş">${svgI('<rect x="2" y="7" width="14" height="10" rx="2"/><path d="M18.5 3.5A6 6 0 0 1 21 8.4"/><path d="m21.2 5.2-.3 3.4-3.2-1"/>')}</button>`;
+    $('#landBtn').onclick = () => { land = !land; NATIVE.setLandscape(land); $('#landBtn').setAttribute('aria-pressed', String(land)); };
+    return () => { if (land) NATIVE.setLandscape(false); };          // leaving the document gives the screen back
+  }
 };
 
 /* ---------- Word 97-2003 (.doc): text from the piece table ---------- */
@@ -1470,7 +1546,7 @@ function showWorkbook(wb, enc){
   }
   function startEdit(){
     if (editing) { save(false); return; }
-    editing = true; $('#editBtn').classList.add('on'); $('#editLbl').textContent = 'Saqlaş'; sw.classList.add('editing');
+    setFull(false); editing = true; $('#editBtn').classList.add('on'); $('#editLbl').textContent = 'Saqlaş'; sw.classList.add('editing');
     editbar = document.createElement('div'); editbar.className = 'editbar gut';
     const ext = cur.d.ext;
     editbar.innerHTML = `<span>${esc(T('Tahrirlaş rejimi: katakka bosing.'))}${cur.d.kind === 'csv' ? '' : ' ' + esc(T('Fayl .xlsx bölib saqlanadi; şrift va ranglar saqlanmaydi.'))}${(cur.d.kind !== 'csv' && ext !== 'xlsx') || cur.inArchive ? ' ' + esc(T('Asl fayl özgarmaydi.')) : ''}</span><button class="btn small" id="editDone">${esc(T('Tugatiş'))}</button>`;
@@ -1629,31 +1705,42 @@ VIEW.image = async function(){
   vbody.innerHTML = ''; vbody.appendChild(stage);
   setMeta(`${NW} × ${NH}`);
 
-  let s = 1, tx = 0, ty = 0, base = 1, hiT = 0;
-  const fit = () => { const W = stage.clientWidth, H = stage.clientHeight; base = Math.min(W / NW, H / NH, 1); s = base; tx = (W - NW * s) / 2; ty = (H - NH * s) / 2; apply(); };
+  /* the view: s screen px per photo px, (tx, ty) where the turned photo's top-left corner is, rot clockwise degrees */
+  let s = 1, tx = 0, ty = 0, base = 1, hiT = 0, rot = 0;
+  const RW = () => rot % 180 ? NH : NW, RH = () => rot % 180 ? NW : NH;          // the photo's size as turned
+  const turnCss = () => { const ew = NW / k, eh = NH / k; return rot === 90 ? ` translate(${eh}px,0) rotate(90deg)` : rot === 180 ? ` translate(${ew}px,${eh}px) rotate(180deg)` : rot === 270 ? ` translate(0,${ew}px) rotate(270deg)` : ''; };
+  const turnMatrix = m => { if (rot === 90) m.translateSelf(NH, 0).rotateSelf(90); else if (rot === 180) m.translateSelf(NW, NH).rotateSelf(180); else if (rot === 270) m.translateSelf(0, NW).rotateSelf(270); return m; };
+  const fit = () => { const W = stage.clientWidth, H = stage.clientHeight; base = Math.min(W / RW(), H / RH(), 1); s = base; tx = (W - RW() * s) / 2; ty = (H - RH() * s) / 2; apply(); };
+  cur.getRot = () => rot;
+  cur.setRot = r => { rot = ((r % 360) + 360) % 360; fit(); };
   /* when zoomed in, draw the part on screen sharp from the tiles; hidden while the picture moves */
   const drawHi = () => {
     if (!tiles || !stage.isConnected) return;
     const W = stage.clientWidth, H = stage.clientHeight, dpr = devicePixelRatio || 1;
     if (s * k * dpr <= 1.15) return;            // the screen copy is sharp enough at this zoom
-    const x0 = Math.max(0, -tx / s), y0 = Math.max(0, -ty / s), x1 = Math.min(NW, (W - tx) / s), y1 = Math.min(NH, (H - ty) / s);
-    if (x1 <= x0 || y1 <= y0) return;
     const cw = Math.round(W * dpr), ch = Math.round(H * dpr);
     if (hi.width !== cw || hi.height !== ch) { hi.width = cw; hi.height = ch; hi.style.width = W + 'px'; hi.style.height = H + 'px'; }
+    // photo px -> device px, and back: which part of the photo is on screen
+    const M = turnMatrix(new DOMMatrix().scaleSelf(dpr).translateSelf(tx, ty).scaleSelf(s)), inv = M.inverse();
+    const cs = [[0, 0], [cw, 0], [0, ch], [cw, ch]].map(([x, y]) => inv.transformPoint(new DOMPoint(x, y)));
+    const x0 = Math.max(0, Math.min(...cs.map(p => p.x))), x1 = Math.min(NW, Math.max(...cs.map(p => p.x))), y0 = Math.max(0, Math.min(...cs.map(p => p.y))), y1 = Math.min(NH, Math.max(...cs.map(p => p.y)));
+    if (x1 <= x0 || y1 <= y0) return;
     const g = hi.getContext('2d'), f = DW / NW, X0 = x0 * f, Y0 = y0 * f, X1 = x1 * f, Y1 = y1 * f;
-    g.clearRect(0, 0, cw, ch); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cw, ch); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.setTransform(M);
     for (const t of tiles) {          // only the tiles on screen, each only where it is on screen
       const a = Math.max(X0, t.x), b = Math.max(Y0, t.y), c2 = Math.min(X1, t.x + t.w), d = Math.min(Y1, t.y + t.h);
       if (c2 <= a || d <= b) continue;
-      g.drawImage(t.bm, a - t.x, b - t.y, c2 - a, d - b, (a / f * s + tx) * dpr, (b / f * s + ty) * dpr, (c2 - a) / f * s * dpr, (d - b) / f * s * dpr);
+      g.drawImage(t.bm, a - t.x, b - t.y, c2 - a, d - b, a / f, b / f, (c2 - a) / f, (d - b) / f);
     }
+    g.setTransform(1, 0, 0, 1, 0, 0);
     hi.style.visibility = 'visible';
   };
   const apply = () => {
-    el.style.maxWidth = 'none'; el.style.maxHeight = 'none'; el.style.transform = `translate(${tx}px,${ty}px) scale(${s * k})`;
+    el.style.maxWidth = 'none'; el.style.maxHeight = 'none'; el.style.transform = `translate(${tx}px,${ty}px) scale(${s * k})${turnCss()}`;
     if (tiles) { hi.style.visibility = 'hidden'; clearTimeout(hiT); hiT = setTimeout(drawHi, 140); }
   };
-  const clamp = () => { const W = stage.clientWidth, H = stage.clientHeight, w = NW * s, h = NH * s; tx = w <= W ? (W - w) / 2 : Math.min(0, Math.max(W - w, tx)); ty = h <= H ? (H - h) / 2 : Math.min(0, Math.max(H - h, ty)); };
+  const clamp = () => { const W = stage.clientWidth, H = stage.clientHeight, w = RW() * s, h = RH() * s; tx = w <= W ? (W - w) / 2 : Math.min(0, Math.max(W - w, tx)); ty = h <= H ? (H - h) / 2 : Math.min(0, Math.max(H - h, ty)); };
   const zoomAt = (ns, cx, cy) => { ns = Math.max(base, Math.min(base * 8, ns)); tx = cx - (cx - tx) * ns / s; ty = cy - (cy - ty) * ns / s; s = ns; clamp(); apply(); };
   fit();
   const pts = new Map(); let last = null, lastTap = 0;
@@ -1668,7 +1755,15 @@ VIEW.image = async function(){
   const up = e => { pts.delete(e.pointerId); last = null; };
   stage.onpointerup = up; stage.onpointercancel = up;
   stage.onwheel = e => { e.preventDefault(); const r = stage.getBoundingClientRect(); zoomAt(s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); };
-  const ro = new ResizeObserver(fit); ro.observe(stage);
+  let lastBox = null;
+  const ro = new ResizeObserver(() => {
+    const r = stage.getBoundingClientRect();
+    if (!lastBox || s <= base * 1.01) { lastBox = r; fit(); return; }          // not zoomed in: fit again
+    tx += lastBox.left - r.left; ty += lastBox.top - r.top; lastBox = r;      // zoomed in: what was under the finger stays there
+    base = Math.min(r.width / RW(), r.height / RH(), 1); if (s < base) s = base; clamp(); apply();
+  });
+  ro.observe(stage);
+  vfoot.hidden = false; vfoot.innerHTML = `<span class="sp"></span>${rotButtons()}`; wireRotate();
   return () => {
     ro.disconnect(); clearTimeout(hiT);
     if (tiles) tiles.forEach(t => t.bm.close());
