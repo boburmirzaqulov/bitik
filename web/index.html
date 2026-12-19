@@ -1973,6 +1973,8 @@ VIEW.audio = (orig => async function(){ try { return await orig(); } catch { ret
 
 /* ---------- start ---------- */
 $('#langSlot').replaceWith(I18N.button());
+/* the language changed in place: lists built in code (dates, counts) are built again */
+document.addEventListener('bitik:lang', () => { renderRecent(); renderFav(); syncFavBtn(); });
 saveRecent(loadRecent());
 renderFav();
 renderRecent();

@@ -1503,6 +1503,13 @@ if (!restored) S.title = T('Nomsiz hujjat');
 $('#title').value = S.title;
 { const ls = $('#langSlot'); if (ls && window.I18N) ls.replaceWith(I18N.button()); else if (ls) ls.remove(); }
 document.documentElement.style.setProperty('--pb-label', JSON.stringify(T('Sahifa uzilişi')));
+/* the language changed in place: redo what was translated in code (the rest of the interface follows by itself) */
+let untitled = T('Nomsiz hujjat');
+document.addEventListener('bitik:lang', () => {
+  document.documentElement.style.setProperty('--pb-label', JSON.stringify(T('Sahifa uzilişi')));
+  if (S.title === untitled) setTitle(T('Nomsiz hujjat'));
+  untitled = T('Nomsiz hujjat');
+});
 H.last = snap();
 layout();
 setSaveState(restored ? 'Brauzerda saqlandi' : '');
