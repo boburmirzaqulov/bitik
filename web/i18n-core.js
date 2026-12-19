@@ -19,7 +19,7 @@ function pick(){
   if (n.startsWith('en')) return 'en';
   return 'uz';
 }
-const lang = pick();
+let lang = pick();          // changes in place: setLang() switches the whole page without a reload
 const D = window.BITIK_DICT || {};
 
 /* ---- Uzbek Latin (2026 alphabet: ö ğ ş ç) -> Cyrillic for UI strings.
@@ -49,19 +49,23 @@ function cyrUI(s){
   });
 }
 
-/* ---- dictionary lookup ---- */
+/* ---- dictionary lookup (built again when the language changes) ---- */
 const ref = D.en || {};                       // the full key list lives in the English table
-const table = lang === 'uzc' ? null : (D[lang] || {});
-const exact = new Map(), pats = [];
-for (const k of Object.keys(ref)) {
-  const target = lang === 'uz' ? k : lang === 'uzc' ? ((D.uzc && D.uzc[k]) || cyrUI(k)) : (table[k] != null ? table[k] : (D.en[k] != null && lang !== 'kaa' ? D.en[k] : k));
-  if (k.includes('{')) {
-    const names = [];
-    const re = new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(\w+)\}/g, (m, n) => { names.push(n); return '([^·]+?)'; }) + '$');
-    pats.push({ re, names, target });
+let exact = new Map(), pats = [];
+function build(){
+  const table = lang === 'uzc' ? null : (D[lang] || {});
+  exact = new Map(); pats = [];
+  for (const k of Object.keys(ref)) {
+    const target = lang === 'uz' ? k : lang === 'uzc' ? ((D.uzc && D.uzc[k]) || cyrUI(k)) : (table[k] != null ? table[k] : (D.en[k] != null && lang !== 'kaa' ? D.en[k] : k));
+    if (k.includes('{')) {
+      const names = [];
+      const re = new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(\w+)\}/g, (m, n) => { names.push(n); return '([^·]+?)'; }) + '$');
+      pats.push({ re, names, target });
+    }
+    exact.set(k, target);
   }
-  exact.set(k, target);
 }
+build();
 function fill(t, vars){ return vars ? t.replace(/\{(\w+)\}/g, (m, n) => vars[n] != null ? vars[n] : m) : t; }
 /* English singulars: "1 pages" -> "1 page" */
 const sing = t => lang === 'en' ? t.replace(/(^|[^\d.,])1 (page|file|row|sheet|slide|word|character|paragraph|column|record|JSON record)s\b/g, '$11 $2') : t;
@@ -88,31 +92,53 @@ function tr(str){
 /* ---- live DOM translation (UI only; document content is never touched) ---- */
 const EXCL = '#doc,.paper,.code,.slide-card p,.docxhost,.pages,table.grid,.pptxhost,.cellbar span,#vName,.recent .nm b,.tag,#stabs,#fontSel,#sizeSel,#title,.title-in,iframe,.imgstage,.media,.symgrid,.chip,[data-noi18n],script,style';
 const ATTRS = ['title', 'placeholder', 'aria-label'];
-function trEl(el){ for (const a of ATTRS) { const v = el.getAttribute(a); if (v) { const nv = tr(v); if (nv !== v) el.setAttribute(a, nv); } } }
+/* Every text and attribute that was translated remembers its Uzbek source, so another language can be put in
+   place later. If the page itself writes new text there, that text is the new source. */
+const SRC = new WeakMap();                    // text node -> { src, out }
+const ASRC = new WeakMap();                   // element -> { attr: { src, out } }
+function trText(n){
+  const cur = n.nodeValue, rec = SRC.get(n);
+  const src = rec && rec.out === cur ? rec.src : cur;
+  const out = tr(src);
+  if (out !== src || rec) SRC.set(n, { src, out });
+  if (out !== cur) n.nodeValue = out;
+}
+function trEl(el){
+  for (const a of ATTRS) {
+    const cur = el.getAttribute(a); if (!cur) continue;
+    let recs = ASRC.get(el); const rec = recs && recs[a];
+    const src = rec && rec.out === cur ? rec.src : cur, out = tr(src);
+    if (out !== src || rec) { if (!recs) ASRC.set(el, recs = {}); recs[a] = { src, out }; }
+    if (out !== cur) el.setAttribute(a, out);
+  }
+}
 function walk(root){
-  if (lang === 'uz' || !root) return;
-  if (root.nodeType === 3) { const p = root.parentElement; if (p && !p.closest(EXCL)) { const nv = tr(root.nodeValue); if (nv !== root.nodeValue) root.nodeValue = nv; } return; }
+  if (!root) return;
+  if (root.nodeType === 3) { const p = root.parentElement; if (p && !p.closest(EXCL)) trText(root); return; }
   if (root.nodeType !== 1) return;
   if (root.closest(EXCL)) return;
   trEl(root);
   const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeType === 1 && n.matches(EXCL) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
   let n;
-  while ((n = w.nextNode())) {
-    if (n.nodeType === 1) trEl(n);
-    else { const nv = tr(n.nodeValue); if (nv !== n.nodeValue) n.nodeValue = nv; }
-  }
+  while ((n = w.nextNode())) { if (n.nodeType === 1) trEl(n); else trText(n); }
 }
-function start(){
-  document.documentElement.lang = (LANGS.find(l => l.code === lang) || LANGS[0]).html;
-  if (lang === 'uz') return;
-  walk(document.body);
-  new MutationObserver(ms => {
+let observer = null;
+function observe(){
+  if (observer) return;
+  observer = new MutationObserver(ms => {
     for (const m of ms) {
       if (m.type === 'childList') m.addedNodes.forEach(walk);
       else if (m.type === 'characterData') walk(m.target);
       else if (m.type === 'attributes' && m.target.nodeType === 1 && !m.target.closest(EXCL)) trEl(m.target);
     }
-  }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+  });
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+}
+function start(){
+  document.documentElement.lang = (LANGS.find(l => l.code === lang) || LANGS[0]).html;
+  if (lang === 'uz') return;                  // the page is written in Uzbek: nothing to do until the language changes
+  walk(document.body);
+  observe();
 }
 
 /* ---- dates ---- */
@@ -161,11 +187,21 @@ document.head.appendChild(css);
 let menu = null;
 function closeMenu(){ if (menu) { menu.remove(); menu = null; document.removeEventListener('pointerdown', outside, true); } }
 function outside(e){ if (menu && !menu.contains(e.target) && !e.target.closest('.bk-langbtn')) closeMenu(); }
+/* Switch the language in place, in one frame: reloading the page made the screen flash blank and showed the
+   Uzbek text for a moment before it was translated. Text the page builds itself (lists, dates, counts) is
+   built again by the page on the 'bitik:lang' event. */
 function setLang(code){
+  if (!LANGS.some(l => l.code === code) || code === lang) return;
   try { localStorage.setItem(KEY, code); } catch {}
   try { window.BitikAndroid && window.BitikAndroid.setLang && window.BitikAndroid.setLang(code); } catch {}
-  try { window.bitikFlush && window.bitikFlush(); } catch {}
-  location.reload();
+  lang = code; build();
+  document.documentElement.lang = (LANGS.find(l => l.code === lang) || LANGS[0]).html;
+  if (observer) observer.takeRecords();       // changes not yet handled are walked below anyway
+  walk(document.body);
+  if (lang !== 'uz') observe();
+  if (observer) observer.takeRecords();       // our own changes need no second pass
+  document.querySelectorAll('.bk-langbtn').forEach(paintButton);
+  document.dispatchEvent(new CustomEvent('bitik:lang', { detail: lang }));
 }
 function openMenu(anchor){
   if (menu) { closeMenu(); return; }
@@ -183,18 +219,22 @@ function openMenu(anchor){
   setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
   const first = menu.querySelector('[aria-checked="true"]'); if (first) first.focus();
 }
-function button(){
+function paintButton(b){
   const l = LANGS.find(x => x.code === lang);
-  const b = document.createElement('button'); b.className = 'bk-langbtn'; b.type = 'button'; b.setAttribute('data-noi18n', '');
-  b.setAttribute('aria-label', 'Til / Language: ' + l.name); b.setAttribute('aria-haspopup', 'menu');
+  b.setAttribute('aria-label', 'Til / Language: ' + l.name);
   b.innerHTML = flag(l.flag) + `<span>${l.short}</span>`;
+}
+function button(){
+  const b = document.createElement('button'); b.className = 'bk-langbtn'; b.type = 'button'; b.setAttribute('data-noi18n', '');
+  b.setAttribute('aria-haspopup', 'menu');
+  paintButton(b);
   b.onclick = () => openMenu(b);
   return b;
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
 try { window.BitikAndroid && window.BitikAndroid.setLang && window.BitikAndroid.setLang(lang); } catch {}
 
-window.I18N = { lang, langs: LANGS, T, tr, cyrUI, longDate, shortDate, flag, button, start, setLang, months: MONTHS[lang] };
+window.I18N = { get lang(){ return lang; }, langs: LANGS, T, tr, cyrUI, longDate, shortDate, flag, button, start, setLang, get months(){ return MONTHS[lang]; } };
 window.T = T;
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
