@@ -918,8 +918,8 @@ function zoomable(scroller, inner, opts = {}){
     const px = (vr.left + fx - r.left) / (r.width || 1), py = (vr.top + fy - r.top) / (r.height || 1);
     st.z = nz; st.apply();
     /* Text doesn't shrink exactly in step with the zoom (font sizes round), so a file held at its floor can end up a
-       little narrower or wider than the screen. Measure again and correct, a couple of times at most. */
-    if (!soft && nz === fl && fl < 1) for (let i = 0; i < 2; i++) {
+       little narrower or wider than the screen. Measure again and correct, a few times at most. */
+    if (!soft && nz === fl && fl < 1) for (let i = 0; i < 6; i++) {
       const f = st.floor(); if (Math.abs(f - st.z) < 0.002) break;
       st.z = Math.min(st.max, f); st.apply();
     }
