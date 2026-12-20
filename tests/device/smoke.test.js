@@ -173,11 +173,9 @@ scenario('rotation keeps the open document (no restart)', async () => {
   assert.equal(d.creations('MainActivity'), 1, 'configChanges: rotating does not recreate the screen');
 });
 
-/* TODO(restore): enable once "restore the open document after the system kills the process" is merged: delete the
-   `skip` option below. The steps were checked on CI: the process is killed in the background (am_kill, adj 700),
-   the launcher recreates MainActivity in a new process from its saved state, and today it shows the home page,
-   so the wait for the document is where this fails until the feature lands. */
-scenario('process death: the open document comes back', async () => {
+/* What Android does to a background app when memory is short: the process dies, the task and the screen's saved
+   state stay. Coming back must show what was on screen, not the home page. */
+scenario('process death: the open document comes back; a stopped app starts on the home page', async () => {
   await openInMain('qidiruv.pdf', PDF);
   d.home();
   await d.waitResumed(d.launcher());
@@ -186,4 +184,39 @@ scenario('process death: the open document comes back', async () => {
   await d.waitScreen('the document restored', PDF);
   await d.waitResumed(MAIN);
   assert.equal(d.creations('MainActivity'), 2, 'recreated in a new process');
-}, { skip: 'TODO(restore): enable after the onSaveInstanceState restore is merged' });
+  assert.ok(d.appNotes().includes('restore: "opened"'), 'the screen reported the restore: ' + JSON.stringify(d.appNotes()));
+  // the user stopping the app (or swiping it away) is not a restore: Android drops the saved state
+  d.forceStop(PKG);
+  d.launch(MAIN);
+  const s = await d.waitScreen('the home page after a stop', isHome);
+  assert.ok(!PDF(s));
+  assert.equal(d.appNotes().filter(l => l.startsWith('restore:')).length, 1, 'no second restore');
+});
+
+scenario('process death: a file opened from another app comes back in that app\'s task', async () => {
+  d.sendFromCaller('qidiruv.docx');
+  await d.waitScreen('the Word file', DOCX);
+  await d.waitResumed(OPEN);
+  d.home();
+  await d.waitResumed(d.launcher());
+  await d.killInBackground(PKG, { via: 'settings' });
+  d.launch(CALLER);                                   // the caller's launcher icon: its task, with Bitik's screen on top
+  await d.waitResumed(OPEN);
+  await d.waitScreen('the same Word file', DOCX);
+  assert.equal(d.creations('OpenActivity'), 2, 'recreated in a new process');
+  d.back();                                           // still a file from another app: Back returns there
+  await d.waitResumed(CALLER);
+  await d.waitFor('no Bitik activity left', () => d.activities(PKG).length === 0 || new d.Miss(JSON.stringify(d.activities(PKG))));
+});
+
+scenario('Diagnostika: the sheet shows the phone\'s details and Back closes it', async () => {
+  d.launch(MAIN);
+  const s = await d.waitScreen('the home page', s => isHome(s) && s.onScreen(s.find(ui('Diagnostika'))));
+  d.tap(s, s.find(ui('Diagnostika')));
+  // these lines come from the Android side (diagInfo): the bridge answers on a real phone
+  await d.waitScreen('the diagnostics text', s => s.has({ contains: `Bitik ${VERSION}` }) && s.has({ contains: `(API ${env.sdk})` }) && s.has({ contains: 'WebView com.' }));
+  d.back();
+  const t = await d.waitScreen('the home page without the sheet', s => isHome(s) && !s.has({ contains: `(API ${env.sdk})` }));
+  assert.ok(t.has(ui('Diagnostika')));
+  await d.waitResumed(MAIN);
+});

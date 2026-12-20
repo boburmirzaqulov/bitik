@@ -132,10 +132,17 @@ const forceStop = pkg => sh(`am force-stop ${pkg}`);
  *  their saved state stay. `am kill` only takes a process the system already ranks as background, which an app
  *  left a moment ago may not be yet: another app is brought up and left first, and the kill is repeated until
  *  it takes. Returns once the process is gone. */
-async function killInBackground(pkg) {
+/** Lines the app wrote to the log under its own tag (Log.i("Bitik", ...)): no file names in them. */
+const appNotes = (log = readLog()) => log.split('\n').filter(l => /\bI Bitik\s*: /.test(l)).map(l => l.replace(/^.*?\bI Bitik\s*: /, ''));
+async function killInBackground(pkg, { via = 'caller' } = {}) {
   const pid = pidof(pkg);
-  launch(CALLER);
-  await waitResumed(CALLER);
+  if (via === 'settings') {          // when the app's screen sits in the caller's task, the caller would bring it back
+    sh('am start -W -a android.settings.SETTINGS');
+    await waitResumed(c => c.startsWith('com.android.settings/'));
+  } else {
+    launch(CALLER);
+    await waitResumed(CALLER);
+  }
   home();
   await waitResumed(launcher());
   await waitFor(`${pkg} to be killed in the background`, () => {
@@ -299,5 +306,5 @@ function ui(uz, locale) {
 module.exports = {
   Screen, ci, PKG, MAIN, OPEN, CALLER_PKG, CALLER, OUT, sleep, adb, sh, waitFor, Miss, screen, waitScreen, tap, resumed, waitResumed, activities, pidof,
   home, back, launch, forceStop, killInBackground, launcher, rotate, sendFromCaller, mediaUri, viewFromShell,
-  clearLog, readLog, creations, problems, appLog, capture, prepareDevice, reset, ui
+  clearLog, readLog, creations, problems, appLog, appNotes, capture, prepareDevice, reset, ui
 };
