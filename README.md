@@ -58,6 +58,7 @@ npm test
 | `tests/fullscreen.test.js` | Bir bosishda toʻliq ekran: panellar yashirinishi, matn joyida qolishi, ikki marta bosish/sudrash/havolalar ta'sir qilmasligi, Ortga |
 | `tests/lang.test.js` | Til almashganda sahifa qayta yuklanmasligi, oʻzbekcha matn aynan tiklanishi, roʻyxatlar va hujjat matni |
 | `tests/zoom.test.js` | Kichraytirish fayl eni bilan cheklanishi, rezinadek tortilib qaytishi va titrash (PDF, Word, keng jadval, rasm) |
+| `tests/errlog.test.js` | Xatolar jurnali: kutilmagan xatolar yozilishi, qayta yuklashda saqlanishi, 50 ta bilan cheklanishi va takrorlarni sanashi, fayl nomi / token / `content://` / hujjat matni tozalanishi; «Diagnostika» oynasi: nusxalash, tozalash, Ortga, tarjima, tor ekranda pastki qator; muharrir xatolari |
 | `tests/home.test.js` | Bosh sahifa roʻyxatlari: tanlanganlar, soʻnggi fayllar, oʻchirish animatsiyasi |
 | `tests/units.test.js` | Lugʻat (tarjimalar toʻliqligi, yangi alifbo), lotin ↔ kirill oʻgirish qoidalari, havolalarni tasniflash |
 | `tests/device/smoke.test.js` | Androidʼda (emulyatorda, pastga qarang): ishga tushish, boshqa ilovadan ochish (VIEW, SEND, MediaStore URI), Ortga chaqirgan ilovaga qaytishi, soʻnggi fayllar (Telegram vaqtinchalik fayli kirmasligi), HOME va qaytish, ekran burilishi; crash/ANR yoʻqligi |

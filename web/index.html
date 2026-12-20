@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Bitik</title>
 <script src="safe.js"></script>
+<script src="errlog.js"></script>
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* Layout: two screens — a home shelf (open button, formats, recent files) and a full-height viewer with a slim top bar and an optional bottom tool strip. */
@@ -64,7 +65,9 @@ h2.sec{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.06em;te
 .icon-btn{width:42px;height:42px;display:grid;place-items:center;border:0;background:none;border-radius:10px;cursor:pointer;color:var(--muted);flex:none}
 .icon-btn:active{background:var(--chrome-2)}
 .about{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;padding:8px 0 28px;font-size:13px;color:var(--muted)}
-.about a{color:var(--accent);text-decoration:none;font-weight:500}
+.about a,.about button{color:var(--accent);text-decoration:none;font-weight:500}
+.about>*{white-space:nowrap}
+.about button{border:0;background:none;padding:0;font:inherit;font-weight:500;cursor:pointer}
 .empty{color:var(--muted);font-size:14px;line-height:1.5;background:var(--chrome);border:1px dashed var(--line);border-radius:12px;padding:16px;margin:0 0 28px}
 
 /* ---------- viewer ---------- */
@@ -130,6 +133,13 @@ h2.sec{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.06em;te
 .dlg{background:var(--chrome);border-radius:16px;padding:18px;max-width:360px;width:100%;display:flex;flex-direction:column;gap:12px;box-shadow:0 16px 40px rgba(0,0,0,.3)}
 .dlg p{margin:0;line-height:1.45}
 .dlg .acts{display:flex;flex-direction:column;gap:8px}
+/* diagnostics: the journal in a box that scrolls, the buttons always in reach */
+.dlg.diag{max-width:560px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);min-height:0}
+.dlg.diag h2{margin:0;font-size:17px;font-weight:600}
+.dlg.diag .diag-note{font-size:13.5px;color:var(--muted)}
+.diag-text{flex:1 1 auto;min-height:96px;margin:0;overflow:auto;background:var(--code-bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:12px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.diag-acts{display:flex;flex-wrap:wrap;gap:8px}
+.diag-acts .btn{flex:1 1 auto}
 .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:10px 0 6px;font-size:14px;min-width:0}
 .crumbs button{border:0;background:none;color:var(--accent);font-weight:500;padding:6px 6px;border-radius:7px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crumbs button:last-child{color:var(--ink);cursor:default}
@@ -247,7 +257,7 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
     <h2 class="sec">Sönggi fayllar</h2>
     <ul class="recent" id="recent"></ul>
     <p class="empty" id="recentEmpty">Hali heç qanday fayl oçilmagan. «Fayl oçiş» tugmasini bosing yoki Telegram, fayl menejeri kabi ilovalardan faylni «Bitik bilan oçiş» orqali yuboring.</p>
-    <footer class="about"><span>Bitik __VERSION__</span><a href="https://claude.ai/artifact/63eks6HrSmFnH6pBCbfmTt">Maxfiylik siyosati</a><a href="licenses.html">Litsenziyalar</a></footer>
+    <footer class="about"><span>Bitik __VERSION__</span><a href="https://claude.ai/artifact/63eks6HrSmFnH6pBCbfmTt">Maxfiylik siyosati</a><a href="licenses.html">Litsenziyalar</a><button type="button" id="diagBtn">Diagnostika</button></footer>
   </div>
 </div>
 
@@ -280,6 +290,7 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 'use strict';
 const $ = s => document.querySelector(s);
 const NATIVE = window.BitikAndroid || null;
+const logErr = window.logErr || (() => {});          // errlog.js: a missing journal must never break a catch
 
 /* ---------- formats ---------- */
 const FAM = {
@@ -376,8 +387,8 @@ const RKEY = 'bitik.recent.v1';
    so they are shown but never kept in the recent list (Telegram, Telegram X and Telegram-based clients). */
 const TEMP_SOURCE = /^content:\/\/([^/]*(telegram|challegram|nekogram|nekox|plus\.messenger)|uz\.bitik\.muharrir\.fav)/i;
 const isTempFile = f => !!f && TEMP_SOURCE.test(f.uri || '');
-const loadRecent = () => { try { return JSON.parse(localStorage.getItem(RKEY) || '[]').filter(x => !isTempFile(x)); } catch { return []; } };
-const saveRecent = list => { try { localStorage.setItem(RKEY, JSON.stringify(list.slice(0, 40))); } catch {} };
+const loadRecent = () => { try { return JSON.parse(localStorage.getItem(RKEY) || '[]').filter(x => !isTempFile(x)); } catch (e) { logErr('recent.load', e); return []; } };
+const saveRecent = list => { try { localStorage.setItem(RKEY, JSON.stringify(list.slice(0, 40))); } catch (e) { logErr('recent.save', e); } };
 function addRecent(f){ if (!f.uri || isTempFile(f)) return; const list = loadRecent().filter(x => x.uri !== f.uri); list.unshift({ uri: f.uri, name: f.name, mime: f.mime, size: f.size, t: Date.now() }); saveRecent(list); }
 /* A row leaves a list: it slides aside and fades, then the rows below close the gap. `done` runs exactly once. */
 function animateOut(li, done){
@@ -410,14 +421,14 @@ $('#recent').addEventListener('click', e => {
   if (fv) {
     const r = list[+fv.dataset.fav]; if (!r) return;
     const ex = favOf(r); if (ex) { removeFav(ex); return; }
-    let res = ''; try { res = NATIVE.openUri(r.uri); } catch {}
+    let res = ''; try { res = NATIVE.openUri(r.uri); } catch (e) { logErr('recent.star.openUri', e); }
     if (!res) { toast(T('Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.')); return; }
     addFav(JSON.parse(res)); return;
   }
   const li = e.target.closest('li'); if (!li) return;
   const r = list[+li.dataset.i]; if (!r) return;
   if (!NATIVE) { toast('Bu yerda faqat yangi fayl oçiş mumkin'); return; }
-  let res = ''; try { res = NATIVE.openUri(r.uri); } catch {}
+  let res = ''; try { res = NATIVE.openUri(r.uri); } catch (e) { logErr('recent.openUri', e); }
   if (!res) { toast('Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.'); list.splice(+li.dataset.i, 1); saveRecent(list); renderRecent(); return; }
   openFile(JSON.parse(res));
 });
@@ -427,11 +438,11 @@ $('#recent').addEventListener('click', e => {
    temporary sources such as Telegram, a private copy kept inside the app. Entries that can no longer be
    opened stay in the list with a warning until the user removes them. */
 const FKEY = 'bitik.fav.v1';
-const loadFav = () => { try { return JSON.parse(localStorage.getItem(FKEY) || '[]'); } catch { return []; } };
-const saveFav = l => { try { localStorage.setItem(FKEY, JSON.stringify(l)); } catch {} };
+const loadFav = () => { try { return JSON.parse(localStorage.getItem(FKEY) || '[]'); } catch (e) { logErr('fav.load', e); return []; } };
+const saveFav = l => { try { localStorage.setItem(FKEY, JSON.stringify(l)); } catch (e) { logErr('fav.save', e); } };
 const CB = new Map(); let cbN = 0;
-window.bitikCb = (id, json) => { const f = CB.get(id); CB.delete(id); if (f) { let v = null; try { v = JSON.parse(json); } catch {} f(v); } };
-const nativeCall = (method, ...args) => new Promise(res => { const id = 'cb' + (++cbN); CB.set(id, res); try { NATIVE[method](...args, id); } catch { CB.delete(id); res(null); } });
+window.bitikCb = (id, json) => { const f = CB.get(id); CB.delete(id); if (f) { let v = null; try { v = JSON.parse(json); } catch (e) { logErr('bridge.cb', e); } f(v); } };
+const nativeCall = (method, ...args) => new Promise(res => { const id = 'cb' + (++cbN); CB.set(id, res); try { NATIVE[method](...args, id); } catch (e) { logErr('bridge.' + method, e); CB.delete(id); res(null); } });
 const favOf = f => f ? loadFav().find(x => x.uri === f.uri || (f.uri && x.src === f.uri) || (f.favId && x.id === f.favId)) : null;
 const canFav = () => !!(NATIVE && NATIVE.favAdd && cur && (cur.token || cur.blob));
 const STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>';
@@ -501,7 +512,7 @@ $('#favList').addEventListener('click', e => {
   if (un) { const f = list.find(x => x.id === un.dataset.unfav); if (f) removeFav(f); return; }
   const li = e.target.closest('li'); if (!li) return;
   const f = list.find(x => x.id === li.dataset.id); if (!f || !NATIVE) return;
-  let res = ''; try { res = NATIVE.openUri(f.uri); } catch {}
+  let res = ''; try { res = NATIVE.openUri(f.uri); } catch (e) { logErr('fav.openUri', e); }
   if (!res) { favAvail.set(f.uri, false); renderFav(); toast(T('Fayl endi mavjud emas yoki unga ruxsat yöq. U tanlanganlarda qoladi — kerak bölmasa, yulduzçani bosib olib taşlang.'), null, null, 5000); return; }
   favAvail.set(f.uri, true);
   openFile({ ...JSON.parse(res), favId: f.id });
@@ -519,11 +530,17 @@ function syncBars(){
   if (!NATIVE || !NATIVE.setBars) return;
   const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
   const inViewer = !$('#viewer').hidden;
-  try { NATIVE.setBars(inViewer ? v('--chrome') : v('--desk'), inViewer ? v('--chrome') : v('--desk')); } catch {}
+  try { NATIVE.setBars(inViewer ? v('--chrome') : v('--desk'), inViewer ? v('--chrome') : v('--desk')); } catch (e) { logErr('bridge.setBars', e); }
 }
 window.bitikSyncBars = syncBars;
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncBars);
 let cur = null, cleanup = null;
+/* the error journal may say what kind of file was open, and must hide its name (errlog.js) */
+if (window.BitikErr) BitikErr.setContext({
+  view: () => cur && cur.d ? { kind: cur.d.kind, ext: cur.d.ext, size: cur.size } : null,
+  secrets: () => cur ? [cur.name, cur.inArchive, ...((cur.arc && cur.arc.folder) || [])] : []
+});
+const noteView = () => { if (window.BitikErr) BitikErr.noteView(); };
 const STACK = [];   /* parent views (an archive) to return to on Back */
 const vbody = $('#vbody'), vfoot = $('#vfoot');
 function setMeta(extra){ if (!cur) return; $('#vMeta').textContent = [cur.inArchive ? T('{s} içida', { s: cur.inArchive }) : FAM[cur.d.fam].name, fmtSize(cur.size), extra].filter(Boolean).join(' · '); }
@@ -533,7 +550,7 @@ async function getHead(n){
   if (cur.buf) return cur.buf.slice(0, n);
   if (cur.blob) return cur.blob.slice(0, n).arrayBuffer();
   try { const r = await fetch(cur.url, { headers: { Range: `bytes=0-${n - 1}` } }); const b = await r.arrayBuffer(); return b.byteLength > n ? b.slice(0, n) : b; }
-  catch { return new ArrayBuffer(0); }
+  catch { return new ArrayBuffer(0); }          // the viewer then reads the whole file, and reports if that fails
 }
 async function getBuf(){
   if (!cur.buf && cur.blob) cur.buf = await cur.blob.arrayBuffer();
@@ -552,7 +569,7 @@ function closeViewer(force){
   if (imgWorker) { imgWorker.terminate(); imgWorker = null; }
   if (ZM) { ZM.destroy(); ZM = null; }
   document.querySelectorAll('.editbar,.cellbar').forEach(x => x.remove());
-  if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
+  if (cleanup) { try { cleanup(); } catch (e) { logErr('viewer.cleanup', e); } cleanup = null; }
   vbody.innerHTML = ''; vfoot.innerHTML = ''; vfoot.hidden = true;
   if (cur && cur.url.startsWith('blob:')) URL.revokeObjectURL(cur.url);
   if (STACK.length) { const prev = STACK.pop(); cur = null; openFile(prev.f, { restore: prev }); return; }
@@ -560,9 +577,9 @@ function closeViewer(force){
   const backTo = cur && cur.fromPicker && NATIVE && NATIVE.pickFileAt ? (cur.pickerAt || '') : null;
   /* a file sent by another app (Telegram, file manager…): Back returns to that app */
   const leave = !!(cur && cur.external && NATIVE && NATIVE.finishView);
-  cur = null; $('#viewer').hidden = true; $('#home').hidden = false; renderFav(); renderRecent(); syncBars(); checkFav();
-  if (leave) { try { NATIVE.finishView(); } catch {} return; }
-  if (backTo !== null) { try { NATIVE.pickFileAt(backTo); } catch {} }
+  cur = null; $('#viewer').hidden = true; $('#home').hidden = false; renderFav(); renderRecent(); syncBars(); checkFav(); noteView();
+  if (leave) { try { NATIVE.finishView(); } catch (e) { logErr('bridge.finishView', e); } return; }
+  if (backTo !== null) { try { NATIVE.pickFileAt(backTo); } catch (e) { logErr('bridge.pickFileAt', e); } }
 }
 function clearStack(){ while (STACK.length) { const p = STACK.pop(); if (p.f.url.startsWith('blob:')) URL.revokeObjectURL(p.f.url); } }
 async function openFile(f, opts = {}){
@@ -572,9 +589,10 @@ async function openFile(f, opts = {}){
   if (imgWorker) { imgWorker.terminate(); imgWorker = null; }
   if (ZM) { ZM.destroy(); ZM = null; }
   document.querySelectorAll('.editbar,.cellbar').forEach(x => x.remove());
-  if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
+  if (cleanup) { try { cleanup(); } catch (e) { logErr('viewer.cleanup', e); } cleanup = null; }
   const d = detect(f.name, f.mime);
   cur = { ...f, d, buf: null, restore: opts.restore || null };
+  noteView();
   if (!f.inArchive && !opts.restore) addRecent(f);
   $('#home').hidden = true; $('#viewer').hidden = false; syncBars();
   vfoot.hidden = true; vfoot.innerHTML = ''; vbody.scrollTop = 0;
@@ -595,9 +613,12 @@ async function openFile(f, opts = {}){
   } catch (err) {
     console.error(err);
     if (token !== cur) return;
+    logOpenErr('viewer.open', err);
     viewUnknown(errorText(err));
   }
 }
+/* a file that could not be shown; a password or a file too big for the phone is not a fault */
+function logOpenErr(where, err){ if (!/password|encrypt|toobig|multivol|nogz/i.test(String(err && (err.message || err)))) logErr(where, err); }
 function errorText(err){
   const m = String(err && (err.message || err));
   if (/lib /.test(m)) return 'Içki kutubxona yuklanmadi. Ilovani qayta oçib köring.';
@@ -622,12 +643,12 @@ function openInEditor(){
   const base = cur.name.replace(/\.[^.]+$/, '');
   if (['doc','rtf','odt'].includes(cur.d.kind)) {
     const paper = vbody.querySelector('.paper'); if (!paper) return;
-    try { sessionStorage.setItem('bitik.import', JSON.stringify({ name: base, html: paper.innerHTML })); } catch { toast('Muharrirga ötkazib bölmadi'); return; }
+    try { sessionStorage.setItem('bitik.import', JSON.stringify({ name: base, html: paper.innerHTML })); } catch (e) { logErr('editor.import', e); toast('Muharrirga ötkazib bölmadi'); return; }
     location.href = 'editor.html?import=1'; return;
   }
   if (cur.url.startsWith('blob:')) {   /* a file from inside an archive lives only in this page: hand it over through IndexedDB */
     const blob = cur.blob, name = cur.name.split('/').pop();
-    idbPut('handoff', { name, blob }).then(() => { location.href = 'editor.html?handoff=1'; }, () => toast(T('Muharrirga ötkazib bölmadi')));
+    idbPut('handoff', { name, blob }).then(() => { location.href = 'editor.html?handoff=1'; }, e => { logErr('editor.handoff', e); toast(T('Muharrirga ötkazib bölmadi')); });
     return;
   }
   location.href = 'editor.html?open=' + encodeURIComponent(cur.url) + '&name=' + encodeURIComponent(cur.name);
@@ -750,7 +771,7 @@ const domFind = {
   clear(){ if (window.CSS && CSS.highlights) { CSS.highlights.delete('bk-find'); CSS.highlights.delete('bk-find-cur'); } }
 };
 let FIND = null, findSeq = 0, findT = 0, findMO = null;
-function clearFind(){ findSeq++; if (FIND) { try { FIND.prov.clear(); } catch {} FIND = null; } domFind.clear(); findBar.classList.remove('none'); }
+function clearFind(){ findSeq++; if (FIND) { try { FIND.prov.clear(); } catch (e) { logErr('find.clear', e); } FIND = null; } domFind.clear(); findBar.classList.remove('none'); }
 function setFindCount(){
   const n = FIND ? FIND.hits.length : 0;
   findCnt.textContent = !FIND ? '' : n ? `${FIND.i + 1} / ${n}${FIND.hits.more ? '+' : ''}` : '0';
@@ -765,7 +786,7 @@ async function runFind(){
   findCnt.textContent = '…';
   let hits;
   try { hits = await prov.search(q, c => { if (seq === findSeq) findCnt.textContent = '… ' + c; }, () => seq === findSeq && !findBar.hidden); }
-  catch (e) { console.error(e); hits = []; }
+  catch (e) { console.error(e); logErr('find.search', e); hits = []; }
   if (seq !== findSeq || !hits) return;
   FIND = { prov, hits, i: 0, q };
   prov.paint(hits);
@@ -796,7 +817,7 @@ document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.k
 const PKEY = 'bitik.pos.v1', POS_MAX = 150;
 const POS_KINDS = new Set(['image', 'pdf', 'docx', 'doc', 'rtf', 'odt', 'odp', 'pptx', 'ppt', 'csv', 'sheet', 'text', 'vsdx', 'xps']);
 const posKey = f => (f.inArchive ? f.inArchive + '/' : '') + f.name + '|' + (f.size || 0);
-const loadPos = () => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}') || {}; } catch { return {}; } };
+const loadPos = () => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}') || {}; } catch (e) { logErr('pos.load', e); return {}; } };
 const posScroller = () => $('#sw') || vbody;          // a sheet scrolls inside its own box
 const posViewShown = () => !!cur && POS_KINDS.has(cur.d.kind) && !vbody.querySelector('.loading,.pw,.info-card');
 function savePos(){
@@ -816,7 +837,7 @@ function savePos(){
   else all[k] = rec;
   const keys = Object.keys(all);
   if (keys.length > POS_MAX) keys.sort((a, b) => all[a].t - all[b].t).slice(0, keys.length - POS_MAX).forEach(x => delete all[x]);
-  try { localStorage.setItem(PKEY, JSON.stringify(all)); } catch {}
+  try { localStorage.setItem(PKEY, JSON.stringify(all)); } catch (e) { logErr('pos.save', e); }
 }
 let posT = 0;
 vbody.addEventListener('scroll', () => { clearTimeout(posT); posT = setTimeout(savePos, 300); }, { capture: true, passive: true });
@@ -861,8 +882,8 @@ function setFull(on){
   // keep the text where it was: the area above it grew or shrank (the browser may already have clamped the scroll)
   const t1 = vbody.getBoundingClientRect().top, want = Math.max(0, st0 + t1 - t0);
   if (vbody.scrollTop !== want) { fullSelfScroll = true; vbody.scrollTop = want; }
-  try { NATIVE && NATIVE.setImmersive && NATIVE.setImmersive(on); } catch {}
-  if (on) { let seen = false; try { seen = !!localStorage.getItem('bitik.fullHint'); localStorage.setItem('bitik.fullHint', '1'); } catch {} if (!seen) toast(T('Panellarni qaytariş uçun ekranga yana bir marta bosing.')); }
+  try { NATIVE && NATIVE.setImmersive && NATIVE.setImmersive(on); } catch (e) { logErr('bridge.setImmersive', e); }
+  if (on) { let seen = false; try { seen = !!localStorage.getItem('bitik.fullHint'); localStorage.setItem('bitik.fullHint', '1'); } catch { /* a hint only */ } if (!seen) toast(T('Panellarni qaytariş uçun ekranga yana bir marta bosing.')); }
 }
 (() => {
   let down = null, tapT = 0, lastScroll = 0, lastTap = 0;
@@ -886,7 +907,7 @@ function setFull(on){
 /* ================= pinch zoom (all document viewers) ================= */
 let ZM = null;
 /* a short tick from the phone (the Android side uses the system's touch feedback, so no permission is needed) */
-const haptic = () => { try { NATIVE && NATIVE.haptic && NATIVE.haptic(); } catch {} };
+const haptic = () => { try { NATIVE && NATIVE.haptic && NATIVE.haptic(); } catch (e) { logErr('bridge.haptic', e); } };
 /* How wide the file itself is on screen. Wrappers stretch to the screen width whatever the file's size, so look
    through any child that is as wide as its parent, down to the pages (PDF pages, Word sections, a sheet's table). */
 const ZOOM_FLOOR_MIN = 0.1;   // a very wide sheet stops here, so its letters stay specks rather than vanish
@@ -1018,13 +1039,13 @@ VIEW.pdf = async function(password){
     const key = q.toFixed(3) + '/' + rot; if (p.canvas && p.key === key) return;
     const vp = page.getViewport({ scale: q, rotation: (page.rotate + rot) % 360 });
     const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
-    if (p.task) { try { p.task.cancel(); } catch {} }
+    if (p.task) { try { p.task.cancel(); } catch { /* already finished */ } }
     const task = page.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp }); p.task = task;
-    try { await task.promise; } catch { return; }
+    try { await task.promise; } catch (e) { if (!(e && e.name === 'RenderingCancelledException')) logErr('pdf.render', e); return; }
     if (p.task !== task) return;
     if (p.canvas) { p.canvas.width = 0; p.canvas.remove(); } p.canvas = c; p.key = key; p.el.prepend(c);
   }
-  function release(p){ if (p.task) { try { p.task.cancel(); } catch {} p.task = null; } if (p.canvas) { p.canvas.width = 0; p.canvas.remove(); p.canvas = null; p.key = ''; } }
+  function release(p){ if (p.task) { try { p.task.cancel(); } catch { /* already finished */ } p.task = null; } if (p.canvas) { p.canvas.width = 0; p.canvas.remove(); p.canvas = null; p.key = ''; } }
   const visible = new Set();
   let fnd = null;          // the running search: { hits, byPage: page -> hit numbers, cur }
   /* a hit's box is kept in fractions of the unturned page; turn it with the page */
@@ -1128,7 +1149,7 @@ VIEW.pdf = async function(password){
 function askPassword(wrong){
   vbody.innerHTML = `<form class="pw" id="pwForm"><b>PDF parol bilan himoyalangan</b><input id="pwIn" type="password" placeholder="Parol" autocomplete="off">${wrong ? '<span style="color:var(--danger);font-size:13.5px">Parol notöğri. Qayta kiriting.</span>' : ''}<button class="btn primary" type="submit">Oçiş</button></form>`;
   setTimeout(() => $('#pwIn').focus(), 50);
-  $('#pwForm').onsubmit = async e => { e.preventDefault(); const pw = $('#pwIn').value; loading(); try { cleanup = await VIEW.pdf(pw); restorePos(); } catch (err) { viewUnknown(errorText(err)); } };
+  $('#pwForm').onsubmit = async e => { e.preventDefault(); const pw = $('#pwIn').value; loading(); try { cleanup = await VIEW.pdf(pw); restorePos(); } catch (err) { logOpenErr('pdf.password', err); viewUnknown(errorText(err)); } };
   return null;
 }
 
@@ -1412,7 +1433,7 @@ VIEW.pptx = async function(){
   const count = host.querySelectorAll('.pptx-preview-slide-wrapper').length;
   if (count) setMeta(`${count} slayd`);
   ZM = zoomable(vbody, host, { min: .6, max: 5 });
-  return () => { try { pv.destroy && pv.destroy(); } catch {} };
+  return () => { try { pv.destroy && pv.destroy(); } catch { /* library teardown, best effort */ } };
 };
 
 /* ---------- PowerPoint 97-2003 (.ppt): slide text ---------- */
@@ -1491,7 +1512,7 @@ function cellText(c, preferW){
   if (c.t === 'b') return c.v ? 'TRUE' : 'FALSE';
   if (c.t === 'n') {
     const z = c.z && c.z !== 'General' ? String(c.z) : '';
-    if (z) { try { return XLSX.SSF.format(z, c.v); } catch {} if (/[dy]/i.test(z.replace(/\[[^\]]*\]|"[^"]*"|\\./g, ''))) return excelDate(c.v, z); }
+    if (z) { try { return XLSX.SSF.format(z, c.v); } catch { /* a format code it cannot read */ } if (/[dy]/i.test(z.replace(/\[[^\]]*\]|"[^"]*"|\\./g, ''))) return excelDate(c.v, z); }
     try { return XLSX.SSF.format('General', c.v); } catch { return String(c.v); }
   }
   if (c.t === 'd' && c.v instanceof Date) return c.v.toISOString().slice(0, 10);
@@ -1654,7 +1675,7 @@ function detectJson(text, ext){
   if (/^[\[{]/.test(t)) { try { JSON.parse(t); return { mode: 'json', pretty: jsonPretty(t) }; } catch (e) { if (/^(json|geojson|har)$/.test(ext)) return { mode: 'bad', err: e.message }; } }
   const lines = t.split(/\r?\n/).filter(l => l.trim());
   if (lines.length > 1 && lines.length < 200000 && /^[\[{]/.test(lines[0].trim())) {
-    try { lines.forEach(l => JSON.parse(l)); return { mode: 'jsonl', pretty: lines.map(l => jsonPretty(l.trim())).join('\n\n'), count: lines.length }; } catch {}
+    try { lines.forEach(l => JSON.parse(l)); return { mode: 'jsonl', pretty: lines.map(l => jsonPretty(l.trim())).join('\n\n'), count: lines.length }; } catch { /* not JSON Lines */ }
   }
   return null;
 }
@@ -1744,7 +1765,7 @@ VIEW.image = async function(){
       if (res.tiles.length) { tiles = res.tiles; DW = res.dw; }
       el = c; k = NW / c.width;
       URL.revokeObjectURL(burl); burl = ''; probe.removeAttribute('src');      // the canvas holds the pixels now
-    } catch (e) { if (tiles) tiles.forEach(t => t.bm.close()); tiles = null; el = probe; k = 1; }      // fall back to the plain picture
+    } catch (e) { logErr('image.worker', e); if (tiles) tiles.forEach(t => t.bm.close()); tiles = null; el = probe; k = 1; }      // fall back to the plain picture
     finally { if (w) w.terminate(); if (imgWorker === w) imgWorker = null; }
   }
   blob = null;
@@ -1921,7 +1942,7 @@ async function readLib(blob, name, password){
   const arr = await arc.getFilesArray();
   const enc = password ? false : await arc.hasEncryptedData().catch(() => null);
   const files = arr.map(({ file, path }) => ({ path: (path || '') + file.name, size: file.size, date: file.lastModified ? new Date(file.lastModified) : null, get: () => file.extract() })).filter(f => !junk(f.path));
-  return { files, encrypted: enc === true, close(){ try { arc.close && arc.close(); } catch {} } };
+  return { files, encrypted: enc === true, close(){ try { arc.close && arc.close(); } catch { /* already closed */ } } };
 }
 async function gunzip(blob){
   if (typeof DecompressionStream === 'undefined') throw new Error('nogz');
@@ -1976,7 +1997,7 @@ function askArchivePassword(wrong){
       if (r.files.length) await r.files[0].get();   /* a wrong password only shows up on extraction */
       cur.arc = { ...a, files: r.files, tree: buildTree(r.files), encrypted: false, password: pw };
       renderArchive();
-    } catch { askArchivePassword(true); }
+    } catch { askArchivePassword(true); }          // a wrong password shows up only here
   };
   return null;
 }
@@ -2002,7 +2023,7 @@ function renderArchive(){
     const me = cur; a.scroll = vbody.scrollTop;
     loading(T('Arxivdan çiqarilmoqda…'));
     let blob;
-    try { blob = await f.get(); } catch (err) { console.error(err); if (cur === me) { renderArchive(); toast(T('Bu faylni arxivdan çiqarib bölmadi.')); } return; }
+    try { blob = await f.get(); } catch (err) { console.error(err); logErr('archive.extract', err); if (cur === me) { renderArchive(); toast(T('Bu faylni arxivdan çiqarib bölmadi.')); } return; }
     if (cur !== me) return;
     STACK.push({ f: stripCur(), arc: a });
     openFile({ url: URL.createObjectURL(blob), name: [...a.folder, f.name].join('/'), size: blob.size, blob, inArchive: a.name }, { child: true });
@@ -2014,7 +2035,7 @@ window.bitikBackArchive = () => { if (cur && cur.arc && cur.arc.folder.length &&
 const OFFICE_NAMES = { vsd:'Visio çizmasi (eski format)', vss:'Visio trafareti', vst:'Visio şabloni', mpp:'Project rejasi', mpt:'Project şabloni', one:'OneNote daftari', onetoc2:'OneNote daftari', onepkg:'OneNote paketi', pub:'Publisher naşri', accdb:'Access maʼlumotlar bazasi', accde:'Access maʼlumotlar bazasi', mdb:'Access maʼlumotlar bazasi', msg:'Outlook xati', oft:'Outlook şabloni', pst:'Outlook arxivi', ost:'Outlook arxivi', xsn:'InfoPath formasi' };
 VIEW.office = () => viewUnknown(T(OFFICE_NAMES[cur.d.ext] || 'Office fayli') + '. ' + T('Bu turdagi faylni içida körsatib bölmaydi — uni Microsoft ilovasida oçing.'));
 VIEW.unknown = async function(){
-  try { const u8 = new Uint8Array(await getHead(8192)); if (u8.length && looksText(u8)) return VIEW.text(); } catch {}
+  try { const u8 = new Uint8Array(await getHead(8192)); if (u8.length && looksText(u8)) return VIEW.text(); } catch { /* unreadable: a file card */ }
   return viewUnknown();
 };
 function viewUnknown(msg){
@@ -2034,20 +2055,84 @@ function viewUnknown(msg){
   return null;
 }
 const _vu = viewUnknown;
-VIEW.image = (orig => async function(){ try { return await orig(); } catch (e) { return _vu(/HEIC/.test(e.message) ? 'HEIC rasm formatini bu yerda körsatib bölmaydi. «Boşqa ilovada oçiş»ni tanlang.' : 'Rasmni oçib bölmadi.'); } })(VIEW.image);
+VIEW.image = (orig => async function(){ try { return await orig(); } catch (e) { if (!/HEIC/.test(e.message)) logErr('image.open', e); return _vu(/HEIC/.test(e.message) ? 'HEIC rasm formatini bu yerda körsatib bölmaydi. «Boşqa ilovada oçiş»ni tanlang.' : 'Rasmni oçib bölmadi.'); } })(VIEW.image);
 VIEW.video = (orig => async function(){ try { return await orig(); } catch { return _vu('codec'); } })(VIEW.video);
 VIEW.audio = (orig => async function(){ try { return await orig(); } catch { return _vu('codec'); } })(VIEW.audio);
+
+/* ---------- diagnostics ----------
+   The error journals of this page and of the Android side, as text the user can copy and hand over. Nothing is
+   sent anywhere; the journals hold no file names or document text (errlog.js, Journal.java). */
+function diagText(){
+  let nat = null;
+  try { const s = NATIVE && NATIVE.diagInfo && NATIVE.diagInfo(); if (typeof s === 'string' && s) nat = JSON.parse(s); } catch (e) { logErr('diag.info', e); }
+  nat = nat && typeof nat === 'object' ? nat : {};
+  const p2 = n => String(n).padStart(2, '0');
+  const ts = t => { const d = new Date(t); return isNaN(d) ? '?' : `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`; };
+  const tz = () => { const o = -new Date().getTimezoneOffset(); return 'UTC' + (o < 0 ? '-' : '+') + p2(Math.floor(Math.abs(o) / 60)) + ':' + p2(Math.abs(o) % 60); };
+  const chrome = (/Chrome\/([\d.]+)/.exec(navigator.userAgent) || [])[1];
+  const lines = [
+    `Bitik ${nat.app || (window.BitikErr && BitikErr.version) || '__VERSION__'}${nat.code ? ' (' + nat.code + ')' : ''}`,
+    nat.sdk ? `Android ${nat.android} (API ${nat.sdk}) · ${nat.maker || ''} ${nat.model || ''}`.trim() : 'Android: -',
+    nat.webview ? `WebView ${nat.webview} ${nat.webviewVersion || ''}`.trim() : `WebView: ${chrome ? 'Chrome ' + chrome : '-'}`,
+    `Locale ${nat.locale || navigator.language || '-'} · UI ${window.I18N ? I18N.lang : '-'} · ${innerWidth}×${innerHeight} @${+(devicePixelRatio || 1).toFixed(2)}${matchMedia('(prefers-color-scheme: dark)').matches ? ' · dark' : ''}`,
+    `Time ${ts(Date.now()).slice(0, 16)} ${tz()}`
+  ];
+  const block = (title, list) => {
+    lines.push('', `${title}: ${list.length}`);
+    list.slice().reverse().forEach((o, i) => {          // newest first
+      const head = [`#${i + 1} ${ts(o.t)}${o.n > 1 ? ` ×${o.n} (last ${ts(o.l).slice(11)})` : ''}`, o.p, o.w, o.k, o.x, o.v && 'v' + o.v].filter(Boolean).join(' · ');
+      lines.push(head, (o.e || 'Error') + (o.m ? ': ' + o.m : ''));
+      if (o.s) lines.push(...String(o.s).split('\n').map(l => '  ' + l));
+    });
+  };
+  const js = window.BitikErr ? BitikErr.entries() : [], an = Array.isArray(nat.journal) ? nat.journal : [];
+  block('Page errors', js);
+  if (NATIVE) block('Android errors', an);
+  return { text: lines.join('\n'), count: js.length + an.length };
+}
+function openDiag(){
+  closeDlg();
+  dlgEl = document.createElement('div'); dlgEl.className = 'dlg-back';
+  dlgEl.innerHTML = `<div class="dlg diag" role="dialog" aria-modal="true" aria-labelledby="diagTitle" tabindex="-1"><h2 id="diagTitle">Diagnostika</h2>`
+    + `<p class="diag-note">Bu matn heç qayerga özi yuborilmaydi va unda fayl nomlari yoki hujjat matni yöq.</p>`
+    + `<p class="diag-empty" hidden>Hozirça heç qanday xato yozilmagan.</p><pre class="diag-text" data-noi18n tabindex="0"></pre>`
+    + `<div class="diag-acts"><button class="btn small primary" data-a="copy">${svgI(IC.copy)}Nusxalaş</button><button class="btn small" data-a="clear">Tozalaş</button><button class="btn small" data-a="close">Yopiş</button></div></div>`;
+  const me = dlgEl, box = me.querySelector('.dlg');
+  let text = '';
+  const render = () => { const d = diagText(); text = d.text; me.querySelector('.diag-text').textContent = text; me.querySelector('.diag-empty').hidden = d.count > 0; };
+  me.addEventListener('click', e => {
+    if (e.target === me) { closeDlg(); return; }
+    const a = e.target.closest('[data-a]'); if (!a) return;
+    if (a.dataset.a === 'close') closeDlg();
+    else if (a.dataset.a === 'clear') {
+      if (window.BitikErr) BitikErr.clear();
+      try { NATIVE && NATIVE.diagClear && NATIVE.diagClear(); } catch (err) { logErr('bridge.diagClear', err); }
+      render(); toast(T('Jurnal tozalandi'));
+    } else if (a.dataset.a === 'copy') {
+      const ok = () => toast(T('Nusxa olindi')), fail = () => toast(T('Nusxa olib bölmadi'));
+      if (NATIVE && NATIVE.copy) { try { NATIVE.copy(text); ok(); return; } catch (err) { logErr('bridge.copy', err); } }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, err => { logErr('diag.clipboard', err); fail(); });
+      else fail();
+    }
+  });
+  me.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeDlg(); } });
+  me.renderDiag = render;
+  render();
+  document.body.appendChild(me);
+  box.focus();
+}
+$('#diagBtn').onclick = openDiag;
 
 /* ---------- start ---------- */
 $('#langSlot').replaceWith(I18N.button());
 /* the language changed in place: lists built in code (dates, counts) are built again */
-document.addEventListener('bitik:lang', () => { renderRecent(); renderFav(); syncFavBtn(); });
+document.addEventListener('bitik:lang', () => { renderRecent(); renderFav(); syncFavBtn(); if (dlgEl && dlgEl.renderDiag) dlgEl.renderDiag(); });
 saveRecent(loadRecent());
 renderFav();
 renderRecent();
 syncBars();
 checkFav();
-try { NATIVE && NATIVE.favPrune && NATIVE.favPrune(JSON.stringify(loadFav().map(x => x.uri))); } catch {}
+try { NATIVE && NATIVE.favPrune && NATIVE.favPrune(JSON.stringify(loadFav().map(x => x.uri))); } catch (e) { logErr('bridge.favPrune', e); }
 /* A file opened from another app (Telegram...) is shown by a second Bitik screen with its own page. When the user
    stars a file there, this page is still open with the old lists, so re-read them whenever the stored lists change
    or this screen comes back to the front. */

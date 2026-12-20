@@ -127,6 +127,12 @@ const R = [
 
 ['Maxfiylik siyosati', 'Privacy policy', 'Политика конфиденциальности', 'Qupıyalıq siyasatı'],
 ['Litsenziyalar', 'Licenses', 'Лицензии', 'Licenziyalar'],
+['Diagnostika', 'Diagnostics', 'Диагностика', 'Diagnostika'],
+['Bu matn heç qayerga özi yuborilmaydi va unda fayl nomlari yoki hujjat matni yöq.', 'This text is never sent anywhere by itself, and it contains no file names or document text.', 'Этот текст никуда не отправляется сам и не содержит имён файлов или текста документов.', 'Bul tekst hesh qayaqqa ózi jiberilmeydi hám onda fayl atları yamasa hújjet teksti joq.'],
+['Hozirça heç qanday xato yozilmagan.', 'No errors have been recorded.', 'Ошибок пока не записано.', 'Házirshe hesh qanday qáte jazılmaǵan.'],
+['Nusxalaş', 'Copy', 'Копировать', 'Nusqalaw'],
+['Tozalaş', 'Clear', 'Очистить', 'Tazalaw'],
+['Jurnal tozalandi', 'Log cleared', 'Журнал очищен', 'Jurnal tazalandı'],
 ['Oçiq kodli litsenziyalar', 'Open-source licenses', 'Лицензии открытого ПО', 'Ashıq kodlı licenziyalar'],
 ['Bitik quyidagi oçiq kodli dasturlar va şriftlardan foydalanadi. Ularning mualliflariga rahmat.', 'Bitik uses the following open-source software and fonts. Thanks to their authors.', 'Bitik использует следующие программы и шрифты с открытым кодом. Спасибо их авторам.', 'Bitik tómendegi ashıq kodlı baǵdarlamalar hám shriftlerden paydalanadı. Olardıń avtorlarına raxmet.'],
 ['Kutubxonalar', 'Libraries', 'Библиотеки', 'Kitapxanalar'],

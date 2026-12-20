@@ -10,6 +10,7 @@ import android.content.UriPermission;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageInfo;
 import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -94,11 +95,11 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        try { if (linkDialog != null && linkDialog.isShowing()) linkDialog.dismiss(); } catch (Exception ignored) { }
+        try { if (linkDialog != null && linkDialog.isShowing()) linkDialog.dismiss(); } catch (Exception ignored) { /* window already gone */ }
         linkDialog = null;
         if (web != null && !webDead) {
             webDead = true;
-            try { if (root != null) root.removeView(web); web.destroy(); } catch (Exception ignored) { }
+            try { if (root != null) root.removeView(web); web.destroy(); } catch (Exception ignored) { /* teardown, best effort */ }
         }
         super.onDestroy();
     }
@@ -149,6 +150,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Journal.init(this);
         web = new WebView(this);
         root = new FrameLayout(this);
         statusBg = new View(this);
@@ -222,7 +224,9 @@ public class MainActivity extends Activity {
                 // A huge or hostile file can kill the WebView renderer; without this the whole app would crash.
                 // Every WebView that shared the dead renderer gets this call, each in its own activity.
                 if (view == web) webDead = true;
-                try { if (root != null) root.removeView(view); view.destroy(); } catch (Exception ignored) { }
+                // the page dies with its renderer and cannot report this itself; the journal knows what it showed
+                if (view == web) Journal.note("renderer", detail != null && detail.didCrash() ? "renderer crashed" : "renderer killed by the system (memory)", null);
+                try { if (root != null) root.removeView(view); view.destroy(); } catch (Exception ignored) { /* teardown, best effort */ }
                 if (isFinishing() || isDestroyed()) return true;
                 Toast.makeText(MainActivity.this, I18n.t(MainActivity.this, "render_gone"), Toast.LENGTH_LONG).show();
                 if (isExternalLaunch()) { finish(); return true; }   // back to the app that sent the file
@@ -305,7 +309,7 @@ public class MainActivity extends Activity {
                     }
                     boolean seeked = false;
                     if (in instanceof java.io.FileInputStream) {
-                        try { ((java.io.FileInputStream) in).getChannel().position(start); seeked = true; } catch (Exception ignored) { }
+                        try { ((java.io.FileInputStream) in).getChannel().position(start); seeked = true; } catch (Exception ignored) { /* skip() below */ }
                     }
                     if (!seeked) { long skipped = 0; while (skipped < start) { long k = in.skip(start - skipped); if (k <= 0) break; skipped += k; } }
                     long len = end - start + 1;
@@ -317,6 +321,7 @@ public class MainActivity extends Activity {
             if (f.size > 0) h.put("Content-Length", String.valueOf(f.size));
             return new WebResourceResponse(f.mime, null, 200, "OK", h, in);
         } catch (Exception e) {
+            Journal.log("serveFile", e);          // the page only sees a 404: the reason (permission gone, provider failed) is here
             return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", h, new ByteArrayInputStream(new byte[0]));
         }
     }
@@ -342,7 +347,7 @@ public class MainActivity extends Activity {
                 if (!c.isNull(0)) name = c.getString(0);
                 if (!c.isNull(1)) size = c.getLong(1);
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { /* provider without metadata */ }
         if (name == null) name = uri.getLastPathSegment();
         if (name == null) name = "Fayl";
         String mime = getContentResolver().getType(uri);
@@ -359,7 +364,7 @@ public class MainActivity extends Activity {
         if (size < 0) {
             try (android.content.res.AssetFileDescriptor afd = getContentResolver().openAssetFileDescriptor(uri, "r")) {
                 if (afd != null) size = afd.getLength();
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) { /* size stays unknown */ }
         }
         String token = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
         files.put(token, new FileRef(uri, name, mime, size));
@@ -386,7 +391,7 @@ public class MainActivity extends Activity {
                 String parent = slash > colon ? id.substring(0, slash) : (colon >= 0 ? id.substring(0, colon + 1) : null);
                 if (parent != null) return DocumentsContract.buildDocumentUri(uri.getAuthority(), parent).toString();
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { /* the picker opens near the file */ }
         return uri.toString();
     }
 
@@ -397,7 +402,7 @@ public class MainActivity extends Activity {
         try {
             for (UriPermission p : getContentResolver().getPersistedUriPermissions())
                 if (p.isReadPermission() && p.getUri().equals(uri)) return true;
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { /* then a private copy is made */ }
         return false;
     }
 
@@ -480,10 +485,10 @@ public class MainActivity extends Activity {
             if (p instanceof Uri) uri = (Uri) p;
         }
         if (uri == null || isPrivatePath(uri)) return;
-        try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
+        try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { /* not every grant is persistable */ }
         pendingIncoming = register(uri);
         if (isExternalLaunch()) {
-            try { JSONObject o = new JSONObject(pendingIncoming); o.put("external", true); pendingIncoming = o.toString(); } catch (Exception ignored) { }
+            try { JSONObject o = new JSONObject(pendingIncoming); o.put("external", true); pendingIncoming = o.toString(); } catch (Exception ignored) { /* register() failed: "" */ }
         }
         deliverIncoming();
     }
@@ -513,10 +518,10 @@ public class MainActivity extends Activity {
         } else if (req == REQ_OPEN) {
             if (result != RESULT_OK || data == null || data.getData() == null) return;
             Uri uri = data.getData();
-            try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
+            try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { /* not every grant is persistable */ }
             String json = register(uri);
             /* remember where the file came from, so Back can return to that folder in the picker */
-            try { JSONObject o = new JSONObject(json); o.put("fromPicker", true); o.put("pickerAt", folderOf(uri)); json = o.toString(); } catch (Exception ignored) { }
+            try { JSONObject o = new JSONObject(json); o.put("fromPicker", true); o.put("pickerAt", folderOf(uri)); json = o.toString(); } catch (Exception ignored) { /* register() failed: "" */ }
             web.evaluateJavascript("window.bitikPicked && window.bitikPicked(" + JSONObject.quote(json) + ")", null);
         } else if (req == REQ_SAVE) {
             final String name = pendingName;
@@ -528,10 +533,10 @@ public class MainActivity extends Activity {
                 boolean ok = false;
                 try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
                     if (out != null) { out.write(bytes); ok = true; }
-                } catch (Exception e) {
+                } catch (Exception e) {          // some providers do not know "wt"
                     try (OutputStream out = getContentResolver().openOutputStream(uri, "w")) {
                         if (out != null) { out.write(bytes); ok = true; }
-                    } catch (Exception ignored) { }
+                    } catch (Exception e2) { Journal.log("saveFile.write", e2); }
                 }
                 final boolean fok = ok;
                 runOnUiThread(() -> notifySaved(fok, name));
@@ -698,7 +703,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setBars(String top, String bottom) {
             runOnUiThread(() -> {
-                try { barTop = Color.parseColor(top.trim()); barBottom = Color.parseColor(bottom.trim()); applyBarColors(); } catch (Exception ignored) { }
+                try { barTop = Color.parseColor(top.trim()); barBottom = Color.parseColor(bottom.trim()); applyBarColors(); } catch (Exception e) { Journal.log("setBars", e); }
             });
         }
 
@@ -755,7 +760,7 @@ public class MainActivity extends Activity {
                 i.setType("*/*");
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
                 if (at != null && !at.isEmpty() && Build.VERSION.SDK_INT >= 26) {
-                    try { i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(at)); } catch (Exception ignored) { }
+                    try { i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(at)); } catch (Exception ignored) { /* default folder */ }
                 }
                 try { startActivityForResult(i, REQ_OPEN); }
                 catch (ActivityNotFoundException e) { Toast.makeText(MainActivity.this, I18n.t(MainActivity.this, "pick_none"), Toast.LENGTH_LONG).show(); }
@@ -845,6 +850,7 @@ public class MainActivity extends Activity {
                     }
                     callback(cb, o.toString());
                 } catch (Exception e) {
+                    Journal.log("favAdd", e);
                     callback(cb, "{\"error\":\"fail\"}");
                 }
             }).start();
@@ -862,6 +868,7 @@ public class MainActivity extends Activity {
                     o.put("uri", copy.toString()); o.put("name", name); o.put("mime", mime); o.put("size", bytes.length); o.put("copied", true);
                     callback(cb, o.toString());
                 } catch (Exception e) {
+                    Journal.log("favSaveBlob", e);
                     callback(cb, "{\"error\":\"fail\"}");
                 }
             }).start();
@@ -879,7 +886,7 @@ public class MainActivity extends Activity {
                         try { ok = available(Uri.parse(in.getString(i))); } catch (Exception e) { ok = false; }
                         out.put(ok);
                     }
-                } catch (Exception ignored) { }
+                } catch (Exception e) { Journal.log("favCheck", e); }
                 callback(cb, out.toString());
             }).start();
         }
@@ -892,7 +899,7 @@ public class MainActivity extends Activity {
                 if (!FavProvider.AUTH.equals(u.getAuthority()) || u.getPathSegments().size() != 2) return;
                 File dir = new File(FavProvider.root(MainActivity.this), u.getPathSegments().get(0));
                 if (dir.getCanonicalPath().startsWith(FavProvider.root(MainActivity.this).getCanonicalPath() + File.separator)) deleteTree(dir);
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) { /* best-effort cleanup */ }
         }
 
         /** Deletes copies that no favourite refers to any more (e.g. after an undo window was cut short). */
@@ -907,7 +914,7 @@ public class MainActivity extends Activity {
                 }
                 File[] dirs = FavProvider.root(MainActivity.this).listFiles();
                 if (dirs != null) for (File d : dirs) if (!keep.contains(d.getName())) deleteTree(d);
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) { /* best-effort cleanup */ }
         }
 
         @JavascriptInterface
@@ -916,6 +923,40 @@ public class MainActivity extends Activity {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                 if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Bitik", text));
             });
+        }
+
+        /** Diagnostics sheet: what the page cannot know itself (app, Android, device, WebView, locale) and the
+         *  Android journal, as JSON. Runs on the bridge thread, so reading the journal file is fine here. */
+        @JavascriptInterface
+        @SuppressWarnings("deprecation")
+        public String diagInfo() {
+            JSONObject o = new JSONObject();
+            try {
+                try {
+                    PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0);
+                    o.put("app", p.versionName); o.put("code", Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : p.versionCode);
+                } catch (Exception e) { Journal.log("diagInfo.app", e); }
+                o.put("android", Build.VERSION.RELEASE); o.put("sdk", Build.VERSION.SDK_INT);
+                o.put("maker", Build.MANUFACTURER); o.put("model", Build.MODEL);
+                if (Build.VERSION.SDK_INT >= 26) {
+                    PackageInfo w = WebView.getCurrentWebViewPackage();
+                    if (w != null) { o.put("webview", w.packageName); o.put("webviewVersion", w.versionName); }
+                }
+                o.put("locale", Locale.getDefault().toLanguageTag());
+                o.put("journal", Journal.entries());
+            } catch (Exception e) { Journal.log("diagInfo", e); }
+            return o.toString();
+        }
+
+        @JavascriptInterface
+        public void diagClear() {
+            Journal.clear();
+        }
+
+        /** What the viewer shows now (kind, extension, size bucket), for a renderer crash record. */
+        @JavascriptInterface
+        public void diagNote(String kind, String ext, String size) {
+            Journal.setView(kind, ext, size);
         }
 
         @JavascriptInterface

@@ -40,6 +40,7 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Journal.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT < 35) { getWindow().setStatusBarColor(Color.BLACK); getWindow().setNavigationBarColor(Color.BLACK); }
         if (state != null) { position = state.getInt("pos", 0); wasPlaying = state.getBoolean("playing", true); }
@@ -89,6 +90,7 @@ public class PlayerActivity extends Activity {
         });
         video.setOnCompletionListener(mp -> controls.show(0));
         video.setOnErrorListener((mp, what, extra) -> {
+            Journal.note("player", "MediaPlayer error " + what + "/" + extra, mime != null && mime.matches("(video|audio)/[\\w.+-]{1,40}") ? mime : "");
             showError(root, uri, mime);
             return true;
         });
@@ -120,7 +122,7 @@ public class PlayerActivity extends Activity {
             Intent c = Intent.createChooser(i, I18n.t(this, "open_with"));
             c.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[]{
                     new ComponentName(this, MainActivity.class), new ComponentName(this, OpenActivity.class), new ComponentName(this, PlayerActivity.class)});
-            try { startActivity(c); } catch (ActivityNotFoundException ignored) { }
+            try { startActivity(c); } catch (ActivityNotFoundException ignored) { /* no other player */ }
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(20);
