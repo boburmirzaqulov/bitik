@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Test-only helper for tests/device: plays "the other app" (Telegram, a file manager) that hands a file to Bitik.
+     Never shipped; built by tests/device/build-caller.sh with a throwaway key. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="uz.bitik.devtest">
+
+    <queries>
+        <package android:name="uz.bitik.muharrir" />
+    </queries>
+
+    <application android:label="Bitik test caller" android:allowBackup="false">
+        <activity
+            android:name=".Caller"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- Like a messenger's FileProvider: private, readable only through the grant that comes with the intent.
+             The second authority contains "telegram", which Bitik treats as a temporary source. -->
+        <provider
+            android:name=".Files"
+            android:authorities="uz.bitik.devtest.files;uz.bitik.devtest.telegram"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>
