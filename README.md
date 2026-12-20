@@ -57,6 +57,7 @@ npm test
 | `tests/rotate.test.js` | Rasm va PDF'ni 90° burish, eslab qolish, qidiruv belgilari; Word'da ekranni yotqizish |
 | `tests/fullscreen.test.js` | Bir bosishda toʻliq ekran: panellar yashirinishi, matn joyida qolishi, ikki marta bosish/sudrash/havolalar ta'sir qilmasligi, Ortga |
 | `tests/lang.test.js` | Til almashganda sahifa qayta yuklanmasligi, oʻzbekcha matn aynan tiklanishi, roʻyxatlar va hujjat matni |
+| `tests/zoom.test.js` | Kichraytirish fayl eni bilan cheklanishi, rezinadek tortilib qaytishi va titrash (PDF, Word, keng jadval, rasm) |
 | `tests/home.test.js` | Bosh sahifa roʻyxatlari: tanlanganlar, soʻnggi fayllar, oʻchirish animatsiyasi |
 | `tests/units.test.js` | Lugʻat (tarjimalar toʻliqligi, yangi alifbo), lotin ↔ kirill oʻgirish qoidalari, havolalarni tasniflash |
 

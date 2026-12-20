@@ -23,6 +23,7 @@ import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.graphics.Insets;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -719,6 +720,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void finishView() {
             if (isExternalLaunch()) runOnUiThread(MainActivity.this::finish);
+        }
+
+        /** A short tick, e.g. when a pinched file springs back to the screen width. It follows the phone's
+         *  touch feedback setting, so no VIBRATE permission is needed. */
+        @JavascriptInterface
+        public void haptic() {
+            runOnUiThread(() -> { if (web != null) web.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK); });
         }
 
         /** Full screen reading: hide (true) or show (false) the status and navigation bars. */
