@@ -33,7 +33,7 @@ const FAKE_BRIDGE = `window.BitikAndroid = new Proxy({}, { get: (t, k) =>
  *   page.errors uncaught errors and console errors, including CSP violations
  */
 async function open(browser, pageName, opts = {}) {
-  const ctx = opts.context || await browser.newContext({ viewport: { width: 420, height: 860 }, acceptDownloads: true, reducedMotion: opts.reducedMotion ? 'reduce' : 'no-preference' });
+  const ctx = opts.context || await browser.newContext({ viewport: { width: 420, height: 860 }, acceptDownloads: true, hasTouch: !!opts.touch, reducedMotion: opts.reducedMotion ? 'reduce' : 'no-preference' });
   if (!opts.context) {
     await ctx.route(/^https:\/\/appassets\.androidplatform\.net\//, route => {
       const u = new URL(route.request().url());
@@ -79,6 +79,17 @@ async function tapEverything(page) {
   return n;
 }
 
+/** A two-finger pinch around (x, y): the fingers go from `from` px apart to `to` px apart; release: lift them.
+ *  Needs a page opened with { touch: true }. */
+async function pinch(page, x, y, from, to, { steps = 8, release = true } = {}) {
+  const cdp = page.__cdp || (page.__cdp = await page.context().newCDPSession(page));
+  const pts = d => [{ x: x - d / 2, y, id: 1 }, { x: x + d / 2, y, id: 2 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(from) });
+  for (let i = 1; i <= steps; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(from + (to - from) * i / steps) }); await page.waitForTimeout(20); }
+  if (release) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+async function liftFingers(page) { await page.__cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+
 const text = (page, sel = '#vbody') => page.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, sel);
 
-module.exports = { BASE, ASSETS, launch: () => chromium.launch(), requireBuild, sample, open, openFile, tapEverything, text };
+module.exports = { BASE, ASSETS, launch: () => chromium.launch(), requireBuild, sample, open, openFile, tapEverything, text, pinch, liftFingers };

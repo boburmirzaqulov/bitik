@@ -885,37 +885,85 @@ function setFull(on){
 
 /* ================= pinch zoom (all document viewers) ================= */
 let ZM = null;
+/* a short tick from the phone (the Android side uses the system's touch feedback, so no permission is needed) */
+const haptic = () => { try { NATIVE && NATIVE.haptic && NATIVE.haptic(); } catch {} };
+/* How wide the file itself is on screen. Wrappers stretch to the screen width whatever the file's size, so look
+   through any child that is as wide as its parent, down to the pages (PDF pages, Word sections, a sheet's table). */
+const ZOOM_FLOOR_MIN = 0.1;   // a very wide sheet stops here, so its letters stay specks rather than vanish
+function contentWidth(el, depth = 0){
+  const own = el.getBoundingClientRect().width;
+  let widest = null, w = 0, left = Infinity, right = -Infinity;
+  for (const c of el.children) {
+    const r = c.getBoundingClientRect(); if (!r.width) continue;
+    if (r.width > w) { w = r.width; widest = c; }
+    left = Math.min(left, r.left); right = Math.max(right, r.right);
+  }
+  if (!widest) return own;
+  if (w >= own - 1 && depth < 4) return contentWidth(widest, depth + 1);      // a wrapper as wide as its parent: look inside
+  return right - left;                                                       // the children side by side (cells) or one under another (pages)
+}
+/* Pinch zoom for page-like views. Zooming out stops where the file is as wide as the screen (a wider file, like a
+   big sheet, may go down until it fits). A pinch may pull past that with resistance; let go, and the file springs
+   back to the screen width with a short tick. */
 function zoomable(scroller, inner, opts = {}){
   const st = { scroller, inner, z: opts.z || 1, base: opts.base || 1, min: opts.min || 0.5, max: opts.max || 5, fluid: !!opts.fluid };
+  /* the smallest zoom: the file as wide as the screen, never more than 1 (the first view) nor less than min */
+  st.floor = () => { const w = contentWidth(inner); return w ? Math.max(ZOOM_FLOOR_MIN, Math.min(1, st.z * scroller.clientWidth / w)) : 1; };   // a file wider than the screen may shrink until it fits
   scroller.style.touchAction = 'pan-x pan-y';
   st.apply = () => { if (st.fluid) inner.style.width = scroller.clientWidth + 'px'; inner.style.zoom = st.base * st.z; opts.onChange && opts.onChange(st.z); };
-  st.to = (nz, fx, fy) => {
-    nz = Math.max(st.min, Math.min(st.max, nz)); if (Math.abs(nz - st.z) < 1e-3) return;
+  st.to = (nz, fx, fy, soft) => {          // soft: a pinch may pull below the floor (down to half of it)
+    const fl = st.floor(); nz = Math.min(st.max, Math.max(soft ? fl * 0.5 : fl, nz)); if (Math.abs(nz - st.z) < 1e-3) return;
     const vr = scroller.getBoundingClientRect(); if (fx == null) { fx = vr.width / 2; fy = vr.height / 2; }
     const r = inner.getBoundingClientRect();
     const px = (vr.left + fx - r.left) / (r.width || 1), py = (vr.top + fy - r.top) / (r.height || 1);
     st.z = nz; st.apply();
+    /* Text doesn't shrink exactly in step with the zoom (font sizes round), so a file held at its floor can end up a
+       little narrower or wider than the screen. Measure again and correct, a few times at most. */
+    if (!soft && nz === fl && fl < 1) for (let i = 0; i < 6; i++) {
+      const f = st.floor(); if (Math.abs(f - st.z) < 0.002) break;
+      st.z = Math.min(st.max, f); st.apply();
+    }
     const r2 = inner.getBoundingClientRect();
     scroller.scrollLeft += r2.left + px * r2.width - (vr.left + fx);
     scroller.scrollTop += r2.top + py * r2.height - (vr.top + fy);
   };
   st.commit = () => { opts.onCommit && opts.onCommit(st.z); };
-  let pinch = null, raf = 0, last = 0, lx = 0, ly = 0, sx = 0, sy = 0, moved = false, wt = 0;
+  let pinch = null, raf = 0, last = 0, lx = 0, ly = 0, sx = 0, sy = 0, moved = false, wt = 0, snapRaf = 0;
   const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  /* back to the floor in a quarter second, around the point the fingers left */
+  const snapBack = (fl, fx, fy) => {
+    const from = st.z, t0 = performance.now();
+    const step = now => {
+      const p = Math.min(1, (now - t0) / 240), e = 1 - Math.pow(1 - p, 3);
+      st.to(from + (fl - from) * e, fx, fy, true);
+      if (p < 1) snapRaf = requestAnimationFrame(step); else { snapRaf = 0; st.to(0, fx, fy); haptic(); st.commit(); }   // 0: settle exactly on the floor measured now
+    };
+    snapRaf = requestAnimationFrame(step);
+  };
   const onStart = e => {
-    if (e.touches.length === 2) { pinch = { d: dist(e.touches) || 1, z: st.z }; moved = true; e.preventDefault(); }
+    if (e.touches.length === 2) { cancelAnimationFrame(snapRaf); snapRaf = 0; pinch = { d: dist(e.touches) || 1, z: st.z, fl: st.floor(), cx: 0, cy: 0 }; moved = true; e.preventDefault(); }
     else if (e.touches.length === 1) { moved = false; sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
   };
   const onMove = e => {
     if (pinch && e.touches.length === 2) {
       e.preventDefault();
       const t = e.touches, vr = scroller.getBoundingClientRect();
-      const cx = (t[0].clientX + t[1].clientX) / 2 - vr.left, cy = (t[0].clientY + t[1].clientY) / 2 - vr.top, nz = pinch.z * dist(t) / pinch.d;
-      cancelAnimationFrame(raf); raf = requestAnimationFrame(() => st.to(nz, cx, cy));
+      const cx = (t[0].clientX + t[1].clientX) / 2 - vr.left, cy = (t[0].clientY + t[1].clientY) / 2 - vr.top, raw = pinch.z * dist(t) / pinch.d;
+      // below the floor the file follows the fingers less and less, like pulling on rubber
+      const nz = raw >= pinch.fl ? raw : pinch.fl * Math.pow(raw / pinch.fl, 0.4);
+      pinch.cx = cx; pinch.cy = cy;
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(() => st.to(nz, cx, cy, true));
     } else if (e.touches.length === 1 && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 12) moved = true;
   };
   const onEnd = e => {
-    if (pinch) { if (e.touches.length < 2) { pinch = null; cancelAnimationFrame(raf); st.commit(); } return; }
+    if (pinch) {
+      if (e.touches.length < 2) {
+        const p = pinch; pinch = null; cancelAnimationFrame(raf);
+        const fl = st.floor();
+        if (st.z < fl - 0.003) snapBack(fl, p.cx, p.cy); else st.commit();
+      }
+      return;
+    }
     if (opts.doubleTap === false || moved || e.touches.length || e.changedTouches.length !== 1) return;
     const t = e.changedTouches[0], now = Date.now();
     if (now - last < 320 && Math.hypot(t.clientX - lx, t.clientY - ly) < 36) {
@@ -931,7 +979,7 @@ function zoomable(scroller, inner, opts = {}){
   let lw = scroller.clientWidth;
   const ro = new ResizeObserver(() => { if (scroller.clientWidth !== lw) { lw = scroller.clientWidth; opts.onResize && opts.onResize(st); st.apply(); } });
   ro.observe(scroller);
-  st.destroy = () => { ro.disconnect(); cancelAnimationFrame(raf); clearTimeout(wt); ['touchstart','touchmove','touchend','touchcancel'].forEach((ev, i) => scroller.removeEventListener(ev, [onStart, onMove, onEnd, onEnd][i])); scroller.removeEventListener('wheel', onWheel); inner.style.zoom = ''; };
+  st.destroy = () => { ro.disconnect(); cancelAnimationFrame(raf); cancelAnimationFrame(snapRaf); clearTimeout(wt); ['touchstart','touchmove','touchend','touchcancel'].forEach((ev, i) => scroller.removeEventListener(ev, [onStart, onMove, onEnd, onEnd][i])); scroller.removeEventListener('wheel', onWheel); inner.style.zoom = ''; };
   st.apply();
   return st;
 }
@@ -1741,7 +1789,18 @@ VIEW.image = async function(){
     if (tiles) { hi.style.visibility = 'hidden'; clearTimeout(hiT); hiT = setTimeout(drawHi, 140); }
   };
   const clamp = () => { const W = stage.clientWidth, H = stage.clientHeight, w = RW() * s, h = RH() * s; tx = w <= W ? (W - w) / 2 : Math.min(0, Math.max(W - w, tx)); ty = h <= H ? (H - h) / 2 : Math.min(0, Math.max(H - h, ty)); };
-  const zoomAt = (ns, cx, cy) => { ns = Math.max(base, Math.min(base * 8, ns)); tx = cx - (cx - tx) * ns / s; ty = cy - (cy - ty) * ns / s; s = ns; clamp(); apply(); };
+  const zoomAt = (ns, cx, cy, soft) => { ns = Math.max(soft ? base * 0.5 : base, Math.min(base * 8, ns)); tx = cx - (cx - tx) * ns / s; ty = cy - (cy - ty) * ns / s; s = ns; clamp(); apply(); };
+  /* smaller than the screen fit only while pinching: let go and it springs back with a short tick */
+  let rawS = 0, snapRaf = 0;
+  const snapBack = () => {
+    const W = stage.clientWidth, H = stage.clientHeight, s0 = s, x0 = tx, y0 = ty, x1 = (W - RW() * base) / 2, y1 = (H - RH() * base) / 2, t0 = performance.now();
+    const step = now => {
+      const p = Math.min(1, (now - t0) / 240), e = 1 - Math.pow(1 - p, 3);
+      s = s0 + (base - s0) * e; tx = x0 + (x1 - x0) * e; ty = y0 + (y1 - y0) * e; apply();
+      if (p < 1) snapRaf = requestAnimationFrame(step); else { snapRaf = 0; fit(); haptic(); }
+    };
+    snapRaf = requestAnimationFrame(step);
+  };
   fit();
   const pts = new Map(); let last = null, lastTap = 0;
   stage.onpointerdown = e => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); last = null;
@@ -1750,9 +1809,17 @@ VIEW.image = async function(){
     if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const r = stage.getBoundingClientRect(); const p = [...pts.values()];
     if (p.length === 1) { if (last && last.n === 1) { tx += p[0].x - last.x; ty += p[0].y - last.y; clamp(); apply(); } last = { n: 1, x: p[0].x, y: p[0].y }; }
-    else { const d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), cx = (p[0].x + p[1].x) / 2 - r.left, cy = (p[0].y + p[1].y) / 2 - r.top; if (last && last.n === 2) { tx += cx - last.cx; ty += cy - last.cy; zoomAt(s * d / last.d, cx, cy); } last = { n: 2, d, cx, cy }; }
+    else {
+      const d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), cx = (p[0].x + p[1].x) / 2 - r.left, cy = (p[0].y + p[1].y) / 2 - r.top;
+      if (last && last.n === 2) {
+        tx += cx - last.cx; ty += cy - last.cy;
+        rawS *= d / last.d;
+        zoomAt(rawS >= base ? rawS : base * Math.pow(rawS / base, 0.4), cx, cy, true);
+      } else { cancelAnimationFrame(snapRaf); rawS = s; }
+      last = { n: 2, d, cx, cy };
+    }
   };
-  const up = e => { pts.delete(e.pointerId); last = null; };
+  const up = e => { const pinched = pts.size === 2; pts.delete(e.pointerId); last = null; if (pinched && s < base * 0.997) snapBack(); };
   stage.onpointerup = up; stage.onpointercancel = up;
   stage.onwheel = e => { e.preventDefault(); const r = stage.getBoundingClientRect(); zoomAt(s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); };
   let lastBox = null;
@@ -1765,7 +1832,7 @@ VIEW.image = async function(){
   ro.observe(stage);
   vfoot.hidden = false; vfoot.innerHTML = `<span class="sp"></span>${rotButtons()}`; wireRotate();
   return () => {
-    ro.disconnect(); clearTimeout(hiT);
+    ro.disconnect(); clearTimeout(hiT); cancelAnimationFrame(snapRaf);
     if (tiles) tiles.forEach(t => t.bm.close());
     if (el.tagName === 'CANVAS') { el.width = el.height = 0; }      // give the pixel memory back at once
     hi.width = hi.height = 0;
@@ -1973,6 +2040,8 @@ VIEW.audio = (orig => async function(){ try { return await orig(); } catch { ret
 
 /* ---------- start ---------- */
 $('#langSlot').replaceWith(I18N.button());
+/* the language changed in place: lists built in code (dates, counts) are built again */
+document.addEventListener('bitik:lang', () => { renderRecent(); renderFav(); syncFavBtn(); });
 saveRecent(loadRecent());
 renderFav();
 renderRecent();

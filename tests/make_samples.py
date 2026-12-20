@@ -220,4 +220,13 @@ photo('foto-burilgan.jpg', 6000, 4500, 6)         # stored landscape, shown port
 with zipfile.ZipFile(out('rasmlar.zip'), 'w') as z:
     z.write(out('foto-burilgan.jpg'), 'foto-burilgan.jpg')
 
+# --- a sheet much wider than a phone screen (zoom floor tests)
+wb = openpyxl.Workbook()
+ws = wb.active
+for c in range(1, 31):
+    ws.cell(1, c, 'Ustun %d' % c)
+    for r in range(2, 41):
+        ws.cell(r, c, r * c)
+wb.save(out('keng.xlsx'))
+
 print('samples:', ', '.join(sorted(os.listdir(OUT))))
