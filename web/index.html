@@ -578,6 +578,7 @@ function closeViewer(force){
   /* a file sent by another app (Telegram, file manager…): Back returns to that app */
   const leave = !!(cur && cur.external && NATIVE && NATIVE.finishView);
   cur = null; $('#viewer').hidden = true; $('#home').hidden = false; renderFav(); renderRecent(); syncBars(); checkFav(); noteView();
+  reportOpen();
   if (leave) { try { NATIVE.finishView(); } catch (e) { logErr('bridge.finishView', e); } return; }
   if (backTo !== null) { try { NATIVE.pickFileAt(backTo); } catch (e) { logErr('bridge.pickFileAt', e); } }
 }
@@ -595,6 +596,7 @@ async function openFile(f, opts = {}){
   noteView();
   if (!f.inArchive && !opts.restore) addRecent(f);
   $('#home').hidden = true; $('#viewer').hidden = false; syncBars();
+  reportOpen(opts.child || opts.restore ? null : f);
   vfoot.hidden = true; vfoot.innerHTML = ''; vbody.scrollTop = 0;
   const tag = $('#vTag'); tag.textContent = tagFor(d); tag.style.setProperty('--fc', famColor(d.fam));
   $('#vName').textContent = f.name.split('/').pop(); setMeta('');
@@ -2122,6 +2124,53 @@ function openDiag(){
   box.focus();
 }
 $('#diagBtn').onclick = openDiag;
+/* ---------- coming back after Android stopped the app ----------
+   Android may stop the app in the background (low memory). The phone keeps which document was on screen in the
+   screen's saved state (in memory, never on disk) and hands it back through bitikRestore once the page is ready.
+   Only the token of a file the phone itself handed out is reported: the phone keeps its own address for it, so the
+   page cannot make it remember any other file. For a file inside an archive the entry paths are reported too. */
+let openRoot = null;          /* the file opened from the phone that the document on screen comes from */
+function reportOpen(root){
+  if (root) openRoot = root;
+  if (!NATIVE || !NATIVE.setOpenDoc) return;
+  const on = !!(cur && !$('#viewer').hidden && openRoot && openRoot.token);
+  const path = on && STACK.length ? STACK.slice(1).map(s => s.f.name).concat(cur.name) : [];
+  try { NATIVE.setOpenDoc(on ? openRoot.token : '', JSON.stringify(path)); } catch (e) { logErr('bridge.setOpenDoc', e); }
+}
+/* r: {uri, path, external} or {editor: true}. Answers 'opened', 'editor', 'skip' (something newer is already on
+   screen) or 'gone' (the file can no longer be read: the home page stays, without a message). */
+window.bitikRestore = json => {
+  let r = null; try { r = JSON.parse(json); } catch (e) { logErr('restore.parse', e); }
+  if (!r || typeof r !== 'object') return 'gone';
+  if (cur || !$('#viewer').hidden) return 'skip';
+  if (r.editor === true) { location.href = 'editor.html'; return 'editor'; }      // the editor reloads its own draft
+  let f = null;
+  try { const res = typeof r.uri === 'string' && NATIVE ? NATIVE.openUri(r.uri) : ''; f = res ? JSON.parse(res) : null; } catch (e) { logErr('restore.openUri', e); }   // the same checks as the recent list
+  if (!f || !f.url) return 'gone';
+  if (r.external) f.external = true;
+  const path = Array.isArray(r.path) ? r.path.filter(p => typeof p === 'string').slice(0, 8) : [];
+  (async () => {
+    await openFile(f);
+    // each step goes on only while what it opened is still on screen: a file handed over meanwhile wins
+    let at = cur && cur.token === f.token ? cur : null;
+    for (const p of path) if (!at || !(at = await reopenEntry(at, p))) break;
+    try { NATIVE.restoreDone && NATIVE.restoreDone(); } catch (e) { logErr('bridge.restoreDone', e); }      // drawn without a crash: the phone lifts its guard
+  })();
+  return 'opened';
+};
+/* Opens the entry at `path` of the archive `me` as a tap in its list does (Back returns to the list).
+   Answers the opened file, or null. */
+async function reopenEntry(me, path){
+  const a = me.arc; if (cur !== me || !a) return null;
+  const e = a.files.find(x => x.path.split('/').filter(Boolean).join('/') === path);
+  if (!e || e.size > ENTRY_LIMIT) return null;
+  let blob; try { blob = await e.get(); } catch (err) { logErr('restore.extract', err); return null; }
+  if (cur !== me) return null;
+  a.folder = path.split('/').slice(0, -1);
+  STACK.push({ f: stripCur(), arc: a });
+  await openFile({ url: URL.createObjectURL(blob), name: path, size: blob.size, blob, inArchive: a.name }, { child: true });
+  return cur && cur.blob === blob ? cur : null;
+}
 
 /* ---------- start ---------- */
 $('#langSlot').replaceWith(I18N.button());

@@ -148,6 +148,11 @@ with zipfile.ZipFile(out('arxiv.zip'), 'w') as z:
     z.write(out('evil.docx'), 'ichki/evil.docx')
     z.writestr('readme.txt', 'salom')
 
+# an archive inside an archive (restore tests: a file two levels deep is shown again after the app was stopped)
+with zipfile.ZipFile(out('ichma-ich.zip'), 'w') as z:
+    z.write(out('arxiv.zip'), 'ich/arxiv.zip')
+    z.writestr('boshqa.txt', 'boshqa fayl')
+
 with tarfile.open(out('arxiv.tar'), 'w') as t:
     t.add(out('evil.docx'), 'papka/evil.docx')
     t.add(out('data.json'), 'data.json')
