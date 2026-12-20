@@ -113,10 +113,11 @@ function waitResumed(component, opts) {
   const ok = typeof component === 'function' ? component : c => c === component;
   return waitFor(`resumed activity ${typeof component === 'function' ? '(condition)' : component}`, () => { const r = resumed(); return r && ok(r.component) ? r : new Miss(JSON.stringify(r)); }, { timeout: 20000, ...opts });
 }
-/** Live (not finishing) activity records of a package, from the activity manager's task list. */
+/** Live (not finishing) activity records of a package, from the activity manager's task list. Only the tasks'
+ *  own history lines count: the dump also names records that are long gone (e.g. in the display's rotation history). */
 function activities(pkg = PKG) {
   const seen = new Map();
-  for (const m of sh('dumpsys activity activities').matchAll(/ActivityRecord\{(\w+) u\d+ ([\w.]+\/[\w.$]+) t(\d+)( f)?\}/g)) {
+  for (const m of sh('dumpsys activity activities').matchAll(/\* Hist\s+#\d+: ActivityRecord\{(\w+) u\d+ ([\w.]+\/[\w.$]+) t(\d+)( f)?\}/g)) {
     if (m[2].startsWith(pkg + '/') && !m[4]) seen.set(m[1], { component: m[2], task: +m[3] });
   }
   return [...seen.values()];
