@@ -80,7 +80,7 @@ test('a sheet wider than the screen may zoom out until it fits, not further', { 
   await app.pinch(page, b.x + b.width / 2, b.y + 200, 320, 40);
   await page.waitForTimeout(600);
   const after = await w();
-  assert.ok(after >= 0.97 && after <= 1.06, 'after zooming out the sheet should be as wide as the screen: ' + after);
+  assert.ok(after >= 0.98 && after <= 1.03, 'after zooming out the sheet should be as wide as the screen: ' + after);
   assert.equal(await ticks(page), 1);
   await page.context().close();
 });

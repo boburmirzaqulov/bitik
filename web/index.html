@@ -917,6 +917,12 @@ function zoomable(scroller, inner, opts = {}){
     const r = inner.getBoundingClientRect();
     const px = (vr.left + fx - r.left) / (r.width || 1), py = (vr.top + fy - r.top) / (r.height || 1);
     st.z = nz; st.apply();
+    /* Text doesn't shrink exactly in step with the zoom (font sizes round), so a file held at its floor can end up a
+       little narrower or wider than the screen. Measure again and correct, a couple of times at most. */
+    if (!soft && nz === fl && fl < 1) for (let i = 0; i < 2; i++) {
+      const f = st.floor(); if (Math.abs(f - st.z) < 0.002) break;
+      st.z = Math.min(st.max, f); st.apply();
+    }
     const r2 = inner.getBoundingClientRect();
     scroller.scrollLeft += r2.left + px * r2.width - (vr.left + fx);
     scroller.scrollTop += r2.top + py * r2.height - (vr.top + fy);
@@ -930,7 +936,7 @@ function zoomable(scroller, inner, opts = {}){
     const step = now => {
       const p = Math.min(1, (now - t0) / 240), e = 1 - Math.pow(1 - p, 3);
       st.to(from + (fl - from) * e, fx, fy, true);
-      if (p < 1) snapRaf = requestAnimationFrame(step); else { snapRaf = 0; haptic(); st.commit(); }
+      if (p < 1) snapRaf = requestAnimationFrame(step); else { snapRaf = 0; st.to(0, fx, fy); haptic(); st.commit(); }   // 0: settle exactly on the floor measured now
     };
     snapRaf = requestAnimationFrame(step);
   };
