@@ -264,11 +264,13 @@ test('find: the same hits in both modes (page headers are not searched); next an
   await page.context().close();
 });
 
-test('the pill: hidden in full screen and while typing a search, clear of the find bar, above the footer when there is one', { timeout: 120000 }, async () => {
+test('the pill: hidden in full screen and while typing a search, clear of the find bar, just above the bottom edge', { timeout: 120000 }, async () => {
   let page = await openDoc('qidiruv.docx', { seed: RECORDING_BRIDGE });
   const box = sel => page.evaluate(s => { const e = document.querySelector(s); if (!e || !e.checkVisibility()) return null; const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, h: r.height }; }, sel);
-  const pill = await box('.rdpill'), foot = await box('#vfoot');
-  assert.ok(foot && pill.bottom <= foot.top - 8, 'the pill should sit above the footer');
+  const pill = await box('.rdpill'), foot = await box('#vfoot'), vb = await page.locator('#vbody').boundingBox();
+  // Word has no footer any more (its controls moved into the ⋮ menu): the pill floats just above the bottom edge
+  assert.equal(foot, null);
+  assert.ok(pill.bottom <= vb.y + vb.height - 8 && pill.bottom >= vb.y + vb.height - 30, 'the pill should float just above the bottom: ' + JSON.stringify(pill));
   assert.ok(pill.h >= 44, 'targets of 44 px at least');
   const b = await page.locator('#vbody').boundingBox();
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 3); await page.waitForTimeout(600);

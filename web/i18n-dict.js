@@ -346,7 +346,6 @@ const R = [
 /* ---------- viewer: document menu, go to page, file info ---------- */
 ['Hujjat menyusi', 'Document menu', 'Меню документа', 'Hújjet menyusı'],
 ['Sahifaga ötiş', 'Go to page', 'Перейти к странице', 'Betke ótiw'],
-['Tungi öqiş', 'Night reading', 'Ночное чтение', 'Túngi oqıw'],
 ['Fayl haqida', 'File info', 'О файле', 'Fayl haqqında'],
 ['{p}-sahifa, jami {n}. Sahifaga ötiş', 'Page {p} of {n}. Go to page', 'Страница {p} из {n}. Перейти к странице', '{p}-bet, barlıǵı {n}. Betke ótiw'],
 ['Sahifa raqami', 'Page number', 'Номер страницы', 'Bet nomeri'],

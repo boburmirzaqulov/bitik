@@ -109,6 +109,8 @@ svg.i{width:22px;height:22px;flex:none}
 .h-bar{flex:none;display:flex;gap:10px;padding-top:12px;padding-bottom:16px;border-top:1px solid var(--line);background:var(--desk)}
 .h-bar .btn{height:56px;border-radius:16px;padding:0 16px;white-space:nowrap}
 .h-open{flex:1;min-width:0;font-size:17px}
+/* in the dark theme the accent is a pale teal meant for text and icons: as a 56 px slab it glares, so the big button gets a deeper fill */
+.btn.primary.h-open{background:var(--L,#0F6E7A) var(--D,#17808C);border-color:transparent;color:#FFFFFF}
 .h-new{flex:none;font-weight:600;gap:8px}
 /* while searching, the keyboard needs the room and a tap on a result is the action */
 #home.searching .h-bar,#home.searching .h-top{display:none}
@@ -159,9 +161,6 @@ svg.i{width:22px;height:22px;flex:none}
 .v-top .tt b{font-weight:600;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v-top .tt span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .v-top .icon-btn{color:var(--ink)}
-.star-btn svg{width:23px;height:23px}
-.star-btn[aria-pressed="true"]{color:var(--f-audio)}
-.star-btn[aria-pressed="true"] svg path{fill:currentColor}
 .toast .tact{margin-left:14px;border:0;background:none;color:var(--accent-soft);font:600 14px var(--ui);cursor:pointer;padding:4px 2px;text-decoration:underline}
 .vbody{flex:1;min-height:0;overflow:auto;position:relative;-webkit-overflow-scrolling:touch}
 /* find in document */
@@ -424,6 +423,9 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 #viewer.night .docxhost .docx-wrapper>section.docx,#viewer.night .paper{box-shadow:none!important}
 #viewer.night .docxhost section.docx img,#viewer.night .paper img,#viewer.night .night-page img{filter:invert(1) hue-rotate(180deg)}
 #viewer.night .pdfpage .pn{color:#7F8D89}
+/* Word reading view: the white column behind the text is the wrapper, so that is what turns dark (once, not twice) */
+#viewer.night .docxhost.rd .docx-wrapper{filter:invert(.86) hue-rotate(180deg)}
+#viewer.night .docxhost.rd section.docx{filter:none}
 #viewer.night .pdfhl i{mix-blend-mode:normal;opacity:.4}
 #viewer.night .pdfhl i.cur{opacity:.55}
 @media (prefers-reduced-motion:reduce){.vsheet,.vsheet-back,.vs-sw,.vs-sw::after{transition:none}.pgpill,.pgpill.show,.zhud,.zhud.show{transition:opacity .01s}}
@@ -1027,7 +1029,7 @@ function errorText(err){
   if (/multivol/.test(m)) return 'Köp qismli RAR arxivni (part1, part2…) oçib bölmaydi. Birinçi qismini (.part1.rar) oçing yoki arxivni bitta fayl qilib yuboring.';
   if (/nogz/.test(m)) return 'Bu telefonda .gz faylni oçib bölmaydi.';
   if (cur && cur.d && cur.d.kind === 'archive') return 'Arxivni oçib bölmadi: fayl buzilgan yoki bu arxiv turi qöllab-quvvatlanmaydi.';
-  if (/read /.test(m)) return 'Faylni öqib bölmadi. Ruxsat tugagan bölişi mumkin — faylni qaytadan oçing.';
+  if (/^read \d/.test(m)) return 'Faylni öqib bölmadi. Ruxsat tugagan bölişi mumkin — faylni qaytadan oçing.';
   return 'Bu faylni oçişda xato böldi. Fayl buzilgan yoki format qöllab-quvvatlanmaydi.';
 }
 
@@ -1443,6 +1445,7 @@ function savePos(){
     const top = vbody.getBoundingClientRect().top; let lo = 0, hi = pg.length - 1, k = 0;
     while (lo <= hi) { const m = (lo + hi) >> 1; if (pg[m].getBoundingClientRect().bottom > top + 1) { k = m; hi = m - 1; } else lo = m + 1; }
     const r = pg[k].getBoundingClientRect(); rec.p = k; rec.f = +Math.max(0, Math.min(1, (top - r.top) / (r.height || 1))).toFixed(4);
+    rec.n = pg.length;          // the home page says "7 / 12-betda qolgansiz"
   }
   if (cur.anchor && sc.scrollTop > 0) { const a = cur.anchor.get(); if (a) rec.a = a; }      // a view that reflows (Word reading mode, text size) keeps the text, not the pixels
   const tab = document.querySelector('#stabs button[aria-pressed="true"]'); if (tab && +tab.dataset.i > 0) rec.s = +tab.dataset.i;
@@ -1989,6 +1992,8 @@ VIEW.docx = async function(){
     pend = relayout(() => { size = s; layoutRead(); }, pt).finally(() => { pend = null; });
   };
   const pill = readPill({ modes: true, mode: () => mode, size: () => size, setMode, step: d => { const i = READ_STEPS.indexOf(size) + d; if (READ_STEPS[i]) setSize(READ_STEPS[i]); } });
+  /* + / − / 0 on a keyboard: the text size while reading (in Page mode the keys zoom the page: ZM) */
+  cur.zoomBy = f => { if (mode !== 'read') return; const s = f ? READ_STEPS[READ_STEPS.indexOf(size) + (f > 1 ? 1 : -1)] : 100; if (s) setSize(s); };
   const unpinch = readPinch({ on: () => mode === 'read', size: () => size,
     preview: (s, x, y) => { pill.preview(s); if (!big) setSize(s, x, y); },      // a long document changes once, when the fingers let go
     done: (s, x, y) => setSize(s, x, y) });

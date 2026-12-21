@@ -222,6 +222,7 @@ test('PDF: the page counter floats, fades, and opens "go to page" (valid, invali
   const page = await app.open(browser, 'index.html');
   await page.setInputFiles('#fileIn', app.sample('qidiruv.pdf'));
   await page.waitForSelector('#pgPill.show', { timeout: 5000 });
+  await page.waitForFunction(() => +getComputedStyle(document.querySelector('#pgPill')).opacity > 0.5, null, { timeout: 2000 });      // it fades in
   const pill = () => page.evaluate(() => { const p = document.querySelector('#pgPill'), cs = getComputedStyle(p); return { text: p.textContent, shown: cs.visibility === 'visible' && +cs.opacity > 0.5, hidden: document.querySelector('#pgNow').textContent, label: p.getAttribute('aria-label') }; });
   assert.deepEqual(await pill(), { text: '1 / 3', shown: true, hidden: '1 / 3', label: '1-sahifa, jami 3. Sahifaga ötiş' });
   assert.equal(await page.locator('#vfoot').isVisible(), false, 'a PDF has no footer');
@@ -273,7 +274,8 @@ test('PDF: the page counter floats, fades, and opens "go to page" (valid, invali
 });
 
 test('zoom: no buttons anywhere, a HUD shows the percentage while zooming and fades', { timeout: 120000 }, async () => {
-  const page = await app.open(browser, 'index.html');
+  // Word in Page mode: its reading mode has no zoom, the same gestures and keys change the text size there (below)
+  const page = await app.open(browser, 'index.html', { seed: `localStorage.setItem('bitik.read', 'page');` });
   for (const f of ['qidiruv.pdf', 'qidiruv.docx', 'qidiruv.txt']) {
     await app.openFile(page, f);
     assert.equal(await page.locator('#zIn, #zOut, #zLbl, #landBtn, #rotL, #rotR').count(), 0, f);
@@ -287,6 +289,23 @@ test('zoom: no buttons anywhere, a HUD shows the percentage while zooming and fa
     assert.equal(await page.evaluate(() => +getComputedStyle(document.querySelector('#zHud')).opacity), 0, f + ': the HUD did not fade');
     await page.evaluate(() => window.bitikBack());
   }
+  await page.context().close();
+});
+
+test('Word reading mode: + and − change the text size, 0 puts it back', { timeout: 120000 }, async () => {
+  const page = await app.open(browser, 'index.html', { seed: `localStorage.setItem('bitik.read', 'read');` });
+  await app.openFile(page, 'qidiruv.docx');
+  const size = () => page.evaluate(() => +localStorage.getItem('bitik.readsize') || 100);
+  const font = () => page.evaluate(() => { const p = document.querySelector('#docxHost article p'); return p.getBoundingClientRect().height; });
+  const h0 = await font();
+  await page.keyboard.press('+'); await page.waitForTimeout(400);
+  assert.equal(await size(), 115);
+  assert.ok(await font() > h0, 'the text did not grow');
+  await page.keyboard.press('-'); await page.keyboard.press('-'); await page.waitForTimeout(400);
+  assert.equal(await size(), 85);
+  await page.keyboard.press('0'); await page.waitForTimeout(400);
+  assert.equal(await size(), 100);
+  assert.deepEqual(page.errors, []);
   await page.context().close();
 });
 
@@ -355,7 +374,8 @@ test('file info: name, type, size and what is known; never a path, an address or
 
 /* night reading: only in the dark theme, only for pages (PDF, Word); photos and themed views are left alone */
 const nightState = page => page.evaluate(() => {
-  const c = document.querySelector('.pdfpage canvas'), sec = document.querySelector('.docxhost section.docx');
+  // Word: the pages in Page mode; in the reading view the white column behind the text (the wrapper) is what turns dark
+  const c = document.querySelector('.pdfpage canvas'), host = document.querySelector('.docxhost'), sec = host && host.querySelector(host.classList.contains('rd') ? '.docx-wrapper' : 'section.docx');
   return { on: document.querySelector('#viewer').classList.contains('night'), filter: getComputedStyle(c || sec).filter, row: !!document.querySelector('.vs-row[data-row="night"]'), checked: (document.querySelector('.vs-row[data-row="night"]') || { getAttribute: () => null }).getAttribute('aria-checked'), stored: localStorage.getItem('bitik.night') };
 });
 const COUNT_NIGHT = `document.addEventListener('bitik:night', e => { (window.__night = window.__night || []).push(e.detail.on); });`;
@@ -417,9 +437,15 @@ test('night reading: the menu switch works in the dark theme only, and follows S
   assert.deepEqual(await page.evaluate(() => { const m = getComputedStyle(document.querySelector('.pdfhl i')); return [m.mixBlendMode, +m.opacity >= 0.35]; }), ['normal', true]);
   await page.evaluate(() => window.bitikBack()); await page.evaluate(() => window.bitikBack());
   // Word pages turn dark too, pictures inside are turned back; photos and themed views are untouched
-  await app.openFile(page, 'qidiruv.docx');
-  assert.match((await nightState(page)).filter, /invert/);
-  await page.evaluate(() => window.bitikBack());
+  for (const mode of ['read', 'page']) {
+    await page.evaluate(m => localStorage.setItem('bitik.read', m), mode);
+    await app.openFile(page, 'qidiruv.docx');
+    assert.equal(await page.evaluate(() => document.querySelector('.docxhost').classList.contains('rd')), mode === 'read');
+    assert.match((await nightState(page)).filter, /invert/, mode);
+    // turned once, not twice: the text is light on dark in both modes
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.docxhost.rd section.docx') || document.body).filter), 'none', mode);
+    await page.evaluate(() => window.bitikBack());
+  }
   await app.openFile(page, 'foto-katta.jpg', 4000);
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#pic')).filter), 'none');
   await page.click('#moreBtn'); await page.waitForSelector('.vsheet-back.open');

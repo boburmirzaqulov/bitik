@@ -102,8 +102,12 @@ scenario('text and Word files sent by another app are shown', async () => {
   d.back();
   await d.waitResumed(CALLER);
   d.sendFromCaller('qidiruv.docx');
-  await d.waitScreen('the Word file', DOCX);
+  // a phone-sized screen opens Word in the reading view: the switch is there and the text fits the screen's width
+  // (this also runs the reflow on the emulator's older WebView)
+  const s = await d.waitScreen('the Word file in the reading view', s => DOCX(s) && s.has(ui('Öqiş')) && s.has(ui('Sahifa')));
   await d.waitResumed(OPEN);
+  const line = s.find({ contains: 'Toshkent shahri hokimligi qarori' }), [x0, , x1] = line.bounds, [, , w] = s.nodes[0].bounds;
+  assert.ok(x0 >= 0 && x1 <= w && x1 - x0 > w * 0.4, `the first line should fit the screen and be large: ${JSON.stringify(line.bounds)} of ${w}`);
 });
 
 scenario('a file shared to Bitik (SEND) is shown', async () => {
