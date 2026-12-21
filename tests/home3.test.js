@@ -20,8 +20,11 @@ const BRIDGE = `window.__calls = []; window.__events = [];
   } });`;
 /* A stand-in for the thumbnail module: pictures for the keys in window.__thumbs (name|size -> address), '' otherwise;
    every key asked for is recorded. */
-const THUMBS = `window.__asked = []; window.__thumbs = {};
-  window.BitikThumbs = { src: k => { window.__asked.push(k); return window.__thumbs[k] || ''; } };`;
+/* The stand-in takes the real module's place: the page's own thumbs.js assigns window.BitikThumbs when it loads, and
+   that assignment is swallowed. The other methods are the hooks the page calls (start, shown, starred, lists saved). */
+const standIn = src => `{ const stub = { src: ${src}, key: e => e.name + '|' + (e.size || 0), info: () => null, init() {}, shown() {}, faved() {}, sync() {}, clear() {} };
+  Object.defineProperty(window, 'BitikThumbs', { configurable: true, get: () => stub, set: () => {} }); }`;
+const THUMBS = `window.__asked = []; window.__thumbs = {}; ` + standIn(`k => { window.__asked.push(k); return window.__thumbs[k] || ''; }`);
 const PIC = c => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="86" height="112"><rect width="86" height="112" fill="${c}"/></svg>`)}`;
 /* recent files today and yesterday (around noon, so the day does not depend on when the test runs) and favourites */
 const RECENT = [['Ariza.docx', 2000, 0], ['Surat.jpg', 3000, 0.05], ['Ijara.pdf', 4000, 0.1], ['Hisobot.xlsx', 5000, 1], ['Rasm2.png', 6000, 1.1], ['Arxiv.zip', 7000, 1.2]];
@@ -187,7 +190,7 @@ test('pictures: without the thumbnail module, or when it throws, every cover is 
   assert.equal(await page.locator('#homePane img').count(), 0);
   assert.equal(await page.locator('#favList .cov-gen').count(), 3);
   await page.context().close();
-  page = await app.open(browser, 'index.html', { seed: BRIDGE + 'window.BitikThumbs = { src() { throw new Error("boom"); } };' + seed({ fav: 3 }) });
+  page = await app.open(browser, 'index.html', { seed: BRIDGE + standIn('() => { throw new Error("boom"); }') + seed({ fav: 3 }) });
   assert.equal(await page.locator('#favList .cov').count(), 3);
   assert.equal(await page.locator('#homePane img').count(), 0);
   assert.deepEqual(page.errors, []);
