@@ -23,7 +23,9 @@ const isHome = s => s.has(ui('Fayl oçiş')) && s.has(ui('Sozlamalar'));
 const isSettings = s => s.has({ contains: ui('Ilova tili') }) && s.has(ui('Diagnostika')) && !s.has(ui('Fayl oçiş'));          // the language row's name also holds the language
 /* a recent file's row: its accessible name is the file name, but a WebView may also hand over the meta line */
 const fileRow = (s, file) => s.find(file) || s.find(new RegExp('^' + file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b'));
-const PDF = s => s.has('qidiruv.pdf') && s.has('1 / 3');                          // page counter: pdf.js read all 3 pages
+/* page counter: pdf.js read all 3 pages. The floating "1 / 3" pill fades a few seconds after opening, so this is
+   found in its visually hidden copy (#pgNow), which stays in the accessibility tree. */
+const PDF = s => s.has('qidiruv.pdf') && s.has('1 / 3');
 const TXT = s => s.has('qidiruv.txt') && s.has({ contains: 'Qator 1: oddiy matn' });
 const DOCX = s => s.has('qidiruv.docx') && s.has({ contains: 'Toshkent shahri hokimligi qarori' });
 

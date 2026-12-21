@@ -165,8 +165,6 @@ svg.i{width:22px;height:22px;flex:none}
 .toast .tact{margin-left:14px;border:0;background:none;color:var(--accent-soft);font:600 14px var(--ui);cursor:pointer;padding:4px 2px;text-decoration:underline}
 .vbody{flex:1;min-height:0;overflow:auto;position:relative;-webkit-overflow-scrolling:touch}
 /* find in document */
-#findBtn{display:none}
-@media (min-width:520px){#findBtn:not([hidden]){display:grid}}
 .findbar{flex:none;display:flex;align-items:center;gap:4px;background:var(--chrome);border-bottom:1px solid var(--line);padding-block:6px;min-width:0}
 .findbar[hidden]{display:none}
 .findbar input{flex:1;min-width:0;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg,transparent);color:var(--ink);font:15px var(--ui);padding:0 12px;outline:none}
@@ -193,9 +191,6 @@ svg.i{width:22px;height:22px;flex:none}
 .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp 0.8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 .note{margin:10px auto;max-width:720px;background:var(--accent-soft);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.45}
-.menu{position:fixed;z-index:30;background:var(--chrome);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.22);padding:6px;min-width:220px;display:flex;flex-direction:column}
-.menu button{border:0;background:none;text-align:left;padding:12px 12px;border-radius:8px;cursor:pointer;display:flex;gap:12px;align-items:center;font-size:15px}
-.menu button:active{background:var(--chrome-2)}
 .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--chrome-2);color:var(--ink);border-radius:10px;padding:7px 11px;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;flex:none}
 .pill svg{width:17px;height:17px}
 .pill.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
@@ -240,7 +235,6 @@ svg.i{width:22px;height:22px;flex:none}
 .docxhost{padding:8px 0 24px}
 .docxhost .docx-wrapper{background:transparent!important;padding:4px 0 16px!important}
 .docxhost .docx-wrapper>section.docx{box-shadow:0 1px 3px rgba(0,0,0,.18)!important;margin-bottom:12px!important}
-#landBtn[aria-pressed="true"]{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .paper{background:var(--paper);color:var(--paper-ink);max-width:820px;margin:12px auto 28px;padding:28px 22px;box-shadow:0 1px 3px rgba(0,0,0,.15);border-radius:3px;font-family:Tinos,'Times New Roman',serif;font-size:17px;line-height:1.5;overflow-wrap:break-word}
 .paper p{margin:0 0 .6em;white-space:pre-wrap}
 .paper.wdoc{font-size:16px;line-height:1.35;overflow-x:auto}
@@ -308,6 +302,83 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 .pw{display:flex;flex-direction:column;gap:10px;max-width:360px;margin:40px auto;padding:20px;background:var(--chrome);border:1px solid var(--line);border-radius:14px}
 .pw input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--paper);color:#000;font-size:16px}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+
+/* ---------- viewer chrome: one menu sheet, floating page counter, zoom HUD, photos on black, night reading ---------- */
+.sr-only{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+#viewer{position:relative}
+#editBtn .ic-save,#editBtn.on .ic-edit{display:none}
+#editBtn.on .ic-save{display:block}
+/* narrow phones: the edit pill becomes an icon so the name and the meta line keep their room */
+@media (max-width:419.98px){
+  #editBtn{width:42px;height:42px;padding:0;justify-content:center;border:0;border-radius:21px;background:none;color:var(--ink)}
+  #editBtn svg{width:22px;height:22px}
+  #editBtn.on{background:var(--accent);color:var(--on-accent)}
+  #editBtn #editLbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .v-top{gap:4px}
+  .v-top .tt{padding-left:4px}
+  #vTag{min-width:36px;height:30px;padding:0 4px;font-size:10px;letter-spacing:.02em}
+}
+.vsheet-back{position:fixed;inset:0;z-index:32;background:rgba(0,0,0,0);transition:background-color .2s ease;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.vsheet-back.open{background:rgba(0,0,0,.45)}
+.vsheet{width:100%;max-width:560px;max-height:calc(100% - 24px);display:flex;flex-direction:column;background:var(--chrome);color:var(--ink);border-radius:22px 22px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.3);
+  padding:0 env(safe-area-inset-right,0px) calc(10px + env(safe-area-inset-bottom,0px)) env(safe-area-inset-left,0px);transform:translateY(100%);transition:transform .22s cubic-bezier(.2,0,0,1);outline:none}
+.vsheet-back.open .vsheet{transform:none}
+.vs-handle{flex:none;height:22px;display:grid;place-items:center;touch-action:none;cursor:grab}
+.vs-handle::before{content:"";width:40px;height:4px;border-radius:2px;background:var(--line)}
+.vs-rows{overflow-y:auto;overscroll-behavior:contain;min-height:0}
+.vs-row{width:100%;min-height:52px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);display:flex;align-items:center;gap:14px;padding:4px 18px;text-align:left;font-size:16px;cursor:pointer}
+.vs-row:last-child{border-bottom:0}
+.vs-row:active{background:var(--chrome-2)}
+.vs-row:focus-visible{outline-offset:-3px}
+.vs-row .vs-ic{color:var(--accent);display:flex;flex:none}
+.vs-row .vs-ic svg{width:21px;height:21px}
+.vs-row .vs-ic.fill svg path{fill:currentColor}
+.vs-row .vs-lbl{flex:1;min-width:0}
+.vs-row .vs-val{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vs-sw{flex:none;width:46px;height:28px;border-radius:14px;background:var(--line);position:relative;transition:background-color .15s}
+.vs-sw::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:12px;background:var(--chrome);box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
+.vs-row[aria-checked="true"] .vs-sw{background:var(--accent)}
+.vs-row[aria-checked="true"] .vs-sw::after{transform:translateX(18px);background:var(--on-accent)}
+.vdlg{max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto}
+.vdlg h2{margin:0;font-size:17px;font-weight:600}
+/* landscape with the keyboard up: the dialog must still fit, buttons included */
+@media (max-height:430px){.dlg-back:has(.vdlg){padding:8px}.vdlg{gap:8px;padding:12px 16px;max-height:calc(100dvh - 16px)}}
+.vd-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 16px;margin:0;font-size:14.5px}
+.vd-facts dt{color:var(--muted)}
+.vd-facts dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.vd-field{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
+.vd-field input{height:48px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--desk);color:var(--ink);font:18px var(--ui);font-variant-numeric:tabular-nums;outline:none}
+.vd-field input:focus{border-color:var(--accent)}
+.vd-field input[aria-invalid="true"]{border-color:var(--danger)}
+.vd-err{color:var(--danger);font-size:13.5px}
+.vd-acts{display:flex;gap:8px;justify-content:flex-end}
+.vd-acts .btn{min-height:44px;min-width:88px}
+/* "7 / 12": floats over the pages, shown while scrolling, fades when reading */
+.pgwrap{position:absolute;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;pointer-events:none;z-index:4}
+.pgpill{height:44px;min-width:72px;padding:0 20px;border:0;border-radius:22px;background:var(--ink);color:var(--chrome);font:600 15px var(--ui);font-variant-numeric:tabular-nums;box-shadow:0 6px 20px rgba(0,0,0,.28);cursor:pointer;
+  opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s linear .35s}
+.pgpill.show,.pgpill:focus-visible{opacity:.94;visibility:visible;pointer-events:auto;transition:opacity .15s ease}
+/* zoom percentage while zooming: under the top bar, away from the fingers */
+.zhud{position:absolute;left:50%;top:72px;transform:translateX(-50%);z-index:4;pointer-events:none;background:rgba(20,26,24,.82);color:#fff;font:600 17px var(--ui);font-variant-numeric:tabular-nums;padding:9px 16px;border-radius:12px;
+  opacity:0;transition:opacity .3s ease}
+.zhud.show{opacity:1;transition:opacity .08s}
+/* a photo sits on black, edge to edge; Back and ⋮ float over it */
+#viewer.photo{background:#000}
+#viewer.photo .imgstage{background:#000}
+#viewer.photo .loading{color:#B8C2BF}
+#viewer.photo .v-top{position:absolute;top:0;left:0;right:0;z-index:5;background:none;border:0;padding:10px 8px 0;justify-content:space-between;pointer-events:none}
+#viewer.photo .v-top>*{display:none}
+#viewer.photo .v-top .tt{display:flex;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#viewer.photo #backBtn,#viewer.photo #moreBtn{display:grid;pointer-events:auto;width:44px;height:44px;margin:0!important;border-radius:22px;background:rgba(30,30,30,.72);color:#fff}
+/* night reading: white pages turn into a dark surface with light text; pictures inside Word turned back */
+#viewer.night .pdfpage{background:#262626;box-shadow:none}
+#viewer.night .pdfpage canvas,#viewer.night .docxhost section.docx,#viewer.night .paper,#viewer.night .night-page{filter:invert(.86) hue-rotate(180deg)}
+#viewer.night .docxhost .docx-wrapper>section.docx,#viewer.night .paper{box-shadow:none!important}
+#viewer.night .docxhost section.docx img,#viewer.night .paper img,#viewer.night .night-page img{filter:invert(1) hue-rotate(180deg)}
+#viewer.night .pdfpage .pn{color:#7F8D89}
+#viewer.night .pdfhl i{mix-blend-mode:normal;opacity:.4}
+#viewer.night .pdfhl i.cur{opacity:.55}
+@media (prefers-reduced-motion:reduce){.vsheet,.vsheet-back,.vs-sw,.vs-sw::after{transition:none}.pgpill,.pgpill.show,.zhud,.zhud.show{transition:opacity .01s}}
 </style>
 </head>
 <body>
@@ -369,10 +440,8 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
     <button class="icon-btn" id="backBtn" aria-label="Orqaga" style="margin-left:-8px"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
     <span class="tag" id="vTag"></span>
     <div class="tt"><b id="vName"></b><span id="vMeta"></span></div>
-    <button class="icon-btn" id="findBtn" hidden aria-label="Hujjatdan qidiriş"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
-    <button class="icon-btn star-btn" id="favBtn" hidden aria-pressed="false" aria-label="Tanlanganlarga qöşiş"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></button>
-    <button class="pill" id="editBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span id="editLbl">Tahrirlaş</span></button>
-    <button class="icon-btn" id="moreBtn" aria-label="Boşqa amallar" style="margin-right:-8px"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
+    <button class="pill" id="editBtn" hidden><svg class="ic-edit" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><svg class="ic-save" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span id="editLbl">Tahrirlaş</span></button>
+    <button class="icon-btn" id="moreBtn" aria-label="Boşqa amallar" aria-haspopup="dialog" aria-expanded="false" style="margin-right:-8px"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
   </header>
   <div class="findbar gut" id="findBar" hidden role="search">
     <input id="findIn" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Qidiriş…" aria-label="Hujjatdan qidiriş">
@@ -383,6 +452,7 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
   </div>
   <div class="vbody" id="vbody"></div>
   <div class="vfoot gut" id="vfoot" hidden></div>
+  <span class="zhud" id="zHud" aria-hidden="true"></span>
 </div>
 
 <input type="file" id="fileIn" hidden>
@@ -460,15 +530,9 @@ function decodeText(buf){
 }
 function looksText(u8){ const n = Math.min(u8.length, 8192); let bad = 0; for (let i = 0; i < n; i++) { const c = u8[i]; if (c === 0) return false; if (c < 9 || (c > 13 && c < 32)) bad++; } return bad < n * 0.02; }
 const svgI = p => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
-/* rotate buttons, used by the photo, PDF and Word viewers: each viewer sets cur.getRot / cur.setRot */
-const ROT_L = '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>';
-const ROT_R = '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>';
-const rotButtons = () => `<button class="icon-btn" id="rotL" aria-label="Çapga buriş">${svgI(ROT_L)}</button><button class="icon-btn" id="rotR" aria-label="Öngga buriş">${svgI(ROT_R)}</button>`;
-function wireRotate(){
-  // the reader's own turn wins over a place still being restored, and is saved at once
-  const turn = d => { if (!cur || !cur.setRot) return; if (cur.posStop) cur.posStop(); cur.posReady = true; cur.setRot((cur.getRot() + d + 360) % 360); savePos(); };
-  const l = $('#rotL'), r = $('#rotR'); if (l) l.onclick = () => turn(-90); if (r) r.onclick = () => turn(90);
-}
+/* turning by 90° (the ⋮ menu), for the photo and PDF viewers: each sets cur.getRot / cur.setRot.
+   The reader's own turn wins over a place still being restored, and is saved at once. */
+function rotateBy(d){ if (!cur || !cur.setRot) return; if (cur.posStop) cur.posStop(); cur.posReady = true; cur.setRot((cur.getRot() + d + 360) % 360); savePos(); }
 const IC = {
   down:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
   folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -593,12 +657,8 @@ const favOf = f => f ? loadFav().find(x => x.uri === f.uri || (f.uri && x.src ==
 const canFav = () => !!(NATIVE && NATIVE.favAdd && cur && (cur.token || cur.blob));
 const STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>';
 const WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
-function syncFavBtn(){
-  const b = $('#favBtn'); b.hidden = !canFav() && !favOf(cur); if (b.hidden) return;
-  const on = !!favOf(cur);
-  b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  b.setAttribute('aria-label', T(on ? 'Tanlanganlardan olib taşlaş' : 'Tanlanganlarga qöşiş'));
-}
+/* the star lives in the ⋮ menu: an open menu shows the current state */
+function syncFavBtn(){ if (menuEl) renderMenu(); }
 let favBusy = false;
 async function addFav(f){
   if (favBusy) return; favBusy = true;
@@ -634,7 +694,7 @@ function removeFav(e){
     syncFavBtn(); renderFav(); renderRecent();
   }, 5000);
 }
-$('#favBtn').onclick = () => { if (!cur) return; const e = favOf(cur); if (e) removeFav(e); else addFav(cur); };
+function toggleFav(){ if (!cur) return; const e = favOf(cur); if (e) removeFav(e); else addFav(cur); }
 
 let favAvail = new Map();
 const FAV_FOLD = 4;          // more favourites than this: the first ones and an expander
@@ -812,13 +872,14 @@ $('#newBtn').onclick = () => { location.href = 'editor.html'; };
 $('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; openFile({ url: URL.createObjectURL(f), name: f.name, mime: f.type, size: f.size }); });
 window.bitikPicked = json => { if (json) openFile(typeof json === 'string' ? JSON.parse(json) : json); };
 window.bitikIncoming = window.bitikPicked;
-window.bitikBack = () => { if (dlgEl) { closeDlg(); return true; } if (menuEl) { closeMenu(); return true; } if (full) { setFull(false); return true; } if (closeFind()) return true; if (window.bitikBackArchive && window.bitikBackArchive()) return true; if (!$('#viewer').hidden) { closeViewer(); return true; } return false; };
+window.bitikBack = () => { if (dlgEl) { closeDlg(); return true; } if (menuEl) { closeMenu(); return true; } if (closeFind()) return true; if (full) { setFull(false); return true; } if (window.bitikBackArchive && window.bitikBackArchive()) return true; if (!$('#viewer').hidden) { closeViewer(); return true; } return false; };
 
 function syncBars(){
   if (!NATIVE || !NATIVE.setBars) return;
   const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
-  const inViewer = !$('#viewer').hidden;
-  try { NATIVE.setBars(inViewer ? v('--chrome') : v('--desk'), inViewer ? v('--chrome') : v('--desk')); } catch (e) { logErr('bridge.setBars', e); }
+  const inViewer = !$('#viewer').hidden, photo = inViewer && $('#viewer').classList.contains('photo');      // a photo sits on black
+  const c = photo ? '#000000' : inViewer ? v('--chrome') : v('--desk');
+  try { NATIVE.setBars(c, c); } catch (e) { logErr('bridge.setBars', e); }
 }
 window.bitikSyncBars = syncBars;
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncBars);
@@ -852,7 +913,7 @@ function closeViewer(force){
       ['Bekor qiliş', '', null]
     ]);
   }
-  closeFind();
+  closeFind(); closeViewerOverlays();
   if (!STACK.length) setFull(false);          // back in an archive keeps full screen; leaving the viewer does not
   if (imgWorker) { imgWorker.terminate(); imgWorker = null; }
   if (ZM) { ZM.destroy(); ZM = null; }
@@ -875,7 +936,7 @@ function clearStack(){ while (STACK.length) { const p = STACK.pop(); if (p.f.url
 async function openFile(f, opts = {}){
   savePos();
   if (!opts.child && !opts.restore) clearStack();
-  closeFind();
+  closeFind(); closeViewerOverlays();
   if (imgWorker) { imgWorker.terminate(); imgWorker = null; }
   if (ZM) { ZM.destroy(); ZM = null; }
   document.querySelectorAll('.editbar,.cellbar').forEach(x => x.remove());
@@ -884,6 +945,7 @@ async function openFile(f, opts = {}){
   cur = { ...f, d, buf: null, restore: opts.restore || null };
   noteView();
   if (!f.inArchive && !opts.restore) addRecent(f);
+  $('#viewer').classList.toggle('photo', d.kind === 'image');          // set before syncBars: the system bars go black
   $('#home').hidden = true; $('#viewer').hidden = false; syncBars();
   reportOpen(opts.child || opts.restore ? null : f);
   syncAwake();
@@ -892,8 +954,6 @@ async function openFile(f, opts = {}){
   $('#vName').textContent = f.name.split('/').pop(); setMeta('');
   $('#editBtn').hidden = !EDITABLE.includes(d.kind) || /^(json|jsonl|ndjson|geojson|har)$/.test(d.ext);
   $('#editBtn').classList.remove('on'); $('#editLbl').textContent = 'Tahrirlaş';
-  $('#findBtn').hidden = NOFIND.has(d.kind);
-  syncFavBtn();
   loading();
   const token = cur;
   try {
@@ -924,9 +984,6 @@ function errorText(err){
 }
 
 /* ---------- top bar actions ---------- */
-let menuEl = null;
-function closeMenu(){ if (menuEl) { menuEl.remove(); menuEl = null; } }
-document.addEventListener('pointerdown', e => { if (menuEl && !menuEl.contains(e.target) && !$('#moreBtn').contains(e.target)) closeMenu(); }, true);
 const EDITABLE = ['docx','doc','rtf','odt','text','html','sheet','csv'];
 $('#backBtn').onclick = () => { if (!(window.bitikBackArchive && window.bitikBackArchive())) closeViewer(); };
 $('#editBtn').onclick = () => { if (!cur) return; if (cur.onEdit) cur.onEdit(); else openInEditor(); };
@@ -948,7 +1005,7 @@ function openInEditor(){
 function idb(){ return new Promise((res, rej) => { const r = indexedDB.open('bitik', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 async function idbPut(k, v){ const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
 let dlgEl = null;
-function closeDlg(){ if (dlgEl) { dlgEl.remove(); dlgEl = null; } }
+function closeDlg(){ if (dlgEl) { const ret = dlgEl.ret; dlgEl.remove(); dlgEl = null; if (ret && ret.isConnected) ret.focus(); } }
 function dialog(text, buttons){
   closeDlg();
   dlgEl = document.createElement('div'); dlgEl.className = 'dlg-back';
@@ -957,21 +1014,239 @@ function dialog(text, buttons){
   dlgEl.addEventListener('click', e => { if (e.target === dlgEl) closeDlg(); });
   document.body.appendChild(dlgEl);
 }
-$('#moreBtn').onclick = () => {
-  if (menuEl) { closeMenu(); return; }
-  if (!cur) return;
-  menuEl = document.createElement('div'); menuEl.className = 'menu';
-  const items = [];
-  if (canFind()) items.push(['search', 'Hujjatdan qidiriş', openFind]);
-  if (NATIVE && cur.token) { items.push(['share', 'Ulaşiş', () => NATIVE.share(cur.token)]); items.push(['ext', 'Boşqa ilovada oçiş', () => NATIVE.openWith(cur.token)]); }
-  if (cur.blob) items.push(['down', 'Qurilmaga saqlaş', () => saveBlob(cur.blob, cur.name.split('/').pop())]);
-  if (!$('#editBtn').hidden) items.push(['edit', cur.onEdit ? 'Jadvalni tahrirlaş' : 'Bitik muharririda tahrirlaş', () => cur.onEdit ? cur.onEdit() : openInEditor()]);
-  if (!items.length) items.push(['x', 'Yopiş', closeViewer]);
-  items.forEach(([ic, label, fn]) => { const b = document.createElement('button'); b.innerHTML = svgI(IC[ic]) + esc(label); b.onclick = () => { closeMenu(); fn(); }; menuEl.appendChild(b); });
-  document.body.appendChild(menuEl);
-  const r = $('#moreBtn').getBoundingClientRect();
-  menuEl.style.top = (r.bottom + 4) + 'px'; menuEl.style.right = Math.max(8, innerWidth - r.right) + 'px';
+$('#moreBtn').onclick = () => { if (menuEl) closeMenu(); else openMenu(); };
+
+/* ================= the document menu (⋮) =================
+   One bottom sheet for every viewer: a row appears where the open viewer supports it, always in the same order.
+   menuEl is the open sheet with its scrim (bitikBack and the full-screen tap check it). The sheet and the dialogs
+   below are built with T() and marked data-noi18n, and are built again on 'bitik:lang'. */
+let menuEl = null;
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MI = {
+  search: IC.search, down: IC.down, edit: IC.edit,
+  page: '<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6"/>',
+  rotl: '<path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v5h5"/>',
+  land: '<rect x="2" y="7" width="14" height="10" rx="2"/><path d="M18.5 3.5A6 6 0 0 1 21 8.4"/><path d="m21.2 5.2-.3 3.4-3.2-1"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  star: '<path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/>',
+  share: '<path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
+  ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'
 };
+function menuRows(){
+  const shown = !vbody.querySelector('.loading,.pw,.info-card'), rows = [];
+  const row = (id, ic, label, run, more) => rows.push({ id, ic, label, run, ...more });
+  if (canFind()) row('find', 'search', 'Hujjatdan qidiriş', openFind);
+  if (shown && cur.goPage) row('page', 'page', 'Sahifaga ötiş', askPage, { value: cur.pill.text() });
+  if (shown && cur.setRot) row('rot', 'rotl', 'Çapga buriş', () => rotateBy(-90), { stay: true });          // one step per tap: the sheet stays
+  if (shown && cur.land) row('land', 'land', 'Ekranni yotqiziş', () => cur.land.set(!cur.land.on), { stay: true, sw: cur.land.on });
+  if (shown && darkTheme() && nightPages()) row('night', 'moon', 'Tungi öqiş', () => setNight(!nightOn()), { stay: true, sw: nightOn() });
+  const fav = favOf(cur);
+  if (fav || canFav()) row('fav', 'star', fav ? 'Tanlanganlardan olib taşlaş' : 'Tanlanganlarga qöşiş', toggleFav, { fill: !!fav });
+  if (NATIVE && cur.token) { row('share', 'share', 'Ulaşiş', () => NATIVE.share(cur.token)); row('with', 'ext', 'Boşqa ilovada oçiş', () => NATIVE.openWith(cur.token)); }
+  if (cur.blob) row('save', 'down', 'Qurilmaga saqlaş', () => saveBlob(cur.blob, cur.name.split('/').pop()));
+  if (!$('#editBtn').hidden) row('edit', 'edit', cur.onEdit ? 'Jadvalni tahrirlaş' : 'Bitik muharririda tahrirlaş', () => cur.onEdit ? cur.onEdit() : openInEditor());
+  row('info', 'info', 'Fayl haqida', showFileInfo);
+  return rows;
+}
+function renderMenu(){
+  if (!menuEl || !cur) return;
+  const list = menuEl.querySelector('.vs-rows'), a = document.activeElement, keep = a && list.contains(a) ? a.dataset.row : null;
+  menuEl.rows = menuRows();
+  list.innerHTML = menuEl.rows.map(r => `<button type="button" class="vs-row" data-row="${r.id}"${r.sw != null ? ` role="switch" aria-checked="${r.sw}"` : ''}>`
+    + `<span class="vs-ic${r.fill ? ' fill' : ''}">${svgI(MI[r.ic])}</span><span class="vs-lbl">${esc(T(r.label))}</span>`
+    + (r.value ? `<span class="vs-val">${esc(r.value)}</span>` : '') + (r.sw != null ? '<span class="vs-sw" aria-hidden="true"></span>' : '') + '</button>').join('');
+  menuEl.querySelector('.vsheet').setAttribute('aria-label', T('Hujjat menyusi'));
+  const f = keep && list.querySelector(`[data-row="${keep}"]`); if (f) f.focus({ preventScroll: true });
+}
+/* Tab and Shift+Tab go round inside a sheet or dialog */
+function trapTab(e, box){
+  if (e.key !== 'Tab') return;
+  const f = [...box.querySelectorAll('button,input')].filter(x => !x.disabled && x.offsetParent), n = f.length; if (!n) return;
+  const i = f.indexOf(document.activeElement); e.preventDefault();
+  f[i < 0 ? (e.shiftKey ? n - 1 : 0) : (i + (e.shiftKey ? -1 : 1) + n) % n].focus();
+}
+function openMenu(){
+  if (menuEl || !cur || $('#viewer').hidden) return;
+  const back = document.createElement('div'); back.className = 'vsheet-back'; back.setAttribute('data-noi18n', '');
+  back.innerHTML = '<div class="vsheet" role="dialog" aria-modal="true" tabindex="-1"><div class="vs-handle" aria-hidden="true"></div><div class="vs-rows"></div></div>';
+  back.ret = document.activeElement;
+  const sheet = back.firstChild;
+  menuEl = back; renderMenu();
+  back.addEventListener('click', e => {
+    if (menuEl !== back) return;          // already closing
+    if (e.target === back) { closeMenu(); return; }
+    const b = e.target.closest('[data-row]'), r = b && back.rows.find(x => x.id === b.dataset.row); if (!r) return;
+    if (!r.stay) closeMenu();
+    try { r.run(); } catch (err) { logErr('menu.' + r.id, err); }
+    if (r.stay && menuEl === back) renderMenu();
+  });
+  back.addEventListener('keydown', e => {
+    trapTab(e, sheet);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const rows = [...sheet.querySelectorAll('.vs-row')], i = rows.indexOf(document.activeElement), n = rows.length;
+      if (n) { e.preventDefault(); rows[i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : -1) + n) % n].focus(); }
+    }
+  });
+  // pull the handle down to close
+  const h = sheet.firstChild; let y0 = null, dy = 0;
+  h.addEventListener('pointerdown', e => { y0 = e.clientY; dy = 0; h.setPointerCapture(e.pointerId); sheet.style.transition = 'none'; });
+  h.addEventListener('pointermove', e => { if (y0 !== null) { dy = Math.max(0, e.clientY - y0); sheet.style.transform = `translateY(${dy}px)`; } });
+  const drop = () => { if (y0 === null) return; y0 = null; sheet.style.transition = ''; if (dy > 60) closeMenu(); sheet.style.transform = ''; };
+  h.addEventListener('pointerup', drop); h.addEventListener('pointercancel', drop);
+  document.body.appendChild(back);
+  $('#moreBtn').setAttribute('aria-expanded', 'true');
+  void back.offsetHeight;          // lay out closed first, so the sheet slides in
+  back.classList.add('open');
+  (sheet.querySelector('.vs-row') || sheet).focus({ preventScroll: true });
+}
+function closeMenu(instant){
+  const m = menuEl; if (!m) return;
+  menuEl = null; $('#moreBtn').setAttribute('aria-expanded', 'false');
+  const hadFocus = m.contains(document.activeElement);
+  m.classList.remove('open');
+  if (instant || reducedMotion()) m.remove(); else { m.firstChild.addEventListener('transitionend', () => m.remove(), { once: true }); setTimeout(() => m.remove(), 400); }
+  if (hadFocus && m.ret && m.ret.isConnected) m.ret.focus({ preventScroll: true });
+}
+/* the menu, its dialogs and the page counter belong to the open document */
+function closeViewerOverlays(){ closeMenu(true); if (dlgEl && dlgEl.viewer) closeDlg(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && menuEl) { e.preventDefault(); closeMenu(); } });
+
+/* a small dialog of the viewer; paint(box) fills it and runs again when the language changes */
+function viewerDialog(paint, ret){
+  closeDlg();
+  const back = document.createElement('div'); back.className = 'dlg-back'; back.setAttribute('data-noi18n', '');
+  back.innerHTML = '<div class="dlg vdlg" role="dialog" aria-modal="true" aria-labelledby="vdlgTitle" tabindex="-1"></div>';
+  back.viewer = true; back.ret = ret || document.activeElement;
+  const box = back.firstChild;
+  back.addEventListener('click', e => { if (e.target === back) closeDlg(); });
+  back.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeDlg(); } else trapTab(e, box); });
+  dlgEl = back; paint(box); back.renderV = () => paint(box);
+  document.body.appendChild(back);
+  return box;
+}
+/* "Go to page": a number from 1 to N; Enter or the button jumps, anything else says what is allowed */
+function askPage(ret){
+  const me = cur; if (!me || !me.goPage) return;
+  const n = me.pageCount;
+  const box = viewerDialog(b => {
+    if (!b.firstChild) {
+      b.innerHTML = '<h2 id="vdlgTitle"></h2><label class="vd-field"><span></span><input id="pgIn" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="go" autocomplete="off" maxlength="6" aria-describedby="pgErr"></label>'
+        + '<p class="vd-err" id="pgErr" hidden></p><div class="vd-acts"><button type="button" class="btn" data-a="no"></button><button type="button" class="btn primary" data-a="go"></button></div>';
+      b.querySelector('input').value = String(me.pill.no);
+    }
+    b.querySelector('h2').textContent = T('Sahifaga ötiş');
+    b.querySelector('label span').textContent = T('Sahifa raqami') + ` (1–${n})`;
+    b.querySelector('#pgErr').textContent = T('1 dan {n} gaça raqam yozing.', { n });
+    b.querySelector('[data-a="no"]').textContent = T('Bekor qiliş');
+    b.querySelector('[data-a="go"]').textContent = T('Ötiş');
+  }, ret);
+  const inp = box.querySelector('input'), err = box.querySelector('#pgErr');
+  const go = () => {
+    const t = inp.value.trim(), v = /^\d{1,6}$/.test(t) ? +t : NaN;
+    if (!(v >= 1 && v <= n)) { err.hidden = false; inp.setAttribute('aria-invalid', 'true'); inp.focus(); inp.select(); return; }
+    if (cur === me) me.goPage(v);
+    closeDlg();
+  };
+  inp.addEventListener('input', () => { err.hidden = true; inp.removeAttribute('aria-invalid'); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+  box.querySelector('[data-a="go"]').onclick = go;
+  box.querySelector('[data-a="no"]').onclick = closeDlg;
+  inp.focus(); inp.select();
+}
+/* "File info": what is known about the file, never where it lives (no path, no content:// address) */
+function fileFacts(){
+  const c = cur, d = c.d, fam = FAM[d.fam].name, ext = (d.ext || '').toUpperCase(), rows = [];
+  const count = sel => vbody.querySelectorAll(sel).length;
+  rows.push(['Nomi', c.name.split('/').pop()]);
+  rows.push(['Turi', T(fam) + (ext && ext !== fam.toUpperCase() ? ` (${ext})` : '')]);
+  if (c.size >= 0) rows.push(['Hajmi', fmtSize(c.size)]);
+  const pages = (c.facts && c.facts.pages) || count('.docxhost section.docx') || (/^(vsdx|xps)$/.test(d.kind) ? count('.slide-card') : 0);
+  if (pages) rows.push(['Sahifalar', String(pages)]);
+  const slides = /^(pptx|ppt|odp)$/.test(d.kind) ? count('.pptx-preview-slide-wrapper') || count('.slide-card') : 0;
+  if (slides) rows.push(['Slaydlar', String(slides)]);
+  const sheets = document.querySelectorAll('#stabs button').length;
+  if (sheets) rows.push(['Varaqlar', String(sheets)]);
+  const media = vbody.querySelector('video,audio');
+  const dims = (c.facts && c.facts.dims) || (media && media.videoWidth ? `${media.videoWidth} × ${media.videoHeight}` : '');
+  if (dims) rows.push(['Ölçamlari', dims]);
+  if (media && isFinite(media.duration) && media.duration > 0) { const t = Math.round(media.duration); rows.push(['Davomiyligi', `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`]); }
+  if (c.arc) rows.push(['Fayllar', String(c.arc.files.length)]);
+  return rows;
+}
+function showFileInfo(){
+  if (!cur) return;
+  const box = viewerDialog(b => {
+    const had = b.contains(document.activeElement);
+    b.innerHTML = `<h2 id="vdlgTitle">${esc(T('Fayl haqida'))}</h2><dl class="vd-facts">${fileFacts().map(([k, v]) => `<dt>${esc(T(k))}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`
+      + `<div class="vd-acts"><button type="button" class="btn" data-a="close">${esc(T('Yopiş'))}</button></div>`;
+    b.querySelector('[data-a="close"]').onclick = closeDlg;
+    if (had) b.querySelector('[data-a="close"]').focus();
+  });
+  box.querySelector('[data-a="close"]').focus();
+}
+
+/* ================= floating page counter (PDF) =================
+   "7 / 12" at the bottom centre: shown when the document opens and while it scrolls, fading ~2.5 s later; a tap
+   opens "Go to page". The same count also stays in a visually hidden element, so a screen reader (and the device
+   tests, which read the accessibility tree) find it whether or not the pill is showing. */
+const PILL_MS = 2500;
+function pagePill(total){
+  const wrap = document.createElement('div'); wrap.className = 'pgwrap'; wrap.setAttribute('data-noi18n', '');
+  wrap.innerHTML = `<button type="button" class="pgpill" id="pgPill"><span id="pgLbl" aria-hidden="true">1 / ${total}</span></button><span class="sr-only" id="pgNow">1 / ${total}</span>`;
+  const btn = wrap.firstChild, lbl = btn.firstChild, now = wrap.lastChild;
+  let k = 1, t = 0;
+  const api = {
+    total, get no(){ return k; }, text: () => lbl.textContent,
+    set(p){ if (p === k) return; k = p; lbl.textContent = now.textContent = `${p} / ${total}`; api.label(); },
+    label(){ btn.setAttribute('aria-label', T('{p}-sahifa, jami {n}. Sahifaga ötiş', { p: k, n: total })); },
+    show(){ btn.classList.add('show'); clearTimeout(t); t = setTimeout(() => btn.classList.remove('show'), PILL_MS); },
+    remove(){ clearTimeout(t); wrap.remove(); }
+  };
+  api.label();
+  btn.onclick = () => { api.show(); askPage($('#moreBtn')); };
+  $('#viewer').appendChild(wrap);
+  return api;
+}
+
+/* ================= zoom percentage (HUD) =================
+   No zoom buttons: pinch, double tap, ctrl+wheel and the + − 0 keys zoom. While that happens the percentage shows
+   for a moment (100% = the file as wide as the screen). The text always holds the current zoom. */
+let zHudT = 0;
+function zoomHud(z, show = true){
+  const h = $('#zHud'), t = Math.round(z * 100) + '%'; if (h.textContent !== t) h.textContent = t;          // runs on every frame of a pinch
+  if (!show) return;
+  h.classList.add('show'); clearTimeout(zHudT); zHudT = setTimeout(() => h.classList.remove('show'), 800);
+}
+document.addEventListener('keydown', e => {
+  if ($('#viewer').hidden || menuEl || dlgEl || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target && e.target.closest && e.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
+  const f = e.key === '+' || e.key === '=' ? 1.25 : e.key === '-' ? 1 / 1.25 : e.key === '0' ? 0 : null;
+  if (f === null) return;
+  if (ZM) { e.preventDefault(); ZM.to(f ? ZM.z * f : 1); ZM.commit(); zoomHud(ZM.z); }
+  else if (cur && cur.zoomBy) { e.preventDefault(); cur.zoomBy(f); }
+});
+
+/* ================= night reading =================
+   Shared with Settings: localStorage 'bitik.night' = '1' | '0' (absent: off); whoever changes it dispatches
+   'bitik:night' { on } on document. Works only when the app's effective theme is dark: then white pages (PDF,
+   Word) are shown dark with light text; photos, video and the already themed text and sheet views are left as they are. */
+const NIGHT_KEY = 'bitik.night', DARK_MQ = matchMedia('(prefers-color-scheme: dark)');
+let nightPref = null;          // the last value announced by 'bitik:night' (storage may be unavailable)
+const nightOn = () => { if (nightPref !== null) return nightPref; try { return localStorage.getItem(NIGHT_KEY) === '1'; } catch { return false; } };
+const darkTheme = () => { const t = document.documentElement.dataset.theme; return t === 'dark' || (t !== 'light' && DARK_MQ.matches); };
+const nightPages = () => !!vbody.querySelector('.pdfpage,.docxhost,.paper,.night-page');
+function syncNight(){ $('#viewer').classList.toggle('night', nightOn() && darkTheme()); if (menuEl) renderMenu(); }
+function setNight(on){
+  try { localStorage.setItem(NIGHT_KEY, on ? '1' : '0'); } catch (e) { logErr('night.save', e); }
+  document.dispatchEvent(new CustomEvent('bitik:night', { detail: { on: !!on } }));
+}
+document.addEventListener('bitik:night', e => { if (e.detail && typeof e.detail.on === 'boolean') nightPref = e.detail.on; syncNight(); });
+document.addEventListener('bitik:theme', syncNight);
+DARK_MQ.addEventListener('change', syncNight);
+addEventListener('storage', e => { if (e.key === NIGHT_KEY || e.key === null) { nightPref = null; syncNight(); } });          // changed in another Bitik screen
+syncNight();
+document.addEventListener('bitik:lang', () => { if (menuEl) renderMenu(); if (dlgEl && dlgEl.renderV) dlgEl.renderV(); if (cur && cur.pill) cur.pill.label(); });
 
 /* ================= find in document =================
    Word, Excel, text, slides, archives: the text that is already on the page is searched and marked with the
@@ -1100,7 +1375,6 @@ findIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefa
 $('#findPrev').onclick = () => stepFind(-1);
 $('#findNext').onclick = () => stepFind(1);
 $('#findClose').onclick = closeFind;
-$('#findBtn').onclick = openFind;
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F') && !$('#viewer').hidden && canFind()) { e.preventDefault(); openFind(); } });
 
 /* ================= reading position =================
@@ -1191,7 +1465,7 @@ function setFull(on){
     if (!cur || menuEl || dlgEl || !findBar.hidden || document.querySelector('.editbar,.cellbar')) return;
     const now = Date.now(); if (now - lastTap < 350) { lastTap = 0; return; }      // the second tap of a double tap
     lastTap = now;
-    tapT = setTimeout(() => { if (!$('#viewer').hidden) setFull(!full); }, 320);
+    tapT = setTimeout(() => { if (!$('#viewer').hidden && !menuEl && !dlgEl) setFull(!full); }, 320);          // the menu may have opened meanwhile
   });
   vbody.addEventListener('pointercancel', () => { down = null; });
 })();
@@ -1223,7 +1497,7 @@ function zoomable(scroller, inner, opts = {}){
   /* the smallest zoom: the file as wide as the screen, never more than 1 (the first view) nor less than min */
   st.floor = () => { const w = contentWidth(inner); return w ? Math.max(ZOOM_FLOOR_MIN, Math.min(1, st.z * scroller.clientWidth / w)) : 1; };   // a file wider than the screen may shrink until it fits
   scroller.style.touchAction = 'pan-x pan-y';
-  st.apply = () => { if (st.fluid) inner.style.width = scroller.clientWidth + 'px'; inner.style.zoom = st.base * st.z; opts.onChange && opts.onChange(st.z); };
+  st.apply = () => { if (st.fluid) inner.style.width = scroller.clientWidth + 'px'; inner.style.zoom = st.base * st.z; zoomHud(st.z, false); opts.onChange && opts.onChange(st.z); };
   st.to = (nz, fx, fy, soft) => {          // soft: a pinch may pull below the floor (down to half of it)
     const fl = st.floor(); nz = Math.min(st.max, Math.max(soft ? fl * 0.5 : fl, nz)); if (Math.abs(nz - st.z) < 1e-3) return;
     const vr = scroller.getBoundingClientRect(); if (fx == null) { fx = vr.width / 2; fy = vr.height / 2; }
@@ -1249,7 +1523,7 @@ function zoomable(scroller, inner, opts = {}){
     const step = now => {
       const p = Math.min(1, (now - t0) / 240), e = 1 - Math.pow(1 - p, 3);
       st.to(from + (fl - from) * e, fx, fy, true);
-      if (p < 1) snapRaf = requestAnimationFrame(step); else { snapRaf = 0; st.to(0, fx, fy); haptic(); st.commit(); }   // 0: settle exactly on the floor measured now
+      if (p < 1) snapRaf = requestAnimationFrame(step); else { snapRaf = 0; st.to(0, fx, fy); zoomHud(st.z); haptic(); st.commit(); }   // 0: settle exactly on the floor measured now
     };
     snapRaf = requestAnimationFrame(step);
   };
@@ -1265,7 +1539,7 @@ function zoomable(scroller, inner, opts = {}){
       // below the floor the file follows the fingers less and less, like pulling on rubber
       const nz = raw >= pinch.fl ? raw : pinch.fl * Math.pow(raw / pinch.fl, 0.4);
       pinch.cx = cx; pinch.cy = cy;
-      cancelAnimationFrame(raf); raf = requestAnimationFrame(() => st.to(nz, cx, cy, true));
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { st.to(nz, cx, cy, true); zoomHud(st.z); });
     } else if (e.touches.length === 1 && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 12) moved = true;
   };
   const onEnd = e => {
@@ -1280,10 +1554,10 @@ function zoomable(scroller, inner, opts = {}){
     if (opts.doubleTap === false || moved || e.touches.length || e.changedTouches.length !== 1) return;
     const t = e.changedTouches[0], now = Date.now();
     if (now - last < 320 && Math.hypot(t.clientX - lx, t.clientY - ly) < 36) {
-      const vr = scroller.getBoundingClientRect(); st.to(st.z > 1.05 ? 1 : 2.2, t.clientX - vr.left, t.clientY - vr.top); st.commit(); last = 0; e.preventDefault();
+      const vr = scroller.getBoundingClientRect(); st.to(st.z > 1.05 ? 1 : 2.2, t.clientX - vr.left, t.clientY - vr.top); zoomHud(st.z); st.commit(); last = 0; e.preventDefault();
     } else { last = now; lx = t.clientX; ly = t.clientY; }
   };
-  const onWheel = e => { if (!e.ctrlKey) return; e.preventDefault(); const vr = scroller.getBoundingClientRect(); st.to(st.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12), e.clientX - vr.left, e.clientY - vr.top); clearTimeout(wt); wt = setTimeout(st.commit, 220); };
+  const onWheel = e => { if (!e.ctrlKey) return; e.preventDefault(); const vr = scroller.getBoundingClientRect(); st.to(st.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12), e.clientX - vr.left, e.clientY - vr.top); zoomHud(st.z); clearTimeout(wt); wt = setTimeout(st.commit, 220); };
   scroller.addEventListener('touchstart', onStart, { passive: false });
   scroller.addEventListener('touchmove', onMove, { passive: false });
   scroller.addEventListener('touchend', onEnd, { passive: false });
@@ -1305,6 +1579,7 @@ const VIEW = {};
 
 /* ---------- PDF ---------- */
 VIEW.pdf = async function(password){
+  const me = cur;
   await need('pdfjs/pdf.min.js');
   const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = 'pdfjs/pdf.worker.min.js';
   const data = new Uint8Array((await getBuf()).slice(0));
@@ -1351,12 +1626,10 @@ VIEW.pdf = async function(password){
   }
   const io = new IntersectionObserver(es => es.forEach(e => { const k = +e.target.dataset.p - 1, p = pages[k]; if (e.isIntersecting) { visible.add(p); render(p); paintMarks(k); } else { visible.delete(p); release(p); const l = p.el.querySelector('.pdfhl'); if (l) l.remove(); } }), { root: vbody, rootMargin: '900px 900px' });
   pages.forEach(p => io.observe(p.el));
-  vfoot.hidden = false;
-  vfoot.innerHTML = `<span class="lbl" id="pgLbl">1 / ${n}</span><span class="sp"></span><button class="icon-btn" id="zOut" aria-label="Kiçiklaştiriş">${svgI('<path d="M5 12h14"/>')}</button><span class="lbl" id="zLbl" style="min-width:46px;text-align:center">100%</span><button class="icon-btn" id="zIn" aria-label="Kattalaştiriş">${svgI('<path d="M12 5v14M5 12h14"/>')}</button>`;
-  ZM = zoomable(vbody, host, { min: .5, max: 6, onChange: z => { const l = $('#zLbl'); if (l) l.textContent = Math.round(z * 100) + '%'; }, onCommit: () => visible.forEach(render), onResize: () => { size(); } });
-  $('#zIn').onclick = () => { ZM.to(ZM.z * 1.25); ZM.commit(); };
-  $('#zOut').onclick = () => { ZM.to(ZM.z / 1.25); ZM.commit(); };
-  vfoot.querySelector('.sp').insertAdjacentHTML('afterend', rotButtons());
+  // no footer: the page counter floats over the pages; turning and "go to page" are in the ⋮ menu
+  const pill = pagePill(n);
+  me.pill = pill; me.pageCount = n; me.facts = { pages: n };
+  ZM = zoomable(vbody, host, { min: .5, max: 6, onCommit: () => visible.forEach(render), onResize: () => { size(); } });
   cur.getRot = () => rot;
   cur.setRot = r => {
     const at = Math.max(0, +$('#pgLbl').textContent.split('/')[0] - 1);       // stay on the same page
@@ -1367,13 +1640,15 @@ VIEW.pdf = async function(password){
     vbody.scrollLeft = 0;
     visible.forEach(p => { render(p); paintMarks(+p.el.dataset.p - 1); });
   };
-  wireRotate();
   const onScroll = () => {
     const mid = vbody.getBoundingClientRect().top + vbody.clientHeight / 3; let lo = 0, hi = pages.length - 1, k = 0;
     while (lo <= hi) { const m = (lo + hi) >> 1; if (pages[m].el.getBoundingClientRect().top <= mid) { k = m; lo = m + 1; } else hi = m - 1; }
-    $('#pgLbl').textContent = `${k + 1} / ${n}`;
+    if (vbody.scrollTop > 0 && vbody.scrollTop >= vbody.scrollHeight - vbody.clientHeight - 2) k = n - 1;      // at the very end: the last page, even if it is too short to reach the line
+    pill.set(k + 1); pill.show();
   };
   vbody.addEventListener('scroll', onScroll, { passive: true });
+  me.goPage = p => { if (me.posStop) me.posStop(); me.posReady = true; vbody.scrollTop += pages[p - 1].el.getBoundingClientRect().top - vbody.getBoundingClientRect().top - 8; onScroll(); savePos(); };
+  pill.show();
 
   /* find: a PDF page is a drawing, so the page text is read separately and the hits are painted over the page */
   const texts = new Array(n);
@@ -1436,7 +1711,7 @@ VIEW.pdf = async function(password){
     empty(){ return this.noText ? T('Bu PDF skanerlangan: unda qidiriladigan matn yöq.') : ''; },
     clear(){ fnd = null; host.querySelectorAll('.pdfhl').forEach(x => x.remove()); }
   };
-  return () => { io.disconnect(); vbody.removeEventListener('scroll', onScroll); pages.forEach(release); pdf.destroy(); };
+  return () => { io.disconnect(); vbody.removeEventListener('scroll', onScroll); pages.forEach(release); pdf.destroy(); pill.remove(); };
 };
 function askPassword(wrong){
   vbody.innerHTML = `<form class="pw" id="pwForm"><b>PDF parol bilan himoyalangan</b><input id="pwIn" type="password" placeholder="Parol" autocomplete="off">${wrong ? '<span style="color:var(--danger);font-size:13.5px">Parol notöğri. Qayta kiriting.</span>' : ''}<button class="btn primary" type="submit">Oçiş</button></form>`;
@@ -1462,9 +1737,7 @@ VIEW.docx = async function(){
      instead the button turns the phone's screen sideways (also when auto-rotate is off) and the text reflows */
   if (NATIVE && NATIVE.setLandscape) {
     let land = false;
-    vfoot.hidden = false;
-    vfoot.innerHTML = `<span class="sp"></span><button class="icon-btn" id="landBtn" aria-pressed="false" aria-label="Ekranni yotqiziş">${svgI('<rect x="2" y="7" width="14" height="10" rx="2"/><path d="M18.5 3.5A6 6 0 0 1 21 8.4"/><path d="m21.2 5.2-.3 3.4-3.2-1"/>')}</button>`;
-    $('#landBtn').onclick = () => { land = !land; NATIVE.setLandscape(land); $('#landBtn').setAttribute('aria-pressed', String(land)); };
+    cur.land = { get on(){ return land; }, set(v){ land = !!v; NATIVE.setLandscape(land); } };          // a switch in the ⋮ menu
     return () => { if (land) NATIVE.setLandscape(false); };          // leaving the document gives the screen back
   }
 };
@@ -2064,7 +2337,7 @@ VIEW.image = async function(){
   const hi = document.createElement('canvas'); hi.className = 'imghi'; hi.setAttribute('aria-hidden', 'true');
   stage.append(el, hi);
   vbody.innerHTML = ''; vbody.appendChild(stage);
-  setMeta(`${NW} × ${NH}`);
+  setMeta(`${NW} × ${NH}`); cur.facts = { dims: `${NW} × ${NH}` };
 
   /* the view: s screen px per photo px, (tx, ty) where the turned photo's top-left corner is, rot clockwise degrees */
   let s = 1, tx = 0, ty = 0, base = 1, hiT = 0, rot = 0;
@@ -2098,7 +2371,7 @@ VIEW.image = async function(){
     hi.style.visibility = 'visible';
   };
   const apply = () => {
-    el.style.maxWidth = 'none'; el.style.maxHeight = 'none'; el.style.transform = `translate(${tx}px,${ty}px) scale(${s * k})${turnCss()}`;
+    el.style.maxWidth = 'none'; el.style.maxHeight = 'none'; el.style.transform = `translate(${tx}px,${ty}px) scale(${s * k})${turnCss()}`; zoomHud(s / base, false);
     if (tiles) { hi.style.visibility = 'hidden'; clearTimeout(hiT); hiT = setTimeout(drawHi, 140); }
   };
   const clamp = () => { const W = stage.clientWidth, H = stage.clientHeight, w = RW() * s, h = RH() * s; tx = w <= W ? (W - w) / 2 : Math.min(0, Math.max(W - w, tx)); ty = h <= H ? (H - h) / 2 : Math.min(0, Math.max(H - h, ty)); };
@@ -2110,14 +2383,14 @@ VIEW.image = async function(){
     const step = now => {
       const p = Math.min(1, (now - t0) / 240), e = 1 - Math.pow(1 - p, 3);
       s = s0 + (base - s0) * e; tx = x0 + (x1 - x0) * e; ty = y0 + (y1 - y0) * e; apply();
-      if (p < 1) snapRaf = requestAnimationFrame(step); else { snapRaf = 0; fit(); haptic(); }
+      if (p < 1) snapRaf = requestAnimationFrame(step); else { snapRaf = 0; fit(); zoomHud(1); haptic(); }
     };
     snapRaf = requestAnimationFrame(step);
   };
   fit();
   const pts = new Map(); let last = null, lastTap = 0;
   stage.onpointerdown = e => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); last = null;
-    const now = Date.now(); if (pts.size === 1 && now - lastTap < 300) { const r = stage.getBoundingClientRect(); zoomAt(s > base * 1.05 ? base : base * 2.5, e.clientX - r.left, e.clientY - r.top); lastTap = 0; } else lastTap = now; };
+    const now = Date.now(); if (pts.size === 1 && now - lastTap < 300) { const r = stage.getBoundingClientRect(); zoomAt(s > base * 1.05 ? base : base * 2.5, e.clientX - r.left, e.clientY - r.top); zoomHud(s / base); lastTap = 0; } else lastTap = now; };
   stage.onpointermove = e => {
     if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const r = stage.getBoundingClientRect(); const p = [...pts.values()];
@@ -2127,14 +2400,14 @@ VIEW.image = async function(){
       if (last && last.n === 2) {
         tx += cx - last.cx; ty += cy - last.cy;
         rawS *= d / last.d;
-        zoomAt(rawS >= base ? rawS : base * Math.pow(rawS / base, 0.4), cx, cy, true);
+        zoomAt(rawS >= base ? rawS : base * Math.pow(rawS / base, 0.4), cx, cy, true); zoomHud(s / base);
       } else { cancelAnimationFrame(snapRaf); rawS = s; }
       last = { n: 2, d, cx, cy };
     }
   };
   const up = e => { const pinched = pts.size === 2; pts.delete(e.pointerId); last = null; if (pinched && s < base * 0.997) snapBack(); };
   stage.onpointerup = up; stage.onpointercancel = up;
-  stage.onwheel = e => { e.preventDefault(); const r = stage.getBoundingClientRect(); zoomAt(s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); };
+  stage.onwheel = e => { e.preventDefault(); const r = stage.getBoundingClientRect(); zoomAt(s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); zoomHud(s / base); };
   let lastBox = null;
   const ro = new ResizeObserver(() => {
     const r = stage.getBoundingClientRect();
@@ -2143,7 +2416,8 @@ VIEW.image = async function(){
     base = Math.min(r.width / RW(), r.height / RH(), 1); if (s < base) s = base; clamp(); apply();
   });
   ro.observe(stage);
-  vfoot.hidden = false; vfoot.innerHTML = `<span class="sp"></span>${rotButtons()}`; wireRotate();
+  // no footer: turning is in the ⋮ menu; the + − 0 keys zoom around the middle
+  cur.zoomBy = f => { if (f) zoomAt(s * f, stage.clientWidth / 2, stage.clientHeight / 2); else fit(); zoomHud(s / base); };
   return () => {
     ro.disconnect(); clearTimeout(hiT); cancelAnimationFrame(snapRaf);
     if (tiles) tiles.forEach(t => t.bm.close());
@@ -2347,7 +2621,7 @@ function viewUnknown(msg){
   return null;
 }
 const _vu = viewUnknown;
-VIEW.image = (orig => async function(){ try { return await orig(); } catch (e) { if (!/HEIC/.test(e.message)) logErr('image.open', e); return _vu(/HEIC/.test(e.message) ? 'HEIC rasm formatini bu yerda körsatib bölmaydi. «Boşqa ilovada oçiş»ni tanlang.' : 'Rasmni oçib bölmadi.'); } })(VIEW.image);
+VIEW.image = (orig => async function(){ const me = cur; try { return await orig(); } catch (e) { if (!/HEIC/.test(e.message)) logErr('image.open', e); if (cur === me) { $('#viewer').classList.remove('photo'); syncBars(); } return _vu(/HEIC/.test(e.message) ? 'HEIC rasm formatini bu yerda körsatib bölmaydi. «Boşqa ilovada oçiş»ni tanlang.' : 'Rasmni oçib bölmadi.'); } })(VIEW.image);
 VIEW.video = (orig => async function(){ try { return await orig(); } catch { return _vu('codec'); } })(VIEW.video);
 VIEW.audio = (orig => async function(){ try { return await orig(); } catch { return _vu('codec'); } })(VIEW.audio);
 

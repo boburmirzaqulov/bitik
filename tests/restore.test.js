@@ -180,7 +180,7 @@ test('a file handed over by the phone wins over a restore, also while the restor
 test('full screen and the Word landscape toggle are not restored: the bars are back', { timeout: 120000 }, async () => {
   const page = await start();
   await incoming(page, 'qidiruv.docx');
-  await page.click('#landBtn'); await page.waitForTimeout(300);
+  await page.click('#moreBtn'); await page.click('.vs-row[data-row="land"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   assert.deepEqual(await calls(page, 'setLandscape'), [[true]], 'the landscape toggle did not start');
   const b = await page.locator('#vbody').boundingBox();
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(600);

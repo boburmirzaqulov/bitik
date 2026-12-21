@@ -8,7 +8,8 @@ let browser;
 before(async () => { app.requireBuild(); browser = await app.launch(); });
 after(async () => { await browser.close(); });
 
-const state = page => page.evaluate(() => { const v = document.querySelector('#vbody'), sw = document.querySelector('#sw'), z = document.querySelector('#zLbl'), pg = document.querySelector('#pgLbl'), tab = document.querySelector('#stabs button[aria-pressed="true"]');
+/* page: the floating page counter (PDF); zoom: the zoom HUD's text, which always holds the current zoom */
+const state = page => page.evaluate(() => { const v = document.querySelector('#vbody'), sw = document.querySelector('#sw'), z = document.querySelector('#zHud'), pg = document.querySelector('#pgLbl'), tab = document.querySelector('#stabs button[aria-pressed="true"]');
   return { top: Math.round((sw || v).scrollTop), page: pg ? pg.textContent : '', zoom: z ? z.textContent : '', sheet: tab ? tab.textContent : '' }; });
 const scrollTo = (page, y) => page.evaluate(y => { (document.querySelector('#sw') || document.querySelector('#vbody')).scrollTop = y; }, y);
 const back = page => page.evaluate(() => window.bitikBack());
@@ -37,7 +38,7 @@ test('PDF: reopens on the same page at the same place, also after the app was re
 test('PDF: zoom is remembered together with the page', { timeout: 120000 }, async () => {
   const page = await app.open(browser, 'index.html');
   await app.openFile(page, 'qidiruv.pdf');
-  await page.click('#zIn'); await page.click('#zIn');
+  await page.keyboard.press('+'); await page.keyboard.press('+');
   await page.evaluate(() => { const v = document.querySelector('#vbody'); const p = document.querySelector('.pdfpage[data-p="2"]'); v.scrollTop += p.getBoundingClientRect().top - v.getBoundingClientRect().top + 60; });
   await page.waitForTimeout(600);
   const before = await state(page);
@@ -46,6 +47,7 @@ test('PDF: zoom is remembered together with the page', { timeout: 120000 }, asyn
   await app.openFile(page, 'qidiruv.pdf');
   const st = await state(page);
   assert.equal(st.zoom, '156%'); assert.equal(st.page, before.page); near(st.top, before.top, 6, 'scroll position at 156%');
+  assert.ok(Math.abs(await page.evaluate(() => window.__bitikViewer.zoom()) - 1.5625) < 0.001, 'the document itself is not at 156%');
   await page.context().close();
 });
 

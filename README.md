@@ -54,12 +54,13 @@ npm test
 | `tests/find.test.js` | Hujjat ichida qidiruv: Word, PDF, matn, Excel; eski va yangi alifbo; hujjat oʻzgarmasligi |
 | `tests/position.test.js` | Fayl yopilgan joyidan ochilishi: sahifa, joy, masshtab, Excel varagʻi |
 | `tests/image.test.js` | Katta suratlar (kamera, 27 MP): ekranga mos nusxa, burilgan (EXIF) surat, kattalashtirganda aniq qism, yopish |
-| `tests/rotate.test.js` | Rasm va PDF'ni 90° burish, eslab qolish, qidiruv belgilari; Word'da ekranni yotqizish |
+| `tests/rotate.test.js` | Rasm va PDF'ni ⋮ menyusidan 90° chapga burish, eslab qolish, qidiruv belgilari; Word'da ekranni yotqizish (menyudagi almashtirgich) |
 | `tests/fullscreen.test.js` | Bir bosishda toʻliq ekran: panellar yashirinishi, matn joyida qolishi, ikki marta bosish/sudrash/havolalar ta'sir qilmasligi, Ortga |
 | `tests/lang.test.js` | Til almashganda sahifa qayta yuklanmasligi, oʻzbekcha matn aynan tiklanishi, roʻyxatlar va hujjat matni |
-| `tests/zoom.test.js` | Kichraytirish fayl eni bilan cheklanishi, rezinadek tortilib qaytishi va titrash (PDF, Word, keng jadval, rasm) |
+| `tests/zoom.test.js` | Kichraytirish fayl eni bilan cheklanishi, rezinadek tortilib qaytishi va titrash (PDF, Word, keng jadval, rasm); + − 0 tugmalari, masshtab foizi |
 | `tests/errlog.test.js` | Xatolar jurnali: kutilmagan xatolar yozilishi, qayta yuklashda saqlanishi, 50 ta bilan cheklanishi va takrorlarni sanashi, fayl nomi / token / `content://` / hujjat matni tozalanishi; Sozlamalardagi «Diagnostika» oynasi: nusxalash, tozalash, Ortga, tarjima, tor ekranda Sozlamalar qatorlari; muharrir xatolari |
 | `tests/restore.test.js` | Android ilovani fonda toʻxtatgandan keyin oxirgi hujjatga qaytish: sahifa ochiq hujjatni (faqat token) xabar qilishi, hujjat oʻqish joyida qayta ochilishi, arxiv ichidagi fayl, oʻqib boʻlmaydigan fayl, yangi fayl ustunligi, toʻliq ekran tiklanmasligi, muharrir |
+| `tests/viewmenu.test.js` | Koʻrish oynasi: ⋮ menyusi (har format uchun qatorlar va ularning tartibi, har qator ishi, almashtirgichlar, Ortga / fon / Escape, toʻliq ekranga taʼsir qilmasligi), PDF sahifa belgisi va «Sahifaga oʻtish», masshtab foizi, qora fondagi rasm, «Fayl haqida» (manzilsiz), tungi oʻqish, tor ekranda tahrirlash tugmasi, til almashishi |
 | `tests/home.test.js` | Bosh sahifa roʻyxatlari: faylni bosib turganda chiqadigan amallar oynasi (sichqoncha, klaviatura), roʻyxatdan oʻchirish animatsiyasi, tanlanganlardan olib tashlash va qaytarish |
 | `tests/home2.test.js` | Yangi bosh sahifa va Sozlamalar: kunlar boʻyicha guruhlash, oʻqish joyi, tanlanganlar kartalari, yulduzcha, birinchi ishga tushish, qidiruv, Ortga; mavzu (tizimga mos / yorugʻ / tungi) — birinchi chizishdan oldin, panellar rangi, muharrir va litsenziyalar sahifasida; tungi oʻqish va «Ekran oʻchmasin»; til tanlash; 360 px, uzun nomlar, katta shrift |
 | `tests/units.test.js` | Lugʻat (tarjimalar toʻliqligi, yangi alifbo), lotin ↔ kirill oʻgirish qoidalari, havolalarni tasniflash |

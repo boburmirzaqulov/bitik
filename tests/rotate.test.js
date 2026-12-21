@@ -1,6 +1,7 @@
 'use strict';
-/* Turning: photos and PDF pages turn by 90° (left/right buttons in the footer) and the turn is remembered per file;
-   Word turns the phone screen sideways instead (its text reflows), through the Android bridge. */
+/* Turning: photos and PDF pages turn 90° to the left per tap on "Çapga buriş" in the ⋮ menu (the menu stays open for
+   the next tap) and the turn is remembered per file; Word turns the phone screen sideways instead (its text reflows),
+   with a switch in the same menu, through the Android bridge. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('./lib/app');
@@ -26,19 +27,33 @@ const redOnScreen = page => page.evaluate(() => {
   const minX = Math.min(...cs.map(p => p.x)), maxX = Math.max(...cs.map(p => p.x)), minY = Math.min(...cs.map(p => p.y)), maxY = Math.max(...cs.map(p => p.y));
   return (red.y < (minY + maxY) / 2 ? 't' : 'b') + (red.x < (minX + maxX) / 2 ? 'l' : 'r');
 });
+/* taps "Çapga buriş" n times in the ⋮ menu, which stays open between the taps, then closes it */
+async function turnLeft(page, n = 1) {
+  if (!await page.locator('.vsheet-back.open').count()) await page.click('#moreBtn');
+  for (let i = 0; i < n; i++) {
+    await page.click('.vs-row[data-row="rot"]');
+    assert.equal(await page.locator('.vsheet-back.open').count(), 1, 'the menu should stay open after a turn');
+  }
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('.vsheet-back'));
+  await page.waitForTimeout(200);
+}
 const shownShape = page => page.evaluate(() => { const r = document.querySelector('#pic').getBoundingClientRect(); return r.width > r.height ? 'wide' : 'tall'; });
 
-test('photo: the footer buttons turn it 90° left and right; the header keeps the real size', { timeout: 120000 }, async () => {
+test('photo: each tap in the menu turns it 90° left; the header keeps the real size', { timeout: 120000 }, async () => {
   const page = await app.open(browser, 'index.html');
   await openPhoto(page, 'foto-katta.jpg');
-  assert.equal(await page.locator('#vfoot #rotL, #vfoot #rotR').count(), 2);
+  assert.equal(await page.locator('#rotL, #rotR').count(), 0, 'no turn buttons outside the menu');
+  assert.equal(await page.locator('#vfoot').isVisible(), false, 'a photo has no footer');
   assert.deepEqual([await redOnScreen(page), await shownShape(page)], ['tl', 'wide']);
-  await page.click('#rotR'); await page.waitForTimeout(200);
-  assert.deepEqual([await redOnScreen(page), await shownShape(page)], ['tr', 'tall'], 'right turn');
-  await page.click('#rotR'); await page.waitForTimeout(200);
+  await turnLeft(page);
+  assert.deepEqual([await redOnScreen(page), await shownShape(page)], ['bl', 'tall'], 'a quarter turn left');
+  await turnLeft(page);
   assert.deepEqual([await redOnScreen(page), await shownShape(page)], ['br', 'wide'], 'half turn');
-  await page.click('#rotL'); await page.click('#rotL'); await page.click('#rotL'); await page.waitForTimeout(200);
-  assert.deepEqual([await redOnScreen(page), await shownShape(page)], ['bl', 'tall'], 'left turn');
+  await turnLeft(page, 2);
+  assert.deepEqual([await redOnScreen(page), await shownShape(page)], ['tl', 'wide'], 'all the way round');
+  await turnLeft(page, 3);
+  assert.deepEqual([await redOnScreen(page), await shownShape(page)], ['tr', 'tall'], 'three quarters left');
   // the turned picture fits the screen
   const fits = await page.evaluate(() => { const r = document.querySelector('#pic').getBoundingClientRect(), s = document.querySelector('#stage').getBoundingClientRect(); return r.left >= s.left - 1 && r.right <= s.right + 1 && r.top >= s.top - 1 && r.bottom <= s.bottom + 1; });
   assert.equal(fits, true);
@@ -51,7 +66,7 @@ test('photo: turned and zoomed in, the sharp layer lines up with the screen copy
   for (const turns of [1, 2, 3]) {
     const page = await app.open(browser, 'index.html');
     await openPhoto(page, 'foto-burilgan.jpg');
-    for (let i = 0; i < turns; i++) await page.click('#rotR');
+    await turnLeft(page, turns);
     const box = await page.locator('#stage').boundingBox();
     for (let i = 0; i < 10; i++) { await page.mouse.move(box.x + 150, box.y + 200); await page.mouse.wheel(0, -120); }
     await page.waitForTimeout(700);
@@ -74,16 +89,16 @@ test('photo: turned and zoomed in, the sharp layer lines up with the screen copy
 test('photo: the turn is remembered for the file, also after a restart', { timeout: 120000 }, async () => {
   const page = await app.open(browser, 'index.html');
   await openPhoto(page, 'foto-katta.jpg');
-  await page.click('#rotR');
+  await turnLeft(page);
   await page.evaluate(() => window.bitikBack());
   await openPhoto(page, 'foto-katta.jpg');
   await page.waitForTimeout(600);
-  assert.equal(await redOnScreen(page), 'tr', 'the turn was not remembered');
+  assert.equal(await redOnScreen(page), 'bl', 'the turn was not remembered');
   await page.reload(); await page.waitForTimeout(600);
   await openPhoto(page, 'foto-katta.jpg'); await page.waitForTimeout(600);
-  assert.equal(await redOnScreen(page), 'tr', 'the turn was not remembered after a restart');
+  assert.equal(await redOnScreen(page), 'bl', 'the turn was not remembered after a restart');
   // turned back to the start, nothing is kept
-  await page.click('#rotL'); await page.waitForTimeout(200);
+  await turnLeft(page, 3);
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('bitik.pos.v1') || '{}')), {});
   await page.context().close();
 });
@@ -95,12 +110,12 @@ test('PDF: pages turn, are drawn again turned, and the view stays on the same pa
   assert.deepEqual(await shape(), { box: 'tall', canvas: 'tall' });
   await page.evaluate(() => { const v = document.querySelector('#vbody'), p = document.querySelector('.pdfpage[data-p="3"]'); v.scrollTop += p.getBoundingClientRect().top - v.getBoundingClientRect().top + 20; });
   await page.waitForTimeout(500);
-  await page.click('#rotR'); await page.waitForTimeout(1200);
+  await turnLeft(page); await page.waitForTimeout(1000);
   // turned pages are shorter, so the last one may not reach the top: it must at least be on screen
   assert.ok(await page.evaluate(() => { const p = document.querySelector('.pdfpage[data-p="3"]').getBoundingClientRect(), v = document.querySelector('#vbody').getBoundingClientRect(); return p.top < v.bottom - 40 && p.bottom > v.top + 40; }), 'the view left page 3');
   await page.evaluate(() => { document.querySelector('#vbody').scrollTop = 0; }); await page.waitForTimeout(800);
   assert.deepEqual(await shape(), { box: 'wide', canvas: 'wide' }, 'page 1 was not drawn turned');
-  await page.click('#rotL'); await page.waitForTimeout(1000);
+  await turnLeft(page, 3); await page.waitForTimeout(1000);
   assert.deepEqual(await shape(), { box: 'tall', canvas: 'tall' });
   assert.deepEqual(page.errors, []);
   await page.context().close();
@@ -109,20 +124,20 @@ test('PDF: pages turn, are drawn again turned, and the view stays on the same pa
 test('PDF: search marks turn with the page', { timeout: 120000 }, async () => {
   const page = await app.open(browser, 'index.html');
   await app.openFile(page, 'qidiruv.pdf');
-  await page.click('#rotR'); await page.waitForTimeout(800);
-  await page.click('#moreBtn'); await page.locator('.menu button').first().click();
+  await turnLeft(page); await page.waitForTimeout(800);
+  await page.click('#moreBtn'); await page.click('.vs-row[data-row="find"]');
   await page.fill('#findIn', 'birinchi sahifa'); await page.waitForTimeout(1000);
   assert.equal((await page.textContent('#findCnt')).trim(), '1 / 1');
-  // page 1 turned right: the line of text now runs down the right side of the page
-  const box = await page.evaluate(() => { const m = document.querySelector('.pdfhl i.cur').getBoundingClientRect(), p = document.querySelector('.pdfpage[data-p="1"]').getBoundingClientRect(); return { inside: m.left >= p.left && m.right <= p.right && m.top >= p.top && m.bottom <= p.bottom, upright: m.height > m.width * 3, right: (m.left + m.right) / 2 > (p.left + p.right) / 2, nearTop: m.top - p.top < p.height * 0.6 }; });
-  assert.deepEqual(box, { inside: true, upright: true, right: true, nearTop: true });
+  // page 1 turned left: the first line of text now runs up the left side, starting near the bottom
+  const box = await page.evaluate(() => { const m = document.querySelector('.pdfhl i.cur').getBoundingClientRect(), p = document.querySelector('.pdfpage[data-p="1"]').getBoundingClientRect(); return { inside: m.left >= p.left && m.right <= p.right && m.top >= p.top && m.bottom <= p.bottom, upright: m.height > m.width * 3, left: (m.left + m.right) / 2 < p.left + p.width * 0.3, low: (m.top + m.bottom) / 2 > p.top + p.height / 2 }; });
+  assert.deepEqual(box, { inside: true, upright: true, left: true, low: true });
   await page.context().close();
 });
 
 test('PDF: the turn is remembered with the place', { timeout: 120000 }, async () => {
   const page = await app.open(browser, 'index.html');
   await app.openFile(page, 'qidiruv.pdf');
-  await page.click('#rotR'); await page.waitForTimeout(600);
+  await turnLeft(page); await page.waitForTimeout(600);
   await page.evaluate(() => window.bitikBack());
   await app.openFile(page, 'qidiruv.pdf');
   const r = await page.evaluate(() => { const p = document.querySelector('.pdfpage').getBoundingClientRect(); return p.width > p.height; });
@@ -132,28 +147,44 @@ test('PDF: the turn is remembered with the place', { timeout: 120000 }, async ()
 
 const RECORDING_BRIDGE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => (...a) => { window.__calls.push([k, ...a]); return k === 'openUri' ? '' : undefined; } });`;
 
-test('Word: the button turns the phone screen sideways and gives it back when the document closes', { timeout: 120000 }, async () => {
-  let page = await app.open(browser, 'index.html');          // in a browser (no Android side) there is no button
+const rows = page => page.evaluate(() => [...document.querySelectorAll('.vs-row')].map(b => b.dataset.row));
+test('Word: the menu switch turns the phone screen sideways and gives it back when the document closes', { timeout: 120000 }, async () => {
+  let page = await app.open(browser, 'index.html');          // in a browser (no Android side) there is no switch
   await app.openFile(page, 'qidiruv.docx');
-  assert.equal(await page.locator('#landBtn').count(), 0);
-  assert.equal(await page.locator('#vfoot #rotR').count(), 0, 'Word pages are not turned one by one');
+  await page.click('#moreBtn');
+  const plain = await rows(page);
+  assert.ok(!plain.includes('land'), 'no landscape switch without the Android side: ' + plain);
+  assert.ok(!plain.includes('rot'), 'Word pages are not turned one by one');
+  assert.equal(await page.locator('#vfoot').isVisible(), false, 'Word has no footer');
   await page.context().close();
 
   page = await app.open(browser, 'index.html', { seed: RECORDING_BRIDGE });
   await app.openFile(page, 'qidiruv.docx');
-  await page.click('#landBtn');
-  assert.equal(await page.getAttribute('#landBtn', 'aria-pressed'), 'true');
-  await page.click('#landBtn');
-  await page.click('#landBtn');
+  await page.click('#moreBtn');
+  const sw = page.locator('.vs-row[data-row="land"]');
+  assert.equal(await sw.getAttribute('role'), 'switch');
+  assert.equal(await sw.getAttribute('aria-checked'), 'false');
+  await sw.click();
+  assert.equal(await sw.getAttribute('aria-checked'), 'true', 'the switch did not turn on');
+  assert.equal(await page.locator('.vsheet-back.open').count(), 1, 'the menu stays open after the switch');
+  await sw.click();
+  assert.equal(await sw.getAttribute('aria-checked'), 'false');
+  await sw.click();
+  await page.keyboard.press('Escape');
+  await page.click('#moreBtn');
+  assert.equal(await page.locator('.vs-row[data-row="land"]').getAttribute('aria-checked'), 'true', 'the menu should show the screen is sideways');
+  await page.evaluate(() => window.bitikBack());          // closes the menu
   await page.evaluate(() => window.bitikBack());
   const calls = await page.evaluate(() => window.__calls.filter(c => c[0] === 'setLandscape').map(c => c[1]));
   assert.deepEqual(calls, [true, false, true, false], 'closing the document must give the screen back');
   await page.context().close();
 });
 
-test('text files get no turn buttons', { timeout: 60000 }, async () => {
-  const page = await app.open(browser, 'index.html');
+test('text files get no turning in the menu', { timeout: 60000 }, async () => {
+  const page = await app.open(browser, 'index.html', { seed: RECORDING_BRIDGE });
   await app.openFile(page, 'qidiruv.txt', 2000);
-  assert.equal(await page.locator('#rotL, #rotR, #landBtn').count(), 0);
+  await page.click('#moreBtn');
+  const r = await rows(page);
+  assert.ok(!r.includes('rot') && !r.includes('land'), 'rows: ' + r);
   await page.context().close();
 });
