@@ -1882,7 +1882,7 @@ VIEW.pdf = async function(password){
 };
 function askPassword(wrong){
   vbody.innerHTML = `<form class="pw" id="pwForm"><b>PDF parol bilan himoyalangan</b><input id="pwIn" type="password" placeholder="Parol" autocomplete="off">${wrong ? '<span style="color:var(--danger);font-size:13.5px">Parol notöğri. Qayta kiriting.</span>' : ''}<button class="btn primary" type="submit">Oçiş</button></form>`;
-  setTimeout(() => $('#pwIn').focus(), 50);
+  setTimeout(() => { const i = $('#pwIn'); if (i) i.focus(); }, 50);        // the prompt may be gone by then (Back, another file)
   $('#pwForm').onsubmit = async e => { e.preventDefault(); const pw = $('#pwIn').value; loading(); try { cleanup = await VIEW.pdf(pw); restorePos(); } catch (err) { logOpenErr('pdf.password', err); viewUnknown(errorText(err)); } };
   return null;
 }
@@ -2987,7 +2987,7 @@ VIEW.archive = async function(){
 function stripCur(){ const { d, buf, restore, arc, ...f } = cur; return f; }
 function askArchivePassword(wrong){
   vbody.innerHTML = `<form class="pw" id="pwForm"><b>${esc(T('Arxiv parol bilan himoyalangan'))}</b><input id="pwIn" type="password" placeholder="${esc(T('Parol'))}" autocomplete="off">${wrong ? `<span style="color:var(--danger);font-size:13.5px">${esc(T('Parol notöğri yoki bu şifrlaş turi qöllab-quvvatlanmaydi.'))}</span>` : ''}<button class="btn primary" type="submit">${esc(T('Oçiş'))}</button></form>`;
-  setTimeout(() => $('#pwIn').focus(), 50);
+  setTimeout(() => { const i = $('#pwIn'); if (i) i.focus(); }, 50);        // the prompt may be gone by then (Back, another file)
   $('#pwForm').onsubmit = async e => {
     e.preventDefault(); const pw = $('#pwIn').value; const a = cur.arcPending; loading();
     try {
