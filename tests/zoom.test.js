@@ -73,7 +73,8 @@ test('PDF: the − key and ctrl+wheel stop at the screen width; + zooms in, 0 go
 });
 
 test('Word: springs back to the screen width', { timeout: 120000 }, async () => {
-  const page = await app.open(browser, 'index.html', { touch: true, seed: RECORDING_BRIDGE });
+  // page mode: on a phone-wide screen Word opens in reading mode, where a pinch changes the text size (reading.test.js)
+  const page = await app.open(browser, 'index.html', { touch: true, seed: RECORDING_BRIDGE + "localStorage.setItem('bitik.read', 'page');" });
   await app.openFile(page, 'qidiruv.docx');
   const full = await fill(page, '#vbody section.docx');
   const [x, y] = await middle(page);

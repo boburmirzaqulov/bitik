@@ -235,6 +235,53 @@ svg.i{width:22px;height:22px;flex:none}
 .docxhost{padding:8px 0 24px}
 .docxhost .docx-wrapper{background:transparent!important;padding:4px 0 16px!important}
 .docxhost .docx-wrapper>section.docx{box-shadow:0 1px 3px rgba(0,0,0,.18)!important;margin-bottom:12px!important}
+/* Word reading view (class rd on #docxHost): the same rendered pages (section.docx) restyled into one column as wide
+   as the screen. --rz is the host's zoom (text size), so the paddings below stay the same on screen at every size;
+   --rpx: the side margin, wider on a big screen so lines stay a comfortable length. */
+.rd-tbl{display:contents}
+.docxhost.rd{padding:0}
+.zwrap.rdw{display:flex;flex-direction:column;min-height:100%}      /* the white page reaches the bottom of the screen */
+.zwrap.rdw>.docxhost.rd,.docxhost.rd>.docx-wrapper{flex:1 0 auto}
+.docxhost.rd{display:flex;flex-direction:column}
+.docxhost.rd .docx-wrapper{padding:0!important;background:#fff!important;align-items:stretch!important}
+.docxhost.rd .docx-wrapper>section.docx{width:auto!important;min-height:0!important;box-shadow:none!important;margin:0!important;padding:0 calc(var(--rpx,20px) / var(--rz,1))!important}
+.docxhost.rd .docx-wrapper>section.docx:first-child{padding-top:calc(18px / var(--rz,1))!important}
+.docxhost.rd .docx-wrapper>section.docx:last-child{padding-bottom:calc(96px / var(--rz,1))!important}
+.docxhost.rd section.docx>header,.docxhost.rd section.docx>footer{display:none!important}
+.docxhost.rd section.docx>article{column-count:auto!important;column-gap:normal!important;column-rule:none!important;overflow-wrap:anywhere}
+.docxhost.rd section.docx>article p{line-height:1.5!important}
+.docxhost.rd section.docx>article .rd-tbl p{line-height:1.3!important}
+/* indents measured for a sheet of paper: kept small ones, squeezed big ones (readPrep) */
+.docxhost.rd [data-rd-ms]{margin-inline-start:min(var(--rd-ms),25%)!important}
+.docxhost.rd [data-rd-me]{margin-inline-end:min(var(--rd-me),15%)!important}
+.docxhost.rd [data-rd-ti]{text-indent:max(min(var(--rd-ti),25%),calc(-1 * min(var(--rd-ms,0px),25%)))!important}
+.docxhost.rd .docx-tab-stop{word-spacing:1em!important}
+.docxhost.rd [data-rd-j]{text-align:start!important}
+/* a table keeps its own widths and scrolls sideways in its own box; never the whole page */
+.docxhost.rd .rd-tbl{display:block;overflow-x:auto;overflow-y:hidden;max-width:100%;overscroll-behavior-x:contain;margin:0 0 .4em}
+.docxhost.rd .rd-tbl>table{float:none!important;margin-left:0!important;margin-right:0!important}
+.docxhost.rd [data-rd-img]{float:none!important;position:static!important;width:auto!important;height:auto!important;max-width:100%!important;left:auto!important;top:auto!important}
+.docxhost.rd [data-rd-img] img{max-width:100%!important;height:auto!important;left:auto!important;top:auto!important}
+.docxhost.rd article svg{position:static!important;margin:0!important;max-width:100%!important;display:block}
+/* the floating view switch: Öqiş | Sahifa and the text size (Aa); an empty strip between the page and the footer
+   holds it, so it sits just above the footer when there is one and above the screen edge when there is not */
+.rdbar{flex:none;height:0;position:relative;z-index:6}
+.rdpill{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:4px;max-width:calc(100vw - 16px);background:var(--chrome);color:var(--ink);border:1px solid var(--line);border-radius:999px;box-shadow:0 6px 22px rgba(0,0,0,.18);white-space:nowrap}
+.rdpill button{min-width:46px;height:46px;border:0;border-radius:999px;background:none;color:var(--ink);font:600 14.5px/1 var(--ui);padding:0 16px;cursor:pointer;flex:none}
+.rdpill button:active{background:var(--chrome-2)}
+.rdpill button:disabled{opacity:.35;cursor:default}
+.rdpill .rdseg,.rdpill .rdsize{display:flex;align-items:center;gap:2px}
+.rdpill .rdseg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.rdpill .rdsep{flex:none;width:1px;height:24px;background:var(--line);margin:0 3px}
+.rdpill .rdaa{font:700 17px/1 Tinos,'Times New Roman',serif;padding:0 13px}
+.rdpill .rdaa[aria-expanded="true"]{background:var(--accent-soft);color:var(--accent)}
+.rdpill .rdsize button{font-family:Tinos,'Times New Roman',serif;font-weight:700;padding:0 12px}
+.rdpill .rdsize .sm{font-size:14px}
+.rdpill .rdsize .lg{font-size:20px}
+.rdpill .rdval{min-width:50px;text-align:center;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.rdpill.busy .rdseg button[aria-pressed="true"]{color:transparent;background:var(--accent) radial-gradient(circle,var(--on-accent) 0 3px,transparent 3.5px) center/12px 12px no-repeat}
+#viewer.full .rdbar,#viewer:has(#findIn:focus) .rdbar{display:none}
+@media (prefers-reduced-motion:no-preference){.rdpill button{transition:background-color .15s,color .15s}}
 .paper{background:var(--paper);color:var(--paper-ink);max-width:820px;margin:12px auto 28px;padding:28px 22px;box-shadow:0 1px 3px rgba(0,0,0,.15);border-radius:3px;font-family:Tinos,'Times New Roman',serif;font-size:17px;line-height:1.5;overflow-wrap:break-word}
 .paper p{margin:0 0 .6em;white-space:pre-wrap}
 .paper.wdoc{font-size:16px;line-height:1.35;overflow-x:auto}
@@ -246,6 +293,7 @@ svg.i{width:22px;height:22px;flex:none}
 .paper table{border-collapse:collapse;margin:.4em 0 .8em;max-width:100%}
 .paper td,.paper th{border:1px solid #888;padding:3px 6px;vertical-align:top}
 .paper img{max-width:100%;height:auto}
+.paper.rdp{margin-bottom:96px}      /* room for the text size switch floating over the end */
 .slides{display:flex;flex-direction:column;gap:12px;padding:12px 8px 28px;max-width:900px;margin:0 auto}
 .slide-card{background:var(--paper);color:var(--paper-ink);border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.15);padding:16px 18px 18px;font-family:Arimo,Arial,sans-serif}
 .slide-card .sn{font:600 11px var(--ui);color:#7A8784;letter-spacing:.05em;text-transform:uppercase;margin-bottom:8px}
@@ -1295,7 +1343,7 @@ function revealSpot(el, rectOf){
 }
 const domFind = {
   search(q){
-    const SKIP = '.gutter,.pn,.loading,.pdfhl,script,style,noscript,[hidden]';
+    const SKIP = '.gutter,.pn,.loading,.pdfhl,script,style,noscript,[hidden],section.docx>header,section.docx>footer';      // page headers repeat on every sheet (and are hidden in Word's reading mode)
     const BLOCK = 'p,li,td,th,h1,h2,h3,h4,h5,h6,pre,tr,div,section,article,blockquote,dt,dd,figcaption,summary,text';
     const w = document.createTreeWalker(vbody, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: n => n.nodeType === 1 ? (n.matches(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP) : NodeFilter.FILTER_ACCEPT });
     const nodes = [], starts = [], parts = []; let len = 0, last = null, n;
@@ -1396,10 +1444,11 @@ function savePos(){
     while (lo <= hi) { const m = (lo + hi) >> 1; if (pg[m].getBoundingClientRect().bottom > top + 1) { k = m; hi = m - 1; } else lo = m + 1; }
     const r = pg[k].getBoundingClientRect(); rec.p = k; rec.f = +Math.max(0, Math.min(1, (top - r.top) / (r.height || 1))).toFixed(4);
   }
+  if (cur.anchor && sc.scrollTop > 0) { const a = cur.anchor.get(); if (a) rec.a = a; }      // a view that reflows (Word reading mode, text size) keeps the text, not the pixels
   const tab = document.querySelector('#stabs button[aria-pressed="true"]'); if (tab && +tab.dataset.i > 0) rec.s = +tab.dataset.i;
   if (cur.getRot && cur.getRot()) rec.r = cur.getRot();
   const all = loadPos(), k = posKey(cur);
-  if (rec.y < 0.002 && rec.x < 0.002 && Math.abs(rec.z - 1) < 0.02 && !rec.p && !rec.f && !rec.s && !rec.r) delete all[k];      // at the very start: nothing to remember
+  if (rec.y < 0.002 && rec.x < 0.002 && Math.abs(rec.z - 1) < 0.02 && !rec.p && !rec.f && !rec.s && !rec.r && !rec.a) delete all[k];      // at the very start: nothing to remember
   else all[k] = rec;
   const keys = Object.keys(all);
   if (keys.length > POS_MAX) keys.sort((a, b) => all[a].t - all[b].t).slice(0, keys.length - POS_MAX).forEach(x => delete all[x]);
@@ -1427,6 +1476,7 @@ function restorePos(){
     if (ZM && rec.z && Math.abs(rec.z - ZM.z) > 0.01) { ZM.to(rec.z); ZM.commit(); }
     const sc = posScroller(), pg = vbody.querySelectorAll('.pdfpage');
     if (pg.length && rec.p != null && pg[rec.p]) { const r = pg[rec.p].getBoundingClientRect(); vbody.scrollTop += r.top + (rec.f || 0) * r.height - vbody.getBoundingClientRect().top; }
+    else if (me.anchor && (rec.a || (me.anchor.legacy && (rec.a = me.anchor.legacy(rec))))) me.anchor.set(rec.a);
     else sc.scrollTop = rec.y * (sc.scrollHeight - sc.clientHeight);
     sc.scrollLeft = rec.x * (sc.scrollWidth - sc.clientWidth);
     // pictures and fonts may still be changing the layout: correct a few more times, then hand over
@@ -1720,26 +1770,245 @@ function askPassword(wrong){
   return null;
 }
 
-/* ---------- Word (.docx) ---------- */
+/* ---------- Word (.docx) ----------
+   Two ways to show it: "Sahifa" (page) draws the sheets of paper as Word prints them; "Öqiş" (reading) restyles the
+   very same drawing into one column as wide as the screen, at a size that is comfortable to read, so a phone never
+   needs zooming and sideways panning on every line. Both are one DOM (#docxHost > .docx-wrapper > section.docx):
+   switching is a class (rd) on the host, so find marks, links and selection stay, and nothing is drawn twice. */
+const READ_KEY = 'bitik.read', READ_SIZE_KEY = 'bitik.readsize', READ_STEPS = [85, 100, 115, 130, 150];
+const READ_BODY_PX = 17;             // the document's body text at 100% in reading mode (CSS px on screen)
+const READ_BIG = 1500;               // paragraphs: above this a relayout takes long enough on a phone to show it
+const readMode = () => { let m = null; try { m = localStorage.getItem(READ_KEY); } catch { /* storage off: default */ } return m === 'read' || m === 'page' ? m : (vbody.clientWidth || innerWidth) < 700 ? 'read' : 'page'; };
+const readSize = () => { let v = 100; try { v = +localStorage.getItem(READ_SIZE_KEY) || 100; } catch { /* default */ } return READ_STEPS.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a); };
+const readStore = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) { logErr('read.store', e); } };
+const frames = n => new Promise(r => { const f = () => (--n > 0 ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); });
+
+/* A place in the text that means the same thing in any layout: [block, character, how far the top of the screen is
+   into that character's line, in line heights].
+   Pixels do not survive a reflow; the character at the top of the screen does. blocks() lists the paragraphs in
+   reading order (fixed for a drawn document, so an index stored in bitik.pos.v1 finds the same paragraph again). */
+function textAnchor(blocks){
+  const textNodes = p => { const out = [], w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) out.push(n); return out; };
+  const top = () => vbody.getBoundingClientRect().top + 1;
+  /* a one-character range at text offset c of p (the character itself, so a line wrap can't make it ambiguous) */
+  const charAt = (p, c) => {
+    let left = c; const ns = textNodes(p);
+    for (let i = 0; i < ns.length; i++) {
+      const len = ns[i].nodeValue.length;
+      if (left < len || (i === ns.length - 1 && len)) { const r = document.createRange(), o = Math.max(0, Math.min(left, len - 1)); r.setStart(ns[i], o); r.setEnd(ns[i], o + 1); return r; }
+      left -= len;
+    }
+    return null;
+  };
+  const lineBox = (p, c) => { const r = charAt(p, c), rs = r ? [...r.getClientRects()].filter(x => x.height > 0) : []; return rs.length ? rs[0] : p.getBoundingClientRect(); };
+  function get(y = top()){
+    const P = blocks(); if (!P.length) return null;
+    let lo = 0, hi = P.length - 1, k = -1;          // the first paragraph that reaches below y (reading order ~ top to bottom)
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (P[m].getBoundingClientRect().bottom > y) { k = m; hi = m - 1; } else lo = m + 1; }
+    if (k < 0) k = P.length - 1;
+    const p = P[k], pr = p.getBoundingClientRect(); if (!pr.height) return [k, 0, 0];
+    const yy = Math.max(y, pr.top + 1), vh = vbody.getBoundingClientRect();
+    let c = 0;
+    const hit = yy < vh.bottom && document.caretRangeFromPoint ? document.caretRangeFromPoint(Math.max(pr.left, vh.left) + Math.min(24, pr.width / 2), yy) : null;
+    if (hit && p.contains(hit.startContainer) && hit.startContainer.nodeType === 3) {
+      for (const n of textNodes(p)) { if (n === hit.startContainer) { c += hit.startOffset; break; } c += n.nodeValue.length; }
+    }
+    const lb = lineBox(p, c);
+    return [k, c, +Math.max(-4, Math.min(1, (y - lb.top) / (lb.height || 1))).toFixed(3)];      // < 0: y is in the gap above that line
+  }
+  function set(a, y = top()){
+    const P = blocks(); if (!a || !P.length) return false;
+    const p = P[Math.min(a[0], P.length - 1)], lb = lineBox(p, a[1] || 0);
+    vbody.scrollTop += lb.top + (a[2] || 0) * lb.height - y;
+    return true;
+  }
+  return { get, set };
+}
+
+/* One pass over the drawn document, done once: what reading mode needs to know that CSS alone can't see.
+   Tables get a box that scrolls sideways (display:contents in page mode, so the pages are not changed); indents and
+   first-line indents larger than a phone can afford are squeezed (the original stays in place for page mode), justified
+   text is set ragged (no Uzbek hyphenation: a narrow justified column is full of holes); pictures
+   are marked so they can be fitted; and the body text size is measured, to scale it to READ_BODY_PX. */
+function readPrep(host){
+  for (const t of [...host.querySelectorAll('section.docx table')]) {
+    if (t.parentElement.closest('table')) continue;        // a table inside a table scrolls with the outer one
+    const box = document.createElement('div'); box.className = 'rd-tbl'; t.before(box); box.append(t);
+  }
+  for (const img of host.querySelectorAll('section.docx img')) { const d = img.parentElement; if (d && d.tagName === 'DIV') d.setAttribute('data-rd-img', ''); }
+  const squeeze = px => px <= 40 ? px : 40 + (px - 40) * 0.25;
+  const seen = new Map(), paras = [];
+  for (const p of host.querySelectorAll('section.docx > article p, section.docx > ol p')) {
+    if (p.closest('header,footer')) continue;
+    paras.push(p);
+    if (p.closest('.rd-tbl')) continue;                     // inside a table the sizes are the table's
+    const key = p.className + '|' + (p.getAttribute('style') || '');
+    let v = seen.get(key);
+    if (!v) { const cs = getComputedStyle(p); v = { ms: parseFloat(cs.marginInlineStart) || 0, me: parseFloat(cs.marginInlineEnd) || 0, ti: parseFloat(cs.textIndent) || 0, j: cs.textAlign === 'justify' }; seen.set(key, v); }
+    if (v.ms > 40 || v.ti > 40 || v.ti < -40 || (v.ti < 0 && v.ms > 40)) {
+      const ms = squeeze(Math.max(0, v.ms));
+      p.setAttribute('data-rd-ms', ''); p.style.setProperty('--rd-ms', ms.toFixed(1) + 'px');
+      if (v.ti) { p.setAttribute('data-rd-ti', ''); p.style.setProperty('--rd-ti', (v.ti > 0 ? squeeze(v.ti) : -Math.min(-v.ti, ms)).toFixed(1) + 'px'); }
+    }
+    if (v.j) p.setAttribute('data-rd-j', '');               // justified in a column this narrow means wide gaps between words
+    if (v.me > 40) { p.setAttribute('data-rd-me', ''); p.style.setProperty('--rd-me', squeeze(v.me).toFixed(1) + 'px'); }
+  }
+  /* body text size: the size most of the text is set in (a sample, weighted by length), headings and tables aside */
+  const runs = paras.filter(p => !p.closest('.rd-tbl')), step = Math.max(1, Math.floor(runs.length / 300)), w = new Map();
+  for (let i = 0; i < runs.length; i += step) {
+    const p = runs[i], n = p.textContent.length; if (n < 20) continue;
+    const fs = Math.round(parseFloat(getComputedStyle(p.querySelector('span') || p).fontSize) * 2) / 2;
+    if (fs) w.set(fs, (w.get(fs) || 0) + n);
+  }
+  let body = 16, best = 0; for (const [fs, n] of w) if (n > best) { best = n; body = fs; }
+  return { paras, base: Math.max(0.8, Math.min(1.7, READ_BODY_PX / body)) };
+}
+
+/* The floating switch at the bottom: "Öqiş | Sahifa" (when o.modes) and "Aa", which opens the text sizes in place.
+   It lives outside #vbody, between the page and the footer, so it is never part of the document (find, copy). */
+function readPill(o){
+  const bar = document.createElement('div'); bar.className = 'rdbar';
+  bar.innerHTML = `<div class="rdpill" role="group" aria-label="Hujjat körinişi">${o.modes ? '<div class="rdseg" role="group"><button type="button" data-m="read" aria-pressed="false">Öqiş</button><button type="button" data-m="page" aria-pressed="false">Sahifa</button></div>' : ''}<div class="rdsize" role="group" aria-label="Matn ölçami" id="rdSize" hidden><button type="button" class="sm" data-d="-1" aria-label="Kiçikroq matn">A−</button><span class="rdval" aria-live="polite"></span><button type="button" class="lg" data-d="1" aria-label="Kattaroq matn">A+</button></div>${o.modes ? '<span class="rdsep" aria-hidden="true"></span>' : ''}<button type="button" class="rdaa" aria-expanded="false" aria-controls="rdSize" aria-label="Matn ölçami">Aa</button></div>`;
+  vbody.after(bar);
+  const pill = bar.firstElementChild, seg = pill.querySelector('.rdseg'), size = pill.querySelector('.rdsize'), aa = pill.querySelector('.rdaa');
+  const open = on => { size.hidden = !on; if (seg) seg.hidden = on; aa.setAttribute('aria-expanded', String(on)); };
+  const sync = () => {
+    const m = o.mode(), s = o.size(), i = READ_STEPS.indexOf(s);
+    if (seg) for (const b of seg.children) b.setAttribute('aria-pressed', String(b.dataset.m === m));
+    size.querySelector('.rdval').textContent = s + '%';
+    size.querySelector('[data-d="-1"]').disabled = i <= 0; size.querySelector('[data-d="1"]').disabled = i >= READ_STEPS.length - 1;
+    aa.title = T('Matn ölçami: {n}%', { n: s });
+  };
+  pill.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.m) o.setMode(b.dataset.m);
+    else if (b.dataset.d) o.step(+b.dataset.d);
+    else if (b === aa) { const on = size.hidden; if (on && o.mode() !== 'read') o.setMode('read'); open(on); }   // text size is a reading-mode thing
+    sync();
+  });
+  pill.addEventListener('keydown', e => { if (e.key === 'Escape' && !size.hidden) { e.stopPropagation(); open(false); aa.focus(); } });
+  const outside = e => { if (!size.hidden && !pill.contains(e.target)) open(false); };
+  document.addEventListener('pointerdown', outside, true);
+  const relang = () => sync();
+  document.addEventListener('bitik:lang', relang);
+  sync();
+  /* while fingers pinch: the size they have reached, before a long document is laid out again */
+  const preview = s => { open(true); size.querySelector('.rdval').textContent = s + '%'; };
+  return { sync, open, preview, busy: on => { pill.classList.toggle('busy', on); pill.setAttribute('aria-busy', String(on)); }, destroy(){ document.removeEventListener('pointerdown', outside, true); document.removeEventListener('bitik:lang', relang); bar.remove(); } };
+}
+
+/* Pinch in reading mode changes the text size in steps (each ~25% of finger spread is one step, with a tick), and the
+   text under the fingers stays under them: zooming a reflowed column would bring back the sideways panning this view
+   exists to remove. Page mode keeps the ordinary zoom (zoomable) with its floor and spring-back. */
+function readPinch(o){
+  let p = null, wsum = 0, wt = 0;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const onStart = e => { if (!o.on() || e.touches.length !== 2) return; e.preventDefault(); p = { d: dist(e.touches) || 1, i0: READ_STEPS.indexOf(o.size()), i: -1 }; p.i = p.i0; };
+  const onMove = e => {
+    if (!p || e.touches.length !== 2) return; e.preventDefault();
+    const i = Math.max(0, Math.min(READ_STEPS.length - 1, p.i0 + Math.round(Math.log(dist(e.touches) / p.d) / Math.log(1.25))));
+    if (i !== p.i) { p.i = i; p.cx = (e.touches[0].clientX + e.touches[1].clientX) / 2; p.cy = (e.touches[0].clientY + e.touches[1].clientY) / 2; o.preview(READ_STEPS[i], p.cx, p.cy); haptic(); }
+  };
+  const onEnd = e => { if (p && e.touches.length < 2) { const q = p; p = null; o.done(READ_STEPS[q.i], q.cx, q.cy); } };
+  const onWheel = e => {
+    if (!e.ctrlKey || !o.on()) return; e.preventDefault();
+    wsum += e.deltaY; clearTimeout(wt); wt = setTimeout(() => { wsum = 0; }, 300);
+    if (Math.abs(wsum) >= 100) { const i = READ_STEPS.indexOf(o.size()) + (wsum < 0 ? 1 : -1); wsum = 0; if (READ_STEPS[i]) o.done(READ_STEPS[i], e.clientX, e.clientY); }
+  };
+  const evs = [['touchstart', onStart], ['touchmove', onMove], ['touchend', onEnd], ['touchcancel', onEnd], ['wheel', onWheel]];
+  evs.forEach(([k, f]) => vbody.addEventListener(k, f, { passive: false }));
+  return () => { clearTimeout(wt); evs.forEach(([k, f]) => vbody.removeEventListener(k, f)); };
+}
+
 VIEW.docx = async function(){
   const head = new Uint8Array(await getHead(4));
   if (head.length >= 2 && !(head[0] === 0x50 && head[1] === 0x4B)) return VIEW.doc();
   await needZip(); await need('docx-preview.min.js');
-  const buf = await getBuf();
-  vbody.innerHTML = '<div class="zwrap"><div class="zin docxhost" id="docxHost"></div></div>';
-  const host = $('#docxHost');
-  await window.docx.renderAsync(buf, host, null, { className: 'docx', inWrapper: true, ignoreWidth: false, ignoreHeight: false, breakPages: true, renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true, useBase64URL: true, experimental: true, renderAltChunks: false });   // altChunk = raw HTML embedded in the .docx
+  const buf = await getBuf(), me = cur;
+  /* drawn behind the spinner and shown once the chosen mode is laid out, so the reader never sees the other one */
+  vbody.insertAdjacentHTML('beforeend', '<div class="zwrap" style="visibility:hidden"><div class="zin docxhost" id="docxHost"></div></div>');
+  const host = $('#docxHost'), zwrap = host.parentElement;
+  /* docx-preview measures tab stops 500 ms after drawing, on whatever is on screen by then (a zoomed-out page, or the
+     reading column), and gets them wrong. Its timer is taken here and run below on the pages at their real size. */
+  const setT = window.setTimeout; let tabFix = null;
+  window.setTimeout = function(fn, ms, ...a){ if (ms === 500 && !tabFix && typeof fn === 'function' && /100pt/.test(fn)) { tabFix = fn; return 0; } return setT.call(this, fn, ms, ...a); };
+  try { await window.docx.renderAsync(buf, host, null, { className: 'docx', inWrapper: true, ignoreWidth: false, ignoreHeight: false, breakPages: true, renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true, useBase64URL: true, experimental: true, renderAltChunks: false }); }   // altChunk = raw HTML embedded in the .docx
+  finally { window.setTimeout = setT; }
+  if (me !== cur) return;
+  void host.offsetHeight;                                       // lay out once, so the fonts it uses start loading
+  await Promise.race([document.fonts.ready, new Promise(r => setT(r, 1500))]);
+  if (me !== cur) return;
+  if (tabFix) try { tabFix(); } catch (e) { logErr('docx.tabs', e); }
   const secs = [...host.querySelectorAll('section.docx')];
   setMeta(secs.length > 1 ? `${secs.length} sahifa` : '');
   const fit = () => { const w = Math.max(...secs.map(x => x.offsetWidth), 1); return Math.min(1, (vbody.clientWidth - 12) / w); };
-  ZM = zoomable(vbody, host, { base: fit(), min: .6, max: 5, onResize: st => { st.base = fit(); } });
+  const prep = readPrep(host), big = prep.paras.length > READ_BIG;
+  const anchor = textAnchor(() => prep.paras);
+  let mode = readMode(), size = readSize(), pageZ = 1;
+  const zoomOf = s => prep.base * s / 100;
+  const layoutRead = () => {          // the column is exactly as wide as the screen once zoomed: no sideways scrolling
+    const z = zoomOf(size), w = vbody.clientWidth;
+    host.style.setProperty('--rz', z); host.style.zoom = z;
+    host.style.width = Math.floor(w / z * 100) / 100 + 'px';
+    host.style.setProperty('--rpx', Math.round(Math.max(20, (w - 580 * z / prep.base) / 2)) + 'px');      // ~34 em of text: at most ~70 characters a line
+  };
+  const enterPage = () => {
+    host.classList.remove('rd'); zwrap.classList.remove('rdw'); host.style.zoom = ''; host.style.width = ''; host.style.removeProperty('--rz'); host.style.removeProperty('--rpx');
+    ZM = zoomable(vbody, host, { base: fit(), z: pageZ, min: .6, max: 5, onResize: st => { const a = anchor.get(); st.base = fit(); requestAnimationFrame(() => { if (cur === me && mode === 'page') anchor.set(a); }); } });
+  };
+  const enterRead = () => { if (ZM) { pageZ = ZM.z; ZM.destroy(); ZM = null; } vbody.style.touchAction = 'pan-x pan-y'; host.classList.add('rd'); zwrap.classList.add('rdw'); layoutRead(); };
+  (mode === 'read' ? enterRead : enterPage)();
+  cur.anchor = {
+    get: () => anchor.get(),
+    set: a => anchor.set(a),
+    /* a place saved by a version without reading mode is a scroll fraction of the pages: find its text there */
+    legacy: rec => {
+      if (mode !== 'read') return null;
+      host.classList.remove('rd'); zwrap.classList.remove('rdw'); host.style.width = ''; host.style.zoom = fit() * (rec.z || 1);
+      vbody.scrollTop = (rec.y || 0) * (vbody.scrollHeight - vbody.clientHeight);
+      const a = anchor.get();
+      host.classList.add('rd'); zwrap.classList.add('rdw'); layoutRead();
+      return a;
+    }
+  };
+  /* every change of layout keeps the reader on the same text */
+  let pend = null;
+  const relayout = async (change, y) => {
+    if (me.posStop) me.posStop();                 // a reading position still being restored must not pull the view back
+    const a = anchor.get(y);
+    if (big) { pill.busy(true); await frames(2); if (cur !== me) return; }
+    change();
+    if (a) anchor.set(a, y);
+    if (big) pill.busy(false);
+    pill.sync();
+  };
+  const setMode = m => { if (m === mode || pend) return; readStore(READ_KEY, m); pend = relayout(() => { mode = m; (m === 'read' ? enterRead : enterPage)(); }).finally(() => { pend = null; }); };
+  const setSize = (s, x, y) => {
+    if (s === size || mode !== 'read' || pend) return; readStore(READ_SIZE_KEY, s);
+    const pt = y != null ? Math.max(vbody.getBoundingClientRect().top + 1, y) : undefined;
+    pend = relayout(() => { size = s; layoutRead(); }, pt).finally(() => { pend = null; });
+  };
+  const pill = readPill({ modes: true, mode: () => mode, size: () => size, setMode, step: d => { const i = READ_STEPS.indexOf(size) + d; if (READ_STEPS[i]) setSize(READ_STEPS[i]); } });
+  const unpinch = readPinch({ on: () => mode === 'read', size: () => size,
+    preview: (s, x, y) => { pill.preview(s); if (!big) setSize(s, x, y); },      // a long document changes once, when the fingers let go
+    done: (s, x, y) => setSize(s, x, y) });
+  /* the screen got wider or narrower (turned, landscape button, split screen): the column follows, on the same text */
+  let lw = vbody.clientWidth;
+  const ro = new ResizeObserver(() => {
+    if (mode !== 'read' || cur !== me) { lw = vbody.clientWidth; return; }
+    if (vbody.clientWidth !== lw) { const a = anchor.get(); lw = vbody.clientWidth; layoutRead(); anchor.set(a); }
+  });
+  ro.observe(vbody);
+  vbody.querySelector('.loading')?.remove(); zwrap.style.visibility = '';
+  const done = () => { ro.disconnect(); unpinch(); pill.destroy(); };
   /* Word text flows to the width of the screen, so turning the pages would only make a long thin strip:
      instead the button turns the phone's screen sideways (also when auto-rotate is off) and the text reflows */
   if (NATIVE && NATIVE.setLandscape) {
     let land = false;
     cur.land = { get on(){ return land; }, set(v){ land = !!v; NATIVE.setLandscape(land); } };          // a switch in the ⋮ menu
-    return () => { if (land) NATIVE.setLandscape(false); };          // leaving the document gives the screen back
+    return () => { done(); if (land) NATIVE.setLandscape(false); };          // leaving the document gives the screen back
   }
+  return done;
 };
 
 /* ---------- Word 97-2003 (.doc): text from the piece table ---------- */
@@ -1783,7 +2052,25 @@ VIEW.doc = async function(){
   const paras = text.split('\r');
   vbody.innerHTML = `<div class="note">Eski Word (.doc) formati: matn körsatilmoqda, rasmlar va bezaklar körinmaydi. Töliq köriniş uçun «Boşqa ilovada oçiş»ni tanlang.</div>${ZW(`<div class="paper">${paras.map(p => `<p>${esc(p) || '&nbsp;'}</p>`).join('')}</div>`)}`;
   setMeta(`${paras.length} xatboşi`); zoomFluid();
+  return paperReading(vbody.querySelector('.paper'));
 };
+/* Old Word (.doc) text and Word-HTML pages already flow to the width of the screen (there are no sheets to show), so
+   they get the text size of Word's reading mode and no mode switch. Pinch stays the ordinary magnifier here: with no
+   page mode to go to, it is the only way to look closer at a picture or a small table. */
+function paperReading(paper){
+  if (!paper) return null;
+  const me = cur; let size = readSize();
+  const BLK = 'p,h1,h2,h3,h4,h5,h6,li,td,th,pre,blockquote,dt,dd';
+  const blocks = [...paper.querySelectorAll(BLK)].filter(e => !e.querySelector(BLK + ',table'));
+  const anchor = textAnchor(() => blocks);
+  cur.anchor = { get: () => anchor.get(), set: a => anchor.set(a) };
+  paper.classList.add('rdp');
+  const apply = () => { paper.style.zoom = size / 100; };
+  const setSize = s => { if (s === size) return; readStore(READ_SIZE_KEY, s); if (me.posStop) me.posStop(); const a = anchor.get(); size = s; apply(); if (a) anchor.set(a); pill.sync(); };
+  const pill = readPill({ modes: false, mode: () => 'read', size: () => size, setMode(){}, step: d => { const i = READ_STEPS.indexOf(size) + d; if (READ_STEPS[i]) setSize(READ_STEPS[i]); } });
+  apply();
+  return () => pill.destroy();
+}
 
 /* ---------- "Word" files that are really HTML, MHT (web archive) or Word 2003 XML ----------
    Sites such as lex.uz save HTML with a .doc name; Word opens these, so Bitik must too. */
@@ -1872,7 +2159,9 @@ async function showWordHtml(kind, u8){
   paper.append(...[...d.body.childNodes].map(n => document.adoptNode(n)));
   if (!paper.textContent.trim() && !paper.querySelector('img,table')) throw new Error('empty');
   zoomFluid();
-  return () => urls.forEach(URL.revokeObjectURL);
+  await null;                         // safe.js strips name="" first: an <img name="createElement"> shadows document methods until then
+  const done = paperReading(paper);
+  return () => { done(); urls.forEach(URL.revokeObjectURL); };
 }
 
 /* ---------- RTF ---------- */

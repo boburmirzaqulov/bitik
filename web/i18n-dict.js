@@ -169,6 +169,14 @@ const R = [
 ['Kutubxonalar', 'Libraries', 'Библиотеки', 'Kitapxanalar'],
 ['Şriftlar', 'Fonts', 'Шрифты', 'Shriftler'],
 
+/* ---------- viewer: Word reading view (the floating switch) ---------- */
+['Öqiş', 'Reading', 'Чтение', 'Oqıw'],
+['Hujjat körinişi', 'Document view', 'Вид документа', 'Hújjet kórinisi'],
+['Matn ölçami', 'Text size', 'Размер текста', 'Tekst ólshemi'],
+['Matn ölçami: {n}%', 'Text size: {n}%', 'Размер текста: {n}%', 'Tekst ólshemi: {n}%'],
+['Kiçikroq matn', 'Smaller text', 'Уменьшить текст', 'Kishirek tekst'],
+['Kattaroq matn', 'Larger text', 'Увеличить текст', 'Úlkenirek tekst'],
+
 /* ---------- favourites ---------- */
 ['Tanlanganlar', 'Favourites', 'Избранное', 'Saylanǵanlar'],
 ['Tanlanganlarga qöşiş', 'Add to favourites', 'Добавить в избранное', 'Saylanǵanlarǵa qosıw'],
