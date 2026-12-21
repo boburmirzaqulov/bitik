@@ -7,6 +7,7 @@
 <script src="safe.js"></script>
 <script src="errlog.js"></script>
 <script src="theme.js"></script>
+<script src="thumbs.js"></script>
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* Layout: two screens — home (search, a shelf of favourite covers, recent files by day, floating open/new buttons; and Settings) and a full-height viewer with a slim top bar and an optional bottom tool strip. */
@@ -549,6 +550,7 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 'use strict';
 const $ = s => document.querySelector(s);
 const NATIVE = window.BitikAndroid || null;
+const TH = window.BitikThumbs || null;           // thumbs.js: the home page's small pictures
 const logErr = window.logErr || (() => {});          // errlog.js: a missing journal must never break a catch
 
 /* ---------- formats ---------- */
@@ -638,7 +640,7 @@ const RKEY = 'bitik.recent.v1';
 const TEMP_SOURCE = /^content:\/\/([^/]*(telegram|challegram|nekogram|nekox|plus\.messenger)|uz\.bitik\.muharrir\.fav)/i;
 const isTempFile = f => !!f && TEMP_SOURCE.test(f.uri || '');
 const loadRecent = () => { try { return JSON.parse(localStorage.getItem(RKEY) || '[]').filter(x => !isTempFile(x)); } catch (e) { logErr('recent.load', e); return []; } };
-const saveRecent = list => { try { localStorage.setItem(RKEY, JSON.stringify(list.slice(0, 40))); } catch (e) { logErr('recent.save', e); } };
+const saveRecent = list => { try { localStorage.setItem(RKEY, JSON.stringify(list.slice(0, 40))); } catch (e) { logErr('recent.save', e); } if (TH) TH.sync(); };          // TH: a photo's picture leaves with it
 function addRecent(f){ if (!f.uri || isTempFile(f)) return; const list = loadRecent().filter(x => x.uri !== f.uri); list.unshift({ uri: f.uri, name: f.name, mime: f.mime, size: f.size, t: Date.now() }); saveRecent(list); }
 /* A row leaves a list: it slides aside and fades, then the rows below close the gap. `done` runs exactly once. */
 function animateOut(li, done){
@@ -782,7 +784,7 @@ $('#recent').addEventListener('click', e => {
    opened stay in the list with a warning until the user removes them. */
 const FKEY = 'bitik.fav.v1';
 const loadFav = () => { try { return JSON.parse(localStorage.getItem(FKEY) || '[]'); } catch (e) { logErr('fav.load', e); return []; } };
-const saveFav = l => { try { localStorage.setItem(FKEY, JSON.stringify(l)); } catch (e) { logErr('fav.save', e); } };
+const saveFav = l => { try { localStorage.setItem(FKEY, JSON.stringify(l)); } catch (e) { logErr('fav.save', e); } if (TH) TH.sync(); };          // TH: an unstarred file's cover goes
 const CB = new Map(); let cbN = 0;
 window.bitikCb = (id, json) => { const f = CB.get(id); CB.delete(id); if (f) { let v = null; try { v = JSON.parse(json); } catch (e) { logErr('bridge.cb', e); } f(v); } };
 const nativeCall = (method, ...args) => new Promise(res => { const id = 'cb' + (++cbN); CB.set(id, res); try { NATIVE[method](...args, id); } catch (e) { logErr('bridge.' + method, e); CB.delete(id); res(null); } });
@@ -809,6 +811,7 @@ async function addFav(f){
     const e = { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), uri: r.uri, src: f.uri || (f.inArchive ? 'arc:' + f.inArchive + '/' + f.name : ''), name: (r.name || f.name).split('/').pop(), mime: r.mime || f.mime || '', size: r.size >= 0 ? r.size : f.size, t: Date.now(), copied: !!r.copied };
     list.unshift(e); saveFav(list);
     if (cur && (cur === f || cur.uri === f.uri)) cur.favId = e.id;
+    if (TH) TH.faved(e, f);          // the open document's cover, from its first page
     toast(T(e.copied ? 'Tanlanganlarga qöşildi — nusxasi ilova içida saqlandi' : 'Tanlanganlarga qöşildi'));
   } finally { favBusy = false; syncFavBtn(); renderFav(); renderRecent(); }
 }
@@ -1118,6 +1121,7 @@ async function openFile(f, opts = {}){
     if (token !== cur) { if (c) c(); return; }
     cleanup = c || null;
     restorePos();
+    if (TH) TH.shown();          // a favourite's cover or a photo's picture, made when idle
   } catch (err) {
     console.error(err);
     if (token !== cur) return;
@@ -1746,6 +1750,7 @@ VIEW.pdf = async function(password){
   try { pdf = await lib.getDocument({ data, password, cMapUrl: 'pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: 'pdfjs/standard_fonts/', isEvalSupported: false }).promise; }
   catch (e) { if (e && e.name === 'PasswordException') return askPassword(e.code === 2); throw e; }
   const n = pdf.numPages; setMeta(`${n} sahifa`);
+  me.thumbPdf = password == null ? pdf : null;          // thumbs.js draws page 1 for a favourite's cover; a locked PDF never gets one
   const first = await pdf.getPage(1); const base = first.getViewport({ scale: 1 });
   vbody.innerHTML = '<div class="zwrap"><div class="zin pages" id="pdfPages"></div></div>';
   const host = $('#pdfPages');
@@ -3172,6 +3177,7 @@ addEventListener('keydown', e => {
   if (e.key !== 'Escape' || dlgEl || document.querySelector('.bk-langmenu') || !$('#viewer').hidden) return;      // those close themselves
   if (closeSearch() || closeSettings()) e.preventDefault();
 }, true);
+if (TH) TH.init({ call: nativeCall, favs: loadFav, recents: loadRecent, favOf, kind: (n, m) => detect(n, m).kind, cur: () => $('#viewer').hidden ? null : cur });
 saveRecent(loadRecent());
 renderFav();
 renderRecent();

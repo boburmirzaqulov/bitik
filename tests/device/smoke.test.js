@@ -240,3 +240,36 @@ scenario('Diagnostika: Settings › Diagnostika shows the phone\'s details; Back
   await d.waitScreen('the home page', isHome);
   await d.waitResumed(MAIN);
 });
+
+/* Home page pictures (web/thumbs.js + MainActivity's thumb store) on a real WebView: starring the open document from
+   the ⋮ menu makes its cover from the first page and the Android side keeps it ("thumb: saved <n> B" in the log, a size
+   only). A PDF is drawn by pdf.js; a Word page goes through an SVG <foreignObject> image, the path most likely to
+   behave differently on an older WebView. Unstarring deletes the file once the undo window has passed. */
+scenario('starring a PDF and a Word file keeps a cover for each; unstarring deletes it', async () => {
+  const notes = re => d.appNotes().filter(l => re.test(l));
+  const SAVED = /^thumb: saved \d+ B$/;
+  const star = async (label, next) => {
+    const s = await d.waitScreen('the ⋮ button', s => s.onScreen(s.find(ui('Boşqa amallar'))));
+    d.tap(s, s.find(ui('Boşqa amallar')));
+    const m = await d.waitScreen('the document menu', s => s.onScreen(s.find(ui(label))));
+    d.tap(m, m.find(ui(label)));
+    if (next) await d.waitScreen('the menu closed', s => !s.has(ui(label)));
+  };
+  for (const [file, shown] of [['qidiruv.pdf', PDF], ['qidiruv.docx', DOCX]]) {
+    const before = notes(SAVED).length;
+    d.sendFromCaller(file, { persist: true });
+    await d.waitScreen(`${file} in the viewer`, shown);
+    await d.waitResumed(OPEN);
+    await star('Tanlanganlarga qöşiş', true);
+    await d.waitFor(`the cover of ${file} to be saved`, () => notes(SAVED).length > before || new d.Miss(JSON.stringify(d.appNotes().slice(-6))), { timeout: 30000, interval: 1000 });
+    const size = +notes(SAVED).pop().match(/\d+/)[0];
+    assert.ok(size > 500 && size <= 80 * 1024, `a real picture, within the cap: ${size} B`);
+    if (file === 'qidiruv.docx') {
+      await star('Tanlanganlardan olib taşlaş', true);
+      await d.waitFor('the cover to be deleted after the undo window', () => notes(/^thumb: dropped 1$/).length > 0 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))), { timeout: 30000, interval: 1000 });
+    }
+    d.back();
+    await d.waitResumed(CALLER);
+  }
+  assert.ok(!d.appNotes().some(l => /qidiruv/.test(l)), 'no file name in the app\'s log lines');
+});

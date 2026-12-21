@@ -417,4 +417,43 @@ with open(out('lex.doc'), 'w', encoding='utf-8') as f:
             + ''.join('<p class="MsoNormal">%d-modda. LEXMARK%d Fuqarolar öz huquqlaridan foydalanadi va qonunga rioya qiladi.</p>' % (i, i) for i in range(1, 121))
             + '</div></body></html>')
 
+# --- home page pictures (thumbs.test.js): a first page with a coloured picture, an ordinary deck, a small photo
+# stored on its side (EXIF 6, under the size the viewer shows as a plain <img>), an RTF letter
+def thumb_samples():
+    from PIL import Image, ImageDraw
+    from docx.shared import Inches as DIn
+    im = Image.new('RGB', (400, 240), (30, 90, 200))
+    ImageDraw.Draw(im).rectangle([40, 40, 200, 200], fill=(240, 180, 20))
+    buf = io.BytesIO(); im.save(buf, 'PNG'); buf.seek(0)
+    d = docx.Document()
+    d.add_heading('Muqova sinovi', level=1)
+    d.add_paragraph('Birinchi sahifada rasm bor: tanlangan faylning muqovasida u ham körinadi.')
+    d.add_picture(buf, width=DIn(4))
+    for i in range(1, 30):
+        d.add_paragraph('Xatboşi %d. Oddiy matn.' % i)
+    d.save(out('muqova.docx'))
+
+    pr = Presentation()
+    for k in range(1, 4):
+        sl = pr.slides.add_slide(pr.slide_layouts[1])
+        sl.shapes.title.text = 'Taqdimot %d-slayd' % k
+        sl.placeholders[1].text = 'Bitta band\nIkkinchi band'
+    pr.save(out('taqdimot.pptx'))
+
+    w, h = 1200, 900                     # 1.08 MP: shown as it is, not through the worker
+    im = Image.new('RGB', (w, h), (214, 208, 196))
+    dr = ImageDraw.Draw(im)
+    dr.rectangle([60, 60, w - 60, h - 60], fill=(246, 244, 238))
+    for y in range(120, h - 120, 30):
+        dr.rectangle([100, y, w - 100, y + 8], fill=(40, 40, 40))
+    dr.rectangle([60, 60, 260, 260], fill=(220, 0, 0))
+    exif = Image.Exif(); exif[274] = 6
+    im.save(out('foto-kichik.jpg'), 'JPEG', quality=85, exif=exif.tobytes())
+
+    with open(out('xat.rtf'), 'w', encoding='latin1') as f:
+        f.write('{\\rtf1\\ansi {\\b Rasmiy xat}\\par ' + ' '.join('Qator %d: matn.\\par' % i for i in range(1, 60)) + '}')
+
+
+thumb_samples()
+
 print('samples:', ', '.join(sorted(os.listdir(OUT))))

@@ -34,6 +34,7 @@ cp web/safe.js assets/safe.js
 cp web/imgworker.js assets/imgworker.js
 cp web/errlog.js assets/errlog.js
 cp web/theme.js assets/theme.js
+cp web/thumbs.js assets/thumbs.js
 sed -i "s/__VERSION__/$VERSION_NAME/g" assets/index.html assets/errlog.js
 python3 - <<'PY'
 import re
