@@ -1848,13 +1848,15 @@ function readPrep(host){
     const key = p.className + '|' + (p.getAttribute('style') || '');
     let v = seen.get(key);
     if (!v) { const cs = getComputedStyle(p); v = { ms: parseFloat(cs.marginInlineStart) || 0, me: parseFloat(cs.marginInlineEnd) || 0, ti: parseFloat(cs.textIndent) || 0, j: cs.textAlign === 'justify' }; seen.set(key, v); }
-    if (v.ms > 40 || v.ti > 40 || v.ti < -40 || (v.ti < 0 && v.ms > 40)) {
-      const ms = squeeze(Math.max(0, v.ms));
+    /* Never outside the column: a negative indent (text pulled into the page margin, common above wide tables) or a
+       hanging first line deeper than its indent would put the first letters off the screen, where nothing scrolls. */
+    const ms = squeeze(Math.max(0, v.ms)), ti = v.ti > 0 ? squeeze(v.ti) : -Math.min(-v.ti, ms);
+    if (Math.abs(ms - v.ms) > 0.5 || Math.abs(ti - v.ti) > 0.5) {
       p.setAttribute('data-rd-ms', ''); p.style.setProperty('--rd-ms', ms.toFixed(1) + 'px');
-      if (v.ti) { p.setAttribute('data-rd-ti', ''); p.style.setProperty('--rd-ti', (v.ti > 0 ? squeeze(v.ti) : -Math.min(-v.ti, ms)).toFixed(1) + 'px'); }
+      if (v.ti) { p.setAttribute('data-rd-ti', ''); p.style.setProperty('--rd-ti', ti.toFixed(1) + 'px'); }
     }
     if (v.j) p.setAttribute('data-rd-j', '');               // justified in a column this narrow means wide gaps between words
-    if (v.me > 40) { p.setAttribute('data-rd-me', ''); p.style.setProperty('--rd-me', squeeze(v.me).toFixed(1) + 'px'); }
+    if (v.me > 40 || v.me < 0) { p.setAttribute('data-rd-me', ''); p.style.setProperty('--rd-me', squeeze(Math.max(0, v.me)).toFixed(1) + 'px'); }
   }
   /* body text size: the size most of the text is set in (a sample, weighted by length), headings and tables aside */
   const runs = paras.filter(p => !p.closest('.rd-tbl')), step = Math.max(1, Math.floor(runs.length / 300)), w = new Map();
@@ -1865,6 +1867,26 @@ function readPrep(host){
   }
   let body = 16, best = 0; for (const [fs, n] of w) if (n > best) { best = n; body = fs; }
   return { paras, base: Math.max(0.8, Math.min(1.7, READ_BODY_PX / body)) };
+}
+
+/* docx-preview looks for a table's indent in the wrong attribute and so never applies it. Wide tables are often fitted
+   on the sheet by pulling them into the left margin (a negative indent): drawn without it, their last column is cut
+   off at the page edge. The indents are read from the file and given to the drawn tables, in document order. */
+async function docxTableIndents(buf, host){
+  try {
+    const f = (await JSZip.loadAsync(buf)).file('word/document.xml'); if (!f) return;
+    const xml = await f.async('string'); if (!xml.includes('tblInd')) return;
+    const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', kid = (e, n) => e && [...e.children].find(c => c.namespaceURI === W && c.localName === n);
+    const body = new DOMParser().parseFromString(xml, 'application/xml').getElementsByTagNameNS(W, 'body')[0]; if (!body) return;
+    const src = [...body.children].filter(e => e.namespaceURI === W && e.localName === 'tbl'), drawn = [...host.querySelectorAll('section.docx > article > table')];
+    if (src.length !== drawn.length) return;                // can't tell which is which: leave them as drawn
+    src.forEach((t, i) => {
+      const pr = kid(t, 'tblPr'), ind = kid(pr, 'tblInd'), jc = kid(pr, 'jc');
+      if (!ind || (ind.getAttributeNS(W, 'type') || 'dxa') !== 'dxa' || (jc && !/^(left|start)$/.test(jc.getAttributeNS(W, 'val') || 'left'))) return;   // Word ignores it for centred / right tables
+      const w = parseInt(ind.getAttributeNS(W, 'w'), 10);
+      if (Number.isFinite(w) && w && Math.abs(w) <= 6000) drawn[i].style.marginInlineStart = (w / 20) + 'pt';     // twips
+    });
+  } catch (e) { logErr('docx.tblInd', e); }
 }
 
 /* The floating switch at the bottom: "Öqiş | Sahifa" (when o.modes) and "Aa", which opens the text sizes in place.
@@ -1942,6 +1964,8 @@ VIEW.docx = async function(){
   await Promise.race([document.fonts.ready, new Promise(r => setT(r, 1500))]);
   if (me !== cur) return;
   if (tabFix) try { tabFix(); } catch (e) { logErr('docx.tabs', e); }
+  await docxTableIndents(buf, host);
+  if (me !== cur) return;
   const secs = [...host.querySelectorAll('section.docx')];
   setMeta(secs.length > 1 ? `${secs.length} sahifa` : '');
   const fit = () => { const w = Math.max(...secs.map(x => x.offsetWidth), 1); return Math.min(1, (vbody.clientWidth - 12) / w); };

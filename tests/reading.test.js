@@ -128,6 +128,48 @@ test('reading mode: nothing sticks out sideways at phone widths and text sizes; 
   }
 });
 
+/* manfiy.docx: text and a table pulled into the page margin with a negative indent, the usual way to fit a wide table
+   on a sheet. In the column there is no margin to move into: the first letters went off the screen. */
+test('negative indents: every line stays on the screen in reading mode; on the page the table moves into the margin and fits', { timeout: 120000 }, async () => {
+  const lines = page => page.evaluate(() => {
+    const out = [];
+    for (const p of document.querySelectorAll('#docxHost section.docx > article > p')) {
+      if (!p.textContent.trim()) continue;
+      const r = document.createRange(); r.selectNodeContents(p);
+      const rs = [...r.getClientRects()].filter(x => x.width > 0);
+      out.push({ mark: (p.textContent.match(/[A-ZÖ]{5,}/) || ['?'])[0], left: Math.round(Math.min(...rs.map(x => x.left))), right: Math.round(Math.max(...rs.map(x => x.right))) });
+    }
+    return { out, w: innerWidth, sx: document.querySelector('#vbody').scrollWidth - document.querySelector('#vbody').clientWidth };
+  });
+  let page = await openDoc('manfiy.docx');
+  assert.equal(await mode(page), 'read');
+  for (const size of [100, 150]) {
+    if (size !== 100) { await page.keyboard.press('+'); await page.keyboard.press('+'); await page.keyboard.press('+'); await page.waitForTimeout(500); }
+    const g = await lines(page);
+    assert.ok(g.out.length >= 5, JSON.stringify(g));
+    for (const l of g.out) assert.ok(l.left >= 8 && l.right <= g.w - 8, `${size}%: a line of ${l.mark} is off the screen: ${JSON.stringify(l)} of ${g.w}`);
+    assert.ok(g.sx <= 1, 'the column must not scroll sideways');
+  }
+  // the right-aligned paragraph still ends at the right edge of the column, the others start at its left edge
+  const g = await lines(page), neg = g.out.find(l => l.mark === 'NEGMARK'), right = g.out.find(l => l.mark === 'ÖNGMARK'), hang = g.out.find(l => l.mark === 'HANGMARK');
+  assert.equal(neg.left, hang.left, 'a hanging first line starts with the rest');
+  assert.ok(right.left > neg.left + 40 && Math.abs(right.right - (g.w - neg.left)) <= 3, JSON.stringify([neg, right, g.w]));
+  await page.context().close();
+
+  page = await openDoc('manfiy.docx', { seed: PAGE });
+  const pg = await page.evaluate(() => {
+    const box = e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right }; };
+    const sec = document.querySelector('#docxHost section.docx'), t = sec.querySelector('table'), ps = [...sec.querySelectorAll('article > p')];
+    const last = [...t.querySelectorAll('td')].find(td => td.textContent.includes('LASTCOL 1'));
+    return { sec: box(sec), table: box(t), last: box(last), plain: box(ps.find(p => p.textContent.includes('Jadvaldan keyin'))), neg: box(ps.find(p => p.textContent.includes('NEGMARK'))) };
+  });
+  assert.ok(pg.table.l < pg.plain.l - 5, 'the table is pulled left of the text area: ' + JSON.stringify(pg));
+  assert.ok(Math.abs(pg.table.l - pg.neg.l) <= 2, 'as far as the paragraph with the same indent: ' + JSON.stringify(pg));
+  assert.ok(pg.table.r <= pg.sec.r && pg.last.r <= pg.sec.r, 'the last column is on the page, not cut off at its edge: ' + JSON.stringify(pg));
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
+
 test('reading mode: body text is a readable size on screen; page mode on a phone is not', { timeout: 120000 }, async () => {
   let page = await openDoc('oqish.docx');
   const read = await bodyPx(page);

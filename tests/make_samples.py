@@ -360,6 +360,34 @@ def rich_docx():
     d.save(out('oqish.docx'))
 
 
+def outdent_docx():
+    """Text and a table pulled left of the page margin with a negative indent, the way wide tables are often fitted on a
+    sheet: the paragraph starts 1.25 cm outside the text area, and so does the table (which is wider than the text area)."""
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Cm, Twips
+    d = docx.Document()
+    sec = d.sections[0]; sec.page_width, sec.page_height = Twips(11906), Twips(16838)
+    sec.left_margin, sec.right_margin, sec.top_margin, sec.bottom_margin = Twips(1701), Twips(850), Twips(1134), Twips(1134)
+    p = d.add_paragraph('NEGMARK boşlanişi: bu xatboşi sahifa hoşiyasidan çapga çiqarilgan, lekin öqiş körinişida birinçi harflari ekranda turişi kerak. ' * 2)
+    p.paragraph_format.left_indent = Twips(-709)
+    p = d.add_paragraph('ÖNGMARK holatiga'); p.paragraph_format.left_indent = Twips(-709); p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    p = d.add_paragraph('Oxiri hoşiyadan öngga çiqqan xatboşi, soʻnggi sözi ENDNEG. ' * 3); p.paragraph_format.right_indent = Twips(-600)
+    p = d.add_paragraph('Osma xatboşi HANGMARK: birinçi qatori çapga çiqqan, qolgani içkarida. ' * 2); p.paragraph_format.first_line_indent = Twips(-500)
+    widths = (387, 1699, 828, 701, 1123, 1403, 841, 842, 2665)
+    t = d.add_table(rows=3, cols=len(widths)); t.style = 'Table Grid'; t.autofit = False
+    for ri, row in enumerate(t.rows):
+        for ci, cell in enumerate(row.cells):
+            cell.width = Twips(widths[ci]); cell.text = ('T%d' % (ci + 1)) if ri == 0 else ('LASTCOL %d' % ri if ci == len(widths) - 1 else '%d.%d' % (ri, ci))
+    pr = t._tbl.tblPr
+    for tag, attrs in (('w:tblW', {'w:w': '10489', 'w:type': 'dxa'}), ('w:tblInd', {'w:w': '-709', 'w:type': 'dxa'}), ('w:tblLayout', {'w:type': 'fixed'})):
+        el = pr.find(qn(tag))
+        if el is None:
+            el = OxmlElement(tag); pr.append(el)
+        for k, v in attrs.items(): el.set(qn(k), v)
+    d.add_paragraph('Jadvaldan keyin.')
+    d.save(out('manfiy.docx'))
+
+
 def long_docx():
     """Thousands of paragraphs (mode switch speed, reading place in a long text)."""
     from docx.shared import Pt
@@ -374,6 +402,7 @@ def long_docx():
 
 
 rich_docx()
+outdent_docx()
 long_docx()
 
 # a broken .docx: a zip with a cut-off document part (the viewer must fall back to its error card)
