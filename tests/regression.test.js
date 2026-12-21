@@ -10,10 +10,11 @@ after(async () => { await browser.close(); });
 
 const clean = (page, what) => assert.deepEqual(page.errors, [], what + ': errors in the console');
 
-test('home: loads, language menu lists five languages', { timeout: 60000 }, async () => {
+test('home: loads, the language menu in Settings lists five languages', { timeout: 60000 }, async () => {
   const page = await app.open(browser, 'index.html');
   assert.match(await app.text(page, '#home'), /Fayl o/);
-  await page.click('.bk-langbtn');
+  await page.click('#setBtn');
+  await page.click('#langRow');
   await page.waitForTimeout(300);
   assert.equal(await page.locator('.bk-langmenu button').count(), 5);
   clean(page, 'home');

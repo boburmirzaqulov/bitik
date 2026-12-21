@@ -705,7 +705,13 @@ public class MainActivity extends Activity {
 
     /* ---------------- chrome ---------------- */
 
+    private static final String THEME_PREFS = "bitik";          // the same small settings file as the language (I18n)
+
+    /** Dark bars and window: the user's choice in Settings (mirrored by the page through setTheme), else the phone's mode. */
     private boolean night() {
+        String t = getSharedPreferences(THEME_PREFS, MODE_PRIVATE).getString("theme", "system");
+        if ("dark".equals(t)) return true;
+        if ("light".equals(t)) return false;
         return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
 
@@ -865,6 +871,23 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setLang(String code) {
             I18n.setLang(MainActivity.this, code);
+        }
+
+        /** "system" | "light" | "dark" (web/theme.js): known before the page loads, so a cold start has the right bars. */
+        @JavascriptInterface
+        public void setTheme(String mode) {
+            String m = "light".equals(mode) || "dark".equals(mode) ? mode : "system";
+            SharedPreferences p = getSharedPreferences(THEME_PREFS, MODE_PRIVATE);
+            if (!m.equals(p.getString("theme", "system"))) p.edit().putString("theme", m).apply();
+        }
+
+        /** Settings › "Ekran öçmasin": the page turns it on while a document is open and off when it closes. */
+        @JavascriptInterface
+        public void setKeepAwake(boolean on) {
+            runOnUiThread(() -> {
+                if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
         }
 
         @JavascriptInterface

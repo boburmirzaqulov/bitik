@@ -12,30 +12,41 @@ after(async () => { await browser.close(); });
 const RECORDING_BRIDGE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => (...a) => { window.__calls.push([k, ...a]); return k === 'openUri' ? '' : (k === 'favCheck' ? setTimeout(() => window.bitikCb(a[1], JSON.stringify(JSON.parse(a[0]).map(() => true))), 5) : undefined); } });
   if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); const now = Date.now();
     localStorage.setItem('bitik.recent.v1', JSON.stringify([{ uri: 'content://x/1', name: 'Hisobot.xlsx', mime: '', size: 40000, t: now - 3600e3 }, { uri: 'content://x/2', name: 'Shartnoma.docx', mime: '', size: 80000, t: now - 30 * 86400e3 }])); }`;
-/* picks a language from the menu and reads the page in the same step: a reload or a later translation pass would not be seen */
+/* picks a language from the menu and reads the page in the same step: a reload or a later translation pass would not be seen.
+   The editor has its own language button; on the home page the picker hangs off Settings › language. */
 const switchTo = (page, name) => page.evaluate(n => {
-  document.querySelector('.bk-langbtn').click();
+  const own = document.querySelector('.bk-langbtn');
+  if (own) own.click();
+  else { if (document.querySelector('#settings').hidden) document.querySelector('#setBtn').click(); document.querySelector('#langRow').click(); }
   const item = [...document.querySelectorAll('.bk-langmenu button')].find(b => b.textContent.trim() === n);
   item.click();
-  return { body: document.body.innerText, btn: document.querySelector('.bk-langbtn').textContent.trim(), lang: document.documentElement.lang };
+  const shown = own ? document.querySelector('.bk-langbtn') : document.querySelector('#langVal');
+  return { body: document.body.innerText, btn: shown.textContent.trim(), lang: document.documentElement.lang };
 }, name);
 
 test('home: the language changes in place, without a reload, and every language round-trips to the same Uzbek', { timeout: 120000 }, async () => {
   const page = await app.open(browser, 'index.html', { seed: RECORDING_BRIDGE });
   await page.waitForTimeout(400);
   await page.evaluate(() => { window.__stillHere = 1; });
+  assert.match(await page.evaluate(() => document.body.innerText), /Fayl oçiş/);
+  await page.click('#setBtn');
   const uz = await page.evaluate(() => document.body.innerText);
-  assert.match(uz, /Fayl oçiş/);
+  assert.match(uz, /Sozlamalar/);
 
   let r = await switchTo(page, 'English');
-  assert.match(r.body, /Open a file/, 'not English in the same step');
-  assert.doesNotMatch(r.body, /Fayl oçiş|Sönggi fayllar/, 'Uzbek text left over');
-  assert.deepEqual([r.btn, r.lang], ['EN', 'en']);
+  assert.match(r.body, /Settings/, 'not English in the same step');
+  assert.match(r.body, /App language/);
+  assert.doesNotMatch(r.body, /Sozlamalar|Ilova tili|Körinişi/, 'Uzbek text left over');
+  assert.deepEqual([r.btn, r.lang], ['English', 'en']);
+  await page.evaluate(() => window.bitikBack());          // the home page behind Settings changed too
+  const home = await page.evaluate(() => document.body.innerText);
+  assert.match(home, /Open a file/); assert.match(home, /Today/);
+  assert.doesNotMatch(home, /Fayl oçiş|Yangi|Bugun/, 'Uzbek text left over on the home page');
   r = await switchTo(page, 'Русский');
-  assert.match(r.body, /Открыть файл/);
-  assert.doesNotMatch(r.body, /Open a file/, 'English text left over');
+  assert.match(r.body, /Настройки/);
+  assert.doesNotMatch(r.body, /Settings/, 'English text left over');
   r = await switchTo(page, 'Ўзбекча');
-  assert.match(r.body, /Файл очиш/);
+  assert.match(r.body, /Созламалар/);
   r = await switchTo(page, 'Qaraqalpaqsha');
   r = await switchTo(page, 'Özbekça');
   assert.equal(r.body, uz, 'the Uzbek text did not come back exactly');

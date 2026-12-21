@@ -11,6 +11,8 @@ after(async () => { await browser.close(); });
 
 const KEY = 'bitik.errlog.v1';
 const journal = page => page.evaluate(() => BitikErr.entries());
+/* Diagnostika is a row in Settings */
+const openDiag = async page => { await page.click('#setBtn'); await page.click('#diagBtn'); };
 const raw = page => page.evaluate(k => { BitikErr.entries(); return localStorage.getItem(k) || ''; }, KEY);          // entries() writes what is pending
 
 /* records every bridge call; diagInfo answers like the Android side, diagClear empties its journal */
@@ -124,10 +126,10 @@ test('journal: no file names, tokens, content URIs, paths or quoted text', { tim
   await page.context().close();
 });
 
-test('sheet: opens from the footer, shows both journals and the device, copies, clears and closes on Back', { timeout: 60000 }, async () => {
+test('sheet: opens from Settings, shows both journals and the device, copies, clears and closes on Back; Back again leaves Settings', { timeout: 60000 }, async () => {
   const page = await app.open(browser, 'index.html', { seed: BRIDGE });
   await page.evaluate(() => logErr('sheet.test', new Error('visible in sheet')));
-  await page.click('#diagBtn');
+  await openDiag(page);
   await page.waitForTimeout(150);
   assert.ok(await page.isVisible('.dlg.diag'));
   const txt = await page.textContent('.diag-text');
@@ -151,6 +153,9 @@ test('sheet: opens from the footer, shows both journals and the device, copies, 
 
   assert.equal(await page.evaluate(() => window.bitikBack()), true);
   assert.equal(await page.$('.dlg.diag'), null, 'Back did not close the sheet');
+  assert.ok(await page.isVisible('#diagBtn'), 'Settings stay under the sheet');
+  assert.equal(await page.evaluate(() => window.bitikBack()), true, 'the second Back leaves Settings');
+  assert.ok(await page.isVisible('#openBtn'), 'not back on the home page');
   assert.equal(await page.evaluate(() => window.bitikBack()), false);
   assert.deepEqual(page.errors, []);
   await page.context().close();
@@ -158,7 +163,7 @@ test('sheet: opens from the footer, shows both journals and the device, copies, 
 
 test('sheet: without the Android side it still shows the app and browser, and says plainly there are no errors', { timeout: 60000 }, async () => {
   const page = await app.open(browser, 'index.html');
-  await page.click('#diagBtn');
+  await openDiag(page);
   const txt = await page.textContent('.diag-text');
   assert.match(txt, /^Bitik \d/); assert.match(txt, /WebView: Chrome/); assert.match(txt, /Page errors: 0/);
   assert.ok(!/Android errors/.test(txt));
@@ -174,9 +179,9 @@ test('sheet: without the Android side it still shows the app and browser, and sa
   await page.context().close();
 });
 
-test('sheet: follows a language change; the footer stays tidy at 360 px in every language, light and dark', { timeout: 90000 }, async () => {
+test('sheet: follows a language change; the Settings rows that lead to it stay tidy at 360 px in every language, light and dark', { timeout: 90000 }, async () => {
   const page = await app.open(browser, 'index.html', { seed: BRIDGE });
-  await page.click('#diagBtn');
+  await openDiag(page);
   await page.evaluate(() => I18N.setLang('en'));
   const en = await page.innerText('.dlg.diag');
   for (const want of ['Diagnostics', 'This text is never sent anywhere', 'Copy', 'Clear', 'Close', 'UI en']) assert.ok(en.includes(want), 'missing "' + want + '":\n' + en);
@@ -186,18 +191,17 @@ test('sheet: follows a language change; the footer stays tidy at 360 px in every
   assert.match(ru, /Диагностика/); assert.match(ru, /Копировать/); assert.match(ru, /Очистить/);
   await page.evaluate(() => window.bitikBack());
 
-  await page.setViewportSize({ width: 360, height: 740 });
+  await page.setViewportSize({ width: 360, height: 740 });          // Back closed the sheet: Settings are on screen
   for (const scheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: scheme });
     for (const lang of ['uz', 'uzc', 'kaa', 'ru', 'en']) {
       await page.evaluate(l => I18N.setLang(l), lang);
       const r = await page.evaluate(() => {
-        const f = document.querySelector('footer.about'), fr = f.getBoundingClientRect();
-        return { overflow: f.scrollWidth > f.clientWidth + 1, items: [...f.children].map(c => { const r = c.getBoundingClientRect(); return { t: c.textContent, lines: c.getClientRects().length, inside: r.left >= fr.left - 1 && r.right <= fr.right + 1, h: r.height }; }) };
+        const rows = [...document.querySelectorAll('#settings .s-row, #settings .s-sw, #settings .s-ver')];
+        return rows.map(x => { const r = x.getBoundingClientRect(); return { t: x.textContent.trim(), w: x.scrollWidth > x.clientWidth + 1, h: r.height, inside: r.left >= 0 && r.right <= innerWidth }; });
       });
-      assert.equal(r.overflow, false, lang + ': footer overflows');
-      for (const it of r.items) { assert.equal(it.lines, 1, lang + ': "' + it.t + '" wraps'); assert.ok(it.inside && it.h < 24, lang + ': "' + it.t + '" sticks out'); }
-      if (process.env.BITIK_SHOTS) await page.locator('footer.about').screenshot({ path: `${process.env.BITIK_SHOTS}/footer-${scheme}-${lang}.png` });
+      for (const it of r) { assert.equal(it.w, false, lang + ': "' + it.t + '" overflows'); assert.ok(it.inside, lang + ': "' + it.t + '" sticks out'); assert.ok(it.h >= 44 || /Bitik/.test(it.t), lang + ': "' + it.t + '" is a small target'); }
+      if (process.env.BITIK_SHOTS) await page.screenshot({ path: `${process.env.BITIK_SHOTS}/settings-${scheme}-${lang}.png` });
     }
     await page.click('#diagBtn');
     const box = await page.evaluate(() => { const d = document.querySelector('.dlg.diag').getBoundingClientRect(), b = [...document.querySelectorAll('.diag-acts .btn')].map(x => x.getBoundingClientRect()); return { d: [d.left, d.right, d.top, d.bottom], b: b.map(x => [x.left, x.right, x.bottom]) }; });
@@ -231,7 +235,7 @@ test('editor: errors on the editor page are recorded too, and shown on the home 
   assert.ok(j.some(o => o.m === 'saving <name> failed'));
 
   await page.goto(app.BASE + 'index.html'); await page.waitForTimeout(500);
-  await page.click('#diagBtn');
+  await openDiag(page);
   const txt = await page.textContent('.diag-text');
   assert.match(txt, /editor · window · error/); assert.match(txt, /Error: editor-boom/);
   await page.context().close();

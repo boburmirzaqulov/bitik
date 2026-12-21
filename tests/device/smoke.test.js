@@ -15,9 +15,14 @@ const VERSION = fs.readFileSync(path.join(ROOT, 'build.sh'), 'utf8').match(/^VER
 let env;
 const ui = uz => d.ui(uz, env.locale);
 
-/* Bitik's two screens, as the accessibility tree shows them. The viewer shows the file name in its top bar;
-   the home screen's section titles exist only while it is visible (hidden elements are not exposed). */
-const isHome = s => s.has(d.ci(ui('Sönggi fayllar'))) && s.has(ui('Fayl oçiş'));
+/* Bitik's screens, as the accessibility tree shows them. The viewer shows the file name in its top bar. The home
+   page, on first run and with files, has the "Fayl oçiş" button at the bottom and the settings button (an icon:
+   found by its aria-label) at the top; neither exists while the viewer or Settings show (hidden elements are not
+   exposed). Settings: its rows; "Fayl oçiş" is gone. */
+const isHome = s => s.has(ui('Fayl oçiş')) && s.has(ui('Sozlamalar'));
+const isSettings = s => s.has({ contains: ui('Ilova tili') }) && s.has(ui('Diagnostika')) && !s.has(ui('Fayl oçiş'));          // the language row's name also holds the language
+/* a recent file's row: its accessible name is the file name, but a WebView may also hand over the meta line */
+const fileRow = (s, file) => s.find(file) || s.find(new RegExp('^' + file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b'));
 const PDF = s => s.has('qidiruv.pdf') && s.has('1 / 3');                          // page counter: pdf.js read all 3 pages
 const TXT = s => s.has('qidiruv.txt') && s.has({ contains: 'Qator 1: oddiy matn' });
 const DOCX = s => s.has('qidiruv.docx') && s.has({ contains: 'Toshkent shahri hokimligi qarori' });
@@ -49,8 +54,8 @@ async function openInMain(file, done) {
   d.back();
   await d.waitResumed(CALLER);
   d.launch(MAIN);
-  const s = await d.waitScreen(`${file} in the recent list`, s => isHome(s) && s.onScreen(s.find(file)));
-  d.tap(s, s.find(file));
+  const s = await d.waitScreen(`${file} in the recent list`, s => isHome(s) && s.onScreen(fileRow(s, file)));
+  d.tap(s, fileRow(s, file));
   await d.waitScreen(`${file} reopened from the recent list`, done);
   await d.waitResumed(MAIN);
   assert.equal(d.creations('MainActivity'), 1);
@@ -65,13 +70,18 @@ before(async () => {
 
 after(async () => { try { await d.rotate(0, { display: false }); } catch {} });
 
-scenario('cold start shows the home page', async () => {
+scenario('cold start shows the home page (first run), Settings open from it and Back returns', async () => {
   const out = d.launch(MAIN);
   assert.match(out, /Status: ok/);
   const s = await d.waitScreen('the home page', isHome);
-  assert.ok(s.has({ contains: ui('Har qanday hujjatni oçiş') }), 'the subtitle under the app name');
-  assert.ok(s.has(d.ci(ui('Tanlanganlar'))), 'favourites section');
-  assert.ok(s.has(`Bitik ${VERSION}`), `version ${VERSION} in the footer: the APK under test is this build`);
+  assert.ok(s.has(ui('Birinçi faylni oçing')), 'the first-run welcome (app data is cleared before every scenario)');
+  assert.ok(s.has(ui('Yangi hujjat')) || s.has(ui('Yangi')), 'the new-document button');
+  assert.ok(!s.has(ui('Fayllardan qidiriş')), 'nothing to search on first run');
+  d.tap(s, s.find(ui('Sozlamalar')));
+  const t = await d.waitScreen('Settings', isSettings);
+  assert.ok(t.has({ contains: `Bitik ${VERSION}` }), `version ${VERSION} in Settings: the APK under test is this build`);
+  d.back();
+  await d.waitScreen('the home page again', isHome);
   await d.waitResumed(MAIN);
 });
 
@@ -129,8 +139,8 @@ scenario('recent list: a file manager\'s file is listed and reopens, a Telegram 
   await openInMain('qidiruv.pdf', PDF);              // listed, and the kept permission lets it reopen
   d.back();                                          // viewer -> home page, same screen
   const s = await d.waitScreen('the home page again', isHome);
-  assert.ok(s.has('qidiruv.pdf'), 'the file manager\'s file stays in the list');
-  assert.ok(!s.has('qidiruv.txt'), 'a file from Telegram\'s temporary cache is not listed');
+  assert.ok(fileRow(s, 'qidiruv.pdf'), 'the file manager\'s file stays in the list');
+  assert.ok(!s.has({ contains: 'qidiruv.txt' }), 'a file from Telegram\'s temporary cache is not listed');
 });
 
 scenario('HOME and back to Bitik keeps the open document (warm resume)', async () => {
@@ -209,14 +219,18 @@ scenario('process death: a file opened from another app comes back in that app\'
   await d.waitFor('no Bitik activity left', () => d.activities(PKG).length === 0 || new d.Miss(JSON.stringify(d.activities(PKG))));
 });
 
-scenario('Diagnostika: the sheet shows the phone\'s details and Back closes it', async () => {
+scenario('Diagnostika: Settings › Diagnostika shows the phone\'s details; Back closes the sheet, Back again returns home', async () => {
   d.launch(MAIN);
-  const s = await d.waitScreen('the home page', s => isHome(s) && s.onScreen(s.find(ui('Diagnostika'))));
+  const h = await d.waitScreen('the home page', s => isHome(s) && s.onScreen(s.find(ui('Sozlamalar'))));
+  d.tap(h, h.find(ui('Sozlamalar')));
+  const s = await d.waitScreen('Settings', s => isSettings(s) && s.onScreen(s.find(ui('Diagnostika'))));
   d.tap(s, s.find(ui('Diagnostika')));
   // these lines come from the Android side (diagInfo): the bridge answers on a real phone
   await d.waitScreen('the diagnostics text', s => s.has({ contains: `Bitik ${VERSION}` }) && s.has({ contains: `(API ${env.sdk})` }) && s.has({ contains: 'WebView com.' }));
   d.back();
-  const t = await d.waitScreen('the home page without the sheet', s => isHome(s) && !s.has({ contains: `(API ${env.sdk})` }));
+  const t = await d.waitScreen('Settings without the sheet', s => isSettings(s) && !s.has({ contains: `(API ${env.sdk})` }));
   assert.ok(t.has(ui('Diagnostika')));
+  d.back();
+  await d.waitScreen('the home page', isHome);
   await d.waitResumed(MAIN);
 });

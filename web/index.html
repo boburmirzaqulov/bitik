@@ -6,26 +6,28 @@
 <title>Bitik</title>
 <script src="safe.js"></script>
 <script src="errlog.js"></script>
+<script src="theme.js"></script>
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
-/* Layout: two screens — a home shelf (open button, formats, recent files) and a full-height viewer with a slim top bar and an optional bottom tool strip. */
+/* Layout: two screens — home (a shelf of favourites and recent files with the open button at the bottom, and Settings) and a full-height viewer with a slim top bar and an optional bottom tool strip. */
 :root{
-  --desk:#E4E8E6; --chrome:#F8F9F8; --chrome-2:#EDF1EF; --line:#D2D9D6;
-  --ink:#1A2422; --muted:#5C6966; --accent:#0F6E7A; --accent-soft:#D5EBEC; --on-accent:#FFFFFF; --danger:#B3261E;
+  /* Palette: every themed colour is written once as a pair, light then dark: var(--L,light) var(--D,dark).
+     --L / --D pick the side: the one that is `initial` shows its fallback, the empty one adds nothing.
+     Dark follows the phone unless <html data-theme> (theme.js: the user's choice in Settings) says otherwise. */
+  --L:initial; --D: ;
+  --desk:var(--L,#E4E8E6) var(--D,#111816); --chrome:var(--L,#F8F9F8) var(--D,#19211F); --chrome-2:var(--L,#EDF1EF) var(--D,#232D2A); --line:var(--L,#D2D9D6) var(--D,#2F3B38);
+  --ink:var(--L,#1A2422) var(--D,#E3EAE8); --muted:var(--L,#5C6966) var(--D,#93A19D); --accent:var(--L,#0F6E7A) var(--D,#52B5BE); --accent-soft:var(--L,#D5EBEC) var(--D,#1D3A3D); --on-accent:var(--L,#FFFFFF) var(--D,#0A1A1C); --danger:var(--L,#B3261E) var(--D,#F2867E);
   --paper:#FFFFFF; --paper-ink:#111111;
-  --f-word:#2F5DA8; --f-sheet:#2E7D4F; --f-slide:#C0582B; --f-pdf:#B3261E; --f-text:#5C6966; --f-image:#7D3C98; --f-video:#0F6E7A; --f-audio:#9A7412; --f-archive:#7A5A3A; --f-other:#6B6F76;
-  --code-bg:#FBFCFB; --c-key:#0F6E7A; --c-str:#2E7D4F; --c-num:#B4541A; --c-lit:#7D3C98; --c-punc:#7A8784;
+  --f-word:var(--L,#2F5DA8) var(--D,#7DA2E0); --f-sheet:var(--L,#2E7D4F) var(--D,#6CC08F); --f-slide:var(--L,#C0582B) var(--D,#EE9466); --f-pdf:var(--L,#B3261E) var(--D,#F2867E); --f-text:var(--L,#5C6966) var(--D,#A9B6B2);
+  --f-image:var(--L,#7D3C98) var(--D,#C49ADB); --f-video:var(--L,#0F6E7A) var(--D,#52B5BE); --f-audio:var(--L,#9A7412) var(--D,#D9B45A); --f-archive:var(--L,#7A5A3A) var(--D,#CDA27A); --f-other:var(--L,#6B6F76) var(--D,#A4A9B0);
+  --on-tag:var(--L,#FFFFFF) var(--D,#0E1412);
+  --code-bg:var(--L,#FBFCFB) var(--D,#151D1B); --c-key:var(--L,#0F6E7A) var(--D,#6FC7CF); --c-str:var(--L,#2E7D4F) var(--D,#8BD3A5); --c-num:var(--L,#B4541A) var(--D,#F0A36B); --c-lit:var(--L,#7D3C98) var(--D,#C9A3E0); --c-punc:var(--L,#7A8784) var(--D,#7F8D89);
   --ui:"Golos Text", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono:ui-monospace, "Roboto Mono", "Droid Sans Mono", "Cousine", monospace;
   padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
 }
-@media (prefers-color-scheme: dark){:root{
-  --desk:#111816; --chrome:#19211F; --chrome-2:#232D2A; --line:#2F3B38;
-  --ink:#E3EAE8; --muted:#93A19D; --accent:#52B5BE; --accent-soft:#1D3A3D; --on-accent:#0A1A1C; --danger:#F2867E;
-  --f-word:#7DA2E0; --f-sheet:#6CC08F; --f-slide:#EE9466; --f-pdf:#F2867E; --f-text:#A9B6B2; --f-image:#C49ADB; --f-video:#52B5BE; --f-audio:#D9B45A; --f-archive:#CDA27A; --f-other:#A4A9B0;
-  --code-bg:#151D1B; --c-key:#6FC7CF; --c-str:#8BD3A5; --c-num:#F0A36B; --c-lit:#C9A3E0; --c-punc:#7F8D89;
-  color-scheme:dark;
-}}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--L: ; --D:initial; color-scheme:dark}}
+:root[data-theme="dark"]{--L: ; --D:initial; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
@@ -36,39 +38,120 @@ button,input,select{font:inherit;color:inherit}
 .gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 svg.i{width:22px;height:22px;flex:none}
 
-/* ---------- home ---------- */
-#home{overflow-y:auto}
-.h-top{display:flex;align-items:center;gap:10px;padding-block:18px 6px}
-.h-top .star{width:30px;height:30px;color:var(--accent)}
-.h-top h1{margin:0;font-size:22px;font-weight:600;letter-spacing:.01em}
-.h-top small{display:block;font-size:12.5px;color:var(--muted);font-weight:400;margin-top:1px}
-.hero{display:flex;flex-direction:column;gap:10px;padding-block:14px 8px}
+/* ---------- shared controls ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--line);background:var(--chrome);border-radius:12px;padding:12px 16px;cursor:pointer;font-size:15px;font-weight:500}
 .btn:active{transform:scale(.99)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-size:16.5px;padding:16px;font-weight:600}
 .btn.small{padding:8px 12px;font-size:14px;border-radius:10px}
-/* Supported formats are information, not controls: a quiet legend with no boxes, so nobody tries to tap it */
-.fmtbox{margin-top:16px;cursor:default;-webkit-user-select:none;user-select:none}
-.fmtcap{margin:0 0 9px;font-size:12.5px;color:var(--muted)}
-/* an even table: two columns read top to bottom, labels all the same width so the names line up */
-.fmts{list-style:none;margin:0;padding:0;display:grid;grid-template-rows:repeat(4,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9px 20px}
-.fmt{display:flex;align-items:center;gap:9px;min-width:0;font-size:12.5px;line-height:1;color:var(--muted);white-space:nowrap}
 .tag{display:inline-grid;place-items:center;min-width:44px;height:28px;padding:0 6px;border-radius:7px;font:700 11px/1 var(--ui);letter-spacing:.04em;color:#fff;background:var(--fc,var(--f-other))}
-.fmt .tag{flex:none;width:42px;min-width:0;height:18px;padding:0;border-radius:4px;font-size:9px;color:var(--fc,var(--muted));background:color-mix(in srgb,var(--fc,var(--muted)) 15%,transparent)}
-h2.sec{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin:22px 0 8px}
-.recent{list-style:none;margin:0;padding:0 0 28px;display:flex;flex-direction:column;gap:6px}
-.recent li{display:flex;align-items:center;gap:12px;background:var(--chrome);border:1px solid var(--line);border-radius:12px;padding:10px 6px 10px 10px;cursor:pointer;min-width:0}
-.recent li:active{background:var(--chrome-2)}
-.recent .nm{flex:1;min-width:0}
-.recent .nm b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.recent .nm span{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 .icon-btn{width:42px;height:42px;display:grid;place-items:center;border:0;background:none;border-radius:10px;cursor:pointer;color:var(--muted);flex:none}
 .icon-btn:active{background:var(--chrome-2)}
-.about{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;padding:8px 0 28px;font-size:13px;color:var(--muted)}
-.about a,.about button{color:var(--accent);text-decoration:none;font-weight:500}
-.about>*{white-space:nowrap}
-.about button{border:0;background:none;padding:0;font:inherit;font-weight:500;cursor:pointer}
-.empty{color:var(--muted);font-size:14px;line-height:1.5;background:var(--chrome);border:1px dashed var(--line);border-radius:12px;padding:16px;margin:0 0 28px}
+
+/* ---------- home and settings ----------
+   Two panes in #home: the shelf (header, favourites, recent files by day, the open/new bar in thumb reach) and
+   Settings. Each pane is a column: a fixed header, a list that scrolls, and on the shelf a fixed bottom bar. */
+#home{overflow:hidden}
+.pane{flex:1;min-height:0;display:flex;flex-direction:column}
+.vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.h-top{flex:none;display:flex;align-items:center;gap:10px;padding-top:12px;padding-bottom:6px;padding-right:max(6px,env(safe-area-inset-right,0px))}
+.h-logo{width:34px;height:34px;flex:none}
+.h-top h1{flex:1;min-width:0;margin:0;font-size:22px;font-weight:700;letter-spacing:.01em}
+.hbtn{width:44px;height:44px;border-radius:22px;color:var(--ink)}
+.h-search{flex:none;padding-top:10px;padding-bottom:8px}
+.h-field{display:flex;align-items:center;gap:4px;height:48px;padding:0 4px;border:1px solid var(--line);border-radius:14px;background:var(--chrome)}
+.h-field:focus-within{border-color:var(--accent)}
+.h-field input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;font-size:16px;color:var(--ink)}
+.h-field input::placeholder{color:var(--muted)}
+.h-field input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+.h-field .icon-btn{width:40px;height:40px;border-radius:20px;color:var(--ink)}
+.h-main{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;padding-top:2px;padding-bottom:16px;-webkit-overflow-scrolling:touch}
+.h-cap{margin:0;padding:14px 4px 8px;font-size:13px;font-weight:600;line-height:1.3;color:var(--muted)}
+#favSec .h-cap,#recent>.rgrp:first-child .h-cap{padding-top:6px}
+#favSec:not([hidden])+#recent>.rgrp:first-child .h-cap{padding-top:20px}
+/* a file's type as a coloured tile; in the dark the tiles are pale, so their letters turn dark */
+.htag{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:10px;background:var(--fc,var(--f-other));color:var(--on-tag);font:700 11px/1 var(--ui);letter-spacing:.04em;overflow:hidden}
+.fgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fgrid li{display:flex;min-width:0}
+.fcard,.rmain{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:pointer;color:inherit;text-align:left}
+.fcard{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px;border:0;border-radius:14px;background:var(--chrome)}
+.fcard:active{background:var(--chrome-2)}
+.fcard .htag{width:36px;height:36px}
+.fcard .fn{max-width:100%;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fcard.missing .htag{opacity:.45}
+.fcard.missing .fn{color:var(--muted)}
+.fwarn{display:inline-flex;align-items:center;gap:4px;margin-top:-6px;font-size:12.5px;font-weight:500;color:var(--danger)}
+.fwarn svg{width:14px;height:14px;flex:none}
+.fmore{display:block;min-height:44px;margin:4px auto 0;padding:0 16px;border:0;border-radius:12px;background:none;color:var(--accent);font-weight:600;cursor:pointer}
+.rlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.rrow{display:flex;align-items:center;min-width:0;background:var(--chrome);border-radius:14px}
+.rrow:has(>.rmain:active){background:var(--chrome-2)}
+.rmain{flex:1;min-width:0;min-height:60px;display:flex;align-items:center;gap:12px;padding:8px 4px 8px 12px;border:0;border-radius:14px;background:none}
+.rmain:focus-visible,.fcard:focus-visible,.s-row:focus-visible,.s-sw:focus-visible{outline-offset:-2px}
+.rtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.rstar{width:48px;height:48px;margin-right:2px;border-radius:24px;color:var(--muted)}
+.rstar svg{width:22px;height:22px}
+.rstar[aria-pressed="true"]{color:var(--accent)}
+.rstar[aria-pressed="true"] svg path{fill:currentColor}
+.h-none{margin:0;padding:48px 16px;text-align:center;color:var(--muted)}
+/* first run: what Bitik opens, and that files can come from other apps */
+.h-first{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px 16px;text-align:center}
+.h-tiles{position:relative;flex:none;width:220px;height:130px}
+.h-tiles i{position:absolute;width:76px;height:96px;display:flex;align-items:flex-end;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--chrome);box-shadow:0 4px 12px rgba(26,36,34,.10)}
+.h-tiles i:nth-child(1){left:14px;top:18px;transform:rotate(-10deg)}
+.h-tiles i:nth-child(2){left:72px;top:4px}
+.h-tiles i:nth-child(3){left:130px;top:18px;transform:rotate(10deg)}
+.h-tiles b{padding:3px 6px;border-radius:6px;background:var(--fc);color:var(--on-tag);font:700 10px/1.2 var(--ui);letter-spacing:.04em;font-style:normal}
+.h-first h2{margin:0;font-size:24px;font-weight:700;line-height:1.2}
+.h-first p{margin:0;max-width:340px;font-size:16px;line-height:1.45;color:color-mix(in srgb,var(--ink) 78%,var(--muted))}
+.h-first p+p{font-size:14px;color:var(--muted)}
+.h-bar{flex:none;display:flex;gap:10px;padding-top:12px;padding-bottom:16px;border-top:1px solid var(--line);background:var(--desk)}
+.h-bar .btn{height:56px;border-radius:16px;padding:0 16px;white-space:nowrap}
+.h-open{flex:1;min-width:0;font-size:17px}
+.h-new{flex:none;font-weight:600;gap:8px}
+/* while searching, the keyboard needs the room and a tap on a result is the action */
+#home.searching .h-bar,#home.searching .h-top{display:none}
+/* settings */
+.s-top{flex:none;display:flex;align-items:center;gap:4px;padding-top:10px;padding-bottom:6px;padding-left:max(4px,env(safe-area-inset-left,0px))}
+.s-top h1{min-width:0;margin:0;font-size:22px;font-weight:700}
+.s-top h1:focus{outline:none}
+.s-main{flex:1;min-height:0;overflow-y:auto;padding-top:8px;padding-bottom:24px;-webkit-overflow-scrolling:touch}
+.s-cap{margin:0;padding:18px 4px 8px;font-size:13px;font-weight:600;color:var(--muted)}
+.s-card{background:var(--chrome);border-radius:16px;overflow:hidden}
+.s-row,.s-sw{width:100%;display:flex;align-items:center;gap:12px;border:0;border-bottom:1px solid var(--desk);background:none;color:inherit;text-align:left;text-decoration:none;font-size:15px;cursor:pointer}
+.s-card>:last-child{border-bottom:0}
+.s-row{min-height:52px;padding:6px 12px 6px 14px}
+.s-row:active,.s-sw:active{background:var(--chrome-2)}
+.s-ic{flex:none;display:flex;color:var(--accent)}
+.s-ic svg{width:20px;height:20px}
+.s-l{flex:1;min-width:0}
+.s-v{display:inline-flex;align-items:center;gap:8px;min-width:0;font-size:14px;color:var(--muted);white-space:nowrap}
+.s-chev{flex:none;display:flex;color:var(--muted)}
+.s-chev svg{width:18px;height:18px}
+.s-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:10px;padding:4px;border-radius:14px;background:var(--line)}
+.s-seg button{min-width:0;min-height:44px;padding:4px 6px;border:0;border-radius:10px;background:none;color:color-mix(in srgb,var(--ink) 80%,var(--muted));font-weight:500;line-height:1.2;overflow-wrap:anywhere;cursor:pointer}
+.s-seg button[aria-pressed="true"]{background:var(--chrome);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.s-sw{min-height:64px;padding:8px 14px}
+.s-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.s-t small{font-size:13px;line-height:1.3;color:var(--muted)}
+.s-tog{flex:none;position:relative;width:52px;height:32px;border-radius:16px;background:color-mix(in srgb,var(--muted) 70%,var(--line));transition:background-color .15s}
+.s-tog::after{content:"";position:absolute;left:2px;top:2px;width:28px;height:28px;border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.s-sw[aria-checked="true"] .s-tog{background:var(--accent)}
+.s-sw[aria-checked="true"] .s-tog::after{transform:translateX(20px)}
+.s-ver{margin:0;padding:16px 16px 0;text-align:center;font-size:13px;color:var(--muted)}
+/* long press on a file: its actions in a sheet at the bottom */
+.dlg-back.sheet-back{place-items:end center;padding:8px}
+.dlg.act-sheet{max-width:480px;gap:4px;padding:14px 8px 8px;border-radius:20px}
+.act-sheet h2{margin:0 12px 6px;font-size:14px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.act-sheet .acts{gap:2px}
+.act-sheet .acts button{display:flex;align-items:center;gap:14px;min-height:52px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--ink);text-align:left;font-size:16px;cursor:pointer}
+.act-sheet .acts button:active{background:var(--chrome-2)}
+.act-sheet .acts button.danger{color:var(--danger)}
+.act-sheet .acts svg{width:22px;height:22px;flex:none}
+.act-sheet .acts button[data-a="unfav"] svg path{fill:currentColor}
+@media (min-width:700px){.h-main>*,.s-main>*{max-width:720px;margin-left:auto;margin-right:auto}.h-bar{justify-content:center}.h-open{flex:0 1 420px}}
+@media (prefers-reduced-motion:reduce){.s-tog,.s-tog::after{transition:none}}
 
 /* ---------- viewer ---------- */
 .v-top{display:flex;align-items:center;gap:6px;background:var(--chrome);border-bottom:1px solid var(--line);padding-block:6px;min-width:0;flex:none}
@@ -79,15 +162,6 @@ h2.sec{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.06em;te
 .star-btn svg{width:23px;height:23px}
 .star-btn[aria-pressed="true"]{color:var(--f-audio)}
 .star-btn[aria-pressed="true"] svg path{fill:currentColor}
-.recent .row-star{color:var(--muted)}
-.recent .row-star[aria-pressed="true"]{color:var(--f-audio)}
-.recent .row-star[aria-pressed="true"] svg path{fill:currentColor}
-.recent li.missing .tag{opacity:.45}
-.recent li.missing .nm b{color:var(--muted)}
-.recent .warn{display:inline-flex;align-items:center;gap:4px;color:var(--danger);font-weight:500}
-.recent .warn svg{width:14px;height:14px}
-.recent .chip{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:5px;background:var(--accent-soft);color:var(--accent);margin-left:2px}
-.fav-hint{color:var(--muted);font-size:13.5px;line-height:1.45;margin:0 0 4px;padding:0 2px}
 .toast .tact{margin-left:14px;border:0;background:none;color:var(--accent-soft);font:600 14px var(--ui);cursor:pointer;padding:4px 2px;text-decoration:underline}
 .vbody{flex:1;min-height:0;overflow:auto;position:relative;-webkit-overflow-scrolling:touch}
 /* find in document */
@@ -233,31 +307,60 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 .info-card .acts{display:flex;flex-direction:column;gap:8px;width:100%}
 .pw{display:flex;flex-direction:column;gap:10px;max-width:360px;margin:40px auto;padding:20px;background:var(--chrome);border:1px solid var(--line);border-radius:14px}
 .pw input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--paper);color:#000;font-size:16px}
-@media (min-width:700px){.fmts{grid-template-rows:repeat(2,auto)}.hero{flex-direction:row}.hero .btn{flex:1}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
 </style>
 </head>
 <body>
 
 <div id="home" class="screen">
-  <div class="gut">
-    <header class="h-top">
-      <svg class="star" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.5" fill="#12355B"/><rect x="6.31" y="3.6" width="2.39" height="14.36" rx="0.7" fill="#fff"/><circle cx="12.6" cy="13.19" r="3.9" fill="none" stroke="#fff" stroke-width="2.38"/><rect x="6.31" y="19.3" width="10.4" height="1.4" rx="0.7" fill="#E0B341"/></svg>
-      <h1>Bitik<small>Har qanday hujjatni oçiş</small></h1>
-      <span style="flex:1"></span><span id="langSlot"></span>
+  <div class="pane" id="homePane">
+    <header class="h-top gut">
+      <svg class="h-logo" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.5" fill="#12355B"/><rect x="6.31" y="3.6" width="2.39" height="14.36" rx="0.7" fill="#fff"/><circle cx="12.6" cy="13.19" r="3.9" fill="none" stroke="#fff" stroke-width="2.38"/><rect x="6.31" y="19.3" width="10.4" height="1.4" rx="0.7" fill="#E0B341"/></svg>
+      <h1>Bitik</h1>
+      <button class="icon-btn hbtn" id="searchBtn" type="button" aria-label="Fayllardan qidiriş" aria-expanded="false" aria-controls="hSearch"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+      <button class="icon-btn hbtn" id="setBtn" type="button" aria-label="Sozlamalar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
     </header>
-    <section class="hero">
-      <button class="btn primary" id="openBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Fayl oçiş</button>
-      <button class="btn" id="newBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 12v6M9 15h6"/></svg>Yangi hujjat yoziş</button>
-    </section>
-    <div class="fmtbox"><p class="fmtcap">Oçiladigan fayl turlari</p><ul class="fmts" id="fmts"></ul></div>
-    <h2 class="sec">Tanlanganlar</h2>
-    <ul class="recent" id="favList"></ul>
-    <p class="fav-hint" id="favEmpty">Faylni oçib, yuqoridagi yulduzçani bosing — u şu yerda turadi va keyin tez oçiladi.</p>
-    <h2 class="sec">Sönggi fayllar</h2>
-    <ul class="recent" id="recent"></ul>
-    <p class="empty" id="recentEmpty">Hali heç qanday fayl oçilmagan. «Fayl oçiş» tugmasini bosing yoki Telegram, fayl menejeri kabi ilovalardan faylni «Bitik bilan oçiş» orqali yuboring.</p>
-    <footer class="about"><span>Bitik __VERSION__</span><a href="https://claude.ai/artifact/63eks6HrSmFnH6pBCbfmTt">Maxfiylik siyosati</a><a href="licenses.html">Litsenziyalar</a><button type="button" id="diagBtn">Diagnostika</button></footer>
+    <div class="h-search gut" id="hSearch" role="search" hidden>
+      <div class="h-field"><button class="icon-btn" id="hqBack" type="button" aria-label="Qidiruvni yopiş"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><input id="hq" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Fayl nomini yozing…" aria-label="Fayllardan qidiriş"><button class="icon-btn" id="hqClear" type="button" aria-label="Tozalaş" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    </div>
+    <main class="h-main gut" id="hMain">
+      <section id="favSec" aria-labelledby="favCap" hidden><h2 class="h-cap" id="favCap">Tanlanganlar</h2><ul class="fgrid" id="favList"></ul><button class="fmore" id="favMore" type="button" aria-expanded="false" aria-controls="favList" hidden></button></section>
+      <div id="recent" role="region" aria-label="Sönggi fayllar"></div>
+      <p class="h-none" id="hNone" hidden>Heç narsa topilmadi</p>
+      <div class="h-first" id="hFirst" hidden>
+        <div class="h-tiles" aria-hidden="true"><i style="--fc:var(--f-word)"><b>DOCX</b></i><i style="--fc:var(--f-pdf)"><b>PDF</b></i><i style="--fc:var(--f-sheet)"><b>XLSX</b></i></div>
+        <h2>Birinçi faylni oçing</h2>
+        <p>Word, Excel, PowerPoint, PDF, matn, rasm, video va arxivlar bitta ilovada oçiladi.</p>
+        <p>Telegram yoki fayl menejerida faylni bosib, «Bitik bilan oçiş»ni tanlasangiz ham böladi.</p>
+      </div>
+      <span class="vh" id="hHold">Boşqa amallar uçun bosib turing</span>
+    </main>
+    <footer class="h-bar gut">
+      <button class="btn primary h-open" id="openBtn" type="button"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Fayl oçiş</button>
+      <button class="btn h-new" id="newBtn" type="button" aria-label="Yangi hujjat"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></svg>Yangi</button>
+    </footer>
+  </div>
+  <div class="pane" id="settings" aria-labelledby="setTitle" hidden>
+    <header class="s-top gut">
+      <button class="icon-btn hbtn" id="setBack" type="button" aria-label="Orqaga"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 id="setTitle" tabindex="-1">Sozlamalar</h1>
+    </header>
+    <div class="s-main gut" id="setMain">
+      <div class="s-card"><button class="s-row" id="langRow" type="button" aria-haspopup="menu"><span class="s-ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg></span><span class="s-l">Ilova tili</span><span class="s-v" id="langVal" data-noi18n></span><span class="s-chev"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button></div>
+      <h2 class="s-cap" id="lookCap">Körinişi</h2>
+      <div class="s-seg" role="group" aria-labelledby="lookCap"><button type="button" data-theme-opt="system" aria-pressed="true">Tizimga mos</button><button type="button" data-theme-opt="light" aria-pressed="false">Yoruğ</button><button type="button" data-theme-opt="dark" aria-pressed="false">Tungi</button></div>
+      <div class="s-card">
+        <button class="s-sw" id="nightSw" type="button" role="switch" aria-checked="false" aria-labelledby="nightL" aria-describedby="nightD"><span class="s-t"><span id="nightL">Tungi öqiş</span><small id="nightD">Qoronğida hujjat sahifasi xiralaşadi</small></span><span class="s-tog" aria-hidden="true"></span></button>
+        <button class="s-sw" id="awakeSw" type="button" role="switch" aria-checked="false" aria-labelledby="awakeL" aria-describedby="awakeD"><span class="s-t"><span id="awakeL">Ekran öçmasin</span><small id="awakeD">Hujjat oçiq turganda</small></span><span class="s-tog" aria-hidden="true"></span></button>
+      </div>
+      <h2 class="s-cap">Ilova haqida</h2>
+      <div class="s-card">
+        <a class="s-row" id="privRow" href="https://claude.ai/artifact/63eks6HrSmFnH6pBCbfmTt"><span class="s-ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></span><span class="s-l">Maxfiylik siyosati</span><span class="s-chev"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></a>
+        <a class="s-row" id="licRow" href="licenses.html"><span class="s-ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6"/></svg></span><span class="s-l">Litsenziyalar</span><span class="s-chev"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></a>
+        <button class="s-row" id="diagBtn" type="button"><span class="s-ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span><span class="s-l">Diagnostika</span><span class="s-chev"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
+      </div>
+      <p class="s-ver"><span>Bitik __VERSION__</span> · <span>internetga ulanmaydi</span></p>
+    </div>
   </div>
 </div>
 
@@ -332,14 +435,11 @@ function detect(name, mime){
 const tagFor = (d) => (d.ext || FAM[d.fam].name).toUpperCase().slice(0, 5);
 const famColor = f => `var(${FAM[f].c})`;
 
-const FMTS = [['word','DOCX','Word'],['sheet','XLSX','Excel'],['slide','PPTX','PowerPoint'],['pdf','PDF','PDF'],['text','TXT','Matn, JSON'],['image','JPG','Rasmlar'],['video','MP4','Video, audio'],['archive','ZIP','Arxivlar']];
-$('#fmts').innerHTML = FMTS.map(([f, t, n]) => `<li class="fmt"><span class="tag" style="--fc:${famColor(f)}">${t}</span>${n}</li>`).join('');
 
 /* ---------- helpers ---------- */
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtSize = n => { if (!(n >= 0)) return ''; const u = ['B','KB','MB','GB']; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return (i ? n.toFixed(n < 10 ? 1 : 0) : n).toString().replace('.', ',') + ' ' + u[i]; };
 const UZ_M = ['yan','fev','mar','apr','may','iyun','iyul','avg','sen','okt','noy','dek'];
-function fmtWhen(t){ const d = new Date(t), now = new Date(); const hm = d.toTimeString().slice(0,5); if (d.toDateString() === now.toDateString()) return T('bugun {t}', { t: hm }); const y = new Date(now - 864e5); if (d.toDateString() === y.toDateString()) return T('keça {t}', { t: hm }); return I18N.shortDate(d, d.getFullYear() !== now.getFullYear()); }
 let toastT;
 function toast(m, action, onAction, ms){
   let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
@@ -403,36 +503,82 @@ function animateOut(li, done){
     { duration: 260, delay: 130, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
   a.onfinish = end; a.oncancel = end; setTimeout(end, 600);
 }
-function renderRecent(){
-  const list = loadRecent(), ul = $('#recent');
-  $('#recentEmpty').hidden = list.length > 0;
-  ul.innerHTML = list.map((r, i) => { const d = detect(r.name, r.mime); return `<li data-i="${i}"><span class="tag" style="--fc:${famColor(d.fam)}">${esc(tagFor(d))}</span><div class="nm"><b>${esc(r.name)}</b><span>${[fmtSize(r.size), fmtWhen(r.t)].filter(Boolean).join(' · ')}</span></div>${NATIVE && NATIVE.favAdd ? `<button class="icon-btn row-star" data-fav="${i}" aria-pressed="${favOf(r) ? 'true' : 'false'}" aria-label="${esc(T(favOf(r) ? 'Tanlanganlardan olib taşlaş' : 'Tanlanganlarga qöşiş'))}">${STAR}</button>` : ''}<button class="icon-btn" data-del="${i}" aria-label="Röyxatdan olib taşlaş">${svgI(IC.x)}</button></li>`; }).join('');
+/* Recent files grouped by the day they were last opened: today, yesterday, the weekday within a week, then the date.
+   The meta line says where reading stopped when the viewer remembered it (bitik.pos.v1), otherwise the size. */
+const WEEKDAYS = ['Yakşanba', 'Duşanba', 'Seşanba', 'Çorşanba', 'Payşanba', 'Juma', 'Şanba'];
+function dayLabel(t, now){
+  const d = new Date(t), days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  if (!(days > 0)) return T('Bugun');          // also a time ahead of the clock
+  if (days === 1) return T('Keça');
+  if (days < 7) return T(WEEKDAYS[d.getDay()]);
+  return d.getFullYear() === now.getFullYear() ? I18N.dayMonth(d) : I18N.longDate(d);
 }
-$('#recent').addEventListener('click', e => {
-  const del = e.target.closest('[data-del]');
-  const list = loadRecent();
-  if (del) {
-    const item = list[+del.dataset.del]; if (!item) return;
-    // the stored list changes only when the row is gone, so the other rows' positions stay valid meanwhile
-    animateOut(del.closest('li'), () => { saveRecent(loadRecent().filter(x => x.uri !== item.uri)); renderRecent(); });
-    return;
-  }
-  const fv = e.target.closest('[data-fav]');
-  if (fv) {
-    const r = list[+fv.dataset.fav]; if (!r) return;
-    const ex = favOf(r); if (ex) { removeFav(ex); return; }
-    let res = ''; try { res = NATIVE.openUri(r.uri); } catch (e) { logErr('recent.star.openUri', e); }
-    if (!res) { toast(T('Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.')); return; }
-    addFav(JSON.parse(res)); return;
-  }
-  const li = e.target.closest('li'); if (!li) return;
-  const r = list[+li.dataset.i]; if (!r) return;
+/* first run (nothing opened, nothing starred): the welcome instead of lists, and nothing to search */
+function syncHome(){
+  const first = !loadFav().length && !loadRecent().length;
+  $('#hFirst').hidden = !first; $('#searchBtn').hidden = first;
+  if (first) closeSearch();
+  $('#hNone').hidden = !homeQ || !!$('#hMain').querySelector('.fcard,.rrow');
+}
+function recentMeta(r, d, pos){
+  const p = pos[r.name + '|' + (r.size || 0)];          // the viewer's posKey() for a file from the phone
+  let at = '';
+  if (p && p.p != null && (p.p > 0 || p.f > 0.02)) at = p.n > 1 ? T('{p} / {n}-betda qolgansiz', { p: p.p + 1, n: p.n }) : T('{n}-betda qolgansiz', { n: p.p + 1 });
+  else if (p && /^(word|text|slide)$/.test(d.fam) && p.y >= 0.02) at = T('{n}% öqilgan', { n: Math.max(1, Math.min(99, Math.round(p.y * 100))) });
+  return [T(FAM[d.fam].name), at || fmtSize(r.size)].filter(Boolean).join(' · ');
+}
+let homeQ = '';                // the search in the lists, folded (foldText); '' = everything
+let recentShown = [];          // the list as rendered: rows point into it by data-i
+function renderRecent(){
+  const list = loadRecent(), pos = loadPos(), now = new Date(), groups = new Map();
+  const star = !!(NATIVE && NATIVE.favAdd);
+  recentShown = list;
+  list.forEach((r, i) => {
+    if (homeQ && !foldText(r.name).includes(homeQ)) return;
+    const d = detect(r.name, r.mime), fav = !!favOf(r), k = dayLabel(r.t, now);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(`<li class="rrow" data-i="${i}"><button class="rmain" type="button" aria-labelledby="rn${i}" aria-describedby="rm${i} hHold"><span class="htag" style="--fc:${famColor(d.fam)}" aria-hidden="true">${esc(tagFor(d))}</span><span class="rtx"><span class="rn" id="rn${i}" data-noi18n>${esc(r.name)}</span><span class="rm" id="rm${i}">${esc(recentMeta(r, d, pos))}</span></span></button>`
+      + (star ? `<button class="icon-btn rstar" type="button" data-fav="${i}" aria-pressed="${fav}" aria-label="${esc(T(fav ? 'Tanlanganlardan olib taşlaş' : 'Tanlanganlarga qöşiş'))}" aria-describedby="rn${i}">${STAR}</button>` : '') + '</li>');
+  });
+  $('#recent').hidden = !groups.size;          // no empty "recent files" region for screen readers
+  $('#recent').innerHTML = [...groups].map(([k, rows], g) => `<section class="rgrp" aria-labelledby="rg${g}"><h2 class="h-cap" id="rg${g}">${esc(k)}</h2><ul class="rlist">${rows.join('')}</ul></section>`).join('');
+  syncHome();
+}
+/* the star on a recent file: a favourite needs a lasting reference, so the file is opened through the phone first */
+function starRecent(r){
+  const ex = favOf(r); if (ex) { removeFav(ex); return; }
+  let res = ''; try { res = NATIVE.openUri(r.uri); } catch (e) { logErr('recent.star.openUri', e); }
+  if (!res) { toast(T('Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.')); return; }
+  addFav(JSON.parse(res));
+}
+function openRecent(r){
   if (!NATIVE) { toast('Bu yerda faqat yangi fayl oçiş mumkin'); return; }
   let res = ''; try { res = NATIVE.openUri(r.uri); } catch (e) { logErr('recent.openUri', e); }
-  if (!res) { toast('Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.'); list.splice(+li.dataset.i, 1); saveRecent(list); renderRecent(); return; }
+  if (!res) { toast('Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.'); saveRecent(loadRecent().filter(x => x.uri !== r.uri)); renderRecent(); return; }
   openFile(JSON.parse(res));
+}
+/* A recent file leaves the list (action sheet): its row slides out, or its whole day when it was the only one.
+   The stored list changes only when the row is gone, so the other rows' positions stay valid meanwhile. */
+function dropRecent(r){
+  const li = [...$('#recent').querySelectorAll('.rrow')].find(x => (recentShown[+x.dataset.i] || {}).uri === r.uri);
+  const grp = li && li.parentNode.children.length === 1 ? li.closest('.rgrp') : li;
+  // keyboard and screen-reader users keep their place: the row after it (or before it) takes the focus
+  const all = [...$('#hMain').querySelectorAll('.rmain,.fcard')], at = li ? all.indexOf(li.querySelector('.rmain')) : -1;
+  const rest = all.filter(b => !grp || !grp.contains(b)), next = rest[Math.max(0, at)] || rest[at - 1] || null;
+  const nextRow = next && next.closest('.rrow'), nextUri = nextRow ? (recentShown[+nextRow.dataset.i] || {}).uri : null;
+  animateOut(grp, () => {
+    saveRecent(loadRecent().filter(x => x.uri !== r.uri)); renderRecent();
+    const row = nextUri && [...$('#recent').querySelectorAll('.rrow')].find(x => (recentShown[+x.dataset.i] || {}).uri === nextUri);
+    const to = row ? row.querySelector('.rmain') : next && next.isConnected ? next : $('#openBtn');
+    if (to.offsetParent) to.focus({ preventScroll: true });
+  });
+}
+$('#recent').addEventListener('click', e => {
+  const fv = e.target.closest('[data-fav]');
+  if (fv) { const r = recentShown[+fv.dataset.fav]; if (r) starRecent(r); return; }
+  const b = e.target.closest('.rmain'); if (!b) return;
+  const r = recentShown[+b.parentNode.dataset.i]; if (r) openRecent(r);
 });
-
 /* ---------- favourites ----------
    A favourite is either a lasting reference to the file (picked from the phone's folders) or, for files from
    temporary sources such as Telegram, a private copy kept inside the app. Entries that can no longer be
@@ -491,14 +637,21 @@ function removeFav(e){
 $('#favBtn').onclick = () => { if (!cur) return; const e = favOf(cur); if (e) removeFav(e); else addFav(cur); };
 
 let favAvail = new Map();
+const FAV_FOLD = 4;          // more favourites than this: the first ones and an expander
+let favOpen = false;
 function renderFav(){
-  const list = loadFav(), ul = $('#favList');
-  $('#favEmpty').hidden = list.length > 0 || !NATIVE;
-  ul.innerHTML = list.map(r => {
+  const all = loadFav(), list = homeQ ? all.filter(r => foldText(r.name).includes(homeQ)) : all;
+  const shown = homeQ || favOpen ? list : list.slice(0, FAV_FOLD), extra = list.length - FAV_FOLD;
+  $('#favSec').hidden = !shown.length;
+  $('#favList').innerHTML = shown.map(r => {
     const d = detect(r.name, r.mime), missing = favAvail.get(r.uri) === false;
-    const meta = missing ? `<span class="warn">${WARN}${esc(T('Oçib bölmaydi'))}</span>` : [fmtSize(r.size), fmtWhen(r.t)].filter(Boolean).map(esc).join(' · ') + (r.copied ? ` <span class="chip">${esc(T('nusxa'))}</span>` : '');
-    return `<li data-id="${esc(r.id)}"${missing ? ' class="missing"' : ''}><span class="tag" style="--fc:${famColor(d.fam)}">${esc(tagFor(d))}</span><div class="nm"><b>${esc(r.name)}</b><span>${meta}</span></div><button class="icon-btn row-star" data-unfav="${esc(r.id)}" aria-pressed="true" aria-label="${esc(T('Tanlanganlardan olib taşlaş'))}">${STAR}</button></li>`;
+    return `<li data-id="${esc(r.id)}"><button class="fcard${missing ? ' missing' : ''}" type="button" aria-describedby="hHold"><span class="htag" style="--fc:${famColor(d.fam)}" aria-hidden="true">${esc(tagFor(d))}</span><span class="fn" data-noi18n>${esc(r.name)}</span>${missing ? `<span class="fwarn">${WARN}${esc(T('Oçib bölmaydi'))}</span>` : ''}</button></li>`;
   }).join('');
+  const more = $('#favMore');
+  more.hidden = !!homeQ || extra <= 0;
+  more.setAttribute('aria-expanded', favOpen ? 'true' : 'false');
+  more.textContent = favOpen ? T('Kamroq körsatiş') : T('Yana {n} ta', { n: extra });
+  syncHome();
 }
 async function checkFav(){
   const list = loadFav(); if (!list.length || !NATIVE || !NATIVE.favCheck) return;
@@ -508,15 +661,150 @@ async function checkFav(){
   renderFav();
 }
 $('#favList').addEventListener('click', e => {
-  const un = e.target.closest('[data-unfav]'); const list = loadFav();
-  if (un) { const f = list.find(x => x.id === un.dataset.unfav); if (f) removeFav(f); return; }
-  const li = e.target.closest('li'); if (!li) return;
-  const f = list.find(x => x.id === li.dataset.id); if (!f || !NATIVE) return;
-  let res = ''; try { res = NATIVE.openUri(f.uri); } catch (e) { logErr('fav.openUri', e); }
-  if (!res) { favAvail.set(f.uri, false); renderFav(); toast(T('Fayl endi mavjud emas yoki unga ruxsat yöq. U tanlanganlarda qoladi — kerak bölmasa, yulduzçani bosib olib taşlang.'), null, null, 5000); return; }
+  const card = e.target.closest('.fcard'); if (!card) return;
+  const f = loadFav().find(x => x.id === card.parentNode.dataset.id); if (!f || !NATIVE) return;
+  let res = ''; try { res = NATIVE.openUri(f.uri); } catch (err) { logErr('fav.openUri', err); }
+  if (!res) { favAvail.set(f.uri, false); renderFav(); toast(T('Fayl endi mavjud emas yoki unga ruxsat yöq. U tanlanganlarda qoladi — kerak bölmasa, uni bosib turib olib taşlang.'), null, null, 5000); return; }
   favAvail.set(f.uri, true);
   openFile({ ...JSON.parse(res), favId: f.id });
 });
+$('#favMore').onclick = () => { favOpen = !favOpen; renderFav(); };
+
+/* ---------- press and hold a file: its actions ----------
+   Holding a file (or the context-menu key / Shift+F10 on it) opens a sheet: remove it from the list, star or unstar
+   it. The hold is timed here, as WebViews differ in whether a touch hold sends contextmenu; the click that may
+   follow the hold is swallowed, so the file does not open as well. */
+function holdable(box, sel, onHold){
+  let tm = 0, start = null, held = false, eat = false, eatUntil = 0;
+  const cancel = () => { clearTimeout(tm); start = null; };
+  box.addEventListener('pointerdown', e => {
+    cancel(); held = false;
+    const el = e.button === 0 && e.isPrimary ? e.target.closest(sel) : null; if (!el) return;
+    start = { x: e.clientX, y: e.clientY };
+    tm = setTimeout(() => { start = null; held = eat = true; haptic(); onHold(el); }, 500);
+  });
+  box.addEventListener('pointermove', e => { if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) cancel(); });
+  for (const t of ['pointerup', 'pointercancel']) box.addEventListener(t, cancel);
+  addEventListener('keydown', () => { held = false; }, true);          // the context-menu key is a new request
+  box.addEventListener('contextmenu', e => {
+    const el = e.target.closest(sel); if (!el) return;
+    e.preventDefault();                              // no text selection or system menu on the row
+    if (held) return;                                // this hold has already opened it (a touch hold sends both)
+    cancel(); onHold(el);
+  });
+  // lifting the finger after a hold may still make a click, on the row or on the sheet that opened under it;
+  // a cancelled pointer makes none, and the next press is a new gesture whose click must go through
+  addEventListener('pointerup', () => { if (eat) { eat = false; eatUntil = Date.now() + 400; } }, true);
+  for (const t of ['pointerdown', 'pointercancel']) addEventListener(t, () => { eat = false; }, true);
+  addEventListener('click', e => { if (Date.now() < eatUntil) { eatUntil = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+}
+const TRASH = '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/>';
+function fileSheet(opener, item, isFav){
+  closeDlg();
+  const fav = isFav ? item : favOf(item), acts = [];
+  if (fav) acts.push(['unfav', 'Tanlanganlardan olib taşlaş']);
+  else if (NATIVE && NATIVE.favAdd) acts.push(['fav', 'Tanlanganlarga qöşiş']);
+  if (!isFav) acts.push(['del', 'Röyxatdan öçiriş']);
+  acts.push(['x', 'Bekor qiliş']);
+  const icon = { fav: STAR, unfav: STAR, del: svgI(TRASH), x: svgI(IC.x) };
+  const me = dlgEl = document.createElement('div'); me.className = 'dlg-back sheet-back';
+  me.innerHTML = `<div class="dlg act-sheet" role="dialog" aria-modal="true" aria-labelledby="asName"><h2 id="asName" data-noi18n>${esc(item.name)}</h2><div class="acts">`
+    + acts.map(([a, l]) => `<button type="button" data-a="${a}"${a === 'del' ? ' class="danger"' : ''}>${icon[a]}<span>${esc(T(l))}</span></button>`).join('') + '</div></div>';
+  const close = refocus => { if (dlgEl === me) closeDlg(); if (refocus && opener.isConnected && opener.offsetParent) opener.focus({ preventScroll: true }); };
+  me.addEventListener('click', e => {
+    if (e.target === me) { close(true); return; }
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const a = b.dataset.a; close(a !== 'del' && a !== 'unfav');
+    if (a === 'del') dropRecent(item);
+    else if (a === 'fav') starRecent(item);
+    else if (a === 'unfav') removeFav(fav);
+  });
+  me.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); close(true); return; }
+    if (e.key !== 'Tab') return;                     // keep the keyboard inside the sheet
+    const bs = [...me.querySelectorAll('[data-a]')], i = bs.indexOf(document.activeElement);
+    if (e.shiftKey ? i <= 0 : i === bs.length - 1) { e.preventDefault(); bs[e.shiftKey ? bs.length - 1 : 0].focus(); }
+  });
+  document.body.appendChild(me);
+  me.querySelector('[data-a]').focus({ preventScroll: true });
+}
+holdable($('#recent'), '.rmain', el => { const r = recentShown[+el.parentNode.dataset.i]; if (r) fileSheet(el, r, false); });
+holdable($('#favList'), '.fcard', el => { const f = loadFav().find(x => x.id === el.parentNode.dataset.id); if (f) fileSheet(el, f, true); });
+
+/* ---------- search in the lists: by file name, as you type ---------- */
+const searchBtn = $('#searchBtn'), hq = $('#hq');
+/* the search field takes the header's place: Back (the arrow, the system Back, Escape) closes it, X clears it */
+function openSearch(){
+  $('#hSearch').hidden = false; $('#home').classList.add('searching'); searchBtn.setAttribute('aria-expanded', 'true');
+  hq.focus();
+}
+function closeSearch(){
+  if ($('#hSearch').hidden) return false;
+  const inside = $('#hSearch').contains(document.activeElement);
+  $('#hSearch').hidden = true; $('#home').classList.remove('searching');
+  searchBtn.setAttribute('aria-expanded', 'false');
+  hq.value = ''; $('#hqClear').hidden = true;
+  if (homeQ) { homeQ = ''; renderFav(); renderRecent(); }
+  if (inside && !searchBtn.hidden) searchBtn.focus({ preventScroll: true });
+  return true;
+}
+searchBtn.onclick = openSearch;
+$('#hqBack').onclick = closeSearch;
+hq.addEventListener('input', () => {
+  homeQ = foldText(hq.value.trim()); $('#hqClear').hidden = !hq.value;
+  renderFav(); renderRecent(); $('#hMain').scrollTop = 0;
+});
+hq.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); hq.blur(); } });      // the keyboard goes, the results stay
+$('#hqClear').onclick = () => { hq.value = ''; hq.dispatchEvent(new Event('input')); hq.focus(); };
+
+/* ---------- settings ----------
+   Theme: theme.js. Night reading (bitik.night) is only stored and announced here ('bitik:night'); the viewer draws it
+   and can switch it too, so the switch is read again whenever the screen shows. Keep awake (bitik.awake) holds the
+   screen on while the viewer shows a document (syncAwake) and in the editor. */
+const NKEY = 'bitik.night', AKEY = 'bitik.awake';
+const flagOn = k => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
+const setFlag = (k, on) => { try { localStorage.setItem(k, on ? '1' : '0'); } catch (e) { logErr('settings.save', e); } };
+let homeY = 0;
+function openSettings(){
+  if (!$('#settings').hidden) return;
+  closeSearch();
+  homeY = $('#hMain').scrollTop;
+  $('#homePane').hidden = true; $('#settings').hidden = false;
+  paintSettings(); $('#setMain').scrollTop = 0;
+  $('#setTitle').focus({ preventScroll: true });
+}
+function closeSettings(){
+  if ($('#settings').hidden) return false;
+  if (I18N.closeMenu) I18N.closeMenu();
+  $('#settings').hidden = true; $('#homePane').hidden = false;
+  $('#hMain').scrollTop = homeY;
+  $('#setBtn').focus({ preventScroll: true });
+  return true;
+}
+function paintSettings(){
+  const l = I18N.langs.find(x => x.code === I18N.lang) || I18N.langs[0];
+  $('#langVal').innerHTML = I18N.flag(l.flag) + `<span>${esc(l.name)}</span>`;
+  const th = window.BitikTheme ? BitikTheme.mode : 'system';
+  document.querySelectorAll('[data-theme-opt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.themeOpt === th ? 'true' : 'false'));
+  $('#nightSw').setAttribute('aria-checked', flagOn(NKEY) ? 'true' : 'false');
+  $('#awakeSw').setAttribute('aria-checked', flagOn(AKEY) ? 'true' : 'false');
+}
+let awakeNow = null;
+function syncAwake(){
+  const on = flagOn(AKEY) && !$('#viewer').hidden; if (on === awakeNow) return;
+  awakeNow = on;
+  try { NATIVE && NATIVE.setKeepAwake && NATIVE.setKeepAwake(on); } catch (e) { logErr('bridge.setKeepAwake', e); }
+}
+$('#setBtn').onclick = openSettings;
+$('#setBack').onclick = closeSettings;
+$('#langRow').onclick = () => I18N.openMenu($('#langRow'));
+document.querySelectorAll('[data-theme-opt]').forEach(b => { b.onclick = () => { if (window.BitikTheme) BitikTheme.set(b.dataset.themeOpt); paintSettings(); }; });
+$('#nightSw').onclick = () => { const on = !flagOn(NKEY); setFlag(NKEY, on); paintSettings(); document.dispatchEvent(new CustomEvent('bitik:night', { detail: { on } })); };
+$('#awakeSw').onclick = () => { setFlag(AKEY, !flagOn(AKEY)); paintSettings(); syncAwake(); };
+/* the licences page goes back to index.html: come back to Settings, not to the shelf */
+$('#licRow').addEventListener('click', () => { try { sessionStorage.setItem('bitik.ret', 'settings'); } catch { /* lands on the shelf instead */ } });
+document.addEventListener('bitik:night', () => { if (!$('#settings').hidden) paintSettings(); });
+addEventListener('storage', e => { if ((e.key === NKEY || e.key === AKEY || e.key === null) && !$('#settings').hidden) paintSettings(); });
 
 /* ---------- opening ---------- */
 $('#openBtn').onclick = () => { if (NATIVE) NATIVE.pickFile(); else $('#fileIn').click(); };
@@ -579,6 +867,7 @@ function closeViewer(force){
   const leave = !!(cur && cur.external && NATIVE && NATIVE.finishView);
   cur = null; $('#viewer').hidden = true; $('#home').hidden = false; renderFav(); renderRecent(); syncBars(); checkFav(); noteView();
   reportOpen();
+  syncAwake();
   if (leave) { try { NATIVE.finishView(); } catch (e) { logErr('bridge.finishView', e); } return; }
   if (backTo !== null) { try { NATIVE.pickFileAt(backTo); } catch (e) { logErr('bridge.pickFileAt', e); } }
 }
@@ -597,6 +886,7 @@ async function openFile(f, opts = {}){
   if (!f.inArchive && !opts.restore) addRecent(f);
   $('#home').hidden = true; $('#viewer').hidden = false; syncBars();
   reportOpen(opts.child || opts.restore ? null : f);
+  syncAwake();
   vfoot.hidden = true; vfoot.innerHTML = ''; vbody.scrollTop = 0;
   const tag = $('#vTag'); tag.textContent = tagFor(d); tag.style.setProperty('--fc', famColor(d.fam));
   $('#vName').textContent = f.name.split('/').pop(); setMeta('');
@@ -2076,7 +2366,7 @@ function diagText(){
     `Bitik ${nat.app || (window.BitikErr && BitikErr.version) || '__VERSION__'}${nat.code ? ' (' + nat.code + ')' : ''}`,
     nat.sdk ? `Android ${nat.android} (API ${nat.sdk}) · ${nat.maker || ''} ${nat.model || ''}`.trim() : 'Android: -',
     nat.webview ? `WebView ${nat.webview} ${nat.webviewVersion || ''}`.trim() : `WebView: ${chrome ? 'Chrome ' + chrome : '-'}`,
-    `Locale ${nat.locale || navigator.language || '-'} · UI ${window.I18N ? I18N.lang : '-'} · ${innerWidth}×${innerHeight} @${+(devicePixelRatio || 1).toFixed(2)}${matchMedia('(prefers-color-scheme: dark)').matches ? ' · dark' : ''}`,
+    `Locale ${nat.locale || navigator.language || '-'} · UI ${window.I18N ? I18N.lang : '-'} · ${innerWidth}×${innerHeight} @${+(devicePixelRatio || 1).toFixed(2)}${(window.BitikTheme ? BitikTheme.isDark() : matchMedia('(prefers-color-scheme: dark)').matches) ? ' · dark' : ''}${window.BitikTheme && BitikTheme.mode !== 'system' ? ' (set)' : ''}`,
     `Time ${ts(Date.now()).slice(0, 16)} ${tz()}`
   ];
   const block = (title, list) => {
@@ -2173,9 +2463,17 @@ async function reopenEntry(me, path){
 }
 
 /* ---------- start ---------- */
-$('#langSlot').replaceWith(I18N.button());
 /* the language changed in place: lists built in code (dates, counts) are built again */
 document.addEventListener('bitik:lang', () => { renderRecent(); renderFav(); syncFavBtn(); if (dlgEl && dlgEl.renderDiag) dlgEl.renderDiag(); });
+document.addEventListener('bitik:lang', paintSettings);
+document.addEventListener('bitik:theme', () => { syncBars(); paintSettings(); });
+/* Back and Escape on the home screen: the language menu, then the search, then Settings */
+const viewerBack = window.bitikBack;
+window.bitikBack = () => viewerBack() || !!(I18N.closeMenu && I18N.closeMenu()) || closeSearch() || closeSettings();
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || dlgEl || document.querySelector('.bk-langmenu') || !$('#viewer').hidden) return;      // those close themselves
+  if (closeSearch() || closeSettings()) e.preventDefault();
+}, true);
 saveRecent(loadRecent());
 renderFav();
 renderRecent();
@@ -2194,6 +2492,9 @@ window.bitikResume = refreshLists;
 addEventListener('storage', e => { if (e.key === null || e.key === FKEY || e.key === RKEY) refreshLists(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshLists(); });
 addEventListener('pageshow', refreshLists);
+syncAwake();          // back from the editor: let the screen go to sleep again
+/* back from the licences page, which was opened from Settings */
+try { if (sessionStorage.getItem('bitik.ret') === 'settings') { sessionStorage.removeItem('bitik.ret'); openSettings(); $('#licRow').focus({ preventScroll: true }); $('#licRow').scrollIntoView({ block: 'nearest' }); } } catch { /* the shelf, then */ }
 if (NATIVE && NATIVE.ready) setTimeout(() => NATIVE.ready(), 0);
 window.__bitikViewer = { openFile, detect, jsonPretty, rtfToHtml, foldText, findAll, zoom: () => ZM ? ZM.z : null };
 })();

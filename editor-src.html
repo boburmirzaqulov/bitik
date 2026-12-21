@@ -6,25 +6,17 @@
 <style>
 /* Layout: writing desk — chrome bands on top (title, tabs, ribbon), a scrollable desk holding one paper sheet scaled to fit, a thin status band at the bottom. */
 :root{
-  --desk:#E4E8E6; --chrome:#F8F9F8; --chrome-2:#EDF1EF; --line:#D2D9D6;
-  --ink:#1A2422; --muted:#5C6966; --accent:#0F6E7A; --accent-soft:#D5EBEC; --on-accent:#FFFFFF;
-  --danger:#B3261E;
-  --paper:#FFFFFF; --paper-ink:#000000; --paper-shadow:0 1px 2px rgba(20,35,32,.08),0 8px 28px rgba(20,35,32,.10);
+  /* Palette pairs, light then dark: --L / --D pick the side (see the same switch in index.html); theme.js sets data-theme */
+  --L:initial; --D: ;
+  --desk:var(--L,#E4E8E6) var(--D,#111816); --chrome:var(--L,#F8F9F8) var(--D,#19211F); --chrome-2:var(--L,#EDF1EF) var(--D,#232D2A); --line:var(--L,#D2D9D6) var(--D,#2F3B38);
+  --ink:var(--L,#1A2422) var(--D,#E3EAE8); --muted:var(--L,#5C6966) var(--D,#93A19D); --accent:var(--L,#0F6E7A) var(--D,#52B5BE); --accent-soft:var(--L,#D5EBEC) var(--D,#1D3A3D); --on-accent:var(--L,#FFFFFF) var(--D,#0A1A1C);
+  --danger:var(--L,#B3261E) var(--D,#F2867E);
+  --paper:#FFFFFF; --paper-ink:#000000; --paper-shadow:var(--L,0 1px 2px rgba(20,35,32,.08),0 8px 28px rgba(20,35,32,.10)) var(--D,0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.45));
   --ui:"Golos Text", system-ui, -apple-system, "Segoe UI", sans-serif;
   --doc-font:'Times New Roman', Tinos, serif;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --desk:#111816; --chrome:#19211F; --chrome-2:#232D2A; --line:#2F3B38;
-  --ink:#E3EAE8; --muted:#93A19D; --accent:#52B5BE; --accent-soft:#1D3A3D; --on-accent:#0A1A1C; --danger:#F2867E;
-  --paper-shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.45);
-  color-scheme:dark;
-}}
-:root[data-theme="dark"]{
-  --desk:#111816; --chrome:#19211F; --chrome-2:#232D2A; --line:#2F3B38;
-  --ink:#E3EAE8; --muted:#93A19D; --accent:#52B5BE; --accent-soft:#1D3A3D; --on-accent:#0A1A1C; --danger:#F2867E;
-  --paper-shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.45);
-  color-scheme:dark;
-}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--L: ; --D:initial; color-scheme:dark}}
+:root[data-theme="dark"]{--L: ; --D:initial; color-scheme:dark}
 html,body{height:100%}
 body{background:var(--desk);color:var(--ink);font-family:var(--ui);font-size:14px;overflow:hidden}
 *{box-sizing:border-box}
@@ -1546,7 +1538,9 @@ if (qp.get('import')) {
   history.replaceState(null, '', location.pathname);
 }
 window.bitikSyncBars = () => { try { const cs = getComputedStyle(document.documentElement), c = cs.getPropertyValue('--chrome').trim(); window.BitikAndroid && window.BitikAndroid.setBars && window.BitikAndroid.setBars(c, c); } catch (e) { logErr('bridge.setBars', e); } };
-window.bitikSyncBars(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', window.bitikSyncBars);
+window.bitikSyncBars(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', window.bitikSyncBars); document.addEventListener('bitik:theme', window.bitikSyncBars);
+/* Settings › "Ekran öçmasin": the screen stays on while a document is open here (index.html lets go of it) */
+try { if (window.BitikAndroid && window.BitikAndroid.setKeepAwake) window.BitikAndroid.setKeepAwake(localStorage.getItem('bitik.awake') === '1'); } catch (e) { logErr('bridge.setKeepAwake', e); }
 if (window.BitikAndroid) { const ab = $('#appBack'); ab.hidden = false; ab.onclick = () => { window.bitikFlush && window.bitikFlush(); if (history.length > 1) history.back(); else location.href = 'index.html'; }; }
 })();
 </script>
