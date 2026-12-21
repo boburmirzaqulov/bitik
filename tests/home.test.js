@@ -10,13 +10,14 @@ before(async () => { app.requireBuild(); browser = await app.launch(); });
 after(async () => { await browser.close(); });
 
 const URI = n => 'content://com.android.providers.downloads.documents/document/' + n;
-/* four recent files; three favourites, the first of which is also the recent file "Shartnoma.docx" */
-const SEED = `if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); const now = Date.now(), u = n => ${JSON.stringify(URI(''))} + n;
+/* four recent files (today at noon, so a run just after midnight keeps them on one day); three favourites, the first of
+   which is also the recent file "Shartnoma.docx" */
+const SEED = `if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); const now = new Date().setHours(12, 0, 0, 0), u = n => ${JSON.stringify(URI(''))} + n;
   localStorage.setItem('bitik.recent.v1', JSON.stringify([['Hisobot.xlsx', 1], ['Shartnoma.docx', 2], ['Taqdimot.pptx', 3], ['Buyruq.pdf', 4]].map(([name, n]) => ({ uri: u(n), name, mime: '', size: 40000 * n, t: now - n * 60e3 }))));
   localStorage.setItem('bitik.fav.v1', JSON.stringify([{ id: 'f1', uri: u(2), name: 'Shartnoma.docx', size: 80000, t: now }, { id: 'f2', uri: u(9), name: 'Pasport.pdf', size: 5000, t: now }, { id: 'f3', uri: u(8), name: 'Jadval.xlsx', size: 7000, t: now }])); }`;
-const names = (page, list) => page.evaluate(s => [...document.querySelectorAll(s === '#favList' ? '#favList .fn' : '#recent .rn')].map(x => x.textContent), list);
+const names = (page, list) => page.evaluate(s => [...document.querySelectorAll(s === '#favList' ? '#favList .cov-n' : '#recent .rn')].map(x => x.textContent), list);
 const row = (page, name) => page.locator('#recent .rrow', { hasText: name });
-const card = (page, name) => page.locator('#favList .fcard', { hasText: name });
+const card = (page, name) => page.locator('#favList .cov', { hasText: name });
 const stored = (page, key) => page.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]').map(x => x.name), key);
 /* a long press with the mouse (the page times it; a touch hold works the same way) */
 async function hold(page, loc) {
@@ -80,34 +81,42 @@ test('recent: two quick removals remove exactly those two files; the last file o
   await page.context().close();
 });
 
-test('favourites: removing one from its card sheet animates it out; undo brings it back; the star on a recent row unstars too', { timeout: 60000 }, async () => {
+test('favourites: removing a cover from its sheet animates it out of the strip; undo brings it back; the sheet of a recent row unstars too', { timeout: 60000 }, async () => {
   const page = await app.open(browser, 'index.html', { bridge: true, seed: SEED });
   assert.deepEqual(await names(page, '#favList'), ['Shartnoma.docx', 'Pasport.pdf', 'Jadval.xlsx']);
   await hold(page, card(page, 'Pasport.pdf'));
   assert.deepEqual(await page.$$eval('.act-sheet button', bs => bs.map(b => b.textContent.trim())), ['Tanlanganlardan olib taşlaş', 'Bekor qiliş']);
   await sheetAction(page, 'Tanlanganlardan olib taşlaş');
+  // the cover fades while its column closes (the strip scrolls sideways: its width goes, not its height)
+  const mid = await page.evaluate(() => { const li = [...document.querySelectorAll('#favList>li')].find(l => l.textContent.includes('Pasport')); return li ? { animations: li.getAnimations().length, pointer: li.style.pointerEvents } : null; });
+  assert.ok(mid && mid.animations >= 1 && mid.pointer === 'none', 'the cover was removed without an animation: ' + JSON.stringify(mid));
   await page.waitForTimeout(700);
   assert.deepEqual(await names(page, '#favList'), ['Shartnoma.docx', 'Jadval.xlsx']);
   await page.getByText('Qaytariş', { exact: true }).first().click();
   await page.waitForTimeout(400);
   assert.deepEqual(await names(page, '#favList'), ['Shartnoma.docx', 'Pasport.pdf', 'Jadval.xlsx']);
-  // the star on the recent-files row removes the favourite as well
-  const star = row(page, 'Shartnoma.docx').locator('.rstar');
-  assert.equal(await star.getAttribute('aria-pressed'), 'true');
-  await star.click();
+  // the recent row of a favourite carries a small star (not a button); its hold sheet unstars it
+  assert.equal(await row(page, 'Shartnoma.docx').locator('.rs').count(), 1);
+  assert.equal(await page.locator('#recent button[aria-pressed], #recent .rstar').count(), 0, 'a star toggle is back on the rows');
+  await row(page, 'Shartnoma.docx').locator('.rmain').dispatchEvent('contextmenu');
+  await sheetAction(page, 'Tanlanganlardan olib taşlaş');
   await page.waitForTimeout(700);
   assert.deepEqual(await names(page, '#favList'), ['Pasport.pdf', 'Jadval.xlsx']);
-  assert.equal(await row(page, 'Shartnoma.docx').locator('.rstar').getAttribute('aria-pressed'), 'false');
+  assert.equal(await row(page, 'Shartnoma.docx').locator('.rs').count(), 0, 'the star stayed on the row');
   assert.deepEqual(page.errors, []);
   await page.context().close();
 });
 
-test('lists: with "reduce motion" the row disappears at once', { timeout: 60000 }, async () => {
+test('lists: with "reduce motion" the row and the cover disappear at once', { timeout: 60000 }, async () => {
   const page = await app.open(browser, 'index.html', { bridge: true, seed: SEED, reducedMotion: true });
   await row(page, 'Taqdimot.pptx').locator('.rmain').dispatchEvent('contextmenu');
   await sheetAction(page, 'Röyxatdan öçiriş');
   await page.waitForTimeout(60);
   assert.deepEqual(await names(page, '#recent'), ['Hisobot.xlsx', 'Shartnoma.docx', 'Buyruq.pdf']);
+  await card(page, 'Jadval.xlsx').dispatchEvent('contextmenu');
+  await sheetAction(page, 'Tanlanganlardan olib taşlaş');
+  await page.waitForTimeout(60);
+  assert.deepEqual(await names(page, '#favList'), ['Shartnoma.docx', 'Pasport.pdf']);
   await page.context().close();
 });
 

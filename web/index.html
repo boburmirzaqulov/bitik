@@ -9,7 +9,7 @@
 <script src="theme.js"></script>
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
-/* Layout: two screens — home (a shelf of favourites and recent files with the open button at the bottom, and Settings) and a full-height viewer with a slim top bar and an optional bottom tool strip. */
+/* Layout: two screens — home (search, a shelf of favourite covers, recent files by day, floating open/new buttons; and Settings) and a full-height viewer with a slim top bar and an optional bottom tool strip. */
 :root{
   /* Palette: every themed colour is written once as a pair, light then dark: var(--L,light) var(--D,dark).
      --L / --D pick the side: the one that is `initial` shows its fallback, the empty one adds nothing.
@@ -21,6 +21,15 @@
   --f-word:var(--L,#2F5DA8) var(--D,#7DA2E0); --f-sheet:var(--L,#2E7D4F) var(--D,#6CC08F); --f-slide:var(--L,#C0582B) var(--D,#EE9466); --f-pdf:var(--L,#B3261E) var(--D,#F2867E); --f-text:var(--L,#5C6966) var(--D,#A9B6B2);
   --f-image:var(--L,#7D3C98) var(--D,#C49ADB); --f-video:var(--L,#0F6E7A) var(--D,#52B5BE); --f-audio:var(--L,#9A7412) var(--D,#D9B45A); --f-archive:var(--L,#7A5A3A) var(--D,#CDA27A); --f-other:var(--L,#6B6F76) var(--D,#A4A9B0);
   --on-tag:var(--L,#FFFFFF) var(--D,#0E1412);
+  /* soft type tints (home tiles and covers): --tb background, --tf letters, ≥ 4.5:1 in both themes. A cover is a sheet of
+     paper in either theme, so its chip keeps the light pair (--tbl / --tfl). */
+  --tbl-word:#DFE7F5; --tfl-word:#2F5DA8; --tbl-sheet:#DDEEE3; --tfl-sheet:#2A6F47; --tbl-slide:#F8E4D9; --tfl-slide:#A3461C; --tbl-pdf:#F6E1DF; --tfl-pdf:#B3261E; --tbl-text:#E3E8E6; --tfl-text:#4F5B58;
+  --tbl-image:#EDE2F3; --tfl-image:#6E3388; --tbl-video:#D7ECEE; --tfl-video:#0D6470; --tbl-audio:#F3EAD0; --tfl-audio:#76580B; --tbl-archive:#EDE5DB; --tfl-archive:#6B4E32; --tbl-other:#E5E7EA; --tfl-other:#565A61;
+  --tb-word:var(--L,var(--tbl-word)) var(--D,#22314A); --tf-word:var(--L,var(--tfl-word)) var(--D,#9DBBF0); --tb-sheet:var(--L,var(--tbl-sheet)) var(--D,#1F3A2B); --tf-sheet:var(--L,var(--tfl-sheet)) var(--D,#8FD3A9); --tb-slide:var(--L,var(--tbl-slide)) var(--D,#42291D); --tf-slide:var(--L,var(--tfl-slide)) var(--D,#F2A983);
+  --tb-pdf:var(--L,var(--tbl-pdf)) var(--D,#43231F); --tf-pdf:var(--L,var(--tfl-pdf)) var(--D,#F49A92); --tb-text:var(--L,var(--tbl-text)) var(--D,#2A3532); --tf-text:var(--L,var(--tfl-text)) var(--D,#B7C3BF); --tb-image:var(--L,var(--tbl-image)) var(--D,#362841); --tf-image:var(--L,var(--tfl-image)) var(--D,#D3B1E6);
+  --tb-video:var(--L,var(--tbl-video)) var(--D,#193A3E); --tf-video:var(--L,var(--tfl-video)) var(--D,#7CCBD3); --tb-audio:var(--L,var(--tbl-audio)) var(--D,#3A3119); --tf-audio:var(--L,var(--tfl-audio)) var(--D,#E3C574); --tb-archive:var(--L,var(--tbl-archive)) var(--D,#3A2E22); --tf-archive:var(--L,var(--tfl-archive)) var(--D,#DDB891);
+  --tb-other:var(--L,var(--tbl-other)) var(--D,#2C3036); --tf-other:var(--L,var(--tfl-other)) var(--D,#B8BDC4);
+  --field:var(--L,#D9DFDC) var(--D,#232D2A); --field-ink:var(--L,#52605C) var(--D,#93A19D); --sheet:var(--L,#FFFFFF) var(--D,#DDE3E1); --sheet-line:#C9D2CE;
   --code-bg:var(--L,#FBFCFB) var(--D,#151D1B); --c-key:var(--L,#0F6E7A) var(--D,#6FC7CF); --c-str:var(--L,#2E7D4F) var(--D,#8BD3A5); --c-num:var(--L,#B4541A) var(--D,#F0A36B); --c-lit:var(--L,#7D3C98) var(--D,#C9A3E0); --c-punc:var(--L,#7A8784) var(--D,#7F8D89);
   --ui:"Golos Text", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono:ui-monospace, "Roboto Mono", "Droid Sans Mono", "Cousine", monospace;
@@ -48,52 +57,77 @@ svg.i{width:22px;height:22px;flex:none}
 .icon-btn:active{background:var(--chrome-2)}
 
 /* ---------- home and settings ----------
-   Two panes in #home: the shelf (header, favourites, recent files by day, the open/new bar in thumb reach) and
-   Settings. Each pane is a column: a fixed header, a list that scrolls, and on the shelf a fixed bottom bar. */
+   Two panes in #home: the shelf (header, search, favourite covers, recent files by day, the floating open/new
+   buttons in thumb reach) and Settings. Each pane is a column: a fixed header, then a list that scrolls. */
 #home{overflow:hidden}
 .pane{flex:1;min-height:0;display:flex;flex-direction:column}
+#homePane{position:relative}
 .vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.h-top{flex:none;display:flex;align-items:center;gap:10px;padding-top:12px;padding-bottom:6px;padding-right:max(6px,env(safe-area-inset-right,0px))}
-.h-logo{width:34px;height:34px;flex:none}
-.h-top h1{flex:1;min-width:0;margin:0;font-size:22px;font-weight:700;letter-spacing:.01em}
+.h-top{flex:none;display:flex;align-items:center;gap:12px;padding-top:16px;padding-bottom:2px;padding-right:max(8px,env(safe-area-inset-right,0px))}
+.h-logo{width:40px;height:40px;flex:none}
+.h-top h1{flex:1;min-width:0;margin:0;font-size:30px;font-weight:700;line-height:1.2;letter-spacing:-.5px}
 .hbtn{width:44px;height:44px;border-radius:22px;color:var(--ink)}
-.h-search{flex:none;padding-top:10px;padding-bottom:8px}
-.h-field{display:flex;align-items:center;gap:4px;height:48px;padding:0 4px;border:1px solid var(--line);border-radius:14px;background:var(--chrome)}
-.h-field:focus-within{border-color:var(--accent)}
-.h-field input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;font-size:16px;color:var(--ink)}
-.h-field input::placeholder{color:var(--muted)}
+/* the search: a quiet filled field, always there (hidden on first run, when there is nothing to search) */
+.h-search{flex:none;padding-top:8px;padding-bottom:6px}
+.h-field{display:flex;align-items:center;gap:8px;height:44px;padding:0 0 0 12px;border-radius:12px;background:var(--field);color:var(--field-ink);cursor:text}
+.h-field:focus-within{box-shadow:inset 0 0 0 2px var(--accent)}
+.h-qi{width:18px;height:18px;flex:none}
+.h-field input{flex:1;min-width:0;height:100%;border:0;padding:0;background:none;outline:none;font-size:16px;color:var(--ink)}
+.h-field input::placeholder{color:var(--field-ink);opacity:1}
 .h-field input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
-.h-field .icon-btn{width:40px;height:40px;border-radius:20px;color:var(--ink)}
-.h-main{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;padding-top:2px;padding-bottom:16px;-webkit-overflow-scrolling:touch}
-.h-cap{margin:0;padding:14px 4px 8px;font-size:13px;font-weight:600;line-height:1.3;color:var(--muted)}
-#favSec .h-cap,#recent>.rgrp:first-child .h-cap{padding-top:6px}
-#favSec:not([hidden])+#recent>.rgrp:first-child .h-cap{padding-top:20px}
-/* a file's type as a coloured tile; in the dark the tiles are pale, so their letters turn dark */
-.htag{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:10px;background:var(--fc,var(--f-other));color:var(--on-tag);font:700 11px/1 var(--ui);letter-spacing:.04em;overflow:hidden}
-.fgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.fgrid li{display:flex;min-width:0}
-.fcard,.rmain{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:pointer;color:inherit;text-align:left}
-.fcard{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px;border:0;border-radius:14px;background:var(--chrome)}
-.fcard:active{background:var(--chrome-2)}
-.fcard .htag{width:36px;height:36px}
-.fcard .fn{max-width:100%;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fcard.missing .htag{opacity:.45}
-.fcard.missing .fn{color:var(--muted)}
-.fwarn{display:inline-flex;align-items:center;gap:4px;margin-top:-6px;font-size:12.5px;font-weight:500;color:var(--danger)}
-.fwarn svg{width:14px;height:14px;flex:none}
-.fmore{display:block;min-height:44px;margin:4px auto 0;padding:0 16px;border:0;border-radius:12px;background:none;color:var(--accent);font-weight:600;cursor:pointer}
-.rlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.rrow{display:flex;align-items:center;min-width:0;background:var(--chrome);border-radius:14px}
-.rrow:has(>.rmain:active){background:var(--chrome-2)}
-.rmain{flex:1;min-width:0;min-height:60px;display:flex;align-items:center;gap:12px;padding:8px 4px 8px 12px;border:0;border-radius:14px;background:none}
-.rmain:focus-visible,.fcard:focus-visible,.s-row:focus-visible,.s-sw:focus-visible{outline-offset:-2px}
-.rtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.h-field .icon-btn{width:44px;height:44px;border-radius:12px;color:var(--ink)}
+/* the bottom padding lets the last row scroll clear of the floating buttons (52 px + 20 px from the edge) */
+.h-main{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;padding-top:2px;padding-bottom:96px;-webkit-overflow-scrolling:touch}
+.h-cap{margin:0;padding:12px 4px 6px;font-size:13px;font-weight:600;line-height:1.3;color:var(--muted)}
+/* favourites: a caption row ("Hammasi · N" when there are more than fit) and a strip of covers that scrolls sideways,
+   the next cover always peeking in; "Hammasi" wraps the same covers into a grid */
+.sh-cap{display:flex;align-items:center;min-height:32px}
+.sh-cap .h-cap{flex:1;min-width:0;padding-top:4px;padding-bottom:4px}
+.sh-all{flex:none;min-height:44px;margin:-4px -12px -4px 0;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--accent);font-size:13px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
+.sh-all:active{background:var(--chrome-2)}
+.shelf{--cw:clamp(84px,calc((100vw - 58px) / 3.5),100px);list-style:none;margin:0;padding:6px max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px));
+  display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-inline:16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.shelf::-webkit-scrollbar{display:none}
+.shelf>li{flex:none;display:flex;width:var(--cw);scroll-snap-align:start}
+.shelf.all{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));row-gap:12px;overflow:visible}
+.shelf.all>li{width:auto}
+#favList.rlist{margin:2px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.cov,.rmain{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:pointer;color:inherit;text-align:left}
+.cov{width:100%;display:flex;flex-direction:column;gap:6px;padding:0;border:0;border-radius:8px;background:none}
+.cov:active .cov-pg{transform:scale(.97)}
+.cov:focus-visible{outline-offset:2px}          /* inside the strip's 6 px padding: not clipped by its scroller */
+.cov-pg{position:relative;display:block;width:100%;aspect-ratio:86/112;border-radius:6px;background:var(--sheet);border:1px solid var(--line);overflow:hidden}
+/* no picture yet: a sheet with a few faint lines of text (a grid for tables) and the type in a big soft tag */
+.cov-gen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:10px 9px 16px;
+  background:linear-gradient(#8E9A96,#8E9A96) 9px 10px/55% 2px no-repeat,repeating-linear-gradient(transparent 0 5px,var(--sheet-line) 5px 7px) 9px 17px/calc(100% - 18px) 28px no-repeat}
+.cov-gen.grid{background:linear-gradient(var(--sheet-line),var(--sheet-line)) 9px 9px/calc(100% - 18px) 1px no-repeat,repeating-linear-gradient(transparent 0 11px,var(--sheet-line) 11px 12px) 9px 10px/calc(100% - 18px) 48px no-repeat,
+  repeating-linear-gradient(90deg,var(--sheet-line) 0 1px,transparent 1px calc((100% - 1px) / 3)) 9px 9px/calc(100% - 18px) 49px no-repeat}
+.cov-gen b{min-width:44px;padding:7px 8px;border-radius:8px;background:var(--tb);color:var(--tf);font:700 13px/1 var(--ui);letter-spacing:.04em;text-align:center}
+.cov-pg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;background:var(--sheet);filter:var(--L,none) var(--D,brightness(.9))}
+.cov-chip{position:absolute;z-index:1;left:5px;bottom:5px;padding:2px 5px;border-radius:5px;background:var(--tb);color:var(--tf);font:700 9px/1.2 var(--ui);letter-spacing:.02em;display:none}
+.cov-pg.has-img .cov-chip{display:block}
+.cov-n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;height:2.5em;overflow:hidden;font-size:12px;font-weight:500;line-height:1.25;overflow-wrap:anywhere}
+.cov.missing .cov-pg{opacity:.5}
+.cov.missing .cov-n{-webkit-line-clamp:1;height:1.25em;color:var(--muted)}
+.fwarn{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:500;line-height:1.25;color:var(--danger)}
+.fwarn svg{width:13px;height:13px;flex:none}
+/* recent files: one inset card a day, rows split by hairlines */
+.rgrp+.rgrp .h-cap,#favSec:not([hidden])+#recent .h-cap{padding-top:14px}
+.rlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;background:var(--chrome);border-radius:14px;overflow:hidden}
+.rrow{display:flex;min-width:0;border-top:1px solid var(--desk)}
+.rrow:first-child{border-top:0}
+.rmain{flex:1;min-width:0;min-height:56px;display:flex;align-items:center;gap:12px;padding:10px 14px 10px 12px;border:0;background:none}
+.rmain:active{background:var(--chrome-2)}
+.rmain:focus-visible,.s-row:focus-visible,.s-sw:focus-visible{outline-offset:-2px}
+.rtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .rn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rm{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.rstar{width:48px;height:48px;margin-right:2px;border-radius:24px;color:var(--muted)}
-.rstar svg{width:22px;height:22px}
-.rstar[aria-pressed="true"]{color:var(--accent)}
-.rstar[aria-pressed="true"] svg path{fill:currentColor}
+.rr{flex:none;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.rr svg{width:14px;height:14px;display:block;color:var(--accent)}
+.rr svg path{fill:currentColor}
+/* a file's type as a quiet tile: soft tint, coloured letters; a picture shows itself when the thumbnail is there */
+.ft{position:relative;flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:var(--tb);color:var(--tf);font:700 10px/1 var(--ui);letter-spacing:.03em;overflow:hidden}
+.ft img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--chrome-2)}
 .h-none{margin:0;padding:48px 16px;text-align:center;color:var(--muted)}
 /* first run: what Bitik opens, and that files can come from other apps */
 .h-first{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px 16px;text-align:center}
@@ -106,14 +140,16 @@ svg.i{width:22px;height:22px;flex:none}
 .h-first h2{margin:0;font-size:24px;font-weight:700;line-height:1.2}
 .h-first p{margin:0;max-width:340px;font-size:16px;line-height:1.45;color:color-mix(in srgb,var(--ink) 78%,var(--muted))}
 .h-first p+p{font-size:14px;color:var(--muted)}
-.h-bar{flex:none;display:flex;gap:10px;padding-top:12px;padding-bottom:16px;border-top:1px solid var(--line);background:var(--desk)}
-.h-bar .btn{height:56px;border-radius:16px;padding:0 16px;white-space:nowrap}
-.h-open{flex:1;min-width:0;font-size:17px}
-/* in the dark theme the accent is a pale teal meant for text and icons: as a 56 px slab it glares, so the big button gets a deeper fill */
-.btn.primary.h-open{background:var(--L,#0F6E7A) var(--D,#17808C);border-color:transparent;color:#FFFFFF}
-.h-new{flex:none;font-weight:600;gap:8px}
-/* while searching, the keyboard needs the room and a tap on a result is the action */
-#home.searching .h-bar,#home.searching .h-top{display:none}
+/* floating actions, bottom right in thumb reach; no bar behind them */
+.h-fab{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:20px;z-index:3;display:flex;align-items:center;gap:10px;pointer-events:none}
+.h-fab>button{pointer-events:auto;height:52px;border-radius:26px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.fab-new{width:52px;flex:none;padding:0;border:1px solid var(--line);background:var(--chrome);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.16)}
+/* in the dark theme the accent is a pale teal meant for text and icons: as a filled button it glares, so it gets a deeper fill */
+.fab-open{gap:9px;padding:0 22px 0 20px;border:0;background:var(--L,#0F6E7A) var(--D,#17808C);color:#FFFFFF;font-size:16px;font-weight:600;white-space:nowrap;box-shadow:0 4px 14px rgba(15,110,122,.32)}
+.fab-open svg{width:20px;height:20px}
+.h-fab>button:active{transform:scale(.97)}
+/* while searching the keyboard needs the room: no floating buttons (and the matching favourites come as rows: renderFav) */
+#home.searching .h-fab{display:none}
 /* settings */
 .s-top{flex:none;display:flex;align-items:center;gap:4px;padding-top:10px;padding-bottom:6px;padding-left:max(4px,env(safe-area-inset-left,0px))}
 .s-top h1{min-width:0;margin:0;font-size:22px;font-weight:700}
@@ -152,8 +188,8 @@ svg.i{width:22px;height:22px;flex:none}
 .act-sheet .acts button.danger{color:var(--danger)}
 .act-sheet .acts svg{width:22px;height:22px;flex:none}
 .act-sheet .acts button[data-a="unfav"] svg path{fill:currentColor}
-@media (min-width:700px){.h-main>*,.s-main>*{max-width:720px;margin-left:auto;margin-right:auto}.h-bar{justify-content:center}.h-open{flex:0 1 420px}}
-@media (prefers-reduced-motion:reduce){.s-tog,.s-tog::after{transition:none}}
+@media (min-width:700px){.h-main>*,.s-main>*{max-width:720px;margin-left:auto;margin-right:auto}}
+@media (prefers-reduced-motion:reduce){.s-tog,.s-tog::after{transition:none}.cov:active .cov-pg,.h-fab>button:active{transform:none}}
 
 /* ---------- viewer ---------- */
 .v-top{display:flex;align-items:center;gap:6px;background:var(--chrome);border-bottom:1px solid var(--line);padding-block:6px;min-width:0;flex:none}
@@ -438,17 +474,16 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
     <header class="h-top gut">
       <svg class="h-logo" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.5" fill="#12355B"/><rect x="6.31" y="3.6" width="2.39" height="14.36" rx="0.7" fill="#fff"/><circle cx="12.6" cy="13.19" r="3.9" fill="none" stroke="#fff" stroke-width="2.38"/><rect x="6.31" y="19.3" width="10.4" height="1.4" rx="0.7" fill="#E0B341"/></svg>
       <h1>Bitik</h1>
-      <button class="icon-btn hbtn" id="searchBtn" type="button" aria-label="Fayllardan qidiriş" aria-expanded="false" aria-controls="hSearch"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
       <button class="icon-btn hbtn" id="setBtn" type="button" aria-label="Sozlamalar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
     </header>
-    <div class="h-search gut" id="hSearch" role="search" hidden>
-      <div class="h-field"><button class="icon-btn" id="hqBack" type="button" aria-label="Qidiruvni yopiş"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><input id="hq" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Fayl nomini yozing…" aria-label="Fayllardan qidiriş"><button class="icon-btn" id="hqClear" type="button" aria-label="Tozalaş" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div class="h-search gut" id="hSearch" role="search">
+      <label class="h-field"><svg class="h-qi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="hq" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Fayl nomi böyiça qidiriş" aria-label="Fayl nomi böyiça qidiriş"><button class="icon-btn" id="hqClear" type="button" aria-label="Tozalaş" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></label>
     </div>
-    <main class="h-main gut" id="hMain">
-      <section id="favSec" aria-labelledby="favCap" hidden><h2 class="h-cap" id="favCap">Tanlanganlar</h2><ul class="fgrid" id="favList"></ul><button class="fmore" id="favMore" type="button" aria-expanded="false" aria-controls="favList" hidden></button></section>
-      <div id="recent" role="region" aria-label="Sönggi fayllar"></div>
-      <p class="h-none" id="hNone" hidden>Heç narsa topilmadi</p>
-      <div class="h-first" id="hFirst" hidden>
+    <main class="h-main" id="hMain">
+      <section id="favSec" aria-labelledby="favCap" hidden><div class="sh-cap gut"><h2 class="h-cap" id="favCap">Tanlanganlar</h2><button class="sh-all" id="favMore" type="button" aria-expanded="false" aria-controls="favList" data-noi18n hidden></button></div><ul class="shelf" id="favList"></ul></section>
+      <div class="gut" id="recent" role="region" aria-label="Sönggi fayllar"></div>
+      <p class="h-none gut" id="hNone" hidden>Heç narsa topilmadi</p>
+      <div class="h-first gut" id="hFirst" hidden>
         <div class="h-tiles" aria-hidden="true"><i style="--fc:var(--f-word)"><b>DOCX</b></i><i style="--fc:var(--f-pdf)"><b>PDF</b></i><i style="--fc:var(--f-sheet)"><b>XLSX</b></i></div>
         <h2>Birinçi faylni oçing</h2>
         <p>Word, Excel, PowerPoint, PDF, matn, rasm, video va arxivlar bitta ilovada oçiladi.</p>
@@ -456,10 +491,10 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
       </div>
       <span class="vh" id="hHold">Boşqa amallar uçun bosib turing</span>
     </main>
-    <footer class="h-bar gut">
-      <button class="btn primary h-open" id="openBtn" type="button"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Fayl oçiş</button>
-      <button class="btn h-new" id="newBtn" type="button" aria-label="Yangi hujjat"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></svg>Yangi</button>
-    </footer>
+    <div class="h-fab" id="hFab">
+      <button class="fab-new" id="newBtn" type="button" aria-label="Yangi hujjat yoziş"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></svg></button>
+      <button class="fab-open" id="openBtn" type="button"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Fayl oçiş</button>
+    </div>
   </div>
   <div class="pane" id="settings" aria-labelledby="setTitle" hidden>
     <header class="s-top gut">
@@ -473,6 +508,7 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
       <div class="s-card">
         <button class="s-sw" id="nightSw" type="button" role="switch" aria-checked="false" aria-labelledby="nightL" aria-describedby="nightD"><span class="s-t"><span id="nightL">Tungi öqiş</span><small id="nightD">Qoronğida hujjat sahifasi xiralaşadi</small></span><span class="s-tog" aria-hidden="true"></span></button>
         <button class="s-sw" id="awakeSw" type="button" role="switch" aria-checked="false" aria-labelledby="awakeL" aria-describedby="awakeD"><span class="s-t"><span id="awakeL">Ekran öçmasin</span><small id="awakeD">Hujjat oçiq turganda</small></span><span class="s-tog" aria-hidden="true"></span></button>
+        <button class="s-sw" id="thumbSw" type="button" role="switch" aria-checked="true" aria-labelledby="thumbL" aria-describedby="thumbD"><span class="s-t"><span id="thumbL">Fayl körinişlari</span><small id="thumbD">Tanlanganlar va rasmlarning kiçik surati</small></span><span class="s-tog" aria-hidden="true"></span></button>
       </div>
       <h2 class="s-cap">Ilova haqida</h2>
       <div class="s-card">
@@ -608,8 +644,16 @@ function addRecent(f){ if (!f.uri || isTempFile(f)) return; const list = loadRec
 function animateOut(li, done){
   let fired = false; const end = () => { if (!fired) { fired = true; done(); } };
   if (!li || !li.isConnected || !li.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { end(); return; }
-  const cs = getComputedStyle(li), h = li.getBoundingClientRect().height, gap = parseFloat(getComputedStyle(li.parentNode).rowGap) || 0;
+  const cs = getComputedStyle(li), ps = getComputedStyle(li.parentNode), h = li.getBoundingClientRect().height, gap = parseFloat(ps.rowGap) || 0;
   li.style.pointerEvents = 'none'; li.style.overflow = 'hidden'; li.style.flex = 'none';
+  // a cover in the favourites strip fades and its column closes; in the wrapped grid it only fades and shrinks
+  if (ps.display === 'grid' || (ps.display === 'flex' && ps.flexDirection === 'row')) {
+    const w = li.getBoundingClientRect().width, cg = parseFloat(ps.columnGap) || 0, grid = ps.display === 'grid';
+    const a = li.animate(grid ? [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.9)' }]
+      : [{ opacity: 1, width: w + 'px', marginRight: '0px' }, { opacity: 0, width: '0px', marginRight: -cg + 'px' }], { duration: 260, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+    a.onfinish = end; a.oncancel = end; setTimeout(end, 600);
+    return;
+  }
   const from = { height: h + 'px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, borderTopWidth: cs.borderTopWidth, borderBottomWidth: cs.borderBottomWidth, marginBottom: '0px' };
   // 1) the row slides left and fades; 2) slightly overlapping, its box closes so the rows below glide up
   li.animate([{ opacity: 1, transform: 'translateX(0)' }, { opacity: 0, transform: 'translateX(-36px)' }], { duration: 220, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
@@ -630,9 +674,9 @@ function dayLabel(t, now){
 /* first run (nothing opened, nothing starred): the welcome instead of lists, and nothing to search */
 function syncHome(){
   const first = !loadFav().length && !loadRecent().length;
-  $('#hFirst').hidden = !first; $('#searchBtn').hidden = first;
   if (first) closeSearch();
-  $('#hNone').hidden = !homeQ || !!$('#hMain').querySelector('.fcard,.rrow');
+  $('#hFirst').hidden = !first; $('#hSearch').hidden = first;
+  $('#hNone').hidden = !homeQ || !!$('#hMain').querySelector('.fav-it,.rrow');
 }
 function recentMeta(r, d, pos){
   const p = pos[r.name + '|' + (r.size || 0)];          // the viewer's posKey() for a file from the phone
@@ -641,24 +685,65 @@ function recentMeta(r, d, pos){
   else if (p && /^(word|text|slide)$/.test(d.fam) && p.y >= 0.02) at = T('{n}% öqilgan', { n: Math.max(1, Math.min(99, Math.round(p.y * 100))) });
   return [T(FAM[d.fam].name), at || fmtSize(r.size)].filter(Boolean).join(' · ');
 }
+/* ---------- file pictures on the home page ----------
+   The thumbnail module (may be absent) answers BitikThumbs.src(key): a picture's address or '' at once, and fires
+   'bitik:thumb' { key } when one appears or changes. key: name|size, the viewer's posKey() for a file from the phone.
+   Settings › "Fayl körinişlari" (bitik.thumbs = '0') turns them off: generic covers and type tiles everywhere. */
+const TKEY = 'bitik.thumbs';
+const thumbsOn = () => { try { return localStorage.getItem(TKEY) !== '0'; } catch { return true; } };
+const thumbKey = r => r.name + '|' + (r.size || 0);
+function thumbSrc(k){
+  if (!thumbsOn() || !window.BitikThumbs || typeof window.BitikThumbs.src !== 'function') return '';
+  try { const s = window.BitikThumbs.src(k); return typeof s === 'string' ? s : ''; } catch (e) { logErr('thumbs.src', e); return ''; }
+}
+/* the picture goes over a cover or tile (box[data-k]); the generic look underneath shows until it loads, and stays when it fails */
+function paintThumb(box){
+  const src = thumbSrc(box.dataset.k); let img = box.querySelector('img');
+  if (!src) { if (img) img.remove(); box.classList.remove('has-img'); return; }
+  if (!img) {
+    img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+    img.addEventListener('error', () => { img.remove(); box.classList.remove('has-img'); });
+    box.appendChild(img);
+  }
+  if (img.getAttribute('src') !== src) img.src = src;
+  box.classList.add('has-img');
+}
+document.addEventListener('bitik:thumb', e => {
+  const k = e.detail && e.detail.key; if (typeof k !== 'string') return;
+  for (const box of document.querySelectorAll('#homePane [data-k]')) if (box.dataset.k === k) paintThumb(box);
+});
+/* the soft tint of a type; light: the paper pair, for chips on a cover */
+const tint = (fam, light) => { const l = light ? 'l' : ''; return `--tb:var(--tb${l}-${fam});--tf:var(--tf${l}-${fam})`; };
+const hhmm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const STAR_S = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg>';
+/* One file row (recent files; favourites while searching): type tile or picture, name, meta line, and on the right
+   `side` (time, star). The button is named by the file name; the rest describes it. */
+function rowHtml(id, r, d, meta, side, cls){
+  const k = d.fam === 'image' ? ` data-k="${esc(thumbKey(r))}"` : '';
+  return `<button class="rmain${cls || ''}" type="button" aria-labelledby="rn${id}" aria-describedby="rm${id}${side ? ' rr' + id : ''} hHold">`
+    + `<span class="ft"${k} style="${tint(d.fam)}" aria-hidden="true" data-noi18n>${esc(tagFor(d))}</span>`
+    + `<span class="rtx"><span class="rn" id="rn${id}" data-noi18n>${esc(r.name)}</span><span class="rm" id="rm${id}">${esc(meta)}</span></span>`
+    + (side ? `<span class="rr" id="rr${id}">${side}</span>` : '') + '</button>';
+}
 let homeQ = '';                // the search in the lists, folded (foldText); '' = everything
 let recentShown = [];          // the list as rendered: rows point into it by data-i
 function renderRecent(){
   const list = loadRecent(), pos = loadPos(), now = new Date(), groups = new Map();
-  const star = !!(NATIVE && NATIVE.favAdd);
   recentShown = list;
   list.forEach((r, i) => {
     if (homeQ && !foldText(r.name).includes(homeQ)) return;
-    const d = detect(r.name, r.mime), fav = !!favOf(r), k = dayLabel(r.t, now);
+    const d = detect(r.name, r.mime), k = dayLabel(r.t, now);
+    // the star only marks a favourite (it is toggled from the hold sheet and the viewer's menu); the time says when
+    const side = (favOf(r) ? `<span class="rs" role="img" aria-label="${esc(T('Tanlangan'))}">${STAR_S}</span>` : '') + `<span>${hhmm(r.t)}</span>`;
     if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(`<li class="rrow" data-i="${i}"><button class="rmain" type="button" aria-labelledby="rn${i}" aria-describedby="rm${i} hHold"><span class="htag" style="--fc:${famColor(d.fam)}" aria-hidden="true">${esc(tagFor(d))}</span><span class="rtx"><span class="rn" id="rn${i}" data-noi18n>${esc(r.name)}</span><span class="rm" id="rm${i}">${esc(recentMeta(r, d, pos))}</span></span></button>`
-      + (star ? `<button class="icon-btn rstar" type="button" data-fav="${i}" aria-pressed="${fav}" aria-label="${esc(T(fav ? 'Tanlanganlardan olib taşlaş' : 'Tanlanganlarga qöşiş'))}" aria-describedby="rn${i}">${STAR}</button>` : '') + '</li>');
+    groups.get(k).push(`<li class="rrow" data-i="${i}">${rowHtml(i, r, d, recentMeta(r, d, pos), side)}</li>`);
   });
   $('#recent').hidden = !groups.size;          // no empty "recent files" region for screen readers
   $('#recent').innerHTML = [...groups].map(([k, rows], g) => `<section class="rgrp" aria-labelledby="rg${g}"><h2 class="h-cap" id="rg${g}">${esc(k)}</h2><ul class="rlist">${rows.join('')}</ul></section>`).join('');
+  $('#recent').querySelectorAll('[data-k]').forEach(paintThumb);
   syncHome();
 }
-/* the star on a recent file: a favourite needs a lasting reference, so the file is opened through the phone first */
+/* starring a recent file (hold sheet): a favourite needs a lasting reference, so the file is opened through the phone first */
 function starRecent(r){
   const ex = favOf(r); if (ex) { removeFav(ex); return; }
   let res = ''; try { res = NATIVE.openUri(r.uri); } catch (e) { logErr('recent.star.openUri', e); }
@@ -677,7 +762,7 @@ function dropRecent(r){
   const li = [...$('#recent').querySelectorAll('.rrow')].find(x => (recentShown[+x.dataset.i] || {}).uri === r.uri);
   const grp = li && li.parentNode.children.length === 1 ? li.closest('.rgrp') : li;
   // keyboard and screen-reader users keep their place: the row after it (or before it) takes the focus
-  const all = [...$('#hMain').querySelectorAll('.rmain,.fcard')], at = li ? all.indexOf(li.querySelector('.rmain')) : -1;
+  const all = [...$('#hMain').querySelectorAll('.rmain,.cov')], at = li ? all.indexOf(li.querySelector('.rmain')) : -1;
   const rest = all.filter(b => !grp || !grp.contains(b)), next = rest[Math.max(0, at)] || rest[at - 1] || null;
   const nextRow = next && next.closest('.rrow'), nextUri = nextRow ? (recentShown[+nextRow.dataset.i] || {}).uri : null;
   animateOut(grp, () => {
@@ -688,8 +773,6 @@ function dropRecent(r){
   });
 }
 $('#recent').addEventListener('click', e => {
-  const fv = e.target.closest('[data-fav]');
-  if (fv) { const r = recentShown[+fv.dataset.fav]; if (r) starRecent(r); return; }
   const b = e.target.closest('.rmain'); if (!b) return;
   const r = recentShown[+b.parentNode.dataset.i]; if (r) openRecent(r);
 });
@@ -747,20 +830,28 @@ function removeFav(e){
 function toggleFav(){ if (!cur) return; const e = favOf(cur); if (e) removeFav(e); else addFav(cur); }
 
 let favAvail = new Map();
-const FAV_FOLD = 4;          // more favourites than this: the first ones and an expander
+const FAV_FOLD = 4;          // more favourites than this: "Hammasi · N" wraps the strip into a grid of all of them
 let favOpen = false;
+/* Favourites: a strip of covers (the first page, or a generic sheet with the type). The matches of a search come as rows,
+   like the recent files, so the shelf does not fill the room above the keyboard. */
 function renderFav(){
-  const all = loadFav(), list = homeQ ? all.filter(r => foldText(r.name).includes(homeQ)) : all;
-  const shown = homeQ || favOpen ? list : list.slice(0, FAV_FOLD), extra = list.length - FAV_FOLD;
-  $('#favSec').hidden = !shown.length;
-  $('#favList').innerHTML = shown.map(r => {
-    const d = detect(r.name, r.mime), missing = favAvail.get(r.uri) === false;
-    return `<li data-id="${esc(r.id)}"><button class="fcard${missing ? ' missing' : ''}" type="button" aria-describedby="hHold"><span class="htag" style="--fc:${famColor(d.fam)}" aria-hidden="true">${esc(tagFor(d))}</span><span class="fn" data-noi18n>${esc(r.name)}</span>${missing ? `<span class="fwarn">${WARN}${esc(T('Oçib bölmaydi'))}</span>` : ''}</button></li>`;
+  const all = loadFav(), rows = !!homeQ, list = rows ? all.filter(r => foldText(r.name).includes(homeQ)) : all, pos = loadPos();
+  if (all.length <= FAV_FOLD) favOpen = false;
+  $('#favSec').hidden = !list.length;
+  const ul = $('#favList');
+  ul.className = rows ? 'rlist' : favOpen ? 'shelf all' : 'shelf';
+  ul.innerHTML = list.map((r, i) => {
+    const d = detect(r.name, r.mime), missing = favAvail.get(r.uri) === false, tag = esc(tagFor(d));
+    if (rows) return `<li class="rrow" data-id="${esc(r.id)}">${rowHtml('f' + i, r, d, missing ? T(FAM[d.fam].name) + ' · ' + T('Oçib bölmaydi') : recentMeta(r, d, pos), '', ' fav-it')}</li>`;
+    return `<li data-id="${esc(r.id)}"><button class="cov fav-it${missing ? ' missing' : ''}" type="button" aria-describedby="hHold">`
+      + `<span class="cov-pg" data-k="${esc(thumbKey(r))}" aria-hidden="true" data-noi18n><span class="cov-gen${d.fam === 'sheet' ? ' grid' : ''}"><b style="${tint(d.fam, 1)}">${tag}</b></span><span class="cov-chip" style="${tint(d.fam, 1)}">${tag}</span></span>`
+      + `<span class="cov-n" data-noi18n>${esc(r.name)}</span>${missing ? `<span class="fwarn">${WARN}${esc(T('Oçib bölmaydi'))}</span>` : ''}</button></li>`;
   }).join('');
+  ul.querySelectorAll('[data-k]').forEach(paintThumb);
   const more = $('#favMore');
-  more.hidden = !!homeQ || extra <= 0;
+  more.hidden = rows || all.length <= FAV_FOLD;
   more.setAttribute('aria-expanded', favOpen ? 'true' : 'false');
-  more.textContent = favOpen ? T('Kamroq körsatiş') : T('Yana {n} ta', { n: extra });
+  more.textContent = favOpen ? T('Kamroq körsatiş') : T('Hammasi · {n}', { n: all.length });
   syncHome();
 }
 async function checkFav(){
@@ -771,14 +862,17 @@ async function checkFav(){
   renderFav();
 }
 $('#favList').addEventListener('click', e => {
-  const card = e.target.closest('.fcard'); if (!card) return;
+  const card = e.target.closest('.fav-it'); if (!card) return;
   const f = loadFav().find(x => x.id === card.parentNode.dataset.id); if (!f || !NATIVE) return;
   let res = ''; try { res = NATIVE.openUri(f.uri); } catch (err) { logErr('fav.openUri', err); }
   if (!res) { favAvail.set(f.uri, false); renderFav(); toast(T('Fayl endi mavjud emas yoki unga ruxsat yöq. U tanlanganlarda qoladi — kerak bölmasa, uni bosib turib olib taşlang.'), null, null, 5000); return; }
   favAvail.set(f.uri, true);
   openFile({ ...JSON.parse(res), favId: f.id });
 });
-$('#favMore').onclick = () => { favOpen = !favOpen; renderFav(); };
+$('#favMore').onclick = () => {
+  favOpen = !favOpen; renderFav();
+  if (!favOpen) $('#favSec').scrollIntoView({ block: 'nearest' });          // folding a long grid: stay at the shelf
+};
 
 /* ---------- press and hold a file: its actions ----------
    Holding a file (or the context-menu key / Shift+F10 on it) opens a sheet: remove it from the list, star or unstar
@@ -839,31 +933,36 @@ function fileSheet(opener, item, isFav){
   me.querySelector('[data-a]').focus({ preventScroll: true });
 }
 holdable($('#recent'), '.rmain', el => { const r = recentShown[+el.parentNode.dataset.i]; if (r) fileSheet(el, r, false); });
-holdable($('#favList'), '.fcard', el => { const f = loadFav().find(x => x.id === el.parentNode.dataset.id); if (f) fileSheet(el, f, true); });
+holdable($('#favList'), '.fav-it', el => { const f = loadFav().find(x => x.id === el.parentNode.dataset.id); if (f) fileSheet(el, f, true); });
 
-/* ---------- search in the lists: by file name, as you type ---------- */
-const searchBtn = $('#searchBtn'), hq = $('#hq');
-/* the search field takes the header's place: Back (the arrow, the system Back, Escape) closes it, X clears it */
-function openSearch(){
-  $('#hSearch').hidden = false; $('#home').classList.add('searching'); searchBtn.setAttribute('aria-expanded', 'true');
-  hq.focus();
+/* ---------- search in the lists: by file name, as you type ----------
+   The field is always there. Back or Escape clears it and lets the keyboard go; X clears it and keeps typing; Enter
+   keeps the results. While it has the focus or some text the floating buttons step aside for the keyboard; after a tap
+   elsewhere they come back a moment later, so none appears under the finger before the tap lands. Favourites turn into
+   rows only once there is text, so the focus alone never rebuilds the list under the keyboard focus. */
+const hq = $('#hq');
+let searchT = 0;
+function syncSearching(later){
+  clearTimeout(searchT);
+  if (later) { searchT = setTimeout(syncSearching, 250); return; }
+  $('#home').classList.toggle('searching', !$('#hSearch').hidden && (!!hq.value || document.activeElement === hq));
 }
 function closeSearch(){
-  if ($('#hSearch').hidden) return false;
-  const inside = $('#hSearch').contains(document.activeElement);
-  $('#hSearch').hidden = true; $('#home').classList.remove('searching');
-  searchBtn.setAttribute('aria-expanded', 'false');
+  if ($('#hSearch').hidden || (!hq.value && document.activeElement !== hq)) return false;
   hq.value = ''; $('#hqClear').hidden = true;
+  if (document.activeElement === hq) hq.blur();
   if (homeQ) { homeQ = ''; renderFav(); renderRecent(); }
-  if (inside && !searchBtn.hidden) searchBtn.focus({ preventScroll: true });
+  syncSearching();
   return true;
 }
-searchBtn.onclick = openSearch;
-$('#hqBack').onclick = closeSearch;
 hq.addEventListener('input', () => {
   homeQ = foldText(hq.value.trim()); $('#hqClear').hidden = !hq.value;
-  renderFav(); renderRecent(); $('#hMain').scrollTop = 0;
+  renderFav(); renderRecent(); $('#hMain').scrollTop = 0; syncSearching();
 });
+hq.addEventListener('focus', () => syncSearching());
+let hqPress = 0;          // a pointer press is what blurs the field: the buttons wait (syncSearching); a Tab is not
+addEventListener('pointerdown', () => { hqPress = Date.now(); }, true);
+hq.addEventListener('blur', () => syncSearching(Date.now() - hqPress < 500));
 hq.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); hq.blur(); } });      // the keyboard goes, the results stay
 $('#hqClear').onclick = () => { hq.value = ''; hq.dispatchEvent(new Event('input')); hq.focus(); };
 
@@ -898,6 +997,7 @@ function paintSettings(){
   document.querySelectorAll('[data-theme-opt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.themeOpt === th ? 'true' : 'false'));
   $('#nightSw').setAttribute('aria-checked', flagOn(NKEY) ? 'true' : 'false');
   $('#awakeSw').setAttribute('aria-checked', flagOn(AKEY) ? 'true' : 'false');
+  $('#thumbSw').setAttribute('aria-checked', thumbsOn() ? 'true' : 'false');
 }
 let awakeNow = null;
 function syncAwake(){
@@ -911,10 +1011,16 @@ $('#langRow').onclick = () => I18N.openMenu($('#langRow'));
 document.querySelectorAll('[data-theme-opt]').forEach(b => { b.onclick = () => { if (window.BitikTheme) BitikTheme.set(b.dataset.themeOpt); paintSettings(); }; });
 $('#nightSw').onclick = () => { const on = !flagOn(NKEY); setFlag(NKEY, on); paintSettings(); document.dispatchEvent(new CustomEvent('bitik:night', { detail: { on } })); };
 $('#awakeSw').onclick = () => { setFlag(AKEY, !flagOn(AKEY)); paintSettings(); syncAwake(); };
+/* file pictures: the thumbnail module drops what it stored when they are turned off ('bitik:thumbs') */
+$('#thumbSw').onclick = () => {
+  const on = !thumbsOn(); setFlag(TKEY, on); paintSettings();
+  document.dispatchEvent(new CustomEvent('bitik:thumbs', { detail: { on } }));
+  renderFav(); renderRecent();
+};
 /* the licences page goes back to index.html: come back to Settings, not to the shelf */
 $('#licRow').addEventListener('click', () => { try { sessionStorage.setItem('bitik.ret', 'settings'); } catch { /* lands on the shelf instead */ } });
 document.addEventListener('bitik:night', () => { if (!$('#settings').hidden) paintSettings(); });
-addEventListener('storage', e => { if ((e.key === NKEY || e.key === AKEY || e.key === null) && !$('#settings').hidden) paintSettings(); });
+addEventListener('storage', e => { if ((e.key === NKEY || e.key === AKEY || e.key === TKEY || e.key === null) && !$('#settings').hidden) paintSettings(); });
 
 /* ---------- opening ---------- */
 $('#openBtn').onclick = () => { if (NATIVE) NATIVE.pickFile(); else $('#fileIn').click(); };
@@ -3081,7 +3187,7 @@ function refreshLists(){
   refreshT = setTimeout(() => { syncFavBtn(); if (!$('#home').hidden) { renderFav(); renderRecent(); checkFav(); } }, 60);
 }
 window.bitikResume = refreshLists;
-addEventListener('storage', e => { if (e.key === null || e.key === FKEY || e.key === RKEY) refreshLists(); });
+addEventListener('storage', e => { if (e.key === null || e.key === FKEY || e.key === RKEY || e.key === TKEY) refreshLists(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshLists(); });
 addEventListener('pageshow', refreshLists);
 syncAwake();          // back from the editor: let the screen go to sleep again

@@ -1,7 +1,7 @@
 'use strict';
-/* The redesigned home page and Settings: recent files by day with where reading stopped, favourite cards and their
-   expander, the star on a row, first run, search, Settings (theme, night reading, keep awake, language, Back),
-   and the theme on the editor page. */
+/* The home page and Settings: recent files by day with where reading stopped, the favourites shelf and its
+   "Hammasi" grid, starring from the hold sheet, first run, search, Settings (theme, night reading, keep awake,
+   language, Back), and the theme on the editor page. Details of the shelf, pictures and layout: home3.test.js. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('./lib/app');
@@ -23,12 +23,14 @@ const BRIDGE = `window.__calls = []; window.__events = [];
     if (k === 'favCheck') setTimeout(() => window.bitikCb(a[1], JSON.stringify(JSON.parse(a[0]).map(() => true))), 5);
     return undefined;
   } });`;
-/* recent files over a year: today, yesterday, three days ago, ten days ago, last year; one from Telegram (never listed) */
+/* recent files over a year: today, yesterday, three days ago, ten days ago, last year; one from Telegram (never listed).
+   "Now" is today's noon, so a run just after midnight still puts the first three on today. */
+const NOON = () => new Date().setHours(12, 0, 0, 0);
 const recents = now => [
   ['Ariza.docx', 1, 0.01, 300000], ['Ijara.pdf', 2, 0.02, 2200000], ['Surat.jpg', 3, 0.03, 2202010],
   ['Hisobot.xlsx', 4, 1], ['Arxiv.zip', 5, 3], ['Taqdimot.pptx', 6, 10], ['Eski.txt', 7, 400]
 ].map(([name, n, d, size]) => ({ uri: U(n), name, mime: '', size: size || 1000 * n, t: now - d * DAY }));
-const seed = (opts = {}) => `if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); const now = Date.now();
+const seed = (opts = {}) => `if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); const now = new Date().setHours(12, 0, 0, 0);
   const list = ${JSON.stringify(recents(0))}.map(x => ({ ...x, t: now + x.t }));
   list.splice(1, 0, { uri: 'content://org.telegram.messenger.provider/media/x.pdf', name: 'Telegramdan.pdf', size: 5, t: now });
   localStorage.setItem('bitik.recent.v1', JSON.stringify(list.slice(0, ${opts.recent == null ? 99 : opts.recent})));
@@ -45,7 +47,7 @@ const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', '
 
 test('recent files are grouped by day: today, yesterday, the weekday, then the date; Telegram files stay out', { timeout: 60000 }, async () => {
   const page = await open();
-  const now = new Date(), at = d => new Date(Date.now() - d * DAY);
+  const now = new Date(), at = d => new Date(NOON() - d * DAY);
   const ten = at(10), old = at(400);
   const g = await groups(page);
   assert.deepEqual(g, [
@@ -56,9 +58,9 @@ test('recent files are grouped by day: today, yesterday, the weekday, then the d
     [`${old.getFullYear()}-yil ${old.getDate()}-${UZ_MONTHS[old.getMonth()]}`, ['Eski.txt']]
   ]);
   assert.ok(!(await page.textContent('#recent')).includes('Telegramdan'), 'a Telegram temp file is listed');
-  // every row: one name line and one meta line, a star; type tags are hidden from screen readers
-  const r = await page.$eval('#recent .rrow', li => ({ btn: li.querySelector('.rmain').tagName, label: li.querySelector('.rmain').getAttribute('aria-labelledby'), tag: li.querySelector('.htag').getAttribute('aria-hidden'), star: !!li.querySelector('.rstar') }));
-  assert.deepEqual(r, { btn: 'BUTTON', label: 'rn0', tag: 'true', star: true });
+  // every row is one button named by the file: a type tile (hidden from screen readers), name, meta line, the time; no star toggle
+  const r = await page.$eval('#recent .rrow', li => ({ btns: li.querySelectorAll('button').length, label: li.querySelector('.rmain').getAttribute('aria-labelledby'), tag: li.querySelector('.ft').getAttribute('aria-hidden'), time: li.querySelector('.rr').textContent }));
+  assert.deepEqual(r, { btns: 1, label: 'rn0', tag: 'true', time: new Date(NOON() - 0.01 * DAY).toTimeString().slice(0, 5) });
   assert.deepEqual(page.errors, []);
   await page.context().close();
 });
@@ -78,47 +80,56 @@ test('the meta line: type and where reading stopped (bitik.pos.v1), otherwise ty
   await page.context().close();
 });
 
-test('favourites: two-column cards only when there are some; more than 4 fold behind an expander', { timeout: 60000 }, async () => {
+test('favourites: a shelf only when there are some; more than 4: "Hammasi · N" wraps the same covers into a grid and back', { timeout: 60000 }, async () => {
   let page = await open({ fav: 0 });
   assert.equal(await visible(page, '#favSec'), false, 'an empty favourites section is shown');
   await page.context().close();
 
+  page = await open({ fav: 4 });
+  assert.equal(await page.locator('#favList .cov').count(), 4);
+  assert.equal(await visible(page, '#favMore'), false, '"Hammasi" with only 4 favourites');
+  await page.context().close();
+
   page = await open({ fav: 6 });
-  const cards = () => page.$$eval('#favList .fn', x => x.map(e => e.textContent));
-  assert.deepEqual(await cards(), ['Tanlangan 1.pdf', 'Tanlangan 2.pdf', 'Tanlangan 3.pdf', 'Tanlangan 4.pdf']);
-  const cols = await page.$$eval('#favList li', ls => [...new Set(ls.map(l => Math.round(l.getBoundingClientRect().left)))].length);
-  assert.equal(cols, 2, 'not two columns');
+  const covers = () => page.$$eval('#favList .cov-n', x => x.map(e => e.textContent));
+  const rows = () => page.$$eval('#favList>li', ls => new Set(ls.map(l => Math.round(l.getBoundingClientRect().top))).size);
+  assert.deepEqual(await covers(), ['Tanlangan 1.pdf', 'Tanlangan 2.pdf', 'Tanlangan 3.pdf', 'Tanlangan 4.pdf', 'Tanlangan 5.pdf', 'Tanlangan 6.pdf']);
+  assert.equal(await rows(), 1, 'the strip is not one row');
   const more = page.locator('#favMore');
-  assert.equal(await more.textContent(), 'Yana 2 ta');
+  assert.equal(await more.textContent(), 'Hammasi · 6');
   assert.equal(await more.getAttribute('aria-expanded'), 'false');
   await more.click();
-  assert.equal((await cards()).length, 6);
+  assert.equal((await covers()).length, 6);
+  assert.ok(await rows() >= 2, 'the covers did not wrap into a grid');
+  assert.equal(await page.$eval('#favList', u => u.scrollWidth <= u.clientWidth), true, 'the grid still scrolls sideways');
   assert.equal(await more.textContent(), 'Kamroq körsatiş');
   assert.equal(await more.getAttribute('aria-expanded'), 'true');
   await page.evaluate(() => I18N.setLang('en'));
-  assert.equal(await more.textContent(), 'Show fewer', 'the expander did not follow the language');
+  assert.equal(await more.textContent(), 'Show fewer', 'the toggle did not follow the language');
   await more.click();
-  assert.equal((await cards()).length, 4);
-  assert.equal(await more.textContent(), '2 more');
+  assert.equal(await rows(), 1);
+  assert.equal(await more.textContent(), 'All · 6');
   await page.context().close();
 });
 
-test('the star on a recent row adds the file to favourites through the phone, and takes it out again', { timeout: 60000 }, async () => {
+test('the hold sheet of a recent row adds the file to favourites through the phone (a cover and a star appear), and takes it out again', { timeout: 60000 }, async () => {
   const page = await open();
-  const star = page.locator('#recent .rrow', { hasText: 'Surat.jpg' }).locator('.rstar');
-  assert.equal(await star.getAttribute('aria-pressed'), 'false');
-  assert.equal(await star.getAttribute('aria-label'), 'Tanlanganlarga qöşiş');
-  await star.click();
+  const row = page.locator('#recent .rrow', { hasText: 'Surat.jpg' });
+  assert.equal(await row.locator('.rs').count(), 0);
+  await row.locator('.rmain').dispatchEvent('contextmenu');
+  await page.locator('.act-sheet button', { hasText: 'Tanlanganlarga qöşiş' }).click();
   await page.waitForTimeout(300);
   assert.deepEqual((await calls(page, 'openUri')).map(c => c[0]), [U(3)]);
   assert.deepEqual((await calls(page, 'favAdd')).map(c => c[0]), ['tk/3']);
-  assert.deepEqual(await page.$$eval('#favList .fn', x => x.map(e => e.textContent)), ['Surat.jpg']);
-  assert.equal(await star.getAttribute('aria-pressed'), 'true');
-  assert.equal(await star.getAttribute('aria-label'), 'Tanlanganlardan olib taşlaş');
-  await star.click();
+  assert.deepEqual(await page.$$eval('#favList .cov-n', x => x.map(e => e.textContent)), ['Surat.jpg']);
+  assert.equal(await row.locator('.rs').count(), 1, 'no star on the row of a favourite');
+  assert.equal(await row.locator('.rs').getAttribute('aria-label'), 'Tanlangan');
+  assert.match(await row.locator('.rmain').getAttribute('aria-describedby'), /rr\d+/, 'the star and time do not describe the row');
+  await row.locator('.rmain').dispatchEvent('contextmenu');
+  await page.locator('.act-sheet button', { hasText: 'Tanlanganlardan olib taşlaş' }).click();
   await page.waitForTimeout(700);
   assert.equal(await visible(page, '#favSec'), false);
-  assert.equal(await star.getAttribute('aria-pressed'), 'false');
+  assert.equal(await row.locator('.rs').count(), 0);
   assert.deepEqual(page.errors, []);
   await page.context().close();
 });
@@ -145,51 +156,62 @@ test('a touch hold opens the sheet once and does not open the file', { timeout: 
   await page.context().close();
 });
 
-test('first run: the welcome with three file tiles, no search, the same bottom bar', { timeout: 60000 }, async () => {
+test('first run: the welcome with three file tiles, no search, the same floating buttons', { timeout: 60000 }, async () => {
   const page = await app.open(browser, 'index.html', { seed: BRIDGE });
   assert.ok(await visible(page, '#hFirst'));
   assert.match(await page.textContent('#hFirst h2'), /Birinçi faylni oçing/);
   assert.equal(await page.locator('#hFirst .h-tiles b').count(), 3);
-  assert.equal(await visible(page, '#searchBtn'), false, 'nothing to search yet');
+  assert.equal(await visible(page, '#hSearch'), false, 'nothing to search yet');
   assert.ok(await visible(page, '#setBtn'));
   assert.ok(await visible(page, '#openBtn') && await visible(page, '#newBtn'));
   assert.equal(await visible(page, '#favSec'), false);
   assert.equal(await page.locator('#recent .rrow').count(), 0);
-  // the bottom bar sits at the bottom of the screen, its buttons are big enough
-  const bar = await page.$eval('.h-bar', f => { const r = f.getBoundingClientRect(), o = document.querySelector('#openBtn').getBoundingClientRect(); return { bottom: Math.round(r.bottom), h: o.height }; });
-  assert.deepEqual(bar, { bottom: 860, h: 56 });
+  // the floating buttons sit at the bottom right, big enough; the new-document button is an icon with a name
+  const fab = await page.evaluate(() => { const o = document.querySelector('#openBtn').getBoundingClientRect(), n = document.querySelector('#newBtn').getBoundingClientRect(); return { bottom: Math.round(o.bottom), right: Math.round(o.right), h: o.height, nh: n.height, nw: n.width }; });
+  assert.deepEqual(fab, { bottom: 840, right: 404, h: 52, nh: 52, nw: 52 });
+  assert.equal(await page.getAttribute('#newBtn', 'aria-label'), 'Yangi hujjat yoziş');
   await page.evaluate(() => I18N.setLang('ru'));
   assert.match(await page.textContent('#hFirst'), /Откройте первый файл/);
   assert.deepEqual(page.errors, []);
   await page.context().close();
 });
 
-test('search: filters favourites and recent files by name as you type; no result; clear; Escape and Back close it', { timeout: 60000 }, async () => {
+test('search: always there; filters favourites and recent files by name as you type; no result; clear; Escape and Back clear it', { timeout: 60000 }, async () => {
   const page = await open({ extra: `localStorage.setItem('bitik.fav.v1', JSON.stringify([{ id: 'a', uri: 'content://uz.bitik.muharrir.fav/a', name: 'Yillik hisobot.pdf', size: 1, t: 0 }, { id: 'b', uri: 'content://uz.bitik.muharrir.fav/b', name: 'Pasport.jpg', size: 1, t: 0 }]));` });
-  await page.click('#searchBtn');
+  assert.ok(await visible(page, '#hq'), 'the search field is not there');
+  await page.click('#hq');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'hq', 'the field is not focused');
-  assert.equal(await page.getAttribute('#searchBtn', 'aria-expanded'), 'true');
-  assert.equal(await visible(page, '.h-bar'), false, 'the bottom bar stays over the keyboard');
+  assert.equal(await visible(page, '#hFab'), false, 'the floating buttons stay over the keyboard');
+  assert.equal(await visible(page, '#hqClear'), false, 'a clear button with nothing to clear');
   await page.keyboard.type('HISOB');
-  assert.deepEqual(await page.$$eval('#favList .fn', x => x.map(e => e.textContent)), ['Yillik hisobot.pdf']);
+  assert.deepEqual(await page.$$eval('#favList .rn', x => x.map(e => e.textContent)), ['Yillik hisobot.pdf'], 'favourites are not filtered (as rows)');
   assert.deepEqual(await groups(page), [['Keça', ['Hisobot.xlsx']]]);
   assert.equal(await visible(page, '#hNone'), false);
+  assert.ok(await visible(page, '#hqClear'));
   await page.keyboard.type('zzz');
   assert.ok(await visible(page, '#hNone'), 'no "nothing found"');
   assert.equal(await visible(page, '#favSec'), false);
   await page.click('#hqClear');
   assert.equal(await page.inputValue('#hq'), '');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'hq', 'X should keep the field for typing');
   assert.equal(await page.locator('#recent .rrow').count(), 7);
   await page.keyboard.type('pdf');
   await page.keyboard.press('Escape');
-  assert.equal(await visible(page, '#hSearch'), false);
-  assert.equal(await page.locator('#recent .rrow').count(), 7, 'the filter stayed after closing');
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'searchBtn', 'the focus did not return');
-  assert.ok(await visible(page, '.h-bar'));
-  await page.click('#searchBtn');
+  assert.equal(await page.inputValue('#hq'), '');
+  assert.notEqual(await page.evaluate(() => document.activeElement.id), 'hq', 'Escape did not let the keyboard go');
+  assert.equal(await page.locator('#recent .rrow').count(), 7, 'the filter stayed after Escape');
+  assert.ok(await visible(page, '#hFab'));
+  assert.ok(await page.locator('#favList .cov').count() === 2, 'the shelf did not come back');
+  // Enter lets the keyboard go and keeps the results; Back clears them, then Back leaves the app
+  await page.click('#hq');
   await page.keyboard.type('ijara');
+  await page.keyboard.press('Enter');
+  assert.notEqual(await page.evaluate(() => document.activeElement.id), 'hq');
+  assert.deepEqual(await groups(page), [['Bugun', ['Ijara.pdf']]]);
+  assert.equal(await visible(page, '#hFab'), false, 'the buttons came back over the results');
   assert.equal(await page.evaluate(() => window.bitikBack()), true);
-  assert.equal(await visible(page, '#hSearch'), false);
+  assert.equal(await page.inputValue('#hq'), '');
+  assert.equal(await page.locator('#recent .rrow').count(), 7);
   assert.equal(await page.evaluate(() => window.bitikBack()), false, 'Back on the home page should leave the app');
   assert.deepEqual(page.errors, []);
   await page.context().close();
@@ -326,14 +348,15 @@ test('settings: the language row opens the picker; the whole home page and Setti
   assert.deepEqual((await calls(page, 'setLang')).pop(), ['en']);
   assert.equal(await page.textContent('#langVal'), 'English');
   const set = await page.innerText('#settings');
-  for (const w of ['Settings', 'App language', 'Appearance', 'System', 'Light', 'Dark', 'Night reading', 'Keep the screen on', 'About the app', 'Privacy policy', 'Licenses', 'Diagnostics', 'never goes online']) assert.ok(set.includes(w), 'missing "' + w + '"');
+  for (const w of ['Settings', 'App language', 'Appearance', 'System', 'Light', 'Dark', 'Night reading', 'Keep the screen on', 'File previews', 'Small pictures of favourites and photos', 'About the app', 'Privacy policy', 'Licenses', 'Diagnostics', 'never goes online']) assert.ok(set.includes(w), 'missing "' + w + '"');
   await page.evaluate(() => window.bitikBack());
   const home = await page.innerText('#homePane');
-  for (const w of ['Favourites', 'Today', 'Yesterday', 'Stopped at page 7', '42% read', 'Picture · 2,1 MB', 'Open a file', 'New', '1 more']) assert.ok(home.includes(w), 'missing "' + w + '" in\n' + home);
+  for (const w of ['Favourites', 'Today', 'Yesterday', 'Stopped at page 7', '42% read', 'Picture · 2,1 MB', 'Open a file', 'All · 5']) assert.ok(home.includes(w), 'missing "' + w + '" in\n' + home);
   assert.equal(await page.getAttribute('#setBtn', 'aria-label'), 'Settings');
-  assert.equal(await page.getAttribute('#newBtn', 'aria-label'), 'New document');
-  await page.click('#searchBtn');
-  assert.equal(await page.getAttribute('#hq', 'placeholder'), 'Type a file name…');
+  assert.equal(await page.getAttribute('#newBtn', 'aria-label'), 'Write a new document');
+  assert.equal(await page.getAttribute('#hq', 'placeholder'), 'Search by file name');
+  assert.equal(await page.getAttribute('#hq', 'aria-label'), 'Search by file name');
+  await page.click('#hq');
   await page.keyboard.type('zz');
   assert.match(await page.innerText('#hNone'), /Nothing found/);
   await page.keyboard.press('Escape');
@@ -345,12 +368,13 @@ test('settings: the language row opens the picker; the whole home page and Setti
   assert.match(await page.innerText('#homePane'), /Сегодня[\s\S]*Вчера/);
   await page.evaluate(() => I18N.setLang('uz'));
   const uz = await page.innerText('#homePane');
-  for (const w of ['Tanlanganlar', 'Bugun', 'Keça', 'Fayl oçiş', 'Yangi', 'Yana 1 ta']) assert.ok(uz.includes(w), 'missing "' + w + '"');
+  for (const w of ['Tanlanganlar', 'Bugun', 'Keça', 'Fayl oçiş', 'Hammasi · 5']) assert.ok(uz.includes(w), 'missing "' + w + '"');
+  assert.equal(await page.getAttribute('#newBtn', 'aria-label'), 'Yangi hujjat yoziş');
   assert.deepEqual(page.errors, []);
   await page.context().close();
 });
 
-test('layout: 360 px, long names, 0 / 1 / 60 recent files, light and dark, large text: nothing sticks out, the bar stays in reach', { timeout: 120000 }, async () => {
+test('layout: 360 px, long names, 0 / 1 / 60 recent files, light and dark, large text: nothing sticks out, the buttons stay in reach', { timeout: 120000 }, async () => {
   const long = 'Juda uzun nomli fayl — 2026-yil yanvar oyi uçun buxgalteriya hisoboti va soliq deklaratsiyasi (yakuniy nusxa).docx';
   for (const [count, scheme, zoom] of [[0, 'light', 1], [1, 'dark', 1], [60, 'light', 1], [60, 'dark', 1.3]]) {
     const page = await app.open(browser, 'index.html', { seed: BRIDGE + `if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); const now = Date.now();
@@ -362,14 +386,18 @@ test('layout: 360 px, long names, 0 / 1 / 60 recent files, light and dark, large
       await page.evaluate(l => I18N.setLang(l), lang);
       const r = await page.evaluate(() => {
         const W = document.documentElement.clientWidth, out = [];
-        for (const el of document.querySelectorAll('#homePane *')) { if (!el.offsetParent || el.closest('.vh')) continue; const b = el.getBoundingClientRect(); if (b.width && (b.right > W + 1 || b.left < -1)) out.push(el.className || el.tagName); }          // CSS zoom: rects are on screen
-        const bar = document.querySelector('.h-bar').getBoundingClientRect(), main = document.querySelector('#hMain');
-        return { out: out.slice(0, 5), stored: JSON.parse(localStorage.getItem('bitik.recent.v1')).length, rows: document.querySelectorAll('#recent .rrow').length, barBottom: Math.round(bar.bottom), wraps: [...document.querySelectorAll('.rn,.rm,.fn,#openBtn,#newBtn')].filter(e => e.scrollHeight > e.clientHeight + 2 || e.getClientRects().length > 1).length, scrolls: main.scrollHeight > main.clientHeight };
+        // the favourites strip scrolls sideways inside itself: its covers may sit past the edge, the strip may not
+        for (const el of document.querySelectorAll('#homePane *')) { if (!el.offsetParent || el.closest('.vh') || el.closest('#favList>li')) continue; const b = el.getBoundingClientRect(); if (b.width && (b.right > W + 1 || b.left < -1)) out.push(el.className || el.tagName); }          // CSS zoom: rects are on screen
+        const fab = document.querySelector('#openBtn').getBoundingClientRect(), main = document.querySelector('#hMain');
+        return { out: out.slice(0, 5), stored: JSON.parse(localStorage.getItem('bitik.recent.v1')).length, rows: document.querySelectorAll('#recent .rrow').length, fabBottom: Math.round(fab.bottom), pageScroll: document.documentElement.scrollWidth > W || main.scrollWidth > main.clientWidth,
+          wraps: [...document.querySelectorAll('.rn,.rm,.rr,#openBtn')].filter(e => e.scrollHeight > e.clientHeight + 2 || e.getClientRects().length > 1).length, names: [...document.querySelectorAll('.cov-n')].filter(e => e.scrollHeight > e.clientHeight + 2 && getComputedStyle(e).webkitLineClamp !== '2').length, scrolls: main.scrollHeight > main.clientHeight };
       });
       const what = `${count} files, ${scheme}, zoom ${zoom}, ${lang}`;
       assert.deepEqual(r.out, [], what + ': sticks out');
-      assert.equal(r.wraps, 0, what + ': a name, meta line or button wraps');
-      assert.equal(r.barBottom, 740, what + ': the bottom bar is not at the bottom');
+      assert.equal(r.wraps, 0, what + ': a name, meta line, time or button wraps');
+      assert.equal(r.names, 0, what + ': a cover name runs past its two lines');
+      assert.equal(r.pageScroll, false, what + ': the page scrolls sideways');
+      assert.ok(Math.abs(r.fabBottom - (740 - 20 * zoom)) <= 1, what + ': the floating buttons are not at the bottom: ' + r.fabBottom);
       if (count === 60) { assert.equal(r.rows, 40, 'the list keeps 40'); assert.ok(r.scrolls, 'the list does not scroll'); }
       if (process.env.BITIK_SHOTS) await page.screenshot({ path: `${process.env.BITIK_SHOTS}/home-${count}-${scheme}-${zoom}-${lang}.png` });
     }

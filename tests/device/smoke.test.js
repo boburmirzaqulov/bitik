@@ -16,9 +16,9 @@ let env;
 const ui = uz => d.ui(uz, env.locale);
 
 /* Bitik's screens, as the accessibility tree shows them. The viewer shows the file name in its top bar. The home
-   page, on first run and with files, has the "Fayl oçiş" button at the bottom and the settings button (an icon:
-   found by its aria-label) at the top; neither exists while the viewer or Settings show (hidden elements are not
-   exposed). Settings: its rows; "Fayl oçiş" is gone. */
+   page, on first run and with files, has the floating "Fayl oçiş" button at the bottom and the settings button (an
+   icon: found by its aria-label) at the top; neither exists while the viewer or Settings show (hidden elements are
+   not exposed). Settings: its rows; "Fayl oçiş" is gone. */
 const isHome = s => s.has(ui('Fayl oçiş')) && s.has(ui('Sozlamalar'));
 const isSettings = s => s.has({ contains: ui('Ilova tili') }) && s.has(ui('Diagnostika')) && !s.has(ui('Fayl oçiş'));          // the language row's name also holds the language
 /* a recent file's row: its accessible name is the file name, but a WebView may also hand over the meta line */
@@ -77,8 +77,8 @@ scenario('cold start shows the home page (first run), Settings open from it and 
   assert.match(out, /Status: ok/);
   const s = await d.waitScreen('the home page', isHome);
   assert.ok(s.has(ui('Birinçi faylni oçing')), 'the first-run welcome (app data is cleared before every scenario)');
-  assert.ok(s.has(ui('Yangi hujjat')) || s.has(ui('Yangi')), 'the new-document button');
-  assert.ok(!s.has(ui('Fayllardan qidiriş')), 'nothing to search on first run');
+  assert.ok(s.has(ui('Yangi hujjat yoziş')), 'the new-document button (an icon: found by its aria-label)');
+  assert.ok(!s.has(ui('Fayl nomi böyiça qidiriş')), 'nothing to search on first run (the field is hidden)');
   d.tap(s, s.find(ui('Sozlamalar')));
   const t = await d.waitScreen('Settings', isSettings);
   assert.ok(t.has({ contains: `Bitik ${VERSION}` }), `version ${VERSION} in Settings: the APK under test is this build`);

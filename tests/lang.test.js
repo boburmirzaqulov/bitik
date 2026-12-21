@@ -10,7 +10,7 @@ before(async () => { app.requireBuild(); browser = await app.launch(); });
 after(async () => { await browser.close(); });
 
 const RECORDING_BRIDGE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => (...a) => { window.__calls.push([k, ...a]); return k === 'openUri' ? '' : (k === 'favCheck' ? setTimeout(() => window.bitikCb(a[1], JSON.stringify(JSON.parse(a[0]).map(() => true))), 5) : undefined); } });
-  if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); const now = Date.now();
+  if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); const now = new Date().setHours(12, 0, 0, 0);          // noon: one file today, whatever the time
     localStorage.setItem('bitik.recent.v1', JSON.stringify([{ uri: 'content://x/1', name: 'Hisobot.xlsx', mime: '', size: 40000, t: now - 3600e3 }, { uri: 'content://x/2', name: 'Shartnoma.docx', mime: '', size: 80000, t: now - 30 * 86400e3 }])); }`;
 /* picks a language from the menu and reads the page in the same step: a reload or a later translation pass would not be seen.
    The editor has its own language button; on the home page the picker hangs off Settings › language. */
