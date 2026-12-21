@@ -45,3 +45,4 @@ assets/*
 # tests
 tests/.samples/
 tests/node_modules/
+tests/device/out/

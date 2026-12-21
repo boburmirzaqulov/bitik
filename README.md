@@ -58,15 +58,45 @@ npm test
 | `tests/fullscreen.test.js` | Bir bosishda toʻliq ekran: panellar yashirinishi, matn joyida qolishi, ikki marta bosish/sudrash/havolalar ta'sir qilmasligi, Ortga |
 | `tests/lang.test.js` | Til almashganda sahifa qayta yuklanmasligi, oʻzbekcha matn aynan tiklanishi, roʻyxatlar va hujjat matni |
 | `tests/zoom.test.js` | Kichraytirish fayl eni bilan cheklanishi, rezinadek tortilib qaytishi va titrash (PDF, Word, keng jadval, rasm) |
+| `tests/errlog.test.js` | Xatolar jurnali: kutilmagan xatolar yozilishi, qayta yuklashda saqlanishi, 50 ta bilan cheklanishi va takrorlarni sanashi, fayl nomi / token / `content://` / hujjat matni tozalanishi; «Diagnostika» oynasi: nusxalash, tozalash, Ortga, tarjima, tor ekranda pastki qator; muharrir xatolari |
+| `tests/restore.test.js` | Android ilovani fonda toʻxtatgandan keyin oxirgi hujjatga qaytish: sahifa ochiq hujjatni (faqat token) xabar qilishi, hujjat oʻqish joyida qayta ochilishi, arxiv ichidagi fayl, oʻqib boʻlmaydigan fayl, yangi fayl ustunligi, toʻliq ekran tiklanmasligi, muharrir |
 | `tests/home.test.js` | Bosh sahifa roʻyxatlari: tanlanganlar, soʻnggi fayllar, oʻchirish animatsiyasi |
 | `tests/units.test.js` | Lugʻat (tarjimalar toʻliqligi, yangi alifbo), lotin ↔ kirill oʻgirish qoidalari, havolalarni tasniflash |
+| `tests/device/smoke.test.js` | Androidʼda (emulyatorda, pastga qarang): ishga tushish, boshqa ilovadan ochish (VIEW, SEND, MediaStore URI), Ortga chaqirgan ilovaga qaytishi, soʻnggi fayllar (Telegram vaqtinchalik fayli kirmasligi), HOME va qaytish, ekran burilishi, tizim ilovani fonda toʻxtatgandan keyin ochiq hujjatga qaytish (oʻz oynasida va boshqa ilova vazifasida), «Diagnostika» oynasi; crash/ANR yoʻqligi |
 
 Namuna fayllardagi "hujum"lar zararsiz: ular faqat `window.PWNED` oʻzgaruvchisini oʻrnatishga urinadi, test esa
 shu sodir boʻlsa yiqiladi. Boshqa buildni sinash uchun: `BITIK_ASSETS=/yoʻl/assets npm test`.
 
-GitHub Actions (`.github/workflows/ci.yml`) har bir pull request va `main`ga pushda ikki ishni bajaradi:
-brauzer sinovlari va Android qismining kompilyatsiyasi (vaqtinchalik kalit bilan; natijasi reliz emas).
-Android qismining oʻzi (tasdiq oynasi, fayl koʻprigi) bu sinovlarda ishlatilmaydi: uni telefonda tekshirish kerak.
+GitHub Actions (`.github/workflows/ci.yml`) har bir pull request va `main`ga pushda uch ishni bajaradi:
+brauzer sinovlari, Android qismining kompilyatsiyasi (vaqtinchalik kalit bilan; natijasi reliz emas) va
+shu APKʼni Android emulyatorida sinash.
+
+### Qurilmada sinov (`tests/device/`)
+
+Brauzer sinovlari Android qismini ishlatmaydi: intentlar, Ortga va vazifalar (task) steki, fayl serveri
+(`/__file/...`), `content://` ruxsatlari, ekran burilishi. Buni `tests/device/` tekshiradi: haqiqiy Android
+tizimida (CIʼda API 35 emulyatori) ilovani kompyuterdan `adb` orqali boshqaradi — Gradle ham, instrumentation APK ham yoʻq.
+
+- Ekran `uiautomator dump` bilan oʻqiladi: WebView sahifadagi matn va tugma nomlarini accessibility daraxtida beradi.
+  Qaysi oyna ochiqligi va vazifalar `dumpsys activity` dan olinadi. Har bir kutish — muddatli soʻrov, qatʼiy `sleep` yoʻq.
+- Fayl ilovaga ikki yoʻl bilan beriladi: `tests/device/caller/` — faqat sinov uchun kichik ilova («boshqa ilova»:
+  Telegram, fayl menejeri), namunani oʻz `content://` provayderidan oʻqish ruxsati bilan VIEW yoki SEND qilib yuboradi;
+  yoki `adb push` + MediaStore URI + `am start --grant-read-uri-permission`.
+- Har bir ssenariydan oldin ilova toʻxtatiladi va maʼlumotlari tozalanadi (`pm clear`), oxirida logcatʼda
+  ilovaning crash yoki ANRʼi yoʻqligi tekshiriladi. Yiqilgan ssenariyning skrinshoti, `uiautomator` XML,
+  `dumpsys` va logcat `tests/device/out/failures/` ga yoziladi (CIʼda artefakt sifatida yuklanadi).
+- Interfeys tili tizim tiliga ergashadi; kutilgan yozuvlar shu til uchun `web/i18n-dict.js` dan olinadi.
+
+Oʻz kompyuterida (emulyator yoki sinov telefoni `adb devices` da koʻrinib tursin; JDK va Android SDK kerak):
+
+```bash
+./build.sh && python3 tests/make_samples.py
+tests/device/run.sh                           # ANDROID_SERIAL=... bir nechta qurilma boʻlsa
+```
+
+Testlar Bitikni oʻchirib qayta oʻrnatadi va maʼlumotlarini tozalaydi, shuning uchun haqiqiy telefonda faqat
+`BITIK_DEVICE_WIPE=1` bilan ishlaydi. `BITIK_DEVICE_EVIDENCE=1` oʻtgan ssenariylar dalilini ham `out/passed/` ga yozadi.
+Havolani boshqa ilovada ochishdan oldingi tasdiq oynasi hali faqat qoʻlda tekshiriladi.
 
 ## Litsenziya
 

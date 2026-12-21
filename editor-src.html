@@ -407,6 +407,7 @@ button,input,select{font:inherit;color:inherit}
 'use strict';
 const $ = s => document.querySelector(s);
 const T = window.T || ((s, v) => v ? s.replace(/\{(\w+)\}/g, (m, n) => v[n] != null ? v[n] : m) : s);
+const logErr = window.logErr || (() => {});          // errlog.js (absent outside the app): never break a catch
 const doc = $('#doc'), sheet = $('#sheet'), zoomer = $('#zoomer'), desk = $('#desk');
 
 /* ---------- icons ---------- */
@@ -465,6 +466,8 @@ const MARGINS = [
   {id:'wide', name:'Keng', l:50.8, r:50.8, t:25.4, b:25.4}
 ];
 const S = { title:'Nomsiz hujjat', m:{...MARGINS[0]}, orient:'p', size:'A4', marks:true, zoom:null };
+let openingName = '';          // the file being opened: kept out of the error journal, like the title
+if (window.BitikErr) BitikErr.setContext({ secrets: () => [S.title, openingName] });
 const mm2px = mm => mm * 96 / 25.4;
 const pageMM = () => { const [w,h] = PAGES[S.size]; return S.orient === 'l' ? [h,w] : [w,h]; };
 
@@ -497,7 +500,7 @@ document.addEventListener('mousedown', e => {
 const H = { undo:[], redo:[], last:null, t:null };
 function caretOffsets(){
   const s = getSelection(); if(!s.rangeCount || !doc.contains(s.anchorNode)) return null;
-  const r = s.getRangeAt(0); const off = (n,o) => { const x=document.createRange(); x.setStart(doc,0); try{ x.setEnd(n,o);}catch{return 0} return x.toString().length; };
+  const r = s.getRangeAt(0); const off = (n,o) => { const x=document.createRange(); x.setStart(doc,0); try{ x.setEnd(n,o);}catch{return 0 /* node left the document */} return x.toString().length; };
   return [off(r.startContainer, r.startOffset), off(r.endContainer, r.endOffset)];
 }
 function setCaret(a, b){
@@ -581,7 +584,7 @@ function closestIn(node, sel){ let n = node && (node.nodeType === 1 ? node : nod
 let stateQ = false;
 function queueState(){ if (stateQ) return; stateQ = true; requestAnimationFrame(() => { stateQ = false; updateState(); }); }
 function updateState(){
-  document.querySelectorAll('[data-state]').forEach(b => { let v=false; try{ v = document.queryCommandState(b.dataset.state);}catch{} b.setAttribute('aria-pressed', v ? 'true' : 'false'); });
+  document.querySelectorAll('[data-state]').forEach(b => { let v=false; try{ v = document.queryCommandState(b.dataset.state);}catch{ /* unsupported command */ } b.setAttribute('aria-pressed', v ? 'true' : 'false'); });
   const node = savedRange && savedRange.startContainer;
   const el = node && (node.nodeType === 1 ? node : node.parentElement);
   if (el && doc.contains(el)) {
@@ -780,7 +783,7 @@ $('#imgIn').addEventListener('change', async e => {
     const cw = contentWidthPx();
     const pct = Math.min(100, Math.round(im.naturalWidth / cw * 100));
     run(() => { restoreSel(); document.execCommand('insertHTML', false, `<img src="${url}" alt="" style="width:${pct}%">`); });
-  } catch { toast('Rasmni oçib bölmadi. PNG yoki JPG faylni tanlang.'); }
+  } catch (err) { logErr('editor.image', err); toast('Rasmni oçib bölmadi. PNG yoki JPG faylni tanlang.'); }
 });
 const readAsDataURL = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
 const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
@@ -971,7 +974,7 @@ const KEY = 'bitik.doc.v1';
 function setSaveState(s){ $('#savestate').textContent = s === '…' ? 'Saqlanmoqda…' : s; }
 function persist(){
   try { localStorage.setItem(KEY, JSON.stringify({ html: doc.innerHTML, S })); setSaveState('Brauzerda saqlandi'); }
-  catch { setSaveState(''); }
+  catch (e) { logErr('editor.persist', e); setSaveState(''); }          // usually storage full: the draft is not kept
 }
 window.bitikFlush = () => { commit(); persist(); };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { clearTimeout(saveT); persist(); } });
@@ -1301,7 +1304,7 @@ function imgRunXml(img){
   let ext = m[1].toLowerCase(), b64 = m[2];
   if (ext === 'jpg') ext = 'jpeg';
   if (!['png', 'jpeg', 'gif'].includes(ext)) {
-    try { const c = document.createElement('canvas'); c.width = img.naturalWidth || 1; c.height = img.naturalHeight || 1; c.getContext('2d').drawImage(img, 0, 0); b64 = c.toDataURL('image/png').split(',')[1]; ext = 'png'; } catch { return ''; }
+    try { const c = document.createElement('canvas'); c.width = img.naturalWidth || 1; c.height = img.naturalHeight || 1; c.getContext('2d').drawImage(img, 0, 0); b64 = c.toDataURL('image/png').split(',')[1]; ext = 'png'; } catch (e) { logErr('docx.image', e); return ''; }
   }
   const n = ++X.img, name = `image${n}.${ext}`, rid = 'rId' + (X.rid++);
   X.media.push({ name, b64 }); X.exts.add(ext);
@@ -1417,7 +1420,7 @@ let exporting = false;
 async function exportDocx(){
   if (exporting) return; exporting = true; toast('Word fayli tayyorlanmoqda…');
   try { const blob = await buildDocx(); await offerFile(fileBase() + '.docx', blob); }
-  catch (e) { console.error(e); toast(/JSZip/.test(e && e.message) ? 'Kutubxona yuklanmadi. Internetni tekşirib, qayta urining.' : 'Word faylini yaratib bölmadi'); }
+  catch (e) { console.error(e); logErr('docx.export', e); toast(/JSZip/.test(e && e.message) ? 'Kutubxona yuklanmadi. Internetni tekşirib, qayta urining.' : 'Word faylini yaratib bölmadi'); }
   finally { exporting = false; }
 }
 window.__bitik = { buildDocx, lat2cyr, cyr2lat, fixApos, toNewAlpha, toOldAlpha };
@@ -1428,7 +1431,8 @@ $('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.ta
 window.bitikOpenBase64 = (name, b64) => { const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); openFileObj(new File([u8], name)); };
 window.bitikSaved = (ok, name) => toast(ok ? `«${name}» saqlandi` : 'Saqlaş bekor qilindi');
 async function openFileObj(f){
-  const name = f.name.replace(/\.[^.]+$/, '');
+  const name = f.name.replace(/\.[^.]+$/, ''), ext = (/\.([a-z0-9]+)$/i.exec(f.name) || [])[1];
+  openingName = f.name;
   try {
     let html;
     if (/\.docx$/i.test(f.name)) {
@@ -1444,7 +1448,7 @@ async function openFileObj(f){
     run(() => { doc.innerHTML = clean(html) || '<p><br></p>'; });
     setTitle(name); setCaret(0, 0); desk.scrollTop = 0;
     toast(`«${f.name}» oçildi`);
-  } catch (err) { console.error(err); toast(/mammoth/.test(err && err.message) ? 'Kutubxona yuklanmadi. Internetni tekşirib, qayta urining.' : 'Bu faylni oçib bölmadi. .docx, .html yoki .txt tanlang.'); }
+  } catch (err) { console.error(err); logErr('editor.open', err, { ext }); toast(/mammoth/.test(err && err.message) ? 'Kutubxona yuklanmadi. Internetni tekşirib, qayta urining.' : 'Bu faylni oçib bölmadi. .docx, .html yoki .txt tanlang.'); }
 }
 desk.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
 desk.addEventListener('drop', e => {
@@ -1497,7 +1501,7 @@ let restored = false;
 try {
   const d = JSON.parse(localStorage.getItem(KEY) || 'null');
   if (d && typeof d.html === 'string') { doc.innerHTML = clean(d.html) || '<p><br></p>'; Object.assign(S, d.S || {}); S.m = { ...MARGINS[0], ...(d.S && d.S.m) }; restored = true; }
-} catch {}
+} catch (e) { logErr('editor.restore', e); }
 if (!restored) doc.innerHTML = SAMPLE;
 if (!restored) S.title = T('Nomsiz hujjat');
 $('#title').value = S.title;
@@ -1523,14 +1527,14 @@ if (qp.get('open')) history.replaceState(null, '', location.pathname);
 if (openArg) {
   fetch(openArg).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
     .then(b => openFileObj(new File([b], qp.get('name') || 'Hujjat.docx')))
-    .catch(() => toast('Faylni muharrirga yuklab bölmadi'));
+    .catch(e => { logErr('editor.openArg', e); toast('Faylni muharrirga yuklab bölmadi'); });
   history.replaceState(null, '', location.pathname);
 }
 if (qp.get('handoff')) {
   new Promise((res, rej) => { const r = indexedDB.open('bitik', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })
     .then(db => new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'), st = tx.objectStore('kv'), g = st.get('handoff'); g.onsuccess = () => { st.delete('handoff'); res(g.result); }; g.onerror = () => rej(g.error); }))
     .then(v => { if (!v || !v.blob) throw new Error('empty'); return openFileObj(new File([v.blob], v.name || 'Hujjat.docx')); })
-    .catch(() => toast(T('Faylni muharrirga yuklab bölmadi')));
+    .catch(e => { logErr('editor.handoff', e); toast(T('Faylni muharrirga yuklab bölmadi')); });
   history.replaceState(null, '', location.pathname);
 }
 if (qp.get('import')) {
@@ -1538,10 +1542,10 @@ if (qp.get('import')) {
     const d = JSON.parse(sessionStorage.getItem('bitik.import') || 'null');
     if (d && typeof d.html === 'string') { run(() => { doc.innerHTML = clean(d.html) || '<p><br></p>'; }); setTitle(d.name || 'Hujjat'); setCaret(0, 0); toast(`«${d.name}» muharrirga oçildi`); }
     sessionStorage.removeItem('bitik.import');
-  } catch {}
+  } catch (e) { logErr('editor.import', e); }
   history.replaceState(null, '', location.pathname);
 }
-window.bitikSyncBars = () => { try { const cs = getComputedStyle(document.documentElement), c = cs.getPropertyValue('--chrome').trim(); window.BitikAndroid && window.BitikAndroid.setBars && window.BitikAndroid.setBars(c, c); } catch {} };
+window.bitikSyncBars = () => { try { const cs = getComputedStyle(document.documentElement), c = cs.getPropertyValue('--chrome').trim(); window.BitikAndroid && window.BitikAndroid.setBars && window.BitikAndroid.setBars(c, c); } catch (e) { logErr('bridge.setBars', e); } };
 window.bitikSyncBars(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', window.bitikSyncBars);
 if (window.BitikAndroid) { const ab = $('#appBack'); ab.hidden = false; ab.onclick = () => { window.bitikFlush && window.bitikFlush(); if (history.length > 1) history.back(); else location.href = 'index.html'; }; }
 })();
