@@ -25,7 +25,7 @@ const FAKE_BRIDGE = `window.BitikAndroid = new Proxy({}, { get: (t, k) =>
   : k === 'openUri' ? () => '' : () => {} });`;
 
 /**
- * Opens an app page in a fresh browser context.
+ * Opens an app page in a fresh browser context (opts: touch, lang, bridge, seed, reducedMotion, viewport, colorScheme or dark).
  * The returned page carries what happened on it:
  *   page.hits   values a hostile payload reported (window.PWNED = n); must stay empty
  *   page.ext    addresses outside the app that the page tried to open (the phone asks the user first)
@@ -33,7 +33,7 @@ const FAKE_BRIDGE = `window.BitikAndroid = new Proxy({}, { get: (t, k) =>
  *   page.errors uncaught errors and console errors, including CSP violations
  */
 async function open(browser, pageName, opts = {}) {
-  const ctx = opts.context || await browser.newContext({ viewport: { width: 420, height: 860 }, acceptDownloads: true, hasTouch: !!opts.touch, reducedMotion: opts.reducedMotion ? 'reduce' : 'no-preference' });
+  const ctx = opts.context || await browser.newContext({ viewport: opts.viewport || { width: 420, height: 860 }, acceptDownloads: true, hasTouch: !!opts.touch, reducedMotion: opts.reducedMotion ? 'reduce' : 'no-preference', colorScheme: opts.colorScheme || (opts.dark ? 'dark' : 'light') });
   if (!opts.context) {
     await ctx.route(/^https:\/\/appassets\.androidplatform\.net\//, route => {
       const u = new URL(route.request().url());

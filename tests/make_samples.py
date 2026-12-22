@@ -234,4 +234,226 @@ for c in range(1, 31):
         ws.cell(r, c, r * c)
 wb.save(out('keng.xlsx'))
 
+
+# --- Word reading view (reading.test.js): one synthetic document with every construct that fights a phone screen
+def rich_docx():
+    from docx.enum.section import WD_ORIENT, WD_SECTION
+    from docx.enum.table import WD_TABLE_ALIGNMENT
+    from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT, WD_BREAK
+    from docx.opc.constants import CONTENT_TYPE as CT
+    from docx.opc.packuri import PackURI
+    from docx.opc.part import Part
+    from docx.oxml import parse_xml
+    from docx.shared import Cm, Pt, RGBColor
+    from PIL import Image, ImageDraw
+
+    d = docx.Document()
+    st = d.styles['Normal']
+    st.font.name, st.font.size = 'Times New Roman', Pt(12)
+    sec = d.sections[0]
+    sec.page_width, sec.page_height = Cm(21), Cm(29.7)
+    sec.left_margin = sec.right_margin = Cm(2.5)
+
+    def field(par, instr):             # a PAGE field, as Word stores page numbers
+        for kind in ('begin', None, 'end'):
+            r = OxmlElement('w:r')
+            if kind:
+                fc = OxmlElement('w:fldChar'); fc.set(qn('w:fldCharType'), kind); r.append(fc)
+            else:
+                it = OxmlElement('w:instrText'); it.set(qn('xml:space'), 'preserve'); it.text = instr; r.append(it)
+            par._p.append(r)
+    hp = sec.header.paragraphs[0]; hp.text = 'HEADERMARK Bitik sinov idorasi — sahifa '; field(hp, ' PAGE ')
+    fp = sec.footer.paragraphs[0]; fp.text = 'FOOTERMARK '; field(fp, ' PAGE '); fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+    p = d.add_paragraph('Tuman kommunal xizmatlar bölimiga'); p.paragraph_format.left_indent = Cm(9)      # the addressee block: a huge indent
+    p = d.add_paragraph('[F.I.Ş.] tomonidan'); p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    p = d.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r = p.add_run('ARIZA'); r.bold = True; r.font.size = Pt(16)
+    d.add_heading('1. Umumiy qoidalar', level=1)
+    p = d.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    p.add_run('Men yuqorida körsatilgan manzilda yaşayman. ')
+    r = p.add_run('Sönggi uç oy davomida '); r.bold = True
+    r = p.add_run('issiq suv taminotida '); r.italic = True
+    r = p.add_run('uzilişlar kuzatilmoqda'); r.font.color.rgb = RGBColor(0xC0, 0x00, 0x00)
+    p.add_run(', şu sababli tölovni qayta hisoblab berişingizni söragan edim. ' * 3)
+    fn_par = p
+    d.add_heading('1.1. Ilova qilingan hujjatlar', level=2)
+    for t in ('Pasport nusxasi', 'Sönggi tölov kvitansiyalari', 'Uy-joy mulkdorlari şirkati malumotnomasi'):
+        d.add_paragraph(t, style='List Number')
+    for t in ('Birinçi band', 'Ikkinçi band'):
+        d.add_paragraph(t, style='List Bullet')
+    p = d.add_paragraph('Katta xatboşi çekinişi: bu matn birinçi qatorda juda katta çekiniş bilan boşlanadi va telefon ekranidan çiqib ketmasligi kerak.')
+    p.paragraph_format.first_line_indent = Cm(8)
+    p = d.add_paragraph('Çapdan katta çekiniş: INDENTMARK bu xatboşi çapdan 12 santimetr surilgan, lekin öqiş rejimida ekranga sigişi kerak.')
+    p.paragraph_format.left_indent = Cm(12)
+    p = d.add_paragraph('Sana: [SANA]\tImzo: __________'); p.paragraph_format.tab_stops.add_tab_stop(Cm(16), WD_TAB_ALIGNMENT.RIGHT)
+    d.add_paragraph('LONGMARK ' + 'Uzunsözbölinmaydigan' * 16 + ' https://example.uz/' + 'a' * 120)
+    p = d.add_paragraph('Öngga tekislangan xatboşi: RIGHTMARK'); p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    p = d.add_paragraph('Örtaga tekislangan xatboşi: CENTERMARK'); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+    # a fixed-width table much wider than the page (12 columns x 3 cm)
+    t = d.add_table(rows=4, cols=12); t.style = 'Table Grid'; t.autofit = False; t.alignment = WD_TABLE_ALIGNMENT.LEFT
+    for ri, row in enumerate(t.rows):
+        for ci, cell in enumerate(row.cells):
+            cell.width = Cm(3); cell.text = ('Ustun %d' % (ci + 1)) if ri == 0 else '%d,%d WIDECELL' % (ri, ci)
+    tw = t._tbl.tblPr.find(qn('w:tblW'))
+    if tw is None:
+        tw = OxmlElement('w:tblW'); t._tbl.tblPr.append(tw)
+    tw.set(qn('w:w'), str(int(36 / 2.54 * 1440))); tw.set(qn('w:type'), 'dxa')
+    d.add_paragraph('Jadvaldan keyingi matn.')
+    t = d.add_table(rows=2, cols=3); t.style = 'Table Grid'
+    for ci, s in enumerate(('Viloyat', 'Reja', 'Ijro')): t.cell(0, ci).text = s
+    for ci, s in enumerate(('Navoiy', '120', '98%')): t.cell(1, ci).text = s
+
+    # a picture wider than a phone (15 cm), and one anchored (floating) picture
+    im = Image.new('RGB', (900, 300), (30, 110, 122)); g = ImageDraw.Draw(im)
+    g.rectangle([20, 20, 880, 280], outline=(255, 255, 255), width=8)
+    buf = io.BytesIO(); im.save(buf, 'PNG'); buf.seek(0)
+    d.add_paragraph('Rasm IMGMARK:')
+    d.add_picture(buf, width=Cm(15))
+    buf.seek(0)
+    d.add_paragraph().add_run().add_picture(buf, width=Cm(14))
+    inline = d.paragraphs[-1]._p.xpath('.//wp:inline')[0]
+    anchor = parse_xml(
+        '<wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="114300" distR="114300" '
+        'simplePos="0" relativeHeight="2" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/>'
+        '<wp:positionH relativeFrom="column"><wp:align>left</wp:align></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV>'
+        '</wp:anchor>')
+    for child in list(inline):
+        anchor.append(child)
+    sq = OxmlElement('wp:wrapSquare'); sq.set('wrapText', 'bothSides')
+    ext = anchor.find(qn('wp:effectExtent'))
+    (ext if ext is not None else anchor.find(qn('wp:extent'))).addnext(sq)       # the schema wants the wrap right after the extents
+    inline.getparent().replace(inline, anchor)
+    d.add_paragraph('Suzib yuruvçi rasm atrofidagi matn. ' * 6)
+
+    # a VML text box (what many older documents and templates contain)
+    p = d.add_paragraph()
+    p._p.append(parse_xml(
+        '<w:r xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:v="urn:schemas-microsoft-com:vml"><w:pict>'
+        '<v:shape style="position:absolute;margin-left:300pt;margin-top:0;width:380pt;height:60pt" fillcolor="#EEF5F6"><v:textbox>'
+        '<w:txbxContent><w:p><w:r><w:t>TEXTBOXMARK matn qutisi içidagi yozuv</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r>'))
+
+    # a footnote (python-docx has no API for it: add the part by hand)
+    W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+    fxml = ('<w:footnotes xmlns:w="%s"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>'
+            '<w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>'
+            '<w:footnote w:id="1"><w:p><w:r><w:t xml:space="preserve">FOOTNOTEMARK izoh matni.</w:t></w:r></w:p></w:footnote></w:footnotes>' % W)
+    fpart = Part(PackURI('/word/footnotes.xml'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml', fxml.encode(), d.part.package)
+    d.part.relate_to(fpart, 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes')
+    fn_par._p.append(parse_xml('<w:r xmlns:w="%s"><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="1"/></w:r>' % W))
+
+    for i in range(1, 21):
+        d.add_paragraph('Asosiy matn %d-xatboşi: tomonlar öz majburiyatlarini öz vaqtida bajaradi va hisobot beradi.' % i)
+
+    # a landscape section, then a two-column section
+    s2 = d.add_section(WD_SECTION.NEW_PAGE)
+    s2.orientation = WD_ORIENT.LANDSCAPE; s2.page_width, s2.page_height = Cm(29.7), Cm(21)
+    d.add_paragraph('LANDSCAPEMARK Albom sahifadagi matn. ' * 8)
+    s3 = d.add_section(WD_SECTION.NEW_PAGE)
+    s3.orientation = WD_ORIENT.PORTRAIT; s3.page_width, s3.page_height = Cm(21), Cm(29.7)
+    cols = OxmlElement('w:cols'); cols.set(qn('w:num'), '2'); cols.set(qn('w:space'), '720'); s3._sectPr.append(cols)
+    for i in range(1, 9):
+        d.add_paragraph('COLUMNMARK %d. Ikki ustunli bölimdagi matn, gazeta kabi terilgan.' % i)
+    d.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
+    d.add_paragraph('Oxirgi sahifa ENDMARK.')
+    d.save(out('oqish.docx'))
+
+
+def outdent_docx():
+    """Text and a table pulled left of the page margin with a negative indent, the way wide tables are often fitted on a
+    sheet: the paragraph starts 1.25 cm outside the text area, and so does the table (which is wider than the text area)."""
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Cm, Twips
+    d = docx.Document()
+    sec = d.sections[0]; sec.page_width, sec.page_height = Twips(11906), Twips(16838)
+    sec.left_margin, sec.right_margin, sec.top_margin, sec.bottom_margin = Twips(1701), Twips(850), Twips(1134), Twips(1134)
+    p = d.add_paragraph('NEGMARK boşlanişi: bu xatboşi sahifa hoşiyasidan çapga çiqarilgan, lekin öqiş körinişida birinçi harflari ekranda turişi kerak. ' * 2)
+    p.paragraph_format.left_indent = Twips(-709)
+    p = d.add_paragraph('ÖNGMARK holatiga'); p.paragraph_format.left_indent = Twips(-709); p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    p = d.add_paragraph('Oxiri hoşiyadan öngga çiqqan xatboşi, soʻnggi sözi ENDNEG. ' * 3); p.paragraph_format.right_indent = Twips(-600)
+    p = d.add_paragraph('Osma xatboşi HANGMARK: birinçi qatori çapga çiqqan, qolgani içkarida. ' * 2); p.paragraph_format.first_line_indent = Twips(-500)
+    widths = (387, 1699, 828, 701, 1123, 1403, 841, 842, 2665)
+    t = d.add_table(rows=3, cols=len(widths)); t.style = 'Table Grid'; t.autofit = False
+    for ri, row in enumerate(t.rows):
+        for ci, cell in enumerate(row.cells):
+            cell.width = Twips(widths[ci]); cell.text = ('T%d' % (ci + 1)) if ri == 0 else ('LASTCOL %d' % ri if ci == len(widths) - 1 else '%d.%d' % (ri, ci))
+    pr = t._tbl.tblPr
+    for tag, attrs in (('w:tblW', {'w:w': '10489', 'w:type': 'dxa'}), ('w:tblInd', {'w:w': '-709', 'w:type': 'dxa'}), ('w:tblLayout', {'w:type': 'fixed'})):
+        el = pr.find(qn(tag))
+        if el is None:
+            el = OxmlElement(tag); pr.append(el)
+        for k, v in attrs.items(): el.set(qn(k), v)
+    d.add_paragraph('Jadvaldan keyin.')
+    d.save(out('manfiy.docx'))
+
+
+def long_docx():
+    """Thousands of paragraphs (mode switch speed, reading place in a long text)."""
+    from docx.shared import Pt
+    d = docx.Document()
+    d.styles['Normal'].font.size = Pt(11)
+    for b in range(1, 81):
+        d.add_heading('%d-bob' % b, level=1)
+        for k in range(1, 51):
+            n = (b - 1) * 50 + k
+            d.add_paragraph('XB%05d. Bu uzun hujjatning %d-xatboşi: tomonlar kelişuv şartlarini bajaradi, hisobot beradi va natijani tekşiradi.' % (n, n))
+    d.save(out('uzun.docx'))
+
+
+rich_docx()
+outdent_docx()
+long_docx()
+
+# a broken .docx: a zip with a cut-off document part (the viewer must fall back to its error card)
+with zipfile.ZipFile(out('buzuq.docx'), 'w') as z:
+    z.writestr('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>')
+    z.writestr('word/document.xml', '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>yar')
+
+# --- Word 97-2003 binary .doc is not generated (no free writer); the Word-HTML .doc kind is: a lex.uz-like page
+with open(out('lex.doc'), 'w', encoding='utf-8') as f:
+    f.write('<html xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>p.MsoNormal{font-size:12.0pt;font-family:"Times New Roman"}'
+            'h1{font-size:16pt;text-align:center}</style></head><body><div class="WordSection1"><h1>QONUN</h1>'
+            + ''.join('<p class="MsoNormal">%d-modda. LEXMARK%d Fuqarolar öz huquqlaridan foydalanadi va qonunga rioya qiladi.</p>' % (i, i) for i in range(1, 121))
+            + '</div></body></html>')
+
+# --- home page pictures (thumbs.test.js): a first page with a coloured picture, an ordinary deck, a small photo
+# stored on its side (EXIF 6, under the size the viewer shows as a plain <img>), an RTF letter
+def thumb_samples():
+    from PIL import Image, ImageDraw
+    from docx.shared import Inches as DIn
+    im = Image.new('RGB', (400, 240), (30, 90, 200))
+    ImageDraw.Draw(im).rectangle([40, 40, 200, 200], fill=(240, 180, 20))
+    buf = io.BytesIO(); im.save(buf, 'PNG'); buf.seek(0)
+    d = docx.Document()
+    d.add_heading('Muqova sinovi', level=1)
+    d.add_paragraph('Birinchi sahifada rasm bor: tanlangan faylning muqovasida u ham körinadi.')
+    d.add_picture(buf, width=DIn(4))
+    for i in range(1, 30):
+        d.add_paragraph('Xatboşi %d. Oddiy matn.' % i)
+    d.save(out('muqova.docx'))
+
+    pr = Presentation()
+    for k in range(1, 4):
+        sl = pr.slides.add_slide(pr.slide_layouts[1])
+        sl.shapes.title.text = 'Taqdimot %d-slayd' % k
+        sl.placeholders[1].text = 'Bitta band\nIkkinchi band'
+    pr.save(out('taqdimot.pptx'))
+
+    w, h = 1200, 900                     # 1.08 MP: shown as it is, not through the worker
+    im = Image.new('RGB', (w, h), (214, 208, 196))
+    dr = ImageDraw.Draw(im)
+    dr.rectangle([60, 60, w - 60, h - 60], fill=(246, 244, 238))
+    for y in range(120, h - 120, 30):
+        dr.rectangle([100, y, w - 100, y + 8], fill=(40, 40, 40))
+    dr.rectangle([60, 60, 260, 260], fill=(220, 0, 0))
+    exif = Image.Exif(); exif[274] = 6
+    im.save(out('foto-kichik.jpg'), 'JPEG', quality=85, exif=exif.tobytes())
+
+    with open(out('xat.rtf'), 'w', encoding='latin1') as f:
+        f.write('{\\rtf1\\ansi {\\b Rasmiy xat}\\par ' + ' '.join('Qator %d: matn.\\par' % i for i in range(1, 60)) + '}')
+
+
+thumb_samples()
+
 print('samples:', ', '.join(sorted(os.listdir(OUT))))

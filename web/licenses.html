@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Litsenziyalar</title><link rel="stylesheet" href="fonts/fonts.css">
+<title>Litsenziyalar</title><script src="theme.js"></script><link rel="stylesheet" href="fonts/fonts.css">
 <style>
-:root{--bg:#E4E8E6;--card:#F8F9F8;--ink:#1A2422;--muted:#5C6966;--line:#D2D9D6;--accent:#0F6E7A;--chrome:#F8F9F8;--chrome-2:#EDF1EF;--accent-soft:#D5EBEC;--ui:"Golos Text",system-ui,sans-serif}
-@media (prefers-color-scheme: dark){:root{--bg:#111816;--card:#19211F;--ink:#E3EAE8;--muted:#93A19D;--line:#2F3B38;--accent:#52B5BE;--chrome:#19211F;--chrome-2:#232D2A;--accent-soft:#1D3A3D;color-scheme:dark}}
+:root{--L:initial;--D: ;--bg:var(--L,#E4E8E6) var(--D,#111816);--card:var(--L,#F8F9F8) var(--D,#19211F);--ink:var(--L,#1A2422) var(--D,#E3EAE8);--muted:var(--L,#5C6966) var(--D,#93A19D);--line:var(--L,#D2D9D6) var(--D,#2F3B38);--accent:var(--L,#0F6E7A) var(--D,#52B5BE);--chrome:var(--L,#F8F9F8) var(--D,#19211F);--chrome-2:var(--L,#EDF1EF) var(--D,#232D2A);--accent-soft:var(--L,#D5EBEC) var(--D,#1D3A3D);--ui:"Golos Text",system-ui,sans-serif}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--L: ;--D:initial;color-scheme:dark}}
+:root[data-theme="dark"]{--L: ;--D:initial;color-scheme:dark}
 *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--ui)}
 .top{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:8px 12px}
 .top a{display:grid;place-items:center;width:42px;height:42px;border-radius:10px;color:var(--ink)}

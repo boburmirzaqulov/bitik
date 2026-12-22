@@ -51,16 +51,21 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -222,6 +227,7 @@ public class MainActivity extends Activity {
                 if (!isAppOrigin(u)) return null;
                 String path = u.getPath() == null ? "/" : u.getPath();
                 if (path.startsWith("/__file/")) return serveFile(path.substring(8), req.getRequestHeaders());
+                if (path.startsWith("/__thumb/")) return serveThumb(path.substring(9));
                 return serveAsset(path);
             }
 
@@ -379,6 +385,62 @@ public class MainActivity extends Activity {
         }
     }
 
+    /* ---------------- home page pictures (web/thumbs.js) ----------------
+       Covers of favourite documents and small pictures of recent photos, drawn by the page and kept here only to be
+       shown again: files in getNoBackupFilesDir()/thumbs (never in a backup or a device-to-device transfer; app-private),
+       each named by a random id the page chose (24 hex digits: nothing of the file's name), served at /__thumb/<id>.
+       The page holds the index and decides what may exist; this side only checks what it is given. All disk work runs
+       on one thread shared by every screen, so writes, deletes and listings happen in the order they were asked for. */
+    private static final Pattern THUMB_ID = Pattern.compile("[0-9a-f]{24}");
+    private static final int THUMB_MAX = 80 * 1024, THUMB_B64_MAX = (THUMB_MAX + 2) / 3 * 4 + 16, THUMB_FILES = 100;
+    private static final ExecutorService THUMB_IO = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "bitik-thumbs"); t.setDaemon(true); return t;
+    });
+
+    private File thumbDir() {
+        return new File(getNoBackupFilesDir(), "thumbs");
+    }
+
+    /** JPEG (FF D8 FF) or WebP (RIFF....WEBP): the only things kept or served. */
+    private static boolean isThumbImage(byte[] b, int n) {
+        if (n >= 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) return true;
+        return n >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P';
+    }
+
+    /** /__thumb/<id>: called on the WebView's own loader thread, so the small file is read right here. */
+    private WebResourceResponse serveThumb(String id) {
+        Map<String, String> h = new HashMap<>();
+        h.put("Cache-Control", "no-store");
+        h.put("X-Content-Type-Options", "nosniff");
+        h.put("Content-Security-Policy", "sandbox");
+        if (THUMB_ID.matcher(id).matches()) {
+            File f = new File(thumbDir(), id);
+            long len = f.length();
+            if (len > 0 && len <= THUMB_MAX) {
+                byte[] b = new byte[(int) len];
+                int off = 0;
+                try (InputStream in = new FileInputStream(f)) {
+                    int k;
+                    while (off < b.length && (k = in.read(b, off, b.length - off)) > 0) off += k;
+                } catch (IOException ignored) { off = 0; /* deleted meanwhile: 404 */ }
+                if (off == b.length && isThumbImage(b, off)) {
+                    h.put("Content-Length", String.valueOf(b.length));
+                    return new WebResourceResponse((b[0] & 0xFF) == 0xFF ? "image/jpeg" : "image/webp", null, 200, "OK", h, new ByteArrayInputStream(b));
+                }
+            }
+        }
+        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", h, new ByteArrayInputStream(new byte[0]));
+    }
+
+    /** At most THUMB_FILES pictures (the page keeps fewer; this only bounds what a confused page could leave). */
+    private static void trimThumbs(File dir) {
+        File[] fs = dir.listFiles((d, n) -> THUMB_ID.matcher(n).matches());
+        if (fs == null || fs.length <= THUMB_FILES) return;
+        Arrays.sort(fs, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+        for (int i = 0; i < fs.length - THUMB_FILES; i++) //noinspection ResultOfMethodCallIgnored
+            fs[i].delete();
+    }
+
     /* ---------------- file registry ---------------- */
 
     private String register(Uri uri) {
@@ -496,7 +558,8 @@ public class MainActivity extends Activity {
     }
 
     private void callback(String id, String json) {
-        runOnUiThread(() -> web.evaluateJavascript("window.bitikCb && window.bitikCb(" + JSONObject.quote(id) + "," + JSONObject.quote(json) + ")", null));
+        // a background answer may come after the screen or its renderer is gone
+        runOnUiThread(() -> { if (!webDead && !isDestroyed()) web.evaluateJavascript("window.bitikCb && window.bitikCb(" + JSONObject.quote(id) + "," + JSONObject.quote(json) + ")", null); });
     }
 
     private boolean readable(Uri uri) {
@@ -705,7 +768,13 @@ public class MainActivity extends Activity {
 
     /* ---------------- chrome ---------------- */
 
+    private static final String THEME_PREFS = "bitik";          // the same small settings file as the language (I18n)
+
+    /** Dark bars and window: the user's choice in Settings (mirrored by the page through setTheme), else the phone's mode. */
     private boolean night() {
+        String t = getSharedPreferences(THEME_PREFS, MODE_PRIVATE).getString("theme", "system");
+        if ("dark".equals(t)) return true;
+        if ("light".equals(t)) return false;
         return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
 
@@ -865,6 +934,23 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setLang(String code) {
             I18n.setLang(MainActivity.this, code);
+        }
+
+        /** "system" | "light" | "dark" (web/theme.js): known before the page loads, so a cold start has the right bars. */
+        @JavascriptInterface
+        public void setTheme(String mode) {
+            String m = "light".equals(mode) || "dark".equals(mode) ? mode : "system";
+            SharedPreferences p = getSharedPreferences(THEME_PREFS, MODE_PRIVATE);
+            if (!m.equals(p.getString("theme", "system"))) p.edit().putString("theme", m).apply();
+        }
+
+        /** Settings › "Ekran öçmasin": the page turns it on while a document is open and off when it closes. */
+        @JavascriptInterface
+        public void setKeepAwake(boolean on) {
+            runOnUiThread(() -> {
+                if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
         }
 
         @JavascriptInterface
@@ -1088,6 +1174,85 @@ public class MainActivity extends Activity {
                 File[] dirs = FavProvider.root(MainActivity.this).listFiles();
                 if (dirs != null) for (File d : dirs) if (!keep.contains(d.getName())) deleteTree(d);
             } catch (Exception ignored) { /* best-effort cleanup */ }
+        }
+
+        /** Keeps a picture the page made (web/thumbs.js) under its id. Answers {ok:true} or {error}. The input is
+         *  checked as if hostile: the id's form, the length before decoding, then the bytes themselves. */
+        @JavascriptInterface
+        public void thumbPut(String id, String b64, String cb) {
+            if (id == null || !THUMB_ID.matcher(id).matches() || b64 == null || b64.isEmpty() || b64.length() > THUMB_B64_MAX) { callback(cb, "{\"error\":\"bad\"}"); return; }
+            final File dir = thumbDir();
+            THUMB_IO.execute(() -> {
+                String res;
+                File tmp = new File(dir, id + ".tmp");
+                try {
+                    byte[] b = Base64.decode(b64, Base64.DEFAULT);
+                    if (b.length == 0 || b.length > THUMB_MAX || !isThumbImage(b, b.length)) res = "{\"error\":\"type\"}";
+                    else {
+                        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("mkdir");
+                        try (OutputStream os = new FileOutputStream(tmp)) { os.write(b); }
+                        if (!tmp.renameTo(new File(dir, id))) throw new IOException("rename");
+                        trimThumbs(dir);
+                        Log.i("Bitik", "thumb: saved " + b.length + " B");          // a size only: the emulator tests look for it
+                        res = "{\"ok\":true}";
+                    }
+                } catch (IllegalArgumentException e) {
+                    res = "{\"error\":\"type\"}";                            // not base64
+                } catch (Exception e) {
+                    Journal.log("thumbPut", e);                              // e.g. storage full
+                    res = "{\"error\":\"fail\"}";
+                } finally {
+                    //noinspection ResultOfMethodCallIgnored
+                    tmp.delete();
+                }
+                callback(cb, res);
+            });
+        }
+
+        /** Deletes the pictures with these ids (a JSON array; anything that is not an id is ignored). */
+        @JavascriptInterface
+        public void thumbDrop(String idsJson) {
+            final ArrayList<String> ids = new ArrayList<>();
+            try {
+                JSONArray a = new JSONArray(idsJson);
+                for (int i = 0; i < a.length() && i < 500; i++) { String s = a.optString(i, ""); if (THUMB_ID.matcher(s).matches()) ids.add(s); }
+            } catch (Exception e) { return; }
+            if (ids.isEmpty()) return;
+            final File dir = thumbDir();
+            THUMB_IO.execute(() -> {
+                int n = 0;
+                for (String s : ids) if (new File(dir, s).delete()) n++;
+                if (n > 0) Log.i("Bitik", "thumb: dropped " + n);
+            });
+        }
+
+        /** Deletes every picture (the setting was switched off). */
+        @JavascriptInterface
+        public void thumbClear() {
+            final File dir = thumbDir();
+            THUMB_IO.execute(() -> {
+                File[] fs = dir.listFiles();
+                deleteTree(dir);
+                Log.i("Bitik", "thumb: cleared " + (fs == null ? 0 : fs.length));
+            });
+        }
+
+        /** The pictures on disk as [[id, age in seconds], ...], so the page can mend its index after a crash or a
+         *  half-done delete. A write that was cut short (.tmp) is removed here once it is a minute old. */
+        @JavascriptInterface
+        public void thumbList(String cb) {
+            final File dir = thumbDir();
+            THUMB_IO.execute(() -> {
+                JSONArray out = new JSONArray();
+                File[] fs = dir.listFiles();
+                long now = System.currentTimeMillis();
+                if (fs != null) for (File f : fs) {
+                    long age = Math.max(0, (now - f.lastModified()) / 1000);
+                    if (THUMB_ID.matcher(f.getName()).matches()) { if (out.length() < 1000) out.put(new JSONArray().put(f.getName()).put(age)); }
+                    else if (age > 60) deleteTree(f);
+                }
+                callback(cb, out.toString());
+            });
         }
 
         @JavascriptInterface

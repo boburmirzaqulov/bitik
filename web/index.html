@@ -6,26 +6,38 @@
 <title>Bitik</title>
 <script src="safe.js"></script>
 <script src="errlog.js"></script>
+<script src="theme.js"></script>
+<script src="thumbs.js"></script>
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
-/* Layout: two screens — a home shelf (open button, formats, recent files) and a full-height viewer with a slim top bar and an optional bottom tool strip. */
+/* Layout: two screens — home (search, a shelf of favourite covers, recent files by day, floating open/new buttons; and Settings) and a full-height viewer with a slim top bar and an optional bottom tool strip. */
 :root{
-  --desk:#E4E8E6; --chrome:#F8F9F8; --chrome-2:#EDF1EF; --line:#D2D9D6;
-  --ink:#1A2422; --muted:#5C6966; --accent:#0F6E7A; --accent-soft:#D5EBEC; --on-accent:#FFFFFF; --danger:#B3261E;
+  /* Palette: every themed colour is written once as a pair, light then dark: var(--L,light) var(--D,dark).
+     --L / --D pick the side: the one that is `initial` shows its fallback, the empty one adds nothing.
+     Dark follows the phone unless <html data-theme> (theme.js: the user's choice in Settings) says otherwise. */
+  --L:initial; --D: ;
+  --desk:var(--L,#E4E8E6) var(--D,#111816); --chrome:var(--L,#F8F9F8) var(--D,#19211F); --chrome-2:var(--L,#EDF1EF) var(--D,#232D2A); --line:var(--L,#D2D9D6) var(--D,#2F3B38);
+  --ink:var(--L,#1A2422) var(--D,#E3EAE8); --muted:var(--L,#5C6966) var(--D,#93A19D); --accent:var(--L,#0F6E7A) var(--D,#52B5BE); --accent-soft:var(--L,#D5EBEC) var(--D,#1D3A3D); --on-accent:var(--L,#FFFFFF) var(--D,#0A1A1C); --danger:var(--L,#B3261E) var(--D,#F2867E);
   --paper:#FFFFFF; --paper-ink:#111111;
-  --f-word:#2F5DA8; --f-sheet:#2E7D4F; --f-slide:#C0582B; --f-pdf:#B3261E; --f-text:#5C6966; --f-image:#7D3C98; --f-video:#0F6E7A; --f-audio:#9A7412; --f-archive:#7A5A3A; --f-other:#6B6F76;
-  --code-bg:#FBFCFB; --c-key:#0F6E7A; --c-str:#2E7D4F; --c-num:#B4541A; --c-lit:#7D3C98; --c-punc:#7A8784;
+  --f-word:var(--L,#2F5DA8) var(--D,#7DA2E0); --f-sheet:var(--L,#2E7D4F) var(--D,#6CC08F); --f-slide:var(--L,#C0582B) var(--D,#EE9466); --f-pdf:var(--L,#B3261E) var(--D,#F2867E); --f-text:var(--L,#5C6966) var(--D,#A9B6B2);
+  --f-image:var(--L,#7D3C98) var(--D,#C49ADB); --f-video:var(--L,#0F6E7A) var(--D,#52B5BE); --f-audio:var(--L,#9A7412) var(--D,#D9B45A); --f-archive:var(--L,#7A5A3A) var(--D,#CDA27A); --f-other:var(--L,#6B6F76) var(--D,#A4A9B0);
+  --on-tag:var(--L,#FFFFFF) var(--D,#0E1412);
+  /* soft type tints (home tiles and covers): --tb background, --tf letters, ≥ 4.5:1 in both themes. A cover is a sheet of
+     paper in either theme, so its chip keeps the light pair (--tbl / --tfl). */
+  --tbl-word:#DFE7F5; --tfl-word:#2F5DA8; --tbl-sheet:#DDEEE3; --tfl-sheet:#2A6F47; --tbl-slide:#F8E4D9; --tfl-slide:#A3461C; --tbl-pdf:#F6E1DF; --tfl-pdf:#B3261E; --tbl-text:#E3E8E6; --tfl-text:#4F5B58;
+  --tbl-image:#EDE2F3; --tfl-image:#6E3388; --tbl-video:#D7ECEE; --tfl-video:#0D6470; --tbl-audio:#F3EAD0; --tfl-audio:#76580B; --tbl-archive:#EDE5DB; --tfl-archive:#6B4E32; --tbl-other:#E5E7EA; --tfl-other:#565A61;
+  --tb-word:var(--L,var(--tbl-word)) var(--D,#22314A); --tf-word:var(--L,var(--tfl-word)) var(--D,#9DBBF0); --tb-sheet:var(--L,var(--tbl-sheet)) var(--D,#1F3A2B); --tf-sheet:var(--L,var(--tfl-sheet)) var(--D,#8FD3A9); --tb-slide:var(--L,var(--tbl-slide)) var(--D,#42291D); --tf-slide:var(--L,var(--tfl-slide)) var(--D,#F2A983);
+  --tb-pdf:var(--L,var(--tbl-pdf)) var(--D,#43231F); --tf-pdf:var(--L,var(--tfl-pdf)) var(--D,#F49A92); --tb-text:var(--L,var(--tbl-text)) var(--D,#2A3532); --tf-text:var(--L,var(--tfl-text)) var(--D,#B7C3BF); --tb-image:var(--L,var(--tbl-image)) var(--D,#362841); --tf-image:var(--L,var(--tfl-image)) var(--D,#D3B1E6);
+  --tb-video:var(--L,var(--tbl-video)) var(--D,#193A3E); --tf-video:var(--L,var(--tfl-video)) var(--D,#7CCBD3); --tb-audio:var(--L,var(--tbl-audio)) var(--D,#3A3119); --tf-audio:var(--L,var(--tfl-audio)) var(--D,#E3C574); --tb-archive:var(--L,var(--tbl-archive)) var(--D,#3A2E22); --tf-archive:var(--L,var(--tfl-archive)) var(--D,#DDB891);
+  --tb-other:var(--L,var(--tbl-other)) var(--D,#2C3036); --tf-other:var(--L,var(--tfl-other)) var(--D,#B8BDC4);
+  --field:var(--L,#D9DFDC) var(--D,#232D2A); --field-ink:var(--L,#52605C) var(--D,#93A19D); --sheet:var(--L,#FFFFFF) var(--D,#DDE3E1); --sheet-line:#C9D2CE;
+  --code-bg:var(--L,#FBFCFB) var(--D,#151D1B); --c-key:var(--L,#0F6E7A) var(--D,#6FC7CF); --c-str:var(--L,#2E7D4F) var(--D,#8BD3A5); --c-num:var(--L,#B4541A) var(--D,#F0A36B); --c-lit:var(--L,#7D3C98) var(--D,#C9A3E0); --c-punc:var(--L,#7A8784) var(--D,#7F8D89);
   --ui:"Golos Text", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono:ui-monospace, "Roboto Mono", "Droid Sans Mono", "Cousine", monospace;
   padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
 }
-@media (prefers-color-scheme: dark){:root{
-  --desk:#111816; --chrome:#19211F; --chrome-2:#232D2A; --line:#2F3B38;
-  --ink:#E3EAE8; --muted:#93A19D; --accent:#52B5BE; --accent-soft:#1D3A3D; --on-accent:#0A1A1C; --danger:#F2867E;
-  --f-word:#7DA2E0; --f-sheet:#6CC08F; --f-slide:#EE9466; --f-pdf:#F2867E; --f-text:#A9B6B2; --f-image:#C49ADB; --f-video:#52B5BE; --f-audio:#D9B45A; --f-archive:#CDA27A; --f-other:#A4A9B0;
-  --code-bg:#151D1B; --c-key:#6FC7CF; --c-str:#8BD3A5; --c-num:#F0A36B; --c-lit:#C9A3E0; --c-punc:#7F8D89;
-  color-scheme:dark;
-}}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--L: ; --D:initial; color-scheme:dark}}
+:root[data-theme="dark"]{--L: ; --D:initial; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
@@ -36,39 +48,152 @@ button,input,select{font:inherit;color:inherit}
 .gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 svg.i{width:22px;height:22px;flex:none}
 
-/* ---------- home ---------- */
-#home{overflow-y:auto}
-.h-top{display:flex;align-items:center;gap:10px;padding-block:18px 6px}
-.h-top .star{width:30px;height:30px;color:var(--accent)}
-.h-top h1{margin:0;font-size:22px;font-weight:600;letter-spacing:.01em}
-.h-top small{display:block;font-size:12.5px;color:var(--muted);font-weight:400;margin-top:1px}
-.hero{display:flex;flex-direction:column;gap:10px;padding-block:14px 8px}
+/* ---------- shared controls ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--line);background:var(--chrome);border-radius:12px;padding:12px 16px;cursor:pointer;font-size:15px;font-weight:500}
 .btn:active{transform:scale(.99)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-size:16.5px;padding:16px;font-weight:600}
 .btn.small{padding:8px 12px;font-size:14px;border-radius:10px}
-/* Supported formats are information, not controls: a quiet legend with no boxes, so nobody tries to tap it */
-.fmtbox{margin-top:16px;cursor:default;-webkit-user-select:none;user-select:none}
-.fmtcap{margin:0 0 9px;font-size:12.5px;color:var(--muted)}
-/* an even table: two columns read top to bottom, labels all the same width so the names line up */
-.fmts{list-style:none;margin:0;padding:0;display:grid;grid-template-rows:repeat(4,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9px 20px}
-.fmt{display:flex;align-items:center;gap:9px;min-width:0;font-size:12.5px;line-height:1;color:var(--muted);white-space:nowrap}
 .tag{display:inline-grid;place-items:center;min-width:44px;height:28px;padding:0 6px;border-radius:7px;font:700 11px/1 var(--ui);letter-spacing:.04em;color:#fff;background:var(--fc,var(--f-other))}
-.fmt .tag{flex:none;width:42px;min-width:0;height:18px;padding:0;border-radius:4px;font-size:9px;color:var(--fc,var(--muted));background:color-mix(in srgb,var(--fc,var(--muted)) 15%,transparent)}
-h2.sec{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin:22px 0 8px}
-.recent{list-style:none;margin:0;padding:0 0 28px;display:flex;flex-direction:column;gap:6px}
-.recent li{display:flex;align-items:center;gap:12px;background:var(--chrome);border:1px solid var(--line);border-radius:12px;padding:10px 6px 10px 10px;cursor:pointer;min-width:0}
-.recent li:active{background:var(--chrome-2)}
-.recent .nm{flex:1;min-width:0}
-.recent .nm b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.recent .nm span{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 .icon-btn{width:42px;height:42px;display:grid;place-items:center;border:0;background:none;border-radius:10px;cursor:pointer;color:var(--muted);flex:none}
 .icon-btn:active{background:var(--chrome-2)}
-.about{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;padding:8px 0 28px;font-size:13px;color:var(--muted)}
-.about a,.about button{color:var(--accent);text-decoration:none;font-weight:500}
-.about>*{white-space:nowrap}
-.about button{border:0;background:none;padding:0;font:inherit;font-weight:500;cursor:pointer}
-.empty{color:var(--muted);font-size:14px;line-height:1.5;background:var(--chrome);border:1px dashed var(--line);border-radius:12px;padding:16px;margin:0 0 28px}
+
+/* ---------- home and settings ----------
+   Two panes in #home: the shelf (header, search, favourite covers, recent files by day, the floating open/new
+   buttons in thumb reach) and Settings. Each pane is a column: a fixed header, then a list that scrolls. */
+#home{overflow:hidden}
+.pane{flex:1;min-height:0;display:flex;flex-direction:column}
+#homePane{position:relative}
+.vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.h-top{flex:none;display:flex;align-items:center;gap:12px;padding-top:16px;padding-bottom:2px;padding-right:max(8px,env(safe-area-inset-right,0px))}
+.h-logo{width:40px;height:40px;flex:none}
+.h-top h1{flex:1;min-width:0;margin:0;font-size:30px;font-weight:700;line-height:1.2;letter-spacing:-.5px}
+.hbtn{width:44px;height:44px;border-radius:22px;color:var(--ink)}
+/* the search: a quiet filled field, always there (hidden on first run, when there is nothing to search) */
+.h-search{flex:none;padding-top:8px;padding-bottom:6px}
+.h-field{display:flex;align-items:center;gap:8px;height:44px;padding:0 0 0 12px;border-radius:12px;background:var(--field);color:var(--field-ink);cursor:text}
+.h-field:focus-within{box-shadow:inset 0 0 0 2px var(--accent)}
+.h-qi{width:18px;height:18px;flex:none}
+.h-field input{flex:1;min-width:0;height:100%;border:0;padding:0;background:none;outline:none;font-size:16px;color:var(--ink)}
+.h-field input::placeholder{color:var(--field-ink);opacity:1}
+.h-field input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+.h-field .icon-btn{width:44px;height:44px;border-radius:12px;color:var(--ink)}
+/* the bottom padding lets the last row scroll clear of the floating buttons (52 px + 20 px from the edge) */
+.h-main{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;padding-top:2px;padding-bottom:96px;-webkit-overflow-scrolling:touch}
+.h-cap{margin:0;padding:12px 4px 6px;font-size:13px;font-weight:600;line-height:1.3;color:var(--muted)}
+/* favourites: a caption row ("Hammasi · N" when there are more than fit) and a strip of covers that scrolls sideways,
+   the next cover always peeking in; "Hammasi" wraps the same covers into a grid */
+.sh-cap{display:flex;align-items:center;min-height:32px}
+.sh-cap .h-cap{flex:1;min-width:0;padding-top:4px;padding-bottom:4px}
+.sh-all{flex:none;min-height:44px;margin:-4px -12px -4px 0;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--accent);font-size:13px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
+.sh-all:active{background:var(--chrome-2)}
+.shelf{--cw:clamp(84px,calc((100vw - 58px) / 3.5),100px);list-style:none;margin:0;padding:6px max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px));
+  display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-inline:16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.shelf::-webkit-scrollbar{display:none}
+.shelf>li{flex:none;display:flex;width:var(--cw);scroll-snap-align:start}
+.shelf.all{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));row-gap:12px;overflow:visible}
+.shelf.all>li{width:auto}
+#favList.rlist{margin:2px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.cov,.rmain{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:pointer;color:inherit;text-align:left}
+.cov{width:100%;display:flex;flex-direction:column;gap:6px;padding:0;border:0;border-radius:8px;background:none}
+.cov:active .cov-pg{transform:scale(.97)}
+.cov:focus-visible{outline-offset:2px}          /* inside the strip's 6 px padding: not clipped by its scroller */
+.cov-pg{position:relative;display:block;width:100%;aspect-ratio:86/112;border-radius:6px;background:var(--sheet);border:1px solid var(--line);overflow:hidden}
+/* no picture yet: a sheet with a few faint lines of text (a grid for tables) and the type in a big soft tag */
+.cov-gen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:10px 9px 16px;
+  background:linear-gradient(#8E9A96,#8E9A96) 9px 10px/55% 2px no-repeat,repeating-linear-gradient(transparent 0 5px,var(--sheet-line) 5px 7px) 9px 17px/calc(100% - 18px) 28px no-repeat}
+.cov-gen.grid{background:linear-gradient(var(--sheet-line),var(--sheet-line)) 9px 9px/calc(100% - 18px) 1px no-repeat,repeating-linear-gradient(transparent 0 11px,var(--sheet-line) 11px 12px) 9px 10px/calc(100% - 18px) 48px no-repeat,
+  repeating-linear-gradient(90deg,var(--sheet-line) 0 1px,transparent 1px calc((100% - 1px) / 3)) 9px 9px/calc(100% - 18px) 49px no-repeat}
+.cov-gen b{min-width:44px;padding:7px 8px;border-radius:8px;background:var(--tb);color:var(--tf);font:700 13px/1 var(--ui);letter-spacing:.04em;text-align:center}
+.cov-pg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;background:var(--sheet);filter:var(--L,none) var(--D,brightness(.9))}
+.cov-chip{position:absolute;z-index:1;left:5px;bottom:5px;padding:2px 5px;border-radius:5px;background:var(--tb);color:var(--tf);font:700 9px/1.2 var(--ui);letter-spacing:.02em;display:none}
+.cov-pg.has-img .cov-chip{display:block}
+.cov-n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;height:2.5em;overflow:hidden;font-size:12px;font-weight:500;line-height:1.25;overflow-wrap:anywhere}
+.cov.missing .cov-pg{opacity:.5}
+.cov.missing .cov-n{-webkit-line-clamp:1;height:1.25em;color:var(--muted)}
+.fwarn{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:500;line-height:1.25;color:var(--danger)}
+.fwarn svg{width:13px;height:13px;flex:none}
+/* recent files: one inset card a day, rows split by hairlines */
+.rgrp+.rgrp .h-cap,#favSec:not([hidden])+#recent .h-cap{padding-top:14px}
+.rlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;background:var(--chrome);border-radius:14px;overflow:hidden}
+.rrow{display:flex;min-width:0;border-top:1px solid var(--desk)}
+.rrow:first-child{border-top:0}
+.rmain{flex:1;min-width:0;min-height:56px;display:flex;align-items:center;gap:12px;padding:10px 14px 10px 12px;border:0;background:none}
+.rmain:active{background:var(--chrome-2)}
+.rmain:focus-visible,.s-row:focus-visible,.s-sw:focus-visible{outline-offset:-2px}
+.rtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.rn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.rr{flex:none;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.rr svg{width:14px;height:14px;display:block;color:var(--accent)}
+.rr svg path{fill:currentColor}
+/* a file's type as a quiet tile: soft tint, coloured letters; a picture shows itself when the thumbnail is there */
+.ft{position:relative;flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:var(--tb);color:var(--tf);font:700 10px/1 var(--ui);letter-spacing:.03em;overflow:hidden}
+.ft img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--chrome-2)}
+.h-none{margin:0;padding:48px 16px;text-align:center;color:var(--muted)}
+/* first run: what Bitik opens, and that files can come from other apps */
+.h-first{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px 16px;text-align:center}
+.h-tiles{position:relative;flex:none;width:220px;height:130px}
+.h-tiles i{position:absolute;width:76px;height:96px;display:flex;align-items:flex-end;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--chrome);box-shadow:0 4px 12px rgba(26,36,34,.10)}
+.h-tiles i:nth-child(1){left:14px;top:18px;transform:rotate(-10deg)}
+.h-tiles i:nth-child(2){left:72px;top:4px}
+.h-tiles i:nth-child(3){left:130px;top:18px;transform:rotate(10deg)}
+.h-tiles b{padding:3px 6px;border-radius:6px;background:var(--fc);color:var(--on-tag);font:700 10px/1.2 var(--ui);letter-spacing:.04em;font-style:normal}
+.h-first h2{margin:0;font-size:24px;font-weight:700;line-height:1.2}
+.h-first p{margin:0;max-width:340px;font-size:16px;line-height:1.45;color:color-mix(in srgb,var(--ink) 78%,var(--muted))}
+.h-first p+p{font-size:14px;color:var(--muted)}
+/* floating actions, bottom right in thumb reach; no bar behind them */
+/* spans the width so a long label at a large text size shrinks (and ends in …) instead of running off the left edge */
+.h-fab{position:absolute;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:20px;z-index:3;display:flex;align-items:center;justify-content:flex-end;gap:10px;pointer-events:none}
+.h-fab>button{pointer-events:auto;height:52px;border-radius:26px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.fab-new{width:52px;flex:none;padding:0;border:1px solid var(--line);background:var(--chrome);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.16)}
+/* in the dark theme the accent is a pale teal meant for text and icons: as a filled button it glares, so it gets a deeper fill */
+.fab-open{gap:9px;padding:0 22px 0 20px;border:0;background:var(--L,#0F6E7A) var(--D,#17808C);color:#FFFFFF;font-size:16px;font-weight:600;white-space:nowrap;box-shadow:0 4px 14px rgba(15,110,122,.32)}
+.fab-open{min-width:0;flex:0 1 auto}
+.fab-open svg{width:20px;height:20px;flex:none}
+.fab-open span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.h-fab>button:active{transform:scale(.97)}
+/* while searching the keyboard needs the room: no floating buttons (and the matching favourites come as rows: renderFav) */
+#home.searching .h-fab{display:none}
+/* settings */
+.s-top{flex:none;display:flex;align-items:center;gap:4px;padding-top:10px;padding-bottom:6px;padding-left:max(4px,env(safe-area-inset-left,0px))}
+.s-top h1{min-width:0;margin:0;font-size:22px;font-weight:700}
+.s-top h1:focus{outline:none}
+.s-main{flex:1;min-height:0;overflow-y:auto;padding-top:8px;padding-bottom:24px;-webkit-overflow-scrolling:touch}
+.s-cap{margin:0;padding:18px 4px 8px;font-size:13px;font-weight:600;color:var(--muted)}
+.s-card{background:var(--chrome);border-radius:16px;overflow:hidden}
+.s-row,.s-sw{width:100%;display:flex;align-items:center;gap:12px;border:0;border-bottom:1px solid var(--desk);background:none;color:inherit;text-align:left;text-decoration:none;font-size:15px;cursor:pointer}
+.s-card>:last-child{border-bottom:0}
+.s-row{min-height:52px;padding:6px 12px 6px 14px}
+.s-row:active,.s-sw:active{background:var(--chrome-2)}
+.s-ic{flex:none;display:flex;color:var(--accent)}
+.s-ic svg{width:20px;height:20px}
+.s-l{flex:1;min-width:0}
+.s-v{display:inline-flex;align-items:center;gap:8px;min-width:0;font-size:14px;color:var(--muted);white-space:nowrap}
+.s-chev{flex:none;display:flex;color:var(--muted)}
+.s-chev svg{width:18px;height:18px}
+.s-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:10px;padding:4px;border-radius:14px;background:var(--line)}
+.s-seg button{min-width:0;min-height:44px;padding:4px 6px;border:0;border-radius:10px;background:none;color:color-mix(in srgb,var(--ink) 80%,var(--muted));font-weight:500;line-height:1.2;overflow-wrap:anywhere;cursor:pointer}
+.s-seg button[aria-pressed="true"]{background:var(--chrome);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.s-sw{min-height:64px;padding:8px 14px}
+.s-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.s-t small{font-size:13px;line-height:1.3;color:var(--muted)}
+.s-tog{flex:none;position:relative;width:52px;height:32px;border-radius:16px;background:color-mix(in srgb,var(--muted) 70%,var(--line));transition:background-color .15s}
+.s-tog::after{content:"";position:absolute;left:2px;top:2px;width:28px;height:28px;border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.s-sw[aria-checked="true"] .s-tog{background:var(--accent)}
+.s-sw[aria-checked="true"] .s-tog::after{transform:translateX(20px)}
+.s-ver{margin:0;padding:16px 16px 0;text-align:center;font-size:13px;color:var(--muted)}
+/* long press on a file: its actions in a sheet at the bottom */
+.dlg-back.sheet-back{place-items:end center;padding:8px}
+.dlg.act-sheet{max-width:480px;gap:4px;padding:14px 8px 8px;border-radius:20px}
+.act-sheet h2{margin:0 12px 6px;font-size:14px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.act-sheet .acts{gap:2px}
+.act-sheet .acts button{display:flex;align-items:center;gap:14px;min-height:52px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--ink);text-align:left;font-size:16px;cursor:pointer}
+.act-sheet .acts button:active{background:var(--chrome-2)}
+.act-sheet .acts button.danger{color:var(--danger)}
+.act-sheet .acts svg{width:22px;height:22px;flex:none}
+.act-sheet .acts button[data-a="unfav"] svg path{fill:currentColor}
+@media (min-width:700px){.h-main>*,.s-main>*{max-width:720px;margin-left:auto;margin-right:auto}}
+@media (prefers-reduced-motion:reduce){.s-tog,.s-tog::after{transition:none}.cov:active .cov-pg,.h-fab>button:active{transform:none}}
 
 /* ---------- viewer ---------- */
 .v-top{display:flex;align-items:center;gap:6px;background:var(--chrome);border-bottom:1px solid var(--line);padding-block:6px;min-width:0;flex:none}
@@ -76,23 +201,9 @@ h2.sec{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.06em;te
 .v-top .tt b{font-weight:600;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v-top .tt span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .v-top .icon-btn{color:var(--ink)}
-.star-btn svg{width:23px;height:23px}
-.star-btn[aria-pressed="true"]{color:var(--f-audio)}
-.star-btn[aria-pressed="true"] svg path{fill:currentColor}
-.recent .row-star{color:var(--muted)}
-.recent .row-star[aria-pressed="true"]{color:var(--f-audio)}
-.recent .row-star[aria-pressed="true"] svg path{fill:currentColor}
-.recent li.missing .tag{opacity:.45}
-.recent li.missing .nm b{color:var(--muted)}
-.recent .warn{display:inline-flex;align-items:center;gap:4px;color:var(--danger);font-weight:500}
-.recent .warn svg{width:14px;height:14px}
-.recent .chip{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:5px;background:var(--accent-soft);color:var(--accent);margin-left:2px}
-.fav-hint{color:var(--muted);font-size:13.5px;line-height:1.45;margin:0 0 4px;padding:0 2px}
 .toast .tact{margin-left:14px;border:0;background:none;color:var(--accent-soft);font:600 14px var(--ui);cursor:pointer;padding:4px 2px;text-decoration:underline}
 .vbody{flex:1;min-height:0;overflow:auto;position:relative;-webkit-overflow-scrolling:touch}
 /* find in document */
-#findBtn{display:none}
-@media (min-width:520px){#findBtn:not([hidden]){display:grid}}
 .findbar{flex:none;display:flex;align-items:center;gap:4px;background:var(--chrome);border-bottom:1px solid var(--line);padding-block:6px;min-width:0}
 .findbar[hidden]{display:none}
 .findbar input{flex:1;min-width:0;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg,transparent);color:var(--ink);font:15px var(--ui);padding:0 12px;outline:none}
@@ -119,9 +230,6 @@ h2.sec{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.06em;te
 .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp 0.8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 .note{margin:10px auto;max-width:720px;background:var(--accent-soft);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.45}
-.menu{position:fixed;z-index:30;background:var(--chrome);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.22);padding:6px;min-width:220px;display:flex;flex-direction:column}
-.menu button{border:0;background:none;text-align:left;padding:12px 12px;border-radius:8px;cursor:pointer;display:flex;gap:12px;align-items:center;font-size:15px}
-.menu button:active{background:var(--chrome-2)}
 .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--chrome-2);color:var(--ink);border-radius:10px;padding:7px 11px;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;flex:none}
 .pill svg{width:17px;height:17px}
 .pill.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
@@ -166,7 +274,53 @@ h2.sec{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.06em;te
 .docxhost{padding:8px 0 24px}
 .docxhost .docx-wrapper{background:transparent!important;padding:4px 0 16px!important}
 .docxhost .docx-wrapper>section.docx{box-shadow:0 1px 3px rgba(0,0,0,.18)!important;margin-bottom:12px!important}
-#landBtn[aria-pressed="true"]{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+/* Word reading view (class rd on #docxHost): the same rendered pages (section.docx) restyled into one column as wide
+   as the screen. --rz is the host's zoom (text size), so the paddings below stay the same on screen at every size;
+   --rpx: the side margin, wider on a big screen so lines stay a comfortable length. */
+.rd-tbl{display:contents}
+.docxhost.rd{padding:0}
+.zwrap.rdw{display:flex;flex-direction:column;min-height:100%}      /* the white page reaches the bottom of the screen */
+.zwrap.rdw>.docxhost.rd,.docxhost.rd>.docx-wrapper{flex:1 0 auto}
+.docxhost.rd{display:flex;flex-direction:column}
+.docxhost.rd .docx-wrapper{padding:0!important;background:#fff!important;align-items:stretch!important}
+.docxhost.rd .docx-wrapper>section.docx{width:auto!important;min-height:0!important;box-shadow:none!important;margin:0!important;padding:0 calc(var(--rpx,20px) / var(--rz,1))!important}
+.docxhost.rd .docx-wrapper>section.docx:first-child{padding-top:calc(18px / var(--rz,1))!important}
+.docxhost.rd .docx-wrapper>section.docx:last-child{padding-bottom:calc(96px / var(--rz,1))!important}
+.docxhost.rd section.docx>header,.docxhost.rd section.docx>footer{display:none!important}
+.docxhost.rd section.docx>article{column-count:auto!important;column-gap:normal!important;column-rule:none!important;overflow-wrap:anywhere}
+.docxhost.rd section.docx>article p{line-height:1.5!important}
+.docxhost.rd section.docx>article .rd-tbl p{line-height:1.3!important}
+/* indents measured for a sheet of paper: kept small ones, squeezed big ones (readPrep) */
+.docxhost.rd [data-rd-ms]{margin-inline-start:min(var(--rd-ms),25%)!important}
+.docxhost.rd [data-rd-me]{margin-inline-end:min(var(--rd-me),15%)!important}
+.docxhost.rd [data-rd-ti]{text-indent:max(min(var(--rd-ti),25%),calc(-1 * min(var(--rd-ms,0px),25%)))!important}
+.docxhost.rd .docx-tab-stop{word-spacing:1em!important}
+.docxhost.rd [data-rd-j]{text-align:start!important}
+/* a table keeps its own widths and scrolls sideways in its own box; never the whole page */
+.docxhost.rd .rd-tbl{display:block;overflow-x:auto;overflow-y:hidden;max-width:100%;overscroll-behavior-x:contain;margin:0 0 .4em}
+.docxhost.rd .rd-tbl>table{float:none!important;margin-left:0!important;margin-right:0!important}
+.docxhost.rd [data-rd-img]{float:none!important;position:static!important;width:auto!important;height:auto!important;max-width:100%!important;left:auto!important;top:auto!important}
+.docxhost.rd [data-rd-img] img{max-width:100%!important;height:auto!important;left:auto!important;top:auto!important}
+.docxhost.rd article svg{position:static!important;margin:0!important;max-width:100%!important;display:block}
+/* the floating view switch: Öqiş | Sahifa and the text size (Aa); an empty strip between the page and the footer
+   holds it, so it sits just above the footer when there is one and above the screen edge when there is not */
+.rdbar{flex:none;height:0;position:relative;z-index:6}
+.rdpill{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:4px;max-width:calc(100vw - 16px);background:var(--chrome);color:var(--ink);border:1px solid var(--line);border-radius:999px;box-shadow:0 6px 22px rgba(0,0,0,.18);white-space:nowrap}
+.rdpill button{min-width:46px;height:46px;border:0;border-radius:999px;background:none;color:var(--ink);font:600 14.5px/1 var(--ui);padding:0 16px;cursor:pointer;flex:none}
+.rdpill button:active{background:var(--chrome-2)}
+.rdpill button:disabled{opacity:.35;cursor:default}
+.rdpill .rdseg,.rdpill .rdsize{display:flex;align-items:center;gap:2px}
+.rdpill .rdseg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.rdpill .rdsep{flex:none;width:1px;height:24px;background:var(--line);margin:0 3px}
+.rdpill .rdaa{font:700 17px/1 Tinos,'Times New Roman',serif;padding:0 13px}
+.rdpill .rdaa[aria-expanded="true"]{background:var(--accent-soft);color:var(--accent)}
+.rdpill .rdsize button{font-family:Tinos,'Times New Roman',serif;font-weight:700;padding:0 12px}
+.rdpill .rdsize .sm{font-size:14px}
+.rdpill .rdsize .lg{font-size:20px}
+.rdpill .rdval{min-width:50px;text-align:center;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.rdpill.busy .rdseg button[aria-pressed="true"]{color:transparent;background:var(--accent) radial-gradient(circle,var(--on-accent) 0 3px,transparent 3.5px) center/12px 12px no-repeat}
+#viewer.full .rdbar,#viewer:has(#findIn:focus) .rdbar{display:none}
+@media (prefers-reduced-motion:no-preference){.rdpill button{transition:background-color .15s,color .15s}}
 .paper{background:var(--paper);color:var(--paper-ink);max-width:820px;margin:12px auto 28px;padding:28px 22px;box-shadow:0 1px 3px rgba(0,0,0,.15);border-radius:3px;font-family:Tinos,'Times New Roman',serif;font-size:17px;line-height:1.5;overflow-wrap:break-word}
 .paper p{margin:0 0 .6em;white-space:pre-wrap}
 .paper.wdoc{font-size:16px;line-height:1.35;overflow-x:auto}
@@ -178,6 +332,7 @@ h2.sec{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.06em;te
 .paper table{border-collapse:collapse;margin:.4em 0 .8em;max-width:100%}
 .paper td,.paper th{border:1px solid #888;padding:3px 6px;vertical-align:top}
 .paper img{max-width:100%;height:auto}
+.paper.rdp{margin-bottom:96px}      /* room for the text size switch floating over the end */
 .slides{display:flex;flex-direction:column;gap:12px;padding:12px 8px 28px;max-width:900px;margin:0 auto}
 .slide-card{background:var(--paper);color:var(--paper-ink);border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.15);padding:16px 18px 18px;font-family:Arimo,Arial,sans-serif}
 .slide-card .sn{font:600 11px var(--ui);color:#7A8784;letter-spacing:.05em;text-transform:uppercase;margin-bottom:8px}
@@ -233,31 +388,140 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 .info-card .acts{display:flex;flex-direction:column;gap:8px;width:100%}
 .pw{display:flex;flex-direction:column;gap:10px;max-width:360px;margin:40px auto;padding:20px;background:var(--chrome);border:1px solid var(--line);border-radius:14px}
 .pw input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--paper);color:#000;font-size:16px}
-@media (min-width:700px){.fmts{grid-template-rows:repeat(2,auto)}.hero{flex-direction:row}.hero .btn{flex:1}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+
+/* ---------- viewer chrome: one menu sheet, floating page counter, zoom HUD, photos on black, night reading ---------- */
+.sr-only{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+#viewer{position:relative}
+#editBtn .ic-save,#editBtn.on .ic-edit{display:none}
+#editBtn.on .ic-save{display:block}
+/* narrow phones: the edit pill becomes an icon so the name and the meta line keep their room */
+@media (max-width:419.98px){
+  #editBtn{width:42px;height:42px;padding:0;justify-content:center;border:0;border-radius:21px;background:none;color:var(--ink)}
+  #editBtn svg{width:22px;height:22px}
+  #editBtn.on{background:var(--accent);color:var(--on-accent)}
+  #editBtn #editLbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .v-top{gap:4px}
+  .v-top .tt{padding-left:4px}
+  #vTag{min-width:36px;height:30px;padding:0 4px;font-size:10px;letter-spacing:.02em}
+}
+.vsheet-back{position:fixed;inset:0;z-index:32;background:rgba(0,0,0,0);transition:background-color .2s ease;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.vsheet-back.open{background:rgba(0,0,0,.45)}
+.vsheet{width:100%;max-width:560px;max-height:calc(100% - 24px);display:flex;flex-direction:column;background:var(--chrome);color:var(--ink);border-radius:22px 22px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.3);
+  padding:0 env(safe-area-inset-right,0px) calc(10px + env(safe-area-inset-bottom,0px)) env(safe-area-inset-left,0px);transform:translateY(100%);transition:transform .22s cubic-bezier(.2,0,0,1);outline:none}
+.vsheet-back.open .vsheet{transform:none}
+.vs-handle{flex:none;height:22px;display:grid;place-items:center;touch-action:none;cursor:grab}
+.vs-handle::before{content:"";width:40px;height:4px;border-radius:2px;background:var(--line)}
+.vs-rows{overflow-y:auto;overscroll-behavior:contain;min-height:0}
+.vs-row{width:100%;min-height:52px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);display:flex;align-items:center;gap:14px;padding:4px 18px;text-align:left;font-size:16px;cursor:pointer}
+.vs-row:last-child{border-bottom:0}
+.vs-row:active{background:var(--chrome-2)}
+.vs-row:focus-visible{outline-offset:-3px}
+.vs-row .vs-ic{color:var(--accent);display:flex;flex:none}
+.vs-row .vs-ic svg{width:21px;height:21px}
+.vs-row .vs-ic.fill svg path{fill:currentColor}
+.vs-row .vs-lbl{flex:1;min-width:0}
+.vs-row .vs-val{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vs-sw{flex:none;width:46px;height:28px;border-radius:14px;background:var(--line);position:relative;transition:background-color .15s}
+.vs-sw::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:12px;background:var(--chrome);box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
+.vs-row[aria-checked="true"] .vs-sw{background:var(--accent)}
+.vs-row[aria-checked="true"] .vs-sw::after{transform:translateX(18px);background:var(--on-accent)}
+.vdlg{max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto}
+.vdlg h2{margin:0;font-size:17px;font-weight:600}
+/* landscape with the keyboard up: the dialog must still fit, buttons included */
+@media (max-height:430px){.dlg-back:has(.vdlg){padding:8px}.vdlg{gap:8px;padding:12px 16px;max-height:calc(100dvh - 16px)}}
+.vd-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 16px;margin:0;font-size:14.5px}
+.vd-facts dt{color:var(--muted)}
+.vd-facts dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.vd-field{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
+.vd-field input{height:48px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--desk);color:var(--ink);font:18px var(--ui);font-variant-numeric:tabular-nums;outline:none}
+.vd-field input:focus{border-color:var(--accent)}
+.vd-field input[aria-invalid="true"]{border-color:var(--danger)}
+.vd-err{color:var(--danger);font-size:13.5px}
+.vd-acts{display:flex;gap:8px;justify-content:flex-end}
+.vd-acts .btn{min-height:44px;min-width:88px}
+/* "7 / 12": floats over the pages, shown while scrolling, fades when reading */
+.pgwrap{position:absolute;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;pointer-events:none;z-index:4}
+.pgpill{height:44px;min-width:72px;padding:0 20px;border:0;border-radius:22px;background:var(--ink);color:var(--chrome);font:600 15px var(--ui);font-variant-numeric:tabular-nums;box-shadow:0 6px 20px rgba(0,0,0,.28);cursor:pointer;
+  opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s linear .35s}
+.pgpill.show,.pgpill:focus-visible{opacity:.94;visibility:visible;pointer-events:auto;transition:opacity .15s ease}
+/* zoom percentage while zooming: under the top bar, away from the fingers */
+.zhud{position:absolute;left:50%;top:72px;transform:translateX(-50%);z-index:4;pointer-events:none;background:rgba(20,26,24,.82);color:#fff;font:600 17px var(--ui);font-variant-numeric:tabular-nums;padding:9px 16px;border-radius:12px;
+  opacity:0;transition:opacity .3s ease}
+.zhud.show{opacity:1;transition:opacity .08s}
+/* a photo sits on black, edge to edge; Back and ⋮ float over it */
+#viewer.photo{background:#000}
+#viewer.photo .imgstage{background:#000}
+#viewer.photo .loading{color:#B8C2BF}
+#viewer.photo .v-top{position:absolute;top:0;left:0;right:0;z-index:5;background:none;border:0;padding:10px 8px 0;justify-content:space-between;pointer-events:none}
+#viewer.photo .v-top>*{display:none}
+#viewer.photo .v-top .tt{display:flex;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#viewer.photo #backBtn,#viewer.photo #moreBtn{display:grid;pointer-events:auto;width:44px;height:44px;margin:0!important;border-radius:22px;background:rgba(30,30,30,.72);color:#fff}
+/* night reading: white pages turn into a dark surface with light text; pictures inside Word turned back */
+#viewer.night .pdfpage{background:#262626;box-shadow:none}
+#viewer.night .pdfpage canvas,#viewer.night .docxhost section.docx,#viewer.night .paper,#viewer.night .night-page{filter:invert(.86) hue-rotate(180deg)}
+#viewer.night .docxhost .docx-wrapper>section.docx,#viewer.night .paper{box-shadow:none!important}
+#viewer.night .docxhost section.docx img,#viewer.night .paper img,#viewer.night .night-page img{filter:invert(1) hue-rotate(180deg)}
+#viewer.night .pdfpage .pn{color:#7F8D89}
+/* Word reading view: the white column behind the text is the wrapper, so that is what turns dark (once, not twice) */
+#viewer.night .docxhost.rd .docx-wrapper{filter:invert(.86) hue-rotate(180deg)}
+#viewer.night .docxhost.rd section.docx{filter:none}
+#viewer.night .pdfhl i{mix-blend-mode:normal;opacity:.4}
+#viewer.night .pdfhl i.cur{opacity:.55}
+@media (prefers-reduced-motion:reduce){.vsheet,.vsheet-back,.vs-sw,.vs-sw::after{transition:none}.pgpill,.pgpill.show,.zhud,.zhud.show{transition:opacity .01s}}
 </style>
 </head>
 <body>
 
 <div id="home" class="screen">
-  <div class="gut">
-    <header class="h-top">
-      <svg class="star" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.5" fill="#12355B"/><rect x="6.31" y="3.6" width="2.39" height="14.36" rx="0.7" fill="#fff"/><circle cx="12.6" cy="13.19" r="3.9" fill="none" stroke="#fff" stroke-width="2.38"/><rect x="6.31" y="19.3" width="10.4" height="1.4" rx="0.7" fill="#E0B341"/></svg>
-      <h1>Bitik<small>Har qanday hujjatni oçiş</small></h1>
-      <span style="flex:1"></span><span id="langSlot"></span>
+  <div class="pane" id="homePane">
+    <header class="h-top gut">
+      <svg class="h-logo" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.5" fill="#12355B"/><rect x="6.31" y="3.6" width="2.39" height="14.36" rx="0.7" fill="#fff"/><circle cx="12.6" cy="13.19" r="3.9" fill="none" stroke="#fff" stroke-width="2.38"/><rect x="6.31" y="19.3" width="10.4" height="1.4" rx="0.7" fill="#E0B341"/></svg>
+      <h1>Bitik</h1>
+      <button class="icon-btn hbtn" id="setBtn" type="button" aria-label="Sozlamalar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
     </header>
-    <section class="hero">
-      <button class="btn primary" id="openBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Fayl oçiş</button>
-      <button class="btn" id="newBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 12v6M9 15h6"/></svg>Yangi hujjat yoziş</button>
-    </section>
-    <div class="fmtbox"><p class="fmtcap">Oçiladigan fayl turlari</p><ul class="fmts" id="fmts"></ul></div>
-    <h2 class="sec">Tanlanganlar</h2>
-    <ul class="recent" id="favList"></ul>
-    <p class="fav-hint" id="favEmpty">Faylni oçib, yuqoridagi yulduzçani bosing — u şu yerda turadi va keyin tez oçiladi.</p>
-    <h2 class="sec">Sönggi fayllar</h2>
-    <ul class="recent" id="recent"></ul>
-    <p class="empty" id="recentEmpty">Hali heç qanday fayl oçilmagan. «Fayl oçiş» tugmasini bosing yoki Telegram, fayl menejeri kabi ilovalardan faylni «Bitik bilan oçiş» orqali yuboring.</p>
-    <footer class="about"><span>Bitik __VERSION__</span><a href="https://claude.ai/artifact/63eks6HrSmFnH6pBCbfmTt">Maxfiylik siyosati</a><a href="licenses.html">Litsenziyalar</a><button type="button" id="diagBtn">Diagnostika</button></footer>
+    <div class="h-search gut" id="hSearch" role="search">
+      <label class="h-field"><svg class="h-qi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="hq" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Fayl nomi böyiça qidiriş" aria-label="Fayl nomi böyiça qidiriş"><button class="icon-btn" id="hqClear" type="button" aria-label="Tozalaş" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></label>
+    </div>
+    <main class="h-main" id="hMain">
+      <section id="favSec" aria-labelledby="favCap" hidden><div class="sh-cap gut"><h2 class="h-cap" id="favCap">Tanlanganlar</h2><button class="sh-all" id="favMore" type="button" aria-expanded="false" aria-controls="favList" data-noi18n hidden></button></div><ul class="shelf" id="favList"></ul></section>
+      <div class="gut" id="recent" role="region" aria-label="Sönggi fayllar"></div>
+      <p class="h-none gut" id="hNone" hidden>Heç narsa topilmadi</p>
+      <div class="h-first gut" id="hFirst" hidden>
+        <div class="h-tiles" aria-hidden="true"><i style="--fc:var(--f-word)"><b>DOCX</b></i><i style="--fc:var(--f-pdf)"><b>PDF</b></i><i style="--fc:var(--f-sheet)"><b>XLSX</b></i></div>
+        <h2>Birinçi faylni oçing</h2>
+        <p>Word, Excel, PowerPoint, PDF, matn, rasm, video va arxivlar bitta ilovada oçiladi.</p>
+        <p>Telegram yoki fayl menejerida faylni bosib, «Bitik bilan oçiş»ni tanlasangiz ham böladi.</p>
+      </div>
+      <span class="vh" id="hHold">Boşqa amallar uçun bosib turing</span>
+    </main>
+    <div class="h-fab" id="hFab">
+      <button class="fab-new" id="newBtn" type="button" aria-label="Yangi hujjat yoziş"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></svg></button>
+      <button class="fab-open" id="openBtn" type="button"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Fayl oçiş</span></button>
+    </div>
+  </div>
+  <div class="pane" id="settings" aria-labelledby="setTitle" hidden>
+    <header class="s-top gut">
+      <button class="icon-btn hbtn" id="setBack" type="button" aria-label="Orqaga"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 id="setTitle" tabindex="-1">Sozlamalar</h1>
+    </header>
+    <div class="s-main gut" id="setMain">
+      <div class="s-card"><button class="s-row" id="langRow" type="button" aria-haspopup="menu"><span class="s-ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg></span><span class="s-l">Ilova tili</span><span class="s-v" id="langVal" data-noi18n></span><span class="s-chev"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button></div>
+      <h2 class="s-cap" id="lookCap">Körinişi</h2>
+      <div class="s-seg" role="group" aria-labelledby="lookCap"><button type="button" data-theme-opt="system" aria-pressed="true">Tizimga mos</button><button type="button" data-theme-opt="light" aria-pressed="false">Yoruğ</button><button type="button" data-theme-opt="dark" aria-pressed="false">Tungi</button></div>
+      <div class="s-card">
+        <button class="s-sw" id="nightSw" type="button" role="switch" aria-checked="false" aria-labelledby="nightL" aria-describedby="nightD"><span class="s-t"><span id="nightL">Tungi öqiş</span><small id="nightD">Qoronğida hujjat sahifasi xiralaşadi</small></span><span class="s-tog" aria-hidden="true"></span></button>
+        <button class="s-sw" id="awakeSw" type="button" role="switch" aria-checked="false" aria-labelledby="awakeL" aria-describedby="awakeD"><span class="s-t"><span id="awakeL">Ekran öçmasin</span><small id="awakeD">Hujjat oçiq turganda</small></span><span class="s-tog" aria-hidden="true"></span></button>
+        <button class="s-sw" id="thumbSw" type="button" role="switch" aria-checked="true" aria-labelledby="thumbL" aria-describedby="thumbD"><span class="s-t"><span id="thumbL">Fayl körinişlari</span><small id="thumbD">Tanlanganlar va rasmlarning kiçik surati</small></span><span class="s-tog" aria-hidden="true"></span></button>
+      </div>
+      <h2 class="s-cap">Ilova haqida</h2>
+      <div class="s-card">
+        <a class="s-row" id="privRow" href="https://claude.ai/artifact/63eks6HrSmFnH6pBCbfmTt"><span class="s-ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></span><span class="s-l">Maxfiylik siyosati</span><span class="s-chev"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></a>
+        <a class="s-row" id="licRow" href="licenses.html"><span class="s-ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6"/></svg></span><span class="s-l">Litsenziyalar</span><span class="s-chev"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></a>
+        <button class="s-row" id="diagBtn" type="button"><span class="s-ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span><span class="s-l">Diagnostika</span><span class="s-chev"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
+      </div>
+      <p class="s-ver"><span>Bitik __VERSION__</span> · <span>internetga ulanmaydi</span></p>
+    </div>
   </div>
 </div>
 
@@ -266,10 +530,8 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
     <button class="icon-btn" id="backBtn" aria-label="Orqaga" style="margin-left:-8px"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
     <span class="tag" id="vTag"></span>
     <div class="tt"><b id="vName"></b><span id="vMeta"></span></div>
-    <button class="icon-btn" id="findBtn" hidden aria-label="Hujjatdan qidiriş"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
-    <button class="icon-btn star-btn" id="favBtn" hidden aria-pressed="false" aria-label="Tanlanganlarga qöşiş"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></button>
-    <button class="pill" id="editBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span id="editLbl">Tahrirlaş</span></button>
-    <button class="icon-btn" id="moreBtn" aria-label="Boşqa amallar" style="margin-right:-8px"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
+    <button class="pill" id="editBtn" hidden><svg class="ic-edit" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><svg class="ic-save" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span id="editLbl">Tahrirlaş</span></button>
+    <button class="icon-btn" id="moreBtn" aria-label="Boşqa amallar" aria-haspopup="dialog" aria-expanded="false" style="margin-right:-8px"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
   </header>
   <div class="findbar gut" id="findBar" hidden role="search">
     <input id="findIn" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Qidiriş…" aria-label="Hujjatdan qidiriş">
@@ -280,6 +542,7 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
   </div>
   <div class="vbody" id="vbody"></div>
   <div class="vfoot gut" id="vfoot" hidden></div>
+  <span class="zhud" id="zHud" aria-hidden="true"></span>
 </div>
 
 <input type="file" id="fileIn" hidden>
@@ -290,6 +553,7 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 'use strict';
 const $ = s => document.querySelector(s);
 const NATIVE = window.BitikAndroid || null;
+const TH = window.BitikThumbs || null;           // thumbs.js: the home page's small pictures
 const logErr = window.logErr || (() => {});          // errlog.js: a missing journal must never break a catch
 
 /* ---------- formats ---------- */
@@ -332,14 +596,11 @@ function detect(name, mime){
 const tagFor = (d) => (d.ext || FAM[d.fam].name).toUpperCase().slice(0, 5);
 const famColor = f => `var(${FAM[f].c})`;
 
-const FMTS = [['word','DOCX','Word'],['sheet','XLSX','Excel'],['slide','PPTX','PowerPoint'],['pdf','PDF','PDF'],['text','TXT','Matn, JSON'],['image','JPG','Rasmlar'],['video','MP4','Video, audio'],['archive','ZIP','Arxivlar']];
-$('#fmts').innerHTML = FMTS.map(([f, t, n]) => `<li class="fmt"><span class="tag" style="--fc:${famColor(f)}">${t}</span>${n}</li>`).join('');
 
 /* ---------- helpers ---------- */
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtSize = n => { if (!(n >= 0)) return ''; const u = ['B','KB','MB','GB']; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return (i ? n.toFixed(n < 10 ? 1 : 0) : n).toString().replace('.', ',') + ' ' + u[i]; };
 const UZ_M = ['yan','fev','mar','apr','may','iyun','iyul','avg','sen','okt','noy','dek'];
-function fmtWhen(t){ const d = new Date(t), now = new Date(); const hm = d.toTimeString().slice(0,5); if (d.toDateString() === now.toDateString()) return T('bugun {t}', { t: hm }); const y = new Date(now - 864e5); if (d.toDateString() === y.toDateString()) return T('keça {t}', { t: hm }); return I18N.shortDate(d, d.getFullYear() !== now.getFullYear()); }
 let toastT;
 function toast(m, action, onAction, ms){
   let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
@@ -360,15 +621,9 @@ function decodeText(buf){
 }
 function looksText(u8){ const n = Math.min(u8.length, 8192); let bad = 0; for (let i = 0; i < n; i++) { const c = u8[i]; if (c === 0) return false; if (c < 9 || (c > 13 && c < 32)) bad++; } return bad < n * 0.02; }
 const svgI = p => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
-/* rotate buttons, used by the photo, PDF and Word viewers: each viewer sets cur.getRot / cur.setRot */
-const ROT_L = '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>';
-const ROT_R = '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>';
-const rotButtons = () => `<button class="icon-btn" id="rotL" aria-label="Çapga buriş">${svgI(ROT_L)}</button><button class="icon-btn" id="rotR" aria-label="Öngga buriş">${svgI(ROT_R)}</button>`;
-function wireRotate(){
-  // the reader's own turn wins over a place still being restored, and is saved at once
-  const turn = d => { if (!cur || !cur.setRot) return; if (cur.posStop) cur.posStop(); cur.posReady = true; cur.setRot((cur.getRot() + d + 360) % 360); savePos(); };
-  const l = $('#rotL'), r = $('#rotR'); if (l) l.onclick = () => turn(-90); if (r) r.onclick = () => turn(90);
-}
+/* turning by 90° (the ⋮ menu), for the photo and PDF viewers: each sets cur.getRot / cur.setRot.
+   The reader's own turn wins over a place still being restored, and is saved at once. */
+function rotateBy(d){ if (!cur || !cur.setRot) return; if (cur.posStop) cur.posStop(); cur.posReady = true; cur.setRot((cur.getRot() + d + 360) % 360); savePos(); }
 const IC = {
   down:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
   folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -388,14 +643,22 @@ const RKEY = 'bitik.recent.v1';
 const TEMP_SOURCE = /^content:\/\/([^/]*(telegram|challegram|nekogram|nekox|plus\.messenger)|uz\.bitik\.muharrir\.fav)/i;
 const isTempFile = f => !!f && TEMP_SOURCE.test(f.uri || '');
 const loadRecent = () => { try { return JSON.parse(localStorage.getItem(RKEY) || '[]').filter(x => !isTempFile(x)); } catch (e) { logErr('recent.load', e); return []; } };
-const saveRecent = list => { try { localStorage.setItem(RKEY, JSON.stringify(list.slice(0, 40))); } catch (e) { logErr('recent.save', e); } };
+const saveRecent = list => { try { localStorage.setItem(RKEY, JSON.stringify(list.slice(0, 40))); } catch (e) { logErr('recent.save', e); } if (TH) TH.sync(); };          // TH: a photo's picture leaves with it
 function addRecent(f){ if (!f.uri || isTempFile(f)) return; const list = loadRecent().filter(x => x.uri !== f.uri); list.unshift({ uri: f.uri, name: f.name, mime: f.mime, size: f.size, t: Date.now() }); saveRecent(list); }
 /* A row leaves a list: it slides aside and fades, then the rows below close the gap. `done` runs exactly once. */
 function animateOut(li, done){
   let fired = false; const end = () => { if (!fired) { fired = true; done(); } };
   if (!li || !li.isConnected || !li.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { end(); return; }
-  const cs = getComputedStyle(li), h = li.getBoundingClientRect().height, gap = parseFloat(getComputedStyle(li.parentNode).rowGap) || 0;
+  const cs = getComputedStyle(li), ps = getComputedStyle(li.parentNode), h = li.getBoundingClientRect().height, gap = parseFloat(ps.rowGap) || 0;
   li.style.pointerEvents = 'none'; li.style.overflow = 'hidden'; li.style.flex = 'none';
+  // a cover in the favourites strip fades and its column closes; in the wrapped grid it only fades and shrinks
+  if (ps.display === 'grid' || (ps.display === 'flex' && ps.flexDirection === 'row')) {
+    const w = li.getBoundingClientRect().width, cg = parseFloat(ps.columnGap) || 0, grid = ps.display === 'grid';
+    const a = li.animate(grid ? [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.9)' }]
+      : [{ opacity: 1, width: w + 'px', marginRight: '0px' }, { opacity: 0, width: '0px', marginRight: -cg + 'px' }], { duration: 260, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+    a.onfinish = end; a.oncancel = end; setTimeout(end, 600);
+    return;
+  }
   const from = { height: h + 'px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, borderTopWidth: cs.borderTopWidth, borderBottomWidth: cs.borderBottomWidth, marginBottom: '0px' };
   // 1) the row slides left and fades; 2) slightly overlapping, its box closes so the rows below glide up
   li.animate([{ opacity: 1, transform: 'translateX(0)' }, { opacity: 0, transform: 'translateX(-36px)' }], { duration: 220, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
@@ -403,43 +666,128 @@ function animateOut(li, done){
     { duration: 260, delay: 130, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
   a.onfinish = end; a.oncancel = end; setTimeout(end, 600);
 }
-function renderRecent(){
-  const list = loadRecent(), ul = $('#recent');
-  $('#recentEmpty').hidden = list.length > 0;
-  ul.innerHTML = list.map((r, i) => { const d = detect(r.name, r.mime); return `<li data-i="${i}"><span class="tag" style="--fc:${famColor(d.fam)}">${esc(tagFor(d))}</span><div class="nm"><b>${esc(r.name)}</b><span>${[fmtSize(r.size), fmtWhen(r.t)].filter(Boolean).join(' · ')}</span></div>${NATIVE && NATIVE.favAdd ? `<button class="icon-btn row-star" data-fav="${i}" aria-pressed="${favOf(r) ? 'true' : 'false'}" aria-label="${esc(T(favOf(r) ? 'Tanlanganlardan olib taşlaş' : 'Tanlanganlarga qöşiş'))}">${STAR}</button>` : ''}<button class="icon-btn" data-del="${i}" aria-label="Röyxatdan olib taşlaş">${svgI(IC.x)}</button></li>`; }).join('');
+/* Recent files grouped by the day they were last opened: today, yesterday, the weekday within a week, then the date.
+   The meta line says where reading stopped when the viewer remembered it (bitik.pos.v1), otherwise the size. */
+const WEEKDAYS = ['Yakşanba', 'Duşanba', 'Seşanba', 'Çorşanba', 'Payşanba', 'Juma', 'Şanba'];
+function dayLabel(t, now){
+  const d = new Date(t), days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  if (!(days > 0)) return T('Bugun');          // also a time ahead of the clock
+  if (days === 1) return T('Keça');
+  if (days < 7) return T(WEEKDAYS[d.getDay()]);
+  return d.getFullYear() === now.getFullYear() ? I18N.dayMonth(d) : I18N.longDate(d);
 }
-$('#recent').addEventListener('click', e => {
-  const del = e.target.closest('[data-del]');
-  const list = loadRecent();
-  if (del) {
-    const item = list[+del.dataset.del]; if (!item) return;
-    // the stored list changes only when the row is gone, so the other rows' positions stay valid meanwhile
-    animateOut(del.closest('li'), () => { saveRecent(loadRecent().filter(x => x.uri !== item.uri)); renderRecent(); });
-    return;
+/* first run (nothing opened, nothing starred): the welcome instead of lists, and nothing to search */
+function syncHome(){
+  const first = !loadFav().length && !loadRecent().length;
+  if (first) closeSearch();
+  $('#hFirst').hidden = !first; $('#hSearch').hidden = first;
+  $('#hNone').hidden = !homeQ || !!$('#hMain').querySelector('.fav-it,.rrow');
+}
+function recentMeta(r, d, pos){
+  const p = pos[r.name + '|' + (r.size || 0)];          // the viewer's posKey() for a file from the phone
+  let at = '';
+  if (p && p.p != null && (p.p > 0 || p.f > 0.02)) at = p.n > 1 ? T('{p} / {n}-betda qolgansiz', { p: p.p + 1, n: p.n }) : T('{n}-betda qolgansiz', { n: p.p + 1 });
+  else if (p && /^(word|text|slide)$/.test(d.fam) && p.y >= 0.02) at = T('{n}% öqilgan', { n: Math.max(1, Math.min(99, Math.round(p.y * 100))) });
+  return [T(FAM[d.fam].name), at || fmtSize(r.size)].filter(Boolean).join(' · ');
+}
+/* ---------- file pictures on the home page ----------
+   The thumbnail module (may be absent) answers BitikThumbs.src(key): a picture's address or '' at once, and fires
+   'bitik:thumb' { key } when one appears or changes. key: name|size, the viewer's posKey() for a file from the phone.
+   Settings › "Fayl körinişlari" (bitik.thumbs = '0') turns them off: generic covers and type tiles everywhere. */
+const TKEY = 'bitik.thumbs';
+const thumbsOn = () => { try { return localStorage.getItem(TKEY) !== '0'; } catch { return true; } };
+const thumbKey = r => r.name + '|' + (r.size || 0);
+function thumbSrc(k){
+  if (!thumbsOn() || !window.BitikThumbs || typeof window.BitikThumbs.src !== 'function') return '';
+  try { const s = window.BitikThumbs.src(k); return typeof s === 'string' ? s : ''; } catch (e) { logErr('thumbs.src', e); return ''; }
+}
+/* the picture goes over a cover or tile (box[data-k]); the generic look underneath shows until it loads, and stays when it fails */
+function paintThumb(box){
+  const src = thumbSrc(box.dataset.k); let img = box.querySelector('img');
+  if (!src) { if (img) img.remove(); box.classList.remove('has-img'); return; }
+  if (!img) {
+    img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+    img.addEventListener('error', () => { img.remove(); box.classList.remove('has-img'); });
+    box.appendChild(img);
   }
-  const fv = e.target.closest('[data-fav]');
-  if (fv) {
-    const r = list[+fv.dataset.fav]; if (!r) return;
-    const ex = favOf(r); if (ex) { removeFav(ex); return; }
-    let res = ''; try { res = NATIVE.openUri(r.uri); } catch (e) { logErr('recent.star.openUri', e); }
-    if (!res) { toast(T('Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.')); return; }
-    addFav(JSON.parse(res)); return;
-  }
-  const li = e.target.closest('li'); if (!li) return;
-  const r = list[+li.dataset.i]; if (!r) return;
+  if (img.getAttribute('src') !== src) img.src = src;
+  box.classList.add('has-img');
+}
+document.addEventListener('bitik:thumb', e => {
+  const k = e.detail && e.detail.key; if (typeof k !== 'string') return;
+  for (const box of document.querySelectorAll('#homePane [data-k]')) if (box.dataset.k === k) paintThumb(box);
+});
+/* the soft tint of a type; light: the paper pair, for chips on a cover */
+const tint = (fam, light) => { const l = light ? 'l' : ''; return `--tb:var(--tb${l}-${fam});--tf:var(--tf${l}-${fam})`; };
+const hhmm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const STAR_S = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg>';
+/* One file row (recent files; favourites while searching): type tile or picture, name, meta line, and on the right
+   `side` (time, star). The button is named by the file name; the rest describes it. */
+function rowHtml(id, r, d, meta, side, cls){
+  const k = d.fam === 'image' ? ` data-k="${esc(thumbKey(r))}"` : '';
+  return `<button class="rmain${cls || ''}" type="button" aria-labelledby="rn${id}" aria-describedby="rm${id}${side ? ' rr' + id : ''} hHold">`
+    + `<span class="ft"${k} style="${tint(d.fam)}" aria-hidden="true" data-noi18n>${esc(tagFor(d))}</span>`
+    + `<span class="rtx"><span class="rn" id="rn${id}" data-noi18n>${esc(r.name)}</span><span class="rm" id="rm${id}">${esc(meta)}</span></span>`
+    + (side ? `<span class="rr" id="rr${id}">${side}</span>` : '') + '</button>';
+}
+let homeQ = '';                // the search in the lists, folded (foldText); '' = everything
+let recentShown = [];          // the list as rendered: rows point into it by data-i
+function renderRecent(){
+  const list = loadRecent(), pos = loadPos(), now = new Date(), groups = new Map();
+  recentShown = list;
+  list.forEach((r, i) => {
+    if (homeQ && !foldText(r.name).includes(homeQ)) return;
+    const d = detect(r.name, r.mime), k = dayLabel(r.t, now);
+    // the star only marks a favourite (it is toggled from the hold sheet and the viewer's menu); the time says when
+    const side = (favOf(r) ? `<span class="rs" role="img" aria-label="${esc(T('Tanlangan'))}">${STAR_S}</span>` : '') + `<span>${hhmm(r.t)}</span>`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(`<li class="rrow" data-i="${i}">${rowHtml(i, r, d, recentMeta(r, d, pos), side)}</li>`);
+  });
+  $('#recent').hidden = !groups.size;          // no empty "recent files" region for screen readers
+  $('#recent').innerHTML = [...groups].map(([k, rows], g) => `<section class="rgrp" aria-labelledby="rg${g}"><h2 class="h-cap" id="rg${g}">${esc(k)}</h2><ul class="rlist">${rows.join('')}</ul></section>`).join('');
+  $('#recent').querySelectorAll('[data-k]').forEach(paintThumb);
+  syncHome();
+}
+/* starring a recent file (hold sheet): a favourite needs a lasting reference, so the file is opened through the phone first */
+function starRecent(r){
+  const ex = favOf(r); if (ex) { removeFav(ex); return; }
+  let res = ''; try { res = NATIVE.openUri(r.uri); } catch (e) { logErr('recent.star.openUri', e); }
+  if (!res) { toast(T('Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.')); return; }
+  addFav(JSON.parse(res));
+}
+function openRecent(r){
   if (!NATIVE) { toast('Bu yerda faqat yangi fayl oçiş mumkin'); return; }
   let res = ''; try { res = NATIVE.openUri(r.uri); } catch (e) { logErr('recent.openUri', e); }
-  if (!res) { toast('Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.'); list.splice(+li.dataset.i, 1); saveRecent(list); renderRecent(); return; }
+  if (!res) { toast('Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.'); saveRecent(loadRecent().filter(x => x.uri !== r.uri)); renderRecent(); return; }
   openFile(JSON.parse(res));
+}
+/* A recent file leaves the list (action sheet): its row slides out, or its whole day when it was the only one.
+   The stored list changes only when the row is gone, so the other rows' positions stay valid meanwhile. */
+function dropRecent(r){
+  const li = [...$('#recent').querySelectorAll('.rrow')].find(x => (recentShown[+x.dataset.i] || {}).uri === r.uri);
+  const grp = li && li.parentNode.children.length === 1 ? li.closest('.rgrp') : li;
+  // keyboard and screen-reader users keep their place: the row after it (or before it) takes the focus
+  const all = [...$('#hMain').querySelectorAll('.rmain,.cov')], at = li ? all.indexOf(li.querySelector('.rmain')) : -1;
+  const rest = all.filter(b => !grp || !grp.contains(b)), next = rest[Math.max(0, at)] || rest[at - 1] || null;
+  const nextRow = next && next.closest('.rrow'), nextUri = nextRow ? (recentShown[+nextRow.dataset.i] || {}).uri : null;
+  animateOut(grp, () => {
+    saveRecent(loadRecent().filter(x => x.uri !== r.uri)); renderRecent();
+    const row = nextUri && [...$('#recent').querySelectorAll('.rrow')].find(x => (recentShown[+x.dataset.i] || {}).uri === nextUri);
+    const to = row ? row.querySelector('.rmain') : next && next.isConnected ? next : $('#openBtn');
+    if (to.offsetParent) to.focus({ preventScroll: true });
+  });
+}
+$('#recent').addEventListener('click', e => {
+  const b = e.target.closest('.rmain'); if (!b) return;
+  const r = recentShown[+b.parentNode.dataset.i]; if (r) openRecent(r);
 });
-
 /* ---------- favourites ----------
    A favourite is either a lasting reference to the file (picked from the phone's folders) or, for files from
    temporary sources such as Telegram, a private copy kept inside the app. Entries that can no longer be
    opened stay in the list with a warning until the user removes them. */
 const FKEY = 'bitik.fav.v1';
 const loadFav = () => { try { return JSON.parse(localStorage.getItem(FKEY) || '[]'); } catch (e) { logErr('fav.load', e); return []; } };
-const saveFav = l => { try { localStorage.setItem(FKEY, JSON.stringify(l)); } catch (e) { logErr('fav.save', e); } };
+const saveFav = l => { try { localStorage.setItem(FKEY, JSON.stringify(l)); } catch (e) { logErr('fav.save', e); } if (TH) TH.sync(); };          // TH: an unstarred file's cover goes
 const CB = new Map(); let cbN = 0;
 window.bitikCb = (id, json) => { const f = CB.get(id); CB.delete(id); if (f) { let v = null; try { v = JSON.parse(json); } catch (e) { logErr('bridge.cb', e); } f(v); } };
 const nativeCall = (method, ...args) => new Promise(res => { const id = 'cb' + (++cbN); CB.set(id, res); try { NATIVE[method](...args, id); } catch (e) { logErr('bridge.' + method, e); CB.delete(id); res(null); } });
@@ -447,12 +795,8 @@ const favOf = f => f ? loadFav().find(x => x.uri === f.uri || (f.uri && x.src ==
 const canFav = () => !!(NATIVE && NATIVE.favAdd && cur && (cur.token || cur.blob));
 const STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>';
 const WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
-function syncFavBtn(){
-  const b = $('#favBtn'); b.hidden = !canFav() && !favOf(cur); if (b.hidden) return;
-  const on = !!favOf(cur);
-  b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  b.setAttribute('aria-label', T(on ? 'Tanlanganlardan olib taşlaş' : 'Tanlanganlarga qöşiş'));
-}
+/* the star lives in the ⋮ menu: an open menu shows the current state */
+function syncFavBtn(){ if (menuEl) renderMenu(); }
 let favBusy = false;
 async function addFav(f){
   if (favBusy) return; favBusy = true;
@@ -470,6 +814,7 @@ async function addFav(f){
     const e = { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), uri: r.uri, src: f.uri || (f.inArchive ? 'arc:' + f.inArchive + '/' + f.name : ''), name: (r.name || f.name).split('/').pop(), mime: r.mime || f.mime || '', size: r.size >= 0 ? r.size : f.size, t: Date.now(), copied: !!r.copied };
     list.unshift(e); saveFav(list);
     if (cur && (cur === f || cur.uri === f.uri)) cur.favId = e.id;
+    if (TH) TH.faved(e, f);          // the open document's cover, from its first page
     toast(T(e.copied ? 'Tanlanganlarga qöşildi — nusxasi ilova içida saqlandi' : 'Tanlanganlarga qöşildi'));
   } finally { favBusy = false; syncFavBtn(); renderFav(); renderRecent(); }
 }
@@ -488,17 +833,32 @@ function removeFav(e){
     syncFavBtn(); renderFav(); renderRecent();
   }, 5000);
 }
-$('#favBtn').onclick = () => { if (!cur) return; const e = favOf(cur); if (e) removeFav(e); else addFav(cur); };
+function toggleFav(){ if (!cur) return; const e = favOf(cur); if (e) removeFav(e); else addFav(cur); }
 
 let favAvail = new Map();
+const FAV_FOLD = 4;          // more favourites than this: "Hammasi · N" wraps the strip into a grid of all of them
+let favOpen = false;
+/* Favourites: a strip of covers (the first page, or a generic sheet with the type). The matches of a search come as rows,
+   like the recent files, so the shelf does not fill the room above the keyboard. */
 function renderFav(){
-  const list = loadFav(), ul = $('#favList');
-  $('#favEmpty').hidden = list.length > 0 || !NATIVE;
-  ul.innerHTML = list.map(r => {
-    const d = detect(r.name, r.mime), missing = favAvail.get(r.uri) === false;
-    const meta = missing ? `<span class="warn">${WARN}${esc(T('Oçib bölmaydi'))}</span>` : [fmtSize(r.size), fmtWhen(r.t)].filter(Boolean).map(esc).join(' · ') + (r.copied ? ` <span class="chip">${esc(T('nusxa'))}</span>` : '');
-    return `<li data-id="${esc(r.id)}"${missing ? ' class="missing"' : ''}><span class="tag" style="--fc:${famColor(d.fam)}">${esc(tagFor(d))}</span><div class="nm"><b>${esc(r.name)}</b><span>${meta}</span></div><button class="icon-btn row-star" data-unfav="${esc(r.id)}" aria-pressed="true" aria-label="${esc(T('Tanlanganlardan olib taşlaş'))}">${STAR}</button></li>`;
+  const all = loadFav(), rows = !!homeQ, list = rows ? all.filter(r => foldText(r.name).includes(homeQ)) : all, pos = loadPos();
+  if (all.length <= FAV_FOLD) favOpen = false;
+  $('#favSec').hidden = !list.length;
+  const ul = $('#favList');
+  ul.className = rows ? 'rlist' : favOpen ? 'shelf all' : 'shelf';
+  ul.innerHTML = list.map((r, i) => {
+    const d = detect(r.name, r.mime), missing = favAvail.get(r.uri) === false, tag = esc(tagFor(d));
+    if (rows) return `<li class="rrow" data-id="${esc(r.id)}">${rowHtml('f' + i, r, d, missing ? T(FAM[d.fam].name) + ' · ' + T('Oçib bölmaydi') : recentMeta(r, d, pos), '', ' fav-it')}</li>`;
+    return `<li data-id="${esc(r.id)}"><button class="cov fav-it${missing ? ' missing' : ''}" type="button" aria-describedby="hHold">`
+      + `<span class="cov-pg" data-k="${esc(thumbKey(r))}" aria-hidden="true" data-noi18n><span class="cov-gen${d.fam === 'sheet' ? ' grid' : ''}"><b style="${tint(d.fam, 1)}">${tag}</b></span><span class="cov-chip" style="${tint(d.fam, 1)}">${tag}</span></span>`
+      + `<span class="cov-n" data-noi18n>${esc(r.name)}</span>${missing ? `<span class="fwarn">${WARN}${esc(T('Oçib bölmaydi'))}</span>` : ''}</button></li>`;
   }).join('');
+  ul.querySelectorAll('[data-k]').forEach(paintThumb);
+  const more = $('#favMore');
+  more.hidden = rows || all.length <= FAV_FOLD;
+  more.setAttribute('aria-expanded', favOpen ? 'true' : 'false');
+  more.textContent = favOpen ? T('Kamroq körsatiş') : T('Hammasi · {n}', { n: all.length });
+  syncHome();
 }
 async function checkFav(){
   const list = loadFav(); if (!list.length || !NATIVE || !NATIVE.favCheck) return;
@@ -508,15 +868,165 @@ async function checkFav(){
   renderFav();
 }
 $('#favList').addEventListener('click', e => {
-  const un = e.target.closest('[data-unfav]'); const list = loadFav();
-  if (un) { const f = list.find(x => x.id === un.dataset.unfav); if (f) removeFav(f); return; }
-  const li = e.target.closest('li'); if (!li) return;
-  const f = list.find(x => x.id === li.dataset.id); if (!f || !NATIVE) return;
-  let res = ''; try { res = NATIVE.openUri(f.uri); } catch (e) { logErr('fav.openUri', e); }
-  if (!res) { favAvail.set(f.uri, false); renderFav(); toast(T('Fayl endi mavjud emas yoki unga ruxsat yöq. U tanlanganlarda qoladi — kerak bölmasa, yulduzçani bosib olib taşlang.'), null, null, 5000); return; }
+  const card = e.target.closest('.fav-it'); if (!card) return;
+  const f = loadFav().find(x => x.id === card.parentNode.dataset.id); if (!f || !NATIVE) return;
+  let res = ''; try { res = NATIVE.openUri(f.uri); } catch (err) { logErr('fav.openUri', err); }
+  if (!res) { favAvail.set(f.uri, false); renderFav(); toast(T('Fayl endi mavjud emas yoki unga ruxsat yöq. U tanlanganlarda qoladi — kerak bölmasa, uni bosib turib olib taşlang.'), null, null, 5000); return; }
   favAvail.set(f.uri, true);
   openFile({ ...JSON.parse(res), favId: f.id });
 });
+$('#favMore').onclick = () => {
+  favOpen = !favOpen; renderFav();
+  if (!favOpen) $('#favSec').scrollIntoView({ block: 'nearest' });          // folding a long grid: stay at the shelf
+};
+
+/* ---------- press and hold a file: its actions ----------
+   Holding a file (or the context-menu key / Shift+F10 on it) opens a sheet: remove it from the list, star or unstar
+   it. The hold is timed here, as WebViews differ in whether a touch hold sends contextmenu; the click that may
+   follow the hold is swallowed, so the file does not open as well. */
+function holdable(box, sel, onHold){
+  let tm = 0, start = null, held = false, eat = false, eatUntil = 0;
+  const cancel = () => { clearTimeout(tm); start = null; };
+  box.addEventListener('pointerdown', e => {
+    cancel(); held = false;
+    const el = e.button === 0 && e.isPrimary ? e.target.closest(sel) : null; if (!el) return;
+    start = { x: e.clientX, y: e.clientY };
+    tm = setTimeout(() => { start = null; held = eat = true; haptic(); onHold(el); }, 500);
+  });
+  box.addEventListener('pointermove', e => { if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) cancel(); });
+  for (const t of ['pointerup', 'pointercancel']) box.addEventListener(t, cancel);
+  addEventListener('keydown', () => { held = false; }, true);          // the context-menu key is a new request
+  box.addEventListener('contextmenu', e => {
+    const el = e.target.closest(sel); if (!el) return;
+    e.preventDefault();                              // no text selection or system menu on the row
+    if (held) return;                                // this hold has already opened it (a touch hold sends both)
+    cancel(); onHold(el);
+  });
+  // lifting the finger after a hold may still make a click, on the row or on the sheet that opened under it;
+  // a cancelled pointer makes none, and the next press is a new gesture whose click must go through
+  addEventListener('pointerup', () => { if (eat) { eat = false; eatUntil = Date.now() + 400; } }, true);
+  for (const t of ['pointerdown', 'pointercancel']) addEventListener(t, () => { eat = false; }, true);
+  addEventListener('click', e => { if (Date.now() < eatUntil) { eatUntil = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+}
+const TRASH = '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/>';
+function fileSheet(opener, item, isFav){
+  closeDlg();
+  const fav = isFav ? item : favOf(item), acts = [];
+  if (fav) acts.push(['unfav', 'Tanlanganlardan olib taşlaş']);
+  else if (NATIVE && NATIVE.favAdd) acts.push(['fav', 'Tanlanganlarga qöşiş']);
+  if (!isFav) acts.push(['del', 'Röyxatdan öçiriş']);
+  acts.push(['x', 'Bekor qiliş']);
+  const icon = { fav: STAR, unfav: STAR, del: svgI(TRASH), x: svgI(IC.x) };
+  const me = dlgEl = document.createElement('div'); me.className = 'dlg-back sheet-back';
+  me.innerHTML = `<div class="dlg act-sheet" role="dialog" aria-modal="true" aria-labelledby="asName"><h2 id="asName" data-noi18n>${esc(item.name)}</h2><div class="acts">`
+    + acts.map(([a, l]) => `<button type="button" data-a="${a}"${a === 'del' ? ' class="danger"' : ''}>${icon[a]}<span>${esc(T(l))}</span></button>`).join('') + '</div></div>';
+  const close = refocus => { if (dlgEl === me) closeDlg(); if (refocus && opener.isConnected && opener.offsetParent) opener.focus({ preventScroll: true }); };
+  me.addEventListener('click', e => {
+    if (e.target === me) { close(true); return; }
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const a = b.dataset.a; close(a !== 'del' && a !== 'unfav');
+    if (a === 'del') dropRecent(item);
+    else if (a === 'fav') starRecent(item);
+    else if (a === 'unfav') removeFav(fav);
+  });
+  me.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); close(true); return; }
+    if (e.key !== 'Tab') return;                     // keep the keyboard inside the sheet
+    const bs = [...me.querySelectorAll('[data-a]')], i = bs.indexOf(document.activeElement);
+    if (e.shiftKey ? i <= 0 : i === bs.length - 1) { e.preventDefault(); bs[e.shiftKey ? bs.length - 1 : 0].focus(); }
+  });
+  document.body.appendChild(me);
+  me.querySelector('[data-a]').focus({ preventScroll: true });
+}
+holdable($('#recent'), '.rmain', el => { const r = recentShown[+el.parentNode.dataset.i]; if (r) fileSheet(el, r, false); });
+holdable($('#favList'), '.fav-it', el => { const f = loadFav().find(x => x.id === el.parentNode.dataset.id); if (f) fileSheet(el, f, true); });
+
+/* ---------- search in the lists: by file name, as you type ----------
+   The field is always there. Back or Escape clears it and lets the keyboard go; X clears it and keeps typing; Enter
+   keeps the results. While it has the focus or some text the floating buttons step aside for the keyboard; after a tap
+   elsewhere they come back a moment later, so none appears under the finger before the tap lands. Favourites turn into
+   rows only once there is text, so the focus alone never rebuilds the list under the keyboard focus. */
+const hq = $('#hq');
+let searchT = 0;
+function syncSearching(later){
+  clearTimeout(searchT);
+  if (later) { searchT = setTimeout(syncSearching, 250); return; }
+  $('#home').classList.toggle('searching', !$('#hSearch').hidden && (!!hq.value || document.activeElement === hq));
+}
+function closeSearch(){
+  if ($('#hSearch').hidden || (!hq.value && document.activeElement !== hq)) return false;
+  hq.value = ''; $('#hqClear').hidden = true;
+  if (document.activeElement === hq) hq.blur();
+  if (homeQ) { homeQ = ''; renderFav(); renderRecent(); }
+  syncSearching();
+  return true;
+}
+hq.addEventListener('input', () => {
+  homeQ = foldText(hq.value.trim()); $('#hqClear').hidden = !hq.value;
+  renderFav(); renderRecent(); $('#hMain').scrollTop = 0; syncSearching();
+});
+hq.addEventListener('focus', () => syncSearching());
+let hqPress = 0;          // a pointer press is what blurs the field: the buttons wait (syncSearching); a Tab is not
+addEventListener('pointerdown', () => { hqPress = Date.now(); }, true);
+hq.addEventListener('blur', () => syncSearching(Date.now() - hqPress < 500));
+hq.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); hq.blur(); } });      // the keyboard goes, the results stay
+$('#hqClear').onclick = () => { hq.value = ''; hq.dispatchEvent(new Event('input')); hq.focus(); };
+
+/* ---------- settings ----------
+   Theme: theme.js. Night reading (bitik.night) is only stored and announced here ('bitik:night'); the viewer draws it
+   and can switch it too, so the switch is read again whenever the screen shows. Keep awake (bitik.awake) holds the
+   screen on while the viewer shows a document (syncAwake) and in the editor. */
+const NKEY = 'bitik.night', AKEY = 'bitik.awake';
+const flagOn = k => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
+const setFlag = (k, on) => { try { localStorage.setItem(k, on ? '1' : '0'); } catch (e) { logErr('settings.save', e); } };
+let homeY = 0;
+function openSettings(){
+  if (!$('#settings').hidden) return;
+  closeSearch();
+  homeY = $('#hMain').scrollTop;
+  $('#homePane').hidden = true; $('#settings').hidden = false;
+  paintSettings(); $('#setMain').scrollTop = 0;
+  $('#setTitle').focus({ preventScroll: true });
+}
+function closeSettings(){
+  if ($('#settings').hidden) return false;
+  if (I18N.closeMenu) I18N.closeMenu();
+  $('#settings').hidden = true; $('#homePane').hidden = false;
+  $('#hMain').scrollTop = homeY;
+  $('#setBtn').focus({ preventScroll: true });
+  return true;
+}
+function paintSettings(){
+  const l = I18N.langs.find(x => x.code === I18N.lang) || I18N.langs[0];
+  $('#langVal').innerHTML = I18N.flag(l.flag) + `<span>${esc(l.name)}</span>`;
+  const th = window.BitikTheme ? BitikTheme.mode : 'system';
+  document.querySelectorAll('[data-theme-opt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.themeOpt === th ? 'true' : 'false'));
+  $('#nightSw').setAttribute('aria-checked', flagOn(NKEY) ? 'true' : 'false');
+  $('#awakeSw').setAttribute('aria-checked', flagOn(AKEY) ? 'true' : 'false');
+  $('#thumbSw').setAttribute('aria-checked', thumbsOn() ? 'true' : 'false');
+}
+let awakeNow = null;
+function syncAwake(){
+  const on = flagOn(AKEY) && !$('#viewer').hidden; if (on === awakeNow) return;
+  awakeNow = on;
+  try { NATIVE && NATIVE.setKeepAwake && NATIVE.setKeepAwake(on); } catch (e) { logErr('bridge.setKeepAwake', e); }
+}
+$('#setBtn').onclick = openSettings;
+$('#setBack').onclick = closeSettings;
+$('#langRow').onclick = () => I18N.openMenu($('#langRow'));
+document.querySelectorAll('[data-theme-opt]').forEach(b => { b.onclick = () => { if (window.BitikTheme) BitikTheme.set(b.dataset.themeOpt); paintSettings(); }; });
+$('#nightSw').onclick = () => { const on = !flagOn(NKEY); setFlag(NKEY, on); paintSettings(); document.dispatchEvent(new CustomEvent('bitik:night', { detail: { on } })); };
+$('#awakeSw').onclick = () => { setFlag(AKEY, !flagOn(AKEY)); paintSettings(); syncAwake(); };
+/* file pictures: the thumbnail module drops what it stored when they are turned off ('bitik:thumbs') */
+$('#thumbSw').onclick = () => {
+  const on = !thumbsOn(); setFlag(TKEY, on); paintSettings();
+  document.dispatchEvent(new CustomEvent('bitik:thumbs', { detail: { on } }));
+  renderFav(); renderRecent();
+};
+/* the licences page goes back to index.html: come back to Settings, not to the shelf */
+$('#licRow').addEventListener('click', () => { try { sessionStorage.setItem('bitik.ret', 'settings'); } catch { /* lands on the shelf instead */ } });
+document.addEventListener('bitik:night', () => { if (!$('#settings').hidden) paintSettings(); });
+addEventListener('storage', e => { if ((e.key === NKEY || e.key === AKEY || e.key === TKEY || e.key === null) && !$('#settings').hidden) paintSettings(); });
 
 /* ---------- opening ---------- */
 $('#openBtn').onclick = () => { if (NATIVE) NATIVE.pickFile(); else $('#fileIn').click(); };
@@ -524,13 +1034,14 @@ $('#newBtn').onclick = () => { location.href = 'editor.html'; };
 $('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; openFile({ url: URL.createObjectURL(f), name: f.name, mime: f.type, size: f.size }); });
 window.bitikPicked = json => { if (json) openFile(typeof json === 'string' ? JSON.parse(json) : json); };
 window.bitikIncoming = window.bitikPicked;
-window.bitikBack = () => { if (dlgEl) { closeDlg(); return true; } if (menuEl) { closeMenu(); return true; } if (full) { setFull(false); return true; } if (closeFind()) return true; if (window.bitikBackArchive && window.bitikBackArchive()) return true; if (!$('#viewer').hidden) { closeViewer(); return true; } return false; };
+window.bitikBack = () => { if (dlgEl) { closeDlg(); return true; } if (menuEl) { closeMenu(); return true; } if (closeFind()) return true; if (full) { setFull(false); return true; } if (window.bitikBackArchive && window.bitikBackArchive()) return true; if (!$('#viewer').hidden) { closeViewer(); return true; } return false; };
 
 function syncBars(){
   if (!NATIVE || !NATIVE.setBars) return;
   const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
-  const inViewer = !$('#viewer').hidden;
-  try { NATIVE.setBars(inViewer ? v('--chrome') : v('--desk'), inViewer ? v('--chrome') : v('--desk')); } catch (e) { logErr('bridge.setBars', e); }
+  const inViewer = !$('#viewer').hidden, photo = inViewer && $('#viewer').classList.contains('photo');      // a photo sits on black
+  const c = photo ? '#000000' : inViewer ? v('--chrome') : v('--desk');
+  try { NATIVE.setBars(c, c); } catch (e) { logErr('bridge.setBars', e); }
 }
 window.bitikSyncBars = syncBars;
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncBars);
@@ -564,7 +1075,7 @@ function closeViewer(force){
       ['Bekor qiliş', '', null]
     ]);
   }
-  closeFind();
+  closeFind(); closeViewerOverlays();
   if (!STACK.length) setFull(false);          // back in an archive keeps full screen; leaving the viewer does not
   if (imgWorker) { imgWorker.terminate(); imgWorker = null; }
   if (ZM) { ZM.destroy(); ZM = null; }
@@ -579,6 +1090,7 @@ function closeViewer(force){
   const leave = !!(cur && cur.external && NATIVE && NATIVE.finishView);
   cur = null; $('#viewer').hidden = true; $('#home').hidden = false; renderFav(); renderRecent(); syncBars(); checkFav(); noteView();
   reportOpen();
+  syncAwake();
   if (leave) { try { NATIVE.finishView(); } catch (e) { logErr('bridge.finishView', e); } return; }
   if (backTo !== null) { try { NATIVE.pickFileAt(backTo); } catch (e) { logErr('bridge.pickFileAt', e); } }
 }
@@ -586,7 +1098,7 @@ function clearStack(){ while (STACK.length) { const p = STACK.pop(); if (p.f.url
 async function openFile(f, opts = {}){
   savePos();
   if (!opts.child && !opts.restore) clearStack();
-  closeFind();
+  closeFind(); closeViewerOverlays();
   if (imgWorker) { imgWorker.terminate(); imgWorker = null; }
   if (ZM) { ZM.destroy(); ZM = null; }
   document.querySelectorAll('.editbar,.cellbar').forEach(x => x.remove());
@@ -595,15 +1107,15 @@ async function openFile(f, opts = {}){
   cur = { ...f, d, buf: null, restore: opts.restore || null };
   noteView();
   if (!f.inArchive && !opts.restore) addRecent(f);
+  $('#viewer').classList.toggle('photo', d.kind === 'image');          // set before syncBars: the system bars go black
   $('#home').hidden = true; $('#viewer').hidden = false; syncBars();
   reportOpen(opts.child || opts.restore ? null : f);
+  syncAwake();
   vfoot.hidden = true; vfoot.innerHTML = ''; vbody.scrollTop = 0;
   const tag = $('#vTag'); tag.textContent = tagFor(d); tag.style.setProperty('--fc', famColor(d.fam));
   $('#vName').textContent = f.name.split('/').pop(); setMeta('');
   $('#editBtn').hidden = !EDITABLE.includes(d.kind) || /^(json|jsonl|ndjson|geojson|har)$/.test(d.ext);
   $('#editBtn').classList.remove('on'); $('#editLbl').textContent = 'Tahrirlaş';
-  $('#findBtn').hidden = NOFIND.has(d.kind);
-  syncFavBtn();
   loading();
   const token = cur;
   try {
@@ -612,6 +1124,7 @@ async function openFile(f, opts = {}){
     if (token !== cur) { if (c) c(); return; }
     cleanup = c || null;
     restorePos();
+    if (TH) TH.shown();          // a favourite's cover or a photo's picture, made when idle
   } catch (err) {
     console.error(err);
     if (token !== cur) return;
@@ -629,14 +1142,11 @@ function errorText(err){
   if (/multivol/.test(m)) return 'Köp qismli RAR arxivni (part1, part2…) oçib bölmaydi. Birinçi qismini (.part1.rar) oçing yoki arxivni bitta fayl qilib yuboring.';
   if (/nogz/.test(m)) return 'Bu telefonda .gz faylni oçib bölmaydi.';
   if (cur && cur.d && cur.d.kind === 'archive') return 'Arxivni oçib bölmadi: fayl buzilgan yoki bu arxiv turi qöllab-quvvatlanmaydi.';
-  if (/read /.test(m)) return 'Faylni öqib bölmadi. Ruxsat tugagan bölişi mumkin — faylni qaytadan oçing.';
+  if (/^read \d/.test(m)) return 'Faylni öqib bölmadi. Ruxsat tugagan bölişi mumkin — faylni qaytadan oçing.';
   return 'Bu faylni oçişda xato böldi. Fayl buzilgan yoki format qöllab-quvvatlanmaydi.';
 }
 
 /* ---------- top bar actions ---------- */
-let menuEl = null;
-function closeMenu(){ if (menuEl) { menuEl.remove(); menuEl = null; } }
-document.addEventListener('pointerdown', e => { if (menuEl && !menuEl.contains(e.target) && !$('#moreBtn').contains(e.target)) closeMenu(); }, true);
 const EDITABLE = ['docx','doc','rtf','odt','text','html','sheet','csv'];
 $('#backBtn').onclick = () => { if (!(window.bitikBackArchive && window.bitikBackArchive())) closeViewer(); };
 $('#editBtn').onclick = () => { if (!cur) return; if (cur.onEdit) cur.onEdit(); else openInEditor(); };
@@ -658,7 +1168,7 @@ function openInEditor(){
 function idb(){ return new Promise((res, rej) => { const r = indexedDB.open('bitik', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 async function idbPut(k, v){ const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
 let dlgEl = null;
-function closeDlg(){ if (dlgEl) { dlgEl.remove(); dlgEl = null; } }
+function closeDlg(){ if (dlgEl) { const ret = dlgEl.ret; dlgEl.remove(); dlgEl = null; if (ret && ret.isConnected) ret.focus(); } }
 function dialog(text, buttons){
   closeDlg();
   dlgEl = document.createElement('div'); dlgEl.className = 'dlg-back';
@@ -667,21 +1177,239 @@ function dialog(text, buttons){
   dlgEl.addEventListener('click', e => { if (e.target === dlgEl) closeDlg(); });
   document.body.appendChild(dlgEl);
 }
-$('#moreBtn').onclick = () => {
-  if (menuEl) { closeMenu(); return; }
-  if (!cur) return;
-  menuEl = document.createElement('div'); menuEl.className = 'menu';
-  const items = [];
-  if (canFind()) items.push(['search', 'Hujjatdan qidiriş', openFind]);
-  if (NATIVE && cur.token) { items.push(['share', 'Ulaşiş', () => NATIVE.share(cur.token)]); items.push(['ext', 'Boşqa ilovada oçiş', () => NATIVE.openWith(cur.token)]); }
-  if (cur.blob) items.push(['down', 'Qurilmaga saqlaş', () => saveBlob(cur.blob, cur.name.split('/').pop())]);
-  if (!$('#editBtn').hidden) items.push(['edit', cur.onEdit ? 'Jadvalni tahrirlaş' : 'Bitik muharririda tahrirlaş', () => cur.onEdit ? cur.onEdit() : openInEditor()]);
-  if (!items.length) items.push(['x', 'Yopiş', closeViewer]);
-  items.forEach(([ic, label, fn]) => { const b = document.createElement('button'); b.innerHTML = svgI(IC[ic]) + esc(label); b.onclick = () => { closeMenu(); fn(); }; menuEl.appendChild(b); });
-  document.body.appendChild(menuEl);
-  const r = $('#moreBtn').getBoundingClientRect();
-  menuEl.style.top = (r.bottom + 4) + 'px'; menuEl.style.right = Math.max(8, innerWidth - r.right) + 'px';
+$('#moreBtn').onclick = () => { if (menuEl) closeMenu(); else openMenu(); };
+
+/* ================= the document menu (⋮) =================
+   One bottom sheet for every viewer: a row appears where the open viewer supports it, always in the same order.
+   menuEl is the open sheet with its scrim (bitikBack and the full-screen tap check it). The sheet and the dialogs
+   below are built with T() and marked data-noi18n, and are built again on 'bitik:lang'. */
+let menuEl = null;
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MI = {
+  search: IC.search, down: IC.down, edit: IC.edit,
+  page: '<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6"/>',
+  rotl: '<path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v5h5"/>',
+  land: '<rect x="2" y="7" width="14" height="10" rx="2"/><path d="M18.5 3.5A6 6 0 0 1 21 8.4"/><path d="m21.2 5.2-.3 3.4-3.2-1"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  star: '<path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/>',
+  share: '<path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
+  ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'
 };
+function menuRows(){
+  const shown = !vbody.querySelector('.loading,.pw,.info-card'), rows = [];
+  const row = (id, ic, label, run, more) => rows.push({ id, ic, label, run, ...more });
+  if (canFind()) row('find', 'search', 'Hujjatdan qidiriş', openFind);
+  if (shown && cur.goPage) row('page', 'page', 'Sahifaga ötiş', askPage, { value: cur.pill.text() });
+  if (shown && cur.setRot) row('rot', 'rotl', 'Çapga buriş', () => rotateBy(-90), { stay: true });          // one step per tap: the sheet stays
+  if (shown && cur.land) row('land', 'land', 'Ekranni yotqiziş', () => cur.land.set(!cur.land.on), { stay: true, sw: cur.land.on });
+  if (shown && darkTheme() && nightPages()) row('night', 'moon', 'Tungi öqiş', () => setNight(!nightOn()), { stay: true, sw: nightOn() });
+  const fav = favOf(cur);
+  if (fav || canFav()) row('fav', 'star', fav ? 'Tanlanganlardan olib taşlaş' : 'Tanlanganlarga qöşiş', toggleFav, { fill: !!fav });
+  if (NATIVE && cur.token) { row('share', 'share', 'Ulaşiş', () => NATIVE.share(cur.token)); row('with', 'ext', 'Boşqa ilovada oçiş', () => NATIVE.openWith(cur.token)); }
+  if (cur.blob) row('save', 'down', 'Qurilmaga saqlaş', () => saveBlob(cur.blob, cur.name.split('/').pop()));
+  if (!$('#editBtn').hidden) row('edit', 'edit', cur.onEdit ? 'Jadvalni tahrirlaş' : 'Bitik muharririda tahrirlaş', () => cur.onEdit ? cur.onEdit() : openInEditor());
+  row('info', 'info', 'Fayl haqida', showFileInfo);
+  return rows;
+}
+function renderMenu(){
+  if (!menuEl || !cur) return;
+  const list = menuEl.querySelector('.vs-rows'), a = document.activeElement, keep = a && list.contains(a) ? a.dataset.row : null;
+  menuEl.rows = menuRows();
+  list.innerHTML = menuEl.rows.map(r => `<button type="button" class="vs-row" data-row="${r.id}"${r.sw != null ? ` role="switch" aria-checked="${r.sw}"` : ''}>`
+    + `<span class="vs-ic${r.fill ? ' fill' : ''}">${svgI(MI[r.ic])}</span><span class="vs-lbl">${esc(T(r.label))}</span>`
+    + (r.value ? `<span class="vs-val">${esc(r.value)}</span>` : '') + (r.sw != null ? '<span class="vs-sw" aria-hidden="true"></span>' : '') + '</button>').join('');
+  menuEl.querySelector('.vsheet').setAttribute('aria-label', T('Hujjat menyusi'));
+  const f = keep && list.querySelector(`[data-row="${keep}"]`); if (f) f.focus({ preventScroll: true });
+}
+/* Tab and Shift+Tab go round inside a sheet or dialog */
+function trapTab(e, box){
+  if (e.key !== 'Tab') return;
+  const f = [...box.querySelectorAll('button,input')].filter(x => !x.disabled && x.offsetParent), n = f.length; if (!n) return;
+  const i = f.indexOf(document.activeElement); e.preventDefault();
+  f[i < 0 ? (e.shiftKey ? n - 1 : 0) : (i + (e.shiftKey ? -1 : 1) + n) % n].focus();
+}
+function openMenu(){
+  if (menuEl || !cur || $('#viewer').hidden) return;
+  const back = document.createElement('div'); back.className = 'vsheet-back'; back.setAttribute('data-noi18n', '');
+  back.innerHTML = '<div class="vsheet" role="dialog" aria-modal="true" tabindex="-1"><div class="vs-handle" aria-hidden="true"></div><div class="vs-rows"></div></div>';
+  back.ret = document.activeElement;
+  const sheet = back.firstChild;
+  menuEl = back; renderMenu();
+  back.addEventListener('click', e => {
+    if (menuEl !== back) return;          // already closing
+    if (e.target === back) { closeMenu(); return; }
+    const b = e.target.closest('[data-row]'), r = b && back.rows.find(x => x.id === b.dataset.row); if (!r) return;
+    if (!r.stay) closeMenu();
+    try { r.run(); } catch (err) { logErr('menu.' + r.id, err); }
+    if (r.stay && menuEl === back) renderMenu();
+  });
+  back.addEventListener('keydown', e => {
+    trapTab(e, sheet);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const rows = [...sheet.querySelectorAll('.vs-row')], i = rows.indexOf(document.activeElement), n = rows.length;
+      if (n) { e.preventDefault(); rows[i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : -1) + n) % n].focus(); }
+    }
+  });
+  // pull the handle down to close
+  const h = sheet.firstChild; let y0 = null, dy = 0;
+  h.addEventListener('pointerdown', e => { y0 = e.clientY; dy = 0; h.setPointerCapture(e.pointerId); sheet.style.transition = 'none'; });
+  h.addEventListener('pointermove', e => { if (y0 !== null) { dy = Math.max(0, e.clientY - y0); sheet.style.transform = `translateY(${dy}px)`; } });
+  const drop = () => { if (y0 === null) return; y0 = null; sheet.style.transition = ''; if (dy > 60) closeMenu(); sheet.style.transform = ''; };
+  h.addEventListener('pointerup', drop); h.addEventListener('pointercancel', drop);
+  document.body.appendChild(back);
+  $('#moreBtn').setAttribute('aria-expanded', 'true');
+  void back.offsetHeight;          // lay out closed first, so the sheet slides in
+  back.classList.add('open');
+  (sheet.querySelector('.vs-row') || sheet).focus({ preventScroll: true });
+}
+function closeMenu(instant){
+  const m = menuEl; if (!m) return;
+  menuEl = null; $('#moreBtn').setAttribute('aria-expanded', 'false');
+  const hadFocus = m.contains(document.activeElement);
+  m.classList.remove('open');
+  if (instant || reducedMotion()) m.remove(); else { m.firstChild.addEventListener('transitionend', () => m.remove(), { once: true }); setTimeout(() => m.remove(), 400); }
+  if (hadFocus && m.ret && m.ret.isConnected) m.ret.focus({ preventScroll: true });
+}
+/* the menu, its dialogs and the page counter belong to the open document */
+function closeViewerOverlays(){ closeMenu(true); if (dlgEl && dlgEl.viewer) closeDlg(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && menuEl) { e.preventDefault(); closeMenu(); } });
+
+/* a small dialog of the viewer; paint(box) fills it and runs again when the language changes */
+function viewerDialog(paint, ret){
+  closeDlg();
+  const back = document.createElement('div'); back.className = 'dlg-back'; back.setAttribute('data-noi18n', '');
+  back.innerHTML = '<div class="dlg vdlg" role="dialog" aria-modal="true" aria-labelledby="vdlgTitle" tabindex="-1"></div>';
+  back.viewer = true; back.ret = ret || document.activeElement;
+  const box = back.firstChild;
+  back.addEventListener('click', e => { if (e.target === back) closeDlg(); });
+  back.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeDlg(); } else trapTab(e, box); });
+  dlgEl = back; paint(box); back.renderV = () => paint(box);
+  document.body.appendChild(back);
+  return box;
+}
+/* "Go to page": a number from 1 to N; Enter or the button jumps, anything else says what is allowed */
+function askPage(ret){
+  const me = cur; if (!me || !me.goPage) return;
+  const n = me.pageCount;
+  const box = viewerDialog(b => {
+    if (!b.firstChild) {
+      b.innerHTML = '<h2 id="vdlgTitle"></h2><label class="vd-field"><span></span><input id="pgIn" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="go" autocomplete="off" maxlength="6" aria-describedby="pgErr"></label>'
+        + '<p class="vd-err" id="pgErr" hidden></p><div class="vd-acts"><button type="button" class="btn" data-a="no"></button><button type="button" class="btn primary" data-a="go"></button></div>';
+      b.querySelector('input').value = String(me.pill.no);
+    }
+    b.querySelector('h2').textContent = T('Sahifaga ötiş');
+    b.querySelector('label span').textContent = T('Sahifa raqami') + ` (1–${n})`;
+    b.querySelector('#pgErr').textContent = T('1 dan {n} gaça raqam yozing.', { n });
+    b.querySelector('[data-a="no"]').textContent = T('Bekor qiliş');
+    b.querySelector('[data-a="go"]').textContent = T('Ötiş');
+  }, ret);
+  const inp = box.querySelector('input'), err = box.querySelector('#pgErr');
+  const go = () => {
+    const t = inp.value.trim(), v = /^\d{1,6}$/.test(t) ? +t : NaN;
+    if (!(v >= 1 && v <= n)) { err.hidden = false; inp.setAttribute('aria-invalid', 'true'); inp.focus(); inp.select(); return; }
+    if (cur === me) me.goPage(v);
+    closeDlg();
+  };
+  inp.addEventListener('input', () => { err.hidden = true; inp.removeAttribute('aria-invalid'); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+  box.querySelector('[data-a="go"]').onclick = go;
+  box.querySelector('[data-a="no"]').onclick = closeDlg;
+  inp.focus(); inp.select();
+}
+/* "File info": what is known about the file, never where it lives (no path, no content:// address) */
+function fileFacts(){
+  const c = cur, d = c.d, fam = FAM[d.fam].name, ext = (d.ext || '').toUpperCase(), rows = [];
+  const count = sel => vbody.querySelectorAll(sel).length;
+  rows.push(['Nomi', c.name.split('/').pop()]);
+  rows.push(['Turi', T(fam) + (ext && ext !== fam.toUpperCase() ? ` (${ext})` : '')]);
+  if (c.size >= 0) rows.push(['Hajmi', fmtSize(c.size)]);
+  const pages = (c.facts && c.facts.pages) || count('.docxhost section.docx') || (/^(vsdx|xps)$/.test(d.kind) ? count('.slide-card') : 0);
+  if (pages) rows.push(['Sahifalar', String(pages)]);
+  const slides = /^(pptx|ppt|odp)$/.test(d.kind) ? count('.pptx-preview-slide-wrapper') || count('.slide-card') : 0;
+  if (slides) rows.push(['Slaydlar', String(slides)]);
+  const sheets = document.querySelectorAll('#stabs button').length;
+  if (sheets) rows.push(['Varaqlar', String(sheets)]);
+  const media = vbody.querySelector('video,audio');
+  const dims = (c.facts && c.facts.dims) || (media && media.videoWidth ? `${media.videoWidth} × ${media.videoHeight}` : '');
+  if (dims) rows.push(['Ölçamlari', dims]);
+  if (media && isFinite(media.duration) && media.duration > 0) { const t = Math.round(media.duration); rows.push(['Davomiyligi', `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`]); }
+  if (c.arc) rows.push(['Fayllar', String(c.arc.files.length)]);
+  return rows;
+}
+function showFileInfo(){
+  if (!cur) return;
+  const box = viewerDialog(b => {
+    const had = b.contains(document.activeElement);
+    b.innerHTML = `<h2 id="vdlgTitle">${esc(T('Fayl haqida'))}</h2><dl class="vd-facts">${fileFacts().map(([k, v]) => `<dt>${esc(T(k))}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`
+      + `<div class="vd-acts"><button type="button" class="btn" data-a="close">${esc(T('Yopiş'))}</button></div>`;
+    b.querySelector('[data-a="close"]').onclick = closeDlg;
+    if (had) b.querySelector('[data-a="close"]').focus();
+  });
+  box.querySelector('[data-a="close"]').focus();
+}
+
+/* ================= floating page counter (PDF) =================
+   "7 / 12" at the bottom centre: shown when the document opens and while it scrolls, fading ~2.5 s later; a tap
+   opens "Go to page". The same count also stays in a visually hidden element, so a screen reader (and the device
+   tests, which read the accessibility tree) find it whether or not the pill is showing. */
+const PILL_MS = 2500;
+function pagePill(total){
+  const wrap = document.createElement('div'); wrap.className = 'pgwrap'; wrap.setAttribute('data-noi18n', '');
+  wrap.innerHTML = `<button type="button" class="pgpill" id="pgPill"><span id="pgLbl" aria-hidden="true">1 / ${total}</span></button><span class="sr-only" id="pgNow">1 / ${total}</span>`;
+  const btn = wrap.firstChild, lbl = btn.firstChild, now = wrap.lastChild;
+  let k = 1, t = 0;
+  const api = {
+    total, get no(){ return k; }, text: () => lbl.textContent,
+    set(p){ if (p === k) return; k = p; lbl.textContent = now.textContent = `${p} / ${total}`; api.label(); },
+    label(){ btn.setAttribute('aria-label', T('{p}-sahifa, jami {n}. Sahifaga ötiş', { p: k, n: total })); },
+    show(){ btn.classList.add('show'); clearTimeout(t); t = setTimeout(() => btn.classList.remove('show'), PILL_MS); },
+    remove(){ clearTimeout(t); wrap.remove(); }
+  };
+  api.label();
+  btn.onclick = () => { api.show(); askPage($('#moreBtn')); };
+  $('#viewer').appendChild(wrap);
+  return api;
+}
+
+/* ================= zoom percentage (HUD) =================
+   No zoom buttons: pinch, double tap, ctrl+wheel and the + − 0 keys zoom. While that happens the percentage shows
+   for a moment (100% = the file as wide as the screen). The text always holds the current zoom. */
+let zHudT = 0;
+function zoomHud(z, show = true){
+  const h = $('#zHud'), t = Math.round(z * 100) + '%'; if (h.textContent !== t) h.textContent = t;          // runs on every frame of a pinch
+  if (!show) return;
+  h.classList.add('show'); clearTimeout(zHudT); zHudT = setTimeout(() => h.classList.remove('show'), 800);
+}
+document.addEventListener('keydown', e => {
+  if ($('#viewer').hidden || menuEl || dlgEl || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target && e.target.closest && e.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
+  const f = e.key === '+' || e.key === '=' ? 1.25 : e.key === '-' ? 1 / 1.25 : e.key === '0' ? 0 : null;
+  if (f === null) return;
+  if (ZM) { e.preventDefault(); ZM.to(f ? ZM.z * f : 1); ZM.commit(); zoomHud(ZM.z); }
+  else if (cur && cur.zoomBy) { e.preventDefault(); cur.zoomBy(f); }
+});
+
+/* ================= night reading =================
+   Shared with Settings: localStorage 'bitik.night' = '1' | '0' (absent: off); whoever changes it dispatches
+   'bitik:night' { on } on document. Works only when the app's effective theme is dark: then white pages (PDF,
+   Word) are shown dark with light text; photos, video and the already themed text and sheet views are left as they are. */
+const NIGHT_KEY = 'bitik.night', DARK_MQ = matchMedia('(prefers-color-scheme: dark)');
+let nightPref = null;          // the last value announced by 'bitik:night' (storage may be unavailable)
+const nightOn = () => { if (nightPref !== null) return nightPref; try { return localStorage.getItem(NIGHT_KEY) === '1'; } catch { return false; } };
+const darkTheme = () => { const t = document.documentElement.dataset.theme; return t === 'dark' || (t !== 'light' && DARK_MQ.matches); };
+const nightPages = () => !!vbody.querySelector('.pdfpage,.docxhost,.paper,.night-page');
+function syncNight(){ $('#viewer').classList.toggle('night', nightOn() && darkTheme()); if (menuEl) renderMenu(); }
+function setNight(on){
+  try { localStorage.setItem(NIGHT_KEY, on ? '1' : '0'); } catch (e) { logErr('night.save', e); }
+  document.dispatchEvent(new CustomEvent('bitik:night', { detail: { on: !!on } }));
+}
+document.addEventListener('bitik:night', e => { if (e.detail && typeof e.detail.on === 'boolean') nightPref = e.detail.on; syncNight(); });
+document.addEventListener('bitik:theme', syncNight);
+DARK_MQ.addEventListener('change', syncNight);
+addEventListener('storage', e => { if (e.key === NIGHT_KEY || e.key === null) { nightPref = null; syncNight(); } });          // changed in another Bitik screen
+syncNight();
+document.addEventListener('bitik:lang', () => { if (menuEl) renderMenu(); if (dlgEl && dlgEl.renderV) dlgEl.renderV(); if (cur && cur.pill) cur.pill.label(); });
 
 /* ================= find in document =================
    Word, Excel, text, slides, archives: the text that is already on the page is searched and marked with the
@@ -730,7 +1458,7 @@ function revealSpot(el, rectOf){
 }
 const domFind = {
   search(q){
-    const SKIP = '.gutter,.pn,.loading,.pdfhl,script,style,noscript,[hidden]';
+    const SKIP = '.gutter,.pn,.loading,.pdfhl,script,style,noscript,[hidden],section.docx>header,section.docx>footer';      // page headers repeat on every sheet (and are hidden in Word's reading mode)
     const BLOCK = 'p,li,td,th,h1,h2,h3,h4,h5,h6,pre,tr,div,section,article,blockquote,dt,dd,figcaption,summary,text';
     const w = document.createTreeWalker(vbody, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: n => n.nodeType === 1 ? (n.matches(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP) : NodeFilter.FILTER_ACCEPT });
     const nodes = [], starts = [], parts = []; let len = 0, last = null, n;
@@ -810,7 +1538,6 @@ findIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefa
 $('#findPrev').onclick = () => stepFind(-1);
 $('#findNext').onclick = () => stepFind(1);
 $('#findClose').onclick = closeFind;
-$('#findBtn').onclick = openFind;
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F') && !$('#viewer').hidden && canFind()) { e.preventDefault(); openFind(); } });
 
 /* ================= reading position =================
@@ -831,11 +1558,13 @@ function savePos(){
     const top = vbody.getBoundingClientRect().top; let lo = 0, hi = pg.length - 1, k = 0;
     while (lo <= hi) { const m = (lo + hi) >> 1; if (pg[m].getBoundingClientRect().bottom > top + 1) { k = m; hi = m - 1; } else lo = m + 1; }
     const r = pg[k].getBoundingClientRect(); rec.p = k; rec.f = +Math.max(0, Math.min(1, (top - r.top) / (r.height || 1))).toFixed(4);
+    rec.n = pg.length;          // the home page says "7 / 12-betda qolgansiz"
   }
+  if (cur.anchor && sc.scrollTop > 0) { const a = cur.anchor.get(); if (a) rec.a = a; }      // a view that reflows (Word reading mode, text size) keeps the text, not the pixels
   const tab = document.querySelector('#stabs button[aria-pressed="true"]'); if (tab && +tab.dataset.i > 0) rec.s = +tab.dataset.i;
   if (cur.getRot && cur.getRot()) rec.r = cur.getRot();
   const all = loadPos(), k = posKey(cur);
-  if (rec.y < 0.002 && rec.x < 0.002 && Math.abs(rec.z - 1) < 0.02 && !rec.p && !rec.f && !rec.s && !rec.r) delete all[k];      // at the very start: nothing to remember
+  if (rec.y < 0.002 && rec.x < 0.002 && Math.abs(rec.z - 1) < 0.02 && !rec.p && !rec.f && !rec.s && !rec.r && !rec.a) delete all[k];      // at the very start: nothing to remember
   else all[k] = rec;
   const keys = Object.keys(all);
   if (keys.length > POS_MAX) keys.sort((a, b) => all[a].t - all[b].t).slice(0, keys.length - POS_MAX).forEach(x => delete all[x]);
@@ -863,6 +1592,7 @@ function restorePos(){
     if (ZM && rec.z && Math.abs(rec.z - ZM.z) > 0.01) { ZM.to(rec.z); ZM.commit(); }
     const sc = posScroller(), pg = vbody.querySelectorAll('.pdfpage');
     if (pg.length && rec.p != null && pg[rec.p]) { const r = pg[rec.p].getBoundingClientRect(); vbody.scrollTop += r.top + (rec.f || 0) * r.height - vbody.getBoundingClientRect().top; }
+    else if (me.anchor && (rec.a || (me.anchor.legacy && (rec.a = me.anchor.legacy(rec))))) me.anchor.set(rec.a);
     else sc.scrollTop = rec.y * (sc.scrollHeight - sc.clientHeight);
     sc.scrollLeft = rec.x * (sc.scrollWidth - sc.clientWidth);
     // pictures and fonts may still be changing the layout: correct a few more times, then hand over
@@ -901,7 +1631,7 @@ function setFull(on){
     if (!cur || menuEl || dlgEl || !findBar.hidden || document.querySelector('.editbar,.cellbar')) return;
     const now = Date.now(); if (now - lastTap < 350) { lastTap = 0; return; }      // the second tap of a double tap
     lastTap = now;
-    tapT = setTimeout(() => { if (!$('#viewer').hidden) setFull(!full); }, 320);
+    tapT = setTimeout(() => { if (!$('#viewer').hidden && !menuEl && !dlgEl) setFull(!full); }, 320);          // the menu may have opened meanwhile
   });
   vbody.addEventListener('pointercancel', () => { down = null; });
 })();
@@ -933,7 +1663,7 @@ function zoomable(scroller, inner, opts = {}){
   /* the smallest zoom: the file as wide as the screen, never more than 1 (the first view) nor less than min */
   st.floor = () => { const w = contentWidth(inner); return w ? Math.max(ZOOM_FLOOR_MIN, Math.min(1, st.z * scroller.clientWidth / w)) : 1; };   // a file wider than the screen may shrink until it fits
   scroller.style.touchAction = 'pan-x pan-y';
-  st.apply = () => { if (st.fluid) inner.style.width = scroller.clientWidth + 'px'; inner.style.zoom = st.base * st.z; opts.onChange && opts.onChange(st.z); };
+  st.apply = () => { if (st.fluid) inner.style.width = scroller.clientWidth + 'px'; inner.style.zoom = st.base * st.z; zoomHud(st.z, false); opts.onChange && opts.onChange(st.z); };
   st.to = (nz, fx, fy, soft) => {          // soft: a pinch may pull below the floor (down to half of it)
     const fl = st.floor(); nz = Math.min(st.max, Math.max(soft ? fl * 0.5 : fl, nz)); if (Math.abs(nz - st.z) < 1e-3) return;
     const vr = scroller.getBoundingClientRect(); if (fx == null) { fx = vr.width / 2; fy = vr.height / 2; }
@@ -959,7 +1689,7 @@ function zoomable(scroller, inner, opts = {}){
     const step = now => {
       const p = Math.min(1, (now - t0) / 240), e = 1 - Math.pow(1 - p, 3);
       st.to(from + (fl - from) * e, fx, fy, true);
-      if (p < 1) snapRaf = requestAnimationFrame(step); else { snapRaf = 0; st.to(0, fx, fy); haptic(); st.commit(); }   // 0: settle exactly on the floor measured now
+      if (p < 1) snapRaf = requestAnimationFrame(step); else { snapRaf = 0; st.to(0, fx, fy); zoomHud(st.z); haptic(); st.commit(); }   // 0: settle exactly on the floor measured now
     };
     snapRaf = requestAnimationFrame(step);
   };
@@ -975,7 +1705,7 @@ function zoomable(scroller, inner, opts = {}){
       // below the floor the file follows the fingers less and less, like pulling on rubber
       const nz = raw >= pinch.fl ? raw : pinch.fl * Math.pow(raw / pinch.fl, 0.4);
       pinch.cx = cx; pinch.cy = cy;
-      cancelAnimationFrame(raf); raf = requestAnimationFrame(() => st.to(nz, cx, cy, true));
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { st.to(nz, cx, cy, true); zoomHud(st.z); });
     } else if (e.touches.length === 1 && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 12) moved = true;
   };
   const onEnd = e => {
@@ -990,10 +1720,10 @@ function zoomable(scroller, inner, opts = {}){
     if (opts.doubleTap === false || moved || e.touches.length || e.changedTouches.length !== 1) return;
     const t = e.changedTouches[0], now = Date.now();
     if (now - last < 320 && Math.hypot(t.clientX - lx, t.clientY - ly) < 36) {
-      const vr = scroller.getBoundingClientRect(); st.to(st.z > 1.05 ? 1 : 2.2, t.clientX - vr.left, t.clientY - vr.top); st.commit(); last = 0; e.preventDefault();
+      const vr = scroller.getBoundingClientRect(); st.to(st.z > 1.05 ? 1 : 2.2, t.clientX - vr.left, t.clientY - vr.top); zoomHud(st.z); st.commit(); last = 0; e.preventDefault();
     } else { last = now; lx = t.clientX; ly = t.clientY; }
   };
-  const onWheel = e => { if (!e.ctrlKey) return; e.preventDefault(); const vr = scroller.getBoundingClientRect(); st.to(st.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12), e.clientX - vr.left, e.clientY - vr.top); clearTimeout(wt); wt = setTimeout(st.commit, 220); };
+  const onWheel = e => { if (!e.ctrlKey) return; e.preventDefault(); const vr = scroller.getBoundingClientRect(); st.to(st.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12), e.clientX - vr.left, e.clientY - vr.top); zoomHud(st.z); clearTimeout(wt); wt = setTimeout(st.commit, 220); };
   scroller.addEventListener('touchstart', onStart, { passive: false });
   scroller.addEventListener('touchmove', onMove, { passive: false });
   scroller.addEventListener('touchend', onEnd, { passive: false });
@@ -1015,6 +1745,7 @@ const VIEW = {};
 
 /* ---------- PDF ---------- */
 VIEW.pdf = async function(password){
+  const me = cur;
   await need('pdfjs/pdf.min.js');
   const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = 'pdfjs/pdf.worker.min.js';
   const data = new Uint8Array((await getBuf()).slice(0));
@@ -1022,6 +1753,7 @@ VIEW.pdf = async function(password){
   try { pdf = await lib.getDocument({ data, password, cMapUrl: 'pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: 'pdfjs/standard_fonts/', isEvalSupported: false }).promise; }
   catch (e) { if (e && e.name === 'PasswordException') return askPassword(e.code === 2); throw e; }
   const n = pdf.numPages; setMeta(`${n} sahifa`);
+  me.thumbPdf = password == null ? pdf : null;          // thumbs.js draws page 1 for a favourite's cover; a locked PDF never gets one
   const first = await pdf.getPage(1); const base = first.getViewport({ scale: 1 });
   vbody.innerHTML = '<div class="zwrap"><div class="zin pages" id="pdfPages"></div></div>';
   const host = $('#pdfPages');
@@ -1061,12 +1793,10 @@ VIEW.pdf = async function(password){
   }
   const io = new IntersectionObserver(es => es.forEach(e => { const k = +e.target.dataset.p - 1, p = pages[k]; if (e.isIntersecting) { visible.add(p); render(p); paintMarks(k); } else { visible.delete(p); release(p); const l = p.el.querySelector('.pdfhl'); if (l) l.remove(); } }), { root: vbody, rootMargin: '900px 900px' });
   pages.forEach(p => io.observe(p.el));
-  vfoot.hidden = false;
-  vfoot.innerHTML = `<span class="lbl" id="pgLbl">1 / ${n}</span><span class="sp"></span><button class="icon-btn" id="zOut" aria-label="Kiçiklaştiriş">${svgI('<path d="M5 12h14"/>')}</button><span class="lbl" id="zLbl" style="min-width:46px;text-align:center">100%</span><button class="icon-btn" id="zIn" aria-label="Kattalaştiriş">${svgI('<path d="M12 5v14M5 12h14"/>')}</button>`;
-  ZM = zoomable(vbody, host, { min: .5, max: 6, onChange: z => { const l = $('#zLbl'); if (l) l.textContent = Math.round(z * 100) + '%'; }, onCommit: () => visible.forEach(render), onResize: () => { size(); } });
-  $('#zIn').onclick = () => { ZM.to(ZM.z * 1.25); ZM.commit(); };
-  $('#zOut').onclick = () => { ZM.to(ZM.z / 1.25); ZM.commit(); };
-  vfoot.querySelector('.sp').insertAdjacentHTML('afterend', rotButtons());
+  // no footer: the page counter floats over the pages; turning and "go to page" are in the ⋮ menu
+  const pill = pagePill(n);
+  me.pill = pill; me.pageCount = n; me.facts = { pages: n };
+  ZM = zoomable(vbody, host, { min: .5, max: 6, onCommit: () => visible.forEach(render), onResize: () => { size(); } });
   cur.getRot = () => rot;
   cur.setRot = r => {
     const at = Math.max(0, +$('#pgLbl').textContent.split('/')[0] - 1);       // stay on the same page
@@ -1077,13 +1807,15 @@ VIEW.pdf = async function(password){
     vbody.scrollLeft = 0;
     visible.forEach(p => { render(p); paintMarks(+p.el.dataset.p - 1); });
   };
-  wireRotate();
   const onScroll = () => {
     const mid = vbody.getBoundingClientRect().top + vbody.clientHeight / 3; let lo = 0, hi = pages.length - 1, k = 0;
     while (lo <= hi) { const m = (lo + hi) >> 1; if (pages[m].el.getBoundingClientRect().top <= mid) { k = m; lo = m + 1; } else hi = m - 1; }
-    $('#pgLbl').textContent = `${k + 1} / ${n}`;
+    if (vbody.scrollTop > 0 && vbody.scrollTop >= vbody.scrollHeight - vbody.clientHeight - 2) k = n - 1;      // at the very end: the last page, even if it is too short to reach the line
+    pill.set(k + 1); pill.show();
   };
   vbody.addEventListener('scroll', onScroll, { passive: true });
+  me.goPage = p => { if (me.posStop) me.posStop(); me.posReady = true; vbody.scrollTop += pages[p - 1].el.getBoundingClientRect().top - vbody.getBoundingClientRect().top - 8; onScroll(); savePos(); };
+  pill.show();
 
   /* find: a PDF page is a drawing, so the page text is read separately and the hits are painted over the page */
   const texts = new Array(n);
@@ -1146,37 +1878,280 @@ VIEW.pdf = async function(password){
     empty(){ return this.noText ? T('Bu PDF skanerlangan: unda qidiriladigan matn yöq.') : ''; },
     clear(){ fnd = null; host.querySelectorAll('.pdfhl').forEach(x => x.remove()); }
   };
-  return () => { io.disconnect(); vbody.removeEventListener('scroll', onScroll); pages.forEach(release); pdf.destroy(); };
+  return () => { io.disconnect(); vbody.removeEventListener('scroll', onScroll); pages.forEach(release); pdf.destroy(); pill.remove(); };
 };
 function askPassword(wrong){
   vbody.innerHTML = `<form class="pw" id="pwForm"><b>PDF parol bilan himoyalangan</b><input id="pwIn" type="password" placeholder="Parol" autocomplete="off">${wrong ? '<span style="color:var(--danger);font-size:13.5px">Parol notöğri. Qayta kiriting.</span>' : ''}<button class="btn primary" type="submit">Oçiş</button></form>`;
-  setTimeout(() => $('#pwIn').focus(), 50);
+  setTimeout(() => { const i = $('#pwIn'); if (i) i.focus(); }, 50);        // the prompt may be gone by then (Back, another file)
   $('#pwForm').onsubmit = async e => { e.preventDefault(); const pw = $('#pwIn').value; loading(); try { cleanup = await VIEW.pdf(pw); restorePos(); } catch (err) { logOpenErr('pdf.password', err); viewUnknown(errorText(err)); } };
   return null;
 }
 
-/* ---------- Word (.docx) ---------- */
+/* ---------- Word (.docx) ----------
+   Two ways to show it: "Sahifa" (page) draws the sheets of paper as Word prints them; "Öqiş" (reading) restyles the
+   very same drawing into one column as wide as the screen, at a size that is comfortable to read, so a phone never
+   needs zooming and sideways panning on every line. Both are one DOM (#docxHost > .docx-wrapper > section.docx):
+   switching is a class (rd) on the host, so find marks, links and selection stay, and nothing is drawn twice. */
+const READ_KEY = 'bitik.read', READ_SIZE_KEY = 'bitik.readsize', READ_STEPS = [85, 100, 115, 130, 150];
+const READ_BODY_PX = 17;             // the document's body text at 100% in reading mode (CSS px on screen)
+const READ_BIG = 1500;               // paragraphs: above this a relayout takes long enough on a phone to show it
+const readMode = () => { let m = null; try { m = localStorage.getItem(READ_KEY); } catch { /* storage off: default */ } return m === 'read' || m === 'page' ? m : (vbody.clientWidth || innerWidth) < 700 ? 'read' : 'page'; };
+const readSize = () => { let v = 100; try { v = +localStorage.getItem(READ_SIZE_KEY) || 100; } catch { /* default */ } return READ_STEPS.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a); };
+const readStore = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) { logErr('read.store', e); } };
+const frames = n => new Promise(r => { const f = () => (--n > 0 ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); });
+
+/* A place in the text that means the same thing in any layout: [block, character, how far the top of the screen is
+   into that character's line, in line heights].
+   Pixels do not survive a reflow; the character at the top of the screen does. blocks() lists the paragraphs in
+   reading order (fixed for a drawn document, so an index stored in bitik.pos.v1 finds the same paragraph again). */
+function textAnchor(blocks){
+  const textNodes = p => { const out = [], w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) out.push(n); return out; };
+  const top = () => vbody.getBoundingClientRect().top + 1;
+  /* a one-character range at text offset c of p (the character itself, so a line wrap can't make it ambiguous) */
+  const charAt = (p, c) => {
+    let left = c; const ns = textNodes(p);
+    for (let i = 0; i < ns.length; i++) {
+      const len = ns[i].nodeValue.length;
+      if (left < len || (i === ns.length - 1 && len)) { const r = document.createRange(), o = Math.max(0, Math.min(left, len - 1)); r.setStart(ns[i], o); r.setEnd(ns[i], o + 1); return r; }
+      left -= len;
+    }
+    return null;
+  };
+  const lineBox = (p, c) => { const r = charAt(p, c), rs = r ? [...r.getClientRects()].filter(x => x.height > 0) : []; return rs.length ? rs[0] : p.getBoundingClientRect(); };
+  function get(y = top()){
+    const P = blocks(); if (!P.length) return null;
+    let lo = 0, hi = P.length - 1, k = -1;          // the first paragraph that reaches below y (reading order ~ top to bottom)
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (P[m].getBoundingClientRect().bottom > y) { k = m; hi = m - 1; } else lo = m + 1; }
+    if (k < 0) k = P.length - 1;
+    const p = P[k], pr = p.getBoundingClientRect(); if (!pr.height) return [k, 0, 0];
+    const yy = Math.max(y, pr.top + 1), vh = vbody.getBoundingClientRect();
+    let c = 0;
+    const hit = yy < vh.bottom && document.caretRangeFromPoint ? document.caretRangeFromPoint(Math.max(pr.left, vh.left) + Math.min(24, pr.width / 2), yy) : null;
+    if (hit && p.contains(hit.startContainer) && hit.startContainer.nodeType === 3) {
+      for (const n of textNodes(p)) { if (n === hit.startContainer) { c += hit.startOffset; break; } c += n.nodeValue.length; }
+    }
+    const lb = lineBox(p, c);
+    return [k, c, +Math.max(-4, Math.min(1, (y - lb.top) / (lb.height || 1))).toFixed(3)];      // < 0: y is in the gap above that line
+  }
+  function set(a, y = top()){
+    const P = blocks(); if (!a || !P.length) return false;
+    const p = P[Math.min(a[0], P.length - 1)], lb = lineBox(p, a[1] || 0);
+    vbody.scrollTop += lb.top + (a[2] || 0) * lb.height - y;
+    return true;
+  }
+  return { get, set };
+}
+
+/* One pass over the drawn document, done once: what reading mode needs to know that CSS alone can't see.
+   Tables get a box that scrolls sideways (display:contents in page mode, so the pages are not changed); indents and
+   first-line indents larger than a phone can afford are squeezed (the original stays in place for page mode), justified
+   text is set ragged (no Uzbek hyphenation: a narrow justified column is full of holes); pictures
+   are marked so they can be fitted; and the body text size is measured, to scale it to READ_BODY_PX. */
+function readPrep(host){
+  for (const t of [...host.querySelectorAll('section.docx table')]) {
+    if (t.parentElement.closest('table')) continue;        // a table inside a table scrolls with the outer one
+    const box = document.createElement('div'); box.className = 'rd-tbl'; t.before(box); box.append(t);
+  }
+  for (const img of host.querySelectorAll('section.docx img')) { const d = img.parentElement; if (d && d.tagName === 'DIV') d.setAttribute('data-rd-img', ''); }
+  const squeeze = px => px <= 40 ? px : 40 + (px - 40) * 0.25;
+  const seen = new Map(), paras = [];
+  for (const p of host.querySelectorAll('section.docx > article p, section.docx > ol p')) {
+    if (p.closest('header,footer')) continue;
+    paras.push(p);
+    if (p.closest('.rd-tbl')) continue;                     // inside a table the sizes are the table's
+    const key = p.className + '|' + (p.getAttribute('style') || '');
+    let v = seen.get(key);
+    if (!v) { const cs = getComputedStyle(p); v = { ms: parseFloat(cs.marginInlineStart) || 0, me: parseFloat(cs.marginInlineEnd) || 0, ti: parseFloat(cs.textIndent) || 0, j: cs.textAlign === 'justify' }; seen.set(key, v); }
+    /* Never outside the column: a negative indent (text pulled into the page margin, common above wide tables) or a
+       hanging first line deeper than its indent would put the first letters off the screen, where nothing scrolls. */
+    const ms = squeeze(Math.max(0, v.ms)), ti = v.ti > 0 ? squeeze(v.ti) : -Math.min(-v.ti, ms);
+    if (Math.abs(ms - v.ms) > 0.5 || Math.abs(ti - v.ti) > 0.5) {
+      p.setAttribute('data-rd-ms', ''); p.style.setProperty('--rd-ms', ms.toFixed(1) + 'px');
+      if (v.ti) { p.setAttribute('data-rd-ti', ''); p.style.setProperty('--rd-ti', ti.toFixed(1) + 'px'); }
+    }
+    if (v.j) p.setAttribute('data-rd-j', '');               // justified in a column this narrow means wide gaps between words
+    if (v.me > 40 || v.me < 0) { p.setAttribute('data-rd-me', ''); p.style.setProperty('--rd-me', squeeze(Math.max(0, v.me)).toFixed(1) + 'px'); }
+  }
+  /* body text size: the size most of the text is set in (a sample, weighted by length), headings and tables aside */
+  const runs = paras.filter(p => !p.closest('.rd-tbl')), step = Math.max(1, Math.floor(runs.length / 300)), w = new Map();
+  for (let i = 0; i < runs.length; i += step) {
+    const p = runs[i], n = p.textContent.length; if (n < 20) continue;
+    const fs = Math.round(parseFloat(getComputedStyle(p.querySelector('span') || p).fontSize) * 2) / 2;
+    if (fs) w.set(fs, (w.get(fs) || 0) + n);
+  }
+  let body = 16, best = 0; for (const [fs, n] of w) if (n > best) { best = n; body = fs; }
+  return { paras, base: Math.max(0.8, Math.min(1.7, READ_BODY_PX / body)) };
+}
+
+/* docx-preview looks for a table's indent in the wrong attribute and so never applies it. Wide tables are often fitted
+   on the sheet by pulling them into the left margin (a negative indent): drawn without it, their last column is cut
+   off at the page edge. The indents are read from the file and given to the drawn tables, in document order. */
+async function docxTableIndents(buf, host){
+  try {
+    const f = (await JSZip.loadAsync(buf)).file('word/document.xml'); if (!f) return;
+    const xml = await f.async('string'); if (!xml.includes('tblInd')) return;
+    const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', kid = (e, n) => e && [...e.children].find(c => c.namespaceURI === W && c.localName === n);
+    const body = new DOMParser().parseFromString(xml, 'application/xml').getElementsByTagNameNS(W, 'body')[0]; if (!body) return;
+    const src = [...body.children].filter(e => e.namespaceURI === W && e.localName === 'tbl'), drawn = [...host.querySelectorAll('section.docx > article > table')];
+    if (src.length !== drawn.length) return;                // can't tell which is which: leave them as drawn
+    src.forEach((t, i) => {
+      const pr = kid(t, 'tblPr'), ind = kid(pr, 'tblInd'), jc = kid(pr, 'jc');
+      if (!ind || (ind.getAttributeNS(W, 'type') || 'dxa') !== 'dxa' || (jc && !/^(left|start)$/.test(jc.getAttributeNS(W, 'val') || 'left'))) return;   // Word ignores it for centred / right tables
+      const w = parseInt(ind.getAttributeNS(W, 'w'), 10);
+      if (Number.isFinite(w) && w && Math.abs(w) <= 6000) drawn[i].style.marginInlineStart = (w / 20) + 'pt';     // twips
+    });
+  } catch (e) { logErr('docx.tblInd', e); }
+}
+
+/* The floating switch at the bottom: "Öqiş | Sahifa" (when o.modes) and "Aa", which opens the text sizes in place.
+   It lives outside #vbody, between the page and the footer, so it is never part of the document (find, copy). */
+function readPill(o){
+  const bar = document.createElement('div'); bar.className = 'rdbar';
+  bar.innerHTML = `<div class="rdpill" role="group" aria-label="Hujjat körinişi">${o.modes ? '<div class="rdseg" role="group"><button type="button" data-m="read" aria-pressed="false">Öqiş</button><button type="button" data-m="page" aria-pressed="false">Sahifa</button></div>' : ''}<div class="rdsize" role="group" aria-label="Matn ölçami" id="rdSize" hidden><button type="button" class="sm" data-d="-1" aria-label="Kiçikroq matn">A−</button><span class="rdval" aria-live="polite"></span><button type="button" class="lg" data-d="1" aria-label="Kattaroq matn">A+</button></div>${o.modes ? '<span class="rdsep" aria-hidden="true"></span>' : ''}<button type="button" class="rdaa" aria-expanded="false" aria-controls="rdSize" aria-label="Matn ölçami">Aa</button></div>`;
+  vbody.after(bar);
+  const pill = bar.firstElementChild, seg = pill.querySelector('.rdseg'), size = pill.querySelector('.rdsize'), aa = pill.querySelector('.rdaa');
+  const open = on => { size.hidden = !on; if (seg) seg.hidden = on; aa.setAttribute('aria-expanded', String(on)); };
+  const sync = () => {
+    const m = o.mode(), s = o.size(), i = READ_STEPS.indexOf(s);
+    if (seg) for (const b of seg.children) b.setAttribute('aria-pressed', String(b.dataset.m === m));
+    size.querySelector('.rdval').textContent = s + '%';
+    size.querySelector('[data-d="-1"]').disabled = i <= 0; size.querySelector('[data-d="1"]').disabled = i >= READ_STEPS.length - 1;
+    aa.title = T('Matn ölçami: {n}%', { n: s });
+  };
+  pill.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.m) o.setMode(b.dataset.m);
+    else if (b.dataset.d) o.step(+b.dataset.d);
+    else if (b === aa) { const on = size.hidden; if (on && o.mode() !== 'read') o.setMode('read'); open(on); }   // text size is a reading-mode thing
+    sync();
+  });
+  pill.addEventListener('keydown', e => { if (e.key === 'Escape' && !size.hidden) { e.stopPropagation(); open(false); aa.focus(); } });
+  const outside = e => { if (!size.hidden && !pill.contains(e.target)) open(false); };
+  document.addEventListener('pointerdown', outside, true);
+  const relang = () => sync();
+  document.addEventListener('bitik:lang', relang);
+  sync();
+  /* while fingers pinch: the size they have reached, before a long document is laid out again */
+  const preview = s => { open(true); size.querySelector('.rdval').textContent = s + '%'; };
+  return { sync, open, preview, busy: on => { pill.classList.toggle('busy', on); pill.setAttribute('aria-busy', String(on)); }, destroy(){ document.removeEventListener('pointerdown', outside, true); document.removeEventListener('bitik:lang', relang); bar.remove(); } };
+}
+
+/* Pinch in reading mode changes the text size in steps (each ~25% of finger spread is one step, with a tick), and the
+   text under the fingers stays under them: zooming a reflowed column would bring back the sideways panning this view
+   exists to remove. Page mode keeps the ordinary zoom (zoomable) with its floor and spring-back. */
+function readPinch(o){
+  let p = null, wsum = 0, wt = 0;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const onStart = e => { if (!o.on() || e.touches.length !== 2) return; e.preventDefault(); p = { d: dist(e.touches) || 1, i0: READ_STEPS.indexOf(o.size()), i: -1 }; p.i = p.i0; };
+  const onMove = e => {
+    if (!p || e.touches.length !== 2) return; e.preventDefault();
+    const i = Math.max(0, Math.min(READ_STEPS.length - 1, p.i0 + Math.round(Math.log(dist(e.touches) / p.d) / Math.log(1.25))));
+    if (i !== p.i) { p.i = i; p.cx = (e.touches[0].clientX + e.touches[1].clientX) / 2; p.cy = (e.touches[0].clientY + e.touches[1].clientY) / 2; o.preview(READ_STEPS[i], p.cx, p.cy); haptic(); }
+  };
+  const onEnd = e => { if (p && e.touches.length < 2) { const q = p; p = null; o.done(READ_STEPS[q.i], q.cx, q.cy); } };
+  const onWheel = e => {
+    if (!e.ctrlKey || !o.on()) return; e.preventDefault();
+    wsum += e.deltaY; clearTimeout(wt); wt = setTimeout(() => { wsum = 0; }, 300);
+    if (Math.abs(wsum) >= 100) { const i = READ_STEPS.indexOf(o.size()) + (wsum < 0 ? 1 : -1); wsum = 0; if (READ_STEPS[i]) o.done(READ_STEPS[i], e.clientX, e.clientY); }
+  };
+  const evs = [['touchstart', onStart], ['touchmove', onMove], ['touchend', onEnd], ['touchcancel', onEnd], ['wheel', onWheel]];
+  evs.forEach(([k, f]) => vbody.addEventListener(k, f, { passive: false }));
+  return () => { clearTimeout(wt); evs.forEach(([k, f]) => vbody.removeEventListener(k, f)); };
+}
+
 VIEW.docx = async function(){
   const head = new Uint8Array(await getHead(4));
   if (head.length >= 2 && !(head[0] === 0x50 && head[1] === 0x4B)) return VIEW.doc();
   await needZip(); await need('docx-preview.min.js');
-  const buf = await getBuf();
-  vbody.innerHTML = '<div class="zwrap"><div class="zin docxhost" id="docxHost"></div></div>';
-  const host = $('#docxHost');
-  await window.docx.renderAsync(buf, host, null, { className: 'docx', inWrapper: true, ignoreWidth: false, ignoreHeight: false, breakPages: true, renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true, useBase64URL: true, experimental: true, renderAltChunks: false });   // altChunk = raw HTML embedded in the .docx
+  const buf = await getBuf(), me = cur;
+  /* drawn behind the spinner and shown once the chosen mode is laid out, so the reader never sees the other one */
+  vbody.insertAdjacentHTML('beforeend', '<div class="zwrap" style="visibility:hidden"><div class="zin docxhost" id="docxHost"></div></div>');
+  const host = $('#docxHost'), zwrap = host.parentElement;
+  /* docx-preview measures tab stops 500 ms after drawing, on whatever is on screen by then (a zoomed-out page, or the
+     reading column), and gets them wrong. Its timer is taken here and run below on the pages at their real size. */
+  const setT = window.setTimeout; let tabFix = null;
+  window.setTimeout = function(fn, ms, ...a){ if (ms === 500 && !tabFix && typeof fn === 'function' && /100pt/.test(fn)) { tabFix = fn; return 0; } return setT.call(this, fn, ms, ...a); };
+  try { await window.docx.renderAsync(buf, host, null, { className: 'docx', inWrapper: true, ignoreWidth: false, ignoreHeight: false, breakPages: true, renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true, useBase64URL: true, experimental: true, renderAltChunks: false }); }   // altChunk = raw HTML embedded in the .docx
+  finally { window.setTimeout = setT; }
+  if (me !== cur) return;
+  void host.offsetHeight;                                       // lay out once, so the fonts it uses start loading
+  await Promise.race([document.fonts.ready, new Promise(r => setT(r, 1500))]);
+  if (me !== cur) return;
+  if (tabFix) try { tabFix(); } catch (e) { logErr('docx.tabs', e); }
+  await docxTableIndents(buf, host);
+  if (me !== cur) return;
   const secs = [...host.querySelectorAll('section.docx')];
   setMeta(secs.length > 1 ? `${secs.length} sahifa` : '');
   const fit = () => { const w = Math.max(...secs.map(x => x.offsetWidth), 1); return Math.min(1, (vbody.clientWidth - 12) / w); };
-  ZM = zoomable(vbody, host, { base: fit(), min: .6, max: 5, onResize: st => { st.base = fit(); } });
+  const prep = readPrep(host), big = prep.paras.length > READ_BIG;
+  const anchor = textAnchor(() => prep.paras);
+  let mode = readMode(), size = readSize(), pageZ = 1;
+  const zoomOf = s => prep.base * s / 100;
+  const layoutRead = () => {          // the column is exactly as wide as the screen once zoomed: no sideways scrolling
+    const z = zoomOf(size), w = vbody.clientWidth;
+    host.style.setProperty('--rz', z); host.style.zoom = z;
+    host.style.width = Math.floor(w / z * 100) / 100 + 'px';
+    host.style.setProperty('--rpx', Math.round(Math.max(20, (w - 580 * z / prep.base) / 2)) + 'px');      // ~34 em of text: at most ~70 characters a line
+  };
+  const enterPage = () => {
+    host.classList.remove('rd'); zwrap.classList.remove('rdw'); host.style.zoom = ''; host.style.width = ''; host.style.removeProperty('--rz'); host.style.removeProperty('--rpx');
+    ZM = zoomable(vbody, host, { base: fit(), z: pageZ, min: .6, max: 5, onResize: st => { const a = anchor.get(); st.base = fit(); requestAnimationFrame(() => { if (cur === me && mode === 'page') anchor.set(a); }); } });
+  };
+  const enterRead = () => { if (ZM) { pageZ = ZM.z; ZM.destroy(); ZM = null; } vbody.style.touchAction = 'pan-x pan-y'; host.classList.add('rd'); zwrap.classList.add('rdw'); layoutRead(); };
+  (mode === 'read' ? enterRead : enterPage)();
+  cur.anchor = {
+    get: () => anchor.get(),
+    set: a => anchor.set(a),
+    /* a place saved by a version without reading mode is a scroll fraction of the pages: find its text there */
+    legacy: rec => {
+      if (mode !== 'read') return null;
+      host.classList.remove('rd'); zwrap.classList.remove('rdw'); host.style.width = ''; host.style.zoom = fit() * (rec.z || 1);
+      vbody.scrollTop = (rec.y || 0) * (vbody.scrollHeight - vbody.clientHeight);
+      const a = anchor.get();
+      host.classList.add('rd'); zwrap.classList.add('rdw'); layoutRead();
+      return a;
+    }
+  };
+  /* every change of layout keeps the reader on the same text */
+  let pend = null;
+  const relayout = async (change, y) => {
+    if (me.posStop) me.posStop();                 // a reading position still being restored must not pull the view back
+    const a = anchor.get(y);
+    if (big) { pill.busy(true); await frames(2); if (cur !== me) return; }
+    change();
+    if (a) anchor.set(a, y);
+    if (big) pill.busy(false);
+    pill.sync();
+  };
+  const setMode = m => { if (m === mode || pend) return; readStore(READ_KEY, m); pend = relayout(() => { mode = m; (m === 'read' ? enterRead : enterPage)(); }).finally(() => { pend = null; }); };
+  const setSize = (s, x, y) => {
+    if (s === size || mode !== 'read' || pend) return; readStore(READ_SIZE_KEY, s);
+    const pt = y != null ? Math.max(vbody.getBoundingClientRect().top + 1, y) : undefined;
+    pend = relayout(() => { size = s; layoutRead(); }, pt).finally(() => { pend = null; });
+  };
+  const pill = readPill({ modes: true, mode: () => mode, size: () => size, setMode, step: d => { const i = READ_STEPS.indexOf(size) + d; if (READ_STEPS[i]) setSize(READ_STEPS[i]); } });
+  /* + / − / 0 on a keyboard: the text size while reading (in Page mode the keys zoom the page: ZM) */
+  cur.zoomBy = f => { if (mode !== 'read') return; const s = f ? READ_STEPS[READ_STEPS.indexOf(size) + (f > 1 ? 1 : -1)] : 100; if (s) setSize(s); };
+  const unpinch = readPinch({ on: () => mode === 'read', size: () => size,
+    preview: (s, x, y) => { pill.preview(s); if (!big) setSize(s, x, y); },      // a long document changes once, when the fingers let go
+    done: (s, x, y) => setSize(s, x, y) });
+  /* the screen got wider or narrower (turned, landscape button, split screen): the column follows, on the same text */
+  let lw = vbody.clientWidth;
+  const ro = new ResizeObserver(() => {
+    if (mode !== 'read' || cur !== me) { lw = vbody.clientWidth; return; }
+    if (vbody.clientWidth !== lw) { const a = anchor.get(); lw = vbody.clientWidth; layoutRead(); anchor.set(a); }
+  });
+  ro.observe(vbody);
+  vbody.querySelector('.loading')?.remove(); zwrap.style.visibility = '';
+  const done = () => { ro.disconnect(); unpinch(); pill.destroy(); };
   /* Word text flows to the width of the screen, so turning the pages would only make a long thin strip:
      instead the button turns the phone's screen sideways (also when auto-rotate is off) and the text reflows */
   if (NATIVE && NATIVE.setLandscape) {
     let land = false;
-    vfoot.hidden = false;
-    vfoot.innerHTML = `<span class="sp"></span><button class="icon-btn" id="landBtn" aria-pressed="false" aria-label="Ekranni yotqiziş">${svgI('<rect x="2" y="7" width="14" height="10" rx="2"/><path d="M18.5 3.5A6 6 0 0 1 21 8.4"/><path d="m21.2 5.2-.3 3.4-3.2-1"/>')}</button>`;
-    $('#landBtn').onclick = () => { land = !land; NATIVE.setLandscape(land); $('#landBtn').setAttribute('aria-pressed', String(land)); };
-    return () => { if (land) NATIVE.setLandscape(false); };          // leaving the document gives the screen back
+    cur.land = { get on(){ return land; }, set(v){ land = !!v; NATIVE.setLandscape(land); } };          // a switch in the ⋮ menu
+    return () => { done(); if (land) NATIVE.setLandscape(false); };          // leaving the document gives the screen back
   }
+  return done;
 };
 
 /* ---------- Word 97-2003 (.doc): text from the piece table ---------- */
@@ -1220,7 +2195,25 @@ VIEW.doc = async function(){
   const paras = text.split('\r');
   vbody.innerHTML = `<div class="note">Eski Word (.doc) formati: matn körsatilmoqda, rasmlar va bezaklar körinmaydi. Töliq köriniş uçun «Boşqa ilovada oçiş»ni tanlang.</div>${ZW(`<div class="paper">${paras.map(p => `<p>${esc(p) || '&nbsp;'}</p>`).join('')}</div>`)}`;
   setMeta(`${paras.length} xatboşi`); zoomFluid();
+  return paperReading(vbody.querySelector('.paper'));
 };
+/* Old Word (.doc) text and Word-HTML pages already flow to the width of the screen (there are no sheets to show), so
+   they get the text size of Word's reading mode and no mode switch. Pinch stays the ordinary magnifier here: with no
+   page mode to go to, it is the only way to look closer at a picture or a small table. */
+function paperReading(paper){
+  if (!paper) return null;
+  const me = cur; let size = readSize();
+  const BLK = 'p,h1,h2,h3,h4,h5,h6,li,td,th,pre,blockquote,dt,dd';
+  const blocks = [...paper.querySelectorAll(BLK)].filter(e => !e.querySelector(BLK + ',table'));
+  const anchor = textAnchor(() => blocks);
+  cur.anchor = { get: () => anchor.get(), set: a => anchor.set(a) };
+  paper.classList.add('rdp');
+  const apply = () => { paper.style.zoom = size / 100; };
+  const setSize = s => { if (s === size) return; readStore(READ_SIZE_KEY, s); if (me.posStop) me.posStop(); const a = anchor.get(); size = s; apply(); if (a) anchor.set(a); pill.sync(); };
+  const pill = readPill({ modes: false, mode: () => 'read', size: () => size, setMode(){}, step: d => { const i = READ_STEPS.indexOf(size) + d; if (READ_STEPS[i]) setSize(READ_STEPS[i]); } });
+  apply();
+  return () => pill.destroy();
+}
 
 /* ---------- "Word" files that are really HTML, MHT (web archive) or Word 2003 XML ----------
    Sites such as lex.uz save HTML with a .doc name; Word opens these, so Bitik must too. */
@@ -1309,7 +2302,9 @@ async function showWordHtml(kind, u8){
   paper.append(...[...d.body.childNodes].map(n => document.adoptNode(n)));
   if (!paper.textContent.trim() && !paper.querySelector('img,table')) throw new Error('empty');
   zoomFluid();
-  return () => urls.forEach(URL.revokeObjectURL);
+  await null;                         // safe.js strips name="" first: an <img name="createElement"> shadows document methods until then
+  const done = paperReading(paper);
+  return () => { done(); urls.forEach(URL.revokeObjectURL); };
 }
 
 /* ---------- RTF ---------- */
@@ -1774,7 +2769,7 @@ VIEW.image = async function(){
   const hi = document.createElement('canvas'); hi.className = 'imghi'; hi.setAttribute('aria-hidden', 'true');
   stage.append(el, hi);
   vbody.innerHTML = ''; vbody.appendChild(stage);
-  setMeta(`${NW} × ${NH}`);
+  setMeta(`${NW} × ${NH}`); cur.facts = { dims: `${NW} × ${NH}` };
 
   /* the view: s screen px per photo px, (tx, ty) where the turned photo's top-left corner is, rot clockwise degrees */
   let s = 1, tx = 0, ty = 0, base = 1, hiT = 0, rot = 0;
@@ -1808,7 +2803,7 @@ VIEW.image = async function(){
     hi.style.visibility = 'visible';
   };
   const apply = () => {
-    el.style.maxWidth = 'none'; el.style.maxHeight = 'none'; el.style.transform = `translate(${tx}px,${ty}px) scale(${s * k})${turnCss()}`;
+    el.style.maxWidth = 'none'; el.style.maxHeight = 'none'; el.style.transform = `translate(${tx}px,${ty}px) scale(${s * k})${turnCss()}`; zoomHud(s / base, false);
     if (tiles) { hi.style.visibility = 'hidden'; clearTimeout(hiT); hiT = setTimeout(drawHi, 140); }
   };
   const clamp = () => { const W = stage.clientWidth, H = stage.clientHeight, w = RW() * s, h = RH() * s; tx = w <= W ? (W - w) / 2 : Math.min(0, Math.max(W - w, tx)); ty = h <= H ? (H - h) / 2 : Math.min(0, Math.max(H - h, ty)); };
@@ -1820,14 +2815,14 @@ VIEW.image = async function(){
     const step = now => {
       const p = Math.min(1, (now - t0) / 240), e = 1 - Math.pow(1 - p, 3);
       s = s0 + (base - s0) * e; tx = x0 + (x1 - x0) * e; ty = y0 + (y1 - y0) * e; apply();
-      if (p < 1) snapRaf = requestAnimationFrame(step); else { snapRaf = 0; fit(); haptic(); }
+      if (p < 1) snapRaf = requestAnimationFrame(step); else { snapRaf = 0; fit(); zoomHud(1); haptic(); }
     };
     snapRaf = requestAnimationFrame(step);
   };
   fit();
   const pts = new Map(); let last = null, lastTap = 0;
   stage.onpointerdown = e => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); last = null;
-    const now = Date.now(); if (pts.size === 1 && now - lastTap < 300) { const r = stage.getBoundingClientRect(); zoomAt(s > base * 1.05 ? base : base * 2.5, e.clientX - r.left, e.clientY - r.top); lastTap = 0; } else lastTap = now; };
+    const now = Date.now(); if (pts.size === 1 && now - lastTap < 300) { const r = stage.getBoundingClientRect(); zoomAt(s > base * 1.05 ? base : base * 2.5, e.clientX - r.left, e.clientY - r.top); zoomHud(s / base); lastTap = 0; } else lastTap = now; };
   stage.onpointermove = e => {
     if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const r = stage.getBoundingClientRect(); const p = [...pts.values()];
@@ -1837,14 +2832,14 @@ VIEW.image = async function(){
       if (last && last.n === 2) {
         tx += cx - last.cx; ty += cy - last.cy;
         rawS *= d / last.d;
-        zoomAt(rawS >= base ? rawS : base * Math.pow(rawS / base, 0.4), cx, cy, true);
+        zoomAt(rawS >= base ? rawS : base * Math.pow(rawS / base, 0.4), cx, cy, true); zoomHud(s / base);
       } else { cancelAnimationFrame(snapRaf); rawS = s; }
       last = { n: 2, d, cx, cy };
     }
   };
   const up = e => { const pinched = pts.size === 2; pts.delete(e.pointerId); last = null; if (pinched && s < base * 0.997) snapBack(); };
   stage.onpointerup = up; stage.onpointercancel = up;
-  stage.onwheel = e => { e.preventDefault(); const r = stage.getBoundingClientRect(); zoomAt(s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); };
+  stage.onwheel = e => { e.preventDefault(); const r = stage.getBoundingClientRect(); zoomAt(s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); zoomHud(s / base); };
   let lastBox = null;
   const ro = new ResizeObserver(() => {
     const r = stage.getBoundingClientRect();
@@ -1853,7 +2848,8 @@ VIEW.image = async function(){
     base = Math.min(r.width / RW(), r.height / RH(), 1); if (s < base) s = base; clamp(); apply();
   });
   ro.observe(stage);
-  vfoot.hidden = false; vfoot.innerHTML = `<span class="sp"></span>${rotButtons()}`; wireRotate();
+  // no footer: turning is in the ⋮ menu; the + − 0 keys zoom around the middle
+  cur.zoomBy = f => { if (f) zoomAt(s * f, stage.clientWidth / 2, stage.clientHeight / 2); else fit(); zoomHud(s / base); };
   return () => {
     ro.disconnect(); clearTimeout(hiT); cancelAnimationFrame(snapRaf);
     if (tiles) tiles.forEach(t => t.bm.close());
@@ -1991,7 +2987,7 @@ VIEW.archive = async function(){
 function stripCur(){ const { d, buf, restore, arc, ...f } = cur; return f; }
 function askArchivePassword(wrong){
   vbody.innerHTML = `<form class="pw" id="pwForm"><b>${esc(T('Arxiv parol bilan himoyalangan'))}</b><input id="pwIn" type="password" placeholder="${esc(T('Parol'))}" autocomplete="off">${wrong ? `<span style="color:var(--danger);font-size:13.5px">${esc(T('Parol notöğri yoki bu şifrlaş turi qöllab-quvvatlanmaydi.'))}</span>` : ''}<button class="btn primary" type="submit">${esc(T('Oçiş'))}</button></form>`;
-  setTimeout(() => $('#pwIn').focus(), 50);
+  setTimeout(() => { const i = $('#pwIn'); if (i) i.focus(); }, 50);        // the prompt may be gone by then (Back, another file)
   $('#pwForm').onsubmit = async e => {
     e.preventDefault(); const pw = $('#pwIn').value; const a = cur.arcPending; loading();
     try {
@@ -2057,7 +3053,7 @@ function viewUnknown(msg){
   return null;
 }
 const _vu = viewUnknown;
-VIEW.image = (orig => async function(){ try { return await orig(); } catch (e) { if (!/HEIC/.test(e.message)) logErr('image.open', e); return _vu(/HEIC/.test(e.message) ? 'HEIC rasm formatini bu yerda körsatib bölmaydi. «Boşqa ilovada oçiş»ni tanlang.' : 'Rasmni oçib bölmadi.'); } })(VIEW.image);
+VIEW.image = (orig => async function(){ const me = cur; try { return await orig(); } catch (e) { if (!/HEIC/.test(e.message)) logErr('image.open', e); if (cur === me) { $('#viewer').classList.remove('photo'); syncBars(); } return _vu(/HEIC/.test(e.message) ? 'HEIC rasm formatini bu yerda körsatib bölmaydi. «Boşqa ilovada oçiş»ni tanlang.' : 'Rasmni oçib bölmadi.'); } })(VIEW.image);
 VIEW.video = (orig => async function(){ try { return await orig(); } catch { return _vu('codec'); } })(VIEW.video);
 VIEW.audio = (orig => async function(){ try { return await orig(); } catch { return _vu('codec'); } })(VIEW.audio);
 
@@ -2076,7 +3072,7 @@ function diagText(){
     `Bitik ${nat.app || (window.BitikErr && BitikErr.version) || '__VERSION__'}${nat.code ? ' (' + nat.code + ')' : ''}`,
     nat.sdk ? `Android ${nat.android} (API ${nat.sdk}) · ${nat.maker || ''} ${nat.model || ''}`.trim() : 'Android: -',
     nat.webview ? `WebView ${nat.webview} ${nat.webviewVersion || ''}`.trim() : `WebView: ${chrome ? 'Chrome ' + chrome : '-'}`,
-    `Locale ${nat.locale || navigator.language || '-'} · UI ${window.I18N ? I18N.lang : '-'} · ${innerWidth}×${innerHeight} @${+(devicePixelRatio || 1).toFixed(2)}${matchMedia('(prefers-color-scheme: dark)').matches ? ' · dark' : ''}`,
+    `Locale ${nat.locale || navigator.language || '-'} · UI ${window.I18N ? I18N.lang : '-'} · ${innerWidth}×${innerHeight} @${+(devicePixelRatio || 1).toFixed(2)}${(window.BitikTheme ? BitikTheme.isDark() : matchMedia('(prefers-color-scheme: dark)').matches) ? ' · dark' : ''}${window.BitikTheme && BitikTheme.mode !== 'system' ? ' (set)' : ''}`,
     `Time ${ts(Date.now()).slice(0, 16)} ${tz()}`
   ];
   const block = (title, list) => {
@@ -2173,9 +3169,18 @@ async function reopenEntry(me, path){
 }
 
 /* ---------- start ---------- */
-$('#langSlot').replaceWith(I18N.button());
 /* the language changed in place: lists built in code (dates, counts) are built again */
 document.addEventListener('bitik:lang', () => { renderRecent(); renderFav(); syncFavBtn(); if (dlgEl && dlgEl.renderDiag) dlgEl.renderDiag(); });
+document.addEventListener('bitik:lang', paintSettings);
+document.addEventListener('bitik:theme', () => { syncBars(); paintSettings(); });
+/* Back and Escape on the home screen: the language menu, then the search, then Settings */
+const viewerBack = window.bitikBack;
+window.bitikBack = () => viewerBack() || !!(I18N.closeMenu && I18N.closeMenu()) || closeSearch() || closeSettings();
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || dlgEl || document.querySelector('.bk-langmenu') || !$('#viewer').hidden) return;      // those close themselves
+  if (closeSearch() || closeSettings()) e.preventDefault();
+}, true);
+if (TH) TH.init({ call: nativeCall, favs: loadFav, recents: loadRecent, favOf, kind: (n, m) => detect(n, m).kind, cur: () => $('#viewer').hidden ? null : cur });
 saveRecent(loadRecent());
 renderFav();
 renderRecent();
@@ -2191,9 +3196,12 @@ function refreshLists(){
   refreshT = setTimeout(() => { syncFavBtn(); if (!$('#home').hidden) { renderFav(); renderRecent(); checkFav(); } }, 60);
 }
 window.bitikResume = refreshLists;
-addEventListener('storage', e => { if (e.key === null || e.key === FKEY || e.key === RKEY) refreshLists(); });
+addEventListener('storage', e => { if (e.key === null || e.key === FKEY || e.key === RKEY || e.key === TKEY) refreshLists(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshLists(); });
 addEventListener('pageshow', refreshLists);
+syncAwake();          // back from the editor: let the screen go to sleep again
+/* back from the licences page, which was opened from Settings */
+try { if (sessionStorage.getItem('bitik.ret') === 'settings') { sessionStorage.removeItem('bitik.ret'); openSettings(); $('#licRow').focus({ preventScroll: true }); $('#licRow').scrollIntoView({ block: 'nearest' }); } } catch { /* the shelf, then */ }
 if (NATIVE && NATIVE.ready) setTimeout(() => NATIVE.ready(), 0);
 window.__bitikViewer = { openFile, detect, jsonPretty, rtfToHtml, foldText, findAll, zoom: () => ZM ? ZM.z : null };
 })();

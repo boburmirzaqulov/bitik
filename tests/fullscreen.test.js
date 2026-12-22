@@ -23,7 +23,7 @@ test('one tap hides the bars, another brings them back; the text stays in place'
   await app.openFile(page, 'qidiruv.docx');
   // in the middle of the document (at its very end the text has to move down to fill the screen)
   await page.evaluate(() => { document.querySelector('#vbody').scrollTop = 200; }); await page.waitForTimeout(300);
-  assert.deepEqual(await bars(page), { top: true, foot: true });
+  assert.deepEqual(await bars(page), { top: true, foot: false }, 'Word has a top bar and no footer');
   const marker = () => page.evaluate(() => { const r = document.createRange(), w = document.createTreeWalker(document.querySelector('#vbody'), NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (n.nodeValue.includes('Band 30.')) { r.selectNodeContents(n); return Math.round(r.getBoundingClientRect().top); } return null; });
   const before = await marker();
   await tapMiddle(page);
@@ -31,9 +31,19 @@ test('one tap hides the bars, another brings them back; the text stays in place'
   assert.ok(Math.abs((await marker()) - before) <= 2, 'the text jumped when the bars hid');
   assert.match(await app.text(page, 'body'), /yana bir marta bosing/, 'the first time, a hint says how to come back');
   await tapMiddle(page);
-  assert.deepEqual(await bars(page), { top: true, foot: true }, 'the bars did not come back');
+  assert.deepEqual(await bars(page), { top: true, foot: false }, 'the bar did not come back');
   assert.ok(Math.abs((await marker()) - before) <= 2, 'the text jumped when the bars came back');
   assert.deepEqual(await immersiveCalls(page), [true, false], 'Android was not asked to hide and show its bars');
+  // a viewer with a footer (text: wrap, copy) hides and brings back both
+  await page.evaluate(() => window.bitikBack());
+  await app.openFile(page, 'qidiruv.txt', 2000);
+  assert.deepEqual(await bars(page), { top: true, foot: true });
+  await tapMiddle(page);
+  assert.deepEqual(await bars(page), { top: false, foot: false }, 'the footer did not hide');
+  const gap = await page.evaluate(() => { const v = document.querySelector('#vbody').getBoundingClientRect(); return [Math.round(v.top), Math.round(innerHeight - v.bottom)]; });
+  assert.deepEqual(gap, [0, 0], 'full screen left empty space above or below the document');
+  await tapMiddle(page);
+  assert.deepEqual(await bars(page), { top: true, foot: true });
   assert.deepEqual(page.errors, []);
   await page.context().close();
 });
@@ -44,10 +54,10 @@ test('a double tap zooms and a drag scrolls, neither toggles full screen', { tim
   const b = await page.locator('#vbody').boundingBox(), cx = b.x + b.width / 2, cy = b.y + b.height / 2;
   await page.mouse.click(cx, cy); await page.waitForTimeout(80); await page.mouse.click(cx, cy);
   await page.waitForTimeout(600);
-  assert.deepEqual(await bars(page), { top: true, foot: true }, 'a double tap toggled full screen');
+  assert.deepEqual(await bars(page), { top: true, foot: false }, 'a double tap toggled full screen');          // a photo has its floating buttons and no footer
   await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx - 40, cy - 60, { steps: 5 }); await page.mouse.up();
   await page.waitForTimeout(600);
-  assert.deepEqual(await bars(page), { top: true, foot: true }, 'a drag toggled full screen');
+  assert.deepEqual(await bars(page), { top: true, foot: false }, 'a drag toggled full screen');
   assert.deepEqual(await immersiveCalls(page), []);
   await page.context().close();
 });
@@ -85,7 +95,7 @@ test('Back leaves full screen first and keeps the document open; closing the doc
   await tapMiddle(page);
   assert.deepEqual(await bars(page), { top: false, foot: false });
   assert.equal(await page.evaluate(() => window.bitikBack()), true);
-  assert.deepEqual(await bars(page), { top: true, foot: true }, 'Back did not bring the bars back');
+  assert.deepEqual(await bars(page), { top: true, foot: false }, 'Back did not bring the bar back');          // a PDF has no footer
   assert.equal(await page.locator('#viewer').isVisible(), true, 'Back closed the document');
   await tapMiddle(page);
   await page.evaluate(() => window.bitikBack()); await page.evaluate(() => window.bitikBack());

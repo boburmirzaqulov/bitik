@@ -1,5 +1,5 @@
 'use strict';
-/* Find in document: the ⋮ menu opens a bar; hits are counted, marked and scrolled to; the document is not changed. */
+/* Find in document: the first row of the ⋮ menu sheet opens a bar; hits are counted, marked and scrolled to; the document is not changed. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('./lib/app');
@@ -12,10 +12,12 @@ async function openWithFind(file, wait) {
   const page = await app.open(browser, 'index.html');
   await app.openFile(page, file, wait);
   await page.click('#moreBtn');
-  const first = page.locator('.menu button').first();
+  const first = page.locator('.vs-row').first();
   assert.equal((await first.textContent()).trim(), 'Hujjatdan qidiriş', 'find is not the first menu item');
   await first.click();
   assert.equal(await page.locator('#findBar').isVisible(), true);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'findIn', 'the search field should have the focus');
+  await page.waitForFunction(() => !document.querySelector('.vsheet-back'), null, { timeout: 2000 });          // the menu closed
   return page;
 }
 async function find(page, q) { await page.fill('#findIn', q); await page.waitForTimeout(900); return (await page.textContent('#findCnt')).trim(); }
@@ -118,7 +120,9 @@ test('find is not offered where there is no text to search', { timeout: 120000 }
     const page = await app.open(browser, 'index.html');
     await app.openFile(page, file, 2500);
     await page.click('#moreBtn');
-    const items = (await page.locator('.menu button').allTextContents()).map(s => s.trim());
+    await page.waitForSelector('.vsheet-back.open');
+    const items = (await page.locator('.vs-row').allTextContents()).map(s => s.trim());
+    assert.ok(items.includes('Fayl haqida'), file + ': the menu did not open: ' + items);
     assert.ok(!items.includes('Hujjatdan qidiriş'), file + ': find was offered: ' + items);
     await page.context().close();
   }

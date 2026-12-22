@@ -10,8 +10,8 @@ BT=$SDK/build-tools/36.0.0
 PLAT=$SDK/platforms/android-36/android.jar
 BUNDLETOOL="java -jar ${BUNDLETOOL_JAR:-$SDK/bundletool/bundletool-all.jar}"
 LIBS=${LIBS:-$PWD/libs}   # filled by ./setup-libs.sh
-VERSION_CODE=29
-VERSION_NAME=3.6.0
+VERSION_CODE=32
+VERSION_NAME=3.8.0
 KEYS=keys; KS=$KEYS/bitik-upload.jks; ALIAS=upload; PW=$KEYS/parol.txt
 
 rm -rf build && mkdir -p build/gen build/classes build/dex build/base
@@ -33,6 +33,8 @@ cat web/i18n-dict.js web/i18n-core.js > assets/i18n.js
 cp web/safe.js assets/safe.js
 cp web/imgworker.js assets/imgworker.js
 cp web/errlog.js assets/errlog.js
+cp web/theme.js assets/theme.js
+cp web/thumbs.js assets/thumbs.js
 sed -i "s/__VERSION__/$VERSION_NAME/g" assets/index.html assets/errlog.js
 python3 - <<'PY'
 import re
@@ -47,7 +49,7 @@ assert 'googleapis' not in s and 'jsdelivr' not in s and 'Internetni' not in s
 page = ('<!doctype html>\n<html lang="uz"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">'
         '<style>:root{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}body{margin:0}img{max-width:100%}</style>'
-        '<script src="safe.js"></script><script src="errlog.js"></script>'
+        '<script src="safe.js"></script><script src="errlog.js"></script><script src="theme.js"></script>'
         '</head><body>\n' + s + '\n</body></html>\n')
 open('assets/editor.html', 'w', encoding='utf-8').write(page)
 PY

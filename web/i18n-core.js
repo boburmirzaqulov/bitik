@@ -157,6 +157,13 @@ function longDate(d){
   if (lang === 'kaa') return `${Y}-jıl ${D2}-${m}`;
   return `${Y}-yil ${D2}-${m}`;
 }
+/* "12-dekabr", "12 декабря", "December 12" (no year: day headings in the recent list) */
+function dayMonth(d){
+  const D2 = d.getDate(), m = MONTHS[lang][d.getMonth()];
+  if (lang === 'en') return `${m} ${D2}`;
+  if (lang === 'ru' || lang === 'uzc') return `${D2} ${m}`;
+  return `${D2}-${m}`;
+}
 function shortDate(d, withYear){
   const m = MONTHS[lang][d.getMonth()];
   const s = lang === 'en' ? `${m.slice(0, 3)} ${d.getDate()}` : lang === 'ru' ? `${d.getDate()} ${m.slice(0, 3)}` : `${d.getDate()}-${m.slice(0, 3)}`;
@@ -184,9 +191,16 @@ css.textContent = `.bk-flag{display:inline-block;flex:none;border-radius:2px;ver
 .bk-langmenu button:hover,.bk-langmenu button:focus-visible{background:var(--chrome-2)}
 .bk-langmenu button[aria-checked="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}`;
 document.head.appendChild(css);
-let menu = null;
-function closeMenu(){ if (menu) { menu.remove(); menu = null; document.removeEventListener('pointerdown', outside, true); } }
-function outside(e){ if (menu && !menu.contains(e.target) && !e.target.closest('.bk-langbtn')) closeMenu(); }
+let menu = null, menuAnchor = null;
+/* answers whether a menu was open; focus inside it goes back to what opened it */
+function closeMenu(){
+  if (!menu) return false;
+  const back = menu.contains(document.activeElement) && menuAnchor && menuAnchor.isConnected ? menuAnchor : null;
+  menu.remove(); menu = null; menuAnchor = null; document.removeEventListener('pointerdown', outside, true);
+  if (back) back.focus({ preventScroll: true });
+  return true;
+}
+function outside(e){ if (menu && !menu.contains(e.target) && !e.target.closest('.bk-langbtn') && !(menuAnchor && menuAnchor.contains(e.target))) closeMenu(); }
 /* Switch the language in place, in one frame: reloading the page made the screen flash blank and showed the
    Uzbek text for a moment before it was translated. Text the page builds itself (lists, dates, counts) is
    built again by the page on the 'bitik:lang' event. */
@@ -205,6 +219,7 @@ function setLang(code){
 }
 function openMenu(anchor){
   if (menu) { closeMenu(); return; }
+  menuAnchor = anchor;
   menu = document.createElement('div'); menu.className = 'bk-langmenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('data-noi18n', '');
   LANGS.forEach(l => {
     const b = document.createElement('button'); b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', l.code === lang ? 'true' : 'false');
@@ -234,7 +249,8 @@ function button(){
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
 try { window.BitikAndroid && window.BitikAndroid.setLang && window.BitikAndroid.setLang(lang); } catch {}
 
-window.I18N = { get lang(){ return lang; }, langs: LANGS, T, tr, cyrUI, longDate, shortDate, flag, button, start, setLang, get months(){ return MONTHS[lang]; } };
+/* openMenu(anchor): the same picker for any control (Settings › language row); closeMenu() answers whether one was open */
+window.I18N = { get lang(){ return lang; }, langs: LANGS, T, tr, cyrUI, longDate, shortDate, dayMonth, flag, button, start, setLang, openMenu, closeMenu, get months(){ return MONTHS[lang]; } };
 window.T = T;
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
