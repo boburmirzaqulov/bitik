@@ -438,6 +438,12 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 .vd-field input:focus{border-color:var(--accent)}
 .vd-field input[aria-invalid="true"]{border-color:var(--danger)}
 .vd-err{color:var(--danger);font-size:13.5px}
+/* naming a favourite: a text field with a clear button inside it and a line that says what the name is for */
+.vd-in{position:relative;display:flex}
+.vd-in input{flex:1;min-width:0;padding-right:46px;font-variant-numeric:normal;text-overflow:ellipsis}
+.vd-clr{position:absolute;right:2px;top:2px;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:10px;background:none;color:var(--muted);cursor:pointer}
+.vd-clr svg{width:18px;height:18px}
+.vd-hint{margin:0;font-size:13px;line-height:1.4;color:var(--muted)}
 .vd-acts{display:flex;gap:8px;justify-content:flex-end}
 .vd-acts .btn{min-height:44px;min-width:88px}
 /* "7 / 12": floats over the pages, shown while scrolling, fades when reading */
@@ -723,25 +729,27 @@ const hhmm = t => { const d = new Date(t); return String(d.getHours()).padStart(
 const STAR_S = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg>';
 /* One file row (recent files; favourites while searching): type tile or picture, name, meta line, and on the right
    `side` (time, star). The button is named by the file name; the rest describes it. */
-function rowHtml(id, r, d, meta, side, cls){
+function rowHtml(id, r, d, meta, side, cls, label){
   const k = d.fam === 'image' ? ` data-k="${esc(thumbKey(r))}"` : '';
   return `<button class="rmain${cls || ''}" type="button" aria-labelledby="rn${id}" aria-describedby="rm${id}${side ? ' rr' + id : ''} hHold">`
     + `<span class="ft"${k} style="${tint(d.fam)}" aria-hidden="true" data-noi18n>${esc(tagFor(d))}</span>`
-    + `<span class="rtx"><span class="rn" id="rn${id}" data-noi18n>${esc(r.name)}</span><span class="rm" id="rm${id}">${esc(meta)}</span></span>`
+    + `<span class="rtx"><span class="rn" id="rn${id}" data-noi18n>${esc(label || r.name)}</span><span class="rm" id="rm${id}">${esc(meta)}</span></span>`
     + (side ? `<span class="rr" id="rr${id}">${side}</span>` : '') + '</button>';
 }
 let homeQ = '';                // the search in the lists, folded (foldText); '' = everything
+const nameHit = (name, title) => foldText(name).includes(homeQ) || (!!title && foldText(title).includes(homeQ));          // found by either name
 let recentShown = [];          // the list as rendered: rows point into it by data-i
 function renderRecent(){
   const list = loadRecent(), pos = loadPos(), now = new Date(), groups = new Map();
   recentShown = list;
   list.forEach((r, i) => {
-    if (homeQ && !foldText(r.name).includes(homeQ)) return;
+    const fv = favOf(r), title = (fv && fv.title) || '';          // a favourite goes by the name its owner gave it, here too
+    if (homeQ && !nameHit(r.name, title)) return;
     const d = detect(r.name, r.mime), k = dayLabel(r.t, now);
     // the star only marks a favourite (it is toggled from the hold sheet and the viewer's menu); the time says when
-    const side = (favOf(r) ? `<span class="rs" role="img" aria-label="${esc(T('Tanlangan'))}">${STAR_S}</span>` : '') + `<span>${hhmm(r.t)}</span>`;
+    const side = (fv ? `<span class="rs" role="img" aria-label="${esc(T('Tanlangan'))}">${STAR_S}</span>` : '') + `<span>${hhmm(r.t)}</span>`;
     if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(`<li class="rrow" data-i="${i}">${rowHtml(i, r, d, recentMeta(r, d, pos), side)}</li>`);
+    groups.get(k).push(`<li class="rrow" data-i="${i}">${rowHtml(i, r, d, recentMeta(r, d, pos), side, '', title)}</li>`);
   });
   $('#recent').hidden = !groups.size;          // no empty "recent files" region for screen readers
   $('#recent').innerHTML = [...groups].map(([k, rows], g) => `<section class="rgrp" aria-labelledby="rg${g}"><h2 class="h-cap" id="rg${g}">${esc(k)}</h2><ul class="rlist">${rows.join('')}</ul></section>`).join('');
@@ -749,11 +757,11 @@ function renderRecent(){
   syncHome();
 }
 /* starring a recent file (hold sheet): a favourite needs a lasting reference, so the file is opened through the phone first */
-function starRecent(r){
+function starRecent(r, ret){
   const ex = favOf(r); if (ex) { removeFav(ex); return; }
   let res = ''; try { res = NATIVE.openUri(r.uri); } catch (e) { logErr('recent.star.openUri', e); }
   if (!res) { toast(T('Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.')); return; }
-  addFav(JSON.parse(res));
+  addFavAsk(JSON.parse(res), ret);
 }
 function openRecent(r){
   if (!NATIVE) { toast('Bu yerda faqat yangi fayl oçiş mumkin'); return; }
@@ -793,12 +801,40 @@ window.bitikCb = (id, json) => { const f = CB.get(id); CB.delete(id); if (f) { l
 const nativeCall = (method, ...args) => new Promise(res => { const id = 'cb' + (++cbN); CB.set(id, res); try { NATIVE[method](...args, id); } catch (e) { logErr('bridge.' + method, e); CB.delete(id); res(null); } });
 const favOf = f => f ? loadFav().find(x => x.uri === f.uri || (f.uri && x.src === f.uri) || (f.favId && x.id === f.favId)) : null;
 const canFav = () => !!(NATIVE && NATIVE.favAdd && cur && (cur.token || cur.blob));
+/* A favourite can carry a name of its owner's choosing (e.title): phone and messenger file names say nothing
+   ("2_5287…313.pdf"). It is a label inside Bitik only: the file keeps its name, which is what is shared and saved.
+   Without one the favourite goes by the file's name, minus the extension on the shelf (the cover shows the type). */
+const baseName = n => { const s = String(n || '').split('/').pop(), i = s.lastIndexOf('.'); return i > 0 ? s.slice(0, i) : s; };
+const favLabel = e => (e && e.title) || baseName(e && e.name);
+const TITLE_MAX = 80;
+const cleanTitle = (v, name) => { const t = String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX); return t && t !== baseName(name) ? t : ''; };
 const STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>';
 const WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
 /* the star lives in the ⋮ menu: an open menu shows the current state */
-function syncFavBtn(){ if (menuEl) renderMenu(); }
+function syncFavBtn(){ if (menuEl) renderMenu(); syncName(); }
+/* the top bar says the favourite's own name; "Fayl haqida" has the file's */
+function syncName(){ if (!cur || $('#viewer').hidden) return; const e = favOf(cur); $('#vName').textContent = (e && e.title) || cur.name.split('/').pop(); }
 let favBusy = false;
-async function addFav(f){
+/* Starring asks what to call the favourite, with the file's own name filled in: one tap keeps it. */
+async function addFavAsk(f, ret){
+  if (favBusy) return;
+  const again = rowFocus(ret), title = await askFavName({ name: f.name, add: true, ret });
+  if (title !== undefined) { await addFav(f, title); again(); }
+}
+async function renameFav(e, ret){
+  const again = rowFocus(ret), title = await askFavName({ name: e.name, title: e.title, ret }); if (title === undefined) return;
+  const list = loadFav(), x = list.find(y => y.id === e.id); if (!x) return;
+  if (title) x.title = title; else delete x.title;
+  saveFav(list); syncFavBtn(); renderFav(); renderRecent(); again();
+}
+/* The lists are drawn again after a favourite changes, which destroys the row the keyboard focus was on:
+   remember which file it was and give the focus to its new row. */
+function rowFocus(el){
+  const li = el && el.closest && el.closest('#favList li, #recent li'), box = li && li.closest('#favList, #recent');
+  const sel = !li ? '' : li.dataset.id ? `li[data-id="${CSS.escape(li.dataset.id)}"] button` : `li[data-i="${CSS.escape(li.dataset.i || '')}"] button`;
+  return () => { if (!sel || el.isConnected || $('#home').hidden) return; const b = box.isConnected && box.querySelector(sel); if (b) b.focus({ preventScroll: true }); };
+}
+async function addFav(f, title){
   if (favBusy) return; favBusy = true;
   try {
     let r;
@@ -812,6 +848,7 @@ async function addFav(f){
     if (!r || r.error) { toast(T(r && r.error === 'toobig' ? 'Fayl juda katta: uni tanlanganlarga saqlab bölmaydi.' : 'Tanlanganlarga qöşib bölmadi.')); return; }
     const list = loadFav().filter(x => x.uri !== r.uri);
     const e = { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), uri: r.uri, src: f.uri || (f.inArchive ? 'arc:' + f.inArchive + '/' + f.name : ''), name: (r.name || f.name).split('/').pop(), mime: r.mime || f.mime || '', size: r.size >= 0 ? r.size : f.size, t: Date.now(), copied: !!r.copied };
+    title = cleanTitle(title, e.name); if (title) e.title = title;
     list.unshift(e); saveFav(list);
     if (cur && (cur === f || cur.uri === f.uri)) cur.favId = e.id;
     if (TH) TH.faved(e, f);          // the open document's cover, from its first page
@@ -833,7 +870,7 @@ function removeFav(e){
     syncFavBtn(); renderFav(); renderRecent();
   }, 5000);
 }
-function toggleFav(){ if (!cur) return; const e = favOf(cur); if (e) removeFav(e); else addFav(cur); }
+function toggleFav(){ if (!cur) return; const e = favOf(cur); if (e) removeFav(e); else addFavAsk(cur); }
 
 let favAvail = new Map();
 const FAV_FOLD = 4;          // more favourites than this: "Hammasi · N" wraps the strip into a grid of all of them
@@ -841,17 +878,17 @@ let favOpen = false;
 /* Favourites: a strip of covers (the first page, or a generic sheet with the type). The matches of a search come as rows,
    like the recent files, so the shelf does not fill the room above the keyboard. */
 function renderFav(){
-  const all = loadFav(), rows = !!homeQ, list = rows ? all.filter(r => foldText(r.name).includes(homeQ)) : all, pos = loadPos();
+  const all = loadFav(), rows = !!homeQ, list = rows ? all.filter(r => nameHit(r.name, r.title)) : all, pos = loadPos();
   if (all.length <= FAV_FOLD) favOpen = false;
   $('#favSec').hidden = !list.length;
   const ul = $('#favList');
   ul.className = rows ? 'rlist' : favOpen ? 'shelf all' : 'shelf';
   ul.innerHTML = list.map((r, i) => {
     const d = detect(r.name, r.mime), missing = favAvail.get(r.uri) === false, tag = esc(tagFor(d));
-    if (rows) return `<li class="rrow" data-id="${esc(r.id)}">${rowHtml('f' + i, r, d, missing ? T(FAM[d.fam].name) + ' · ' + T('Oçib bölmaydi') : recentMeta(r, d, pos), '', ' fav-it')}</li>`;
+    if (rows) return `<li class="rrow" data-id="${esc(r.id)}">${rowHtml('f' + i, r, d, missing ? T(FAM[d.fam].name) + ' · ' + T('Oçib bölmaydi') : recentMeta(r, d, pos), '', ' fav-it', r.title)}</li>`;
     return `<li data-id="${esc(r.id)}"><button class="cov fav-it${missing ? ' missing' : ''}" type="button" aria-describedby="hHold">`
       + `<span class="cov-pg" data-k="${esc(thumbKey(r))}" aria-hidden="true" data-noi18n><span class="cov-gen${d.fam === 'sheet' ? ' grid' : ''}"><b style="${tint(d.fam, 1)}">${tag}</b></span><span class="cov-chip" style="${tint(d.fam, 1)}">${tag}</span></span>`
-      + `<span class="cov-n" data-noi18n>${esc(r.name)}</span>${missing ? `<span class="fwarn">${WARN}${esc(T('Oçib bölmaydi'))}</span>` : ''}</button></li>`;
+      + `<span class="cov-n" data-noi18n>${esc(favLabel(r))}</span>${missing ? `<span class="fwarn">${WARN}${esc(T('Oçib bölmaydi'))}</span>` : ''}</button></li>`;
   }).join('');
   ul.querySelectorAll('[data-k]').forEach(paintThumb);
   const more = $('#favMore');
@@ -912,21 +949,23 @@ const TRASH = '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0
 function fileSheet(opener, item, isFav){
   closeDlg();
   const fav = isFav ? item : favOf(item), acts = [];
-  if (fav) acts.push(['unfav', 'Tanlanganlardan olib taşlaş']);
+  if (fav) acts.push(['ren', 'Nomini özgartiriş'], ['unfav', 'Tanlanganlardan olib taşlaş']);
   else if (NATIVE && NATIVE.favAdd) acts.push(['fav', 'Tanlanganlarga qöşiş']);
   if (!isFav) acts.push(['del', 'Röyxatdan öçiriş']);
   acts.push(['x', 'Bekor qiliş']);
-  const icon = { fav: STAR, unfav: STAR, del: svgI(TRASH), x: svgI(IC.x) };
+  const icon = { fav: STAR, unfav: STAR, ren: svgI(MI.tag), del: svgI(TRASH), x: svgI(IC.x) };
   const me = dlgEl = document.createElement('div'); me.className = 'dlg-back sheet-back';
-  me.innerHTML = `<div class="dlg act-sheet" role="dialog" aria-modal="true" aria-labelledby="asName"><h2 id="asName" data-noi18n>${esc(item.name)}</h2><div class="acts">`
+  me.innerHTML = `<div class="dlg act-sheet" role="dialog" aria-modal="true" aria-labelledby="asName"><h2 id="asName" data-noi18n>${esc((fav && fav.title) || item.name)}</h2><div class="acts">`
     + acts.map(([a, l]) => `<button type="button" data-a="${a}"${a === 'del' ? ' class="danger"' : ''}>${icon[a]}<span>${esc(T(l))}</span></button>`).join('') + '</div></div>';
   const close = refocus => { if (dlgEl === me) closeDlg(); if (refocus && opener.isConnected && opener.offsetParent) opener.focus({ preventScroll: true }); };
   me.addEventListener('click', e => {
     if (e.target === me) { close(true); return; }
     const b = e.target.closest('[data-a]'); if (!b) return;
     const a = b.dataset.a; close(a !== 'del' && a !== 'unfav');
-    if (a === 'del') dropRecent(item);
-    else if (a === 'fav') starRecent(item);
+    const back = opener.isConnected ? opener : null;          // where the focus returns after the name is asked
+    if (a === 'ren') renameFav(fav, back);
+    else if (a === 'del') dropRecent(item);
+    else if (a === 'fav') starRecent(item, back);
     else if (a === 'unfav') removeFav(fav);
   });
   me.addEventListener('keydown', e => {
@@ -1049,7 +1088,7 @@ let cur = null, cleanup = null;
 /* the error journal may say what kind of file was open, and must hide its name (errlog.js) */
 if (window.BitikErr) BitikErr.setContext({
   view: () => cur && cur.d ? { kind: cur.d.kind, ext: cur.d.ext, size: cur.size } : null,
-  secrets: () => cur ? [cur.name, cur.inArchive, ...((cur.arc && cur.arc.folder) || [])] : []
+  secrets: () => cur ? [cur.name, cur.inArchive, ...((cur.arc && cur.arc.folder) || []), (favOf(cur) || {}).title] : []          // a favourite's own name is typed by its owner: never in the journal
 });
 const noteView = () => { if (window.BitikErr) BitikErr.noteView(); };
 const STACK = [];   /* parent views (an archive) to return to on Back */
@@ -1113,7 +1152,7 @@ async function openFile(f, opts = {}){
   syncAwake();
   vfoot.hidden = true; vfoot.innerHTML = ''; vbody.scrollTop = 0;
   const tag = $('#vTag'); tag.textContent = tagFor(d); tag.style.setProperty('--fc', famColor(d.fam));
-  $('#vName').textContent = f.name.split('/').pop(); setMeta('');
+  $('#vName').textContent = f.name.split('/').pop(); syncName(); setMeta('');
   $('#editBtn').hidden = !EDITABLE.includes(d.kind) || /^(json|jsonl|ndjson|geojson|har)$/.test(d.ext);
   $('#editBtn').classList.remove('on'); $('#editLbl').textContent = 'Tahrirlaş';
   loading();
@@ -1168,7 +1207,7 @@ function openInEditor(){
 function idb(){ return new Promise((res, rej) => { const r = indexedDB.open('bitik', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 async function idbPut(k, v){ const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
 let dlgEl = null;
-function closeDlg(){ if (dlgEl) { const ret = dlgEl.ret; dlgEl.remove(); dlgEl = null; if (ret && ret.isConnected) ret.focus(); } }
+function closeDlg(){ if (dlgEl) { const d = dlgEl, ret = d.ret; d.remove(); dlgEl = null; if (ret && ret.isConnected) ret.focus(); if (d.onClose) d.onClose(); } }
 function dialog(text, buttons){
   closeDlg();
   dlgEl = document.createElement('div'); dlgEl.className = 'dlg-back';
@@ -1194,7 +1233,8 @@ const MI = {
   star: '<path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/>',
   share: '<path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
   ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  tag: '<path d="M3 11.5V4h7.5L21 14.5 13.5 22z"/><circle cx="7.6" cy="8.6" r="1.3"/>'
 };
 function menuRows(){
   const shown = !vbody.querySelector('.loading,.pw,.info-card'), rows = [];
@@ -1206,6 +1246,7 @@ function menuRows(){
   if (shown && darkTheme() && nightPages()) row('night', 'moon', 'Tungi öqiş', () => setNight(!nightOn()), { stay: true, sw: nightOn() });
   const fav = favOf(cur);
   if (fav || canFav()) row('fav', 'star', fav ? 'Tanlanganlardan olib taşlaş' : 'Tanlanganlarga qöşiş', toggleFav, { fill: !!fav });
+  if (fav) row('name', 'tag', 'Nomini özgartiriş', () => renameFav(fav, $('#moreBtn')));
   if (NATIVE && cur.token) { row('share', 'share', 'Ulaşiş', () => NATIVE.share(cur.token)); row('with', 'ext', 'Boşqa ilovada oçiş', () => NATIVE.openWith(cur.token)); }
   if (cur.blob) row('save', 'down', 'Qurilmaga saqlaş', () => saveBlob(cur.blob, cur.name.split('/').pop()));
   if (!$('#editBtn').hidden) row('edit', 'edit', cur.onEdit ? 'Jadvalni tahrirlaş' : 'Bitik muharririda tahrirlaş', () => cur.onEdit ? cur.onEdit() : openInEditor());
@@ -1288,6 +1329,44 @@ function viewerDialog(paint, ret){
   document.body.appendChild(back);
   return box;
 }
+/* What to call a favourite. Resolves to the name to keep ('' = the file's own), or undefined when the person backs out.
+   Adding: the file's name is filled in and the button has the focus, so one tap keeps it and no keyboard jumps up;
+   touching the field selects it all, so typing replaces it. Renaming: the field has the focus, all selected.
+   An empty field means the file's own name (the placeholder shows it), which is also how a name is taken back. */
+function askFavName(o){
+  return new Promise(res => {
+    const base = baseName(o.name), start = o.title || base;
+    let done = false; const finish = v => { if (!done) { done = true; res(v); } };
+    const box = viewerDialog(b => {
+      if (!b.firstChild) {
+        b.innerHTML = '<h2 id="vdlgTitle"></h2><label class="vd-field"><span></span><span class="vd-in">'
+          + `<input id="fnIn" type="text" maxlength="${TITLE_MAX}" enterkeyhint="done" autocomplete="off" autocapitalize="sentences" spellcheck="false" aria-describedby="fnHint">`
+          + `<button type="button" class="vd-clr" data-a="clr">${svgI(IC.x)}</button></span></label><p class="vd-hint" id="fnHint"></p>`
+          + '<div class="vd-acts"><button type="button" class="btn" data-a="no"></button><button type="button" class="btn primary" data-a="ok"></button></div>';
+        const i = b.querySelector('input'); i.value = start; i.placeholder = base;
+      }
+      b.querySelector('h2').textContent = T(o.add ? 'Tanlanganlarga qöşiş' : 'Nomini özgartiriş');
+      b.querySelector('label span').textContent = T('Nomi');
+      b.querySelector('#fnHint').textContent = T('Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi.');
+      b.querySelector('[data-a="clr"]').setAttribute('aria-label', T('Tozalaş'));
+      b.querySelector('[data-a="no"]').textContent = T('Bekor qiliş');
+      b.querySelector('[data-a="ok"]').textContent = T('Saqlaş');
+    }, o.ret);
+    const inp = box.querySelector('input'), clr = box.querySelector('[data-a="clr"]'), ok = box.querySelector('[data-a="ok"]');
+    const sync = () => { clr.hidden = !inp.value; };
+    const save = () => { const v = cleanTitle(inp.value, o.name); finish(v); closeDlg(); };
+    dlgEl.onClose = () => finish(undefined);          // scrim, Back, Escape, another dialog
+    inp.addEventListener('input', sync);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+    let first = true;
+    inp.addEventListener('focus', () => { if (first) { first = false; inp.select(); } });
+    clr.onclick = () => { inp.value = ''; sync(); inp.focus(); };
+    box.querySelector('[data-a="no"]').onclick = closeDlg;
+    ok.onclick = save;
+    sync();
+    (o.add ? ok : inp).focus({ preventScroll: true });
+  });
+}
 /* "Go to page": a number from 1 to N; Enter or the button jumps, anything else says what is allowed */
 function askPage(ret){
   const me = cur; if (!me || !me.goPage) return;
@@ -1321,7 +1400,9 @@ function askPage(ret){
 function fileFacts(){
   const c = cur, d = c.d, fam = FAM[d.fam].name, ext = (d.ext || '').toUpperCase(), rows = [];
   const count = sel => vbody.querySelectorAll(sel).length;
-  rows.push(['Nomi', c.name.split('/').pop()]);
+  const fv = favOf(c);
+  if (fv && fv.title) rows.push(['Nomi', fv.title], ['Fayl nomi', c.name.split('/').pop()]);
+  else rows.push(['Nomi', c.name.split('/').pop()]);
   rows.push(['Turi', T(fam) + (ext && ext !== fam.toUpperCase() ? ` (${ext})` : '')]);
   if (c.size >= 0) rows.push(['Hajmi', fmtSize(c.size)]);
   const pages = (c.facts && c.facts.pages) || count('.docxhost section.docx') || (/^(vsdx|xps)$/.test(d.kind) ? count('.slide-card') : 0);

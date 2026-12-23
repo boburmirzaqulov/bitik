@@ -104,7 +104,7 @@ test('starring the open document from the ⋮ menu makes its cover from the firs
   await page.evaluate(() => { const v = document.querySelector('#vbody'); v.scrollTop = v.scrollHeight; });
   await page.waitForTimeout(2000);
   assert.equal(puts(calls).length, 0, 'not a favourite yet: nothing');
-  await page.click('#moreBtn'); await page.click('.vs-row[data-row="fav"]');
+  await page.click('#moreBtn'); await page.click('.vs-row[data-row="fav"]'); await page.click('.vdlg [data-a="ok"]');
   await waitPic(page, key);
   const l = await look(page, key);
   assert.ok(l.blue[0] + l.blue[1] > 2000, 'the picture on page 1 is in the top half: ' + JSON.stringify(l.blue));
