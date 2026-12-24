@@ -271,7 +271,8 @@ class CssDrift(private val written: WebSources, private val kotlin: (name: Strin
             val k = kotlin(s.token, false) as RoundedCornerShape
             css to listOf(k.topStart, k.topEnd, k.bottomEnd, k.bottomStart).map { it.toPx(size, Density(1f)) }
         }
-        covered("border-radius", RADII.map { it.selector }) { false }
+        // a radius that is no token of the design system (a rule for larger text that has no native piece) is in NOT_A_TOKEN with its reason, and sizes() holds its value
+        covered("border-radius", RADII.map { it.selector } + NOT_A_TOKEN.filter { "border-radius" in it.properties }.flatMap { it.selectors.toList() }) { false }
         for (r in rules) if (!notNative(r)) r.declarations.filter { it.first.endsWith("-radius") && it.first != "border-radius" }.forEach { problems += "`$r { ${it.first} }`: the test knows border-radius only" }
         return RADII.size
     }

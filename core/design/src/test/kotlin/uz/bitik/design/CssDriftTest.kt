@@ -139,7 +139,8 @@ class CssDriftTest {
         expect("(max-height:300px)", of = rule("@media (max-height:300px){.x{margin:0}}"))
     }
     @Test fun `a changed breakpoint`() {
-        val p = CssDrift(changed("@media (max-height:430px)", "@media (max-height:440px)"), kotlin).problems()
+        // the dialog's of the two blocks for a low window (the other is the viewer's, for the bar over a table at larger text)
+        val p = CssDrift(changed("@media (max-height:430px){.dlg-back", "@media (max-height:440px){.dlg-back"), kotlin).problems()
         assertTrue(p.any { "(max-height:440px)" in it && "does not know" in it }, p.joinToString("\n"))
     }
     @Test fun `CSS that the parser does not understand`() {

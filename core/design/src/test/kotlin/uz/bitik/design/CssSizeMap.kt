@@ -362,11 +362,12 @@ val NOT_A_TOKEN = listOf(
     Fixed("grid-template-columns", "auto minmax(0,1fr)", "names as wide as the longest, values take the rest", ".vd-facts"),
 
     // ---- the viewer at other font sizes (docs/large-text.md). The tokens are the sizes at 100 %; these are what a rule does beside them ----
-    // touch targets that are as high as their text: never lower than at 100 % when the text is smaller
-    Fixed("min-height", "30px", "as high as at 100 % (7 + 16 + 7) also at 85 %", ".seg button"),
-    Fixed("min-height", "32px", "as high as at 100 % also at 85 %", ".tabs button"),
-    Fixed("min-height", "29px", "as high as at 100 % also at 85 %", ".crumbs button"),
-    Fixed("min-height", "35px", "as high as at 100 % also at 85 %", ".editbar .btn"),
+    // smaller text only (docs/large-text.md, "Below 100 %"): things to tap that are as high as their words are not lower than at 100 % with the app's font.
+    // Never ungated: with another font's line the number made the button higher at 100 %
+    Fixed("min-height", "30px", "smaller text: as high as at 100 % (7 + 16 + 7)", """:root[data-text="smaller"] .seg button"""),
+    Fixed("min-height", "32px", "smaller text: as high as at 100 %", """:root[data-text="smaller"] .tabs button"""),
+    Fixed("min-height", "29px", "smaller text: as high as at 100 %", """:root[data-text="smaller"] .crumbs button"""),
+    Fixed("min-height", "35px", "smaller text: as high as at 100 %", """:root[data-text="smaller"] .editbar .btn"""),
     // menu row with a value: ValueRow puts the value under the words; here the row's padding takes the icon in (18 + 21 + 14)
     Fixed("gap", "2px 14px", "larger text: space.gap2 between words and the value under them, space.gap14 beside the icon",
         """:root[data-text="larger"] .vs-row:has(.vs-val)"""),
@@ -378,11 +379,18 @@ val NOT_A_TOKEN = listOf(
     Fixed("flex-basis", "calc(5em + 26px)", "larger text: the find field leaves the line when it has room for fewer than five letters (its paddings and border: 26)",
         """:root[data-text="larger"] .findbar input"""),
     Fixed("max-height", "25vh", "larger text: the words over a table being edited scroll after a quarter of the screen", """:root[data-text="larger"] .editbar span"""),
+    Fixed("max-height", "calc(round(down, 25vh - .675em, 1.35em) + .675em)", "larger text: that quarter in whole lines (1.35 em) and half a line, so that a cut line shows there is more",
+        """:root[data-text="larger"] .editbar span"""),
+    Fixed("max-height", "2.025em", "larger text in a low window (keyboard up, landscape): a line and a half, so that the table keeps its rows",
+        """@low :root[data-text="larger"] .editbar span"""),
+    Fixed("padding", "0 max(8px, 16px)", "larger text: the two views give up to half of readerButtonPaddingH to their words (8 px at 200 %), which saves the switch a line",
+        """:root[data-text="larger"] .rdpill .rdseg button"""),
     Fixed("left, right", "8px", "larger text: placed from both sides (half of readerPillWidthInset), so that it may be as wide as the screen",
         """:root[data-text="larger"] .rdpill"""),
     Fixed("gap", "2px 11px", "larger text: gap2 between two lines; 11 where the separator stood (2 + 3 + 1 + 3 + 2)", """:root[data-text="larger"] .rdpill"""),
-    Fixed("margin-bottom", "max(0px,calc(var(--rdh,56px) - 56px))", "larger text: what the reading switch is higher than its 56 px (--rdh: readPill)",
-        """:root[data-text="larger"] .zwrap"""),
+    // not shapes.fab, which happens to be near it: the switch has nothing to do with the floating button, and neither follows the other
+    Fixed("border-radius", "28px", "larger text: the switch may take two or three lines, where shapes.round would be half of all of them: round about its buttons, as one line is " +
+        "(half of readerButton, readerPillPadding and the hairline: 23 + 4 + 1)", """:root[data-text="larger"] .rdpill"""),
     Fixed("margin-top", "-7px", "larger text, a narrow dialog: a value 2 px under its name (the grid's gap9 less 7)", """@facts-narrow :root[data-text="larger"] .vd-facts dd"""),
     Fixed("grid-column", "1 / -1", "larger text, a narrow dialog: name and value have a whole line each",
         """@facts-narrow :root[data-text="larger"] .vd-facts dt,:root[data-text="larger"] .vd-facts dd"""),

@@ -154,6 +154,7 @@ val TEXT = listOf(
     TextUse("type.body", "body"),
     // #viewer is 14 sp only to be asked how many letters of the edit button it is wide; what is shown in it has the body's size back
     TextUse("type.body", "body", "#viewer", ".vbody"),
+    TextUse("type.body", "body", "#viewer", "#pgNow"),          // the page counter's words for a screen reader, which stand beside .vbody
     TextUse("type.body", "body", "button,input,select"),
     TextUse("type.body", "body", ".s-row,.s-sw"),
     TextUse("type.body", "body", ".findbar input"),
@@ -306,8 +307,6 @@ val RADII = listOf(
     RuleValue("shapes.zoomHud", ".zhud", "border-radius"),
     RuleValue("shapes.pdfMatch", ".pdfhl i", "border-radius"),
     RuleValue("shapes.round", ".rdpill", "border-radius"),
-    // with larger text the switch may take two lines, and "as round as it can be" would cut into its buttons: the radius of a floating button
-    RuleValue("shapes.fab", """:root[data-text="larger"] .rdpill""", "border-radius"),
     RuleValue("shapes.round", ".rdpill button", "border-radius"),
     RuleValue("shapes.round", ".spin", "border-radius"),
     RuleValue("shapes.round", ".audio-card .disc", "border-radius"),

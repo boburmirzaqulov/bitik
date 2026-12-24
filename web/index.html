@@ -278,6 +278,7 @@ svg.i{width:22px;height:22px;flex:none}
    is the field that leaves the line; the order on the screen and for the keyboard stays what it is. */
 :root[data-text="larger"] .findbar{flex-flow:row-reverse wrap-reverse}
 :root[data-text="larger"] .findbar input{order:4;flex-basis:calc(5em + 26px)}
+:root[data-text="larger"] .findbar input:placeholder-shown{text-overflow:ellipsis}          /* five letters are fewer than "Қидириш…" has: it cannot wrap, so it ends in "…" */
 :root[data-text="larger"] .findbar .cnt{order:3}
 :root[data-text="larger"] #findPrev{order:2}
 :root[data-text="larger"] #findNext{order:1}
@@ -295,7 +296,12 @@ svg.i{width:22px;height:22px;flex:none}
 :root[data-text="larger"] .vfoot #copyBtn{margin-left:auto}
 .vfoot .lbl{font-size:var(--sp13,13px);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;flex:none}
-.seg button{border:0;background:none;min-height:30px;padding:7px 11px;font-size:var(--sp13-5,13.5px);cursor:pointer}
+.seg button{border:0;background:none;padding:7px 11px;font-size:var(--sp13-5,13.5px);cursor:pointer}
+/* Smaller text: a thing to tap that is as high as its words is not lower than at 100 % (its height there, with the app's font). Behind
+   data-text="smaller" and nowhere else: from 100 % on a button is its words and its paddings, whatever font draws them. Written for
+   every size, this number made the button 1 px higher where a font with a lower line drew the words. The same below for the button
+   over a table being edited, a step of an archive's path and a sheet's tab. */
+:root[data-text="smaller"] .seg button{min-height:30px}
 .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:var(--sp14,14px)}
 .loading div{display:flex;flex-direction:column;align-items:center;gap:12px}
@@ -307,12 +313,22 @@ svg.i{width:22px;height:22px;flex:none}
 .pill.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .editbar{flex:none;display:flex;align-items:center;gap:8px;background:var(--accent-soft);border-bottom:1px solid var(--line);padding-block:7px;font-size:var(--sp13-5,13.5px);min-width:0}
 .editbar span{flex:1;min-width:0;line-height:1.35}
-.editbar .btn{min-height:35px}
+:root[data-text="smaller"] .editbar .btn{min-height:35px}          /* not lower than at 100 % (.seg button) */
 /* larger text: when the longest word has no room beside the button, the button goes under the text, to the right edge. And the text scrolls
-   after a quarter of the screen's height: it would leave a small screen no table, and with the keyboard up no field to type in either. */
+   after a quarter of the screen's height: it would leave a small screen no table, and with the keyboard up no field to type in either.
+   The quarter is taken in whole lines and a half, so that the cut never falls between two lines: half a line shows that there is more
+   (round() is for WebView 125 and later; before it, the plain quarter). */
 :root[data-text="larger"] .editbar{flex-wrap:wrap}
-:root[data-text="larger"] .editbar span{flex-basis:min-content;max-height:25vh;overflow-y:auto;overflow-wrap:break-word}
+:root[data-text="larger"] .editbar span{flex-basis:min-content;max-height:25vh;max-height:calc(round(down, 25vh - .675em, 1.35em) + .675em);overflow-y:auto;overflow-wrap:break-word}
 :root[data-text="larger"] .editbar .btn{margin-left:auto}
+/* ... and in a low window (the keyboard is up, or the phone lies on its side) a quarter is too much: the table would be left with its
+   header or with nothing. There the words have a line and a half, and none while a cell is being typed in: they said to tap a cell,
+   which has been done, and the rows are what is needed now. The button stays. (The cell's bar keeps its field when it is put away,
+   so it is the bar that is asked whether it is there.) */
+@media (max-height:430px){
+  :root[data-text="larger"] .editbar span{max-height:2.025em}
+  :root[data-text="larger"] #viewer:has(.cellbar:not([hidden]) #cellIn) .editbar span{display:none}
+}
 .cellbar input{flex:1;min-width:0;min-height:38px;border:1px solid var(--accent);border-radius:8px;padding:0 10px;background:var(--paper);color:#000;font-size:var(--sp16,16px)}
 .cellbar .ok{flex:none;min-height:38px;border:0;border-radius:8px;padding:0 14px;background:var(--accent);color:var(--on-accent);font-weight:600;cursor:pointer}
 .dlg-back{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:35;display:grid;place-items:center;padding:16px}
@@ -338,7 +354,8 @@ svg.i{width:22px;height:22px;flex:none}
 :root[data-text="larger"] .diag-acts{justify-content:flex-end}
 :root[data-text="larger"] .diag-acts .btn{flex:0 1 auto}
 .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:10px 0 6px;font-size:var(--sp14,14px);min-width:0}
-.crumbs button{border:0;background:none;color:var(--accent);font-weight:500;min-height:29px;padding:6px 6px;border-radius:7px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crumbs button{border:0;background:none;color:var(--accent);font-weight:500;padding:6px 6px;border-radius:7px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root[data-text="smaller"] .crumbs button{min-height:29px}          /* not lower than at 100 % (.seg button) */
 .crumbs button:last-child{color:var(--ink);cursor:default}
 .crumbs .sep{color:var(--muted)}
 .arc-list{list-style:none;margin:0;padding:0 0 28px;display:flex;flex-direction:column;gap:6px}
@@ -412,13 +429,17 @@ svg.i{width:22px;height:22px;flex:none}
 .rdpill .rdval{min-width:50px;text-align:center;font-size:var(--sp14,14px);font-weight:600;font-variant-numeric:tabular-nums}
 /* larger text: what has no room in one line takes two (the two views, under them Aa), and each button is as wide as its line. An element
    placed from the middle of the screen would be told it has half of it, so here it is placed from both sides. The line between the groups would
-   be left alone at the end of a line: the gap stands for it. */
-:root[data-text="larger"] .rdpill{left:8px;right:8px;width:fit-content;margin:0 auto;transform:none;flex-wrap:wrap;justify-content:center;gap:2px 11px;border-radius:26px}
+   be left alone at the end of a line: the gap stands for it. "As round as it can be" would be half the height of two or three lines: the
+   corners are round about those of the buttons instead (their 23 px, the 4 px around them and the border), as they are on one line. */
+:root[data-text="larger"] .rdpill{left:8px;right:8px;width:fit-content;margin:0 auto;transform:none;flex-wrap:wrap;justify-content:center;gap:2px 11px;border-radius:28px}
 :root[data-text="larger"] .rdpill .rdseg{flex-wrap:wrap;justify-content:center}
 :root[data-text="larger"] .rdpill .rdseg button,:root[data-text="larger"] .rdpill .rdaa{flex:1 0 auto}
+/* ... and the two views give half of their side paddings to their words, by and by (16 px at 100 %, 8 px at 200 %): "Чтение | Страница"
+   then has one line on a 320 dp phone, not two, and the switch two, not three. A button is never narrower than it is at 100 %: its
+   words grow by more than the paddings give. */
+:root[data-text="larger"] .rdpill .rdseg button{padding:0 max(8px, calc(24px - 8px * var(--x14-5,1)))}
 :root[data-text="larger"] .rdpill .rdsep{display:none}
-/* ... and what the switch is higher than its 56 px, the page gets under its end (--rdh: readPill) */
-:root[data-text="larger"] .zwrap{margin-bottom:max(0px,calc(var(--rdh,56px) - 56px))}
+/* ... and what the switch is higher than its 56 px, the page gets as a margin under its end: readPill writes it on .zwrap */
 .rdpill.busy .rdseg button[aria-pressed="true"]{color:transparent;background:var(--accent) radial-gradient(circle,var(--on-accent) 0 3px,transparent 3.5px) center/12px 12px no-repeat}
 #viewer.full .rdbar,#viewer:has(#findIn:focus) .rdbar{display:none}
 @media (prefers-reduced-motion:no-preference){.rdpill button{transition:background-color .15s,color .15s}}
@@ -455,7 +476,8 @@ table.grid td.ed{background:#FFF6CC}
 .sheet-wrap.editing table.grid td{cursor:cell}
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
 .tabs::-webkit-scrollbar{display:none}
-.tabs button{border:1px solid var(--line);background:var(--chrome);border-radius:8px;min-height:32px;padding:7px 12px;font-size:var(--sp13-5,13.5px);white-space:nowrap;cursor:pointer}
+.tabs button{border:1px solid var(--line);background:var(--chrome);border-radius:8px;padding:7px 12px;font-size:var(--sp13-5,13.5px);white-space:nowrap;cursor:pointer}
+:root[data-text="smaller"] .tabs button{min-height:32px}          /* not lower than at 100 % (.seg button) */
 .tabs button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 .cellbar{flex:none;background:var(--chrome);border-top:1px solid var(--line);padding-block:7px;font-size:var(--sp13-5,13.5px);display:flex;gap:10px;min-width:0;align-items:center}
 .cellbar b{color:var(--accent);font-variant-numeric:tabular-nums;flex:none}
@@ -511,7 +533,8 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 }
 /* The same on a wider screen while the text is larger: the 420 px grow as the words of the edit button do (14 sp). @media does not know
    the text size, a container counts in letters of its own: 30 of 14 sp are those 420 px. Smaller text makes it give way earlier, so
-   the rule above stays. Nothing in the viewer takes its size from #viewer: the bars' parts have their own, and .vbody has the body's again. */
+   the rule above stays. Nothing in the viewer takes its size from #viewer: the bars' parts have their own, and .vbody has the body's again.
+   The two blocks say the same and are changed together: tests/largetext-viewer.test.js holds them equal. */
 #viewer{container-type:inline-size;font-size:var(--sp14,14px)}
 @container (max-width:29.99em){
   #editBtn{width:42px;height:42px;padding:0;justify-content:center;border:0;border-radius:21px;background:none;color:var(--ink)}
@@ -590,6 +613,7 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 .pgpill{min-height:44px;min-width:72px;padding:0 20px;border:0;border-radius:22px;background:var(--ink);color:var(--chrome);font:600 var(--sp15,15px) var(--ui);font-variant-numeric:tabular-nums;box-shadow:0 6px 20px rgba(0,0,0,.28);cursor:pointer;
   opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s linear .35s}
 .pgpill.show,.pgpill:focus-visible{opacity:.94;visibility:visible;pointer-events:auto;transition:opacity .15s ease}
+#pgNow{font-size:var(--sp15,15px)}          /* heard, not seen: the body's size, as before #viewer had one of its own */
 /* zoom percentage while zooming: under the top bar, away from the fingers. 72 px at 100 %, of which 18 and 15 are the bar's two lines of text:
    they grow, and the bar with them */
 .zhud{position:absolute;left:50%;top:calc(39px + 18px * var(--x15-5,1) + 15px * var(--x12,1));transform:translateX(-50%);z-index:4;pointer-events:none;background:rgba(20,26,24,.82);color:#fff;font:600 var(--sp17,17px) var(--ui);font-variant-numeric:tabular-nums;padding:9px 16px;border-radius:12px;
@@ -1334,11 +1358,13 @@ $('#editBtn').onclick = () => { if (!cur) return; if (cur.onEdit) cur.onEdit(); 
 /* Larger text: when the name would have room for fewer than 8 of its letters beside the type tag, the tag gives it its place; the line of
    facts under the name says the type anyway (docs/large-text.md). CSS cannot ask how wide the tag's letters are, so this is measured. What
    is asked does not depend on whether the tag is there now, so the answer cannot go back and forth; and nothing that is watched changes its
-   size when the tag goes. */
+   size when the tag goes. A bar that is not shown (full screen, a photo, the viewer closed) has nothing to measure: the tag stays as it
+   is and is asked about again when the bar is back. At 100 % and below nothing is measured and nothing is written. */
 function fitBar(){
   const tag = $('#vTag'), tt = $('.v-top .tt');
   let gone = false;
-  if (document.documentElement.dataset.text === 'larger' && tt.clientWidth && !$('#viewer').classList.contains('photo')) {
+  if (document.documentElement.dataset.text === 'larger') {
+    if (!tt.clientWidth || $('#viewer').classList.contains('photo')) return;
     const gap = parseFloat(getComputedStyle(tt.parentNode).columnGap) || 0;
     const room = tt.clientWidth - parseFloat(getComputedStyle(tt).paddingLeft) - (tag.classList.contains('gone') ? tag.offsetWidth + gap : 0);
     gone = room < 8 * parseFloat(getComputedStyle($('#vName')).fontSize);
@@ -2270,13 +2296,22 @@ function readPill(o){
   const relang = () => sync();
   document.addEventListener('bitik:lang', relang);
   sync();
-  /* With larger text the switch can take two lines. The page then ends that much later (.zwrap), so that its last line can still be read
-     above the switch; the document itself is not touched. */
-  const high = window.ResizeObserver ? new ResizeObserver(() => vbody.style.setProperty('--rdh', pill.offsetHeight + 'px')) : null;
+  /* With larger text the switch can take two or three lines. The page then ends later by what the switch is higher than its one line of
+     56 px, so that the last line of the document can still be read above it: a margin under the page's wrapper, and the document itself is
+     not touched. It is written on that one element and only when it changes: a variable on #vbody, as this was at first, is inherited, so
+     every write had each element of the document styled again (a long one stood still for seconds on every tap that hides the bars). With
+     one line, which is all there is at 100 % and below, nothing is written at all. A switch that is not shown (full screen, the find field)
+     has no height and says nothing about the page: its margin stays, and the reader at the end of the text stays where they are. */
+  const end = () => vbody.querySelector(':scope > .zwrap');
+  const high = window.ResizeObserver ? new ResizeObserver(() => {
+    const h = pill.offsetHeight, page = end(); if (!h || !page) return;
+    const more = h > 56 ? h - 56 + 'px' : '';
+    if (page.style.marginBottom !== more) page.style.marginBottom = more;
+  }) : null;
   if (high) high.observe(pill);
   /* while fingers pinch: the size they have reached, before a long document is laid out again */
   const preview = s => { open(true); size.querySelector('.rdval').textContent = s + '%'; };
-  return { sync, open, preview, busy: on => { pill.classList.toggle('busy', on); pill.setAttribute('aria-busy', String(on)); }, destroy(){ document.removeEventListener('pointerdown', outside, true); document.removeEventListener('bitik:lang', relang); if (high) high.disconnect(); vbody.style.removeProperty('--rdh'); bar.remove(); } };
+  return { sync, open, preview, busy: on => { pill.classList.toggle('busy', on); pill.setAttribute('aria-busy', String(on)); }, destroy(){ document.removeEventListener('pointerdown', outside, true); document.removeEventListener('bitik:lang', relang); if (high) { high.disconnect(); const page = end(); if (page && page.style.marginBottom) page.style.marginBottom = ''; } bar.remove(); } };
 }
 
 /* Pinch in reading mode changes the text size in steps (each ~25% of finger spread is one step, with a tick), and the

@@ -2,10 +2,13 @@
 /* The viewer at the phone's font sizes (docs/large-text.md): everything of the app's own interface that is on the screen while a
    document is open, for every kind of file.
    1. Each state is brought up and judged by tests/lib/textsize.js (nothing clipped, overlapping, off the screen, out of reach or smaller
-      than at 100 %) at 130 and 200 % on a 320 and a 360 dp phone in the languages where the length of its words matters, in Uzbek at
+      than at 100 %) at 130 and 200 % on a 320 and a 360 dp phone in the languages where the length of its words matters, at 115 % on
+      the wider and 150 % on the narrower of them (a rule gives way at some step in between, and that is where it is wrong), in Uzbek at
       85 % and in the dark colours too, and at 200 % with the sizes of Android 7-13, which are the largest. Beside the judge runs a
       watcher for what it does not see: content wider than a box that scrolls, a new "…", a squeezed icon, letters on an icon.
    2. The layout rules, one test each: that a thing is where its rule puts it. Each fails when the rule's CSS is taken away.
+   3. What must not happen at 100 %: nothing is written into the document, and no control is higher than its words make it, whatever
+      font draws them.
    One page for the whole file: the font size, the language, the colours and the size of the screen change in place, as on a phone.
    LT_SHOTS=<folder> writes pictures (LT_SHOT_ONLY=<regular expression> says of what; default: Russian at 320 dp and Uzbek at 360 dp). */
 const { test, before, after } = require('node:test');
@@ -24,7 +27,7 @@ const T = { timeout: 300000 };
 
 let browser, n, page;
 before(async () => {
-  app.requireBuild(); browser = await app.launch();
+  app.requireBuild(); browser = await L.launch();
   n = await openNative(browser, { viewport: { width: 360, height: 740 }, seed: L.seed(1), reducedMotion: true });
   page = n.page;
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -43,8 +46,18 @@ const tidy = () => page.evaluate(() => {
   const t = document.querySelector('.toast'); if (t) t.hidden = true;
   if (document.activeElement) document.activeElement.blur();
 });
-/** As the app starts: 100 %, Uzbek, light, 360 dp. */
-async function home() { await tidy(); await L.setPhone(page, 1); await setLang('uz'); await setDark(false); await setScreen(360, 740); page.errors.length = 0; }
+/** As the app starts: no document, 100 %, Uzbek, light, 360 dp. The document goes too: one that a test left open, and scrolled, was the
+ *  state the next test began in, and a test passed or failed by what had run before it (see `settled`). */
+async function home() {
+  await tidy();
+  const open = await page.evaluate(() => { for (let i = 0; i < 8 && !document.querySelector('#viewer').hidden; i++) window.bitikBack(); return !document.querySelector('#viewer').hidden; });
+  assert.equal(open, false, 'the document cannot be closed: a test left unsaved changes in it');
+  await L.setPhone(page, 1); await setLang('uz'); await setDark(false); await setScreen(360, 740); page.errors.length = 0;
+}
+/** A tap on the document within 200 ms of a scroll ends that scroll and hides no bars (the app's rule, at every font size), and a
+ *  document that opens where another was scrolled, or is sent to its end by a test, has just been scrolled. Before a tap that is to
+ *  hide or show the bars. */
+const settled = () => page.waitForTimeout(250);
 const openMenu = async () => { await tidy(); await page.click('#moreBtn'); await page.waitForSelector('.vsheet-back.open .vs-row'); };
 const menuRow = async id => { await openMenu(); await page.click(`.vs-row[data-row="${id}"]`); };
 const rect = sel => page.evaluate(s => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }, sel);
@@ -123,14 +136,15 @@ const NARROWER = /^smaller: .* px wide, /;
 /**
  * Judges states of the open document. A state: { what, root, arrange() }. arrange brings it up, and runs again after every change of the
  * language, because what the page wrote with T() keeps its language. Further: langs (where the length of the words matters: default all
- * five), phones (default 320 and 360 dp), dark (true: only dark, for what is there only then), ignore (as for checkScreen), leave(),
- * wider (a selector of what may be wider than its box, because it scrolls sideways at 100 % too).
- * Every language at 130 and 200 %; Uzbek also at 85 %; every language at 200 % with the sizes of Android 7-13 on the narrowest phone, and
- * Uzbek there in the other colours as well (they change no length).
+ * five), phones (default 320 and 360 dp), dark (true: only dark, for what is there only then), ignore (as for checkScreen, or a function
+ * of { lang, w, android } that answers such a list: for what is let through on one phone only), leave(), wider (a selector of what may
+ * be wider than its box, because it scrolls sideways at 100 % too).
+ * Every language at 130 and 200 %, at 115 % on the widest phone of the state and at 150 % on the narrowest; Uzbek also at 85 %; every
+ * language at 200 % with the sizes of Android 7-13 on the narrowest phone, and Uzbek there in the other colours as well (they change
+ * no length).
  */
 async function judge(states) {
   const bad = [];
-  await learnShared();
   for (const lang of LANGS) {
     let first = true;
     for (const st of states) {
@@ -139,7 +153,7 @@ async function judge(states) {
       await tidy(); if (await page.evaluate(() => window.BitikText.scale) !== 1) await L.setPhone(page, 1);
       await setDark(!!st.dark);
       if (st.arrange) await st.arrange();
-      const phones = st.phones || PHONES, ignore = st.ignore || [];
+      const phones = st.phones || PHONES, ignore = (w, android = L.NEWEST) => typeof st.ignore === 'function' ? st.ignore({ lang, w, android }) : st.ignore || [];
       for (const [w, h] of phones) for (const dark of st.dark ? [true] : lang === 'uz' && w === phones[0][0] ? [false, true] : [false]) {
         await setScreen(w, h); await setDark(dark);
         const main = dark === !!st.dark, id = `${slug(st.what)}-${lang}-${w}-${dark ? 'dark' : 'light'}`;
@@ -148,11 +162,12 @@ async function judge(states) {
         const note = ({ more, ...r }, android = '') => {
           const where = `${st.what} [${lang}, ${w} dp, ${dark ? 'dark' : 'light'}${android}] `;
           for (const [percent, { problems }] of Object.entries(r)) for (const l of problems)
-            if (!(percent === '85' && (NARROWER.test(l) || lowerButton(l)))) bad.push(`${where}${percent} %: ${l}`);
+            if (!(percent === '85' && NARROWER.test(l))) bad.push(`${where}${percent} %: ${l}`);
           for (const l of more) bad.push(where + l);
         };
-        note(await check(st.root, { scales: !main ? [2] : lang === 'uz' ? [.85, 1.3, 2] : [1.3, 2], ignore, shot, wider: st.wider }));
-        if (main && w === phones[0][0]) note(await check(st.root, { scales: [2], android: 13, ignore, wider: st.wider, shot: shot && (() => shot(2).replace('.png', '-a13.png')) }), ', Android 13');
+        const scales = !main ? [2] : [...(lang === 'uz' ? [.85] : []), ...(w === phones[phones.length - 1][0] ? [1.15] : []), 1.3, ...(w === phones[0][0] ? [1.5] : []), 2];
+        note(await check(st.root, { scales, ignore: ignore(w), shot, wider: st.wider }));
+        if (main && w === phones[0][0]) note(await check(st.root, { scales: [2], android: 13, ignore: ignore(w, 13), wider: st.wider, shot: shot && (() => shot(2).replace('.png', '-a13.png')) }), ', Android 13');
       }
       if (st.leave) await st.leave();
     }
@@ -161,24 +176,6 @@ async function judge(states) {
   assert.deepEqual(bad, []);
 }
 const UZ = ['uz'], WORD = ['uz', 'ru'];          // one word on a button: the usual and the longest
-
-/* The dialog and the button classes are shared pieces with rules of their own (docs/large-text.md): at large text the second button of a
-   dialog goes under the first, and no button gets lower at 85 %. Until those rules are in this build, what the judge says about a .btn is
-   not about the viewer; once they are, nothing is let through. A dialog made for the question is asked, once. */
-let shared = null;
-async function learnShared() {
-  if (shared) return;
-  const probe = fn => page.evaluate(fn);
-  await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<div class="dlg-back" id="sharedProbe"><div class="dlg vdlg"><div class="acts"><button class="btn">Bekor qiliş</button></div><div class="vd-acts"><button class="btn">Bekor qiliş</button><button class="btn primary">Saqlaş</button></div></div></div>'));
-  const high = () => probe(() => document.querySelector('#sharedProbe .acts .btn').getBoundingClientRect().height);
-  await L.setPhone(page, 1); const at100 = await high();
-  await L.setPhone(page, .85); const at85 = await high();
-  await L.setPhone(page, 2); const wrap = await probe(() => getComputedStyle(document.querySelector('#sharedProbe .vd-acts')).flexWrap === 'wrap');
-  await L.setPhone(page, 1); await probe(() => document.querySelector('#sharedProbe').remove());
-  shared = { wrap, keep: at85 > at100 - .5 };
-}
-const noButtons = line => !shared.wrap && /button\.btn/.test(line);
-const lowerButton = line => !shared.keep && /^smaller: the control button(?!#editDone)\S*\.btn\b.* px high, /.test(line);          // the edit bar's button is the viewer's to keep
 
 /* ---------------- PDF: the bar, the page counter, the menu, its dialogs, find ---------------- */
 // the counter leaves after 2.5 s: its timer is taken away, so it stays
@@ -198,9 +195,9 @@ test('PDF: the bar, the page counter, the menu and what it opens, the find bar',
     { what: 'pdf bar, wide', root: '.v-top', langs: UZ, phones: WIDE },
     { what: 'pdf page counter', root: '.pgwrap', arrange: () => pill('1 / 3'), langs: UZ },
     { what: 'pdf menu', root: '.vsheet', arrange: openMenu },
-    { what: 'go to page', root: '.vdlg', arrange: () => menuRow('page'), ignore: noButtons, langs: UZ },
-    { what: 'go to page, a wrong number', root: '.vdlg', arrange: wrong, ignore: noButtons },
-    { what: 'file facts', root: '.vdlg', arrange: () => menuRow('info'), ignore: noButtons },
+    { what: 'go to page', root: '.vdlg', arrange: () => menuRow('page'), langs: UZ },
+    { what: 'go to page, a wrong number', root: '.vdlg', arrange: wrong },
+    { what: 'file facts', root: '.vdlg', arrange: () => menuRow('info') },
     { what: 'find bar, empty', root: '#findBar', arrange: () => find('') },
     { what: 'find bar, hits', root: '#findBar', arrange: () => find('a'), langs: UZ },
     { what: 'find bar, nothing found', root: '#findBar', arrange: () => find('zzzzqq'), langs: UZ },
@@ -209,8 +206,8 @@ test('PDF: the bar, the page counter, the menu and what it opens, the find bar',
     { what: 'pdf menu of a long file', root: '.vsheet', arrange: async () => { await pill('1024 / 2048'); await openMenu(); }, langs: WORD },
     // the phone lies on its side: menu and dialogs are higher than the screen and scroll; every row and button can be reached
     { what: 'pdf menu, lying', root: '.vsheet', arrange: openMenu, langs: WORD, phones: LYING },
-    { what: 'go to page, lying', root: '.vdlg', arrange: wrong, ignore: noButtons, langs: WORD, phones: LYING },
-    { what: 'file facts, lying', root: '.vdlg', arrange: () => menuRow('info'), ignore: noButtons, langs: WORD, phones: LYING },
+    { what: 'go to page, lying', root: '.vdlg', arrange: wrong, langs: WORD, phones: LYING },
+    { what: 'file facts, lying', root: '.vdlg', arrange: () => menuRow('info'), langs: WORD, phones: LYING },
     { what: 'find bar, lying', root: '#findBar', arrange: () => find('a'), langs: UZ, phones: LYING },
   ]);
   assert.deepEqual(page.errors, []);
@@ -288,8 +285,9 @@ test('an archive: the list, a folder in it, the path', T, async () => {
 test('a password, a broken file, a kind that is not shown, sound and video: the cards', T, async () => {
   await home();
   /* A button with an icon: its words have the line beside the icon, which is 32 px shorter than the judge thinks. A word wider than that
-     is broken, and is called broken although "it would fit": only on the narrowest phone at 200 % of Android 7-13, in Russian and Karakalpak. */
-  const BESIDE_ICON = [/^broken word: .* in button#u(With|Share)\.btn/];
+     is broken, and is called broken although "it would fit": only on the narrowest phone at 200 % of Android 7-13, in Russian and
+     Karakalpak, and only there is the line let through. */
+  const BESIDE_ICON = ({ lang, w, android }) => w === 320 && android === 13 && (lang === 'ru' || lang === 'kaa') ? [/^broken word: .* in button#u(With|Share)\.btn/] : [];
   const card = (file, name) => async () => { await n.open(file, { name }); await page.waitForSelector('.info-card,.audio-card,.pw'); };
   await judge([
     { what: 'pdf password', root: '#pwForm', arrange: card('parol.pdf', LONG + '.pdf'), langs: UZ },
@@ -419,6 +417,21 @@ test('the find bar: a field with room for fewer than five letters gets a line of
   await page.focus('#findIn'); const ids = [];
   for (let i = 0; i < 3; i++) { await page.keyboard.press('Tab'); ids.push(await page.evaluate(() => document.activeElement.id)); }
   assert.deepEqual(ids, ['findPrev', 'findNext', 'findClose']);
+  /* The word in the empty field cannot wrap, and five letters of room are fewer than it has: where it is wider than the field it ends in
+     "…" (the one new "…" that the rules allow) instead of being cut in the middle of a letter. Uzbek in Cyrillic at 115 % on 360 dp was
+     2 px too wide: a small step, where the field is still in the line. */
+  const word = () => page.evaluate(() => {
+    const e = document.querySelector('#findIn'), c = getComputedStyle(e), k = document.createElement('canvas').getContext('2d'); k.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
+    return { text: e.placeholder, wide: k.measureText(e.placeholder).width, room: e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), ends: c.textOverflow };
+  });
+  await tidy(); await L.setPhone(page, 1); await setLang('uzc'); await find('');
+  let cut = 0;
+  for (const width of [360, 320]) for (const scale of [1.15, 1.3, 1.5, 2]) {
+    await setScreen(width, 700); await L.setPhone(page, scale); const p = await word();
+    if (p.wide > p.room) { cut++; assert.equal(p.ends, 'ellipsis', `${p.text} is ${p.wide} px wide in ${p.room} px at ${scale} on ${width} dp and is cut`); }
+  }
+  assert.ok(cut > 0, 'no font size at which the word is wider than the field: the test looks at nothing');
+  await L.setPhone(page, 1); assert.equal((await word()).ends, 'clip', 'at 100 % the field is what it was');
   await home();
 });
 
@@ -439,6 +452,8 @@ test('the page counter and the zoom percentage: no fixed height, and the percent
   assert.ok(two.pill.h > 60 && two.label.t >= two.pill.t && two.label.b <= two.pill.b, JSON.stringify(two));
   await L.setPhone(page, 1);
   assert.equal(await page.evaluate(() => { document.querySelector('#pgLbl').textContent = '1 / 3'; return getComputedStyle(document.querySelector('#pgPill')).height; }), '44px');
+  // what a screen reader is told beside it is not seen, and has the size it always had: the body's, not the one #viewer has for its own sums
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#pgNow')).fontSize), '15px');
   await home();
 });
 
@@ -450,11 +465,15 @@ test('the reading switch: two lines where one has no room, inside the screen; th
     v.scrollTop = v.scrollHeight; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     const w = document.createTreeWalker(document.querySelector('.docxhost article:last-of-type') || document.querySelector('.docxhost'), NodeFilter.SHOW_TEXT); let last = null; for (let t; (t = w.nextNode());) if (t.data.trim()) last = t;
     const g = document.createRange(); g.selectNodeContents(last); const rs = g.getClientRects(), end = rs[rs.length - 1];
-    return { left: p.left, right: p.right, high: p.height, top: document.querySelector('.rdpill').getBoundingClientRect().top, lines: new Set(bs.map(b => Math.round(b.top))).size, lastLine: end.bottom, host: document.querySelector('.docxhost').getBoundingClientRect().height };
+    return { left: p.left, right: p.right, high: p.height, top: document.querySelector('.rdpill').getBoundingClientRect().top, lines: new Set(bs.map(b => Math.round(b.top))).size, lastLine: end.bottom, host: document.querySelector('.docxhost').getBoundingClientRect().height,
+      wide: bs.map(b => b.width), low: Math.min(...bs.map(b => b.height)), line: document.querySelector('.rdsep').checkVisibility(), under: getComputedStyle(document.querySelector('.zwrap')).marginBottom };
   });
   const at100 = await state();
   assert.ok(at100.lines === 1 && at100.high === 56 && at100.lastLine <= at100.top, JSON.stringify(at100));
-  for (const [scale, android, lines] of [[2, 15, 2], [2, 13, 3]]) {
+  assert.ok(at100.line && at100.under === '0px', `at 100 % the line between the two groups is there, and nothing is under the page: ${JSON.stringify(at100)}`);
+  /* Two lines, the two views in the first and Aa in the second: also with the sizes of Android 7-13, where the views took a line each
+     (three lines, a quarter of the screen) until their side paddings gave way to their words. */
+  for (const [scale, android, lines] of [[1.5, 15, 2], [2, 15, 2], [2, 13, 2]]) {
     await L.setPhone(page, scale, { android }); await frames();
     const s = await state();
     assert.equal(s.lines, lines, `Russian at ${scale} on Android ${android}: ${JSON.stringify(s)}`);
@@ -462,6 +481,19 @@ test('the reading switch: two lines where one has no room, inside the screen; th
     assert.ok(near((s.left + s.right) / 2, 160, 1), 'in the middle');
     assert.ok(s.lastLine <= s.top + .6, `the last line of the document ends at ${s.lastLine}, the switch begins at ${s.top}`);
     assert.equal(s.host, at100.host, 'the document itself is what it was');
+    assert.equal(s.under, s.high - 56 + 'px', 'the page ends later by what the switch is higher than its one line');
+    // nothing to tap is smaller than at 100 %; the line that stood between the groups is not left alone at the end of a line
+    assert.ok(s.low >= 46 && s.wide.every((w, i) => w >= at100.wide[i] - .01), `the buttons at ${scale}: ${JSON.stringify(s.wide)}, at 100 %: ${JSON.stringify(at100.wide)}`);
+    assert.equal(s.line, false, 'the line between the groups is shown where the groups stand one under the other');
+  }
+  // the paddings give way by and by: a button is never narrower than at the step before
+  for (const lang of ['ru', 'kaa', 'uz']) {
+    await setLang(lang); await L.setPhone(page, 1); let before = (await state()).wide;
+    for (const [scale, android] of [[1.15, 15], [1.3, 15], [1.5, 15], [2, 15], [2, 13]]) {
+      await L.setPhone(page, scale, { android }); const now = (await state()).wide;
+      assert.ok(now.slice(0, 2).every((w, i) => w >= before[i] - .01), `${lang} at ${scale} (Android ${android}): ${JSON.stringify(now)} after ${JSON.stringify(before)}`);
+      before = now;
+    }
   }
   // Uzbek on a 360 dp phone has room in one line at 200 %: nothing more under the page
   await setLang('uz'); await setScreen(360, 740); await L.setPhone(page, 2); await frames();
@@ -503,12 +535,23 @@ test('file facts: in a dialog narrower than 17 letters a value stands under its 
 test('the bar over a table being edited: its button goes under the words when the longest has no room beside it, and long words scroll', T, async () => {
   await home(); await n.open('kop-varaq.xlsx'); await setLang('ru'); await setScreen(320, 640);
   await page.click('#editBtn'); await page.waitForSelector('.editbar');
-  const bar = () => page.evaluate(() => { const q = s => document.querySelector(s).getBoundingClientRect(), t = document.querySelector('.editbar span'), s = q('.editbar span'), d = q('#editDone'), b = q('.editbar'); return { beside: d.left >= s.right, under: d.top >= s.bottom, right: b.right - 16 - d.right, words: s.height, all: t.scrollHeight, scrolls: getComputedStyle(t).overflowY, bar: b.height, table: q('#vbody').height }; });
+  const bar = () => page.evaluate(() => { const q = s => document.querySelector(s).getBoundingClientRect(), t = document.querySelector('.editbar span'), s = q('.editbar span'), d = q('#editDone'), b = q('.editbar'); return { beside: d.left >= s.right, under: d.top >= s.bottom, right: b.right - 16 - d.right, words: s.height, all: t.scrollHeight, line: parseFloat(getComputedStyle(t).lineHeight), scrolls: getComputedStyle(t).overflowY, bar: b.height, table: q('#vbody').height }; });
   let b = await bar();
   assert.ok(b.beside && b.words >= b.all - 1, `at 100 %: ${JSON.stringify(b)}`);
-  await L.setPhone(page, 2, { android: 13 }); b = await bar();
+  /* A quarter of the screen at most, in whole lines and a half: the last line that is seen is cut through its middle, which says that
+     there is more (a cut between two lines looks like the end). On every screen and at every size at which the words are cut. */
+  let cuts = 0;
+  for (const [width, height] of [[320, 640], [360, 740], [412, 560]]) for (const [scale, android] of [[1.3, 15], [1.5, 15], [2, 15], [2, 13]]) {
+    await setScreen(width, height); await L.setPhone(page, scale, { android }); b = await bar();
+    const where = `${width} × ${height} at ${scale} (Android ${android}): ${JSON.stringify(b)}`;
+    assert.ok(b.words <= height / 4 + .6 && b.scrolls === 'auto', 'no more than a quarter of the screen: ' + where);
+    if (b.all > b.words + 1) { cuts++; assert.ok(near(b.words / b.line % 1, .5, .02) && b.words > b.line, 'cut in the middle of a line: ' + where); }
+    else assert.ok(near(b.all, b.words, 1), 'what has room is shown whole: ' + where);
+  }
+  assert.ok(cuts >= 4, `the words were cut in ${cuts} cases only`);
+  await setScreen(320, 640); await L.setPhone(page, 2, { android: 13 }); b = await bar();
   assert.ok(b.under && near(b.right, 0), `the button at 200 %: ${JSON.stringify(b)}`);
-  assert.ok(b.words <= 160 + .6 && b.all > b.words && b.scrolls === 'auto', `the words take a quarter of the screen at most and scroll: ${JSON.stringify(b)}`);
+  assert.ok(b.all > b.words && b.scrolls === 'auto', `the words scroll: ${JSON.stringify(b)}`);
   assert.ok(b.table > 150, `${b.table} px are left for the table`);
   await setLang('uz'); await setScreen(360, 740); await L.setPhone(page, 1.3);
   await page.click('#editDone'); await page.click('#editBtn'); await page.waitForSelector('.editbar'); b = await bar();
@@ -517,13 +560,222 @@ test('the bar over a table being edited: its button goes under the words when th
   await home();
 });
 
+test('a table being edited keeps its rows: in a low window the words over it have a line and a half, and none while a cell is typed in', T, async () => {
+  await home(); await n.open('kop-varaq.xlsx'); await setLang('ru');
+  const edit = async () => { if (await page.$('#editDone')) { await page.click('#editDone'); await page.waitForFunction(() => !document.querySelector('.editbar')); } await page.click('#editBtn'); await page.waitForSelector('.editbar'); };
+  const look = () => page.evaluate(() => {
+    const q = s => { const e = document.querySelector(s); return e && e.checkVisibility() ? e.getBoundingClientRect() : null; }, v = q('#vbody'), t = document.querySelector('.editbar span'), w = q('.editbar span'), f = q('#cellIn'), d = q('#editDone');
+    // the rows of the table that are seen whole between the bars: its first row is the letters of the columns
+    const rows = [...document.querySelectorAll('table.grid tr')].map(r => r.getBoundingClientRect()).filter(r => r.height && r.top >= v.top - .5 && r.bottom <= v.bottom + .5).length;
+    return { table: v.height, rows, words: w ? w.height : 0, all: t.scrollHeight, line: parseFloat(getComputedStyle(t).lineHeight), field: !!f && f.top >= 0 && f.bottom <= innerHeight && f.width > 40, button: !!d && d.top >= 0 && d.bottom <= innerHeight };
+  });
+  /* The keyboard takes the lower part of the window: 290 px of a 640 px screen, as much of a 740 px one; a phone on its side is low
+     without it. typing: a cell has been tapped, its field is there. A phone on its side with a cell's field and no keyboard on the screen
+     (one with keys is attached: the keyboard of the screen would leave 100 px, at any font size) has five bars in 320 px: there the row
+     that is typed in and the letters above it are what is left, 59 px at the largest size (116 at 100 %); everywhere else two rows and more. */
+  const CASES = [[320, 350, true], [320, 350, false], [640, 320, false], [640, 320, true], [360, 450, true], [412, 430, true]];
+  for (const [width, height, typing] of CASES) for (const [scale, android] of [[1, 15], [1.3, 15], [2, 15], [2, 13]]) {
+    await setScreen(360, 740); await L.setPhone(page, 1); await edit();          // editing starts again: no cell is chosen
+    await setScreen(width, height); await L.setPhone(page, scale, { android });
+    if (typing) { await page.locator('table.grid td[data-a]').first().click(); await page.waitForSelector('#cellIn'); await frames(); }
+    const b = await look(), where = `${width} × ${height}${typing ? ', typing' : ''} at ${scale} (Android ${android}): ${JSON.stringify(b)}`;
+    const least = width > height && typing ? 2 : 3;
+    assert.ok(b.rows >= least, `the letters of the columns and ${least - 1} row(s) at least: ${where}`);
+    assert.ok(b.button && (!typing || b.field), 'the button, and the field that is typed in, are on the screen: ' + where);
+    if (scale === 1) { assert.ok(b.words >= b.all - 1 && b.words > 0, 'at 100 % the words are all there, as they were: ' + where); continue; }
+    if (height > 430) assert.ok(b.words > b.line, 'a window that is not low keeps more than a line of the words: ' + where);
+    else if (typing) assert.equal(b.words, 0, 'no words while a cell is typed in: ' + where);
+    else assert.ok(b.words > 0 && b.words <= b.line * 1.5 + .6 && (b.all <= b.words + 1 || near(b.words / b.line, 1.5, .02)), 'a line and a half of the words at most: ' + where);
+  }
+  // the words are back when the cell is done with (its bar is put away with the field still in it)
+  await setScreen(320, 350); await L.setPhone(page, 2, { android: 13 }); await edit();
+  await page.locator('table.grid td[data-a]').first().click(); await page.waitForSelector('#cellIn'); assert.equal((await look()).words, 0);
+  await page.click('#cellOk'); await frames(); assert.ok((await look()).words > 0, 'the words did not come back after the cell');
+  await page.click('#editDone'); await page.waitForFunction(() => !document.querySelector('.editbar'));
+  assert.deepEqual(page.errors, []);
+  await home();
+});
+
+test('the buttons of the viewer\'s dialogs: side by side while both have room, else the second under the first, at the right edge, as wide as its words', T, async () => {
+  await home(); await n.open('qidiruv.pdf'); await setScreen(320, 640);
+  const acts = () => page.evaluate(() => {
+    const a = document.querySelector('.vdlg .vd-acts').getBoundingClientRect();
+    return [...document.querySelectorAll('.vdlg .vd-acts .btn')].map(b => { const r = b.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(b); const t = g.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, h: r.height, right: a.right - r.right, left: r.left - a.left, before: t.left - r.left, after: r.right - t.right, lines: g.getClientRects().length }; });
+  });
+  for (const lang of ['ru', 'uzc', 'en']) {
+    await setLang(lang);
+    await L.setPhone(page, 1); await menuRow('page'); await page.waitForSelector('.vdlg');
+    let [no, go] = await acts();
+    assert.ok(no.r <= go.l && near(no.t, go.t) && near(go.right, 0), `${lang} at 100 %: side by side, as they were: ${JSON.stringify([no, go])}`);
+    for (const [scale, android] of [[1.3, 15], [2, 15], [2, 13]]) {
+      await L.setPhone(page, scale, { android }); [no, go] = await acts();
+      const where = `${lang} at ${scale} (Android ${android}): ${JSON.stringify([no, go])}`;
+      // the words of each in one line with the button's 16 px at either side: "Перейти" stood 4 px out of its button at both sides
+      for (const b of [no, go]) assert.ok(b.lines === 1 && b.before >= 16 && b.after >= 16 && b.left >= -.6 && b.h >= 44, 'the words inside their button: ' + where);
+      assert.ok(near(no.h, go.h), 'equally high: ' + where);
+      if (no.t < go.t - 1) assert.ok(near(go.t - no.b, 8) && near(no.right, 0) && near(go.right, 0), 'one under the other, 8 px apart, both at the right edge: ' + where);
+      else assert.ok(near(go.l - no.r, 8) && near(go.right, 0), 'side by side, 8 px apart: ' + where);
+    }
+    if (lang === 'ru') assert.ok(no.t < go.t - 1, 'Russian at 200 % of Android 7-13 on 320 dp: no room side by side');
+  }
+  await home();
+});
+
+/* ================= what must not happen at 100 % ================= */
+/* Runs in the page: from now on, every change of a style attribute in #vbody (itself and all that is in it) and of the type tag's class.
+   window.__writes() answers what came since it was last asked: [{ who, was, now }]. */
+function watchWrites() {
+  const log = [], name = e => e.id ? '#' + e.id : e.localName + [...e.classList].map(c => '.' + c).join('');
+  const put = list => { for (const m of list) log.push({ who: name(m.target), was: m.oldValue, now: m.target.getAttribute(m.attributeName) }); };
+  const mo = new MutationObserver(put);
+  mo.observe(document.querySelector('#vbody'), { attributes: true, attributeFilter: ['style'], attributeOldValue: true, subtree: true });
+  mo.observe(document.querySelector('#vTag'), { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+  window.__writes = () => { put(mo.takeRecords()); return log.splice(0); };
+  window.__writesOff = () => { mo.disconnect(); delete window.__writes; delete window.__writesOff; };
+}
+test('at 100 % the viewer\'s own code writes nothing into an open document; with larger text one margin for each new height of the reading switch', T, async () => {
+  await home(); await page.evaluate(watchWrites);
+  // two frames: what watches a size (ResizeObserver) has its say after the layout of a frame
+  const writes = async () => { await frames(); await frames(); return page.evaluate(() => window.__writes()); };
+  const names = style => (style || '').split(';').map(d => d.split(':')[0].trim()).filter(Boolean);
+  const tap = async on => { await settled(); await page.mouse.click(160, 300); await page.waitForFunction(on => document.querySelector('#viewer').classList.contains('full') === on, on); await page.evaluate(() => { const t = document.querySelector('.toast'); if (t) t.hidden = true; }); await page.waitForTimeout(450); };
+  const search = async () => { await find('xatbo'); await page.click('#findClose'); };
+  try {
+    /* ---- 100 % ---- */
+    await n.open('uzun.docx'); await page.waitForSelector('.rdpill');
+    let w = await writes();
+    /* While it opens, the document is laid out: the column's width and zoom on its host, and how fingers move it on #vbody. Nothing else
+       on #vbody, and no variable there (it would be inherited: every element of the document is styled again for each write, which made
+       a long document stand still), nothing on the page's wrapper but its being shown, and the type tag is left alone. */
+    assert.deepEqual(w.filter(m => m.who === '#vbody').flatMap(m => names(m.now)).filter(k => k !== 'touch-action'), [], JSON.stringify(w.filter(m => m.who === '#vbody')));
+    assert.deepEqual(w.filter(m => /zwrap/.test(m.who)).map(m => m.now), [''], 'the wrapper of the page: ' + JSON.stringify(w));
+    assert.deepEqual(w.filter(m => m.who === '#vTag'), []);
+    // at rest, with the bars hidden and back (twice), searched, and closed: nothing at all
+    await page.waitForTimeout(600); assert.deepEqual(await writes(), [], 'at rest');
+    for (let i = 0; i < 2; i++) { await tap(true); assert.deepEqual(await writes(), [], 'the bars hidden'); await tap(false); assert.deepEqual(await writes(), [], 'the bars back'); }
+    await search(); assert.deepEqual(await writes(), [], 'the find bar, with the reading switch hidden while its field is typed in');
+    await page.click('#backBtn'); await page.waitForFunction(() => document.querySelector('#viewer').hidden);
+    assert.deepEqual(await writes(), [], 'closed');
+    // a Word file saved as a web page has the switch too (the sizes alone): the same
+    await n.open('lex.doc'); await page.waitForSelector('.rdpill'); w = await writes();
+    assert.deepEqual(w.filter(m => m.who === '#vbody' || /zwrap/.test(m.who) || m.who === '#vTag'), []);
+    await tap(true); await tap(false); assert.deepEqual(await writes(), []);
+    // the bar is measured when its size changes (fitBar): at 100 % that writes nothing either
+    await setScreen(320, 640); await setScreen(800, 600); await setScreen(360, 740);
+    assert.deepEqual((await writes()).filter(m => m.who === '#vbody' || /zwrap/.test(m.who) || m.who === '#vTag'), []);
+
+    /* ---- 200 %, Russian on 320 dp: the switch has two lines, 48 px more than one ---- */
+    await setLang('ru'); await setScreen(320, 640); await L.setPhone(page, 2); await writes();
+    // under another name: the place where the same file was left a moment ago would be gone back to, and this is about its end
+    await n.open('uzun.docx', { name: 'Uzun hujjat.docx' }); await page.waitForSelector('.rdpill'); w = await writes();
+    const pill = () => page.evaluate(() => document.querySelector('.rdpill').offsetHeight);
+    const margins = list => list.filter(m => /zwrap/.test(m.who) && (/margin/.test(m.was || '') || /margin/.test(m.now || ''))).map(m => m.now);
+    const high = await pill(); assert.ok(high > 56, `the switch is ${high} px high`);
+    assert.deepEqual(margins(w), [`margin-bottom: ${high - 56}px;`], 'written once, when the switch had its height');
+    assert.deepEqual(w.filter(m => m.who === '#vbody').flatMap(m => names(m.now)).filter(k => k !== 'touch-action'), []);
+    /* Hidden bars and the find field take the switch away. That is no new height: nothing is written, the margin stays, and a reader at
+       the very end of the text is where they were when the bars are back (the page used to lose its margin, and the text moved). */
+    const end = () => page.evaluate(async () => { const v = document.querySelector('#vbody'); v.scrollTop = v.scrollHeight; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return [v.scrollTop, v.scrollHeight]; });
+    const atEnd = await end();
+    await tap(true); assert.deepEqual(await writes(), [], 'the bars hidden at 200 %');
+    assert.equal(await page.evaluate(() => document.querySelector('.zwrap').style.marginBottom), high - 56 + 'px');
+    await tap(false); assert.deepEqual(await writes(), [], 'the bars back at 200 %');
+    assert.deepEqual(await page.evaluate(() => { const v = document.querySelector('#vbody'); return [v.scrollTop, v.scrollHeight]; }), atEnd, 'the end of the text is where it was');
+    await search(); assert.deepEqual(await writes(), [], 'the find bar at 200 %');
+    // a new height, a new margin, once each: the text sizes in place of the two views are one line; the views again are two
+    await sizes(true); assert.equal(await pill(), 56); assert.deepEqual(margins(await writes()), ['']);
+    await sizes(false); assert.equal(await pill(), high); assert.deepEqual(margins(await writes()), [`margin-bottom: ${high - 56}px;`]);
+    // the sizes of Android 7-13 are larger, the switch is as high: nothing
+    await L.setPhone(page, 2, { android: 13 }); assert.equal(await pill(), high); assert.deepEqual(margins(await writes()), []);
+    // back to 100 %: the margin goes, once; and nothing after
+    await L.setPhone(page, 1); assert.deepEqual(margins(await writes()), ['']);
+    await tap(true); await tap(false); assert.deepEqual(await writes(), []);
+    assert.deepEqual(page.errors, []);
+  } finally { await page.evaluate(() => window.__writesOff && window.__writesOff()); }
+  await home();
+});
+
+test('at 100 % a button is as high as its words and its paddings, whatever font draws them; what keeps it from shrinking is there below 100 % only', T, async () => {
+  await home();
+  /* The app's words are drawn with Golos Text, which comes with the app (assets/fonts): on the phone as here. The phone's own font
+     draws them until a face has arrived, for letters Golos has not, and for file names in other scripts: Roboto on most phones, whose
+     line is 16 px at 14 px where Golos has 17. A least height that is "the height at 100 %", measured with Golos and written for every
+     size, made a button 1 px higher there. Such a number belongs behind data-text="smaller" (docs/large-text.md, "Below 100 %"). Arimo
+     and PT Sans come with the app too (for documents), so they are on every machine that runs this: the one has Roboto's line, the
+     other a higher one. */
+  const FONTS = [null, 'Arimo', '"PT Sans"'];
+  const setFont = async f => {
+    await page.evaluate(async f => {
+      const root = document.documentElement; if (f) root.style.setProperty('--ui', f + ', sans-serif'); else root.style.removeProperty('--ui');
+      if (f) await Promise.all([400, 500, 600, 700].map(w => document.fonts.load(`${w} 14px ${f}`, 'Tayyor Тугатиш Қидириш')));
+      await document.fonts.ready;
+    }, f);
+    await frames();
+  };
+  const lineOf14 = () => page.evaluate(() => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;visibility:hidden;font:14px var(--ui)'; d.textContent = 'Hg'; document.body.append(d); const h = d.getBoundingClientRect().height; d.remove(); return h; });
+  /* Buttons that are their words and their paddings, nothing more. Of each: its box, its least height, and what is between its paddings
+     beside the height of one line of its own font. */
+  const SELS = ['.seg button', '.tabs button', '.crumbs button', '.editbar .btn'];
+  const buttons = () => page.evaluate(sels => [...document.querySelectorAll(sels.join(','))].filter(e => e.checkVisibility()).map(e => {
+    const c = getComputedStyle(e), r = e.getBoundingClientRect(), n = k => parseFloat(c[k]) || 0;
+    const d = document.createElement('div'); d.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap'; d.style.font = c.font; d.textContent = e.textContent; document.body.append(d); const line = d.getBoundingClientRect().height; d.remove();
+    return { what: sels.find(s => e.matches(s)) + ' "' + e.textContent.trim().slice(0, 12) + '"', high: r.height, least: c.minHeight, inside: r.height - n('paddingTop') - n('paddingBottom') - n('borderTopWidth') - n('borderBottomWidth'), line };
+  }), SELS);
+  const everything = () => page.evaluate(() => [...document.querySelectorAll('#viewer *')].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(v => Math.round(v * 100) / 100).join(' '); }));
+  const noLeast = on => page.evaluate(([on, sels]) => { const old = document.querySelector('#noLeast'); if (old) old.remove(); if (on) document.head.insertAdjacentHTML('beforeend', `<style id="noLeast">${sels.join(',')}{min-height:0!important}</style>`); }, [on, SELS]);
+  const STATES = [
+    ['the footer of a JSON file', () => n.open('data.json')],
+    ['the tabs of a spreadsheet and the bar over it while it is edited', async () => { await n.open('kop-varaq.xlsx'); await page.click('#editBtn'); await page.waitForSelector('.editbar'); }, async () => { await page.click('#editDone'); await page.waitForFunction(() => !document.querySelector('.editbar')); }],
+    ['the path in an archive', async () => { await n.open('ichma-ich.zip'); await page.locator('.arc-list li[data-dir]').first().click(); await page.waitForFunction(() => document.querySelectorAll('.crumbs button').length > 1); }],
+  ];
+  const lines = new Set(), seen = new Set();
+  try {
+    for (const [what, arrange, leave] of STATES) {
+      await setFont(null); await L.setPhone(page, 1); await arrange();
+      for (const font of FONTS) {
+        await setFont(font); await L.setPhone(page, 1); lines.add(await lineOf14());
+        const where = `${what}, drawn with ${font || 'the app\'s font'}`, at100 = await buttons();
+        assert.ok(at100.length, 'no button in ' + what);
+        for (const b of at100) {
+          seen.add(b.what.split(' "')[0]);
+          assert.match(b.least, /^(auto|0px)$/, `${b.what} has a least height at 100 %: ${where}`);
+          assert.ok(near(b.inside, b.line, .01), `${b.what} is ${b.high} px high, with ${b.inside} px between its paddings, and a line of its words is ${b.line} px: ${where}`);
+        }
+        // and taking every least height away from them moves nothing on the screen: none of them rests on one
+        const boxes100 = await everything(); await noLeast(true); await frames();
+        assert.deepEqual(await everything(), boxes100, where);
+        await noLeast(false);
+        /* 85 %, the phone's "small": there, and only there, each has a least height, and with the app's font none is lower than at 100 %
+           (the number is its height with that font; with another it is a floor near it). Above 100 % there is none again. */
+        await L.setPhone(page, .85); const at85 = await buttons();
+        assert.equal(await page.evaluate(() => document.documentElement.dataset.text), 'smaller');
+        at85.forEach((b, i) => { assert.match(b.least, /^\d+px$/, `${b.what} has no least height at 85 %: ${where}`); if (!font) assert.ok(b.high >= at100[i].high, `${b.what} is ${b.high} px high at 85 %, ${at100[i].high} px at 100 %: ${where}`); });
+        await L.setPhone(page, 1.3); for (const b of await buttons()) assert.match(b.least, /^(auto|0px)$/, `${b.what} has a least height at 130 %: ${where}`);
+        await L.setPhone(page, 1);
+      }
+      await setFont(null); if (leave) await leave();
+    }
+  } finally { await noLeast(false); await setFont(null); }
+  assert.deepEqual([...seen].sort(), [...SELS].sort(), 'every kind of button was looked at');
+  assert.ok(lines.size >= 2, `the fonts have lines of ${[...lines]} px at 14 px: one font only says nothing`);
+  await home();
+});
+
+test('the narrow bar is written twice in the CSS, for a narrow screen and for large text: both say the same', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'web', 'index.html'), 'utf8');
+  const block = head => { const at = css.indexOf(head + '{'); assert.ok(at >= 0, head); let depth = 0, i = at + head.length; do { if (css[i] === '{') depth++; if (css[i] === '}') depth--; i++; } while (depth); return css.slice(at + head.length + 1, i - 1).trim().split('\n').map(l => l.trim()); };
+  const media = block('@media (max-width:419.98px)'), container = block('@container (max-width:29.99em)');
+  assert.ok(media.length >= 7 && media.some(l => l.startsWith('#editBtn{')) && media.some(l => l.startsWith('#vTag{')), media.join('\n'));
+  assert.deepEqual(container, media);
+});
+
 test('full screen: at any font size the bars are gone and come back', T, async () => {
   await home(); await n.open('qidiruv.docx'); await page.waitForSelector('.rdpill');
   const seen = () => page.evaluate(() => ['.v-top', '#findBar', '#vfoot', '.rdpill', '.editbar', '.cellbar'].filter(s => { const e = document.querySelector(s); return e && e.checkVisibility(); }));
   for (const scale of [1, 2]) {
     await L.setPhone(page, scale);
     assert.deepEqual(await seen(), ['.v-top', '.rdpill']);
-    await page.mouse.click(180, 300); await page.waitForFunction(() => document.querySelector('#viewer').classList.contains('full'));
+    await settled(); await page.mouse.click(180, 300); await page.waitForFunction(() => document.querySelector('#viewer').classList.contains('full'));
     assert.deepEqual(await seen(), [], 'at ' + scale);
     assert.equal(await page.evaluate(() => document.querySelector('#vbody').getBoundingClientRect().height), 740, 'the document has the whole screen');
     await page.evaluate(() => { const t = document.querySelector('.toast'); if (t) t.hidden = true; });
