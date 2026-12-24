@@ -28,7 +28,7 @@ module.exports = {
   textStretchPx: { pass: 0.65, review: 1.2 },
   // How much ink there is, as a deviation from 1. Light on dark and dark on light are smoothed differently. Noise 0.05, error (next weight) 0.14.
   // Browsers smooth differently too: the Chromium 153 that CI downloads gave 0.07 for dark text on light where Chromium 158 gives 0.05
-  // (the four light switch rows of --demo, weight 500), so the limit lies between the two builds' noise and the review limit.
+  // (the four light switch rows of --demo), so the limit lies between the two builds' noise and the review limit.
   inkMass: { pass: 0.08, review: 0.1 },
 
   // ICONS and other drawings: the same measures. Noise 0.13, errors: a stroke of 1.6 instead of 2 0.29, a star at 90 % 0.45.
