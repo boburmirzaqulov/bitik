@@ -136,9 +136,12 @@ jobs:
       - name: Unit tests (i18n, design, data)
         run: ./gradlew --console=plain :core:i18n:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest
 
-      # The pictures of the design system in the repository are what the code draws today (rendered here, no device).
+      # The pictures of the design system in the repository are what the code draws today: rendered again here
+      # (no device), and nothing that is committed may change. (The parity previews' pictures are not committed.)
       - name: Gallery pictures are current
-        run: ./gradlew --console=plain :gallery:testDebugScreenshotTestDefaultTestSuite
+        run: |
+          ./gradlew --console=plain :gallery:updateDebugScreenshotTestDefaultTestSuite
+          git diff --stat --exit-code -- gallery/src/screenshotTestDefaultDebug/reference
 
       # After a failure, what Gradle wrote about it: the full lint report or the short one of the fatal checks
       # that the build step runs by itself (lintVital), and which download did not match its checksum.
