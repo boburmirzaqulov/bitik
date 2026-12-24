@@ -72,7 +72,7 @@ A picture is tied to what it was made from (`lib/fresh.js`). `capture.js` refuse
 modules have changed since. The native pictures are not committed.
 
 **Not comparable.** Karakalpak ǵ is not in the app's font, so the browser takes a font of the machine it runs on, and a phone takes its own.
-Such captures say nothing about a user's screen: the five targets concerned say so (`systemFont`), and both tools list them. They count neither
+Such captures say nothing about a user's screen: the targets concerned say so (`systemFont`), and both tools list them. They count neither
 as right nor as wrong. Any *other* text drawn with a system font stops the capture.
 
 ## Variants

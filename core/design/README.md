@@ -5,8 +5,12 @@ harakat va mavzu, ikonkalar (`icons/`) hamda shu qiymatlardan yigʻilgan kompone
 
 ## Komponentlar
 
-Har biri veb ilovadagi aslining nusxasi va u bilan `tests/parity` da piksel darajasida solishtirilgan (ikki ekran eni, yorugʻ va
-tungi mavzu, kerakli joyda besh til, klaviatura fokusi). Hali birorta ekranda ishlatilmagan: ilovaga 2-bosqichda kiradi.
+Har biri veb ilovadagi aslining nusxasi. Koʻrinadigan qismlari `tests/parity` da veb bilan piksel darajasida solishtirilgan (ikki
+ekran eni, yorugʻ va tungi mavzu, kerakli joyda besh til, klaviatura fokusi). Oynaning oʻzi boʻlgan yoki bir nechta qismdan
+yigʻilgan komponentlar — `MenuSheet` / `MenuPanel` (butun menyu), `TitledDialog`, `ActionSheet`, `ViewerPhotoBar`, `ToastHost` —
+butunligicha solishtirilmagan, faqat ichidagi qismlari (menyu qatori, dialog paneli, amallar paneli, surat ustidagi tugma, toast);
+menyudagi qatorlar joylashuvi birlik sinovlari va `gallery` dagi rasm bilan ushlab turiladi. Hali birorta ekranda ishlatilmagan:
+ilovaga 2-bosqichda kiradi.
 
 | Guruh | Komponentlar |
 |---|---|

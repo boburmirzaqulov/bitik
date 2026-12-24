@@ -30,7 +30,7 @@ Word, Excel, PowerPoint va muharrir hozirgi veb dvigatelda ishlayveradi, lekin u
 ilova bilan tor va qatʼiy tiplangan koʻprik orqali bogʻlanadi. Uning atrofidagi hamma narsa — yuqori panel, menyular,
 qidiruv, sahifa belgisi — native boʻladi. Sabablari:
 
-- hujjat koʻrinishi allaqachon tekshirilgan (181 ta brauzer sinovi);
+- hujjat koʻrinishi allaqachon tekshirilgan (brauzer sinovlari, 200 dan ortiq);
 - bepul va internet talab qilmaydi;
 - Androidʼda Office hujjatlarini chizadigan mos bepul native kutubxona topilmadi: Apache POI faylni oʻqiydi, lekin
   matnni sahifalarga joylashtirmaydi;
@@ -43,7 +43,8 @@ Bugungi veb ilovaning har bir qismi (tugma, qator, karta, panel) telefon zichlig
 ekran eni, yorugʻ va tungi mavzu, matn uzunligi muhim joylarda besh til. Har bir native qism shu etalon bilan avtomatik
 solishtiriladi (`tests/parity`, CIʼda alohida ish). Etalonlar repozitoriyda saqlanmaydi: ular har safar haqiqiy veb ilovadan
 yangidan olinadi, shuning uchun eskirib qolmaydi. Farq chegaralari oʻlchab belgilangan va `tests/parity/README.md` da
-yozilgan: masalan, matn qatori 0,65 pikseldan, quti chegarasi 1 pikseldan, rang bir pogʻonadan ortiq farq qilmasligi kerak.
+yozilgan: masalan, matn qatori 0,65 pikseldan, quti chegarasi 1 pikseldan ortiq farq qilmasligi, tekis rang esa aynan bir xil boʻlishi kerak
+(yarim shaffof joylarda bir pogʻona farqqa ruxsat bor).
 
 ## Texnik tanlovlar
 
@@ -58,12 +59,12 @@ yozilgan: masalan, matn qatori 0,65 pikseldan, quti chegarasi 1 pikseldan, rang 
 
 ## Bosqichlar
 
-Muddatlar bitta tajribali (senior) dasturchi uchun taxmin, sana emas. Jami 22 hafta, yaʼni zaxirasiz 5 oy; amalda 5–6 oy.
+Muddatlar bitta tajribali (senior) dasturchi uchun taxmin, sana emas. Jami 23 hafta, yaʼni zaxirasiz 5 oydan sal koʻp; amalda 6 oy atrofida.
 
 | № | Bosqich | Nima qilinadi | Muddat | Holati |
 |---|---|---|---|---|
 | 0 | Poydevor | Gradle va Kotlin, ilovaning oʻzi oʻzgarmaydi; CI va imzolash yangi yigʻishda | 1 hafta | bajarildi |
-| 1 | Dizayn tizimi va maʼlumotlar | Composeʼda ranglar, shriftlar, ikonkalar va komponentlar; tarjimalar bitta manbadan; native ombor (hozircha `localStorage` ning nusxasi); veb bilan solishtirish vositasi | 3 hafta | bajarildi (3.11.0) |
+| 1 | Dizayn tizimi va maʼlumotlar | Composeʼda ranglar, shriftlar, ikonkalar va komponentlar; tarjimalar bitta manbadan; native ombor (hozircha `localStorage` ning nusxasi); veb bilan solishtirish vositasi | 3 hafta | kod tayyor (3.11.0); loyiha egasi telefonda sinagach — bajarildi |
 | 1a | Katta shrift | Ilova telefon sozlamasidagi shrift oʻlchamiga ergashadi (hozir matn 100 % ga qotirilgan); hamma ekran 130 % va 200 % da tekshiriladi. Alohida versiya boʻlib chiqadi | 1 hafta | rejada |
 | 2 | Bosh sahifa, Sozlamalar, Diagnostika | Tokcha, roʻyxat, qidiruv, nom berish oynasi; ochilish vaqti shu bosqichdan oldin va keyin oʻlchanadi | 4 hafta | rejada |
 | 3 | Koʻrish oynasining panellari | Yuqori panel, ⋮ menyusi, qidiruv, toʻliq ekran, burish | 3 hafta | rejada |
@@ -81,6 +82,9 @@ Tanlanganlar va oʻqish joylari — foydalanuvchining yoʻqotib boʻlmaydigan ma
    undan oʻqimaydi. Sozlamalar › Diagnostika ikkala tomondagi yozuvlar soni va nazorat yigʻindisini solishtirib, «Maʼlumotlar
    nusxasi mos» yoki farq borligini koʻrsatadi. Shu tariqa ombor haqiqiy telefonlarda, haqiqiy maʼlumot bilan sinaladi, xato
    boʻlsa ham foydalanuvchi hech narsa yoʻqotmaydi. Muharrir qoralamasi va xatolar jurnali omborga yuborilmaydi.
+   Ombor fayli (`databases/bitik.db`) Androidʼning zaxira nusxasiga va telefondan telefonga koʻchirishga kiradi — xuddi
+   `localStorage` ning oʻzi kabi: unda yangi turdagi maʼlumot yoʻq, bor maʼlumotning (fayl nomlari, manzillar, tanlanganlarga
+   berilgan nomlar, oʻqish joylari) ikkinchi nusxasi bor. Muqova rasmlari avvalgidek zaxiraga kirmaydi.
 2. **Manba almashadi (2-bosqich, birinchi native ekran bilan).** Asosiy manba — native ombor; hali veb boʻlgan ekranlar
    (Office koʻrish oynasi ham) maʼlumotni koʻprik orqali oladi. Yozuvlar ikkala omborga ham yoziladi; bu shu maʼlumotni
    koʻrsatadigan oxirgi veb ekran almashtirilgan relizdan keyin yana bitta reliz davom etadi. `localStorage` dagi eski nusxa

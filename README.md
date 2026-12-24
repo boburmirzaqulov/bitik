@@ -98,11 +98,18 @@ reliz imzolanmagan holda chiqadi. Debug APK boshqa kalit bilan imzolanadi, shuni
 ./gradlew :app:assembleDebug     # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:lintRelease       # Android lint
 ./gradlew :core:i18n:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest    # modullarning oʻz sinovlari (qurilmasiz)
-./gradlew :gallery:updateDebugScreenshotTestDefaultTestSuite    # dizayn tizimi rasmlarini qayta chizadi (gallery/src/screenshotTestDefaultDebug/)
 ```
 
-Dizayn tizimidagi biror qiymat yoki ikonka oʻzgarsa, rasmlarni shu oxirgi buyruq bilan qayta chizib, commit qiling: CI ularni
-qayta chizadi va repozitoriydagidan farq qilsa, toʻxtaydi.
+Dizayn tizimidagi biror qiymat, ikonka yoki koʻrinish oʻzgarsa, rasmlarni qayta chizib, commit qiling (eski rasmlar avval
+oʻchiriladi: nomi oʻzgargan koʻrinishning eskisi oʻzicha yoʻqolmaydi):
+
+```bash
+find gallery/src/screenshotTestDefaultDebug/reference -name '*.png' -not -path '*/parity/*' -delete
+./gradlew :gallery:updateDebugScreenshotTestDefaultTestSuite
+git add -A gallery/src/screenshotTestDefaultDebug/reference
+```
+
+CI ham xuddi shunday qiladi va repozitoriydagidan farq chiqsa (oʻzgargan, ortiqcha yoki yetishmayotgan rasm), toʻxtaydi.
 
 Yigʻish hozircha faqat Linuxʼda sinalgan (CI va ishlab chiqish kompyuteri). Android Studio, macOS va Windowsʼda sinalmagan.
 Loyihani Android Studioʼda ochish uchun uning Android Gradle plugin 9.5.3 ni qoʻllab-quvvatlaydigan versiyasi kerak boʻladi.

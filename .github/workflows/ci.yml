@@ -196,12 +196,16 @@ jobs:
       - name: Unit tests (i18n, design, data)
         run: ./gradlew --console=plain :core:i18n:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest
 
-      # The pictures of the design system in the repository are what the code draws today: rendered again here
-      # (no device), and nothing that is committed may change. (The parity previews' pictures are not committed.)
+      # The pictures of the design system in the repository are what the code draws today: all of them are deleted and
+      # drawn again here (no device). Afterwards git must see no difference: no picture changed, none missing (a
+      # preview that was removed or renamed leaves its old picture behind otherwise), none new (a preview nobody
+      # committed a picture for). The parity previews' pictures are not committed and git ignores them.
       - name: Gallery pictures are current
         run: |
+          find gallery/src/screenshotTestDefaultDebug/reference -name '*.png' -not -path '*/parity/*' -delete
           ./gradlew --console=plain :gallery:updateDebugScreenshotTestDefaultTestSuite
-          git diff --stat --exit-code -- gallery/src/screenshotTestDefaultDebug/reference
+          changed="$(git status --porcelain -- gallery/src/screenshotTestDefaultDebug/reference)"
+          if [ -n "$changed" ]; then echo "$changed"; echo "Draw the pictures again as README.md says, and commit them."; exit 1; fi
 
       # After a failure, what Gradle wrote about it: the full lint report or the short one of the fatal checks
       # that the build step runs by itself (lintVital), and which download did not match its checksum.

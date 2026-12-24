@@ -124,8 +124,11 @@ private class WebLines(private val measurer: TextMeasurer, private val text: Str
         val room = Constraints(maxWidth = width)
         val found = measurer.measure(marked, style, constraints = room, density = density)
         if (found.lineCount == 1) return measurer.measure(text, style, constraints = Constraints(minWidth = least.coerceAtMost(width), maxWidth = width), density = density)
-        // as wide as its room, like every text that needs more than one line
-        return measurer.measure(withHardBreaks(text, marked, List(found.lineCount) { found.getLineStart(it) }), style, constraints = Constraints.fixedWidth(width), density = density)
+        // As wide as its room, like every text that needs more than one line. Asked how wide it would like to be (no room
+        // given: a toast asks), it has several lines only because the text itself has line breaks, and is as wide as the
+        // longest of them; "exactly infinitely wide" is a width that cannot be asked for.
+        val wide = if (width == Constraints.Infinity) Constraints() else Constraints.fixedWidth(width)
+        return measurer.measure(withHardBreaks(text, marked, List(found.lineCount) { found.getLineStart(it) }), style, constraints = wide, density = density)
     }
 
     fun narrowest(density: Density): Int = ceil(measurer.measure(marked, style, density = density).multiParagraph.minIntrinsicWidth).toInt()
