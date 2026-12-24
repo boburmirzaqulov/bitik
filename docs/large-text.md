@@ -11,15 +11,27 @@ whoever writes or changes a web screen. The numbers come from the phone, never f
    every half size from 8 to 40 sp and sets those that differ as `--sp8` … `--sp15-5` … `--sp40` on `<html>`, before the first
    paint, with how much larger each is as `--x8` … `--x40`. `TextSizes.kt` uses `TypedValue.applyDimension(COMPLEX_UNIT_SP, …)`.
 3. At 100 %, and in a browser without the bridge, nothing is set: the px count, and the page is what it was without all this.
-4. When the setting changes, the screen is not recreated (`fontScale` in `configChanges`). `onConfigurationChanged` calls
-   `BitikText.refresh()`; the open document stays where it was, and `bitik:text` fires on `document`.
+4. When the setting changes, the screen is not recreated (`fontScale` in `configChanges`). `MainActivity.syncText` compares the phone's
+   font size with the one the page was last given its sizes for and, when they differ, runs `BitikText.refresh()` in the page; the open
+   document stays where it was, and `bitik:text` fires on `document`. It is called from four places, because Android does not always
+   say that the font size changed: `onConfigurationChanged`, the application's own `ComponentCallbacks`, `onResume` and
+   `onWindowFocusChanged`. (Android 7.0, by its sources, notes every screen it starts at the font size 1.0, so a change to exactly
+   100 % is "no change" there and `onConfigurationChanged` is not called; on its emulator in CI a screen started at 130 % never heard
+   of the change back.) A turn of the phone or the keyboard does not make the page ask.
+5. The log says what happened, in fixed words and numbers (tag `Bitik`; the emulator tests read it): `text: phone 1.3, used 1.3,
+   14 sp = 18.8 dp` each time a page was given its sizes; `font: resume, screen 1.0, application 1.0, page 1.3: asking the page` and
+   `font: the page answered changed 1 1` when the Android side noticed a change.
 
 `setTextZoom(100)` stays: a text zoom would enlarge the documents too.
+
+The native link dialog ("open this address?") is Android's own and has Android's text; one that is open while the font size changes
+keeps its size until it is opened again. The player screen is recreated for a new font size.
 
 **Range: 80 % to 200 %** (`TextSizes.MIN`, `MAX`); beyond it the text has the size of the nearest end. 200 % is the most Android's own
 settings offer and the end of its table: above, Android returns to the plain factor and a 30 sp title would jump from 38 to 60 dp and more.
 Below 80 % the smallest letters (10 sp) would fall under 8 px, the least a WebView draws. For the same reason 9 sp is
-8 px, not 7.65, at 85 %. Diagnostika shows the size in use, and the phone's where it is another.
+8 px, not 7.65, at 85 %: in the WebView, and in a test browser started with `L.launch()`, which has the same limit. A browser from
+`app.launch()` has none and lays such a text out at 7.65 px. Diagnostika shows the size in use, and the phone's where it is another.
 
 ## Writing CSS
 
@@ -41,7 +53,17 @@ Below 80 % the smallest letters (10 sp) would fall under 8 px, the least a WebVi
 - **Not** following: icons, switches, paddings, gaps, borders, radii, and everything inside a document. A document starts at
   `.zin` (viewer) and `.doc` (editor), which reset the inherited size to a plain px. What the app draws on the page itself (page number in
   the corner, column letters, slide number, page break) is part of the page.
-- A plain px font size is an error unless it is in `FIXED` in `tests/textsize.test.js`, with its reason: a document's content.
+- A plain px font size is an error unless it is in `FIXED` in `tests/textsize.test.js`, with its reason: a document's content. The test
+  reads the sources and also refuses `initial`, a px line height (also inside `font:… /20px`), px `letter-spacing` and `word-spacing`,
+  `rem`, `text-size-adjust`, `<font>`, a `font-size` attribute, and a size that a script sets or puts together in any way.
+- **Older WebViews.** `@container` needs WebView 105: an older one drops the rule, so there the layout for large text rests on the
+  `@media` rule beside it alone. A declaration with `var()` in it that the browser cannot compute (`max()` below WebView 79) does not
+  fall back to an earlier declaration of the same property: it becomes `unset`. Version 3.11.0 already needs `:has()` (105) and
+  `color-mix` (111) elsewhere, so the oldest WebView on which the pages are right is what it was.
+- A document shown inside the page (Word saved as HTML) brings class names, ids and CSS variables of its own. `showWordHtml` gives
+  its class names and variables a prefix (`bd-`), so that a `class="note"` in a file does not take the app's rule for `.note`, and its
+  `var(--sp30,12px)` does not find the app's sizes; an id is renamed only where an element of the app has the same one. Write nothing
+  that relies on a class of a document.
 - `CssDriftTest` compares the CSS as it is at 100 %: `var(--sp15,15px)` counts as `15px`, `calc(36px * var(--x10,1))` as `36px`. A calc
   with something else in it (`vw`, `%`) stays as it is written and needs its line in `CssSizeMap.kt`. If a `height` becomes a
   `min-height`, its line moves too; a new selector or `@container` needs one.
@@ -52,31 +74,66 @@ Below 80 % the smallest letters (10 sp) would fall under 8 px, the least a WebVi
 - Whatever was placed by its measured size (a menu under its button) is placed again on `bitik:text`
   (`document.addEventListener('bitik:text', …)`; `placeMenu` in `i18n-core.js` is an example). CSS follows by itself.
 - `BitikText.scale` is for showing (Diagnostika), not for sums: since Android 14 sizes do not grow alike.
+- A hook that a page looks for on `window` must be asked for as a function (`typeof window.x === 'function'`), never as `window.x &&`:
+  a document in the page can have an element with that id, and the window answers the name with the element.
 
 ## Testing a screen
 
 ```js
 const L = require('./lib/textsize');
+const browser = await L.launch();                        // like app.launch(), with the WebView's least letter size of 8 px
 const page = await L.openAt(browser, 'index.html', 1, { lang: 'ru', viewport: { width: 320, height: 640 } });
 await page.click('#setBtn');
 await L.assertScreen(page, '#settings');                 // at 130 % and 200 %, compared with 100 %
 await L.assertScreen(page, '#settings', { scales: [.85, 1.3, 2], android: 13 });   // Android 7-13: larger titles
+await L.assertScreen(page, '#recent', { ignore: [/^shortened: .* in b\.name/] });   // a file's name: shortened at 100 % too when long
 await L.setPhone(page, 2);                               // to look, or to test something else at 200 %
 ```
 
-`assertScreen` leaves the page in its state, changes only the phone's setting, and fails with a list: **clipped**, **off the screen**,
-**sticks out** (of its card or button), **overlap**, **covered**, **out of reach** (a finger does not find the control, also after scrolling),
-**smaller** (a control below 48 px that was larger at 100 %), **broken word**. What is as bad at 100 % is not reported.
-`checkScreen` answers the same as data, with a second list, `look`, that a person must judge: texts that end in "…" now, words wider
-than a line. `shot: scale => file` takes pictures. Give it the dialog or menu itself, not the page behind it, and not an area
-with a document in it.
+`assertScreen` leaves the page in its state, changes only the phone's setting and sets it back at the end to what it was. It fails with
+a list. What is as bad at 100 % is not reported.
 
-It does not see: whether it looks good, colours, whether a cut text still makes sense, or a control in a closed menu. Test 360 and
-320 px, the five languages, and Android 13 as well as 15: on Android 7-13 a 30 sp title is 60 px at 200 %, on 14 and later 38.
+| Line | What it is |
+|---|---|
+| **clipped** | a text or control cut by a box: `overflow`, `contain:paint`, a `clip-path` |
+| **off the screen** | outside the screen where nothing scrolls |
+| **sticks out** | of its card or button |
+| **overlap** | two texts, two controls, or a text on a picture (also a button's label on its own icon) |
+| **covered** | a text under something painted over it |
+| **out of reach** | a finger does not find the control, also after scrolling; or the control is gone |
+| **smaller** | a control below 48 px that was larger at 100 % |
+| **squeezed** | an icon or picture (`svg`, `img`) smaller than at 100 %, at a size above 100 % |
+| **scrolls sideways** | a pane, or the page, in which something is wider than it now and was not at 100 %. `overflow-y:auto` makes `overflow-x` `auto` too, so in Settings, the ⋮ menu and a dialog a row that is too wide is not cut: it lies behind a sideways scroll |
+| **broken word** | a word cut in two that would fit into a line of its own |
+| **shortened** | a text that ends in "…" now and did not at 100 %. The rule is "no new …"; where a person has decided that this text may be shortened, the line goes into `ignore` with the reason |
+
+`checkScreen` answers the same as data, `{ problems, look }`: `look` holds the "shortened" lines and "broken" (a word wider than a whole
+line), which only a person can judge; `ignore` does not apply to `look`. `shot: scale => file` takes pictures. Give it the dialog or
+menu itself, not the page behind it, and not an area with a document in it.
+
+A part of the page that is drawn again on `bitik:text` stays the same part for the judge (its controls are not "gone"). A sheet that is
+closed by a transform that moves it off the screen is not looked at. A strip that scrolls sideways at 100 % may scroll further. `setPhone`
+comes back after two frames and the end of the CSS transitions that are running then.
+
+**It does not see**:
+- whether it looks good, colours, whether a cut text still makes sense, a control in a closed menu;
+- text that CSS makes (`::before`, `::after` with `content`): it has no box that a script can read. The interface has none today;
+- a text under a painted layer that lets touches through (`pointer-events:none`): found only as a pair of texts or controls;
+- a `clip-path` that cuts inside its element's own box (it is taken for the border box), and a mask;
+- a control that got smaller but is still 48 px or more, and a picture that shrinks below 100 %;
+- what a transform that is still running will do: it waits for transitions, not for animations;
+- anything outside the root it was given, except a pane around it that scrolls sideways.
+
+Test 360 and 320 px, the five languages, and Android 13 as well as 15: on Android 7-13 a 30 sp title is 60 px at 200 %, on 14 and later 38.
 
 Sizes in the tests come from `tests/fixtures/font-scale.json`, made by Android's own classes (`node tests/lib/font-scale-fixture.js`) for
-three behaviours: 13 (7-13), 14, 15 (15 and 16). `FontScaleFixtureTest` holds Compose against the same file.
+three behaviours: 13 (7-13), 14, 15 (15 and 16). `FontScaleFixtureTest` holds Compose against the same file, `TextSizesTest` (`:app`) the
+answer that the Android side gives the page.
 Parity at 130 %: `node tests/parity/run.js --large-text`.
+
+On a device (`tests/device`, CI: API 35 and API 24): the name in the viewer's bar grows and the document under it does not; a change in
+front and in the background; 250 % on the phone is 200 % in the app. The accessibility tree gives boxes in whole CSS px, so a line of
+a document may be one CSS px higher or lower in it after the bar above has grown by a fraction: the scenarios allow exactly that.
 
 ## Layout rules
 
@@ -90,7 +147,9 @@ file) instead of quietly doing something else. At 100 % none of these rules chan
 - A text of N sp is as large as the PHONE makes it: `TypedValue.applyDimension(COMPLEX_UNIT_SP, N, metrics)`.
   Measured by running the framework's own FontScaleConverterFactory (one build of 14, six of 15, three of 16):
   - Android 7–13: the plain factor at every scale (there is no table in the system).
-  - Android 14 alone: the plain factor below 1.15; from 1.15 on the non-linear table.
+  - Android 14: depends on the build. Early builds (AOSP 14 r1–r37) have tables from 1.15 and use the plain factor
+    below it; r50/r61 add a table at 1.1; r74 is identical to Android 15. So "SDK 34" is three different phones:
+    never decide by version — ask the phone (TypedValue) for the sizes.
   - Android 15 and 16: the non-linear table from 1.03/1.05 on (at 1.1, 14 sp = 15.6 dp; on Android 14 it is 15.4) —
     the same numbers as Compose 1.13's own table at every scale compared (1.05, 1.1, 1.15, 1.2, 1.3, 2.0).
   - Above 2.0: the plain factor (14 and 16 checked at 2.2), as in Compose.
@@ -112,19 +171,23 @@ file) instead of quietly doing something else. At 100 % none of these rules chan
 - The app honours a phone setting from 0.8 to 2.0 and clamps outside it (web and `BitikTheme` alike).
 
 ### What wraps
-- Recent row: when the texts would get less than 40 % of the row's width, the star and the time go to a line of their
-  own under the facts.
+- Recent row: when the texts would get less than 50 % of the row's width (was 40 %: at 200 % on a 360 dp phone a row
+  with a time kept two lines and showed "Taqdim…"), the star and the time go to a line of their own under the facts.
 - Shelf caption and settings row: when the longest word of the text does not fit beside the button / value, that
   button / value goes to the next line (flex-wrap).
 - Shelf caption: its button stays at the RIGHT edge when it is on a line of its own.
-- Settings row AND menu row with a value ("1024 / 2048", a language with its flag): when the text's longest word does
-  not fit beside the value, the value (with its flag) goes UNDER THE TEXT, at the text's left edge, 2 dp below it, and
+- Settings row AND menu row with a value ("1024 / 2048", a language with its flag), above 100 % only: when the text
+  does not fit on ONE line beside the value (was: "when its longest word does not fit" — that flipped between two
+  equally tall forms at neighbouring widths), the value (with its flag) goes UNDER THE TEXT, at the text's left edge, 2 dp below it, and
   may reach to the row's right padding; the icon and the arrow stay centred on the text line. A switch never moves.
 - Dialog buttons: at 100 % they shrink as today. When text is larger than 100 % and both do not fit side by side in one
   line, the second goes UNDER the first: both right-aligned, natural width, same height, 8 dp apart
   (web: flex-wrap:wrap with justify-content:flex-end, only at large text).
 - Viewer bar: the 420 dp limit from which the edit button shows its words is multiplied by the growth of the button's
   14 sp text (at 200 %: 780 dp); below it the narrow bar with the icon only.
+- Viewer bar, above 100 % only: when the title would have room for fewer than 8 of its own letters (8 em of the title's
+  size), the file-type tag is not shown — the facts line under the title already names the type ("PDF · 2,4 KB").
+  (At 200 % on 320 dp the bar showed "Taq…".)
 - A word is broken only when it is wider than a whole line.
 - The toast keeps its present rule (it already wraps).
 - "…" only where there is one at 100 %, with ONE exception: the search field's placeholder, which cannot wrap, ends in
