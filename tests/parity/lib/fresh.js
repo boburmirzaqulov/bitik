@@ -24,9 +24,9 @@ const WEB = ['web', 'assets/fonts', 'version.properties', 'tests/lib', 'tests/fi
 const nativePlaces = root => ['gallery/src/main', 'gallery/src/screenshotTest', 'gallery/build.gradle.kts', 'gradle/libs.versions.toml',
   ...(fs.existsSync(path.join(root, 'core')) ? fs.readdirSync(path.join(root, 'core')).sort().flatMap(m => [`core/${m}/src/main`, `core/${m}/build.gradle.kts`]) : [])];
 let webFiles = null;
-/** For one target: those files and what targets.js says about it, except that its Compose version exists (that changes no picture). */
+/** For one target: those files and what targets.js says about it, except what changes no picture: that its Compose version exists, and which optional variants it has. */
 function webHash(id) {
-  const T = require('../targets'), { native, ...target } = T.TARGETS[id]; webFiles = webFiles || hashOf(WEB);
+  const T = require('../targets'), { native, oneSize, phone, ...target } = T.TARGETS[id]; webFiles = webFiles || hashOf(WEB);
   return crypto.createHash('sha256').update(webFiles + JSON.stringify([target, T.STATES[target.state], T.LISTS, T.NOW, T.HEIGHT])).digest('hex').slice(0, 16);
 }
 const nativeHash = (root = ROOT) => hashOf(nativePlaces(root), root);
