@@ -58,7 +58,7 @@ async function atRest(page) {
 /** Opens the app in a state. The returned page is at rest: no animation, no pending timer, fonts loaded. */
 async function reach(browser, stateName, { width, lang }) {
   const st = T.STATES[stateName];
-  const seed = 'window.__firstTimer = setTimeout(() => {});' + (st.seed === 'lists' ? Object.entries(T.LISTS).map(([k, v]) => `if (!localStorage.getItem(${JSON.stringify(k)})) localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(JSON.stringify(v))});`).join('') : '');
+  const seed = 'window.__firstTimer = setTimeout(() => {});' + (st.seed === 'lists' ? Object.entries({ ...T.LISTS, ...st.lists }).map(([k, v]) => `if (!localStorage.getItem(${JSON.stringify(k)})) localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(JSON.stringify(v))});`).join('') : '');
   const n = await openNative(withDevice(browser), { lang, seed, reducedMotion: true });
   const page = n.page;
   const got = await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]);

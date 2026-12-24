@@ -11,6 +11,7 @@
      ['press', selector, key] press a key in a field
      ['wait', selector]       wait until it is visible
    seed        'lists' (recent files and favourites, below) or 'empty' (the first run)
+   lists       with seed 'lists': lists that take the place of those of the same key
    keepFocus   leave the focus where the steps put it. Otherwise it is dropped, so pieces are measured at rest.
 
    A target:
@@ -46,6 +47,13 @@ const LISTS = {
     { id: 'f3', uri: uri(8), name: 'Jadval.xlsx', size: 7000, t: at(3, 10, 0) }
   ]
 };
+/* more favourites than the strip shows at once; the second has a name that a browser breaks after its hyphen */
+const many = name => ({ 'bitik.fav.v1': [
+  LISTS['bitik.fav.v1'][0],
+  { id: 'f2', uri: uri(10), name, size: 9000, t: at(3, 10, 0) },
+  ...LISTS['bitik.fav.v1'].slice(1).map((f, i) => ({ ...f, id: 'f' + (3 + i) })),
+  { id: 'f5', uri: uri(11), name: 'Rasm.png', size: 4000, t: at(3, 10, 0) }
+] }), MANY = many('Ariza — 2026-yil uçun yakuniy nusxa.docx');
 
 const STATES = {
   'home': { seed: 'lists', steps: [['wait', '#recent .rrow']] },
@@ -54,6 +62,10 @@ const STATES = {
   'home-toast': { seed: 'lists', steps: [['click', '#recent .rrow[data-i="3"] .rmain'], ['wait', '.toast']] },          // the stand-in does not know this file: "file not found"
   'home-toast-action': { seed: 'lists', steps: [['hold', '#favList>li:nth-child(3) .cov'], ['click', '.act-sheet [data-a="unfav"]'], ['wait', '.toast .tact']] },
   'home-missing': { seed: 'lists', steps: [['click', '#favList>li:nth-child(2) .cov'], ['wait', '.cov.missing']] },          // the same with a favourite: it stays, with a warning
+  'home-focus': { seed: 'lists', keepFocus: true, steps: [['focus', '#recent .rrow[data-i="1"] .rmain']] },          // :focus-visible: the page has not been touched
+  'home-many': { seed: 'lists', lists: MANY, steps: [['wait', '#favMore']] },
+  'home-many-open': { seed: 'lists', lists: MANY, steps: [['click', '#favMore'], ['wait', '#favMore[aria-expanded="true"]']] },
+  'home-many-missing': { seed: 'lists', lists: many('Bayonnoma-yanvar oyi.docx'), steps: [['click', '#favList>li:nth-child(2) .cov'], ['wait', '.cov.missing']] },
   'settings': { seed: 'lists', steps: [['click', '#setBtn'], ['wait', '#awakeSw']] },
   'settings-on': { seed: 'lists', steps: [['click', '#setBtn'], ['click', '#awakeSw'], ['wait', '#awakeSw[aria-checked="true"]']] },
   'viewer-pdf': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['wait', '#pgPill.show']] },
@@ -72,6 +84,8 @@ const STATES = {
 
 const KAA = { kaa: "ǵ is not in the app's font" };
 const FAB_ROOM = { sel: '#hFab', style: { right: '40px', bottom: '60px' } }, TOAST_ROOM = { sel: '.toast', style: { bottom: '80px' } };
+/* with the button beside the caption the strip starts half a device pixel lower, and the browser rounds everything in it the other way: put on a whole one, as in the other states */
+const SHELF_WHOLE = { sel: '#favList', style: { marginTop: '.2px' } };
 const LONG = 'Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).pptx', HINT = 'Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi.';
 const TARGETS = {
   // home
@@ -119,6 +133,13 @@ const TARGETS = {
   'menu-row-on':      { native: true, state: 'viewer-menu-switched', sel: '.vs-row[data-row="land"][aria-checked="true"]', expect: ['Ekranni yotqiziş'] },
   // home again: a favourite whose file is gone
   'fav-cover-missing': { native: true, state: 'home-missing', sel: '#favList>li:nth-child(2) .cov', expect: ['PDF', 'Pasport nusxasi va boşqa hujjatlar', 'Oçib bölmaydi'], hide: ['.toast'], langs: LANGS },
+  'fav-cover-narrow': { native: true, state: 'home', sel: '#favList>li:nth-child(3) .cov', expect: ['XLSX', 'Jadval'], move: { sel: '#favList>li:nth-child(3)', style: { marginLeft: '.19px' } } },          // fav-cover-table a hair before a whole pixel: painted 226 and 262 px wide instead of 227 and 263. Where the cover stands without a move its grid is 1 px further left as well, which no width of ours gives
+  'fav-cover-hyphen': { native: true, state: 'home-many', sel: '#favList>li:nth-child(2) .cov', expect: ['DOCX', 'Ariza — 2026-yil uçun yakuniy nusxa'], move: SHELF_WHOLE },          // the first line ends at the hyphen
+  'fav-cover-hyphen-missing': { native: true, state: 'home-many-missing', sel: '#favList>li:nth-child(2) .cov', expect: ['DOCX', 'Bayonnoma-yanvar oyi', 'Oçib bölmaydi'], hide: ['.toast'], move: SHELF_WHOLE },
+  'recent-row-focus': { native: true, state: 'home-focus', sel: '#recent .rrow[data-i="1"]', expect: ['DOCX', 'Shartnoma.docx'], hide: ['#hFab'] },          // the ring lies inside the row
+  'shelf-caption':    { native: true, state: 'home-many', sel: '#favSec .sh-cap', expect: ['Tanlanganlar', '· 5'], langs: LANGS, systemFont: KAA },
+  'shelf-caption-open': { native: true, state: 'home-many-open', sel: '#favSec .sh-cap', expect: ['Tanlanganlar', 'Kamroq körsatiş'], langs: LANGS, systemFont: KAA },
+  'shelf-caption-few': { native: true, state: 'home', sel: '#favSec .sh-cap', expect: ['Tanlanganlar'] },
 };
 
 /* Every target in uz at both widths and in both colour schemes; its other languages at 360 dp, light. */

@@ -1,1 +1,7 @@
-[]
+[
+  {"target": "fav-cover-hyphen", "variant": "w412-dark-t100-uz", "reason": "looked at: the same words break in the same places; 0.7 px over 16 letters, limit 0.65, and the light twin passes", "web": "305aa2f96aef59fd", "native": "821eaed28957629e"},
+  {"target": "recent-row-focus", "variant": "w360-light-t100-uz", "reason": "the tool does not measure an outline on the native side; looked at: the ring is the same to the pixel (colour, 5 px, place), only letters differ as in recent-row", "web": "b2197224d300e32f", "native": "d40d423e8a472c60"},
+  {"target": "recent-row-focus", "variant": "w360-dark-t100-uz", "reason": "the tool does not measure an outline on the native side; looked at: the ring is the same to the pixel (colour, 5 px, place), only letters differ as in recent-row", "web": "d8b81a5666a7f48f", "native": "dc8e20cb1cc111de"},
+  {"target": "recent-row-focus", "variant": "w412-light-t100-uz", "reason": "the tool does not measure an outline on the native side; looked at: the ring is the same to the pixel (colour, 5 px, place), only letters differ as in recent-row", "web": "f330b90f2180c436", "native": "8477601bca793f6e"},
+  {"target": "recent-row-focus", "variant": "w412-dark-t100-uz", "reason": "the tool does not measure an outline on the native side; looked at: the ring is the same to the pixel (colour, 5 px, place), only letters differ as in recent-row", "web": "e33574a5a32679d8", "native": "a28cc4aaf2d0b418"}
+]
