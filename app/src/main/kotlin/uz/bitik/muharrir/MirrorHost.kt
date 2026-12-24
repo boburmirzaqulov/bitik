@@ -13,10 +13,11 @@ import java.util.function.Consumer
  * purpose, scrubbed or not: a database or JSON error may quote what the user stored.
  */
 internal object MirrorHost {
+    /** Logged in numbers only; the emulator tests look for both lines (tests/device). */
     @JvmStatic
-    fun snapshot(context: Context, values: String?, later: String?) = quietly("snapshot") {
-        // logged: a number only; the emulator tests look for it
-        if (values != null && later != null) mirror(context).snapshot(values, later) { keys -> if (keys != null) Log.i(TAG, "mirror: $keys keys") }
+    fun snapshot(context: Context, values: String?) = quietly("snapshot") {
+        Log.i(TAG, "mirror: snapshot received")
+        if (values != null) mirror(context).snapshot(values) { keys, written -> Log.i(TAG, "mirror: $keys keys, $written written") }
     }
 
     @JvmStatic

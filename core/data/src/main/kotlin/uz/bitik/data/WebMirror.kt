@@ -2,6 +2,7 @@ package uz.bitik.data
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Process
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -11,9 +12,9 @@ import java.util.concurrent.Executors
  * share one localStorage, and so one mirror and one queue. The database is opened by the first work on that thread.
  */
 class WebMirror internal constructor(private val store: MirrorStore, private val worker: ExecutorService) {
-    /** At every page start: all bitik.* values as a JSON object, and the keys whose long values follow as a JSON array.
-     *  `done` hears on the background thread how many keys the database holds now, null if that failed. */
-    fun snapshot(values: String, later: String, done: (Int?) -> Unit) = inOrder { done(store.snapshot(values, later)) }
+    /** At every page start: all copied values as a JSON object. `done` hears on the background thread how many keys the
+     *  database holds now and how many of them had to be written; it is not called if that failed. */
+    fun snapshot(values: String, done: (keys: Int, written: Int) -> Unit) = inOrder { store.snapshot(values)?.let { done(it.keys, it.written) } }
 
     fun set(key: String, text: String) = inOrder { store.set(key, text) }
 
@@ -36,7 +37,8 @@ class WebMirror internal constructor(private val store: MirrorStore, private val
                 instance ?: run {
                     val app = context.applicationContext
                     WebMirror(MirrorStore({ Databases.get(app) }, System::currentTimeMillis, onFailure), Executors.newSingleThreadExecutor { work ->
-                        Thread(work, "bitik-mirror").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }      // "background" on Android: the page and its document come first
+                        // the page and its document come first
+                        Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); work.run() }, "bitik-mirror").apply { isDaemon = true }
                     })
                 }.also { instance = it }
             }

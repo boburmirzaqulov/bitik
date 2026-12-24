@@ -1,12 +1,12 @@
 'use strict';
-/* The native copy of localStorage (web/mirror.js): whatever the pages store arrives on the Android side unchanged, at
-   once or by the next page start at the latest; and the pages behave the same when that side fails or is not there.
+/* The native copy of localStorage (web/mirror.js): the lists and settings the pages store arrive on the Android side
+   unchanged, at once or by the next page start at the latest, and nothing else does; and the pages behave the same when that side fails or is not there.
    The Android side is a model here (tests/lib/native.js); the real one is tested in core/data/src/test and on the
    emulator (tests/device/smoke.test.js). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('./lib/app');
-const { openNative } = require('./lib/native');
+const { openNative, COPIED } = require('./lib/native');
 
 let browser;
 test.before(async () => { app.requireBuild(); browser = await app.launch(); });
@@ -16,10 +16,11 @@ const T = { timeout: 120000 };
 const FAV = 'bitik.fav.v1', RECENT = 'bitik.recent.v1', POS = 'bitik.pos.v1';
 const stored = page => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter(k => k.startsWith('bitik.')).sort().map(k => [k, localStorage.getItem(k)])));
 const copied = n => Object.fromEntries([...n.mirror.data].sort((a, b) => a[0] < b[0] ? -1 : 1));
-/** The copy holds exactly what the page stored; `keys` must be among it, so that the comparison cannot be of nothing. */
+const wanted = s => Object.fromEntries(Object.entries(s).filter(([k]) => COPIED.includes(k)));
+/** The copy holds exactly what the page stored under the keys that are copied; `keys` must be among it, so that the comparison cannot be of nothing. */
 async function same(n, keys, what = '') {
   await n.page.waitForTimeout(50);
-  const s = await stored(n.page);
+  const s = wanted(await stored(n.page));
   for (const k of keys) assert.ok(k in s, `${what}: the page itself has no ${k}: ${Object.keys(s)}`);
   assert.deepEqual(copied(n), s, what);
   return s;
@@ -46,6 +47,7 @@ const seed = (data, extra = {}) => `if (!localStorage.getItem('bitik.seeded')) {
 test('first start with data from before: all of it is sent at once, and Diagnostika says the copy is in step', T, async () => {
   const n = await openNative(browser, { seed: seed(OLD, { 'bitik.theme': 'dark', 'boshqa.kalit': 'x' }) });
   assert.equal(n.mirror.calls[0][0], 'snapshot', 'the snapshot comes before any other call');
+  assert.equal(n.mirror.calls[0].length, 2);
   const first = JSON.parse(n.mirror.calls[0][1]);
   assert.deepEqual(JSON.parse(first[FAV]), OLD[FAV]); assert.deepEqual(JSON.parse(first[RECENT]), OLD[RECENT]); assert.deepEqual(JSON.parse(first[POS]), OLD[POS]);
   assert.ok(!('boshqa.kalit' in first), 'only the app\'s own keys');
@@ -104,21 +106,21 @@ test('removing a key and clearing everything; sessionStorage and foreign keys st
   const n = await openNative(browser, { seed: seed(OLD) }), p = n.page;
   const r = await p.evaluate(() => {
     const out = [];
-    localStorage.setItem('bitik.x', 5); out.push(localStorage.getItem('bitik.x'));          // coerced to a string, as ever
-    localStorage.setItem('boshqa', 'x'); sessionStorage.setItem('bitik.sess', 'x'); sessionStorage.removeItem('bitik.sess');
-    out.push(localStorage.setItem('bitik.y', 'z'), localStorage.removeItem('bitik.y'), Storage.prototype.setItem.length);
-    for (const bad of [() => localStorage.setItem('bitik.z'), () => Storage.prototype.setItem.call({}, 'bitik.z', '1'), () => localStorage.setItem('bitik.big', 'x'.repeat(6e6))]) { try { bad(); out.push('no error'); } catch (e) { out.push(e.name); } }
+    localStorage.setItem('bitik.readsize', 115); out.push(localStorage.getItem('bitik.readsize'));          // coerced to a string, as ever
+    localStorage.setItem('boshqa', 'x'); sessionStorage.setItem('bitik.theme', 'dark'); sessionStorage.removeItem('bitik.theme'); localStorage.setItem('bitik.yangi', 'x');
+    out.push(localStorage.setItem('bitik.read', 'z'), localStorage.removeItem('bitik.read'), Storage.prototype.setItem.length);
+    for (const bad of [() => localStorage.setItem('bitik.awake'), () => Storage.prototype.setItem.call({}, 'bitik.awake', '1'), () => localStorage.setItem('bitik.night', 'x'.repeat(6e6))]) { try { bad(); out.push('no error'); } catch (e) { out.push(e.name); } }
     return out;
   });
-  assert.deepEqual(r, ['5', undefined, undefined, 2, 'TypeError', 'TypeError', 'QuotaExceededError']);
-  const s = await same(n, [FAV, 'bitik.x']);
-  assert.ok(!('bitik.y' in s) && !('bitik.big' in s) && !('bitik.z' in s));
-  assert.ok(!n.mirror.calls.some(c => /boshqa|bitik\.sess|bitik\.big/.test(c[1])), 'a call for a key that is none of the copy\'s business');
-  assert.deepEqual(n.mirror.calls.filter(c => c[1] === 'bitik.y').map(c => c[0]), ['set', 'remove']);
-  await p.evaluate(() => { localStorage.clear(); sessionStorage.setItem('bitik.sess', 'x'); sessionStorage.clear(); });
+  assert.deepEqual(r, ['115', undefined, undefined, 2, 'TypeError', 'TypeError', 'QuotaExceededError']);
+  const s = await same(n, [FAV, 'bitik.readsize']);
+  assert.ok(!('bitik.read' in s) && !('bitik.night' in s) && !('bitik.awake' in s));
+  assert.ok(!n.mirror.calls.some(c => /boshqa|bitik\.(theme|yangi|night|awake)/.test(c[1])), 'a call for a key that is none of the copy\'s business');
+  assert.deepEqual(n.mirror.calls.filter(c => c[1] === 'bitik.read').map(c => c[0]), ['set', 'remove']);
+  await p.evaluate(() => { localStorage.clear(); sessionStorage.setItem('bitik.theme', 'x'); sessionStorage.clear(); });
   await p.waitForTimeout(50);
   assert.deepEqual(copied(n), {}); assert.deepEqual(await stored(p), {});
-  assert.deepEqual(n.mirror.calls.at(-1), ['snapshot', '{}', '[]']);
+  assert.deepEqual(n.mirror.calls.at(-1), ['snapshot', '{}']);
   await p.context().close();
 });
 
@@ -136,7 +138,7 @@ test('what was lost on the way is noticed in Diagnostika, and the next page star
   await p.evaluate(() => localStorage.setItem('bitik.night', '1'));
   n.mirror.data.set(FAV, JSON.stringify([{ id: 'a' }, { id: 'b' }]));
   assert.match(await syncLine(p), /farq qiladi \(1\): tanlanganlar 2 \/ 2/);
-  n.mirror.data.set('bitik.eskirgan', 'x');                              // a removal that was lost
+  n.mirror.data.set('bitik.fullHint', '1');                              // a removal that was lost
   await p.reload(); await p.waitForTimeout(500);
   await same(n, [FAV, 'bitik.night']);
   assert.match(await syncLine(p), /^Maʼlumotlar nusxasi mos: tanlanganlar 2,/);
@@ -174,6 +176,8 @@ test('an Android side that never answers: Diagnostika opens at once and says so 
   assert.ok(await p.isVisible('.diag-text')); assert.ok(await p.isHidden('[data-sync]'), 'nothing is said before it is known');
   await p.waitForSelector('[data-sync]:not([hidden])', { timeout: 12000 });
   assert.equal(await p.textContent('[data-sync]'), 'Maʼlumotlar nusxasini tekşirib bölmadi');
+  await p.evaluate(() => { for (let i = 0; i < 40; i++) window.bitikCb('cb' + i, '{"stores":{}}'); });          // an answer after all: nobody waits for it any longer
+  assert.equal(await p.textContent('[data-sync]'), 'Maʼlumotlar nusxasini tekşirib bölmadi');
   await p.context().close();
 });
 
@@ -187,38 +191,40 @@ test('a plain browser: nothing is hooked, nothing is shown', T, async () => {
   await p.context().close();
 });
 
-test('the editor page: its draft and its errors arrive; a long draft is sent seldom, and at once when the page is left', T, async () => {
+test('the editor page: it sends a snapshot of its own; its draft and the error journal never leave the page', T, async () => {
   const n = await openNative(browser, { seed: seed(OLD) }), p = n.page;
   await p.goto(app.BASE + 'editor.html'); await p.waitForTimeout(700);
-  assert.equal(kinds(n).filter(k => k === 'snapshot').length, 2, 'the editor page starts with a snapshot of its own');
+  assert.equal(kinds(n).filter(k => k === 'snapshot').length, 2, 'one for each page');
+  const from = n.mirror.calls.length;
   await p.fill('#title', 'Mening xatim'); await p.waitForTimeout(600);
-  await p.evaluate(() => logErr('sinov', new Error('x')));
-  assert.match((await same(n, ['bitik.doc.v1', 'bitik.errlog.v1', FAV]))['bitik.doc.v1'], /Mening xatim/);
-
-  const drafts = () => n.mirror.calls.filter(c => c[0] === 'set' && c[1] === 'bitik.doc.v1').length;
-  await p.evaluate(() => { document.querySelector('#doc').innerHTML = '<p>' + 'uzun matn '.repeat(20000) + '</p>'; });
-  const before = drafts();
-  for (let i = 0; i < 5; i++) { await p.evaluate(i => { document.querySelector('#doc p').append('q' + i); window.bitikFlush(); }, i); await p.waitForTimeout(100); }
-  assert.equal(drafts(), before, 'a long draft must not be sent at every write');
-  assert.notDeepEqual(copied(n), await stored(p));
-  await p.waitForTimeout(1700);
-  assert.equal(drafts(), before + 1);
-  assert.ok((await same(n, ['bitik.doc.v1']))['bitik.doc.v1'].includes('q4'));
-
-  // left before the delay is over: sent on the way out (the event is made here: a call out of a page that is really
-  // going away does not reach this test, while the phone's bridge has taken it before the page goes on)
-  await p.evaluate(() => { document.querySelector('#doc p').append('oxirgi'); window.bitikFlush(); dispatchEvent(new Event('pagehide')); });
-  await p.waitForTimeout(100);
-  assert.ok(n.mirror.data.get('bitik.doc.v1').includes('oxirgi'), 'the last words were left behind');
-  await p.evaluate(() => { document.querySelector('#doc p').append('eng oxirgi'); window.bitikFlush(); });
-  await p.waitForTimeout(100);
-  assert.ok(n.mirror.data.get('bitik.doc.v1').includes('eng oxirgi'), 'written by a later listener of the same event');
-  // the next page announces the long value and sends it later
+  await p.evaluate(() => { logErr('sinov', new Error('x')); BitikErr.entries(); window.bitikFlush(); I18N.setLang('ru'); });
+  const s = await stored(p);
+  assert.match(s['bitik.doc.v1'], /Mening xatim/); assert.match(s['bitik.errlog.v1'], /sinov/);          // both are there to be sent by mistake
+  await same(n, [FAV, 'bitik.lang']);
+  assert.deepEqual(n.mirror.calls.slice(from), [['set', 'bitik.lang', 'ru']]);
   await p.goto(app.BASE + 'index.html'); await p.waitForTimeout(500);
-  const snap = n.mirror.calls.filter(c => c[0] === 'snapshot').at(-1);
-  assert.deepEqual(JSON.parse(snap[2]), ['bitik.doc.v1']); assert.ok(!('bitik.doc.v1' in JSON.parse(snap[1])));
-  assert.match(await syncLine(p), /^Maʼlumotlar nusxasi mos: /);          // checking sends what is still waiting first
+  assert.ok(!JSON.stringify(n.mirror.calls).includes('Mening xatim') && !JSON.stringify(n.mirror.calls).includes('sinov'));
+  await p.evaluate(() => I18N.setLang('uz'));
+  assert.match(await syncLine(p), /^Maʼlumotlar nusxasi mos: tanlanganlar 1, sönggi fayllar 2, öqiş joylari 1, boşqalar 1$/);
   assert.deepEqual(p.errors, []);
+  await p.context().close();
+});
+
+test('a value of more than 1 MB does not cross the bridge: it leaves the copy and counts as one failure', T, async () => {
+  const n = await openNative(browser, { seed: seed(OLD) }), p = n.page;
+  const max = await p.evaluate(() => BitikMirror.max);
+  await p.evaluate(([k, l]) => localStorage.setItem(k, JSON.stringify(['x'.repeat(l - 4)])), [FAV, max]);          // just short enough
+  assert.equal((await same(n, [FAV]))[FAV].length, max);
+  await p.evaluate(([k, l]) => { for (let i = 0; i < 3; i++) localStorage.setItem(k, JSON.stringify(['x'.repeat(l - 3 + i)])); }, [FAV, max]);
+  await p.waitForTimeout(50);
+  assert.ok(!n.mirror.data.has(FAV), 'an old text in the copy would be a wrong one');
+  assert.ok(n.mirror.calls.every(c => c.every(a => a.length < max + 100)));
+  assert.match(await syncLine(p), /farq qiladi \(1\): tanlanganlar 0 \/ 1, .*; xatolar 1$/);
+  assert.deepEqual(await p.evaluate(() => BitikErr.entries().filter(o => o.w === 'bridge.mirror').map(o => [o.n, o.e, o.m])), [[1, 'RangeError', '']]);
+  await p.click('[data-a="close"]');
+  await p.evaluate(k => localStorage.setItem(k, '[]'), FAV);
+  await same(n, [FAV]);
+  assert.match(await syncLine(p), /^Maʼlumotlar nusxasi mos: tanlanganlar 0,/);
   await p.context().close();
 });
 

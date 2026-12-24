@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "4d74d4d143285c96d7ecbf6ad1b7720d",
+    "identityHash": "817e947d9afa2ef639cff1b41ad1c332",
     "entities": [
       {
         "tableName": "recent_file",
@@ -76,15 +76,6 @@
           ]
         },
         "indices": [
-          {
-            "name": "index_recent_file_ord",
-            "unique": false,
-            "columnNames": [
-              "ord"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_recent_file_ord` ON `${TABLE_NAME}` (`ord`)"
-          },
           {
             "name": "index_recent_file_uri",
             "unique": false,
@@ -324,18 +315,7 @@
           "columnNames": [
             "fileKey"
           ]
-        },
-        "indices": [
-          {
-            "name": "index_reading_position_ord",
-            "unique": false,
-            "columnNames": [
-              "ord"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_reading_position_ord` ON `${TABLE_NAME}` (`ord`)"
-          }
-        ]
+        }
       },
       {
         "tableName": "thumbnail",
@@ -390,33 +370,16 @@
           "columnNames": [
             "fileKey"
           ]
-        },
-        "indices": [
-          {
-            "name": "index_thumbnail_ord",
-            "unique": false,
-            "columnNames": [
-              "ord"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_thumbnail_ord` ON `${TABLE_NAME}` (`ord`)"
-          }
-        ]
+        }
       },
       {
         "tableName": "web_value",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `place` INTEGER NOT NULL, `text` TEXT, `quoted` INTEGER NOT NULL, PRIMARY KEY(`key`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `text` TEXT, `quoted` INTEGER NOT NULL, PRIMARY KEY(`key`))",
         "fields": [
           {
             "fieldPath": "key",
             "columnName": "key",
             "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "place",
-            "columnName": "place",
-            "affinity": "INTEGER",
             "notNull": true
           },
           {
@@ -435,37 +398,6 @@
           "autoGenerate": false,
           "columnNames": [
             "key"
-          ]
-        }
-      },
-      {
-        "tableName": "web_part",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `part` INTEGER NOT NULL, `text` TEXT NOT NULL, PRIMARY KEY(`key`, `part`))",
-        "fields": [
-          {
-            "fieldPath": "key",
-            "columnName": "key",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "part",
-            "columnName": "part",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "text",
-            "columnName": "text",
-            "affinity": "TEXT",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "key",
-            "part"
           ]
         }
       },
@@ -496,7 +428,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4d74d4d143285c96d7ecbf6ad1b7720d')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '817e947d9afa2ef639cff1b41ad1c332')"
     ]
   }
 }

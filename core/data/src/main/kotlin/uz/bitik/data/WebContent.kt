@@ -2,16 +2,21 @@ package uz.bitik.data
 
 import java.util.Locale
 
-/** The localStorage keys whose records have a table of their own. */
+/** The localStorage keys that are copied: these and no others, the same list as KEYS in web/mirror.js (the tests compare them). */
 internal object WebKeys {
     const val RECENT = "bitik.recent.v1"
     const val FAVOURITES = "bitik.fav.v1"
     const val POSITIONS = "bitik.pos.v1"
     const val THUMBNAILS = "bitik.thumbs.v1"
 
-    /** The page is our own, but what comes over the bridge is checked all the same. */
-    private val OURS = Regex("bitik\\.[A-Za-z0-9._-]{1,60}")
-    fun isOurs(key: String) = OURS.matches(key)
+    val ALL: Set<String> = setOf(RECENT, FAVOURITES, POSITIONS, THUMBNAILS) + WebSetting.entries.map { it.key }
+
+    /**
+     * The longest text that is taken, in UTF-16 units: 1 MB, as MAX in web/mirror.js. The page writes some 50 KB at
+     * most (favourites have no limit of their own, but this is well over a thousand). At 3 bytes a unit in UTF-8 it still
+     * fits into the 2 MB in which Android reads a row.
+     */
+    const val MAX_TEXT = 512 * 1024
 }
 
 /** The rows of one typed key. */
@@ -37,40 +42,27 @@ internal sealed interface Rows {
         rows.joinToString(",", "{", "}") { JsonText.quote(key(it)) + ":" + json(it) }
 }
 
-/** SQLite takes this sign away from the start of a text it is given in UTF-16, which is how Android gives it. */
-private fun isByteOrderMark(c: Char) = c == '\uFEFF' || c == '\uFFFE'
-
 /**
- * Characters that SQLite would not give back: it keeps UTF-8, which has no halves of characters (JavaScript has: a title
- * cut at 80 can end with one), a zero ends a text for some of its functions, and see isByteOrderMark().
+ * Characters that SQLite would not give back. It keeps UTF-8, which has no halves of characters (JavaScript has: a title
+ * cut at 80 can end with one); a zero ends a text for some of its functions; it reads U+FFFE and U+FFFF, which are no
+ * characters, back as the replacement sign; and it takes a byte order mark away from the start of a text that it is
+ * given in UTF-16, which is how Android gives it.
  */
-private fun isLost(s: String, i: Int) = s[i] == '\u0000' || JsonText.isHalf(s, i) || i == 0 && isByteOrderMark(s[i])
+private fun isLost(s: String, i: Int) = when (s[i]) {
+    '\u0000', '\uFFFE', '\uFFFF' -> true
+    '\uFEFF' -> i == 0
+    else -> JsonText.isHalf(s, i)
+}
 
 /** A text in the form in which the database keeps it. */
-internal data class StoredText(val quoted: Boolean, val parts: List<String>) {
-    fun text(): String {
-        val whole = if (parts.size == 1) parts[0] else parts.joinToString("")
-        return if (quoted) checkNotNull(JsonText.string(whole)) { "stored text" } else whole
-    }
+internal data class StoredText(val quoted: Boolean, val stored: String) {
+    fun text(): String = if (quoted) checkNotNull(JsonText.string(stored)) { "stored text" } else stored
 
     companion object {
-        /** At most 3 bytes a character in UTF-8: far below the 2 MB in which Android reads a row. */
-        const val PART = 200_000
-
         fun of(text: String): StoredText {
-            val quoted = text.indices.any { isLost(text, it) || isByteOrderMark(text[it]) }
-            // a mark is dangerous at the start of a text, and so of any part: none is left as it is
-            val s = if (quoted) JsonText.quote(text).replace("\uFEFF", "\\ufeff").replace("\uFFFE", "\\ufffe") else text
-            if (s.length <= PART) return StoredText(quoted, listOf(s))
-            val parts = ArrayList<String>(s.length / PART + 1)
-            var at = 0
-            while (at < s.length) {
-                var end = minOf(at + PART, s.length)
-                if (end < s.length && s[end - 1].isHighSurrogate()) end--      // never between the two halves of a character
-                parts.add(s.substring(at, end))
-                at = end
-            }
-            return StoredText(quoted, parts)
+            val quoted = text.indices.any { isLost(text, it) }
+            // JSON.stringify, and so quote(), escapes the zero and the halves, but not the other two
+            return StoredText(quoted, if (quoted) JsonText.quote(text).replace("\uFFFE", "\\ufffe").replace("\uFFFF", "\\uffff") else text)
         }
     }
 }
@@ -80,8 +72,12 @@ internal data class WebContent(val key: String, val rows: Rows?, val text: Store
     /** The value of the key, character for character. */
     fun original(): String = text?.text() ?: checkNotNull(rows) { "no content" }.text()
 
-    /** Records of a typed key, 1 for any other. */
-    val count: Int get() = rows?.count ?: 1
+    /** Records of a typed key, 1 for any other. Counted in the text where that is kept: not every record in it has a row then. */
+    val count: Int get() = when {
+        rows == null -> 1
+        text == null -> rows.count
+        else -> text.text().let { t -> if (rows is Rows.Recent || rows is Rows.Favourites) JsonText.items(t)?.size else JsonText.fields(t)?.size } ?: 0
+    }
 }
 
 /**
@@ -113,8 +109,9 @@ internal object WebMapper {
     private fun <R> byKey(text: String, row: (String, Int, String) -> R): List<R> {
         // as in JSON.parse: a repeated name keeps its first place and its last value
         val byName = LinkedHashMap<String, String>()
-        for (m in JsonText.members(text).orEmpty()) byName[storable(m.name)] = m.raw
-        return byName.entries.asSequence().filter { it.key.length <= MAX_FIELD }.take(MAX_ROWS)
+        for (m in JsonText.members(text).orEmpty()) byName[m.name] = m.raw
+        // a name that SQLite would change gets no row: it could turn into the name of another file
+        return byName.entries.asSequence().filter { it.key.length <= MAX_FIELD && storable(it.key) == it.key }.take(MAX_ROWS)
             .mapIndexed { i, (name, raw) -> row(name, i, raw) }.toList()
     }
 
@@ -124,7 +121,7 @@ internal object WebMapper {
         return RecentRow(
             ord = ord, uri = exact(f["uri"]), name = name, nameFold = foldForSearch(name.orEmpty()), ext = extensionOf(name),
             mime = exact(f["mime"]), size = JsonText.long(f["size"]), openedAt = JsonText.long(f["t"]),
-            fileKey = fileKey(name, f["size"]), json = stored(raw),
+            fileKey = fileKey(f["name"], f["size"]), json = stored(raw),
         )
     }
 
@@ -136,7 +133,7 @@ internal object WebMapper {
             ord = ord, favId = exact(f["id"]), uri = exact(f["uri"]), src = exact(f["src"])?.takeIf { it.isNotEmpty() },
             name = name, nameFold = foldForSearch(name.orEmpty()), title = title, titleFold = foldForSearch(title.orEmpty()),
             ext = extensionOf(name), mime = exact(f["mime"]), size = JsonText.long(f["size"]), addedAt = JsonText.long(f["t"]),
-            copied = JsonText.boolean(f["copied"]) ?: false, fileKey = fileKey(name, f["size"]), json = stored(raw),
+            copied = JsonText.boolean(f["copied"]) ?: false, fileKey = fileKey(f["name"], f["size"]), json = stored(raw),
         )
     }
 
@@ -184,6 +181,14 @@ internal object WebMapper {
         return if (ext.isNotEmpty() && ext.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }) ext.lowercase(Locale.ROOT) else ""
     }
 
-    /** name + '|' + (size || 0): posKey(), thumbKey() and recentMeta() of web/index.html. */
-    private fun fileKey(name: String?, size: String?): String? = if (name == null) null else name + "|" + (JsonText.long(size) ?: 0)
+    /**
+     * name + '|' + (size || 0): posKey(), thumbKey() and recentMeta() of web/index.html. The app writes whole numbers;
+     * for them, and for everything JavaScript takes for false, this is exactly what the page makes. For any other size
+     * (a text, a fraction, more than 2^53) and for a name that is not kept as it is, the key is unknown.
+     */
+    private fun fileKey(name: String?, size: String?): String? {
+        val n = exact(name) ?: return null
+        val s = if (size == null || size == "null" || size == "false" || size == "\"\"") 0 else JsonText.long(size) ?: return null
+        return "$n|$s"
+    }
 }

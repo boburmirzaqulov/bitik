@@ -14,7 +14,7 @@ import androidx.room.migration.Migration
  * from step two on this is the only copy of the user's data, and a fallback left behind would delete it silently.
  */
 @Database(
-    entities = [RecentRow::class, FavouriteRow::class, PositionRow::class, ThumbnailRow::class, ValueRow::class, PartRow::class, InfoRow::class],
+    entities = [RecentRow::class, FavouriteRow::class, PositionRow::class, ThumbnailRow::class, ValueRow::class, InfoRow::class],
     version = BitikDatabase.VERSION,
     exportSchema = true,
 )
@@ -39,7 +39,12 @@ internal abstract class BitikDatabase : RoomDatabase() {
          */
         private const val FILE = "bitik.db"
 
-        fun open(context: Context): BitikDatabase =
-            Room.databaseBuilder(context, BitikDatabase::class.java, FILE).addMigrations(*MIGRATIONS).build()
+        /**
+         * The answer to a damaged database file is to delete it, in Android's default handler as in Room's
+         * (SupportSQLiteOpenHelper.Callback.onCorruption): the next open finds an empty one. While this is a shadow that is harmless, the next page start fills it again.
+         * TO BE REPLACED before this becomes the only copy (step two): the file must then be set aside and rescued.
+         */
+        fun open(context: Context, file: String = FILE): BitikDatabase =
+            Room.databaseBuilder(context, BitikDatabase::class.java, file).addMigrations(*MIGRATIONS).build()
     }
 }

@@ -24,7 +24,7 @@ const BRIDGE = `(() => {
     thumbClear() { nat('clear'); },
     thumbList(cbId) { nat('list').then(r => cb(cbId, r)); },
     // the real ones take strings and return at once; what the queue behind them does, the page never sees
-    mirrorSnapshot(values, later) { nat('mirror', 'snapshot', values, later); },
+    mirrorSnapshot(values) { nat('mirror', 'snapshot', values); },
     mirrorSet(key, text) { nat('mirror', 'set', key, text); },
     mirrorRemove(key) { nat('mirror', 'remove', key); },
     mirrorState(cbId) { nat('mirror', 'state').then(r => { if (r) cb(cbId, r); }); }
@@ -39,7 +39,8 @@ function digest(text) {
   for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5BD1E995); b ^= b >>> 15; }
   return [a, b].map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
 }
-const LISTS = ['bitik.recent.v1', 'bitik.fav.v1'], MAPS = ['bitik.pos.v1', 'bitik.thumbs.v1'], KEY = /^bitik\.[A-Za-z0-9._-]{1,60}$/;
+const LISTS = ['bitik.recent.v1', 'bitik.fav.v1'], MAPS = ['bitik.pos.v1', 'bitik.thumbs.v1'];
+const COPIED = [...LISTS, ...MAPS, 'bitik.lang', 'bitik.theme', 'bitik.night', 'bitik.awake', 'bitik.thumbs', 'bitik.read', 'bitik.readsize', 'bitik.fullHint'];          // WebKeys.ALL
 function recordsOf(key, text) {
   if (!LISTS.includes(key) && !MAPS.includes(key)) return 1;
   try { const v = JSON.parse(text); return v && typeof v === 'object' && Array.isArray(v) === LISTS.includes(key) ? Object.keys(v).length : 0; } catch { return 0; }
@@ -52,15 +53,12 @@ class Mirror {
     const call = [op, a, b].filter(x => x !== undefined);
     if (op !== 'state') this.calls.push(call);
     if (op !== 'state' && this.drop(call)) return null;
+    // a call the real side would refuse is a mistake of the page: it shows up as an unhandled rejection in page.errors
     if (![a, b].every(x => x === undefined || typeof x === 'string')) throw new Error('the bridge takes strings: ' + op);
-    if (op === 'set' && KEY.test(a)) this.data.set(a, b);
-    if (op === 'remove') this.data.delete(a);
-    if (op === 'snapshot') {
-      const now = JSON.parse(a), later = JSON.parse(b);
-      for (const k of [...this.data.keys()]) if (!(k in now) && !later.includes(k)) this.data.delete(k);
-      for (const [k, v] of Object.entries(now)) if (KEY.test(k)) this.data.set(k, v);
-      this.lastSnapshot = Date.now();
-    }
+    const known = k => { if (!COPIED.includes(k)) throw new Error('refused by the native side: ' + k); return k; };
+    if (op === 'set') this.data.set(known(a), b);
+    if (op === 'remove') this.data.delete(known(a));
+    if (op === 'snapshot') { this.data = new Map(Object.entries(JSON.parse(a)).map(([k, v]) => [known(k), v])); this.lastSnapshot = Date.now(); }
     if (op !== 'state' || this.silent) return null;
     return { stores: Object.fromEntries([...this.data].map(([k, v]) => [k, [recordsOf(k, v), digest(v)]])), snapshot: this.lastSnapshot, failures: this.failures };
   }
@@ -121,4 +119,4 @@ async function openNative(browser, opts = {}) {
   return { page, calls, store, mirror, open, put };
 }
 
-module.exports = { openNative, MIME, digest };
+module.exports = { openNative, MIME, COPIED };

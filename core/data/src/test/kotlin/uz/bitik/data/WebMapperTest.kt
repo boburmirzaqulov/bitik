@@ -64,10 +64,11 @@ class WebMapperTest {
     }
 
     @Test fun `every odd text comes back exactly`() {
-        for (key in listOf(WebKeys.RECENT, WebKeys.FAVOURITES, WebKeys.POSITIONS, WebKeys.THUMBNAILS, "bitik.other")) for (text in Samples.ODD) {
+        for (key in listOf(WebKeys.RECENT, WebKeys.FAVOURITES, WebKeys.POSITIONS, WebKeys.THUMBNAILS, "bitik.read")) for (text in Samples.ODD) {
             val c = WebMapper.map(key, text)
             assertEquals(text, c.original(), "$key: ${text.take(60)}")
-            c.text?.parts?.forEach { assertTrue(it.length <= StoredText.PART); assertTrue(it.indices.none { i -> JsonText.isHalf(it, i) || it[i] == '\u0000' }); assertTrue(!it.startsWith("\uFEFF")) }
+            c.text?.stored?.let { assertTrue(it.indices.none { i -> JsonText.isHalf(it, i) || it[i] in "\u0000\uFFFE\uFFFF" }); assertTrue(!it.startsWith("\uFEFF")) }
+            c.rows?.let { assertTrue(it.count <= c.count) }
         }
     }
 
@@ -92,7 +93,7 @@ class WebMapperTest {
         val r = recents("""[{"uri":7,"name":{"x":1},"mime":null,"size":"12","t":"kecha"},null,5]""")
         assertEquals(3, r.size)
         for (x in r) { assertNull(x.uri); assertNull(x.name); assertNull(x.mime); assertNull(x.size); assertNull(x.openedAt); assertNull(x.fileKey); assertNull(x.toModel()) }
-        assertEquals(1500, recents("""[{"size":1.5e3}]""").single().size)
+        assertEquals(1500, recents("""[{"size":1.5e3}]""").single().size); assertNull(recents("""[{"size":1.5}]""").single().size)
         assertNull(recents("""[{"size":123456789012345678901234567890}]""").single().size)
         assertNull(positions("""{"a|1":{"p":99999999999,"y":1E400}}""").single().run { page ?: y })
         val long = recents("""[{"uri":"${"u".repeat(9000)}","name":"${"n".repeat(9000)}"}]""").single()
@@ -105,12 +106,13 @@ class WebMapperTest {
         assertNull(WebMapper.map(WebKeys.FAVOURITES, """[{"uri":"a","name":"x","title":"kesik \ud83d"}]""").text, "the escaped record itself is plain text")
     }
 
-    @Test fun `long texts are cut between characters`() {
-        val s = "a" + "😀".repeat(StoredText.PART)          // the cut falls into the middle of a pair
-        val t = StoredText.of(s)
-        assertEquals(3, t.parts.size); assertEquals(StoredText.PART - 1, t.parts[0].length); assertEquals(s, t.text())
-        assertEquals(1, StoredText.of("a".repeat(StoredText.PART)).parts.size)
-        assertEquals(listOf(""), StoredText.of("").parts)
+    @Test fun `a file key is what the page makes, or unknown`() {
+        fun key(name: String, size: String) = recents("""[{"uri":"a","name":$name,"size":$size}]""").single().fileKey
+        assertEquals("a|0", key("\"a\"", "null")); assertEquals("a|1000", key("\"a\"", "1e3")); assertNull(key("\"a\"", "\"123\"")); assertNull(key("\"a\"", "1.5"))
+        assertNull(key("\"kesik \\ud83d\"", "1"), "the changed name could be another file's"); assertNull(key("\"${"n".repeat(9000)}\"", "1"))
+        // such a name has no row among the positions either, but is counted: the page counts it too
+        val c = WebMapper.map(WebKeys.POSITIONS, """{"kesik \ud83d|1":{"t":1},"b|2":{"t":2}}""")
+        assertEquals(1, c.rows!!.count); assertEquals(2, c.count)
     }
 
     @Test fun `the extension, as the page finds it`() {

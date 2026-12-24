@@ -800,6 +800,8 @@ const saveFav = l => { try { localStorage.setItem(FKEY, JSON.stringify(l)); } ca
 const CB = new Map(); let cbN = 0;
 window.bitikCb = (id, json) => { const f = CB.get(id); CB.delete(id); if (f) { let v = null; try { v = JSON.parse(json); } catch (e) { logErr('bridge.cb', e); } f(v); } };
 const nativeCall = (method, ...args) => new Promise(res => { const id = 'cb' + (++cbN); CB.set(id, res); try { NATIVE[method](...args, id); } catch (e) { logErr('bridge.' + method, e); CB.delete(id); res(null); } });
+/* the same for a call that may never be answered: null after ms, and nothing waits for it any longer */
+const nativeAsk = (method, ms) => new Promise(res => { const id = 'cb' + (++cbN), end = v => { clearTimeout(t); CB.delete(id); res(v); }, t = setTimeout(end, ms, null); CB.set(id, end); try { NATIVE[method](id); } catch (e) { logErr('bridge.' + method, e); end(null); } });
 const favOf = f => f ? loadFav().find(x => x.uri === f.uri || (f.uri && x.src === f.uri) || (f.favId && x.id === f.favId)) : null;
 const canFav = () => !!(NATIVE && NATIVE.favAdd && cur && (cur.token || cur.blob));
 /* A favourite can carry a name of its owner's choosing (e.title): phone and messenger file names say nothing
@@ -3190,7 +3192,7 @@ function openDiag(){
   let text = '', sync;          // sync: what mirror.js found; undefined until the phone has answered
   const paintSync = () => { const p = me.querySelector('[data-sync]'); p.hidden = sync === undefined; p.textContent = p.hidden ? '' : syncText(sync); };
   const render = () => { const d = diagText(); text = d.text; me.querySelector('.diag-text').textContent = text; me.querySelector('.diag-empty').hidden = d.count > 0; paintSync(); };
-  if (window.BitikMirror) BitikMirror.check(nativeCall).catch(e => { logErr('mirror.check', e); return null; }).then(r => { sync = r; paintSync(); });
+  if (window.BitikMirror) BitikMirror.check(m => nativeAsk(m, 8000)).catch(e => { logErr('mirror.check', e); return null; }).then(r => { sync = r; paintSync(); });
   me.addEventListener('click', e => {
     if (e.target === me) { closeDlg(); return; }
     const a = e.target.closest('[data-a]'); if (!a) return;

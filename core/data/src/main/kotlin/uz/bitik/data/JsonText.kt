@@ -45,11 +45,10 @@ internal object JsonText {
         return raw.toDoubleOrNull()?.takeIf { it.isFinite() }
     }
 
-    /** A whole number (a size, a time in ms); what is not whole is cut, what does not fit is null. */
+    /** A whole number (a size, a time in ms) that JavaScript holds exactly; null for a fraction or a larger one. */
     fun long(raw: String?): Long? {
-        raw?.toLongOrNull()?.let { return it }
         val d = number(raw) ?: return null
-        return if (d > -MAX_EXACT && d < MAX_EXACT) d.toLong() else null
+        return if (d > -MAX_EXACT && d < MAX_EXACT && d == Math.rint(d)) d.toLong() else null
     }
 
     fun int(raw: String?): Int? = long(raw)?.takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }?.toInt()
@@ -86,7 +85,7 @@ internal object JsonText {
         }
     }
 
-    private const val MAX_EXACT = 9.007199254740992E15   // 2^53: beyond it a Double no longer holds every whole number
+    private const val MAX_EXACT = 9.007199254740992E15   // 2^53: beyond it a Double, and so JavaScript, no longer holds every whole number
     private const val MAX_DEPTH = 200                    // the app's records are 3 deep; a hostile text must not overflow the stack
 
     /** `found` is told about every direct child of the outermost array or object: (name or "", start, end). */

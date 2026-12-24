@@ -14,7 +14,6 @@ import androidx.room.Transaction
 internal abstract class MirrorDao {
     @Query("SELECT `key` FROM web_value ORDER BY `key`") abstract fun keys(): List<String>
     @Query("SELECT * FROM web_value WHERE `key` = :key") abstract fun value(key: String): ValueRow?
-    @Query("SELECT text FROM web_part WHERE `key` = :key ORDER BY part") abstract fun parts(key: String): List<String>
     @Query("SELECT * FROM recent_file ORDER BY ord, rowId") abstract fun recent(): List<RecentRow>
     @Query("SELECT * FROM favourite ORDER BY ord, rowId") abstract fun favourites(): List<FavouriteRow>
     @Query("SELECT * FROM reading_position ORDER BY ord") abstract fun positions(): List<PositionRow>
@@ -22,7 +21,6 @@ internal abstract class MirrorDao {
     @Query("SELECT value FROM mirror_info WHERE name = :name") abstract fun info(name: String): Long?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) protected abstract fun putValue(row: ValueRow)
-    @Insert protected abstract fun putParts(rows: List<PartRow>)
     @Insert protected abstract fun addRecent(rows: List<RecentRow>)
     @Insert protected abstract fun addFavourites(rows: List<FavouriteRow>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) protected abstract fun putPositions(rows: List<PositionRow>)
@@ -30,7 +28,6 @@ internal abstract class MirrorDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract fun putInfo(row: InfoRow)
 
     @Query("DELETE FROM web_value WHERE `key` = :key") protected abstract fun dropValue(key: String)
-    @Query("DELETE FROM web_part WHERE `key` = :key") protected abstract fun dropParts(key: String)
     @Query("DELETE FROM recent_file") protected abstract fun dropRecent()
     @Query("DELETE FROM favourite") protected abstract fun dropFavourites()
     @Query("DELETE FROM reading_position WHERE fileKey = :fileKey") protected abstract fun dropPosition(fileKey: String)
@@ -47,12 +44,7 @@ internal abstract class MirrorDao {
             WebKeys.THUMBNAILS -> Rows.Thumbnails(thumbnails())
             else -> null
         }
-        val text = when (v.place) {
-            ValueRow.IN_ROWS -> null
-            ValueRow.INLINE -> StoredText(v.quoted, listOf(v.text.orEmpty()))
-            else -> StoredText(v.quoted, parts(key))
-        }
-        return WebContent(key, rows, text)
+        return WebContent(key, rows, v.text?.let { StoredText(v.quoted, it) })
     }
 
     /** All or nothing: a process killed half way leaves the key as it was. */
@@ -65,7 +57,6 @@ internal abstract class MirrorDao {
         if (change.putPositions.isNotEmpty()) putPositions(change.putPositions)
         change.dropThumbnails.forEach { dropThumbnail(it) }
         if (change.putThumbnails.isNotEmpty()) putThumbnails(change.putThumbnails)
-        dropParts(key)
-        if (change.value == null) dropValue(key) else { putValue(change.value); if (change.parts.isNotEmpty()) putParts(change.parts) }
+        if (change.value == null) dropValue(key) else putValue(change.value)
     }
 }

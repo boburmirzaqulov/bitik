@@ -283,10 +283,11 @@ scenario('starring a PDF and a Word file keeps a cover for each; unstarring dele
 
 /* The native copy of what the page stores (web/mirror.js -> the bridge -> the Room database of :core:data), on a real
    device: Diagnostika compares the page's localStorage with what is read back from the database, count by count and by
-   fingerprint, and says "in step" only if all of it agrees. After the process was killed the counts can come from
-   nowhere but the disk; the log line about the snapshot says how many keys the database holds. */
+   fingerprint, and says "in step" only if all of it agrees. That alone would not show that anything survived the
+   process: the new page sends everything again before it asks. The log line does: "mirror: N keys, M written" says how
+   many of the keys the database had to change to agree with the page, and after a restart that must be none. */
 scenario('the native copy of the lists is in step: after starring and renaming, and again in a new process', async () => {
-  const KEYS = /^mirror: (\d+) keys$/;
+  const TAKEN = /^mirror: (\d+) keys, (\d+) written$/;
   const plain = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const line = new RegExp(ui('Maʼlumotlar nusxasi mos: tanlanganlar {f}, sönggi fayllar {r}, öqiş joylari {p}, boşqalar {o}').split(/\{\w\}/).map(plain).join('(\\d+)'));
   const tapOn = async (what, label, ready = () => true) => {
@@ -312,17 +313,18 @@ scenario('the native copy of the lists is in step: after starring and renaming, 
   await d.waitScreen('the name dialog closed', s => !s.has(ui('Saqlaş')));
   await tapOn('the ⋮ button again', 'Boşqa amallar');
   await tapOn('the document menu of a favourite', 'Nomini özgartiriş');
-  // the field has the focus with everything selected, so typing replaces the name
-  await d.waitScreen('the rename dialog', s => s.has(ui('Nomi')) && s.has(ui('Saqlaş')));
+  // the field comes with the old name in it: its own clear button empties it and gives it the focus, then goes away
+  await tapOn('the rename dialog', 'Tozalaş', s => s.has(ui('Nomi')) && s.has(ui('Saqlaş')));
+  await d.waitScreen('the emptied field', s => s.has(ui('Nomi')) && s.has(ui('Saqlaş')) && !s.has(ui('Tozalaş')));
   d.sh('input text Shartnoma7');
-  await tapOn('the new name typed, the button in reach', 'Saqlaş', s => s.has({ contains: 'Shartnoma7' }));
+  await tapOn('the new name alone in the field, the button in reach', 'Saqlaş', s => s.has(/^Shartnoma7\b/));
   await d.waitScreen('the new name in the top bar', s => s.has('Shartnoma7') && !s.has(ui('Saqlaş')));
   d.back();
   await d.waitScreen('the favourite on the shelf', s => isHome(s) && s.has({ contains: 'Shartnoma7' }));
   const first = await counts();
   assert.deepEqual([first.favs, first.recents], [1, 1], JSON.stringify(first));
 
-  const snapshots = () => d.appNotes().filter(l => KEYS.test(l));
+  const snapshots = () => d.appNotes().map(l => l.match(TAKEN)).filter(Boolean).map(m => ({ keys: +m[1], written: +m[2] }));
   const starts = snapshots().length;
   assert.ok(starts >= 1, 'the database took the snapshot of the first start: ' + JSON.stringify(d.appNotes()));
   await d.killInBackground(PKG);
@@ -330,7 +332,9 @@ scenario('the native copy of the lists is in step: after starring and renaming, 
   await d.waitScreen('the favourite after the restart', s => isHome(s) && s.has({ contains: 'Shartnoma7' }));
   assert.notEqual(d.pidof(PKG), pid, 'a new process');
   await d.waitFor('the snapshot of the new process', () => snapshots().length > starts || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
-  assert.ok(+snapshots().pop().match(KEYS)[1] >= 2, 'at least the favourites and the recent files: ' + JSON.stringify(snapshots()));
+  const again = snapshots()[starts];
+  assert.ok(again.keys >= 2, 'at least the favourites and the recent files: ' + JSON.stringify(again));
+  assert.equal(again.written, 0, 'the database of the first process already held all that the page has: ' + JSON.stringify(again));
   const second = await counts();
   assert.deepEqual([second.favs, second.recents, second.places], [first.favs, first.recents, first.places], 'the same after the restart');
   const notes = d.appNotes();

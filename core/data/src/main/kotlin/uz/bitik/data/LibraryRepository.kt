@@ -21,7 +21,7 @@ data class ReadingPosition(val y: Double, val page: Int?, val pageOffset: Double
 data class Thumbnail(val id: String, val isPhoto: Boolean, val width: Int, val height: Int)
 
 /** A setting that only the page interprets so far; null when the user never touched it. */
-enum class WebSetting(internal val key: String) {
+enum class WebSetting(val key: String) {
     LANGUAGE("bitik.lang"),               // uz | uzc | kaa | ru | en; none: the phone's language
     THEME("bitik.theme"),                 // system | light | dark; none: system
     NIGHT_READING("bitik.night"),         // "1" | "0"; none: off
@@ -39,7 +39,7 @@ enum class WebSetting(internal val key: String) {
 class LibraryRepository internal constructor(private val database: () -> BitikDatabase) {
     private val dao by lazy { database().library() }
 
-    fun recentFiles(): Flow<List<RecentFile>> = dao.recent().map { rows -> rows.mapNotNull { it.toModel() } }.distinctUntilChanged()
+    fun recentFiles(): Flow<List<RecentFile>> = dao.recent().map(::shown).distinctUntilChanged()
 
     fun favourites(): Flow<List<Favourite>> = dao.favourites().map { rows -> rows.mapNotNull { it.toModel() } }.distinctUntilChanged()
 
@@ -52,9 +52,12 @@ class LibraryRepository internal constructor(private val database: () -> BitikDa
         dao.thumbnails().map { rows -> rows.mapNotNull { r -> r.toModel()?.let { r.fileKey to it } }.toMap() }.distinctUntilChanged()
 
     /** Files whose name, or whose favourite's title, contains `query`, as the web home screen finds them; all for a blank one. */
-    suspend fun findRecentFiles(query: String): List<RecentFile> = dao.findRecent(foldForSearch(query.trim())).mapNotNull { it.toModel() }
+    suspend fun findRecentFiles(query: String): List<RecentFile> = shown(dao.findRecent(foldQuery(query)))
 
-    suspend fun findFavourites(query: String): List<Favourite> = dao.findFavourites(foldForSearch(query.trim())).mapNotNull { it.toModel() }
+    /** The page drops files from a messenger's cache every time it reads the list, not only when it writes it: so does this. */
+    private fun shown(rows: List<RecentRow>) = rows.mapNotNull { it.toModel() }.filterNot { isTemporaryFile(it.uri) }
+
+    suspend fun findFavourites(query: String): List<Favourite> = dao.findFavourites(foldQuery(query)).mapNotNull { it.toModel() }
 
     fun setting(setting: WebSetting): Flow<String?> = dao.setting(setting.key).distinctUntilChanged()
 
@@ -74,3 +77,8 @@ internal fun FavouriteRow.toModel(): Favourite? =
 internal fun PositionRow.toModel() = ReadingPosition(y ?: 0.0, page, pageOffset ?: 0.0, pageCount, savedAt ?: 0)
 
 internal fun ThumbnailRow.toModel(): Thumbnail? = thumbId?.let { Thumbnail(it, kind == "p", width ?: 0, height ?: 0) }
+
+/** TEMP_SOURCE of web/index.html: files the app loses access to (a messenger's temporary cache), and its own copies of favourites. */
+private val TEMPORARY = Regex("^content://([^/]*(telegram|challegram|nekogram|nekox|plus\\.messenger)|uz\\.bitik\\.muharrir\\.fav)", RegexOption.IGNORE_CASE)
+
+internal fun isTemporaryFile(uri: String) = TEMPORARY.containsMatchIn(uri)

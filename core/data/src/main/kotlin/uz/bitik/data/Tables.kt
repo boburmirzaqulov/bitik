@@ -12,7 +12,11 @@ import androidx.room.PrimaryKey
  *   bitik.fav.v1      [record, ...]            -> favourite, one row per record
  *   bitik.pos.v1      {"name|size": record}    -> reading_position, one row per record
  *   bitik.thumbs.v1   {"name|size": record}    -> thumbnail, one row per record
- *   every other bitik.* key                    -> web_value, the text itself
+ *   the settings (WebSetting)                 -> web_value, the text itself
+ *
+ * and nothing else: WebKeys has the whole list. Two keys are left out on purpose. The editor's draft (bitik.doc.v1) is
+ * the text of the user's document, up to megabytes of it, written again at every pause in typing; the error journal
+ * (bitik.errlog.v1) belongs to the page. No native screen needs either.
  *
  * Every row keeps its record as the page wrote it (`json`). The other columns are what the native home screen will ask
  * for: they are derived from `json`, may be null (an old or damaged record), and can be derived again at any time.
@@ -21,12 +25,15 @@ import androidx.room.PrimaryKey
  * whatever it was.
  *
  * `ord` is the place in the stored list or object, 0 first; the lists are shown in that order (newest first).
+ * `rowId` of the two lists is only there to have a key: a list is written whole, so every row gets a new one with every
+ * change. Nothing may remember it or tell rows apart by it: that is what `favId` and `uri` are for.
  * `fileKey` is "name|size", by which the web app knows a file again: it links a file to its reading position and picture.
  */
 
 /** A recently opened file: { uri, name, mime, size, t } (addRecent in web/index.html), at most 40. */
-@Entity(tableName = "recent_file", indices = [Index("ord"), Index("uri"), Index("fileKey")])
+@Entity(tableName = "recent_file", indices = [Index("uri"), Index("fileKey")])
 internal data class RecentRow(
+    /** New with every change of the list: see above. [uri] is what stays. */
     @PrimaryKey(autoGenerate = true) val rowId: Long = 0,
     val ord: Int,
     val uri: String?,
@@ -39,6 +46,7 @@ internal data class RecentRow(
     val size: Long?,
     /** When it was last opened (ms since 1970). */
     val openedAt: Long?,
+    /** null when it cannot be told for certain: a wrong one would show another file's reading position. */
     val fileKey: String?,
     val json: String,
 )
@@ -46,6 +54,7 @@ internal data class RecentRow(
 /** A favourite: { id, uri, src, name, mime, size, t, copied, title? } (addFav in web/index.html). */
 @Entity(tableName = "favourite", indices = [Index("ord"), Index("favId"), Index("uri"), Index("src"), Index("fileKey")])
 internal data class FavouriteRow(
+    /** New with every change of the list: see above. [favId] and [uri] are what stays. */
     @PrimaryKey(autoGenerate = true) val rowId: Long = 0,
     val ord: Int,
     val favId: String?,
@@ -69,7 +78,7 @@ internal data class FavouriteRow(
 
 /** Where reading stopped: { t, y, x, z, p?, f?, n?, s?, r?, a? } (savePos in web/index.html), at most 150. `a` (the text at
  *  the top of a reflowing view) is only in [json]: nothing outside the viewer needs it. */
-@Entity(tableName = "reading_position", indices = [Index("ord")])
+@Entity(tableName = "reading_position")
 internal data class PositionRow(
     @PrimaryKey val fileKey: String,
     val ord: Int,
@@ -88,7 +97,7 @@ internal data class PositionRow(
 )
 
 /** A small picture kept by the Android side under [thumbId]: { id, t, k, w, h } (web/thumbs.js), at most 80. */
-@Entity(tableName = "thumbnail", indices = [Index("ord")])
+@Entity(tableName = "thumbnail")
 internal data class ThumbnailRow(
     @PrimaryKey val fileKey: String,
     val ord: Int,
@@ -106,24 +115,11 @@ internal data class ThumbnailRow(
 @Entity(tableName = "web_value")
 internal data class ValueRow(
     @PrimaryKey @ColumnInfo(name = "key") val key: String,
-    /** Where its text is: [IN_ROWS], [INLINE] or [IN_PARTS]. */
-    val place: Int,
-    /** The text, for [INLINE]. */
+    /** The text; null when the rows of the key's own table give it back by themselves. */
     val text: String?,
     /** SQLite cannot hold this text as it is, so it is kept as a JSON string (see StoredText). */
     val quoted: Boolean,
-) {
-    companion object {
-        /** The rows of the key's own table are its text. */
-        const val IN_ROWS = 0
-        const val INLINE = 1
-        /** In web_part: Android cannot read a row of more than about 2 MB back, and the editor's draft can be longer. */
-        const val IN_PARTS = 2
-    }
-}
-
-@Entity(tableName = "web_part", primaryKeys = ["key", "part"])
-internal data class PartRow(val key: String, val part: Int, val text: String)
+)
 
 /** Facts about the mirror itself: see MirrorStore. */
 @Entity(tableName = "mirror_info")

@@ -32,23 +32,23 @@ internal class MirrorStore(
 ) {
     private val failures = AtomicInteger()
 
-    /**
-     * Everything the page has: `values` is an object { key: text }, `later` an array of the keys whose (long) values
-     * follow by set(). A key in neither no longer exists. Answers how many keys the database holds then, null if it failed.
-     */
-    fun snapshot(values: String, later: String): Int? = guarded("snapshot") {
-        val now = requireNotNull(JsonText.fields(values)) { "values" }.filterKeys(WebKeys::isOurs)
-        val follow = requireNotNull(JsonText.items(later)) { "later" }.mapNotNull(JsonText::string).toSet()
-        for (key in dao.keys()) if (key !in now && key !in follow) remove(key)
+    /** What a snapshot found: how many keys the database holds now, and how many of them had to be changed for that. */
+    data class Reconciled(val keys: Int, val written: Int)
+
+    /** Everything the page has, as a JSON object { key: text }. A key that is not in it no longer exists. null if it failed. */
+    fun snapshot(values: String): Reconciled? = guarded("snapshot") {
+        val now = requireNotNull(JsonText.fields(values)) { "values" }
+        var written = 0
+        for (key in dao.keys()) if (key !in now || key !in WebKeys.ALL) guarded("snapshot.key") { if (put(key, null)) written++ }
         // each key by itself: one that cannot be written must not keep the others from being written
-        for ((key, raw) in now) guarded("snapshot.key") { put(key, requireNotNull(JsonText.string(raw)) { "text" }) }
+        for ((key, raw) in now) guarded("snapshot.key") { if (put(key, requireNotNull(JsonText.string(raw)) { "text" })) written++ }
         dao.putInfo(InfoRow(LAST_SNAPSHOT, clock()))
-        dao.keys().size
+        Reconciled(dao.keys().size, written)
     }
 
-    fun set(key: String, text: String) = guarded("set") { if (WebKeys.isOurs(key)) put(key, text) }
+    fun set(key: String, text: String) { guarded("set") { put(key, text) } }
 
-    fun remove(key: String) = guarded("remove") { if (WebKeys.isOurs(key)) ContentChange.between(key, dao.load(key), null)?.let(dao::write) }
+    fun remove(key: String) { guarded("remove") { put(key, null) } }
 
     /** Reads the whole database: what it answers is what a restart would find. null if that failed. */
     fun state(): MirrorState? = guarded("state") {
@@ -62,8 +62,15 @@ internal class MirrorStore(
 
     private val dao get() = database().mirror()
 
-    private fun put(key: String, text: String) {
-        ContentChange.between(key, dao.load(key), WebMapper.map(key, text))?.let(dao::write)
+    /** Makes the database hold this text (null: nothing) for the key; answers whether it had to be changed. */
+    private fun put(key: String, text: String?): Boolean {
+        // the page sends neither: a failure here means that the two lists of keys, or the two limits, have come apart
+        require(text == null || key in WebKeys.ALL) { "key" }
+        val new = text?.takeIf { it.length <= WebKeys.MAX_TEXT }?.let { WebMapper.map(key, it) }?.takeIf { (it.text?.stored?.length ?: 0) <= WebKeys.MAX_TEXT }
+        val change = ContentChange.between(key, dao.load(key), new)
+        if (change != null) dao.write(change)
+        require(text == null || new != null) { "too long" }          // an old text would be a wrong one: the key is gone, and it is a failure
+        return change != null
     }
 
     /** Throwable on purpose: also a class that does not load on an old Android, or too little memory, must stay in here. */

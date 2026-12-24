@@ -26,8 +26,8 @@ class MirrorStoreTest {
     private fun start() { db = testDatabase(file); store = MirrorStore({ db }, { now }) { place, e -> failed += place + " " + e.javaClass.name } }
     private fun restart() { db.close(); start() }
 
-    private fun snapshot(vararg values: Pair<String, String>, later: List<String> = emptyList()) = store.snapshot(
-        values.joinToString(",", "{", "}") { (k, v) -> JsonText.quote(k) + ":" + JsonText.quote(v) }, later.joinToString(",", "[", "]") { JsonText.quote(it) })
+    private fun snapshot(vararg values: Pair<String, String>) =
+        store.snapshot(values.joinToString(",", "{", "}") { (k, v) -> JsonText.quote(k) + ":" + JsonText.quote(v) })
 
     private fun check(vararg values: Pair<String, String>) {
         assertEquals(emptyList(), failed)
@@ -41,8 +41,7 @@ class MirrorStoreTest {
 
     private val everything = arrayOf(
         WebKeys.RECENT to Samples.RECENT, WebKeys.FAVOURITES to Samples.FAVOURITES, WebKeys.POSITIONS to Samples.POSITIONS,
-        WebKeys.THUMBNAILS to Samples.THUMBNAILS, "bitik.lang" to "uz", "bitik.night" to "1", "bitik.errlog.v1" to "[]",
-        "bitik.doc.v1" to """{"html":"<p>Salom</p>","S":{"title":"Xat"}}""",
+        WebKeys.THUMBNAILS to Samples.THUMBNAILS, "bitik.lang" to "uz", "bitik.night" to "1", "bitik.fullHint" to "1",
     )
 
     @Test fun `an empty database knows nothing and says so`() {
@@ -51,7 +50,7 @@ class MirrorStoreTest {
     }
 
     @Test fun `the first snapshot takes over everything, and a restart finds it`() {
-        snapshot(*everything)
+        assertEquals(MirrorStore.Reconciled(7, 7), snapshot(*everything))
         check(*everything)
         assertEquals(1000, store.state()!!.lastSnapshot)
         restart()
@@ -76,20 +75,19 @@ class MirrorStoreTest {
         snapshot(*everything)
         val dao = db.mirror()
         val row = dao.recent().first()
-        dao.write(ContentChange(WebKeys.RECENT, ValueRow(WebKeys.RECENT, ValueRow.IN_ROWS, null, false), recent = listOf(row.copy(rowId = 0, name = "boşqa", nameFold = ""))))
+        dao.write(ContentChange(WebKeys.RECENT, ValueRow(WebKeys.RECENT, null, false), recent = listOf(row.copy(rowId = 0, name = "boşqa", nameFold = ""))))
         assertEquals("boşqa", dao.recent().single().name)
         snapshot(*everything)
         check(*everything)
         assertEquals(row.name, dao.recent().first().name)
     }
 
-    @Test fun `long values that are announced are kept until they arrive`() {
+    @Test fun `a snapshot says how many keys it had to write`() {
         snapshot(*everything)
-        val rest = everything.filter { it.first != "bitik.doc.v1" }.toTypedArray()
-        snapshot(*rest, later = listOf("bitik.doc.v1"))
-        check(*everything)
-        store.set("bitik.doc.v1", "yangi")
-        check(*rest, "bitik.doc.v1" to "yangi")
+        restart()
+        assertEquals(MirrorStore.Reconciled(7, 0), snapshot(*everything), "all of it was on the disk")
+        store.set("bitik.night", "0")
+        assertEquals(MirrorStore.Reconciled(6, 2), snapshot(*everything.filter { it.first != "bitik.fullHint" }.toTypedArray()), "one mended, one removed")
     }
 
     @Test fun `set and remove, key by key`() {
@@ -115,38 +113,47 @@ class MirrorStoreTest {
 
     @Test fun `every odd text comes back exactly, in every key, also after a restart`() {
         assertTrue(Samples.ODD.size > 20)
-        for (key in listOf(WebKeys.RECENT, WebKeys.FAVOURITES, WebKeys.POSITIONS, WebKeys.THUMBNAILS, "bitik.other")) for (text in Samples.ODD) {
+        for (key in listOf(WebKeys.RECENT, WebKeys.FAVOURITES, WebKeys.POSITIONS, WebKeys.THUMBNAILS, "bitik.read")) for (text in Samples.ODD) {
             store.set(key, text)
             check(key to text)
             store.remove(key)
         }
-        store.set(WebKeys.FAVOURITES, "{broken"); store.set("bitik.x", "yarim \uD83D belgi")
+        store.set(WebKeys.FAVOURITES, "{broken"); store.set("bitik.lang", "yarim \uD83D belgi")
         restart()
-        check(WebKeys.FAVOURITES to "{broken", "bitik.x" to "yarim \uD83D belgi")
+        check(WebKeys.FAVOURITES to "{broken", "bitik.lang" to "yarim \uD83D belgi")
     }
 
-    @Test fun `a draft of several megabytes, then a short one`() {
-        val long = "{\"html\":\"" + "ş😀a".repeat(900_000) + "\"}"
-        store.set("bitik.doc.v1", long)
-        check("bitik.doc.v1" to long)
-        store.set("bitik.doc.v1", "qisqa")
-        check("bitik.doc.v1" to "qisqa")
-        assertEquals(emptyList(), db.mirror().parts("bitik.doc.v1"))
+    @Test fun `what is too long is not kept, nor is what was there before, and it counts as a failure`() {
+        val longest = "[\"" + "ş".repeat(WebKeys.MAX_TEXT - 4) + "\"]"
+        store.set(WebKeys.FAVOURITES, longest)
+        check(WebKeys.FAVOURITES to longest)
+        store.set(WebKeys.FAVOURITES, "$longest ")
+        assertNull(store.text(WebKeys.FAVOURITES)); assertEquals(0, db.mirror().favourites().size)
+        store.set("bitik.lang", "\u0000".repeat(100_000))          // short enough, but not in the form in which it would be stored
+        assertNull(store.text("bitik.lang"))
+        assertEquals(List(2) { "set java.lang.IllegalArgumentException" }, failed); assertEquals(2, store.state()!!.failures)
     }
 
-    @Test fun `keys that are not the app's are not kept`() {
-        store.set("boshqa", "x"); store.set("bitik.", "x"); store.set("bitik.a b", "x"); store.set("bitik." + "a".repeat(61), "x")
-        snapshot("boshqa" to "x", "bitik.lang" to "uz")
-        check("bitik.lang" to "uz")
+    @Test fun `only the keys of the list are taken`() {
+        val others = listOf("bitik.doc.v1", "bitik.errlog.v1", "bitik.yangi", "boshqa", "")
+        for (key in others) store.set(key, "x")
+        assertEquals(others.size, failed.size)
+        failed.clear()
+        assertEquals(MirrorStore.Reconciled(1, 1), snapshot("bitik.doc.v1" to "x", "bitik.lang" to "uz"))
+        assertEquals(listOf("snapshot.key java.lang.IllegalArgumentException"), failed)
+        assertEquals(setOf("bitik.lang"), store.state()!!.stores.keys)
+        // left by a version that had another list
+        db.mirror().write(ContentChange("bitik.eski", ValueRow("bitik.eski", "x", false)))
+        assertEquals(MirrorStore.Reconciled(1, 1), snapshot("bitik.lang" to "uz"))
     }
 
     @Test fun `a failure is counted and reported by place, and the next call works`() {
         store.set("bitik.lang", "uz")
-        store.snapshot("{broken", "[]"); store.snapshot("{}", "nothing")
+        assertNull(store.snapshot("{broken")); assertNull(store.snapshot("[]"))
         assertEquals(listOf("snapshot java.lang.IllegalArgumentException", "snapshot java.lang.IllegalArgumentException"), failed)
         assertEquals("uz", store.text("bitik.lang"), "a broken snapshot must delete nothing")
         // one value of the wrong type does not keep the others from being taken over
-        store.snapshot("""{"bitik.night":5,"bitik.lang":"ru"}""", "[]")
+        store.snapshot("""{"bitik.night":5,"bitik.lang":"ru"}""")
         assertEquals("snapshot.key java.lang.IllegalArgumentException", failed.last())
         assertEquals("ru", store.text("bitik.lang"))
         assertEquals(3, store.state()!!.failures)
@@ -155,7 +162,7 @@ class MirrorStoreTest {
     @Test fun `a database that cannot be opened never throws, and works once it can`() {
         var broken = true
         val s = MirrorStore({ if (broken) throw NoClassDefFoundError("x") else db }, { now }) { place, _ -> failed += place; error("the report fails too") }
-        s.snapshot("{}", "[]"); s.set("bitik.lang", "uz"); s.remove("bitik.lang")
+        s.snapshot("{}"); s.set("bitik.lang", "uz"); s.remove("bitik.lang")
         assertNull(s.state())
         assertEquals(listOf("snapshot", "set", "remove", "state"), failed)
         broken = false

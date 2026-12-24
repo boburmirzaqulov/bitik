@@ -3,7 +3,8 @@
 
    What this can and cannot show. The emulator image of Android 7 carries the WebView it shipped with in 2016, and
    nothing can update it there; a real Android 7 phone has a much newer one from the Play Store. That old WebView
-   cannot run the app's pages, so nothing here looks at the page. What is tested is everything below it, which is
+   cannot run the app's pages, so nothing here looks at the page. One script of it is written so that it does run there
+   (web/mirror.js: ES2015, loaded before the first one that fails), and with it the native store. What is tested is everything below it, which is
    exactly what a new compiler, R8 or a new library can break on an old system and what no browser test sees:
    the package installs, every class the app touches loads and verifies on Android 7's runtime, the activities
    start from the launcher and from another app's VIEW and SEND, they land in the right task, Back and rotation
@@ -86,6 +87,28 @@ scenario('starts from the launcher and stays up; Back leaves it running in the b
   assert.match(d.launch(MAIN), /Status: ok/);
   const again = await d.waitResumed(MAIN);
   assert.equal(again.task, r.task, 'the launcher icon brings the same task back');
+});
+
+/* The native store on Android 7's own SQLite, through the real bridge. The log says how far it came:
+     nothing                          web/mirror.js did not run (a syntax this WebView does not know?) or found no bridge
+     "mirror: snapshot received"      it ran and called; the native side has not finished
+     "mirror: failed <place> ..."     the native side failed
+     "mirror: <n> keys, <m> written"  the database took it */
+scenario('the page\'s snapshot reaches the native store, and the database of this Android takes it', async () => {
+  const mirror = () => d.appNotes().filter(l => l.startsWith('mirror:'));
+  const DONE = /^mirror: \d+ keys, \d+ written$/, FAILED = /^mirror: failed/;
+  assert.match(d.launch(MAIN), /Status: ok/);
+  await d.waitResumed(MAIN);
+  try {
+    await d.waitFor('the outcome of the snapshot', () => mirror().some(l => DONE.test(l) || FAILED.test(l)) || new d.Miss(JSON.stringify(mirror())), { timeout: 45000, interval: 1000 });
+  } catch { /* said more clearly below */ }
+  const said = mirror();
+  if (!said.length) {
+    const page = d.appLog(d.readLog()).split('\n').filter(l => /CONSOLE|mirror\.js/.test(l)).slice(0, 5).map(l => l.slice(0, 240));
+    assert.fail('THE SCRIPT DID NOT RUN: web/mirror.js never called the native side. The page said: ' + (page.join(' | ') || '(nothing)'));
+  }
+  assert.deepEqual(said.filter(l => FAILED.test(l)), [], 'THE NATIVE SIDE FAILED (the script ran and called it)');
+  assert.ok(said.some(l => DONE.test(l)), 'THE NATIVE SIDE DID NOT FINISH (the script ran and called it): ' + JSON.stringify(said));
 });
 
 scenario('a file another app opens with Bitik (VIEW) comes up on top of that app, and Back returns there', async () => {

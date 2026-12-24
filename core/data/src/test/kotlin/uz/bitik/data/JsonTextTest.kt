@@ -25,7 +25,7 @@ class JsonTextTest {
         assertEquals("a\"\\/\b\u000c\n\r\tçş😀", JsonText.string(""""a\"\\\/\b\f\n\r\tç\u015f\ud83d\uDE00""""))
         for (s in listOf(null, "", "\"", "1", "\"a", "\"a\"b\"", "null")) assertNull(JsonText.string(s), s)
         assertEquals(-12.5e3, JsonText.number("-12.5e3")); assertNull(JsonText.number("1e999")); assertNull(JsonText.number("\"1\"")); assertNull(JsonText.number("null"))
-        assertEquals(1766500000000, JsonText.long("1766500000000")); assertEquals(12, JsonText.long("12.9")); assertNull(JsonText.long("1e30")); assertNull(JsonText.int("4294967296"))
+        assertEquals(1766500000000, JsonText.long("1766500000000")); assertNull(JsonText.long("12.9")); assertNull(JsonText.long("9007199254740993")); assertEquals(1000, JsonText.long("1e3")); assertNull(JsonText.long("1e30")); assertNull(JsonText.int("4294967296"))
         assertEquals(true, JsonText.boolean("true")); assertNull(JsonText.boolean("1"))
     }
 

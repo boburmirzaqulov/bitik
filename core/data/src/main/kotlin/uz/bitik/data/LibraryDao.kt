@@ -25,10 +25,10 @@ internal interface LibraryDao {
         AND (instr(nameFold, :folded) > 0 OR instr(titleFold, :folded) > 0) ORDER BY ord, rowId""")
     suspend fun findFavourites(folded: String): List<FavouriteRow>
 
-    // a recent file that is a favourite goes by the favourite's title too (favOf() of web/index.html)
+    // a recent file goes by the title of its favourite too: of the first one that is this file, as favOf() of web/index.html
     @Query("""SELECT * FROM recent_file AS r WHERE uri IS NOT NULL AND name IS NOT NULL
         AND (instr(nameFold, :folded) > 0
-             OR EXISTS (SELECT 1 FROM favourite AS f WHERE (f.uri = r.uri OR f.src = r.uri) AND instr(f.titleFold, :folded) > 0))
+             OR instr((SELECT f.titleFold FROM favourite AS f WHERE f.uri = r.uri OR f.src = r.uri ORDER BY f.ord, f.rowId LIMIT 1), :folded) > 0)
         ORDER BY ord, rowId""")
     suspend fun findRecent(folded: String): List<RecentRow>
 

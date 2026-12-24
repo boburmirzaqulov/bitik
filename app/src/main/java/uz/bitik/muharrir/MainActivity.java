@@ -1260,10 +1260,10 @@ public class MainActivity extends Activity {
         /* The native copy of the page's localStorage (web/mirror.js, MirrorHost.kt, :core:data). Each call only puts its
            work into a queue and returns; what fails there is in the journal and never reaches the page. */
 
-        /** At every page start: all bitik.* values {key: text}, and [key, ...] whose long values follow by mirrorSet. */
+        /** At every page start: all copied values, {key: text}. Which keys are copied: KEYS in web/mirror.js. */
         @JavascriptInterface
-        public void mirrorSnapshot(String values, String later) {
-            MirrorHost.snapshot(MainActivity.this, values, later);
+        public void mirrorSnapshot(String values) {
+            MirrorHost.snapshot(MainActivity.this, values);
         }
 
         @JavascriptInterface

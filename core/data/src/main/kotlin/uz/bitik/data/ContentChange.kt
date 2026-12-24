@@ -5,7 +5,6 @@ internal data class ContentChange(
     val key: String,
     /** null: the key is gone. */
     val value: ValueRow?,
-    val parts: List<PartRow> = emptyList(),
     val recent: List<RecentRow>? = null,
     val favourites: List<FavouriteRow>? = null,
     val putPositions: List<PositionRow> = emptyList(),
@@ -21,17 +20,7 @@ internal data class ContentChange(
          */
         fun between(key: String, old: WebContent?, new: WebContent?): ContentChange? {
             if (old == new) return null
-            val text = new?.text
-            var change = ContentChange(
-                key = key,
-                value = when {
-                    new == null -> null
-                    text == null -> ValueRow(key, ValueRow.IN_ROWS, null, false)
-                    text.parts.size == 1 -> ValueRow(key, ValueRow.INLINE, text.parts[0], text.quoted)
-                    else -> ValueRow(key, ValueRow.IN_PARTS, null, text.quoted)
-                },
-                parts = if (text == null || text.parts.size == 1) emptyList() else text.parts.mapIndexed { i, s -> PartRow(key, i, s) },
-            )
+            var change = ContentChange(key, value = new?.let { ValueRow(key, it.text?.stored, it.text?.quoted ?: false) })
             val was = old?.rows
             val now = new?.rows
             if (was == now) return change

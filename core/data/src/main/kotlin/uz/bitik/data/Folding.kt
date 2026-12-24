@@ -16,3 +16,9 @@ internal fun foldForSearch(s: String): String {
         for (c in lower) append(when (c) { '\u02BB', '\u02BC', '\u2018', '\u2019', '`', '\u00B4' -> '\''; '\u00A0' -> ' '; else -> c })
     }
 }
+
+/** What the user typed into the search field, as the page takes it: trimmed, then folded. */
+internal fun foldQuery(query: String) = foldForSearch(query.trim(::isBlankInJavaScript))
+
+/** String.prototype.trim() of JavaScript. Kotlin's own trim() also takes U+001C..U+001F and leaves U+FEFF. */
+private fun isBlankInJavaScript(c: Char) = c in '\t'..'\r' || c == '\uFEFF' || Character.isSpaceChar(c)
