@@ -11,7 +11,7 @@ const { PKG, MAIN, OPEN, CALLER } = d;
 const ROOT = path.resolve(__dirname, '..', '..');
 const BITIK_APK = process.env.BITIK_APK || path.join(ROOT, 'Bitik-sinov.apk');
 const CALLER_APK = process.env.CALLER_APK || path.join(__dirname, 'out', 'caller.apk');
-const VERSION = fs.readFileSync(path.join(ROOT, 'build.sh'), 'utf8').match(/^VERSION_NAME=(\S+)/m)[1];
+const VERSION = fs.readFileSync(path.join(ROOT, 'version.properties'), 'utf8').match(/^VERSION_NAME=(\S+)/m)[1];
 let env;
 const ui = uz => d.ui(uz, env.locale);
 

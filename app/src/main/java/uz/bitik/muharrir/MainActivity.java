@@ -1,5 +1,7 @@
 package uz.bitik.muharrir;
 
+import android.annotation.SuppressLint;
+import android.annotation.TargetApi;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
@@ -249,6 +251,7 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            @TargetApi(26)   // Android calls this from API 26 on; older versions never reach it
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 // A huge or hostile file can kill the WebView renderer; without this the whole app would crash.
                 // Every WebView that shared the dead renderer gets this call, each in its own activity.
@@ -712,6 +715,7 @@ public class MainActivity extends Activity {
     /** After the renderer was lost: should the recreated screen show the same document again? Only when the system
      *  stopped the renderer (memory), not when it crashed, and only once per document, so a file that keeps killing
      *  the renderer cannot loop. Otherwise nothing is saved and the home page comes back. */
+    @TargetApi(26)   // only called from onRenderProcessGone
     private boolean reopenAfterGone(RenderProcessGoneDetail detail) {
         Shown s = toSave();
         boolean reopen = detail != null && !detail.didCrash() && s != null && !s.key().equals(goneReopened);
@@ -911,6 +915,7 @@ public class MainActivity extends Activity {
 
     @Override
     @SuppressWarnings("deprecation")
+    @SuppressLint("GestureBackNavigation")   // Android 12 and older; from 13 on setupBack() takes Back
     public void onBackPressed() {
         handleBack();
     }
