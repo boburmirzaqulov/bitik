@@ -18,21 +18,94 @@ lotin ↔ kirill oʻgirish, eski ↔ yangi alifboga oʻtkazish.
 | `web/index.html` | Koʻruvchi (WebView ichida ishlaydi) |
 | `editor-src.html` | Muharrir |
 | `web/i18n-dict.js`, `web/i18n-core.js` | Tarjimalar: manba til — oʻzbek lotin (yangi alifbo), kirill avtomatik hosil qilinadi |
-| `src/uz/bitik/muharrir/` | Android qismi: WebView, fayl koʻprigi, video pleyer, tanlanganlar |
+| `app/` | Android moduli: `build.gradle.kts`, R8 qoidalari (`proguard-rules.pro`), manifest va resurslar (`src/main/`) |
+| `app/src/main/java/`, `app/src/main/kotlin/` | Android qismining Java va Kotlin kodi: WebView, fayl koʻprigi, video pleyer, tanlanganlar |
 | `assets/fonts/` | Oflayn shriftlar (Golos Text, Tinos, Arimo, PT Serif, PT Sans — SIL OFL) |
+| `version.properties` | Versiya raqami va nomi — yagona joy; `build.sh` ham, Gradle ham shu yerdan oʻqiydi |
+| `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `gradle/`, `gradlew` | Gradle: sozlamalar, vositalar versiyalari (`gradle/libs.versions.toml`), bogʻliqliklarning sha256 yigʻindilari (`gradle/verification-metadata.xml`), wrapper |
+| `build.sh`, `setup-libs.sh` | Veb qismi va relizni yigʻish; veb kutubxonalarni yuklash |
+| `docs/native-migration.md` | Native Kotlin + Jetpack Compose ilovaga bosqichma-bosqich oʻtish rejasi |
 
-## Yigʻish (Gradleʼsiz)
+Hozir interfeysning deyarli hammasi WebView ichida ishlaydi. Uni koʻrinishini oʻzgartirmasdan, qismma-qism native
+Kotlinʼga oʻtkazish rejalashtirilgan: qarorlar, bosqichlar va ularning holati — [docs/native-migration.md](docs/native-migration.md).
 
-Kerak: JDK 17+, Node/npm, Android SDK (`platforms;android-36`, `build-tools;36.0.0`),
-`$ANDROID_HOME/bundletool/bundletool-all.jar` (bundletool 1.18.1).
+## Yigʻish
+
+Kerak:
+
+- JDK 17+ (21 bilan sinalgan; `java` va `keytool` PATHʼda), Node/npm, Python 3.9+, `bash`, `curl`, `tar`, `unzip`, `sha256sum`;
+- Android SDK (cmdline-tools bilan): `platforms;android-36`, `build-tools;36.0.0`; SDK papkasining yoʻli
+  `ANDROID_HOME` oʻzgaruvchisida (`export` qilingan);
+- bundletool 1.18.1: `$ANDROID_HOME/bundletool/bundletool-all.jar` (boshqa joyda boʻlsa, yoʻli `BUNDLETOOL_JAR` da).
+
+Gradleʼni oʻrnatish shart emas: `./gradlew` kerakli versiyani (9.6.1) oʻzi yuklaydi va sha256 yigʻindisini tekshiradi.
+
+SDK qismlari va bundletool (bir marta):
 
 ```bash
-./setup-libs.sh      # kutubxonalarni libs/ ga yuklaydi
+"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+mkdir -p "$ANDROID_HOME/bundletool"
+curl -fL -o "$ANDROID_HOME/bundletool/bundletool-all.jar" \
+  https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+echo "675786493983787ffa11550bdb7c0715679a44e1643f3ff980a529e9c822595c  $ANDROID_HOME/bundletool/bundletool-all.jar" | sha256sum -c -
+```
+
+Ilovani yigʻish:
+
+```bash
+./setup-libs.sh      # veb kutubxonalarni libs/ ga yuklaydi (bir marta)
 ./build.sh           # Bitik.aab (Google Play) va Bitik-sinov.apk (sinov uchun)
 ```
 
+`build.sh` Gradleʼning `:app:bundleRelease` vazifasini ishga tushiradi: veb qismi `assets/` ga yigʻiladi
+(`build.sh --assets`), Java va Kotlin kompilyatsiya qilinadi, R8 ishlatilmaydigan kodni olib tashlaydi,
+natija imzolanadi. Keyin bundletool shu `Bitik.aab` dan `Bitik-sinov.apk` ni yasaydi.
+
 `build.sh` imzolash uchun `keys/bitik-upload.jks` va `keys/parol.txt` dan foydalanadi.
-Ular boʻlmasa, yangi kalit yaratiladi. `keys/` papkasi hech qachon repozitoriyga qoʻshilmaydi.
+Ikkalasi ham boʻlmasa, yangi kalit va parol yaratiladi (bunday build reliz emas). Faqat bittasi boʻlsa, `build.sh` xato
+bilan toʻxtaydi. `keys/` papkasi hech qachon repozitoriyga qoʻshilmaydi.
+
+Tayyor paketni `python3 tests/check_package.py Bitik-sinov.apk Bitik.aab` tekshiradi (Java, `ANDROID_HOME` dagi
+build-tools, .aab uchun bundletool kerak): paket nomi, minSdk/targetSdk va versiya; hech qanday ruxsat yoʻqligi;
+komponentlar va ularning `exported` qiymati; manifest bayroqlari; R8ʼdan keyin JS koʻprigi metodlari joyida ekani;
+sahifalar va ularning CSPʼsi; `.woff2`, `.wasm`, `.bcmap` fayllari siqilmagani; ortiqcha fayl, kalit yoki native kod
+yoʻqligi; APK hajmi (8 MB gacha); APK va AAB bitta yigʻishdan ekani.
+Imzo kaliti faqat `--expect-cert <sertifikat SHA-256 ining bir qismi>` berilganda solishtiriladi; usiz istalgan kalit
+oʻtadi, shuning uchun relizdan oldin shu parametr bilan ishga tushiring.
+
+### Gradle va Android Studio
+
+Gradleʼni toʻgʻridan-toʻgʻri ham ishlatish mumkin (avval `./setup-libs.sh`; veb qismini Gradle oʻzi yigʻadi).
+Bunga bundletool ham, imzo kaliti ham kerak emas: `keys/bitik-upload.jks` yoki `keys/parol.txt` dan biri boʻlmasa,
+reliz imzolanmagan holda chiqadi. Debug APK boshqa kalit bilan imzolanadi, shuning uchun uni reliz ustidan oʻrnatib boʻlmaydi.
+
+```bash
+./gradlew :app:assembleDebug     # app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:lintRelease       # Android lint
+```
+
+Yigʻish hozircha faqat Linuxʼda sinalgan (CI va ishlab chiqish kompyuteri). Android Studio, macOS va Windowsʼda sinalmagan.
+Loyihani Android Studioʼda ochish uchun uning Android Gradle plugin 9.5.3 ni qoʻllab-quvvatlaydigan versiyasi kerak boʻladi.
+Veb qismini yigʻish vazifasi `bash` va `python3` ni chaqiradi, shuning uchun Windowsʼda Git Bash yoki WSL kerak boʻlishi
+mumkin (qaysi `bash` ishlatilishini `-Pbitik.bash=<yoʻl>` bilan koʻrsatsa boʻladi). `setup-libs.sh` esa `sha256sum` ni chaqiradi.
+
+### Bogʻliqliklarni yangilash
+
+`gradle/verification-metadata.xml` faylida yigʻish vaqtida ishlatiladigan har bir bogʻliqlikning sha256 yigʻindisi saqlanadi;
+roʻyxatda yoʻq yoki mos kelmagan faylni Gradle rad etadi. `gradle/libs.versions.toml` da versiya oʻzgargach:
+
+```bash
+./gradlew --write-verification-metadata sha256 help :app:bundleRelease :app:lintRelease :app:assembleDebug :app:lintDebug
+git diff gradle/verification-metadata.xml     # har bir yangi yozuvni koʻrib chiqing
+```
+
+Buyruq vazifalarni haqiqatan bajaradi, shuning uchun Android SDK va `./setup-libs.sh` kerak. U yangi yozuvlarni qoʻshadi,
+eski versiyalarnikini oʻchirmaydi: ularni qoʻlda olib tashlang. `aapt2` uchun faqat buyruq ishlagan operatsion tizimning
+yozuvi qoʻshiladi. Windows va macOS uchun `aapt2` yozuvlari qoʻlda qoʻshilgan (bu tizimlarda yigʻish sinalmagan): Android
+Gradle plugin yangilanganda ularning jar fayllarini Googleʼning Maven repozitoriyidan yuklab, sha256 yigʻindisini qayta
+yozish kerak.
+
+Gradleʼning oʻzi yangilanganda: `./gradlew wrapper --gradle-version <versiya> --gradle-distribution-sha256-sum <sha256>`.
 
 ## Sinovlar
 
@@ -64,6 +137,7 @@ npm test
 | `tests/viewmenu.test.js` | Koʻrish oynasi: ⋮ menyusi (har format uchun qatorlar va ularning tartibi, har qator ishi, almashtirgichlar, Ortga / fon / Escape, toʻliq ekranga taʼsir qilmasligi), PDF sahifa belgisi va «Sahifaga oʻtish», masshtab foizi, qora fondagi rasm, «Fayl haqida» (manzilsiz), tungi oʻqish, tor ekranda tahrirlash tugmasi, til almashishi |
 | `tests/home.test.js` | Bosh sahifa roʻyxatlari: faylni bosib turganda chiqadigan amallar oynasi (sichqoncha, klaviatura), roʻyxatdan oʻchirish animatsiyasi, tanlanganlardan olib tashlash va qaytarish |
 | `tests/home2.test.js` | Yangi bosh sahifa va Sozlamalar: kunlar boʻyicha guruhlash, oʻqish joyi, tanlanganlar kartalari, yulduzcha, birinchi ishga tushish, qidiruv, Ortga; mavzu (tizimga mos / yorugʻ / tungi) — birinchi chizishdan oldin, panellar rangi, muharrir va litsenziyalar sahifasida; tungi oʻqish va «Ekran oʻchmasin»; til tanlash; 360 px, uzun nomlar, katta shrift |
+| `tests/home3.test.js` | Bosh sahifa joylashuvi: doim koʻrinadigan qidiruv, tanlanganlar tokchasi (muqovalar), kunlik kartalar, suzuvchi tugmalar, fokus tartibi, rasmlarni oʻchirib qoʻyish sozlamasi |
 | `tests/thumbs.test.js` | Bosh sahifa rasmlari: tanlangan hujjat muqovasi (PDF, Word ikki rejimda, Excel, matn, RTF, slaydlar — birinçi sahifaning yuqorisi, tungi öqişda ham oq), soʻnggi fayllardagi surat (EXIF burilişi bilan), tanlanmagan hujjat va Telegram suratiga rasm yoʻqligi; Android bilan almaşuv (tasodifiy hex nom, faqat ≤80 KB JPEG/WebP), olib taşlaşda / roʻyxatdan çiqqanda / `bitik.thumbs` öçirilganda öçiriliş, 80 ta çegara, buzilgan indeks, oynani yopiş, uzun vazifa yoʻqligi, jurnalda fayl nomi yoʻqligi |
 | `tests/favname.test.js` | Tanlangan faylga oʻz nomini berish: qoʻshishda soʻrash (faylning nomi tayyor turadi), keyin oʻzgartirish (bosh sahifa va ⋮ menyusi), nom tokchada, roʻyxatda, yuqori panelda va qidiruvda; faylning oʻzi oʻzgarmasligi |
 | `tests/units.test.js` | Lugʻat (tarjimalar toʻliqligi, yangi alifbo), lotin ↔ kirill oʻgirish qoidalari, havolalarni tasniflash |
@@ -73,14 +147,14 @@ Namuna fayllardagi "hujum"lar zararsiz: ular faqat `window.PWNED` oʻzgaruvchisi
 shu sodir boʻlsa yiqiladi. Boshqa buildni sinash uchun: `BITIK_ASSETS=/yoʻl/assets npm test`.
 
 GitHub Actions (`.github/workflows/ci.yml`) har bir pull request va `main`ga pushda uch ishni bajaradi:
-brauzer sinovlari, Android qismining kompilyatsiyasi (vaqtinchalik kalit bilan; natijasi reliz emas) va
-shu APKʼni Android emulyatorida sinash.
+brauzer sinovlari; Android qismini Gradle bilan yigʻish (vaqtinchalik kalit bilan; natijasi reliz emas), paket tekshiruvi
+(`tests/check_package.py`) va lint; shu APKʼni Android emulyatorida sinash.
 
 ### Qurilmada sinov (`tests/device/`)
 
 Brauzer sinovlari Android qismini ishlatmaydi: intentlar, Ortga va vazifalar (task) steki, fayl serveri
 (`/__file/...`), `content://` ruxsatlari, ekran burilishi. Buni `tests/device/` tekshiradi: haqiqiy Android
-tizimida (CIʼda API 35 emulyatori) ilovani kompyuterdan `adb` orqali boshqaradi — Gradle ham, instrumentation APK ham yoʻq.
+tizimida (CIʼda API 35 emulyatori) ilovani kompyuterdan `adb` orqali boshqaradi — sinovlarning oʻzi Gradleʼsiz va instrumentation APKʼsiz ishlaydi.
 
 - Ekran `uiautomator dump` bilan oʻqiladi: WebView sahifadagi matn va tugma nomlarini accessibility daraxtida beradi.
   Qaysi oyna ochiqligi va vazifalar `dumpsys activity` dan olinadi. Har bir kutish — muddatli soʻrov, qatʼiy `sleep` yoʻq.
