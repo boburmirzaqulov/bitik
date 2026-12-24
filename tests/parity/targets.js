@@ -53,6 +53,7 @@ const STATES = {
   'home-sheet': { seed: 'lists', steps: [['hold', '#recent .rrow[data-i="1"] .rmain'], ['wait', '.act-sheet']] },
   'home-toast': { seed: 'lists', steps: [['click', '#recent .rrow[data-i="3"] .rmain'], ['wait', '.toast']] },          // the stand-in does not know this file: "file not found"
   'home-toast-action': { seed: 'lists', steps: [['hold', '#favList>li:nth-child(3) .cov'], ['click', '.act-sheet [data-a="unfav"]'], ['wait', '.toast .tact']] },
+  'home-missing': { seed: 'lists', steps: [['click', '#favList>li:nth-child(2) .cov'], ['wait', '.cov.missing']] },          // the same with a favourite: it stays, with a warning
   'settings': { seed: 'lists', steps: [['click', '#setBtn'], ['wait', '#awakeSw']] },
   'settings-on': { seed: 'lists', steps: [['click', '#setBtn'], ['click', '#awakeSw'], ['wait', '#awakeSw[aria-checked="true"]']] },
   'viewer-pdf': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['wait', '#pgPill.show']] },
@@ -76,14 +77,14 @@ const TARGETS = {
   // home
   'icon-btn':         { native: true, state: 'home', sel: '#setBtn', expect: { label: 'Sozlamalar' } },
   'search-field':     { native: true, state: 'home', sel: '#hSearch .h-field', expect: { label: 'Fayl nomi böyiça qidiriş' }, langs: LANGS },
-  'section-title':    { state: 'home', sel: '#recent .rgrp:nth-child(1) .h-cap', expect: ['Bugun'], langs: LANGS },
-  'fav-cover':        { state: 'home', sel: '#favList>li:nth-child(2) .cov', expect: ['PDF', 'Pasport nusxasi va boşqa hujjatlar'] },          // two-line caption, a page of text
-  'fav-cover-table':  { state: 'home', sel: '#favList>li:nth-child(3) .cov', expect: ['XLSX', 'Jadval'] },          // one-line caption, a grid
-  'recent-row':       { state: 'home', sel: '#recent .rrow[data-i="1"]', expect: ['DOCX', 'Shartnoma.docx', '81 KB', '12:48'], hide: ['#hFab'], langs: LANGS },          // a middle row: hairline above, the favourite's star
-  'recent-row-long':  { state: 'home', sel: '#recent .rrow[data-i="2"]', expect: ['PPTX', LONG, '09:30'], hide: ['#hFab'] },          // a name that ends in …
-  'recent-card':      { state: 'home', sel: '#recent .rgrp:nth-child(1) .rlist', expect: ['Hisobot.xlsx', 'Shartnoma.docx', LONG, 'Buyruq.pdf'], hide: ['#hFab'] },
-  'fab-open':         { state: 'home', sel: '#openBtn', expect: ['Fayl oçiş'], hide: ['#hMain', '#newBtn'], move: FAB_ROOM, langs: LANGS },
-  'fab-new':          { state: 'home', sel: '#newBtn', expect: { label: 'Yangi hujjat yoziş' }, hide: ['#hMain', '#openBtn'], move: FAB_ROOM },
+  'section-title':    { native: true, state: 'home', sel: '#recent .rgrp:nth-child(1) .h-cap', expect: ['Bugun'], langs: LANGS },
+  'fav-cover':        { native: true, state: 'home', sel: '#favList>li:nth-child(2) .cov', expect: ['PDF', 'Pasport nusxasi va boşqa hujjatlar'] },          // two-line caption, a page of text
+  'fav-cover-table':  { native: true, state: 'home', sel: '#favList>li:nth-child(3) .cov', expect: ['XLSX', 'Jadval'], move: { sel: '#favList>li:nth-child(3)', style: { marginLeft: '.29px' } } },          // one-line caption, a grid. A cover is 226.5 px wide; the browser paints it 226 or 227 by the part of a pixel it starts at: here the same part as the second one
+  'recent-row':       { native: true, state: 'home', sel: '#recent .rrow[data-i="1"]', expect: ['DOCX', 'Shartnoma.docx', '81 KB', '12:48'], hide: ['#hFab'], langs: LANGS },          // a middle row: hairline above, the favourite's star
+  'recent-row-long':  { native: true, state: 'home', sel: '#recent .rrow[data-i="2"]', expect: ['PPTX', LONG, '09:30'], hide: ['#hFab'] },          // a name that ends in …
+  'recent-card':      { native: true, state: 'home', sel: '#recent .rgrp:nth-child(1) .rlist', expect: ['Hisobot.xlsx', 'Shartnoma.docx', LONG, 'Buyruq.pdf'], hide: ['#hFab'] },
+  'fab-open':         { native: true, state: 'home', sel: '#openBtn', expect: ['Fayl oçiş'], hide: ['#hMain', '#newBtn'], move: FAB_ROOM, langs: LANGS },
+  'fab-new':          { native: true, state: 'home', sel: '#newBtn', expect: { label: 'Yangi hujjat yoziş' }, hide: ['#hMain', '#openBtn'], move: FAB_ROOM },
   'search-field-on':  { native: true, state: 'home-search', sel: '#hSearch .h-field', expect: { label: 'Fayl nomi böyiça qidiriş' } },
   'sheet-row':        { native: true, state: 'home-sheet', sel: '.act-sheet [data-a="ren"]', expect: ['Nomini özgartiriş'], langs: LANGS },
   'sheet-row-danger': { native: true, state: 'home-sheet', sel: '.act-sheet [data-a="del"]', expect: ['Röyxatdan öçiriş'] },
@@ -116,6 +117,8 @@ const TARGETS = {
   'viewer-top-save':  { native: true, state: 'viewer-cells', sel: '#viewer .v-top', expect: ['XLSX', 'normal.xlsx', 'Saqlaş'] },
   'menu-row-off':     { native: true, state: 'viewer-menu-switch', sel: '.vs-row[data-row="land"][aria-checked="false"]', expect: ['Ekranni yotqiziş'] },
   'menu-row-on':      { native: true, state: 'viewer-menu-switched', sel: '.vs-row[data-row="land"][aria-checked="true"]', expect: ['Ekranni yotqiziş'] },
+  // home again: a favourite whose file is gone
+  'fav-cover-missing': { native: true, state: 'home-missing', sel: '#favList>li:nth-child(2) .cov', expect: ['PDF', 'Pasport nusxasi va boşqa hujjatlar', 'Oçib bölmaydi'], hide: ['.toast'], langs: LANGS },
 };
 
 /* Every target in uz at both widths and in both colour schemes; its other languages at 360 dp, light. */
