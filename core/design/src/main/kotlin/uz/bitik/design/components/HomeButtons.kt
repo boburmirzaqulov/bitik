@@ -7,7 +7,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
@@ -41,7 +40,6 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun OpenFileButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, interactionSource: MutableInteractionSource? = null) {
-    val source = interactionSource ?: remember { MutableInteractionSource() }
     val colors = BitikTheme.colors
     val shape = BitikTheme.shapes.fab
     Layout(
@@ -52,7 +50,7 @@ fun OpenFileButton(text: String, onClick: () -> Unit, modifier: Modifier = Modif
         modifier = modifier
             .focusRing(shape)
             // pressed, all that follows shrinks: shadow and background too
-            .clickable(source, BitikPress.fab, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource, BitikPress.fab, role = Role.Button, onClick = onClick)
             .bitikShadow(BitikTheme.shadows.fabOpen, shape)
             .background(colors.fabOpen, shape),
         measurePolicy = OpenFileLayout,
@@ -86,13 +84,12 @@ internal fun Density.openFileTextRoom(width: Int): Int =
 /** The small round floating button of the home page (`.fab-new`): a new document. It has only an icon, so [label] is what it is called. */
 @Composable
 fun NewDocumentButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, interactionSource: MutableInteractionSource? = null) {
-    val source = interactionSource ?: remember { MutableInteractionSource() }
     val colors = BitikTheme.colors
     val shape = BitikTheme.shapes.fab
     Box(
         modifier
             .focusRing(shape)
-            .clickable(source, BitikPress.fab, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource, BitikPress.fab, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }
             .size(BitikDimens.Home.fabNewWidth, BitikDimens.Home.fabHeight)
             .bitikShadow(BitikTheme.shadows.fabNew, shape)

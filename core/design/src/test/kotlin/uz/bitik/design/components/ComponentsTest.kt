@@ -86,8 +86,8 @@ class ComponentsTest {
     /** Tops and heights of rows that need [heights] pixels (0: no more than 52 dp), at density 2.625. */
     private fun rows(gap: Float, vararg heights: Int): Pair<List<Int>, Int> {
         val places = RowPlaces(gap)
-        val tops = heights.map { places.top.also { _ -> places.add(maxOf(it, places.least(136.5f)), 136.5f) } }
-        return tops to places.bottom
+        val tops = heights.map { places.edge.also { _ -> places.add(maxOf(it, places.least(136.5f)), 136.5f) } }
+        return tops to places.end
     }
 
     @Test fun `rows are rounded where they stand, not each by itself`() {

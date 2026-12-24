@@ -22,9 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -99,7 +96,7 @@ fun ViewerTopBar(
         modifier
             .fillMaxWidth()
             .background(colors.chrome)
-            .drawBehind { val h = hairline.roundToPx().toFloat(); drawRect(colors.line, Offset(0f, size.height - h), Size(size.width, h)) }
+            .lineBelow(hairline, colors.line)
             .padding(bottom = hairline)          // not added to the one below: the browser rounds a border by itself, too
             .absolutePadding(left, barPadding, right, barPadding),
         verticalAlignment = Alignment.CenterVertically,

@@ -52,8 +52,9 @@ fun SearchField(
     modifier: Modifier = Modifier,
     label: String = placeholder,
     onSearch: () -> Unit = {},
-    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    interactionSource: MutableInteractionSource? = null,
 ) {
+    val source = interactionSource ?: remember { MutableInteractionSource() }
     val colors = BitikTheme.colors
     val dimens = BitikTheme.dimens
     val shape = BitikTheme.shapes.searchField
@@ -61,7 +62,7 @@ fun SearchField(
     val focusManager = LocalFocusManager.current
     val empty by remember(state) { derivedStateOf { state.text.isEmpty() } }          // not recomposed at every letter
     Row(
-        modifier.background(colors.field, shape).fieldFocusRing(shape, interactionSource),
+        modifier.background(colors.field, shape).fieldFocusRing(shape, source),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicTextField(
@@ -72,7 +73,7 @@ fun SearchField(
             onKeyboardAction = { focusManager.clearFocus(); onSearch() },
             lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = remember(colors) { BitikTheme.type.large.copy(color = colors.ink) },
-            interactionSource = interactionSource,
+            interactionSource = source,
             cursorBrush = remember(colors) { SolidColor(colors.caret) },
             decorator = { input ->
                 // the whole row is inside the text field, so a tap anywhere on it is a tap on the field (the web's <label>)

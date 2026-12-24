@@ -74,7 +74,7 @@ fun BitikToast(text: String, modifier: Modifier = Modifier, action: String? = nu
             .pointerInput(Unit) { }          // a tap on it does not go through to what is below
             .semantics { liveRegion = LiveRegionMode.Polite }.toastRoom().padding(vertical = sizes.toastPaddingV),
     ) {
-        if (action == null) BitikText(text, BitikTheme.type.secondary, color = colors.chrome) else TextWithAction(text, action, onAction)
+        if (action == null) WrappingText(text, BitikTheme.type.secondary, color = colors.chrome) else TextWithAction(text, action, onAction)
     }
 }
 
@@ -100,19 +100,21 @@ private fun TextWithAction(text: String, action: String, onAction: () -> Unit) {
             // The paddings at the end and below are what is left of the room. The one above is rounded down: in the browser
             // 26.25 + 44 + 10.5 px come to 80.75, and 11 px here would put the word a pixel lower.
             val above = with(density) { floor(sizes.toastActionPaddingV.toPx()).toDp() }
-            Box(Modifier.padding(start = sizes.toastActionMarginStart).fillMaxSize().webFocusRing(RectangleShape).clickable(role = Role.Button) { click() }.padding(start = sizes.toastActionPaddingH, top = above)) {
+            Box(Modifier.padding(start = sizes.toastActionMarginStart).fillMaxSize().focusRing(RectangleShape).clickable(role = Role.Button) { click() }.padding(start = sizes.toastActionPaddingH, top = above)) {
                 BitikText(action, ActionText, Modifier.drawBehind { with(underline) { draw(0f, laid.firstBaseline, colors.accentSoft) } }, color = colors.accentSoft, maxLines = 1, softWrap = false)
             }
         })
     }
     // A browser may break the line before a button. Android takes the stand-in for a letter and would keep it with the last word,
     // so a zero-width space allows the break.
-    val line = remember(text) { buildAnnotatedString { append(text); append('\u200B'); appendInlineContent(ACTION) } }
-    // a screen reader gets the text without these two signs; the action is a button of its own
+    // [WrappingText] cannot hold a button. The marks stay in the text here, and one with a hyphen may be a pixel higher than on the web.
+    val shown = remember(text) { withWebBreaks(text) }
+    val line = remember(shown) { buildAnnotatedString { append(shown); append('\u200B'); appendInlineContent(ACTION) } }
+    // a screen reader gets the text without these signs; the action is a button of its own
     BasicText(
         line, Modifier.semantics { this.text = AnnotatedString(text) }.narrowest {
             // Compose counts the last word and the action as one word here, although it does break the line between them
-            maxOf(ceil(measurer.measure(text, BitikType.secondary, density = density).multiParagraph.minIntrinsicWidth).toInt(), button.getValue(ACTION).placeholder.width.roundToPx())
+            maxOf(ceil(measurer.measure(shown, BitikType.secondary, density = density).multiParagraph.minIntrinsicWidth).toInt(), button.getValue(ACTION).placeholder.width.roundToPx())
         },
         BitikType.secondary, inlineContent = button, color = { colors.chrome },
     )
@@ -184,20 +186,25 @@ class ToastState {
     internal fun act(toast: Shown) { hide(); toast.onAction() }
 }
 
-/** The toasts of the screen around, for the dialogs opened from it: `CompositionLocalProvider(LocalToasts provides state) { }` around all of it. */
+/**
+ * The toasts of the screen, for the windows that are opened from it. See [ToastHost] for what a screen has to provide.
+ */
 val LocalToasts = staticCompositionLocalOf<ToastState?> { null }
 
-/** In the window of a dialog: the host that is above the dialog while it is open. */
+/** In a window above the screen: the host that shows the toasts while the window is there. */
 @Composable
-internal fun ToastOver() { LocalToasts.current?.let { ToastHost(it) } }
+internal fun ToastOver(modifier: Modifier = Modifier) { LocalToasts.current?.let { ToastHost(it, modifier) } }
 
 /**
- * The place of toasts over a screen that it fills: in the middle, 24 dp above the bottom, without a transition. The space
- * for the navigation bar (`env(safe-area-inset-bottom)`) has to be in [modifier].
+ * The place of toasts over a screen that it fills: in the middle, 24 dp above the bottom, without a transition.
  *
- * On the web a toast is above an open dialog (`z-index` 40 over 35). A dialog here is a window of its own, over everything that
- * the screen draws, its popups too. So the dialogs of this package have a host of their own when [LocalToasts] is given; the one
- * that came last shows the toast, and when its dialog closes the screen's host goes on with it for the rest of its time.
+ * **For the author of a screen.** Make one [ToastState] and put `CompositionLocalProvider(LocalToasts provides toasts) { }` around
+ * everything the screen shows, its dialogs, its sheets and its menu included. In there, last in the box that fills the screen, put
+ * one `ToastHost(toasts, Modifier.navigationBarsPadding())`: the space for the navigation bar (`env(safe-area-inset-bottom)`) is
+ * yours. Then only call `toasts.show(…)`, wherever you are. Do not put a host into a dialog or a menu: [TitledDialog], [NameDialog],
+ * [ActionSheet] and [MenuSheet] are windows of their own above everything the screen draws, so each has its own host when
+ * [LocalToasts] is given; without it a toast is hidden under them, while on the web it is above (`z-index` 40 over 35 and 32). The
+ * host that came last shows the toast; when its window goes, the one below goes on with it for the rest of its time.
  */
 @Composable
 fun ToastHost(state: ToastState, modifier: Modifier = Modifier) {

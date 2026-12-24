@@ -1,25 +1,14 @@
 package uz.bitik.gallery.parity
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.input.InputModeManager
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
-import uz.bitik.design.BitikTheme
 import uz.bitik.design.components.FavouriteCover
 import uz.bitik.design.components.FileFamily
 import uz.bitik.design.components.NewDocumentButton
@@ -31,20 +20,8 @@ import uz.bitik.design.components.ShelfCaption
 import uz.bitik.design.components.coverName
 import uz.bitik.design.components.fileTag
 import uz.bitik.design.components.shelfCoverWidth
-import uz.bitik.i18n.Lang
-import uz.bitik.i18n.Words
 
 // The pieces of the home page with the files that tests/parity/targets.js puts into the web app's lists.
-
-/** The app's own word for [uz] in the preview's language. */
-@Composable
-private fun word(uz: String) = Words.t(uz, checkNotNull(Lang.ofCode(parityLang())) { "no language " + parityLang() })
-
-@Composable
-private fun Stage(gutter: Dp = 0.dp, room: PaddingValues = PaddingValues(), onCard: Boolean = false, content: @Composable () -> Unit) = BitikTheme(isSystemInDarkTheme()) {
-    val behind: Color = if (onCard) BitikTheme.colors.chrome else BitikTheme.colors.desk
-    ParityStage(behind, gutter, room, content)
-}
 
 private class Recent(val name: String, val family: FileFamily, val type: String, val size: String, val time: String, val favourite: Boolean = false)
 
@@ -58,22 +35,22 @@ private val TODAY = listOf(
 @Composable
 private fun Row(index: Int, modifier: Modifier = Modifier) = with(TODAY[index]) {
     RecentRow(
-        name, meta = word(type) + " · " + size, tag = fileTag(name, type), family, index, onClick = {}, modifier, time = time,
-        favouriteLabel = if (favourite) word("Tanlangan") else null, longClickLabel = "Boşqa amallar", onLongClick = {},
+        name, meta = words(type) + " · " + size, tag = fileTag(name, type), family, index, onClick = {}, modifier, time = time,
+        favouriteLabel = if (favourite) words("Tanlangan") else null, longClickLabel = "Boşqa amallar", onLongClick = {},
     )
 }
 
 @Composable
-private fun Cover(file: String, type: String, family: FileFamily, missing: Boolean = false, width: Dp = shelfCoverWidth(LocalConfiguration.current.screenWidthDp.dp)) = Stage {
+private fun Cover(file: String, type: String, family: FileFamily, missing: Boolean = false, width: Dp = shelfCoverWidth(LocalConfiguration.current.screenWidthDp.dp)) = Stage({ desk }) {
     FavouriteCover(
         coverName(file), fileTag(file, type), family, width, onClick = {},
-        missingLabel = if (missing) word("Oçib bölmaydi") else null, longClickLabel = "Boşqa amallar", onLongClick = {},
+        missingLabel = if (missing) words("Oçib bölmaydi") else null, longClickLabel = "Boşqa amallar", onLongClick = {},
     )
 }
 
 @PreviewTest @Parity360 @Parity412 @ParityLanguages
 @Composable
-fun SectionTitle() = Stage(gutter = 16.dp) { SectionTitle(word("Bugun")) }
+fun SectionTitle() = Stage({ desk }, gutter = 16.dp) { SectionTitle(words("Bugun")) }
 
 @PreviewTest @Parity360 @Parity412
 @Composable
@@ -89,23 +66,23 @@ fun FavCoverMissing() = Cover("Pasport nusxasi va boşqa hujjatlar.pdf", "PDF", 
 
 @PreviewTest @Parity360 @Parity412 @ParityLanguages
 @Composable
-fun RecentRow() = Stage(gutter = 16.dp, onCard = true) { Row(1) }
+fun RecentRow() = Stage({ chrome }, gutter = 16.dp) { Row(1) }
 
 @PreviewTest @Parity360 @Parity412
 @Composable
-fun RecentRowLong() = Stage(gutter = 16.dp, onCard = true) { Row(2) }
+fun RecentRowLong() = Stage({ chrome }, gutter = 16.dp) { Row(2) }
 
 @PreviewTest @Parity360 @Parity412
 @Composable
-fun RecentCard() = Stage(gutter = 16.dp) { RecentCard(TODAY.size) { for (i in TODAY.indices) Row(i) } }
+fun RecentCard() = Stage({ desk }, gutter = 16.dp) { RecentCard(TODAY.size) { for (i in TODAY.indices) Row(i) } }
 
 @PreviewTest @Parity360 @Parity412 @ParityLanguages
 @Composable
-fun FabOpen() = Stage(room = PaddingValues(20.95.dp, 17.14.dp, 20.95.dp, 25.14.dp)) { OpenFileButton(word("Fayl oçiş"), onClick = {}) }
+fun FabOpen() = Stage({ desk }, room = PaddingValues(20.95.dp, 17.14.dp, 20.95.dp, 25.14.dp)) { OpenFileButton(words("Fayl oçiş"), onClick = {}) }
 
 @PreviewTest @Parity360 @Parity412
 @Composable
-fun FabNew() = Stage(room = PaddingValues(14.86.dp, 12.95.dp, 14.86.dp, 17.14.dp)) { NewDocumentButton(word("Yangi hujjat yoziş"), onClick = {}) }
+fun FabNew() = Stage({ desk }, room = PaddingValues(14.86.dp, 12.95.dp, 14.86.dp, 17.14.dp)) { NewDocumentButton(words("Yangi hujjat yoziş"), onClick = {}) }
 
 // ---------- more states ----------
 
@@ -124,27 +101,27 @@ fun FavCoverHyphenMissing() = Cover("Bayonnoma-yanvar oyi.docx", "Word", FileFam
 
 @PreviewTest @Parity360 @Parity412
 @Composable
-fun RecentRowFocus() = Stage(gutter = 16.dp, onCard = true) { WithFocus { Row(1, it) } }
-
-/**
- * Really gives the focus to what [content] puts the modifier on. A button can have it only while the phone is used with keys, and it
- * must ask before the only frame is drawn: when it has just been given its size.
- */
-@Composable
-private fun WithFocus(content: @Composable (Modifier) -> Unit) {
-    val requester = remember { FocusRequester() }
-    CompositionLocalProvider(LocalInputModeManager provides Keys) { content(Modifier.focusRequester(requester).onSizeChanged { requester.requestFocus() }) }
-}
+fun RecentRowFocus() = Stage({ chrome }, gutter = 16.dp) { WithKeys { Row(1, it) } }
 
 @PreviewTest @Parity360 @Parity412 @ParityLanguages
 @Composable
-fun ShelfCaption() = Stage { ShelfCaption(word("Tanlanganlar"), Modifier.padding(horizontal = 16.dp), word("Hammasi · {n}").replace("{n}", "5")) }
+fun ShelfCaption() = Stage({ desk }) { ShelfCaption(words("Tanlanganlar"), Modifier.padding(horizontal = 16.dp), words("Hammasi · {n}").replace("{n}", "5")) }
 
 @PreviewTest @Parity360 @Parity412 @ParityLanguages
 @Composable
-fun ShelfCaptionOpen() = Stage { ShelfCaption(word("Tanlanganlar"), Modifier.padding(horizontal = 16.dp), word("Kamroq körsatiş"), expanded = true) }
+fun ShelfCaptionOpen() = Stage({ desk }) { ShelfCaption(words("Tanlanganlar"), Modifier.padding(horizontal = 16.dp), words("Kamroq körsatiş"), expanded = true) }
 
 /** Up to four favourites: nothing to unfold. */
 @PreviewTest @Parity360 @Parity412
 @Composable
-fun ShelfCaptionFew() = Stage { ShelfCaption(word("Tanlanganlar"), Modifier.padding(horizontal = 16.dp)) }
+fun ShelfCaptionFew() = Stage({ desk }) { ShelfCaption(words("Tanlanganlar"), Modifier.padding(horizontal = 16.dp)) }
+
+@PreviewTest @Parity360 @Parity412
+@Composable
+fun FavCoverFocus() = Stage({ desk }, room = RingRoom) {
+    WithKeys { FavouriteCover(coverName("Pasport nusxasi va boşqa hujjatlar.pdf"), "PDF", FileFamily.Pdf, shelfCoverWidth(LocalConfiguration.current.screenWidthDp.dp), {}, it) }
+}
+
+@PreviewTest @Parity360 @Parity412
+@Composable
+fun FabOpenFocus() = Stage({ desk }, room = PaddingValues(20.95.dp, 17.14.dp, 20.95.dp, 25.14.dp)) { WithKeys { OpenFileButton(words("Fayl oçiş"), onClick = {}, it) } }

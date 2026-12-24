@@ -1,15 +1,11 @@
 package uz.bitik.gallery.parity
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
-import uz.bitik.design.BitikColors
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.components.IconButton
 import uz.bitik.design.components.IconButtonKind
@@ -19,18 +15,8 @@ import uz.bitik.design.components.SearchField
 import uz.bitik.design.components.ViewerEdit
 import uz.bitik.design.components.ViewerTopBar
 import uz.bitik.design.icons.BitikIcons
-import uz.bitik.i18n.Lang
-import uz.bitik.i18n.Words
 
 // The viewer's bar, page counter and menu rows, the icon button and the search field, with what the web captures show.
-
-@Composable
-private fun words(source: String, vararg vars: Pair<String, Any>) = Words.t(source, checkNotNull(Lang.ofCode(parityLang())), vars.toMap())
-
-/** The stage in the app's theme, on the colour of it that lies [behind] the piece. */
-@Composable
-private fun Stage(behind: BitikColors.() -> Color, gutter: Dp = 0.dp, room: PaddingValues = PaddingValues(), content: @Composable () -> Unit) =
-    BitikTheme(dark = isSystemInDarkTheme()) { ParityStage(BitikTheme.colors.behind(), gutter, room, content) }
 
 @PreviewTest @Parity360 @Parity412
 @Composable
@@ -103,3 +89,21 @@ fun MenuRowOff() = Stage({ chrome }) { MenuRow(BitikIcons.Land, words("Ekranni y
 @PreviewTest @Parity360 @Parity412
 @Composable
 fun MenuRowOn() = Stage({ chrome }) { MenuRow(BitikIcons.Land, words("Ekranni yotqiziş"), {}, checked = true) }
+
+// ---------- the keyboard's focus ring ----------
+
+@PreviewTest @Parity360 @Parity412
+@Composable
+fun IconBtnFocus() = Stage({ desk }, room = RingRoom) { WithKeys { IconButton(BitikIcons.HomeSettings, words("Sozlamalar"), {}, it, kind = IconButtonKind.Round) } }
+
+@PreviewTest @Parity360 @Parity412
+@Composable
+fun PagePillFocus() = Stage({ desk }, room = PaddingValues(30.1.dp, 24.dp, 30.1.dp, 36.19.dp)) {
+    // the pill takes its modifier around itself, so the focus is given to the button in it
+    WithKeys { PagePill("1 / 3", words("{p}-sahifa, jami {n}. Sahifaga ötiş", "p" to 1, "n" to 3), {}, it) }
+}
+
+/** Inside the row, over its line. */
+@PreviewTest @Parity360 @Parity412
+@Composable
+fun MenuRowFocus() = Stage({ chrome }) { WithKeys { MenuRow(BitikIcons.Page, words("Sahifaga ötiş"), {}, it, value = "1 / 3") } }

@@ -1,10 +1,10 @@
 package uz.bitik.gallery.parity
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.requiredWidthIn
 import androidx.compose.foundation.layout.width
@@ -17,18 +17,14 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
 import uz.bitik.design.BitikColors
-import uz.bitik.design.BitikTheme
 import uz.bitik.design.components.ActionSheetPanel
 import uz.bitik.design.components.BitikToast
 import uz.bitik.design.components.DialogPanel
@@ -45,28 +41,20 @@ import uz.bitik.design.components.dialogButton
 import uz.bitik.design.icons.BitikFlags
 import uz.bitik.design.icons.BitikIcons
 import uz.bitik.i18n.Lang
-import uz.bitik.i18n.Words
 
 // The sheets, the toast, Settings and the naming dialog, with the words and names of the captures.
 
-@Composable
-private fun word(source: String): String { val code = parityLang(); return Words.t(source, Lang.entries.first { it.code == code }) }
-
-@Composable
-private fun Stage(behind: (BitikColors) -> Color, gutter: Dp = 0.dp, room: PaddingValues = PaddingValues(), piece: @Composable () -> Unit) =
-    BitikTheme(isSystemInDarkTheme()) { ParityStage(behind(BitikTheme.colors), gutter, room, piece) }
-
 /** 8 dp of the screen and 8 of the sheet on each side */
 @Composable
-private fun InSheet(row: @Composable () -> Unit) = Stage({ it.chrome }, gutter = 16.dp, piece = row)
+private fun InSheet(row: @Composable () -> Unit) = Stage({ chrome }, gutter = 16.dp, content = row)
 
 @PreviewTest @Parity360 @Parity412 @ParityLanguages
 @Composable
-fun SheetRow() = InSheet { SheetRow(BitikIcons.Tag, word("Nomini özgartiriş"), {}) }
+fun SheetRow() = InSheet { SheetRow(BitikIcons.Tag, words("Nomini özgartiriş"), {}) }
 
 @PreviewTest @Parity360 @Parity412
 @Composable
-fun SheetRowDanger() = InSheet { SheetRow(BitikIcons.Trash, word("Röyxatdan öçiriş"), {}, danger = true) }
+fun SheetRowDanger() = InSheet { SheetRow(BitikIcons.Trash, words("Röyxatdan öçiriş"), {}, danger = true) }
 
 private val ToastRoom = PaddingValues(30.1.dp, 24.dp, 30.1.dp, 36.19.dp)
 /** A toast takes half of the width it is offered. The renderer offers the screen at first, and the second time what the toast took of it. */
@@ -75,31 +63,31 @@ private fun wholeScreen() = Modifier.requiredWidthIn(max = LocalConfiguration.cu
 
 @PreviewTest @Parity360 @Parity412 @ParityLanguages
 @Composable
-fun Toast() = Stage({ it.desk }, room = ToastRoom) { BitikToast(word("Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing."), wholeScreen()) }
+fun Toast() = Stage({ desk }, room = ToastRoom) { BitikToast(words("Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing."), wholeScreen()) }
 
 @PreviewTest @Parity360 @Parity412 @ParityLanguages
 @Composable
-fun ToastAction() = Stage({ it.desk }, room = ToastRoom) { BitikToast(word("Tanlanganlardan olib taşlandi"), wholeScreen(), action = word("Qaytariş")) }
+fun ToastAction() = Stage({ desk }, room = ToastRoom) { BitikToast(words("Tanlanganlardan olib taşlandi"), wholeScreen(), action = words("Qaytariş")) }
 
 @PreviewTest @Parity360 @Parity412
 @Composable
-fun SettingsCard() = Stage({ it.desk }, gutter = 16.dp) {
-    SettingsCard { SettingsRow(BitikIcons.SettingsLanguage, word("Ilova tili"), {}, value = Lang.UZ.label, flag = BitikFlags.Uz, divider = false) }
+fun SettingsCard() = Stage({ desk }, gutter = 16.dp) {
+    SettingsCard { SettingsRow(BitikIcons.SettingsLanguage, words("Ilova tili"), {}, value = Lang.UZ.label, flag = BitikFlags.Uz, divider = false) }
 }
 
 /** `.s-card` with three switches: hairlines between them, round corners around them */
 @PreviewTest @Parity360 @Parity412
 @Composable
-fun SettingsCardSwitches() = Stage({ it.desk }, gutter = 16.dp) {
+fun SettingsCardSwitches() = Stage({ desk }, gutter = 16.dp) {
     SettingsCard {
-        SwitchRow(word("Tungi öqiş"), false, {}, hint = word("Qoronğida hujjat sahifasi xiralaşadi"))
-        SwitchRow(word("Ekran öçmasin"), false, {}, hint = word("Hujjat oçiq turganda"))
-        SwitchRow(word("Fayl körinişlari"), true, {}, hint = word("Tanlanganlar va rasmlarning kiçik surati"), divider = false)
+        SwitchRow(words("Tungi öqiş"), false, {}, hint = words("Qoronğida hujjat sahifasi xiralaşadi"))
+        SwitchRow(words("Ekran öçmasin"), false, {}, hint = words("Hujjat oçiq turganda"))
+        SwitchRow(words("Fayl körinişlari"), true, {}, hint = words("Tanlanganlar va rasmlarning kiçik surati"), divider = false)
     }
 }
 
 @Composable
-private fun Awake(on: Boolean) = Stage({ it.chrome }, gutter = 16.dp) { SwitchRow(word("Ekran öçmasin"), on, {}, hint = word("Hujjat oçiq turganda")) }
+private fun Awake(on: Boolean) = Stage({ chrome }, gutter = 16.dp) { SwitchRow(words("Ekran öçmasin"), on, {}, hint = words("Hujjat oçiq turganda")) }
 
 @PreviewTest @Parity360 @Parity412 @ParityLanguages
 @Composable
@@ -111,18 +99,18 @@ fun SwitchRowOn() = Awake(true)
 
 @PreviewTest @Parity360 @Parity412 @ParityLanguages
 @Composable
-fun BtnPrimary() = Stage({ it.chrome }) { PrimaryButton(word("Saqlaş"), {}, Modifier.dialogButton()) }
+fun BtnPrimary() = Stage({ chrome }) { PrimaryButton(words("Saqlaş"), {}, Modifier.dialogButton()) }
 
 /** In the dialog it is as high as the button beside it: here that height is given. */
 @PreviewTest @Parity360 @Parity412 @ParityLanguages
 @Composable
-fun BtnSecondary() = Stage({ it.chrome }) { SecondaryButton(word("Bekor qiliş"), {}, Modifier.dialogButton().height(53.33.dp)) }
+fun BtnSecondary() = Stage({ chrome }) { SecondaryButton(words("Bekor qiliş"), {}, Modifier.dialogButton().height(53.33.dp)) }
 
 /** As wide as the dialog leaves it: at 412 dp its edges fall on 116 and 966 px (`contentEdges`, which NameDialog shows at work). */
 @Composable
-private fun Field(text: String, source: MutableInteractionSource = remember { MutableInteractionSource() }) = Stage({ it.chrome }, gutter = if (narrow()) 34.dp else 44.dp) {
+private fun Field(text: String, source: MutableInteractionSource = remember { MutableInteractionSource() }) = Stage({ chrome }, gutter = if (narrow()) 34.dp else 44.dp) {
     Box(Modifier.width(with(LocalDensity.current) { (if (narrow()) 767 else 850).toDp() })) {
-        NameField(remember { TextFieldState(text) }, word("Nomi"), word("Tozalaş"), placeholder = "qidiruv", caption = false, interactionSource = source)
+        NameField(remember { TextFieldState(text) }, words("Nomi"), words("Tozalaş"), placeholder = "qidiruv", caption = false, interactionSource = source)
     }
 }
 
@@ -146,7 +134,7 @@ fun NameFieldLong() = Field("Tanlangan hujjatning juda ham uzun nomi, maydonga s
 private fun narrow() = LocalConfiguration.current.screenWidthDp < 392
 
 /** The desk under a dialog's scrim, as the browser mixes it */
-private fun dimmed(c: BitikColors) = if (c.isDark) Color(0xFF0B0F0E) else Color(0xFF949796)
+private fun BitikColors.dimmed() = if (isDark) Color(0xFF0B0F0E) else Color(0xFF949796)
 
 /** The whole dialog, without its window. */
 @PreviewTest @Parity360 @Parity412 @ParityLanguages
@@ -156,8 +144,8 @@ fun NameDialog() = Naming()
 @Composable
 private fun Naming(field: Modifier = Modifier) {
     val side = if (narrow()) 16.dp else 26.dp
-    val words = NameDialogWords(word("Tanlanganlarga qöşiş"), word("Nomi"), word("Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi."), word("Tozalaş"), word("Bekor qiliş"), word("Saqlaş"))
-    Stage(::dimmed, room = PaddingValues(side, 44.19.dp, side, 76.19.dp)) {
+    val words = NameDialogWords(words("Tanlanganlarga qöşiş"), words("Nomi"), words("Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi."), words("Tozalaş"), words("Bekor qiliş"), words("Saqlaş"))
+    Stage({ dimmed() }, room = PaddingValues(side, 44.19.dp, side, 76.19.dp)) {
         DialogPanel(words.title, Modifier.requiredWidth(if (narrow()) 328.dp else 360.dp), LocalConfiguration.current.screenWidthDp.dp) {
             NameDialogContent(words, remember { TextFieldState("qidiruv") }, "qidiruv", {}, {}, field)
         }
@@ -167,45 +155,38 @@ private fun Naming(field: Modifier = Modifier) {
 /** The whole sheet, without its window. */
 @PreviewTest @Parity360 @Parity412
 @Composable
-fun ActionSheet() = Stage(::dimmed, room = PaddingValues(8.dp, 44.19.dp, 8.dp, 76.19.dp)) {
+fun ActionSheet() = Stage({ dimmed() }, room = PaddingValues(8.dp, 44.19.dp, 8.dp, 76.19.dp)) {
     ActionSheetPanel("Shartnoma.docx", Modifier.requiredWidth(LocalConfiguration.current.screenWidthDp.dp - 16.dp)) {
-        SheetRow(BitikIcons.Tag, word("Nomini özgartiriş"), {})
-        SheetRow(BitikIcons.StarFilled, word("Tanlanganlardan olib taşlaş"), {})
-        SheetRow(BitikIcons.Trash, word("Röyxatdan öçiriş"), {}, danger = true)
-        SheetRow(BitikIcons.X, word("Bekor qiliş"), {})
+        SheetRow(BitikIcons.Tag, words("Nomini özgartiriş"), {})
+        SheetRow(BitikIcons.StarFilled, words("Tanlanganlardan olib taşlaş"), {})
+        SheetRow(BitikIcons.Trash, words("Röyxatdan öçiriş"), {}, danger = true)
+        SheetRow(BitikIcons.X, words("Bekor qiliş"), {})
     }
 }
 
 /** `.s-card` with three rows of 52 dp: 409.5 px, not three times 137 */
 @PreviewTest @Parity360 @Parity412
 @Composable
-fun SettingsCardRows() = Stage({ it.desk }, gutter = 16.dp) {
+fun SettingsCardRows() = Stage({ desk }, gutter = 16.dp) {
     SettingsCard {
-        SettingsRow(BitikIcons.SettingsPrivacy, word("Maxfiylik siyosati"), {})
-        SettingsRow(BitikIcons.SettingsLicenses, word("Litsenziyalar"), {})
-        SettingsRow(BitikIcons.SettingsDiagnostics, word("Diagnostika"), {}, divider = false)
+        SettingsRow(BitikIcons.SettingsPrivacy, words("Maxfiylik siyosati"), {})
+        SettingsRow(BitikIcons.SettingsLicenses, words("Litsenziyalar"), {})
+        SettingsRow(BitikIcons.SettingsDiagnostics, words("Diagnostika"), {}, divider = false)
     }
 }
 
-// The ring of `:focus-visible`. The real focus, not a source that speaks of one: a phone used with keys, and the first (or
-// second) thing in the piece asks for it as soon as it has a place, which is before the one frame is drawn.
+// ---------- the ring of `:focus-visible` ----------
 
+@PreviewTest @Parity360 @Parity412
 @Composable
-private fun WithKeys(piece: @Composable (focused: Modifier) -> Unit) {
-    val here = remember { FocusRequester() }
-    CompositionLocalProvider(LocalInputModeManager provides Keys) { piece(Modifier.focusRequester(here).onGloballyPositioned { here.requestFocus() }) }
+fun SettingsRowFocus() = Stage({ desk }, gutter = 16.dp) {
+    WithKeys { focused -> SettingsCard { SettingsRow(BitikIcons.SettingsLanguage, words("Ilova tili"), {}, focused, value = Lang.UZ.label, flag = BitikFlags.Uz, divider = false) } }
 }
 
 @PreviewTest @Parity360 @Parity412
 @Composable
-fun SettingsRowFocus() = Stage({ it.desk }, gutter = 16.dp) {
-    WithKeys { focused -> SettingsCard { SettingsRow(BitikIcons.SettingsLanguage, word("Ilova tili"), {}, focused, value = Lang.UZ.label, flag = BitikFlags.Uz, divider = false) } }
-}
-
-@PreviewTest @Parity360 @Parity412
-@Composable
-fun SwitchRowFocus() = Stage({ it.chrome }, gutter = 16.dp) {
-    WithKeys { focused -> SwitchRow(word("Ekran öçmasin"), false, {}, focused, hint = word("Hujjat oçiq turganda")) }
+fun SwitchRowFocus() = Stage({ chrome }, gutter = 16.dp) {
+    WithKeys { focused -> SwitchRow(words("Ekran öçmasin"), false, {}, focused, hint = words("Hujjat oçiq turganda")) }
 }
 
 /** From the field three steps on: the button to clear it, "Bekor qiliş", "Saqlaş". */
@@ -217,4 +198,15 @@ fun NameDialogKeys() {
         val focus = LocalFocusManager.current
         Naming(Modifier.focusRequester(field).onGloballyPositioned { field.requestFocus(); repeat(3) { focus.moveFocus(FocusDirection.Next) } })
     }
+}
+
+@PreviewTest @Parity360 @Parity412
+@Composable
+fun BtnPrimaryFocus() = Stage({ chrome }, room = RingRoom) { WithKeys { PrimaryButton(words("Saqlaş"), {}, it.dialogButton()) } }
+
+/** 137 px high, as every other row of a sheet is, and as the browser paints the first: 52 dp are 136.5. */
+@PreviewTest @Parity360 @Parity412
+@Composable
+fun SheetRowFocus() = Stage({ chrome }, gutter = 16.dp, room = RingRoom) {
+    WithKeys { SheetRow(BitikIcons.Tag, words("Nomini özgartiriş"), {}, it.heightIn(min = with(LocalDensity.current) { 137.toDp() })) }
 }

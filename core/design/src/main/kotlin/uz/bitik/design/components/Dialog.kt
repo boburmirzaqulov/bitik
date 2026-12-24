@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.offset
 import uz.bitik.design.BitikDialog
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikSpace
-import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.BitikType
 import uz.bitik.design.bitikShadow
@@ -47,9 +46,14 @@ import uz.bitik.design.cssBorder
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** `.dlg-back`: a window over the whole screen, [content] at its place in it, [margin] from the edges. A tap beside the content closes. */
+/** `.dlg-back`: a window over the whole screen, [content] at its [place] in it, [margin] from the edges. A tap beside the content closes. */
 @Composable
-internal fun DialogStage(onDismissRequest: () -> Unit, place: Alignment, margin: Dp, content: @Composable () -> Unit) = BitikDialog(onDismissRequest) {
+internal fun DialogStage(onDismissRequest: () -> Unit, place: Alignment, margin: Dp, content: @Composable () -> Unit) =
+    BitikDialog(onDismissRequest) { DialogLayer(onDismissRequest, place, margin, content) }
+
+/** What is in the window: the way out, the content over it, and toasts over both. */
+@Composable
+private fun DialogLayer(onDismissRequest: () -> Unit, place: Alignment, margin: Dp, content: @Composable () -> Unit) {
     val dismiss by rememberUpdatedState(onDismissRequest)
     Box(Modifier.fillMaxSize()) {
         // Filling the window, the content leaves no "outside" for Compose's own dismissal. Silent: a screen reader has Back
@@ -79,10 +83,7 @@ fun TitledDialog(title: String, onDismissRequest: () -> Unit, content: @Composab
     BoxWithConstraints {
         val room = DialogRoom.of(maxHeight)
         val screen = maxWidth
-        val dismiss by rememberUpdatedState(onDismissRequest)
-        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { dismiss() } })
-        Box(Modifier.align(Alignment.Center).padding(room.margin).pointerInput(Unit) { }) { DialogPanel(title, Modifier, room, screen, content) }
-        ToastOver()
+        DialogLayer(onDismissRequest, Alignment.Center, room.margin) { DialogPanel(title, Modifier, room, screen, content) }
     }
 }
 
@@ -104,7 +105,7 @@ private fun DialogPanel(title: String, modifier: Modifier, room: DialogRoom, scr
             .then(if (screen == Dp.Unspecified) Modifier.padding(horizontal = room.paddingH) else Modifier.betweenEdges(screen, room)).padding(vertical = room.paddingV),
         Arrangement.spacedBy(room.gap),
     ) {
-        BitikText(title, BitikTheme.type.dialogTitle, Modifier.semantics { heading() })
+        WrappingText(title, BitikTheme.type.dialogTitle, Modifier.semantics { heading() })
         content()
     }
 }
@@ -200,6 +201,6 @@ private val HintText = BitikType.fieldHint.copy(lineHeight = 1.45.em)
 fun NameDialogContent(words: NameDialogWords, state: TextFieldState, fileName: String, onCancel: () -> Unit, onSave: (String) -> Unit, field: Modifier = Modifier) {
     val save = { onSave(state.text.toString()) }
     NameField(state, words.label, words.clear, field, placeholder = fileName, onDone = save)
-    BitikText(words.hint, HintText.wholePixelLines(), color = BitikTheme.colors.muted)
+    WrappingText(words.hint, HintText.wholePixelLines(), color = BitikTheme.colors.muted)
     DialogButtons(words.cancel, onCancel, words.save, save)
 }

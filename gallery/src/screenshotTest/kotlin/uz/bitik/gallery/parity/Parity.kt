@@ -6,21 +6,32 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.Interaction
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import uz.bitik.design.BitikColors
+import uz.bitik.design.BitikTheme
+import uz.bitik.i18n.Lang
+import uz.bitik.i18n.Words
 
 // What a preview needs to be compared with the web app by tests/parity (its README has the whole workflow).
 //
@@ -91,3 +102,22 @@ internal object Keys : InputModeManager {
     override val inputMode get() = InputMode.Keyboard
     override fun requestInputMode(inputMode: InputMode) = inputMode == InputMode.Keyboard
 }
+
+/** Really gives the focus to what [content] puts the modifier on: it asks as soon as it has a place, which is before the one frame is drawn. */
+@Composable
+internal fun WithKeys(content: @Composable (focused: Modifier) -> Unit) {
+    val here = remember { FocusRequester() }
+    CompositionLocalProvider(LocalInputModeManager provides Keys) { content(Modifier.focusRequester(here).onGloballyPositioned { here.requestFocus() }) }
+}
+
+/** The app's own words for [source] in the preview's language. */
+@Composable
+internal fun words(source: String, vararg vars: Pair<String, Any>) = Words.t(source, checkNotNull(Lang.ofCode(parityLang())) { "no language " + parityLang() }, vars.toMap())
+
+/** [ParityStage] in the app's theme, on the colour of it that lies [behind] the piece. */
+@Composable
+internal fun Stage(behind: BitikColors.() -> Color, gutter: Dp = 0.dp, room: PaddingValues = PaddingValues(), content: @Composable () -> Unit) =
+    BitikTheme(dark = isSystemInDarkTheme()) { ParityStage(BitikTheme.colors.behind(), gutter, room, content) }
+
+/** What the capture leaves round a piece for the keyboard's focus ring: 13 pixels, of which the ring needs 10. */
+internal val RingRoom = PaddingValues(4.95.dp)

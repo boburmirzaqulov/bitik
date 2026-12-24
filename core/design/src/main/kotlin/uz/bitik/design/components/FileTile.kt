@@ -14,7 +14,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import uz.bitik.design.BitikDimens
@@ -79,6 +78,3 @@ fun FileTile(tag: String, family: FileFamily, modifier: Modifier = Modifier, pic
 
 /** `.ft`: 36 dp for letters of 10 sp. Measured by the letters: above 1.03 Android enlarges small text more than the font scale says. */
 internal fun Density.fileTileSize(): Dp = BitikDimens.Home.fileTile * textGrowth(BitikType.fileTile)
-
-/** How much larger than at the normal text size [style] is on this phone. */
-internal fun Density.textGrowth(style: TextStyle): Float = style.fontSize.toPx() / (style.fontSize.value * density)

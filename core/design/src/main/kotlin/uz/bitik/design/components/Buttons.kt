@@ -62,7 +62,7 @@ private fun Label(text: String, look: ButtonText, color: Color) {
     // the place after the last letter: every width that Compose tells is rounded up already
     val line = remember(text, look, density) { measurer.measure(text, look.oneLine, density = density).getHorizontalPosition(text.length, true).roundToInt() }
     Layout(
-        { BasicText(text, style = look.oneLine, color = { color }); BasicText(text, style = look.centred, color = { color }) },
+        { BasicText(text, style = look.oneLine, color = { color }); WrappingText(text, look.centred, color = color) },
         Modifier.clearAndSetSemantics { this.text = AnnotatedString(text) },
         remember(line) { LabelLayout(line) },
     )
@@ -78,9 +78,9 @@ private class LabelLayout(private val line: Int) : MeasurePolicy {
     }
 
     override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = line
-    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = min(line, measurables[0].minIntrinsicWidth(height))
-    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = measurables[0].maxIntrinsicHeight(if (line <= width) Constraints.Infinity else width)
-    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = measurables[0].minIntrinsicHeight(if (line <= width) Constraints.Infinity else width)
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = min(line, measurables[1].minIntrinsicWidth(height))
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = minIntrinsicHeight(measurables, width)
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = if (line <= width) measurables[0].minIntrinsicHeight(Constraints.Infinity) else measurables[1].minIntrinsicHeight(width)
 }
 
 /**
@@ -96,7 +96,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     // its border has the colour of its background, so it is only room here
     val inside = BitikDimens.buttonPrimaryPadding + BitikTheme.hairline
     Row(
-        modifier.webFocusRing(BitikTheme.shapes.button).clickable(null, BitikPress.button, enabled, role = Role.Button, onClick = onClick)
+        modifier.focusRing(BitikTheme.shapes.button).clickable(null, BitikPress.button, enabled, role = Role.Button, onClick = onClick)
             .background(colors.accent, BitikTheme.shapes.button).padding(inside),
         ButtonContent, Alignment.CenterVertically,
     ) {
@@ -112,7 +112,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
     val shape = BitikTheme.shapes.button
     val line = BitikTheme.hairline
     Row(
-        modifier.webFocusRing(BitikTheme.shapes.button).clickable(null, BitikPress.button, enabled, role = Role.Button, onClick = onClick)
+        modifier.focusRing(BitikTheme.shapes.button).clickable(null, BitikPress.button, enabled, role = Role.Button, onClick = onClick)
             .background(colors.chrome, shape).border(line, colors.line, shape)
             .padding(BitikDimens.buttonPaddingH + line, BitikDimens.buttonPaddingV + line),
         ButtonContent, Alignment.CenterVertically,

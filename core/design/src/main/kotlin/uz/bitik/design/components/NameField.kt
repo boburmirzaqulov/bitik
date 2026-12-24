@@ -1,7 +1,6 @@
 package uz.bitik.design.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -42,7 +41,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.node.ModifierNodeElement
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -59,7 +57,6 @@ import uz.bitik.design.BitikSpace
 import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.BitikType
-import uz.bitik.design.icons.BitikIcon
 import uz.bitik.design.icons.BitikIcons
 
 /** `TITLE_MAX`: how long a favourite's name may be */
@@ -87,11 +84,12 @@ fun NameField(
     placeholder: String = "",
     caption: Boolean = true,
     maxLength: Int = NAME_MAX,
-    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     onDone: () -> Unit = {},
+    interactionSource: MutableInteractionSource? = null,
 ) {
+    val source = interactionSource ?: remember { MutableInteractionSource() }
     val colors = BitikTheme.colors
-    val focused = remember(interactionSource) { mutableStateOf(false) }
+    val focused = remember(source) { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(state, focused) {
         snapshotFlow { focused.value }.first { it }          // a state, not the interaction: that may have come before this effect ran
@@ -105,20 +103,20 @@ fun NameField(
     // text has to stand at the same place: otherwise a tap would put the cursor beside another letter than the one under the finger.
     LaunchedEffect(scroll, focused) { snapshotFlow { focused.value }.collect { if (!it) scroll.scrollTo(0) } }
     BasicTextField(
-        state, modifier.then(WatchFocus(interactionSource, focused)).focusRequester(focus).fillMaxWidth(),
+        state, modifier.then(WatchFocus(source, focused)).focusRequester(focus).fillMaxWidth(),
         inputTransformation = remember(maxLength) { CutToLength(maxLength) },
         textStyle = if (colors.isDark) DarkText else LightText,
         keyboardOptions = NameKeyboard,
         onKeyboardAction = { onDone() },
         lineLimits = TextFieldLineLimits.SingleLine,
-        interactionSource = interactionSource,
+        interactionSource = source,
         scrollState = scroll,
         cursorBrush = remember(colors) { SolidColor(colors.caret) },
         // the caption is inside, like the text in a <label>: a tap on it goes to the field, a screen reader reads it with the field
         decorator = { inner ->
             Column(if (caption) Modifier else Modifier.semantics { contentDescription = label }, CaptionGap) {
-                if (caption) BitikText(label, BitikTheme.type.secondary, color = colors.muted)
-                FieldBox(state, focused, placeholder, inner) { ClearButton(clearLabel) { state.clearText(); focus.requestFocus() } }
+                if (caption) WrappingText(label, BitikTheme.type.secondary, color = colors.muted)
+                FieldBox(state, focused, placeholder, inner) { IconButton(BitikIcons.X, clearLabel, { state.clearText(); focus.requestFocus() }, kind = IconButtonKind.InField) }
             }
         },
     )
@@ -154,13 +152,6 @@ private fun FieldBox(state: TextFieldState, focused: State<Boolean>, placeholder
         if (!empty) Box(Modifier.align(Alignment.CenterEnd).padding(end = sizes.fieldClearInset)) { clear() }
     }
 }
-
-/** `.vd-clr`: no look of its own while pressed */
-@Composable
-private fun ClearButton(label: String, onClick: () -> Unit) =
-    Box(Modifier.size(BitikDimens.dialog.fieldClear).webFocusRing(BitikTheme.shapes.iconButton).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label }, Alignment.Center) {
-        BitikIcon(BitikIcons.X, tint = BitikTheme.colors.muted, size = BitikDimens.icon.clear)
-    }
 
 /**
  * Puts into [focused] whether the field has the focus. Not `collectIsFocusedAsState`: that one makes an effect and a

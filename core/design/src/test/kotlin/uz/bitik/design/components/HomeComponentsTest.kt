@@ -191,4 +191,15 @@ class HomeComponentsTest {
         assertEquals(want.size, got.size)
         want.zip(got).forEach { (w, g) -> near(w, g) }
     }
+
+    @Test fun `lines are broken by hand where the marked text begins them`() {
+        val text = "Hisobot 2026-yil a/b uçun"
+        val marked = withWebBreaks(text)
+        assertEquals(text.length + 2, marked.length, "two marks: after - and after /")
+        fun broken(vararg words: String) = withHardBreaks(text, marked, listOf(0) + words.map { marked.indexOf(it) })
+        assertEquals("Hisobot 2026-\nyil a/b uçun", broken("yil"))
+        assertEquals("Hisobot\n2026-yil a/b\nuçun", broken("2026", "uçun"), "the space goes, no mark stays")
+        assertEquals(text, broken())
+        assertEquals("1-\na", withHardBreaks("1-\na", "1-\na", listOf(0, 3)), "a break that is there is not doubled")
+    }
 }

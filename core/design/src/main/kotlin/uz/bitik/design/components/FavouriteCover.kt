@@ -105,7 +105,7 @@ fun FavouriteCover(
                 ClampedText(name, style, if (missing) colors.muted else colors.ink, lines = if (missing) 1 else 2)
                 if (missingLabel != null) {
                     BitikIcon(BitikIcons.Warn, tint = colors.danger, size = BitikDimens.Icon.warning)
-                    BitikText(missingLabel, style, color = colors.danger)
+                    WrappingText(missingLabel, style, color = colors.danger)
                 }
             },
             modifier = modifier

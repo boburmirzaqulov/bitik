@@ -27,12 +27,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.LocalBitikColors
-import uz.bitik.design.cssBorder
+import kotlin.math.floor
+import kotlin.math.truncate
 
 /**
  * The keyboard's focus ring, `:focus-visible{outline:2px solid var(--accent)}`. Compose gives a `clickable` the focus only
  * while the phone is used with keys, which is what `:focus-visible` means for a button. [offset] is the CSS's
- * `outline-offset`: from the edge of the element to the inner side of the ring, negative inside a row. Goes before
+ * `outline-offset`: from the edge of the element to the inner side of the ring, negative inside a row; it is cut down to whole
+ * pixels here, like the ring's width, as a browser does. Goes before
  * `clickable` in the chain. The focus has to be on the element itself, not on something in it.
  */
 internal fun Modifier.focusRing(shape: Shape, offset: Dp = BitikDimens.focusRingOffset): Modifier =
@@ -102,14 +104,20 @@ private class FocusRingNode(private var look: FocusRingElement) :
             ringSize = size; ringDensity = density
             val width = if (look.field) BitikDimens.focusRing.toPx() else outlineWidth()
             stroke = Stroke(width)
-            ring = Outline.Rounded(look.shape.createOutline(size, layoutDirection, this).roundRect().ringed(look.offset.toPx(), width))
+            ring = Outline.Rounded(look.shape.createOutline(size, layoutDirection, this).roundRect().ringed(if (look.field) look.offset.toPx() else outlineOffset(look.offset), width))
         }
         drawOutline(ring!!, currentValueOf(LocalBitikColors).accent, style = stroke)
     }
 }
 
-/** A browser cuts the width of an outline down to whole pixels: 2 dp are 5 of them at density 2.625. */
-internal fun Density.outlineWidth(): Float = cssBorder(BitikDimens.focusRing).toPx()
+/**
+ * A browser cuts the width and the offset of an outline down to whole pixels, the offset towards nothing: at density 2.625 a width of
+ * 2 dp is 5, and offsets of 2, -2 and -3 dp are 5, -5 and -7 (seen in Chromium at seven densities). With a fraction the ring would
+ * have two pale edges.
+ */
+internal fun Density.outlineWidth(): Float = floor(BitikDimens.focusRing.toPx() + HAIR).coerceAtLeast(1f)
+internal fun Density.outlineOffset(offset: Dp): Float = truncate(offset.toPx() + if (offset.value < 0) -HAIR else HAIR)
+private const val HAIR = .001f          // 2 dp may come out as 5.9999 pixels
 
 /** The middle of a line of [width] pixels round this box, whose inner side is [offset] pixels outside it. */
 internal fun RoundRect.ringed(offset: Float, width: Float): RoundRect = grown(offset + width / 2)

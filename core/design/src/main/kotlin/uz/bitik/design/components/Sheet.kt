@@ -41,12 +41,12 @@ private val RowContent = Arrangement.spacedBy(BitikSpace.gap14)
 fun SheetRow(icon: BitikSvg, text: String, onClick: () -> Unit, modifier: Modifier = Modifier, danger: Boolean = false) {
     val ink = if (danger) BitikTheme.colors.danger else BitikTheme.colors.ink
     Row(
-        modifier.fillMaxWidth().webFocusRing(BitikShapes.actionRow).clickable(null, SheetRowPress, role = Role.Button, onClick = onClick)
+        modifier.fillMaxWidth().focusRing(BitikShapes.actionRow).clickable(null, SheetRowPress, role = Role.Button, onClick = onClick)
             .rowMinHeight(BitikDimens.dialog.actionRowMinHeight).padding(horizontal = BitikDimens.dialog.actionRowPaddingH),
         RowContent, Alignment.CenterVertically,
     ) {
         BitikIcon(icon, tint = ink)
-        BitikText(text, BitikTheme.type.large, color = ink)
+        WrappingText(text, BitikTheme.type.large, color = ink)
     }
 }
 

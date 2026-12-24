@@ -50,18 +50,21 @@ class ViewerComponentsTest {
         assertEquals(expected, IconButtonKind.entries.associateWith { it.size to it.iconSize })
     }
 
-    /** `outline:2px` is 5 pixels wide at density 2.625, and `outline-offset` is where it starts: outside, just inside, further inside. */
-    @Test fun `the focus ring begins at its offset`() = with(Density(2.625f)) {
-        val width = outlineWidth()
-        assertEquals(5f, width, .05f)
-        for (offset in listOf(2.dp, (-2).dp, (-3).dp)) {
-            val middle = RoundRect(0f, 0f, 200f, 100f, CornerRadius(30f)).ringed(offset.toPx(), width)
-            val inner = -(middle.left + width / 2)          // how far outside the box, on every side
-            assertEquals(offset.toPx(), inner, .001f, "$offset left")
-            assertEquals(offset.toPx(), middle.right - width / 2 - 200f, .001f, "$offset right")
-            assertEquals(offset.toPx(), -(middle.top + width / 2), .001f, "$offset top")
-            assertEquals(offset.toPx(), middle.bottom - width / 2 - 100f, .001f, "$offset bottom")
-            assertEquals(30f + offset.toPx() + width / 2, middle.topLeftCornerRadius.x, .001f, "$offset: the corner keeps its centre")
+    /** Width and offsets of `outline:2px` in pixels, read off Chromium's pictures at `--force-device-scale-factor`. */
+    @Test fun `the focus ring is on whole pixels like Chromium's`() {
+        for ((density, px) in mapOf(
+            1f to listOf(2, 2, -2, -3), 1.5f to listOf(3, 3, -3, -4), 2f to listOf(4, 4, -4, -6), 2.625f to listOf(5, 5, -5, -7),
+            2.75f to listOf(5, 5, -5, -8), 3f to listOf(6, 6, -6, -9), 3.5f to listOf(7, 7, -7, -10),
+        )) with(Density(density)) {
+            assertEquals(px.map { it.toFloat() }, listOf(outlineWidth(), outlineOffset(2.dp), outlineOffset((-2).dp), outlineOffset((-3).dp)), "at $density")
+        }
+    }
+
+    @Test fun `the ring begins at its offset`() {
+        for (offset in listOf(5f, -5f, -7f)) {
+            val middle = RoundRect(0f, 0f, 200f, 100f, CornerRadius(30f)).ringed(offset, 5f)
+            assertEquals(listOf(-offset, -offset, 200 + offset, 100 + offset), listOf(middle.left + 2.5f, middle.top + 2.5f, middle.right - 2.5f, middle.bottom - 2.5f), "$offset: its inner side")
+            assertEquals(30f + offset + 2.5f, middle.topLeftCornerRadius.x, "$offset: the corner keeps its centre")
         }
     }
 
@@ -70,17 +73,17 @@ class ViewerComponentsTest {
 
     /** The upper edges of the rows in the web's capture `.vsheet` at density 2.625, from its bottom: 982, 845, 709, 572 ... */
     @Test fun `rows of a menu are rounded where the web rounds them`() {
-        val sum = RowSum(start = 26.25f, step = 136.5f)
-        val edges = List(8) { sum.edge.also { sum.add(sum.least) } }
+        val sum = RowPlaces(gap = 0f, start = 26.25f, upwards = true)
+        val edges = List(8) { -sum.edge.also { _ -> sum.add(sum.least(136.5f), 136.5f) } }
         assertEquals(listOf(26, 163, 299, 436, 572, 709, 845, 982), edges)
     }
 
     @Test fun `a higher row of a menu gets its height and the next one begins over it`() {
-        val sum = RowSum(start = 0f, step = 136.5f)
-        sum.add(sum.least)
+        val sum = RowPlaces(gap = 0f, upwards = true)
+        sum.add(sum.least(136.5f), 136.5f)
         val edge = sum.edge
-        sum.add(200)
-        assertEquals(edge + 200, sum.edge)
+        sum.add(200, 136.5f)
+        assertEquals(edge - 200, sum.edge)
     }
 
     /** The web's sheet of seven rows is 1039 pixels high (396 dp), that of eight 1176 (448 dp). */

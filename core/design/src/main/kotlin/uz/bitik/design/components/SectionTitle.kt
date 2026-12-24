@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.Dp
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikPress
 import uz.bitik.design.BitikShapes
-import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
 import kotlin.math.roundToInt
 
@@ -42,7 +41,7 @@ enum class SectionTitlePlace(internal val top: Dp, internal val bottom: Dp) {
  * (the gutter is the caller's) and is a heading for a screen reader, like the web's `<h2>`. A long one wraps.
  */
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier, place: SectionTitlePlace = SectionTitlePlace.Next) = BitikText(
+fun SectionTitle(text: String, modifier: Modifier = Modifier, place: SectionTitlePlace = SectionTitlePlace.Next) = WrappingText(
     text,
     BitikTheme.type.caption.wholePixelLines(),
     modifier.semantics { heading() }.fillMaxWidth()
@@ -68,7 +67,7 @@ fun ShelfCaption(title: String, modifier: Modifier = Modifier, action: String? =
                 .semantics { if (expanded) collapse { onAction(); true } else expand { onAction(); true } }
                 .defaultMinSize(minHeight = BitikDimens.minTouch).padding(horizontal = BitikDimens.Home.captionActionPaddingH),
             Alignment.Center,
-        ) { BitikText(action, BitikTheme.type.captionAction, color = BitikTheme.colors.accent) }
+        ) { WrappingText(action, BitikTheme.type.captionAction, color = BitikTheme.colors.accent) }
     },
     modifier = modifier,
     measurePolicy = ShelfCaptionLayout,

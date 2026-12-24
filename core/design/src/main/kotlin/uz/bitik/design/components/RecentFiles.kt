@@ -21,7 +21,6 @@ import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.Placeable
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.Role
@@ -37,7 +36,6 @@ import uz.bitik.design.BitikPress
 import uz.bitik.design.BitikSpace
 import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
-import uz.bitik.design.cssBorder
 import uz.bitik.design.icons.BitikIcon
 import uz.bitik.design.icons.BitikIcons
 import kotlin.math.ceil
@@ -93,8 +91,6 @@ fun RecentRow(
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val colors = BitikTheme.colors
-    // `outline-offset:-2px` in the whole pixels that the ring has too: 5, not 5.25, or both of its edges are blurred
-    val inside = -LocalDensity.current.cssBorder(-BitikDimens.focusRingOffsetRow)
     WebHold {
         Layout(
             content = {
@@ -106,7 +102,7 @@ fun RecentRow(
             },
             modifier = modifier
                 .hairlineAbove(index)
-                .focusRing(RectangleShape, inside)
+                .focusRing(RectangleShape, BitikDimens.focusRingOffsetRow)
                 .combinedClickable(source, RowPress, role = Role.Button, onLongClickLabel = longClickLabel, onLongClick = onLongClick, hapticFeedbackEnabled = false, onClick = onClick)
                 .semantics { collectionItemInfo = CollectionItemInfo(index, 1, 0, 1) },
             measurePolicy = if (favouriteLabel != null) (if (time != null) StarAndTime else StarOnly) else if (time != null) TimeOnly else NoSide,
