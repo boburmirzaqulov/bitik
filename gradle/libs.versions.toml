@@ -1,0 +1,10 @@
+# One place for every tool and library version.
+[versions]
+agp = "9.5.3"
+kotlin = "2.5.0"
+
+[libraries]
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }

@@ -1,0 +1,156 @@
+import java.util.Properties
+import javax.inject.Inject
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
+import org.gradle.process.ExecOperations
+
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+// The version is written once, in version.properties: build.sh stamps it into the web app too.
+val appVersion = Properties().apply { rootProject.file("version.properties").inputStream().use(::load) }
+
+// The upload key never enters the repository (keys/ is ignored). Without the key and its password file
+// the release is left unsigned.
+val uploadKey = rootProject.file("keys/bitik-upload.jks")
+val uploadPassword = rootProject.file("keys/parol.txt")
+
+android {
+    namespace = "uz.bitik.muharrir"
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
+
+    defaultConfig {
+        applicationId = "uz.bitik.muharrir"
+        minSdk = 24
+        targetSdk = 36
+        versionCode = appVersion.getProperty("VERSION_CODE").toInt()
+        versionName = appVersion.getProperty("VERSION_NAME")
+    }
+
+    signingConfigs {
+        if (uploadKey.isFile && uploadPassword.isFile) {
+            create("upload") {
+                val password = uploadPassword.readLines().first()   // the first line, as keytool and bundletool read it
+                storeFile = uploadKey
+                storePassword = password
+                keyAlias = "upload"
+                keyPassword = password
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // R8 removes unused code and simplifies inside methods, but does not inline, merge or rename:
+            // names and line numbers are kept on purpose, see proguard-rules.pro.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("upload")
+            // the package is the same whatever commit or folder it was built from
+            vcsInfo.include = false
+        }
+    }
+
+    // The language level of the code. Android's own tools document Java 17 as the newest they support, so
+    // this stays 17 although the compiler below is JDK 25. Kotlin follows it (jvmTarget = targetCompatibility).
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    androidResources {
+        // read straight from the package by the WebView: fonts, the archive reader, PDF character maps
+        noCompress += listOf("woff2", "wasm", "bcmap")
+    }
+
+    packaging {
+        resources {
+            // Kotlin's reflection tables and build leftovers: nothing in the app reads them
+            excludes += setOf("kotlin/**", "META-INF/*.version", "META-INF/*.kotlin_module", "DebugProbesKt.bin", "kotlin-tooling-metadata.json")
+        }
+    }
+
+    dependenciesInfo {
+        // no signed list of dependencies inside the app: the build file in this repository is that list
+        includeInApk = false
+        includeInBundle = false
+    }
+}
+
+// The project is built with JDK 25: javac and the Kotlin compiler run on it whatever JDK started Gradle
+// (Gradle itself is put on 25 by gradle/gradle-daemon-jvm.properties). A missing JDK 25 is an error, not a
+// download: no toolchain repository is configured on purpose.
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+// The web app (viewer, editor, their libraries and the Content-Security-Policy) is put together by
+// "build.sh --assets" in <root>/assets, where the browser tests read it. This task runs that script and
+// hands a copy to the Android build, so Gradle knows when the app's assets are stale.
+abstract class WebBuildLock : BuildService<BuildServiceParameters.None>
+
+abstract class WebAssets @Inject constructor(
+    private val exec: ExecOperations,
+    private val files: FileSystemOperations,
+) : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:Internal
+    abstract val root: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    // "bash" is taken from PATH; on Windows that can be WSL's instead of Git Bash: -Pbitik.bash=<path> picks one
+    @get:Input
+    abstract val bash: Property<String>
+
+    @TaskAction
+    fun build() {
+        val dir = root.get().asFile
+        check(dir.resolve("libs").isDirectory) { "The viewer libraries are missing: run ./setup-libs.sh first" }
+        exec.exec {
+            workingDir = dir
+            // always <root>/libs, the folder this task watches, whatever LIBS says in the caller's environment
+            environment("LIBS", dir.resolve("libs").absolutePath)
+            commandLine(bash.get(), "build.sh", "--assets")
+        }
+        files.sync {
+            from(dir.resolve("assets"))
+            into(outputDir)
+        }
+    }
+}
+
+// every variant writes through the same <root>/assets, so two of them must not run at once
+val webBuildLock = gradle.sharedServices.registerIfAbsent("webBuildLock", WebBuildLock::class) {
+    maxParallelUsages = 1
+}
+
+androidComponents {
+    onVariants { variant ->
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val webAssets = tasks.register<WebAssets>("webAssets$name") {
+            group = "build"
+            description = "Builds the web app (build.sh --assets) for the ${variant.name} variant"
+            val top = rootProject.layout.projectDirectory
+            root = top
+            sources.from(
+                top.dir("web"), top.dir("libs"), top.dir("assets/fonts"),
+                top.file("editor-src.html"), top.file("build.sh"), top.file("version.properties"),
+            )
+            bash = providers.gradleProperty("bitik.bash").orElse("bash")
+            usesService(webBuildLock)
+            // <root>/assets is this task's second product (the browser tests read it), but it cannot be declared
+            // as an output because the fonts in it are an input: at least notice when it is gone
+            outputs.upToDateWhen { top.file("assets/index.html").asFile.isFile }
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(webAssets, WebAssets::outputDir)
+    }
+}

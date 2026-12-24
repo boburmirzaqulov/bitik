@@ -120,6 +120,13 @@ final class Journal {
         try { String m = e.getMessage(); return m == null ? "" : m; } catch (Throwable x) { return ""; }
     }
 
+    /** A frame of our own code. R8 puts some calls to newer Android APIs into small classes of its own
+     *  (...$$ExternalSyntheticApiModelOutline0): they carry our package name but say nothing, and would use up a line. */
+    private static boolean ours(StackTraceElement f) {
+        String c = f.getClassName();
+        return c.startsWith(PKG) && !c.contains("$$ExternalSynthetic");
+    }
+
     /** Frames of our own package (the system's own frames say little and are many); the first two if there are none. */
     private static String stack(Throwable e) {
         StringBuilder b = new StringBuilder();
@@ -128,7 +135,7 @@ final class Journal {
             if (depth > 0) b.append("Caused by: ").append(c.getClass().getName()).append(": ").append(clip(scrub(message(c)), 160)).append('\n');
             StackTraceElement[] st = c.getStackTrace();
             int shown = 0;
-            for (StackTraceElement f : st) if (f.getClassName().startsWith(PKG) && shown < MAX_FRAMES) { b.append("at ").append(f).append('\n'); shown++; }
+            for (StackTraceElement f : st) if (ours(f) && shown < MAX_FRAMES) { b.append("at ").append(f).append('\n'); shown++; }
             if (shown == 0) for (int i = 0; i < Math.min(2, st.length); i++) b.append("at ").append(st[i]).append('\n');
             c = c.getCause() == c ? null : c.getCause();
         }

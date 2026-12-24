@@ -51,14 +51,28 @@ jobs:
   android-build:
     name: Android build (compile check)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # more than a warm run needs: with an empty cache Gradle, its plugins and the lint tools are all downloaded
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
+      # The project is built with JDK 25: gradle/gradle-daemon-jvm.properties and the toolchain in
+      # app/build.gradle.kts ask for exactly that, and Gradle does not download a JDK by itself.
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 25
+
+      # Before anything runs ./gradlew: this step fails if gradle-wrapper.jar is not one Gradle published (on by
+      # default). It also keeps Gradle's downloads between runs. Only main saves that cache, pull requests just
+      # read it (the default too), so a pull request cannot put anything into what main builds with.
+      # Nothing is sent to Gradle: build scans stay off unless they are asked for.
+      # The cache is written once per set of build files, even by a run that failed half-way: if it is ever
+      # incomplete, delete it under Actions > Caches. Pinned to a commit: it is the step that saves that cache.
+      # (The other actions of this job are on version tags, as before; nothing built here is released.)
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb   # v6.5.0
+        with:
+          cache-provider: basic   # the open-source one; the default is proprietary, with terms of use of its own
 
       - uses: actions/setup-node@v4
         with:
@@ -74,8 +88,10 @@ jobs:
       - name: Viewer libraries
         run: ./setup-libs.sh
 
-      # The real upload key never leaves its owner: build.sh makes a throwaway key here, so this job only
-      # proves that the project compiles and that the bundle is valid. Its output is not a release.
+      # The real upload key never leaves its owner: build.sh makes a throwaway key here and Gradle signs with it,
+      # so this job only proves that the project compiles (Java, Kotlin, R8) and that the bundle is valid. Its
+      # output is not a release. Gradle checks every download against gradle/verification-metadata.xml: a
+      # "Dependency verification failed" here means a dependency changed and that file was not updated with it.
       - name: Build (throwaway signing key)
         run: ./build.sh
 
@@ -86,6 +102,48 @@ jobs:
           path: Bitik-sinov.apk
           retention-days: 7
           if-no-files-found: error
+
+      # What compiles can still be wrong inside: a permission a library brought along, a method the page calls
+      # that R8 removed. After the upload, so that a package that fails here can be downloaded and looked at
+      # (the device tests do not start then: they need this whole job to pass).
+      - name: Package guard (permissions, components, JS bridge, compression)
+        id: guard
+        run: python3 tests/check_package.py Bitik-sinov.apk Bitik.aab
+
+      # The guard is only worth something if it fails when it should: about a hundred packages, each broken in
+      # one way (a permission, a changed component, a weakened CSP, a lost bridge method...), must all be caught.
+      - name: The guard catches broken packages
+        run: python3 tests/test_check_package.py Bitik-sinov.apk Bitik.aab
+
+      # what the guard's messages point at: the bundle, and the report that says which library added what
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.guard.outcome == 'failure'
+        with:
+          name: package-guard-evidence
+          path: |
+            Bitik.aab
+            app/build/outputs/logs/manifest-merger-release-report.txt
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # errors fail the build, warnings do not
+      - name: Lint
+        id: lint
+        run: ./gradlew --console=plain :app:lintRelease
+
+      # After a failure, what Gradle wrote about it: the full lint report or the short one of the fatal checks
+      # that the build step runs by itself (lintVital), and which download did not match its checksum.
+      # The warnings of a passing run can be seen with the same commands on any computer.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-reports
+          path: |
+            app/build/reports/lint-results-*
+            app/build/intermediates/lint_vital_intermediate_text_report/
+            build/reports/dependency-verification/
+          retention-days: 7
+          if-no-files-found: ignore
 
   device-tests:
     name: Device smoke tests (Android emulator)
