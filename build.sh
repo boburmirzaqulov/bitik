@@ -98,16 +98,26 @@ if [ "$have_ks" != "$have_pw" ]; then
   echo "keys/: the key ($KS) and its password file ($PW) must both be there, or neither" >&2; exit 1
 fi
 if [ ! -f "$KS" ]; then
+  # made next to keys/ and moved in only when complete: a failure must not leave half a pair behind
+  NEW=$(mktemp -d "$PWD/.keys-new.XXXXXX")
+  trap 'rm -rf "$NEW"' EXIT
+  python3 -c "import secrets,string; a=string.ascii_letters+string.digits; print(''.join(secrets.choice(a) for _ in range(32)))" > "$NEW/${PW##*/}" \
+    || { echo "the password for a new upload key could not be made; nothing was written to $KEYS/" >&2; exit 1; }
+  keytool -genkeypair -keystore "$NEW/${KS##*/}" -storetype PKCS12 -alias "$ALIAS" -keyalg RSA -keysize 4096 -validity 12000 \
+    -storepass:file "$NEW/${PW##*/}" -dname "CN=Bitik, O=Bitik, L=Tashkent, C=UZ" > "$NEW/keytool.txt" 2>&1 \
+    || { cat "$NEW/keytool.txt" >&2; echo "keytool could not create the upload key; nothing was written to $KEYS/" >&2; exit 1; }
   mkdir -p "$KEYS"
-  python3 -c "import secrets,string; a=string.ascii_letters+string.digits; print(''.join(secrets.choice(a) for _ in range(32)))" > "$PW"
-  keytool -genkeypair -keystore "$KS" -storetype PKCS12 -alias "$ALIAS" -keyalg RSA -keysize 4096 -validity 12000 \
-    -storepass:file "$PW" -dname "CN=Bitik, O=Bitik, L=Tashkent, C=UZ" >/dev/null 2>&1
+  mv "$NEW/${KS##*/}" "$NEW/${PW##*/}" "$KEYS/" \
+    || { rm -f "$KS" "$PW"; echo "the new upload key could not be moved into $KEYS/; nothing was left there" >&2; exit 1; }
+  rm -rf "$NEW"; trap - EXIT
 fi
 
 # 2. the app bundle: web assets (this script again, with --assets), Java + Kotlin, R8, signed with keys/
 ./gradlew --console=plain ${GRADLE_ARGS:-} :app:bundleRelease
 cp app/build/outputs/bundle/release/app-release.aab Bitik.aab
-unzip -l Bitik.aab | grep -q "META-INF/.*\.RSA" || { echo "Bitik.aab is not signed" >&2; exit 1; }
+# not "unzip | grep -q": grep stops at the first match, unzip dies of SIGPIPE and pipefail calls a signed bundle unsigned
+ENTRIES=$(unzip -Z1 Bitik.aab) || { echo "Bitik.aab cannot be read" >&2; exit 1; }
+grep -q '^META-INF/.*\.RSA$' <<< "$ENTRIES" || { echo "Bitik.aab is not signed" >&2; exit 1; }
 $BUNDLETOOL validate --bundle=Bitik.aab > "$OUT/validate.txt" 2>&1 || { cat "$OUT/validate.txt"; exit 1; }
 echo "bundle valid: $(grep -c 'Feature modules' "$OUT/validate.txt") module(s) listed"
 
