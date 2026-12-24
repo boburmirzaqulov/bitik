@@ -16,7 +16,7 @@ const L = require('./lib/textsize');
 const { judge } = require('./lib/textsize-more');
 
 let browser;
-before(async () => { app.requireBuild(); browser = await app.launch(); if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true }); });
+before(async () => { app.requireBuild(); browser = await L.launch(); if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true }); });
 after(async () => { await browser.close(); });
 
 const T = { timeout: 900000 };

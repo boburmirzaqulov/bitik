@@ -24,7 +24,7 @@ const T = { timeout: 300000 };
 
 let browser, n, page;
 before(async () => {
-  app.requireBuild(); browser = await app.launch();
+  app.requireBuild(); browser = await L.launch();
   n = await openNative(browser, { viewport: { width: 360, height: 740 }, seed: L.seed(1), reducedMotion: true });
   page = n.page;
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });

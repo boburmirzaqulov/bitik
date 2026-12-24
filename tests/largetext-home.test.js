@@ -18,7 +18,7 @@ const app = require('./lib/app');
 const L = require('./lib/textsize');
 
 let browser;
-before(async () => { app.requireBuild(); browser = await app.launch(); });
+before(async () => { app.requireBuild(); browser = await L.launch(); });
 after(async () => { await browser.close(); });
 const T = { timeout: 600000 };
 const LANGS = ['uz', 'uzc', 'kaa', 'ru', 'en'];
