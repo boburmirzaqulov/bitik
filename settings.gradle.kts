@@ -34,3 +34,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "bitik"
 include(":app")
+include(":core:i18n")     // the app's words in Kotlin: the same dictionary and alphabets as the web side
+include(":core:design")   // colours, type, sizes and components in Compose
+include(":gallery")         // not shipped: components laid out for screenshots
+include(":core:data")     // favourites, recent files, reading positions and settings in a native store

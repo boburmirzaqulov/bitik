@@ -118,7 +118,8 @@ if [ ! -f "$KS" ]; then
 fi
 
 # 2. the app bundle: web assets (this script again, with --assets), Java + Kotlin, R8, signed with keys/
-./gradlew --console=plain ${GRADLE_ARGS:-} :app:bundleRelease
+# no configuration cache for the build that signs: what Gradle keeps of a configuration must not include the key's password
+./gradlew --console=plain --no-configuration-cache ${GRADLE_ARGS:-} :app:bundleRelease
 cp app/build/outputs/bundle/release/app-release.aab Bitik.aab
 # not "unzip | grep -q": grep stops at the first match, unzip dies of SIGPIPE and pipefail calls a signed bundle unsigned
 ENTRIES=$(unzip -Z1 Bitik.aab) || { echo "Bitik.aab cannot be read" >&2; exit 1; }

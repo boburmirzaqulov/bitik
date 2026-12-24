@@ -1,0 +1,45 @@
+// Not part of the product: a place where the design system's components are laid out and photographed.
+// Compose previews in src/screenshotTest are rendered on the build machine (no device) and compared with
+// pictures of the same components in the web app. It is an application module because the renderer needs
+// the complete resource classes of every library, which only an application has.
+plugins {
+    alias(libs.plugins.android.application)
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+android {
+    namespace = "uz.bitik.gallery"
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
+    defaultConfig {
+        applicationId = "uz.bitik.gallery"
+        minSdk = 24
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1"
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    buildFeatures { compose = true }
+    testOptions {
+        screenshotTests.create("screenshotTest") {
+            engineVersion = libs.versions.screenshot.get()
+            targetVariants.add("debug")
+            dependencies {
+                implementation(libs.compose.ui.tooling)
+                implementation(libs.screenshot.validation.api)
+            }
+        }
+    }
+}
+
+java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
+
+dependencies {
+    implementation(project(":core:design"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.ui.tooling.preview)
+}
