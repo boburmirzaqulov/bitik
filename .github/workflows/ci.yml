@@ -217,3 +217,80 @@ jobs:
           path: tests/device/out/failures/
           retention-days: 7
           if-no-files-found: ignore
+
+  # The same APK on Android 7.0, the oldest Android the app supports. The emulator image there has the WebView of
+  # 2016, which cannot run the app's pages (a real Android 7 phone has a newer one from the Play Store), so this
+  # job tests the Android part only: installing, class loading on the old runtime, the activities, tasks, Back,
+  # rotation, no crash (tests/device/oldest.test.js). It is what a compiler, R8 or library change can break there.
+  device-oldest:
+    name: Oldest Android (API 24 emulator)
+    needs: android-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: bitik-sinov-apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Android platform 36 and build-tools 36.0.0 (for the test caller app)
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+
+      - name: Sample files and the test caller app
+        run: |
+          pip install -r tests/requirements.txt
+          python3 tests/make_samples.py
+          tests/device/build-caller.sh
+
+      # The tests run inside the emulator step. Only a failed boot is retried: run.sh leaves out/started once
+      # the emulator is up, so a failing test is never retried (a flaky test must be fixed, not rerun).
+      - name: Boot the emulator and run the tests
+        id: device
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with: &oldest
+          api-level: 24
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
+          emulator-boot-timeout: 300
+          disable-animations: true
+          script: tests/device/run.sh oldest
+
+      - name: The emulator did not boot - once more
+        if: steps.device.outcome == 'failure' && hashFiles('tests/device/out/started') == ''
+        uses: reactivecircus/android-emulator-runner@v2
+        with: *oldest
+
+      - name: Device tests failed (details in the step above)
+        if: steps.device.outcome == 'failure' && hashFiles('tests/device/out/started') != ''
+        run: exit 1
+
+      - uses: actions/upload-artifact@v4
+        if: failure() || steps.device.outcome == 'failure'
+        with:
+          name: device-oldest-failures
+          path: tests/device/out/failures/
+          retention-days: 7
+          if-no-files-found: ignore
