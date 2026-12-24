@@ -29,17 +29,26 @@ internal class MirrorQueue(private val worker: Executor, private val write: (key
             val mine = waiting
             if (mine.put(key, Waiting(text)) != null) return          // its turn is in the queue already and will take this value
             // inside the lock, so that the order of the queue is the order of the calls
-            run { synchronized(lock) { mine.remove(key) }?.let { write(key, it.text) } }
+            try {
+                post { synchronized(lock) { mine.remove(key) }?.let { write(key, it.text) } }
+            } catch (e: Throwable) {
+                // The worker did not take the turn (no memory for its thread, a queue that refuses): without this the key
+                // would wait for a turn that never comes, and every later change to it would be swallowed.
+                mine.remove(key)
+                throw e
+            }
         }
     }
 
     fun inOrder(work: () -> Unit) {
         synchronized(lock) {
             waiting = HashMap()
-            run(work)
+            post(work)
         }
     }
 
-    /** An exception that leaves a background thread ends the app: the store lets none out, and this is for the rest. */
-    private fun run(work: () -> Unit) = worker.execute { try { work() } catch (_: Throwable) { /* reported where it happened */ } }
+    /** Hands [work] to the worker; it never runs on the caller's thread (not named `run`: Kotlin's own `run { }` would do
+     *  exactly that, under the lock). An exception that leaves a background thread ends the app: the store lets none out,
+     *  and this is for the rest. */
+    private fun post(work: () -> Unit) = worker.execute { try { work() } catch (_: Throwable) { /* reported where it happened */ } }
 }

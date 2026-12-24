@@ -169,6 +169,8 @@ Foydalanuvchi koʻradigan hech narsa oʻzgarmadi (Diagnostikadagi bitta yangi qa
   esa tortadi va qator 3–4 pikselga farq qilib qoladi (CIʼda shunday boʻlgan).
 - **Komponentlardagi tuzatishlarning sababi yozilgan.** Brauzer uzunliklarni avval qoʻshib, keyin yaxlitlaydi, Compose esa
   har birini alohida yaxlitlaydi; qator balandligini Compose butun pikselgacha oshiradi. Har bir shunday tuzatish kodda izoh bilan turadi.
+- **2-bosqichda toʻgʻrilanadigan maʼlum farq.** Bildirishnoma (toast) matnida qator uzilishi boʻlsa (boshqa ilovadan kelgan fayl
+  nomida uchrashi mumkin), veb uni boʻshliq qilib koʻrsatadi, native komponent esa yangi qatordan boshlaydi.
 - **Tekshirilmagani.** Rasmlar kompyuterda chizilgan. Haqiqiy telefondagi koʻrinish, bosishga javob, animatsiyalar, klaviatura
   va TalkBack 2-bosqichda, komponentlar birinchi marta ekranga chiqqanda sinaladi.
 

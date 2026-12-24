@@ -79,6 +79,16 @@ class MirrorQueueTest {
         assertEquals(listOf("good"), done)
     }
 
+    @Test fun `a worker that refuses a turn does not silence the key`() {
+        var refuse = true
+        val moody = MirrorQueue({ turn -> if (refuse) throw java.util.concurrent.RejectedExecutionException("no thread") else worker.execute(turn) }) { key, text -> done += "$key=$text" }
+        assertTrue(runCatching { moody.change("a", "lost") }.isFailure, "the caller hears of it, as it did before there was a queue")
+        refuse = false
+        moody.change("a", "kept")
+        worker.work()
+        assertEquals(listOf("a=kept"), done)
+    }
+
     @Test fun `from several threads at once, each key ends with a value that was really its last`() {
         val pool = Executors.newSingleThreadExecutor()
         val last = HashMap<String, String?>()
