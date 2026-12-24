@@ -48,6 +48,61 @@ jobs:
         working-directory: tests
         run: npm test
 
+  # "Nobody may notice": every native piece is laid over a picture of the web piece it replaces, on the same
+  # machine, without a device (tests/parity/README.md). Chromium draws the web side, the Compose preview renderer
+  # the native side. A FAIL or an unaccepted REVIEW fails the job; the report shows both pictures.
+  parity:
+    name: Looks the same (web against Compose)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      # pinned and with the open-source cache, as in the build job below (its comments say why)
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb   # v6.5.0
+        with:
+          cache-provider: basic
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Android platforms
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
+
+      - name: Viewer libraries
+        run: ./setup-libs.sh
+
+      - name: Test tools and sample files
+        run: |
+          pip install -r tests/requirements.txt
+          (cd tests && npm install --no-audit --no-fund && npx playwright install --with-deps chromium)
+          python3 tests/make_samples.py
+
+      # The judge first: pieces made only for it, with known answers. If this fails, the tool or the machine is
+      # at fault (another Chromium, another renderer), not a component.
+      - name: The tool agrees with itself on this machine
+        run: node tests/parity/run.js --demo
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: parity-report
+          path: |
+            tests/parity/out/report.html
+            tests/parity/out/report/
+          retention-days: 7
+          if-no-files-found: ignore
+
   android-build:
     name: Android build (compile check)
     runs-on: ubuntu-latest
