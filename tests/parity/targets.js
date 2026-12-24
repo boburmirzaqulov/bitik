@@ -67,12 +67,15 @@ const STATES = {
   'home-many-open': { seed: 'lists', lists: MANY, steps: [['click', '#favMore'], ['wait', '#favMore[aria-expanded="true"]']] },
   'home-many-missing': { seed: 'lists', lists: many('Bayonnoma-yanvar oyi.docx'), steps: [['click', '#favList>li:nth-child(2) .cov'], ['wait', '.cov.missing']] },
   'settings': { seed: 'lists', steps: [['click', '#setBtn'], ['wait', '#awakeSw']] },
+  'settings-keys': { seed: 'lists', keepFocus: true, steps: [['click', '#setBtn'], ['press', '#setBack', 'Tab'], ['wait', '#langRow:focus-visible']] },
+  'settings-keys-switch': { seed: 'lists', keepFocus: true, steps: [['click', '#setBtn'], ['press', '#nightSw', 'Tab'], ['wait', '#awakeSw:focus-visible']] },
   'settings-on': { seed: 'lists', steps: [['click', '#setBtn'], ['click', '#awakeSw'], ['wait', '#awakeSw[aria-checked="true"]']] },
   'viewer-pdf': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['wait', '#pgPill.show']] },
   'viewer-txt': { seed: 'empty', steps: [['open', 'qidiruv.txt'], ['wait', '#editBtn']] },
   'viewer-menu': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['wait', '.vsheet-back.open .vs-row']] },
   'name-dialog': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="fav"]'], ['wait', '.vdlg #fnIn']] },
   'name-dialog-focus': { seed: 'empty', keepFocus: true, steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="fav"]'], ['wait', '.vdlg #fnIn'], ['focus', '#fnIn'], ['press', '#fnIn', 'End']] },          // End: the first focus selects the text
+  'name-dialog-keys': { seed: 'empty', keepFocus: true, steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="fav"]'], ['press', '.vdlg [data-a="no"]', 'Tab'], ['wait', '.vdlg [data-a="ok"]:focus-visible']] },
   'name-dialog-empty': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="fav"]'], ['wait', '.vdlg #fnIn'], ['click', '.vdlg .vd-clr']] },
   'name-dialog-long': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="fav"]'], ['wait', '.vdlg #fnIn'], ['fill', '#fnIn', 'Tanlangan hujjatning juda ham uzun nomi, maydonga siğmaydi']] },
   'viewer-find-none': { seed: 'empty', steps: [['open', 'qidiruv.txt'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="find"]'], ['fill', '#findIn', 'zzzz'], ['wait', '#findNext:disabled']] },
@@ -120,11 +123,17 @@ const TARGETS = {
   'name-field':       { native: true, state: 'name-dialog', sel: '.vdlg .vd-in', expect: { label: 'Tozalaş' } },
   'name-field-focus': { native: true, state: 'name-dialog-focus', sel: '.vdlg .vd-in', expect: { label: 'Tozalaş' } },
   'name-hint':        { state: 'name-dialog', sel: '.vdlg .vd-hint', expect: [HINT], langs: LANGS },
-  'name-dialog':      { state: 'name-dialog', sel: '.vdlg', expect: ['Tanlanganlarga qöşiş', 'Nomi', HINT, 'Bekor qiliş', 'Saqlaş'], hide: ['#viewer'], atEdge: true, langs: LANGS, systemFont: KAA },          // over the plain scrim, not the document
+  'name-dialog':      { native: true, state: 'name-dialog', sel: '.vdlg', expect: ['Tanlanganlarga qöşiş', 'Nomi', HINT, 'Bekor qiliş', 'Saqlaş'], hide: ['#viewer'], atEdge: true, langs: LANGS, systemFont: KAA },          // over the plain scrim, not the document
   // more states of the pieces above
   'settings-card-switches': { native: true, state: 'settings', sel: '#setMain>.s-card:nth-of-type(3)', expect: ['Tungi öqiş', 'Ekran öçmasin', 'Fayl körinişlari'] },          // hairlines between the rows, the last one without
   'name-field-empty': { native: true, state: 'name-dialog-empty', sel: '.vdlg .vd-in', expect: { label: 'Tozalaş' } },          // the placeholder; the button to clear is there but hidden
   'name-field-long':  { native: true, state: 'name-dialog-long', sel: '.vdlg .vd-in', expect: { label: 'Tozalaş' } },          // a name that ends in …
+  'action-sheet':     { native: true, state: 'home-sheet', sel: '.act-sheet', expect: ['Shartnoma.docx', 'Nomini özgartiriş', 'Bekor qiliş'], hide: ['#home'], atEdge: true, move: { sel: '.act-sheet', style: { marginBottom: '90px' } } },          // four rows of 136.5 px
+  'settings-card-rows': { native: true, state: 'settings', sel: '#setMain>.s-card:nth-of-type(4)', expect: ['Maxfiylik siyosati', 'Litsenziyalar', 'Diagnostika'] },          // three rows of 136.5 px
+  // the keyboard's focus ring. The tool does not measure an outline, it asks for a look: see accepted.json
+  'settings-row-focus': { native: true, state: 'settings-keys', sel: '#setMain>.s-card:nth-child(1)', expect: ['Ilova tili'] },
+  'switch-row-focus': { native: true, state: 'settings-keys-switch', sel: '#awakeSw', expect: ['Ekran öçmasin'] },
+  'name-dialog-keys': { native: true, state: 'name-dialog-keys', sel: '.vdlg', expect: ['Tanlanganlarga qöşiş', 'Bekor qiliş', 'Saqlaş'], hide: ['#viewer'], atEdge: true },          // the ring around a button
   // more states of the viewer's pieces
   'icon-btn-disabled': { native: true, state: 'viewer-find-none', sel: '#findNext', expect: { label: 'Keyingi' } },
   'icon-btn-photo':   { native: true, state: 'viewer-photo', sel: '#backBtn', expect: { label: 'Orqaga' }, hide: ['#vbody'] },          // a half-transparent circle on the black behind a photo
