@@ -129,6 +129,19 @@ test('shadows: around a piece, and under a knob inside it; a knob that moved on 
   assert.equal(verdict(k(sw(0)), /::after shadow$/), 'FAIL'); assert.equal(verdict(k(sw(5, 1 / DPR)), /::after edges$/), 'REVIEW', '1 px'); assert.equal(verdict(k(sw(5, 1)), /::after edges$/), 'FAIL', '1 dp');
 });
 
+test('the edge of a switch right next to the soft shadow of its knob: found where it is, however the shadow falls', () => {
+  // the dark switch at 412 dp: five pixels of track between the ground and the white knob, none of them like the next. The two
+  // renderers differ by one step there; the edge is at the same place in both, and the knob is not it
+  const DARK = [25, 33, 31], TRACK = [117, 130, 127], page = (strip, shift = 0) => {
+    const img = paint(200, 110, DARK, [[8 + shift / DPR, 5, 52 - shift / DPR, 32, 16, TRACK], [10, 7, 28, 28, 14, INK]]);
+    for (let y = 40; y < 70; y++) strip.slice(shift).forEach((v, i) => { for (let k = 0; k < 3; k++) img.data[(y * 200 + 21 + shift + i) * 4 + k] = v + [0, 12, 9][k]; }); return img; };
+  const sheet = { picture: plain(0), origin: { x: 0, y: 0 }, behind: hex(DARK), spec: { el: 'span', box: { x: 0, y: 0, w: 200 / DPR, h: 110 / DPR }, children: [{ el: 'i', box: { x: 8, y: 5, w: 52, h: 32 }, radius: 16, background: hex(TRACK) }] } };
+  const web = page([110, 115, 112, 109, 105]), edges = o => find(compare(web, o, sheet), /edges$/)[0];
+  for (const strip of [[111, 115, 113, 110, 105], [110, 115, 113, 111, 107], [110, 113, 110, 107, 104]]) { const c = edges(page(strip)); assert.equal(c.verdict, 'PASS', c.native); assert.match(c.native, /^left -?0\.[01] /); }
+  // and it is still an edge that can be in the wrong place
+  const moved = edges(page([111, 115, 113, 110, 105], 2)); assert.equal(moved.verdict, 'FAIL'); assert.match(moved.native, /^left (1\.9|2\.[01]) /);
+});
+
 test('what cannot be measured is never a PASS; nor is an empty picture, a missing background or an empty sheet', () => {
   const faint = JSON.parse(JSON.stringify(BUTTON)); faint.spec.children.push({ el: '::before', background: '#FFFFFF', size: { w: 4, h: 4 } });
   const r = compare(WEB, WEB, faint); assert.equal(r.verdict, 'REVIEW'); assert.ok(r.checks.some(c => c.blind && c.verdict === 'REVIEW'));
@@ -159,13 +172,13 @@ test('the command: expected, missing, doubled, stale and forgotten pictures; acc
   put('gallery/src/main/a.txt', 'x'); put('gallery/src/screenshotTest/a.kt', 'fun a()'); put('accepted.json', '[]');
   const stamp = () => fresh.writeStamp(at('render.json'), at('native'), dir), said = [], log = console.log;
   const go = (...args) => { said.length = 0; console.log = s => said.push(String(s)); try { return run([...args, '--web', at('web'), '--native', at('native'), '--out', at('report.html'), '--accepted', at('accepted.json'), '--stamp', at('render.json')], { root: dir, webHash: () => 'now' }); } finally { console.log = log; } };
-  const web = (v, more = {}) => { put(`web/${id}/${v}.png`, png.encode(WEB)); put(`web/${id}/${v}.json`, JSON.stringify({ ...BUTTON, target: id, variant: { id: v }, made: 'now', picture: { ...BUTTON.picture, px: [W, H] }, ...more })); };
+  const web = (v, more = {}) => { put(`web/${id}/${v}.png`, png.encode(WEB)); put(`web/${id}/${v}.json`, JSON.stringify({ ...BUTTON, target: id, variant: { id: v }, made: 'now', browser: 'chromium 1.2', picture: { ...BUTTON.picture, px: [W, H] }, ...more })); };
   try {
     for (const t of Object.values(T.TARGETS)) delete t.native;
     for (const v of all) { web(v); put(shot('SectionTitle', v), png.encode(WEB)); }
     assert.throws(() => go(), /stale: nobody knows/, 'without the record of a render nothing is judged');
     stamp(); assert.equal(go(), 1); assert.match(said.join('\n'), /does not say native: true for section-title/, 'a preview nobody expects'); assert.match(said.join('\n'), /NOT COMPARED .*still web only: .*btn-primary/);
-    T.TARGETS[id].native = true; assert.equal(go(), 0, said.join('\n')); assert.equal(said.filter(s => /^PASS/.test(s)).length, all.length);
+    T.TARGETS[id].native = true; assert.equal(go(), 0, said.join('\n')); assert.equal(said.filter(s => /^PASS/.test(s)).length, all.length); assert.match(said.join('\n'), /web pictures by chromium 1\.2$/);
     const page = fs.readFileSync(at('report.html'), 'utf8'); assert.ok(!/<img/.test(page), 'clean pairs come without pictures'); assert.ok(!/(src|href)="(?!data:|#)/.test(page), 'the report loads nothing'); assert.equal((page.match(/href="#section-title\./g) || []).length, all.length);
     // the other way round
     T.TARGETS['btn-primary'].native = true; assert.equal(go(), 1, 'a target whose preview was deleted'); assert.match(said.join('\n'), /is there a fun BtnPrimary\(\)/); delete T.TARGETS['btn-primary'].native;

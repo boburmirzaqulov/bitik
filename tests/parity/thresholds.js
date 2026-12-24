@@ -2,7 +2,7 @@
 /* Every number that decides a verdict, in one place. A check gives PASS up to `pass`, REVIEW up to `review`, FAIL beyond.
    REVIEW fails the run too, until a person has looked and written the pair into accepted.json.
    Behind each limit: "noise" is the most that was measured between Chromium and Compose when nothing is wrong (the 64 pairs
-   of `run.js --demo`), "error" the least that a real mistake gave (about 60 wrong Compose previews and 110 altered web
+   of `run.js --demo`, web side by Chromium 158), "error" the least that a real mistake gave (about 60 wrong Compose previews and 110 altered web
    renders). 1 dp is 2.625 px in these pictures. */
 module.exports = {
   // Width and height, px. Both systems round to whole pixels, each in its own way. Noise 1, error (0.8 dp) 2.

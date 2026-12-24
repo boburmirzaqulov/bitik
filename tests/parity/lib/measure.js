@@ -207,8 +207,10 @@ function side(img, b, which, outsideAt, want, r, out = 5) {
     const thickAt = k => { if (!want) return NaN; const far = Math.max(6, Math.min(steps(line[Math.max(0, k - 4)], want) || 99, steps(line[Math.min(line.length - 1, k + 5)], want) || 99)); let t = 0; for (let i = Math.max(0, k - 2); i < Math.min(line.length, k + 5); i++) t += Math.max(0, 1 - steps(line[i], want) / far); return t; };
     if (!o) { const k = [0, 1, 2].sort((p, q) => steps(line[p], want) - steps(line[q], want) || p - q)[0]; found.push({ pos: k, color: line[k], run: runAt(k), thick: thickAt(k) }); continue; }          // a hairline on the very edge of the picture
     const ds = line.map(p => steps(p, o)), max = Math.max(...ds); if (max < 8) continue;          // the same colour in and out: there is no edge to see
-    // the box's own colour: the first that lasts two pixels and clearly is not the outside (letters farther in may differ more, a shadow outside less)
-    let k = want ? line.map((p, i) => [steps(p, want), i]).filter(([, i]) => i + from >= -2 && i + from <= 3 && ds[i] >= 4).sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(([, i]) => i)[0] ?? -1 : ds.findIndex((v, i) => v >= Math.max(8, 0.15 * max) && i + 1 < line.length && steps(line[i], line[i + 1]) <= 2); if (k < 0) k = ds.indexOf(max);
+    // the box's own colour: where the climb out of the ground's colour ends, that is, where the next step is small against the
+    // height climbed. Not where two pixels are equal: right behind its edge a box may lie in a shadow, as the track of a
+    // switch does beside its knob, and none of its pixels is like the next. (Letters farther in may differ more, a shadow outside less.)
+    let k = want ? line.map((p, i) => [steps(p, want), i]).filter(([, i]) => i + from >= -2 && i + from <= 3 && ds[i] >= 4).sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(([, i]) => i)[0] ?? -1 : ds.findIndex((v, i) => v >= Math.max(8, 0.15 * max) && i + 1 < line.length && steps(line[i], line[i + 1]) <= Math.max(2, 0.08 * v)); if (k < 0) k = ds.indexOf(max);
     const C = ds[k], i = ds.findIndex(v => v >= C / 2);
     found.push({ pos: from + i + (i ? 1 - Math.min(1, ds[i] / C) - Math.min(1, ds[i - 1] / C) : 0), color: line[k], run: runAt(k), thick: thickAt(k) });
   }

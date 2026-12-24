@@ -44,6 +44,7 @@ function judge(target, variant, files, o, stamp) {
     else if (sheet.made !== o.webHash(target)) fail('web capture', 'stale: web/ or the capture tool has changed since: node capture.js ' + target);
     else if (sheet.picture.px[0] !== r.web.w || sheet.picture.px[1] !== r.web.h) fail('web capture', 'picture and sheet do not belong together: capture again');
   } catch (e) { fail('web capture', e.code === 'ENOENT' ? 'not captured: node capture.js ' + target : e.message); }
+  if (sheet) r.browser = sheet.browser;
   if (sheet && sheet.notComparable) { r.verdict = 'NOT COMPARABLE'; r.checks = [{ name: 'web capture', verdict: 'LOOK', note: sheet.notComparable }]; return r; }
   if (!files || !files.length) fail('native render', `no picture: is there a fun ${T.previewName(target)}() with @Preview(name = "${variant}")?`);
   else if (files.length > 1) fail('native render', `${files.length} pictures of this preview (${files.map(f => path.basename(path.dirname(f)) + '/' + path.basename(f)).join(', ')}): two functions of one name, or an old picture: run.js`);
@@ -102,7 +103,9 @@ function run(argv, roots = {}) {
   results.sort((a, b) => ORDER.indexOf(a.verdict) - ORDER.indexOf(b.verdict) || a.score - b.score);
   const web = o.demo ? [] : Object.keys(T.TARGETS).filter(id => !T.TARGETS[id].native); if (web.length) left.push(`${web.length} targets are still web only: ${web.join(', ')}`);
   fs.mkdirSync(path.dirname(o.out), { recursive: true });
-  fs.writeFileSync(o.out, html(results, 'Bitik: web and native side by side', left, notes));
+  // which browser drew the web side: two builds smooth letters differently, and a report should say whose it is
+  const browsers = [...new Set(results.map(r => r.browser).filter(Boolean))].sort().join(' and ') || 'an unknown browser';
+  fs.writeFileSync(o.out, html(results, 'Bitik: web and native side by side', left, notes, browsers));
   for (const r of results) {
     if (r.verdict === 'PASS') { console.log(`PASS   ${String(r.score).padStart(3)}  ${r.target} ${r.variant}`); continue; }
     console.log(`${r.verdict.padEnd(6)} ${String(r.score).padStart(3)}  ${r.target} ${r.variant}${r.reason ? ': ' + r.reason : ''}`);
@@ -113,6 +116,7 @@ function run(argv, roots = {}) {
   for (const l of left) console.log('NOT COMPARED  ' + l);
   const n = v => results.filter(r => r.verdict === v).length;
   console.log(`${results.length} pairs: ${ORDER.slice().reverse().map(v => `${n(v)} ${v}`).join(', ')}. ${path.relative(process.cwd(), o.out)}`);
+  console.log('web pictures by ' + browsers);
   if (n('NOT COMPARABLE') === results.length) throw new Error('nothing was judged');
   return n('FAIL') || n('REVIEW') ? 1 : 0;
 }

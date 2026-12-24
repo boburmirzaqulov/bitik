@@ -140,7 +140,7 @@ async function shoot(page, cdp, id, target, v) {
   const base = path.join(dir, T.variantId(v)), dp = o => Object.fromEntries(SIDES.map(k => [k, +(o[k] / DPR).toFixed(2)]));
   fs.writeFileSync(base + '.png', png.encode(img));
   const sheet = JSON.stringify({
-    target: id, variant: { id: T.variantId(v), ...v }, selector: target.sel, state: target.state, made: webHash(id),
+    target: id, variant: { id: T.variantId(v), ...v }, selector: target.sel, state: target.state, made: webHash(id), browser: page.context().browser().browserType().name() + ' ' + page.context().browser().version(),
     ...(known ? { notComparable: `${known}; drawn with ${system.join(', ')}` } : {}),
     units: 'dp (= CSS px); boxes are relative to the element; colours "#RRGGBB @alpha"',
     picture: { px: [img.w, img.h], perDp: DPR, elementPx: [w, h], bleedPx: bleed, bleedDp: dp(bleed), ...(cutAt.length ? { cutAtScreenEdge: cutAt } : {}) },

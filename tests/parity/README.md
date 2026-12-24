@@ -105,7 +105,7 @@ All lengths are dp (= CSS px), all boxes relative to the piece. `children` is th
 
 Every check gives PASS, REVIEW or FAIL, and a pair is as good as its worst check. The score only sorts the report.
 
-| Check | What it does | PASS | REVIEW | Noise | Least error |
+| Check | What it does | PASS | REVIEW | Noise (Chromium 158) | Least error |
 |---|---|---|---|---|---|
 | size | of the picture; if this fails, nothing else is judged | ≤ 1 px | – | 1 | 2 (0.8 dp) |
 | fill, behind | flat colours, both ways; what lies behind | equal | – | 0 | 1 step |
@@ -127,7 +127,8 @@ Every check gives PASS, REVIEW or FAIL, and a pair is as good as its worst check
 | surroundings | the rest of the shadow | ≤ 3 steps | ≤ 4.5 | 2.0 | 3.0 |
 | structure, largest lump | edge pixels without a counterpart, for what no other check looks at | ≤ 3 %, 16 px | ≤ 8 %, 40 px | 0.3 %, 9 px | – |
 
-*Noise* is the most in the 64 pairs of `--demo`, where nothing is wrong; *least error* the least that a deliberate mistake gave, in rendered
+*Noise* is the most in the 64 pairs of `--demo`, where nothing is wrong, measured with Chromium 158.0.8127 and unhinted letters (`phoneArgs` in
+`tests/lib/app.js`); another build smooths a little differently, so the run and its report end with the browser that drew the web side. *least error* the least that a deliberate mistake gave, in rendered
 Compose previews and altered web renders. The limits are in `thresholds.js`; change one only with new measurements, and write them there.
 
 ## What the tool cannot see

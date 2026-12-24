@@ -31,14 +31,14 @@ function summary(results) {
   const by = new Map(); for (const r of results) by.set(r.target, (by.get(r.target) || []).concat(r));
   return `<table class="sum"><tr><th>target</th><th>variants</th></tr>${[...by].map(([t, l]) => `<tr><td>${esc(t)}</td><td>${l.slice().sort((a, b) => a.variant < b.variant ? -1 : 1).map(r => `<a class="${cls(r.verdict)}" href="#${esc(r.id)}">${esc(r.variant.replace('-t100', '') || 'preview')} ${r.verdict}</a>`).join(' ')}</td></tr>`).join('')}</table>`;
 }
-function html(results, title, left = [], notes = []) {
+function html(results, title, left = [], notes = [], browser = '') {
   const n = v => results.filter(r => r.verdict === v).length, list = (h, l) => l.length ? `<h2>${h}</h2><ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(title)}</title><style>
 body{font:14px/1.45 system-ui,sans-serif;margin:24px;color:#1a2422;background:#fff}h1{font-size:20px}h2{font-size:15px;margin:20px 0 6px}ul{margin:0 0 20px;padding-left:20px}details{border:1px solid #cfd6d3;border-radius:8px;margin:0 0 12px;padding:10px 14px}summary{cursor:pointer;font-size:15px}summary span{color:#5c6966}summary i{float:right;font-style:normal;color:#5c6966}
 .pics{display:flex;flex-wrap:wrap;gap:16px;margin:12px 0}figure{margin:0}img{display:block;max-width:100%;image-rendering:pixelated;outline:1px dashed #b9c2be;outline-offset:1px}figcaption{color:#5c6966;font-size:12px;margin-top:5px}p{color:#5c6966;font-size:12px;overflow-wrap:anywhere}
 table{border-collapse:collapse;width:100%;font-size:13px}td,th{text-align:left;padding:3px 10px 3px 0;border-top:1px solid #e6ebe9;vertical-align:top}.sum{margin:0 0 24px}.sum a{display:inline-block;margin:0 10px 0 0;text-decoration:none}
 b.PASS,.PASS td b,a.PASS{color:#2a6f47}b.REVIEW,.REVIEW td b,a.REVIEW,.LOOK td b,b.NOT-COMPARABLE,a.NOT-COMPARABLE,b.ACCEPTED,a.ACCEPTED{color:#8a5a00}b.FAIL,.FAIL td b,a.FAIL{color:#b3261e;font-weight:600}
-</style><h1>${esc(title)}</h1><p style="font-size:14px">${results.length} pairs: ${['PASS', 'REVIEW', 'FAIL', 'ACCEPTED', 'NOT COMPARABLE'].map(v => `${n(v)} ${v}`).join(', ')}. A pair is as good as its worst check. 1 dp = 2.625 px.</p>
+</style><h1>${esc(title)}</h1><p style="font-size:14px">${results.length} pairs: ${['PASS', 'REVIEW', 'FAIL', 'ACCEPTED', 'NOT COMPARABLE'].map(v => `${n(v)} ${v}`).join(', ')}. A pair is as good as its worst check. 1 dp = 2.625 px.${browser ? ` Web pictures by ${esc(browser)}.` : ''}</p>
 ${summary(results)}${list('Notes', notes)}${list('Not compared', left)}${results.map(pairHtml).join('\n')}</html>\n`;
 }
 module.exports = { html };
