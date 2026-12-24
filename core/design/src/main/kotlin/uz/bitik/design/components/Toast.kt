@@ -1,0 +1,183 @@
+package uz.bitik.design.components
+
+import android.graphics.Typeface
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import kotlinx.coroutines.delay
+import uz.bitik.design.BitikDimens
+import uz.bitik.design.BitikText
+import uz.bitik.design.BitikTheme
+import uz.bitik.design.BitikType
+import uz.bitik.design.bitikShadow
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
+/**
+ * A short message over the screen, `.toast`, with one [action] at most ("Qaytariş"). It is as wide as its text but no wider
+ * than half of the space it is given, which has to be the width of the screen: see [toastWidth]. Longer text wraps, and the
+ * action stands after the last word like a word of its own, or alone in a new line. A screen reader reads a new text aloud.
+ *
+ * Usually shown by a [ToastHost].
+ */
+@Composable
+fun BitikToast(text: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
+    val colors = BitikTheme.colors
+    val shape = BitikTheme.shapes.toast
+    val sizes = BitikDimens.viewer
+    Box(
+        modifier.bitikShadow(BitikTheme.shadows.toast, shape).background(colors.ink, shape)
+            .pointerInput(Unit) { }          // a tap on it does not go through to what is below
+            .semantics { liveRegion = LiveRegionMode.Polite }.toastRoom().padding(vertical = sizes.toastPaddingV),
+    ) {
+        if (action == null) BitikText(text, BitikTheme.type.secondary, color = colors.chrome) else TextWithAction(text, action, onAction)
+    }
+}
+
+private const val ACTION = "action"
+
+/** The action is an `inline-block` in the text, with its margin and padding: a line with it is higher than the others. */
+@Composable
+private fun TextWithAction(text: String, action: String, onAction: () -> Unit) {
+    val colors = BitikTheme.colors
+    val sizes = BitikDimens.viewer
+    val click by rememberUpdatedState(onAction)
+    val measurer = rememberTextMeasurer(cacheSize = 1)
+    val density = LocalDensity.current
+    val typeface by typefaceOf(ActionText)
+    val button = remember(action, density, colors, typeface) {
+        val laid = measurer.measure(action, ActionText, density = density)
+        val word = laid.size
+        val underline = WebUnderline.of(action, typeface as Typeface, with(density) { ActionText.fontSize.toPx() }, laid.multiParagraph.maxIntrinsicWidth)
+        val room = with(density) {
+            Placeholder((sizes.toastActionMarginStart + sizes.toastActionPaddingH * 2 + word.width.toDp()).toSp(), (sizes.toastActionPaddingV * 2 + word.height.toDp()).toSp(), PlaceholderVerticalAlign.TextCenter)
+        }
+        mapOf(ACTION to InlineTextContent(room) {
+            // The paddings at the end and below are what is left of the room. The one above is rounded down: in the browser
+            // 26.25 + 44 + 10.5 px come to 80.75, and 11 px here would put the word a pixel lower.
+            val above = with(density) { floor(sizes.toastActionPaddingV.toPx()).toDp() }
+            Box(Modifier.padding(start = sizes.toastActionMarginStart).fillMaxSize().clickable(role = Role.Button) { click() }.padding(start = sizes.toastActionPaddingH, top = above)) {
+                BitikText(action, ActionText, Modifier.drawBehind { with(underline) { draw(0f, laid.firstBaseline, colors.accentSoft) } }, color = colors.accentSoft, maxLines = 1, softWrap = false)
+            }
+        })
+    }
+    // A browser may break the line before a button. Android takes the stand-in for a letter and would keep it with the last word,
+    // so a zero-width space allows the break.
+    val line = remember(text) { buildAnnotatedString { append(text); append('\u200B'); appendInlineContent(ACTION) } }
+    // a screen reader gets the text without these two signs; the action is a button of its own
+    BasicText(
+        line, Modifier.semantics { this.text = AnnotatedString(text) }.narrowest {
+            // Compose counts the last word and the action as one word here, although it does break the line between them
+            maxOf(ceil(measurer.measure(text, BitikType.secondary, density = density).multiParagraph.minIntrinsicWidth).toInt(), button.getValue(ACTION).placeholder.width.roundToPx())
+        },
+        BitikType.secondary, inlineContent = button, color = { colors.chrome },
+    )
+}
+
+/** `.toast .tact` without Compose's underline: [WebUnderline] draws it */
+private val ActionText = BitikType.toastAction.copy(textDecoration = null)
+
+/** Says [width] when asked how narrow it can get. */
+private fun Modifier.narrowest(width: Density.() -> Int): Modifier = this then NarrowestElement(width)
+private class NarrowestElement(private val width: Density.() -> Int) : ModifierNodeElement<NarrowestNode>() {
+    override fun create() = NarrowestNode(width)
+    override fun update(node: NarrowestNode) { node.width = width }
+    override fun equals(other: Any?) = other is NarrowestElement && other.width === width
+    override fun hashCode() = width.hashCode()
+}
+private class NarrowestNode(var width: Density.() -> Int) : Modifier.Node(), LayoutModifierNode {
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val p = measurable.measure(constraints)
+        return layout(p.width, p.height) { p.place(0, 0) }
+    }
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = width()
+}
+
+/** Gives the toast the width of [toastWidth], and its text what that leaves beside the paddings. */
+private fun Modifier.toastRoom() = layout { measurable, constraints ->
+    val paddings = BitikDimens.viewer.toastPaddingH.toPx() * 2
+    val natural = measurable.maxIntrinsicWidth(Constraints.Infinity)
+    val width = if (!constraints.hasBoundedWidth) natural + paddings
+    else toastWidth(measurable.minIntrinsicWidth(Constraints.Infinity), natural, constraints.maxWidth, paddings, BitikDimens.viewer.toastWidthInset.toPx())
+    // The browser breaks the lines at this very width, half a pixel or not. Rounded up with the toast, it would sometimes let
+    // one more word into a line. (The hundredth: what was added above may come back a hair smaller.)
+    val placeable = measurable.measure(Constraints.fixedWidth(floor(width - paddings + .01f).toInt().coerceAtLeast(0)).copy(maxHeight = constraints.maxHeight))
+    layout(width.roundToInt(), placeable.height) { placeable.place((paddings / 2).roundToInt(), 0) }
+}
+
+/**
+ * The width of a toast in pixels, as CSS makes it: `left:50%` leaves only the right half of the [screen] to grow into (it is
+ * moved back to the middle afterwards), `max-width:calc(100vw - 32px)` ([inset]) comes on top. So it has the width of its text in one
+ * line ([natural]) with its [paddings], at most half the screen, but never less than its longest word ([word]).
+ */
+internal fun toastWidth(word: Int, natural: Int, screen: Int, paddings: Float, inset: Float): Float =
+    minOf(natural + paddings, maxOf(word + paddings, screen / 2f), screen - inset)
+
+/** What a [ToastHost] shows: `toast()` of the web app. There is one at a time, a new one takes the place of the last. */
+@Stable
+class ToastState {
+    internal class Shown(val text: String, val action: String?, val ms: Long, val onAction: () -> Unit)
+
+    internal var shown by mutableStateOf<Shown?>(null)
+        private set
+
+    /** Shows [text] for [ms] milliseconds. [action] is a button after it: it closes the toast and calls [onAction]. */
+    fun show(text: String, action: String? = null, ms: Long = 3000, onAction: () -> Unit = {}) { shown = Shown(text, action, ms, onAction) }
+
+    fun hide() { shown = null }
+
+    internal fun act(toast: Shown) { hide(); toast.onAction() }
+}
+
+/**
+ * The place of toasts over a screen that it fills: in the middle, 24 dp above the bottom, without a transition. The space
+ * for the navigation bar (`env(safe-area-inset-bottom)`) has to be in [modifier].
+ */
+@Composable
+fun ToastHost(state: ToastState, modifier: Modifier = Modifier) {
+    val toast = state.shown ?: return
+    // by identity: the same text shown again starts its time again
+    LaunchedEffect(toast) { delay(toast.ms); state.hide() }
+    Box(modifier.fillMaxSize().padding(bottom = BitikDimens.viewer.toastBottom), Alignment.BottomCenter) {
+        BitikToast(toast.text, action = toast.action, onAction = { state.act(toast) })
+    }
+}
