@@ -35,7 +35,7 @@ function scenario(name, fn, opts = {}) {
     let log;
     try {
       await d.reset();
-      await fn();
+      await fn(t);
       log = d.readLog();
       const bad = d.problems(log);
       assert.deepEqual(bad, [], 'crash or ANR in the log');
@@ -189,28 +189,49 @@ scenario('rotation keeps the open document (no restart)', async () => {
   assert.equal(d.creations('MainActivity'), 1, 'configChanges: rotating does not recreate the screen');
 });
 
-/* The phone's font size (web/textsize.js, TextSizes.kt, docs/large-text.md). The app says in the log what it was told
-   ("text: phone 1.3, used 1.3, 14 sp = 18.8 dp"): on this Android that must be the number the browser tests work with. That the page
-   uses it is seen on the screen: the file's name in the top bar grows, the document under it does not. */
+/* The phone's font size (web/textsize.js, TextSizes.kt, MainActivity.syncText, docs/large-text.md). The app says in the log what
+   it gave a page ("text: phone 1.3, used 1.3, 14 sp = 18.8 dp"): on this Android that must be the number the browser tests work
+   with. That the page uses it is seen on the screen: the file's name in the top bar grows, the document under it does not.
+   "font: ..." lines say what the Android side noticed and did; they are printed with every run, to be read. */
 const FONT = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'font-scale.json'), 'utf8'));
 const textNotes = () => d.appNotes().filter(l => l.startsWith('text: '));
-const textNote = v => `text: phone ${v.toFixed(1)}, used ${v.toFixed(1)}, 14 sp = ${FONT.dp[+env.sdk >= 35 ? 15 : +env.sdk === 34 ? 14 : 13][String(v)][FONT.sp.indexOf(14)].toFixed(1)} dp`;
+const fontNotes = () => d.appNotes().filter(l => /^(text|font): /.test(l));
+/** 14 sp in dp at a font size, as this Android makes it (the table of the browser tests). */
+const sp14 = v => FONT.dp[+env.sdk >= 35 ? 15 : +env.sdk === 34 ? 14 : 13][String(v)][FONT.sp.indexOf(14)].toFixed(1);
+const textNote = v => `text: phone ${v.toFixed(1)}, used ${v.toFixed(1)}, 14 sp = ${sp14(v)} dp`;
 const tall = n => n.bounds[3] - n.bounds[1], wide = n => n.bounds[2] - n.bounds[0];
-/** What is measured on a Word file's screen: how high its name in the bar is, and the box of the first line of the document. */
+/** What is measured on a Word file's screen: how high its name in the bar is; of the document, the box of its first line (in the
+ *  reading view every paragraph of this file is one line) and how far below its top the fourteenth line begins. */
 function wordSizes(s) {
-  const name = s.find('qidiruv.docx'), line = s.find({ contains: 'Toshkent shahri hokimligi qarori' });
-  return name && line && tall(name) > 0 && wide(line) > 0 ? { name: tall(name), wide: wide(line), high: tall(line) } : null;
+  const name = s.find('qidiruv.docx'), line = s.find({ contains: 'Toshkent shahri hokimligi qarori' }), far = s.find({ contains: 'Band 10. ' });
+  if (!(name && line && far && tall(name) > 0 && wide(line) > 0 && s.onScreen(line) && s.onScreen(far))) return null;
+  return { name: tall(name), wide: wide(line), high: tall(line), run: far.bounds[1] - line.bounds[1], top: line.bounds[1], bottom: line.bounds[3] };
 }
-const sameLine = (a, b) => Math.abs(a.wide - b.wide) <= 2 && Math.abs(a.high - b.high) <= 2;
+/* The document is the same when its first line is as wide and as high as before, and the fourteenth line begins as far below it.
+   "As high" and "as far" to ONE CSS PIXEL, and this is why. The accessibility tree gives every box as the smallest rectangle of
+   whole CSS px around the text, times the density (2.625 here): in one and the same picture of this file the lines, all alike, have
+   boxes of 73, 74 and 76 device px (28 or 29 CSS px), depending on where the line's top falls (seen in CI). And the bar over the
+   document can grow by a fraction of a pixel with its text. Measured in a desktop Chromium that lays out at this density: at 130 %
+   on Android 15 the name and the facts under it are 111 device px high together, the buttons beside them 110.25, so the bar
+   grows by 0.75 device px, every line under it moves down by that, and the first line's box goes from 21 to 22 CSS px.
+   In CI it went from 73 to 76 device px (28 to 29 CSS px), and no line of the document had changed: the browser tests compare every
+   line box of every kind of document to a thousandth of a px (tests/textsize.test.js). One CSS px is ceil(density) device px,
+   and one more for the rounding of the box's two edges. Nothing else is let through: a document that took the phone's size
+   would be 30 % larger, 8 CSS px in the line and more than 150 in the run. Each run prints where the line was (report). */
+let cssPx = 0;
+const onePx = () => cssPx || (cssPx = Math.ceil(d.density()) + 1);
+const sameLine = (a, b) => Math.abs(a.wide - b.wide) <= 2 && Math.abs(a.high - b.high) <= onePx() && Math.abs(a.run - b.run) <= onePx();
 const show = o => JSON.stringify(o);
-/** Waits until the name in the bar has grown (or is back) and the document's line is what it was. */
+/** Waits until the name in the bar has grown (or is back) and the document is what it was; answers what was measured then. */
 const waitText = (what, was, ok) => d.waitFor(what, () => {
   const s = d.screen(), n = s && DOCX(s) && wordSizes(s);
-  return (n && ok(n) && sameLine(n, was)) || new d.Miss(`${show(n)}, before the change ${show(was)}; ${show(textNotes())}; ${s || '(no dump)'}`);
+  return (n && ok(n) && sameLine(n, was) && n) || new d.Miss(`${show(n)}, before the change ${show(was)} (device px; the document may differ by ${onePx()}); ${show(fontNotes())}; ${s || '(no dump)'}`);
 }, { timeout: 30000, interval: 700 });
 const grown = was => n => n.name > was.name * 1.15 && n.name < was.name * 1.5;          // 15.5 sp: 15.5 -> 19.85
+/** For whoever reads the run: where the document's first line was before and after, and what the Android side wrote. */
+const report = (t, was, now) => t.diagnostic(`the document's first line, device px: ${was.top}-${was.bottom} at 100 %, ${now.top}-${now.bottom} at 130 %; the run of 13 lines ${was.run} and ${now.run}; the name ${was.name} and ${now.name}; one CSS px is ${d.density()}; ${show(fontNotes())}`);
 
-scenario('font size: changed while Bitik is in the background, the text is larger and the same document is still open', async () => {
+scenario('font size: changed while Bitik is in the background, the text is larger and the same document is still open', async t => {
   const pid = await openInMain('qidiruv.docx', DOCX);
   const was = wordSizes(await d.waitScreen('the Word file, laid out', s => DOCX(s) && !!wordSizes(s)));
   assert.equal(textNotes().pop(), textNote(1), 'what the page was told at its start');
@@ -220,7 +241,7 @@ scenario('font size: changed while Bitik is in the background, the text is large
     await d.setFontScale(1.3);
     d.launch(MAIN);
     await d.waitResumed(MAIN);
-    await waitText('a larger name over the unchanged document', was, grown(was));
+    report(t, was, await waitText('a larger name over the unchanged document', was, grown(was)));
     assert.equal(textNotes().pop(), textNote(1.3), 'the size of a text is what the browser tests take it for on this Android');
     assert.equal(d.pidof(PKG), pid, 'same process');
     assert.equal(d.creations('MainActivity'), 1, 'configChanges: the font size does not recreate the screen');
@@ -231,19 +252,34 @@ scenario('font size: changed while Bitik is in the background, the text is large
   assert.equal(d.creations('MainActivity'), 1, 'nor does setting it back');
 });
 
-scenario('font size: changed while a file from another app is on the screen; a screen opened later has it from the start', async () => {
+scenario('font size: changed while a file from another app is on the screen; a screen opened later has it from the start', async t => {
   d.sendFromCaller('qidiruv.docx');
   await d.waitResumed(OPEN);
   const was = wordSizes(await d.waitScreen('the Word file, laid out', s => DOCX(s) && !!wordSizes(s)));
   try {
     await d.setFontScale(1.3);
-    await waitText('a larger name over the unchanged document', was, grown(was));
+    report(t, was, await waitText('a larger name over the unchanged document', was, grown(was)));
     await d.waitResumed(OPEN);
     assert.equal(d.creations('OpenActivity'), 1, 'configChanges: the font size does not recreate the file screen');
     const notes = textNotes().length;
     d.launch(MAIN);                                   // Bitik's own icon: its home page, a new page of its own
     await d.waitScreen('the home page', isHome);
     assert.deepEqual([...new Set(textNotes().slice(notes))], [textNote(1.3)], 'the new page was told the same');
+  } finally {
+    await d.setFontScale(1);
+  }
+});
+
+/* Beyond 200 % the interface stays at 200 % (TextSizes.MAX). The sizes of 200 % then come from a context that the app makes for
+   that font size: another way through Android than the one the scenarios above take, and the phone's own setting is said too. */
+scenario('font size: on a phone set to 250 % the interface has the text of 200 %', async () => {
+  const want = `text: phone 2.5, used 2.0, 14 sp = ${sp14(2)} dp`;
+  try {
+    await d.setFontScale(2.5);
+    assert.match(d.launch(MAIN), /Status: ok/);
+    await d.waitResumed(MAIN);
+    // the last line counts: a screen that started in the moment before Android passed the new setting on is told twice
+    await d.waitFor(`the page to be given the sizes of 200 % ("${want}")`, () => textNotes().pop() === want || new d.Miss(show(fontNotes())), { timeout: 30000, interval: 700 });
   } finally {
     await d.setFontScale(1);
   }
