@@ -187,10 +187,10 @@ const TARGETS = {
 const WIDTHS = [360, 412], SCHEMES = ['light', 'dark'];
 const HEIGHT = { 360: 800, 412: 892 };
 /* A variant's name is also the name of its @Preview. No dots in it: the render tool cuts the picture's file name at the last one.
-   t100: text at 100 %, the only size the shipped app has (it calls setTextZoom(100)). */
+   t100, t130: the phone's font size in percent. */
 const variantId = v => `w${v.width}-${v.scheme}-t${v.text}-${v.lang}`;
-/* OFF by default, on with --large-text: text at 130 %, for the day Bitik follows the phone's font size. Read the comment at
-   setTextSize in lib/sheet.js first: until the web app itself has that size, these pictures prove nothing about parity. */
+/* OFF by default, on with --large-text: a phone whose font size is set to 130 %. The web page gets it as from a phone, with the
+   sizes of Android 15 and 16 (web/textsize.js, tests/lib/textsize.js). */
 const LARGE_TEXT = SCHEMES.map(scheme => ({ width: 360, scheme, text: 130, lang: 'uz' }));
 function variantsOf(target, { largeText = false } = {}) {
   const out = [];

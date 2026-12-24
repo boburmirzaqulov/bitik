@@ -387,6 +387,7 @@ val NOT_NATIVE: Map<String, String> = mapOf(
     ".slide-card*" to "a slide: web engine",
     "table.grid*" to "a sheet: web engine",
     ".docxhost*" to "Word pages: web engine",
+    ".zin" to "the box around every document that zooms with it: web engine",
     "#viewer.night .docxhost*" to "Word pages: web engine", "#viewer.night .paper*" to "a text document's page: web engine",
     "#viewer.night .night-page*" to "a slide or a sheet: web engine",
     "iframe.htmlview" to "an HTML file: web engine",

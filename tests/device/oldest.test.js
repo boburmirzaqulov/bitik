@@ -70,7 +70,7 @@ before(async () => {
   console.log(`# device: API ${env.sdk}, WebView ${env.webview}, locale ${env.locale}, launcher ${env.launcher}`);
 });
 
-after(async () => { try { d.sh('settings put system user_rotation 0'); } catch {} });
+after(async () => { try { d.sh('settings put system user_rotation 0'); } catch {} try { await d.setFontScale(1); } catch {} });
 
 scenario('starts from the launcher and stays up; Back leaves it running in the background', async t => {
   assert.match(d.launch(MAIN), /Status: ok/);
@@ -109,6 +109,35 @@ scenario('the page\'s snapshot reaches the native store, and the database of thi
   }
   assert.deepEqual(said.filter(l => FAILED.test(l)), [], 'THE NATIVE SIDE FAILED (the script ran and called it)');
   assert.ok(said.some(l => DONE.test(l)), 'THE NATIVE SIDE DID NOT FINISH (the script ran and called it): ' + JSON.stringify(said));
+});
+
+/* The phone's font size on Android 7, where it is a plain factor: 14 sp are 18.2 dp at 130 % (from Android 14 on, 18.8).
+   web/textsize.js asks at the start of a page; like mirror.js it is written so that it runs on this old WebView. The log says what the
+   app answered. A page that starts again would send its snapshot again: that is how a recreated screen would show. */
+scenario('the phone\'s font size: a plain factor on this Android, and a change does not restart the screen', async () => {
+  const notes = re => d.appNotes().filter(l => re.test(l));
+  const told = async (what, line) => {
+    try { await d.waitFor(what, () => notes(/^text: /).pop() === line || new d.Miss(JSON.stringify(notes(/^text: /))), { timeout: 45000, interval: 1000 }); }
+    catch (e) {
+      const page = d.appLog(d.readLog()).split('\n').filter(l => /CONSOLE|textsize\.js/.test(l)).slice(0, 5).map(l => l.slice(0, 240));
+      assert.fail(`${e.message}\n  The page said: ${page.join(' | ') || '(nothing)'}`);
+    }
+  };
+  try {
+    await d.setFontScale(1.3);
+    assert.match(d.launch(MAIN), /Status: ok/);
+    await d.waitResumed(MAIN);
+    await told('the page to ask for its text sizes at 130 %', 'text: phone 1.3, used 1.3, 14 sp = 18.2 dp');
+    const pid = d.pidof(PKG);
+    await d.sleep(SETTLE);
+    const starts = notes(/^mirror: snapshot received$/).length;
+    await d.setFontScale(1);
+    await told('the page to be told that the font size is back at 100 %', 'text: phone 1.0, used 1.0, 14 sp = 14.0 dp');
+    await staysUp(MAIN, pid);
+    assert.equal(notes(/^mirror: snapshot received$/).length, starts, 'the page did not start again');
+  } finally {
+    await d.setFontScale(1);
+  }
 });
 
 scenario('a file another app opens with Bitik (VIEW) comes up on top of that app, and Back returns there', async () => {

@@ -70,7 +70,7 @@ before(async () => {
   console.log(`# device: API ${env.sdk}, WebView ${env.webview}, locale ${env.locale}, launcher ${env.launcher}`);
 });
 
-after(async () => { try { await d.rotate(0, { display: false }); } catch {} });
+after(async () => { try { await d.rotate(0, { display: false }); } catch {} try { await d.setFontScale(1); } catch {} });
 
 scenario('cold start shows the home page (first run), Settings open from it and Back returns', async () => {
   const out = d.launch(MAIN);
@@ -187,6 +187,66 @@ scenario('rotation keeps the open document (no restart)', async () => {
   }
   await d.waitScreen('the document in portrait', s => !s.landscape && PDF(s));
   assert.equal(d.creations('MainActivity'), 1, 'configChanges: rotating does not recreate the screen');
+});
+
+/* The phone's font size (web/textsize.js, TextSizes.kt, docs/large-text.md). The app says in the log what it was told
+   ("text: phone 1.3, used 1.3, 14 sp = 18.8 dp"): on this Android that must be the number the browser tests work with. That the page
+   uses it is seen on the screen: the file's name in the top bar grows, the document under it does not. */
+const FONT = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'font-scale.json'), 'utf8'));
+const textNotes = () => d.appNotes().filter(l => l.startsWith('text: '));
+const textNote = v => `text: phone ${v.toFixed(1)}, used ${v.toFixed(1)}, 14 sp = ${FONT.dp[+env.sdk >= 35 ? 15 : +env.sdk === 34 ? 14 : 13][String(v)][FONT.sp.indexOf(14)].toFixed(1)} dp`;
+const tall = n => n.bounds[3] - n.bounds[1], wide = n => n.bounds[2] - n.bounds[0];
+/** What is measured on a Word file's screen: how high its name in the bar is, and the box of the first line of the document. */
+function wordSizes(s) {
+  const name = s.find('qidiruv.docx'), line = s.find({ contains: 'Toshkent shahri hokimligi qarori' });
+  return name && line && tall(name) > 0 && wide(line) > 0 ? { name: tall(name), wide: wide(line), high: tall(line) } : null;
+}
+const sameLine = (a, b) => Math.abs(a.wide - b.wide) <= 2 && Math.abs(a.high - b.high) <= 2;
+const show = o => JSON.stringify(o);
+/** Waits until the name in the bar has grown (or is back) and the document's line is what it was. */
+const waitText = (what, was, ok) => d.waitFor(what, () => {
+  const s = d.screen(), n = s && DOCX(s) && wordSizes(s);
+  return (n && ok(n) && sameLine(n, was)) || new d.Miss(`${show(n)}, before the change ${show(was)}; ${show(textNotes())}; ${s || '(no dump)'}`);
+}, { timeout: 30000, interval: 700 });
+const grown = was => n => n.name > was.name * 1.15 && n.name < was.name * 1.5;          // 15.5 sp: 15.5 -> 19.85
+
+scenario('font size: changed while Bitik is in the background, the text is larger and the same document is still open', async () => {
+  const pid = await openInMain('qidiruv.docx', DOCX);
+  const was = wordSizes(await d.waitScreen('the Word file, laid out', s => DOCX(s) && !!wordSizes(s)));
+  assert.equal(textNotes().pop(), textNote(1), 'what the page was told at its start');
+  d.home();
+  await d.waitResumed(d.launcher());
+  try {
+    await d.setFontScale(1.3);
+    d.launch(MAIN);
+    await d.waitResumed(MAIN);
+    await waitText('a larger name over the unchanged document', was, grown(was));
+    assert.equal(textNotes().pop(), textNote(1.3), 'the size of a text is what the browser tests take it for on this Android');
+    assert.equal(d.pidof(PKG), pid, 'same process');
+    assert.equal(d.creations('MainActivity'), 1, 'configChanges: the font size does not recreate the screen');
+  } finally {
+    await d.setFontScale(1);
+  }
+  await waitText('the text as it was', was, n => Math.abs(n.name - was.name) <= 2);
+  assert.equal(d.creations('MainActivity'), 1, 'nor does setting it back');
+});
+
+scenario('font size: changed while a file from another app is on the screen; a screen opened later has it from the start', async () => {
+  d.sendFromCaller('qidiruv.docx');
+  await d.waitResumed(OPEN);
+  const was = wordSizes(await d.waitScreen('the Word file, laid out', s => DOCX(s) && !!wordSizes(s)));
+  try {
+    await d.setFontScale(1.3);
+    await waitText('a larger name over the unchanged document', was, grown(was));
+    await d.waitResumed(OPEN);
+    assert.equal(d.creations('OpenActivity'), 1, 'configChanges: the font size does not recreate the file screen');
+    const notes = textNotes().length;
+    d.launch(MAIN);                                   // Bitik's own icon: its home page, a new page of its own
+    await d.waitScreen('the home page', isHome);
+    assert.deepEqual([...new Set(textNotes().slice(notes))], [textNote(1.3)], 'the new page was told the same');
+  } finally {
+    await d.setFontScale(1);
+  }
 });
 
 /* What Android does to a background app when memory is short: the process dies, the task and the screen's saved

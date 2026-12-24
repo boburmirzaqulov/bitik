@@ -179,6 +179,14 @@ async function rotate(r, { display = true } = {}) {
   }, { timeout: 10000 });
 }
 
+/** The phone's font size (Settings › Display › Font size), as a factor. The system tells the running screens by itself, a
+ *  moment later. A phone on which it was never touched has no value at all: that is 1. */
+const fontScale = () => parseFloat(sh('settings get system font_scale', { allowFail: true })) || 1;
+async function setFontScale(v) {
+  sh(`settings put system font_scale ${v}`);
+  await waitFor(`the font size setting ${v}`, () => fontScale() === v || new Miss(String(fontScale())), { timeout: 10000 });
+}
+
 /* ---------------- handing files to the app ---------------- */
 
 /** The test caller app (tests/device/caller) sends a bundled sample to Bitik with a read grant, from its own task.
@@ -290,6 +298,7 @@ async function reset() {
   forceStop(CALLER_PKG);
   sh(`pm clear ${PKG}`);
   await rotate(0, { display: false });             // a failed rotation scenario may have left it in landscape
+  if (fontScale() !== 1) await setFontScale(1);    // and a run that was killed, with large text
   home();
   await waitResumed(launcher());
   clearLog();
@@ -324,6 +333,6 @@ function ui(uz, locale) {
 
 module.exports = {
   Screen, ci, PKG, MAIN, OPEN, CALLER_PKG, CALLER, OUT, sleep, adb, sh, waitFor, Miss, screen, waitScreen, tap, resumed, waitResumed, activities, pidof,
-  home, back, launch, forceStop, killInBackground, launcher, rotate, sendFromCaller, mediaUri, viewFromShell,
+  home, back, launch, forceStop, killInBackground, launcher, rotate, setFontScale, sendFromCaller, mediaUri, viewFromShell,
   clearLog, readLog, creations, problems, appLog, appNotes, capture, prepareDevice, reset, ui
 };

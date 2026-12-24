@@ -1,0 +1,45 @@
+/* Bitik text size: the app's own interface follows the phone's font size (Settings of the phone, not of Bitik), the
+   documents do not. docs/large-text.md is the guide; in short:
+     font-size:var(--sp15,15px)      "15 sp": 15 px at 100 %, what THIS phone makes of 15 sp at any other setting
+   The phone does the sum (TextSizes.kt: Android's own conversion, a table since Android 14, a plain factor before), so
+   there is no curve here to be wrong. This script asks it for every half size from 8 to 40 and puts the ones that are
+   not what they are at 100 % on <html> as --sp8 ... --sp15-5 ... --sp40; without one the px behind the comma counts, so
+   at 100 %, and in a plain browser, nothing is set at all. tests/textsize.test.js fails for a size outside this range,
+   for a name that does not fit its px, and for a font size written without it.
+   WebView's own text zoom stays at 100: it would enlarge the documents too.
+   Loaded without defer in the <head> of every page, so the sizes are right before the first paint. When the setting
+   changes while a page is open, the Android side calls BitikText.refresh(): the page is not loaded again, the document
+   stays open where it was. Then 'bitik:text' fires on document ({ scale }): for code that measured something; CSS follows by itself. */
+(function(){
+'use strict';
+const SP = []; for (let n = 8; n <= 40; n += .5) SP.push(n);
+const NAME = n => '--sp' + String(n).replace('.', '-');
+const root = document.documentElement;
+let now = { scale: 1, phone: 1, px: SP };
+
+/* { scale: what the app uses, phone: what the phone is set to, px: one number for each of SP }, or null: nobody to ask */
+function ask(){
+  const b = window.BitikAndroid, arg = JSON.stringify(SP);
+  const s = window.bitikTextSizes ? window.bitikTextSizes(arg)          // tests only: a phone's setting without the rest of the phone
+    : b && b.textSizes ? b.textSizes(arg) : null;
+  if (typeof s !== 'string') return null;
+  const a = JSON.parse(s), num = v => typeof v === 'number' && v > 0 && v < 1000;
+  if (!num(a.scale) || !num(a.phone) || !Array.isArray(a.px) || a.px.length !== SP.length || !a.px.every(num)) throw new Error('not an answer');
+  return a;
+}
+/* answers whether anything changed. A failure leaves the text as it was (at first: 100 %) and goes to the journal. */
+function read(){
+  let a = null;
+  try { a = ask(); } catch (e) { if (window.logErr) logErr('textsize', e); return false; }
+  if (!a || (a.scale === now.scale && a.phone === now.phone && a.px.every((v, i) => v === now.px[i]))) return false;
+  now = a;
+  SP.forEach((n, i) => { if (a.px[i] === n) root.style.removeProperty(NAME(n)); else root.style.setProperty(NAME(n), a.px[i] + 'px'); });
+  return true;
+}
+read();
+window.BitikText = {
+  get scale(){ return now.scale; },
+  get phone(){ return now.phone; },
+  refresh(){ if (read()) document.dispatchEvent(new CustomEvent('bitik:text', { detail: { scale: now.scale } })); }
+};
+})();

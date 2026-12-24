@@ -31,6 +31,7 @@ cp web/mirror.js assets/mirror.js
 cp web/imgworker.js assets/imgworker.js
 cp web/errlog.js assets/errlog.js
 cp web/theme.js assets/theme.js
+cp web/textsize.js assets/textsize.js
 cp web/thumbs.js assets/thumbs.js
 # -i.bak: the one spelling that both GNU and BSD (macOS) sed accept
 sed -i.bak "s/__VERSION__/$VERSION_NAME/g" assets/index.html assets/errlog.js
@@ -48,7 +49,7 @@ assert 'googleapis' not in s and 'jsdelivr' not in s and 'Internetni' not in s
 page = ('<!doctype html>\n<html lang="uz"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">'
         '<style>:root{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}body{margin:0}img{max-width:100%}</style>'
-        '<script src="safe.js"></script><script src="mirror.js"></script><script src="errlog.js"></script><script src="theme.js"></script>'
+        '<script src="safe.js"></script><script src="mirror.js"></script><script src="errlog.js"></script><script src="theme.js"></script><script src="textsize.js"></script>'
         '</head><body>\n' + s + '\n</body></html>\n')
 open('assets/editor.html', 'w', encoding='utf-8').write(page)
 PY

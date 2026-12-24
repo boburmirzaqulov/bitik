@@ -196,7 +196,7 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
-        s.setTextZoom(100);
+        s.setTextZoom(100);          // on purpose: a text zoom would enlarge the documents too. The interface follows the phone by itself: TextSizes
         s.setSupportZoom(false);
         s.setMediaPlaybackRequiresUserGesture(true);
 
@@ -894,7 +894,10 @@ public class MainActivity extends Activity {
         if (!night()) { barTop = Color.parseColor("#E4E8E6"); barBottom = Color.parseColor("#F8F9F8"); }
         else { barTop = Color.parseColor("#111816"); barBottom = Color.parseColor("#19211F"); }
         applyBarColors();
+        if (webDead) return;
         web.evaluateJavascript("window.bitikSyncBars && window.bitikSyncBars()", null);
+        // the font size (or the display size) may be what changed: the page asks for its text sizes again and stays as it is
+        web.evaluateJavascript("window.BitikText && window.BitikText.refresh()", null);
     }
 
     @Override
@@ -944,6 +947,13 @@ public class MainActivity extends Activity {
             String m = "light".equals(mode) || "dark".equals(mode) ? mode : "system";
             SharedPreferences p = getSharedPreferences(THEME_PREFS, MODE_PRIVATE);
             if (!m.equals(p.getString("theme", "system"))) p.edit().putString("theme", m).apply();
+        }
+
+        /** How large the phone makes these text sizes (web/textsize.js): asked at every page start, before the first paint,
+         *  and again when the phone's font size changes. */
+        @JavascriptInterface
+        public String textSizes(String sp) {
+            return TextSizes.answer(MainActivity.this, sp);
         }
 
         /** Settings › "Ekran öçmasin": the page turns it on while a document is open and off when it closes. */

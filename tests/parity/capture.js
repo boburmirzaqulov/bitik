@@ -13,7 +13,8 @@ const { chromium } = require('playwright');
 const app = require('../lib/app');
 const { openNative } = require('../lib/native');
 const png = require('./lib/png');
-const { setTextSize, moveAside, settleRings, specSheet } = require('./lib/sheet');
+const { moveAside, settleRings, specSheet } = require('./lib/sheet');
+const { setPhone } = require('../lib/textsize');
 const { webHash, assetsMatchWeb } = require('./lib/fresh');
 const T = require('./targets');
 
@@ -186,7 +187,7 @@ async function main(argv) {
       for (const look of looks) {
         const [scheme, text] = look.split(' ');
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-        await page.evaluate(setTextSize, +text);
+        await setPhone(page, +text / 100);          // as the phone's own setting does it, with Android's sizes: web/textsize.js
         await atRest(page);
         for (const [id, target, v] of list) if (v.scheme + ' ' + v.text === look) { const o = await shoot(page, cdp, id, target, v); if (o) odd.push(o); done++; }
       }

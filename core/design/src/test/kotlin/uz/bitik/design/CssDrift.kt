@@ -31,8 +31,10 @@ data class WebSources(
  * counts of the layout (`display`, `-webkit-line-clamp`), what a more specific rule overrides with a known value, and the
  * styles that scripts set while the app runs (see INLINE_STYLES). Pictures of whole screens are for those.
  */
-class CssDrift(private val web: WebSources, private val kotlin: (name: String, dark: Boolean) -> Any?) {
+class CssDrift(private val written: WebSources, private val kotlin: (name: String, dark: Boolean) -> Any?) {
     private val problems = mutableListOf<String>()
+    /** The sources with every text size as it is at 100 % (see [CssSp]): that is what the tokens hold. */
+    private lateinit var web: WebSources
     private val usedTokens = mutableSetOf<String>()
     private lateinit var rules: List<CssRule>
     private lateinit var root: Map<String, String>
@@ -45,6 +47,8 @@ class CssDrift(private val web: WebSources, private val kotlin: (name: String, d
 
     fun problems(): List<String> {
         problems.clear(); usedTokens.clear(); counts.clear()
+        fun at100(file: String, text: String) = CssSp.at100(text) { problems += "$file: $it" }
+        web = WebSources(at100("web/index.html", written.index), written.scripts.mapValues { (f, s) -> at100("web/$f", s) }, at100("editor-src.html", written.editor))
         val menu = Regex("""css\.textContent = `([^`]*)`""").find(web.scripts.getValue("i18n-core.js"))?.groupValues?.get(1) ?: error("the language menu's CSS was not found")
         val css = styleSheets("web/index.html", web.index)
         rules = Css.parse(css) + Css.parse(menu)

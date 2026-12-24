@@ -72,8 +72,21 @@ class CssDriftTest {
 
     // type
     @Test fun `a new text size`() = expect(".x", "sets type", of = rule(".x{font-size:21px}"))
-    @Test fun `a changed text size`() = expect("type.settingsTitle", "size is 23", of = changed("font-size:22px;font-weight:700}", "font-size:23px;font-weight:700}"))
-    @Test fun `a line height where there was none`() = expect("type.settingsTitle", "line height is 1.2", of = changed("font-size:22px;font-weight:700}", "font-size:22px;font-weight:700;line-height:1.2}"))
+    @Test fun `a changed text size`() = expect("type.settingsTitle", "size is 23", of = changed(SETTINGS_TITLE, "font-size:var(--sp23,23px);font-weight:700}"))
+    @Test fun `a line height where there was none`() = expect("type.settingsTitle", "line height is 1.2", of = changed(SETTINGS_TITLE, "font-size:var(--sp22,22px);font-weight:700;line-height:1.2}"))
+    @Test fun `a text size whose name is not its px`() {
+        expect("var(--sp22,23px)", "size is 23", problems = 2, of = changed(SETTINGS_TITLE, "font-size:var(--sp22,23px);font-weight:700}"))
+        for (v in listOf("var(--sp22)", "var(--sp15.5,15.5px)", "var(--sp15-3,15.3px)", "var(--spfoo,15px)", "var(--sp15,15)"))
+            assertTrue(CssDrift(rule(".paper{font-size:$v}"), kotlin).problems().any { "must be the same number" in it }, v)
+    }
+    @Test fun `a length that follows a text size is compared as it is at 100 %`() {
+        fun at100(css: String) = CssSp.at100(css) { error(it) }
+        assertEquals("width:36px;height:84px", at100("width:calc(var(--sp10,10px) * 3.6);height:calc(42px + var(--sp12,12px)*3.5)"))
+        assertEquals("a:calc(100% - 15px);b:calc(24px + env(x,0px));c:max(44px, 15px)", at100("a:calc(100% - var(--sp15,15px));b:calc(24px + env(x,0px));c:max(44px, var(--sp15,15px))"))
+        val tile = changed("width:36px;height:36px", "width:calc(var(--sp10,10px) * 3.6);height:calc(var(--sp10,10px) * 3.6)")
+        assertEquals(emptySet(), CssDrift(tile, kotlin).problems().toSet() - already)
+        expect("dimens.Home.fileTile", of = changed("width:36px;height:36px", "width:calc(var(--sp10,10px) * 3.7);height:36px"))
+    }
     @Test fun `an underline`() = expect("type.toastAction", "underline", of = changed("padding:4px 2px;text-decoration:underline", "padding:4px 2px"))
 
     // shapes, shadows, motion
@@ -113,9 +126,9 @@ class CssDriftTest {
     @Test fun `a style sheet from a script`() = expect("safe.js", of = web.copy(scripts = web.scripts + ("safe.js" to "document.createElement('style')")))
     @Test fun `an inline style`() {
         expect("padding:7px", of = web.copy(index = web.index.replaceFirst("<div id=\"home\"", "<div style=\"padding:7px\" id=\"home\"")))
-        val inline = "style=\"color:var(--danger);font-size:13.5px\""
+        val inline = "style=\"color:var(--danger);font-size:var(--sp13-5,13.5px)\""
         assertTrue(inline in web.index)
-        expect("font-size:14px", "nowhere in the pages", problems = 2, of = web.copy(index = web.index.replace(inline, inline.replace("13.5", "14"))))
+        expect("font-size:14px", "nowhere in the pages", problems = 2, of = web.copy(index = web.index.replace(inline, inline.replace("13-5,13.5", "14,14"))))
     }
     @Test fun `a new media query`() {
         expect("(min-width:900px)", of = rule("@media (min-width:900px){.x{margin:0}}"))
@@ -177,6 +190,9 @@ class CssDriftTest {
     }
 
     companion object {
+        /** The end of `.s-top h1`, the only rule with this size. */
+        private const val SETTINGS_TITLE = "font-size:var(--sp22,22px);font-weight:700}"
+
         /** The test runs in the module's directory; the CSS is the repository's. */
         private val repository = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "settings.gradle.kts").isFile }
         val web = WebSources(

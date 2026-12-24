@@ -240,6 +240,8 @@ const R = [
 ['Qaytariş (Ctrl+Y)', 'Redo (Ctrl+Y)', 'Вернуть (Ctrl+Y)', 'Qaytarıw (Ctrl+Y)'],
 ['Şrift', 'Font', 'Шрифт', 'Shrift'],
 ['Şrift ölçami', 'Font size', 'Размер шрифта', 'Shrift ólshemi'],
+['Şrift ölçami: {n}%', 'Font size: {n}%', 'Размер шрифта: {n}%', 'Shrift ólshemi: {n}%'],
+['Şrift ölçami: {n}% (telefon sozlamasida {p}%)', 'Font size: {n}% (the phone is set to {p}%)', 'Размер шрифта: {n}% (в настройках телефона {p}%)', 'Shrift ólshemi: {n}% (telefon sazlawlarında {p}%)'],
 ['Qalin (Ctrl+B)', 'Bold (Ctrl+B)', 'Полужирный (Ctrl+B)', 'Qalıń (Ctrl+B)'],
 ['Kursiv (Ctrl+I)', 'Italic (Ctrl+I)', 'Курсив (Ctrl+I)', 'Kursiv (Ctrl+I)'],
 ['Tagiga çizilgan (Ctrl+U)', 'Underline (Ctrl+U)', 'Подчёркнутый (Ctrl+U)', 'Astı sızılǵan (Ctrl+U)'],

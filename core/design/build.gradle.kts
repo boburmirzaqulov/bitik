@@ -32,5 +32,7 @@ dependencies {
 tasks.withType<Test>().configureEach {
     inputs.files(rootProject.files("web/index.html", "editor-src.html"), rootProject.fileTree("web") { include("*.js") })
         .withPropertyName("webCss").withPathSensitivity(PathSensitivity.RELATIVE)
+    // Android's text sizes, the same file that the browser tests read (tests/lib/font-scale-fixture.js)
+    inputs.file(rootProject.file("tests/fixtures/font-scale.json")).withPropertyName("fontScale").withPathSensitivity(PathSensitivity.RELATIVE)
     testLogging { events("passed", "failed"); showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

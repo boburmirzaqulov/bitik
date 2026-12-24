@@ -80,9 +80,9 @@ as right nor as wrong. Any *other* text drawn with a system font stops the captu
 `w360-light-t100-uz` = width, colour scheme, text size, language. Every target: 360 and 412 dp × light and dark in Uzbek; at 360 dp in light
 also `uzc`, `kaa`, `ru`, `en` where the length of the text matters.
 
-**Large text** is off. The shipped app pins its text to 100 % (`setTextZoom(100)`), so there is no web screen at another size to compare with.
-`--large-text` with `@ParityLargeText` adds two variants at 130 %, in which the web page is given Compose's own table of sizes: they show
-what a layout does with larger text, not that it is right. They wait for the day the app follows the phone's font size.
+**Large text** is off by default. `--large-text` with `@ParityLargeText` adds two variants on a phone set to 130 %: the web page gets that
+setting the way a phone gives it, with the sizes of Android 15 and 16 (`tests/fixtures/font-scale.json`, see `docs/large-text.md`), and the
+preview has `fontScale = 1.3f`.
 
 ## Reading a spec sheet
 
