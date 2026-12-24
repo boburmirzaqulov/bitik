@@ -142,9 +142,9 @@ private fun BitikColors.dimmed() = if (isDark) Color(0xFF0B0F0E) else Color(0xFF
 fun NameDialog() = Naming()
 
 @Composable
-private fun Naming(field: Modifier = Modifier) {
+private fun Naming(field: Modifier = Modifier, cancel: String = words("Bekor qiliş"), save: String = words("Saqlaş")) {
     val side = if (narrow()) 16.dp else 26.dp
-    val words = NameDialogWords(words("Tanlanganlarga qöşiş"), words("Nomi"), words("Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi."), words("Tozalaş"), words("Bekor qiliş"), words("Saqlaş"))
+    val words = NameDialogWords(words("Tanlanganlarga qöşiş"), words("Nomi"), words("Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi."), words("Tozalaş"), cancel, save)
     Stage({ dimmed() }, room = PaddingValues(side, 44.19.dp, side, 76.19.dp)) {
         DialogPanel(words.title, Modifier.requiredWidth(if (narrow()) 328.dp else 360.dp), LocalConfiguration.current.screenWidthDp.dp) {
             NameDialogContent(words, remember { TextFieldState("qidiruv") }, "qidiruv", {}, {}, field)
@@ -210,3 +210,24 @@ fun BtnPrimaryFocus() = Stage({ chrome }, room = RingRoom) { WithKeys { PrimaryB
 fun SheetRowFocus() = Stage({ chrome }, gutter = 16.dp, room = RingRoom) {
     WithKeys { SheetRow(BitikIcons.Tag, words("Nomini özgartiriş"), {}, it.heightIn(min = with(LocalDensity.current) { 137.toDp() })) }
 }
+
+// ---------- a line that ends at a hyphen: texts of targets.js (HYPHEN), the app has none here that needs two lines ----------
+
+@PreviewTest @Parity360 @Parity412
+@Composable
+fun ToastHyphen() = Stage({ desk }, room = ToastRoom) { BitikToast("Hisobotlarning 2026-yil uçun nusxasi topilmadi. Uni qaytadan oçing.", wholeScreen()) }
+
+@PreviewTest @Parity360 @Parity412
+@Composable
+fun SheetRowHyphen() = InSheet { SheetRow(BitikIcons.Tag, "Tanlangan hujjatdan yagona 2026-yil uçun yakuniy nusxa oliş", {}) }
+
+@PreviewTest @Parity360 @Parity412
+@Composable
+fun SwitchRowHyphen() = Stage({ chrome }, gutter = 16.dp) {
+    SwitchRow("Tanlangan hisobotingizni 2026-yil böyiça körsatiş", false, {}, hint = "Bu hujjatlarning röyxatida ham 2026-yil uçun saqlangan nusxalar")
+}
+
+/** Both buttons: how they share the width follows from where their texts may break. */
+@PreviewTest @Parity360 @Parity412
+@Composable
+fun NameDialogHyphen() = Naming(cancel = "Bekor qiliş, 2026-yil qolsin", save = "Saqlaş, 2026-yil uçun")

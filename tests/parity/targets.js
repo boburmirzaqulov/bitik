@@ -10,6 +10,8 @@
      ['focus', selector]      put the focus there (use with keepFocus)
      ['press', selector, key] press a key in a field
      ['wait', selector]       wait until it is visible
+     ['text', selector, text] put another text in the place of the element's only one: for what a layout does with a text the app
+                              has none of (a hyphen where the line ends). Last, and the target's expect names the new text
    seed        'lists' (recent files and favourites, below) or 'empty' (the first run)
    lists       with seed 'lists': lists that take the place of those of the same key
    keepFocus   leave the focus where the steps put it. Otherwise it is dropped, so pieces are measured at rest.
@@ -55,6 +57,12 @@ const many = name => ({ 'bitik.fav.v1': [
   { id: 'f5', uri: uri(11), name: 'Rasm.png', size: 4000, t: at(3, 10, 0) }
 ] }), MANY = many('Ariza — 2026-yil uçun yakuniy nusxa.docx');
 
+const HYPHEN = {          // the same in the previews (Sheets.kt)
+  toast: 'Hisobotlarning 2026-yil uçun nusxasi topilmadi. Uni qaytadan oçing.', row: 'Tanlangan hujjatdan yagona 2026-yil uçun yakuniy nusxa oliş',
+  label: 'Tanlangan hisobotingizni 2026-yil böyiça körsatiş', hint: 'Bu hujjatlarning röyxatida ham 2026-yil uçun saqlangan nusxalar',
+  cancel: 'Bekor qiliş, 2026-yil qolsin', save: 'Saqlaş, 2026-yil uçun'
+};
+
 const STATES = {
   'home': { seed: 'lists', steps: [['wait', '#recent .rrow']] },
   'home-search': { seed: 'lists', keepFocus: true, steps: [['click', '#hq'], ['fill', '#hq', 'şartnoma']] },
@@ -88,6 +96,11 @@ const STATES = {
   'viewer-photo': { seed: 'empty', steps: [['open', 'foto-kichik.jpg'], ['wait', '#viewer.photo #backBtn']] },
   'viewer-cells': { seed: 'empty', steps: [['open', 'normal.xlsx'], ['click', '#editBtn'], ['wait', '#editBtn.on']] },
   'viewer-menu-switch': { seed: 'empty', steps: [['open', 'qidiruv.docx'], ['click', '#moreBtn'], ['wait', '.vs-row[data-row="land"]']] },
+  // texts with a hyphen that need two lines: the app has none in these places, and only a browser breaks a line after "2026-"
+  'home-toast-hyphen': { seed: 'lists', steps: [['click', '#recent .rrow[data-i="3"] .rmain'], ['wait', '.toast'], ['text', '.toast', HYPHEN.toast]] },
+  'home-sheet-hyphen': { seed: 'lists', steps: [['hold', '#recent .rrow[data-i="1"] .rmain'], ['wait', '.act-sheet'], ['text', '.act-sheet [data-a="ren"]', HYPHEN.row]] },
+  'settings-hyphen': { seed: 'lists', steps: [['click', '#setBtn'], ['wait', '#awakeSw'], ['text', '#awakeL', HYPHEN.label], ['text', '#awakeD', HYPHEN.hint]] },
+  'name-dialog-hyphen': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="fav"]'], ['wait', '.vdlg #fnIn'], ['text', '.vdlg [data-a="no"]', HYPHEN.cancel], ['text', '.vdlg [data-a="ok"]', HYPHEN.save]] },
   'viewer-menu-switched': { seed: 'empty', steps: [['open', 'qidiruv.docx'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="land"]'], ['wait', '.vs-row[data-row="land"][aria-checked="true"]']] },
 };
 
@@ -95,7 +108,6 @@ const KAA = { kaa: "ǵ is not in the app's font" };
 const FAB_ROOM = { sel: '#hFab', style: { right: '40px', bottom: '60px' } }, TOAST_ROOM = { sel: '.toast', style: { bottom: '80px' } };
 /* with the button beside the caption the strip starts half a device pixel lower, and the browser rounds everything in it the other way: put on a whole one, as in the other states */
 const SHELF_WHOLE = { sel: '#favList', style: { marginTop: '.2px' } };
-const ringed = (sel, style) => ({ sel, style: { position: 'relative', willChange: 'transform', ...style } });
 const LONG = 'Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).pptx', HINT = 'Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi.';
 const TARGETS = {
   // home
@@ -137,9 +149,9 @@ const TARGETS = {
   'name-field-long':  { native: true, state: 'name-dialog-long', sel: '.vdlg .vd-in', expect: { label: 'Tozalaş' } },          // a name that ends in …
   'action-sheet':     { native: true, state: 'home-sheet', sel: '.act-sheet', expect: ['Shartnoma.docx', 'Nomini özgartiriş', 'Bekor qiliş'], hide: ['#home'], atEdge: true, move: { sel: '.act-sheet', style: { marginBottom: '90px' } } },          // four rows of 136.5 px
   'settings-card-rows': { native: true, state: 'settings', sel: '#setMain>.s-card:nth-of-type(4)', expect: ['Maxfiylik siyosati', 'Litsenziyalar', 'Diagnostika'] },          // three rows of 136.5 px
-  // the keyboard's focus ring. In the first two the tool asks for a look at a spot where the ring covers what it would measure: see accepted.json
-  'settings-row-focus': { native: true, state: 'settings-keys', sel: '#setMain>.s-card:nth-child(1)', expect: ['Ilova tili'] },
-  'switch-row-focus': { native: true, state: 'settings-keys-switch', sel: '#awakeSw', expect: ['Ekran öçmasin'] },
+  // the keyboard's focus ring.
+  'settings-row-focus': { native: true, state: 'settings-keys', sel: '#setMain>.s-card:nth-child(1)', expect: ['Ilova tili'] },          // the card's round corners cut the ring's off
+  'switch-row-focus': { native: true, state: 'settings-keys-switch', sel: '#awakeSw', expect: ['Ekran öçmasin'] },          // the ring covers the row's line
   'name-dialog-keys': { native: true, state: 'name-dialog-keys', sel: '.vdlg', expect: ['Tanlanganlarga qöşiş', 'Bekor qiliş', 'Saqlaş'], hide: ['#viewer'], atEdge: true },          // the ring around a button
   // more states of the viewer's pieces
   'icon-btn-disabled': { native: true, state: 'viewer-find-none', sel: '#findNext', expect: { label: 'Keyingi' } },
@@ -155,17 +167,19 @@ const TARGETS = {
   'recent-row-focus': { native: true, state: 'home-focus', sel: '#recent .rrow[data-i="1"]', expect: ['DOCX', 'Shartnoma.docx'], hide: ['#hFab'] },          // the ring lies inside the row
   'shelf-caption':    { native: true, state: 'home-many', sel: '#favSec .sh-cap', expect: ['Tanlanganlar', '· 5'], langs: LANGS, systemFont: KAA },
   'shelf-caption-open': { native: true, state: 'home-many-open', sel: '#favSec .sh-cap', expect: ['Tanlanganlar', 'Kamroq körsatiş'], langs: LANGS, systemFont: KAA },
-  // the keyboard's focus ring round each kind of thing that has one (inside: menu rows). "surroundings" takes a ring for a part of the shadow and allows
-  // it nothing, so the box is moved to a whole pixel, by less than half of one, where the browser paints it as large as we do (calc: at the two widths it
-  // stands at another part of a pixel). And on its own layer: as a part of the page the corners of a ring come out differently wherever a tile, in which
-  // Chromium paints a page, happens to end: seven pictures of one button at nine places, all whole pixels
-  'btn-primary-focus': { native: true, state: 'name-dialog-keys', sel: '.vdlg [data-a="ok"]', expect: ['Saqlaş'], move: ringed('.vdlg [data-a="ok"]', { left: 'calc(.11px - (100vw - 360px) * .19 / 52)', top: '.16px' }) },
-  'icon-btn-focus':   { native: true, state: 'home-focus-settings', sel: '#setBtn', expect: { label: 'Sozlamalar' }, move: ringed('#setBtn', { left: '.2px' }) },
-  'fav-cover-focus':  { native: true, state: 'home-focus-cover', sel: '#favList>li:nth-child(2) .cov', expect: ['PDF', 'Pasport nusxasi va boşqa hujjatlar'], move: ringed('#favList>li:nth-child(2) .cov', { left: '-.09px' }) },
-  'fab-open-focus':   { native: true, state: 'home-focus-open', sel: '#openBtn', expect: ['Fayl oçiş'], hide: ['#hMain', '#newBtn'], move: ringed('#openBtn', { left: '-23.87px', top: '-39.98px' }) },
-  'page-pill-focus':  { native: true, state: 'viewer-pdf-keys', sel: '#pgPill', expect: ['1 / 3'], hide: ['#vbody'], move: ringed('#pgPill', { left: 'calc((100vw - 360px) * .15 / 52 - .04px)', top: '-60.15px' }) },
-  'menu-row-focus':   { native: true, state: 'viewer-menu-keys', sel: '.vs-row[data-row="page"]', expect: ['Sahifaga ötiş', '1 / 3'], move: { sel: '.vsheet', style: { position: 'relative', top: 'var(--D,-.19px) var(--L,0px)' } } },          // the dark theme has one more row
-  'sheet-row-focus':  { native: true, state: 'home-sheet-keys', sel: '.act-sheet [data-a="ren"]', expect: ['Nomini özgartiriş'], move: ringed('.act-sheet [data-a="ren"]', {}) },
+  // the keyboard's focus ring round each kind of thing that has one (inside: menu rows). The tool puts such a piece on whole pixels by itself
+  'btn-primary-focus': { native: true, state: 'name-dialog-keys', sel: '.vdlg [data-a="ok"]', expect: ['Saqlaş'] },
+  'icon-btn-focus':   { native: true, state: 'home-focus-settings', sel: '#setBtn', expect: { label: 'Sozlamalar' } },
+  'fav-cover-focus':  { native: true, state: 'home-focus-cover', sel: '#favList>li:nth-child(2) .cov', expect: ['PDF', 'Pasport nusxasi va boşqa hujjatlar'] },
+  'fab-open-focus':   { native: true, state: 'home-focus-open', sel: '#openBtn', expect: ['Fayl oçiş'], hide: ['#hMain', '#newBtn'], move: FAB_ROOM },
+  'page-pill-focus':  { native: true, state: 'viewer-pdf-keys', sel: '#pgPill', expect: ['1 / 3'], hide: ['#vbody'], move: { sel: '.pgwrap', style: { bottom: '80px' } } },
+  'menu-row-focus':   { native: true, state: 'viewer-menu-keys', sel: '.vs-row[data-row="page"]', expect: ['Sahifaga ötiş', '1 / 3'] },
+  'sheet-row-focus':  { native: true, state: 'home-sheet-keys', sel: '.act-sheet [data-a="ren"]', expect: ['Nomini özgartiriş'] },
+  // a line that ends at a hyphen
+  'toast-hyphen':     { native: true, state: 'home-toast-hyphen', sel: '.toast', expect: [HYPHEN.toast], hide: ['#hMain', '#hFab'], move: TOAST_ROOM },
+  'sheet-row-hyphen': { native: true, state: 'home-sheet-hyphen', sel: '.act-sheet [data-a="ren"]', expect: [HYPHEN.row] },
+  'switch-row-hyphen': { native: true, state: 'settings-hyphen', sel: '#awakeSw', expect: [HYPHEN.label, HYPHEN.hint] },
+  'name-dialog-hyphen': { native: true, state: 'name-dialog-hyphen', sel: '.vdlg', expect: [HYPHEN.cancel, HYPHEN.save], hide: ['#viewer'], atEdge: true },          // both buttons
   'shelf-caption-few': { native: true, state: 'home', sel: '#favSec .sh-cap', expect: ['Tanlanganlar'] },
 };
 
