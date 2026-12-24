@@ -134,7 +134,8 @@ class ComponentsTest {
     @Test fun `the CSS gives the name field's placeholder no colour`() {
         val html = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "web/index.html") }.first { it.isFile }.readText()
         val rules = Css.parse(html.substringAfter("<style>").substringBefore("</style>")).map { it.selector }.filter { "placeholder" in it }
-        assertEquals(listOf(".h-field input::placeholder"), rules)
+        // both are the search field's; the second only ends a placeholder that does not fit in "…" (large text)
+        assertEquals(listOf(".h-field input::placeholder", ".h-field input:placeholder-shown"), rules)
     }
 
     @Test fun `a name is as long as on the web`() {

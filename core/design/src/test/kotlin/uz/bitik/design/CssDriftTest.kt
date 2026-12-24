@@ -84,13 +84,13 @@ class CssDriftTest {
         assertEquals("width:36px;height:84px", at100("width:calc(var(--sp10,10px) * 3.6);height:calc(42px + var(--sp12,12px)*3.5)"))
         assertEquals("a:calc(100% - 15px);b:calc(24px + env(x,0px));c:max(44px, 15px)", at100("a:calc(100% - var(--sp15,15px));b:calc(24px + env(x,0px));c:max(44px, var(--sp15,15px))"))
         assertEquals("width:36px;margin:max(44px, 20px)", at100("width:calc(36px * var(--x10,1));margin:max(44px, calc(20px * (1 + (var(--x12-5,1) - 1) / 2)))"))
-        val tile = changed("width:36px;height:36px", "width:calc(36px * var(--x10,1));height:calc(36px * var(--x10,1))")
+        val tile = changed(TILE, "width:36px;height:36px")
         assertEquals(emptySet(), CssDrift(tile, kotlin).problems().toSet() - already)
-        expect("dimens.Home.fileTile", of = changed("width:36px;height:36px", "width:calc(37px * var(--x10,1));height:36px"))
+        expect("dimens.Home.fileTile", of = changed(TILE, "width:calc(37px * var(--x10,1));height:36px"))
         for (v in listOf("var(--x10,2)", "var(--x10)", "var(--x10.5,1)"))
             assertTrue(CssDrift(rule(".paper{width:calc(36px * $v)}"), kotlin).problems().any { "must be written like" in it }, v)
     }
-    @Test fun `an underline`() = expect("type.toastAction", "underline", of = changed("padding:4px 2px;text-decoration:underline", "padding:4px 2px"))
+    @Test fun `an underline`() = expect("type.toastAction", "underline", of = changed("* 2.1));text-decoration:underline", "* 2.1))"))
 
     // shapes, shadows, motion
     @Test fun `a new radius`() = expect(".x", "border-radius", of = rule(".x{border-radius:5px}"))
@@ -109,8 +109,8 @@ class CssDriftTest {
     }
     @Test fun `an override of a mapped size`() = expect("#home .btn", of = rule("#home .btn{padding:20px 30px}"))
     @Test fun `an override in a media query`() = expect(".btn", "20px", of = rule("@media (min-width:700px){.btn{padding:20px}}"))
-    @Test fun `the same rule twice`() = expect(".btn { padding: 12px 16px / 20px }", of = rule(".btn{padding:20px}"))
-    @Test fun `a changed size`() = expect("dimens.Home.fileTile", of = changed("width:36px;height:36px", "width:38px;height:36px"))
+    @Test fun `the same rule twice`() = expect(".btn { padding: max(12px,12px) 16px / 20px }", of = rule(".btn{padding:20px}"))
+    @Test fun `a changed size`() = expect("dimens.Home.fileTile", of = changed(TILE, "width:38px;height:36px"))
     @Test fun `the height of a square`() = expect("dimens.iconButton", of = changed(".icon-btn{width:42px;height:42px", ".icon-btn{width:42px;height:48px"))
     @Test fun `a touch target`() = expect("dimens.Settings.segmentMinHeight", of = changed(".s-seg button{min-width:0;min-height:44px", ".s-seg button{min-width:0;min-height:50px"))
     @Test fun `one number of several`() = expect("dimens.Viewer.infoCardPaddingV", of = changed("padding:24px 20px;background", "padding:26px 20px;background"))
@@ -194,6 +194,9 @@ class CssDriftTest {
     }
 
     companion object {
+        /** The size of `.ft`, as it is written: it follows its letters. */
+        private const val TILE = "width:calc(36px * var(--x10,1));height:calc(36px * var(--x10,1))"
+
         /** The end of `.s-top h1`, the only rule with this size. */
         private const val SETTINGS_TITLE = "font-size:var(--sp22,22px);font-weight:700}"
 

@@ -214,6 +214,8 @@ val TEXT = listOf(
     TextUse("type.tagLarge", "body", ".tag", ".info-card .tag"),
     TextUse("type.fileTile", "body", ".ft"),
     TextUse("type.firstRunTile", "body", ".h-tiles b"),
+    // larger text: the first-run page is given the size of these letters, so that its container query counts in them; nothing else inherits it
+    TextUse("type.firstRunTile", "body", ":root[data-text=\"larger\"] .h-first", ".h-tiles b"),
     TextUse("type.coverTag", "body", ".cov-gen b"),
     TextUse("type.coverChip", "body", ".cov-chip"),
     TextUse("type.coverName", "body", ".cov-n"),
@@ -360,6 +362,7 @@ val MEDIA: Map<String, String> = mapOf(
     "@container (max-width:16.99em)" to "@facts-narrow",            // file facts in a dialog narrower than 17 of its letters
     "@media (min-width:700px)" to "@wide",                         // dimens.wideScreen
     "@media (max-height:430px)" to "@low",                         // dimens.lowScreen
+    "@container (max-width:21.99em)" to "@sheetsInARow",           // larger text, first run: no room for the fan of three sheets, 22 times their letters' size
     "@media (prefers-color-scheme: dark)" to "@dark",
     "@media (prefers-reduced-motion:reduce)" to "@reduced",        // see BitikMotion
     "@media (prefers-reduced-motion:no-preference)" to "@motion",

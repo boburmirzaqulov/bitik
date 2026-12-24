@@ -53,10 +53,15 @@ button,input,select{font:inherit;color:inherit}
 svg.i{width:22px;height:22px;flex:none}
 
 /* ---------- shared controls ---------- */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--line);background:var(--chrome);border-radius:12px;padding:12px 16px;cursor:pointer;font-size:var(--sp15,15px);font-weight:500}
+/* A button's padding above and below (12, 16 and 8 px) is more with smaller text, by what a line of smaller letters loses in height
+   (a line is up to 1.33 of the size, by half above and below: .67 of the size at 100 % less .67 of the size now): a button is
+   never lower than at the normal size. */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--line);background:var(--chrome);border-radius:12px;padding:max(12px, calc(12px + 15px * .67 - var(--sp15,15px) * .67)) 16px;cursor:pointer;font-size:var(--sp15,15px);font-weight:500}
 .btn:active{transform:scale(.99)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-size:var(--sp16-5,16.5px);padding:16px;font-weight:600}
-.btn.small{padding:8px 12px;font-size:var(--sp14,14px);border-radius:10px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-size:var(--sp16-5,16.5px);padding:max(16px, calc(16px + 16.5px * .67 - var(--sp16-5,16.5px) * .67)) 16px;font-weight:600}
+.btn.small{padding:max(8px, calc(8px + 14px * .67 - var(--sp14,14px) * .67)) 12px;font-size:var(--sp14,14px);border-radius:10px}
+/* larger text: a word that is wider than the whole button's room is broken, not pushed out of the button or the screen */
+:root[data-text="larger"] .btn{overflow-wrap:anywhere}
 .tag{display:inline-grid;place-items:center;min-width:44px;min-height:28px;padding:0 6px;border-radius:7px;font:700 var(--sp11,11px)/1 var(--ui);letter-spacing:.04em;color:#fff;background:var(--fc,var(--f-other))}
 .icon-btn{width:42px;height:42px;display:grid;place-items:center;border:0;background:none;border-radius:10px;cursor:pointer;color:var(--muted);flex:none}
 .icon-btn:active{background:var(--chrome-2)}
@@ -74,27 +79,36 @@ svg.i{width:22px;height:22px;flex:none}
 .hbtn{width:44px;height:44px;border-radius:22px;color:var(--ink)}
 /* the search: a quiet filled field, always there (hidden on first run, when there is nothing to search) */
 .h-search{flex:none;padding-top:8px;padding-bottom:6px}
-.h-field{display:flex;align-items:center;gap:8px;height:44px;padding:0 0 0 12px;border-radius:12px;background:var(--field);color:var(--field-ink);cursor:text}
+.h-field{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 0 0 12px;border-radius:12px;background:var(--field);color:var(--field-ink);cursor:text}
 .h-field:focus-within{box-shadow:inset 0 0 0 2px var(--accent)}
 .h-qi{width:18px;height:18px;flex:none}
-.h-field input{flex:1;min-width:0;height:100%;border:0;padding:0;background:none;outline:none;font-size:var(--sp16,16px);color:var(--ink)}
+.h-field input{flex:1;min-width:0;align-self:stretch;border:0;padding:0;background:none;outline:none;font-size:var(--sp16,16px);color:var(--ink)}
 .h-field input::placeholder{color:var(--field-ink);opacity:1}
+/* the one text that may end in "…" although it does not at the normal size: a placeholder cannot wrap */
+.h-field input:placeholder-shown{text-overflow:ellipsis}
 .h-field input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 .h-field .icon-btn{width:44px;height:44px;border-radius:12px;color:var(--ink)}
 /* the bottom padding lets the last row scroll clear of the floating buttons (52 px + 20 px from the edge) */
 .h-main{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;padding-top:2px;padding-bottom:96px;-webkit-overflow-scrolling:touch}
 .h-cap{margin:0;padding:12px 4px 6px;font-size:var(--sp13,13px);font-weight:600;line-height:1.3;color:var(--muted)}
 /* favourites: a caption row ("Hammasi · N" when there are more than fit) and a strip of covers that scrolls sideways,
-   the next cover always peeking in; "Hammasi" wraps the same covers into a grid */
+   the next cover always peeking in; "Hammasi" wraps the same covers into a grid.
+   A cover is wider by half of what its name (12 sp) grows by (half of itself and half of that growth), 84 px are 126 at 200 %:
+   whole words in the name and room for the type on the page, and still more than two of them on a small phone. Never narrower
+   than at the normal size. */
 .sh-cap{display:flex;align-items:center;min-height:32px}
 .sh-cap .h-cap{flex:1;min-width:0;padding-top:4px;padding-bottom:4px}
 .sh-all{flex:none;min-height:44px;margin:-4px -12px -4px 0;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--accent);font-size:var(--sp13,13px);font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
 .sh-all:active{background:var(--chrome-2)}
-.shelf{--cw:clamp(84px,calc((100vw - 58px) / 3.5),100px);list-style:none;margin:0;padding:6px max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px));
+/* larger text: when the caption's longest word has no room beside the button, the button goes under it, to the right edge */
+:root[data-text="larger"] .sh-cap{flex-wrap:wrap}
+:root[data-text="larger"] .sh-cap .h-cap{min-width:min-content}
+:root[data-text="larger"] .sh-all{margin-left:auto}
+.shelf{--cw:calc(clamp(84px,calc((100vw - 58px) / 3.5),100px) * max(1, .5 + var(--x12,1) / 2));list-style:none;margin:0;padding:6px max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px));
   display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-inline:16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .shelf::-webkit-scrollbar{display:none}
 .shelf>li{flex:none;display:flex;width:var(--cw);scroll-snap-align:start}
-.shelf.all{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));row-gap:12px;overflow:visible}
+.shelf.all{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(84px, calc(84px * (.5 + var(--x12,1) / 2))),1fr));row-gap:12px;overflow:visible}
 .shelf.all>li{width:auto}
 #favList.rlist{margin:2px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
 .cov,.rmain{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:pointer;color:inherit;text-align:left}
@@ -116,6 +130,8 @@ svg.i{width:22px;height:22px;flex:none}
 .cov.missing .cov-n{-webkit-line-clamp:1;height:1.25em;color:var(--muted)}
 .fwarn{display:inline-flex;align-items:center;gap:4px;font-size:var(--sp12,12px);font-weight:500;line-height:1.25;color:var(--danger)}
 .fwarn svg{width:13px;height:13px;flex:none}
+/* at the normal size a word that is too long sticks out into the gap between covers; larger, it would reach into the next cover */
+:root[data-text="larger"] .fwarn{overflow-wrap:anywhere}
 /* recent files: one inset card a day, rows split by hairlines */
 .rgrp+.rgrp .h-cap,#favSec:not([hidden])+#recent .h-cap{padding-top:14px}
 .rlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;background:var(--chrome);border-radius:14px;overflow:hidden}
@@ -130,25 +146,41 @@ svg.i{width:22px;height:22px;flex:none}
 .rr{flex:none;display:flex;align-items:center;gap:6px;font-size:var(--sp13,13px);color:var(--muted);font-variant-numeric:tabular-nums}
 .rr svg{width:14px;height:14px;display:block;color:var(--accent)}
 .rr svg path{fill:currentColor}
-/* a file's type as a quiet tile: soft tint, coloured letters; a picture shows itself when the thumbnail is there */
-.ft{position:relative;flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:var(--tb);color:var(--tf);font:700 var(--sp10,10px)/1 var(--ui);letter-spacing:.03em;overflow:hidden}
+/* Larger text: when star and time would leave the two texts less than half of the row, they go to a line of their own under
+   the facts, at the texts' left edge. The tile stands outside of the lines for that (it is centred on the row all the same,
+   and the row is never lower than the tile with the row's paddings); the texts ask for half of the row
+   (50 % of what is between the paddings, and half of the paddings: 12 + tile + 12 and 14), which is what makes the others wrap. */
+:root[data-text="larger"] .rmain{position:relative;flex-wrap:wrap;align-content:center;row-gap:1px;min-height:max(56px, calc(36px * var(--x10,1) + 20px));padding-left:calc(24px + 36px * var(--x10,1))}
+:root[data-text="larger"] .rmain .ft{position:absolute;left:12px;top:0;bottom:0;margin:auto 0}
+:root[data-text="larger"] .rtx{flex-basis:calc(50% + 19px + 18px * var(--x10,1))}
+/* a file's type as a quiet tile: soft tint, coloured letters; a picture shows itself when the thumbnail is there.
+   As large as its letters need: 36 px for letters of 10 sp, more and less with them. */
+.ft{position:relative;flex:none;display:grid;place-items:center;width:calc(36px * var(--x10,1));height:calc(36px * var(--x10,1));border-radius:9px;background:var(--tb);color:var(--tf);font:700 var(--sp10,10px)/1 var(--ui);letter-spacing:.03em;overflow:hidden}
 .ft img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--chrome-2)}
 .h-none{margin:0;padding:48px 16px;text-align:center;color:var(--muted)}
 /* first run: what Bitik opens, and that files can come from other apps */
 .h-first{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px 16px;text-align:center}
-.h-tiles{position:relative;flex:none;width:220px;height:130px}
-.h-tiles i{position:absolute;width:76px;height:96px;display:flex;align-items:flex-end;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--chrome);box-shadow:0 4px 12px rgba(26,36,34,.10)}
-.h-tiles i:nth-child(1){left:14px;top:18px;transform:rotate(-10deg)}
-.h-tiles i:nth-child(2){left:72px;top:4px}
-.h-tiles i:nth-child(3){left:130px;top:18px;transform:rotate(10deg)}
+.h-tiles{position:relative;flex:none;width:calc(220px * var(--x10,1));height:calc(130px * var(--x10,1))}
+.h-tiles i{position:absolute;width:calc(76px * var(--x10,1));height:calc(96px * var(--x10,1));display:flex;align-items:flex-end;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--chrome);box-shadow:0 4px 12px rgba(26,36,34,.10)}
+.h-tiles i:nth-child(1){left:calc(14px * var(--x10,1));top:calc(18px * var(--x10,1));transform:rotate(-10deg)}
+.h-tiles i:nth-child(2){left:calc(72px * var(--x10,1));top:calc(4px * var(--x10,1))}
+.h-tiles i:nth-child(3){left:calc(130px * var(--x10,1));top:calc(18px * var(--x10,1));transform:rotate(10deg)}
 .h-tiles b{padding:3px 6px;border-radius:6px;background:var(--fc);color:var(--on-tag);font:700 var(--sp10,10px)/1.2 var(--ui);letter-spacing:.04em;font-style:normal}
 .h-first h2{margin:0;font-size:var(--sp24,24px);font-weight:700;line-height:1.2}
 .h-first p{margin:0;max-width:340px;font-size:var(--sp16,16px);line-height:1.45;color:color-mix(in srgb,var(--ink) 78%,var(--muted))}
 .h-first p+p{font-size:var(--sp14,14px);color:var(--muted)}
+/* The three sheets are a picture that grows with its letters (10 sp), like the tile of a file. Larger text on a screen that has
+   no room for it (22 of those letters' sizes: the query counts in the size the first-run page is given here, and every text in it
+   has a size of its own): the sheets stand side by side, each as wide as its letters, and wrap before one is cut or covered. */
+:root[data-text="larger"] .h-first{container-type:inline-size;font-size:var(--sp10,10px)}
+@container (max-width:21.99em){
+  :root[data-text="larger"] .h-tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:auto;height:auto}
+  :root[data-text="larger"] .h-tiles i{position:static;transform:none;width:auto;min-width:76px;height:max(96px, 6em)}
+}
 /* floating actions, bottom right in thumb reach; no bar behind them */
 /* spans the width so a long label at a large text size shrinks (and ends in …) instead of running off the left edge */
 .h-fab{position:absolute;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:20px;z-index:3;display:flex;align-items:center;justify-content:flex-end;gap:10px;pointer-events:none}
-.h-fab>button{pointer-events:auto;height:52px;border-radius:26px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.h-fab>button{pointer-events:auto;min-height:52px;border-radius:26px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .fab-new{width:52px;flex:none;padding:0;border:1px solid var(--line);background:var(--chrome);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.16)}
 /* in the dark theme the accent is a pale teal meant for text and icons: as a filled button it glares, so it gets a deeper fill */
 .fab-open{gap:9px;padding:0 22px 0 20px;border:0;background:var(--L,#0F6E7A) var(--D,#17808C);color:#FFFFFF;font-size:var(--sp16,16px);font-weight:600;white-space:nowrap;box-shadow:0 4px 14px rgba(15,110,122,.32)}
@@ -214,6 +246,10 @@ svg.i{width:22px;height:22px;flex:none}
 .act-sheet .acts button.danger{color:var(--danger)}
 .act-sheet .acts svg{width:22px;height:22px;flex:none}
 .act-sheet .acts button[data-a="unfav"] svg path{fill:currentColor}
+/* larger text: a row's words wrap, and one that is wider than the row is broken; in a sheet that has to scroll the name keeps its line
+   (what cuts its end off would let it shrink to nothing) */
+:root[data-text="larger"] .act-sheet .acts span{min-width:0;overflow-wrap:anywhere}
+:root[data-text="larger"] .act-sheet h2{flex:none}
 @media (min-width:700px){.h-main>*,.s-main>*{max-width:720px;margin-left:auto;margin-right:auto}}
 @media (prefers-reduced-motion:reduce){.s-tog,.s-tog::after{transition:none}.cov:active .cov-pg,.h-fab>button:active{transform:none}}
 
@@ -223,7 +259,10 @@ svg.i{width:22px;height:22px;flex:none}
 .v-top .tt b{font-weight:600;font-size:var(--sp15-5,15.5px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v-top .tt span{font-size:var(--sp12,12px);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .v-top .icon-btn{color:var(--ink)}
-.toast .tact{margin-left:14px;border:0;background:none;color:var(--accent-soft);font:600 var(--sp14,14px) var(--ui);cursor:pointer;padding:4px 2px;text-decoration:underline}
+/* Its paddings are 4 and 2 px. With smaller text they are more, by what smaller letters take from it: above and below as for a
+   button (.btn), and at the sides half of what a word of eight letters loses (a longer one is wide enough): the thing to tap is
+   never smaller than at the normal size. */
+.toast .tact{margin-left:14px;border:0;background:none;color:var(--accent-soft);font:600 var(--sp14,14px) var(--ui);cursor:pointer;padding:max(4px, calc(4px + 14px * .67 - var(--sp14,14px) * .67)) max(2px, calc(2px + 14px * 2.1 - var(--sp14,14px) * 2.1));text-decoration:underline}
 .vbody{flex:1;min-height:0;overflow:auto;position:relative;-webkit-overflow-scrolling:touch;font-size:var(--sp15,15px)}          /* the body's size again: #viewer has another, to be asked in */
 /* find in document */
 .findbar{flex:none;display:flex;align-items:center;gap:4px;background:var(--chrome);border-bottom:1px solid var(--line);padding-block:6px;min-width:0}
@@ -280,6 +319,11 @@ svg.i{width:22px;height:22px;flex:none}
 .dlg{background:var(--chrome);border-radius:16px;padding:18px;max-width:360px;width:100%;display:flex;flex-direction:column;gap:12px;box-shadow:0 16px 40px rgba(0,0,0,.3)}
 .dlg p{margin:0;line-height:1.45}
 .dlg .acts{display:flex;flex-direction:column;gap:8px}
+/* Larger text, every dialog and the sheet of a file (.act-sheet): never wider or higher than the screen less the scrim's paddings.
+   A long name in it is cut where it is cut at the normal size on a wide screen, a word wider than the dialog is broken, and what is
+   too high scrolls inside, buttons and all. (A box that scrolls no longer makes the scrim's cell as large as its content: that
+   is what gives "100 %" its meaning, and what keeps a long name from widening the sheet.) */
+:root[data-text="larger"] .dlg{max-height:100%;overflow-y:auto;overflow-wrap:break-word}
 /* diagnostics: the journal in a box that scrolls, the buttons always in reach */
 .dlg.diag{max-width:560px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);min-height:0}
 .dlg.diag h2{margin:0;font-size:var(--sp17,17px);font-weight:600}
@@ -308,6 +352,8 @@ svg.i{width:22px;height:22px;flex:none}
 .tag.dir svg{width:20px;height:20px}
 .arc-sum{font-size:var(--sp13,13px);color:var(--muted);padding:0 0 10px;font-variant-numeric:tabular-nums}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--chrome);padding:10px 16px;border-radius:10px;font-size:var(--sp14,14px);z-index:40;max-width:calc(100vw - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+/* larger text: a word wider than the widest toast is broken (the toast's own width is found as before), and a toast higher than a low window scrolls */
+:root[data-text="larger"] .toast{overflow-wrap:break-word;overflow-y:auto;max-height:calc(100vh - 48px - env(safe-area-inset-bottom,0px));max-height:calc(100dvh - 48px - env(safe-area-inset-bottom,0px))}
 
 /* paper-based viewers */
 .zwrap{width:max-content;min-width:100%}
@@ -521,7 +567,7 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
   :root[data-text="larger"] .vd-facts dd{margin-top:-7px}
 }
 .vd-field{display:flex;flex-direction:column;gap:6px;font-size:var(--sp14,14px);color:var(--muted)}
-.vd-field input{height:48px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--desk);color:var(--ink);font:var(--sp18,18px) var(--ui);font-variant-numeric:tabular-nums;outline:none}
+.vd-field input{min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--desk);color:var(--ink);font:var(--sp18,18px) var(--ui);font-variant-numeric:tabular-nums;outline:none}
 .vd-field input:focus{border-color:var(--accent)}
 .vd-field input[aria-invalid="true"]{border-color:var(--danger)}
 .vd-err{color:var(--danger);font-size:var(--sp13-5,13.5px)}
@@ -533,6 +579,12 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 .vd-hint{margin:0;font-size:var(--sp13,13px);line-height:1.4;color:var(--muted)}
 .vd-acts{display:flex;gap:8px;justify-content:flex-end}
 .vd-acts .btn{min-height:44px;min-width:88px}
+/* Larger text: two buttons that do not fit side by side stand one under the other, both at the right edge and as wide as their
+   words (at the normal size they shrink and their words wrap). Both are as high as the filled one: its paddings and border,
+   34 px, and a line of its 16.5 sp, which a browser makes 1.18 to 1.25 of the size. (Lines of a wrapping row cannot be made
+   equally high otherwise; a button whose words need two lines, which is one wider than the whole dialog, is higher than the other.) */
+:root[data-text="larger"] .vd-acts{flex-wrap:wrap}
+:root[data-text="larger"] .vd-acts:has(.primary) .btn{min-height:calc(34px + var(--sp16-5,16.5px) * 1.26)}
 /* "7 / 12": floats over the pages, shown while scrolling, fades when reading */
 .pgwrap{position:absolute;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;pointer-events:none;z-index:4}
 .pgpill{min-height:44px;min-width:72px;padding:0 20px;border:0;border-radius:22px;background:var(--ink);color:var(--chrome);font:600 var(--sp15,15px) var(--ui);font-variant-numeric:tabular-nums;box-shadow:0 6px 20px rgba(0,0,0,.28);cursor:pointer;
