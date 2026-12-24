@@ -303,7 +303,11 @@ const DOTS = /^(span#rnf?\d+\.rn|span#rmf?\d+\.rm|span\.cov-n|h2#asName|input#hq
 const SHORTENED = /^shortened: .* in (span#rnf?\d+\.rn|span#rmf?\d+\.rm|span\.cov-n|h2#asName|input#hq|input#fnIn)$/;
 const looked = (line, root, open) => /^broken: /.test(line) || SHORTENED.test(line) || (root === '#homePane' && line === `shortened: "${open}" in span`);
 /* the judge does not know that the mark stands beside the warning's words: it counts the whole cover as their room. rules() does it right. */
-const IGNORE = [/^broken word: .* in span\.fwarn$/];
+const IGNORE = [/^broken word: .* in span\.fwarn$/,
+  // A tile with a picture: the picture covers the tile and with it the letters under it, at every size (.ft img{inset:0});
+  // the letters are what shows when the picture cannot be drawn. The judge has taken letters under a picture for damage
+  // since it was mended, when the tile is another size than at 100 %.
+  /^overlap: "[^"]*" in span\.ft\.has-img and the picture img in span\.ft\.has-img /];
 
 /** Every state, judged and measured, on a phone as given. Collects everything and fails once, with the whole list. */
 async function run(page, { lang, width, height = 640, theme = 'light', android, scales = [.85, 1.3, 2], states = STATES.map(s => s[0]) }) {
