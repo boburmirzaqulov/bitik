@@ -1,9 +1,12 @@
 package uz.bitik.design
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.fontscaling.FontScaleConverterFactory
+import androidx.compose.ui.unit.sp
 import kotlin.math.ceil
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -20,6 +23,29 @@ class HelpersTest {
                     assertEquals(px, w.roundToPx(), "$dp as a height at $density")
                 }
             }
+    }
+
+    /**
+     * What `TypedValue.applyDimension` gives in dp: read off `FontScaleConverterFactory` of Android 14 and 15, and the plain factor
+     * before. Asked the way a text asks: through a density that knows no more than the two numbers.
+     */
+    @SuppressLint("RestrictedApi")
+    @Test fun `an sp is as large as this version of Android makes it`() {
+        val tables = FontScaleConverterFactory.sLookupTables
+        for ((android, scale, dp) in listOf(
+            Triple(24, 1.3f, listOf(13f, 18.2f, 39f)), Triple(33, 2f, listOf(20f, 28f, 60f)), Triple(33, 1.1f, listOf(11f, 15.4f, 33f)),
+            Triple(34, 1.1f, listOf(11f, 15.4f, 33f)), Triple(34, 1.15f, listOf(11.5f, 16.4f, 30f)), Triple(34, 1.3f, listOf(13f, 18.8f, 30f)), Triple(34, 2f, listOf(20f, 26f, 38f)),
+            Triple(35, 1.1f, listOf(11f, 15.6f, 30f)), Triple(36, 1.3f, listOf(13f, 18.8f, 30f)), Triple(36, 2f, listOf(20f, 26f, 38f)),
+            Triple(28, .85f, listOf(8.5f, 11.9f, 25.5f)), Triple(36, .85f, listOf(8.5f, 11.9f, 25.5f)), Triple(28, 1f, listOf(10f, 14f, 30f)), Triple(36, 1f, listOf(10f, 14f, 30f)),
+        )) try {
+            phoneDensity(2.625f, scale, android)
+            with(object : Density { override val density = 2.625f; override val fontScale = scale }) {
+                listOf(10.sp, 14.sp, 30.sp).zip(dp).forEach { (sp, want) ->
+                    assertEquals(want, sp.toDp().value, .01f, "$sp at $scale on $android")
+                    assertEquals(sp.value, want.dp.toSp().value, .01f, "$want dp back at $scale on $android")
+                }
+            }
+        } finally { FontScaleConverterFactory.sLookupTables = tables }          // a phone has one version
     }
 
     /** An equal modifier leaves the drawn shadow alone when the element is recomposed. */

@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
@@ -38,7 +39,7 @@ import uz.bitik.design.icons.BitikIcons
  * the parts also puts the cursor into the field.
  *
  * @param state the text. The web searches at every change of it and trims it itself
- * @param placeholder shown while the field is empty
+ * @param placeholder shown while the field is empty; larger text that does not fit ends in "…"
  * @param clearLabel what a screen reader says about the button that empties the field
  * @param label what a screen reader says about the field (`aria-label`); on the web the same words as the placeholder
  * @param onSearch the keyboard's search key. The field has let go of the focus by then, as on the web: the keyboard goes and the results stay
@@ -84,7 +85,7 @@ fun SearchField(
                     BitikIcon(BitikIcons.HomeSearch, tint = colors.fieldInk, size = dimens.icon.small)
                     Box(Modifier.weight(1f).padding(start = BitikTheme.space.gap8), Alignment.CenterStart) {
                         // silent: the field's hint already says it
-                        if (empty) BitikText(placeholder, BitikTheme.type.large, Modifier.clearAndSetSemantics {}, colors.fieldInk, maxLines = 1, softWrap = false)
+                        if (empty) BitikText(placeholder, BitikTheme.type.large, Modifier.clearAndSetSemantics {}, colors.fieldInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         input()
                     }
                 }

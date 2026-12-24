@@ -77,25 +77,34 @@ private class StuckAt(interaction: Interaction?) : MutableInteractionSource {
 }
 
 /**
- * The phone's font size is doubled here. Bars: the font scale that text gets in the theme, in BitikPopup, in BitikDialog
- * and, to show that the picture can tell, in Compose's own Popup. 100 dp for a scale of 1.
+ * The phone's font size is doubled here. Bars: the font scale that text gets, 100 dp for a scale of 1. The first four (read by
+ * tests/design.test.js) with the theme pinned to 1: in the theme, in BitikPopup, in BitikDialog and, to show that the picture can tell, in
+ * Compose's own Popup. The others with the theme as a screen has it, following the phone: in the theme, BitikPopup and BitikDialog.
  */
 @PreviewTest
 @Preview(device = PHONE, heightDp = 120, fontScale = 2f)
 @Composable
-fun WindowFontScale() = BitikTheme(dark = true) {
+fun WindowFontScale() {
     // windows are composed before the first frame is drawn, so that frame can already show what they saw
-    val seen = remember { arrayOfNulls<Pair<Float, Boolean>>(4) }
+    val seen = remember { arrayOfNulls<Pair<Float, Boolean>>(7) }
     @Composable fun Look(i: Int) {
         val themed = LocalIndication.current == BitikPress.none && LocalTextSelectionColors.current.handleColor == BitikTheme.colors.accent && BitikTheme.colors.isDark
         seen[i] = LocalDensity.current.fontScale to themed
         Box(Modifier.size(1.dp))
     }
-    Look(0)
-    BitikPopup(Corner) { Look(1) }
-    BitikDialog(onDismissRequest = {}) { Look(2) }
-    Popup(Corner) { Look(3) }
+    BitikTheme(dark = true, fontScale = 1f) {
+        Look(0)
+        BitikPopup(Corner) { Look(1) }
+        BitikDialog(onDismissRequest = {}) { Look(2) }
+        Popup(Corner) { Look(3) }
+    }
+    BitikTheme(dark = true) {
+        Look(4)
+        BitikPopup(Corner) { Look(5) }
+        BitikDialog(onDismissRequest = {}) { Look(6) }
+    }
     Canvas(Modifier.fillMaxSize()) {
+        check(seen.map { it?.first } == listOf(1f, 1f, 1f, 2f, 2f, 2f, 2f)) { "font scales: ${seen.toList()}" }
         drawRect(Color.White)
         seen.forEachIndexed { i, look -> if (look != null) drawRect(if (look.second) Color.Black else Color.Red, Offset(0f, (4 + 16 * i).dp.toPx()), Size((100 * look.first).dp.toPx(), 8.dp.toPx())) }
     }

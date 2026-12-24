@@ -52,9 +52,10 @@ BitikTheme(dark = isDark) {
 ```
 
 - **Matn.** `BitikText(text, style, color = …)`: rang uslubdan alohida beriladi, har safar yangi `TextStyle` yaratilmaydi.
-- **Shrift oʻlchami.** Veb qismi telefondagi shrift oʻlchamiga boʻysunmaydi (`setTextZoom(100)`), shuning uchun mavzu ham uni 1 da ushlaydi.
+- **Shrift oʻlchami.** `BitikTheme(dark)` telefon sozlamasiga oʻzi ergashadi; `fontScale` ni faqat rasm va sinovda qotirish uchun bering.
+  Batafsil: «Katta shrift» boʻlimi.
 - **Dialog va popup.** Faqat `BitikDialog` va `BitikPopup`. Composeʼning oʻz `Dialog` va `Popup` i alohida oyna: ranglar unga oʻtadi,
-  shrift oʻlchami esa telefonnikiga qaytadi va matn bildirmasdan kattalashadi.
+  shrift oʻlchami esa Compose hisoblagan qiymatdan qayta boshlanadi va ostidagi ekrannikidan farq qilishi mumkin.
 - **Bosilganda.** `clickable` oʻzicha hech narsa koʻrsatmaydi. CSSʼda `:active` bor boʻlsa, uni ayting: `BitikPress.fill(shape)`,
   `.button`, `.fab`, `.cover`. Qaysi element nima qilishi `BitikPress` izohida yozilgan. Sichqoncha ustida turish va fokus uchun effekt yoʻq.
 - **Matn maydoni.** `cursorBrush = SolidColor(BitikTheme.colors.caret)` bering: Composeʼda kursor qora, qorongʻi mavzuda koʻrinmaydi. Oq qoladigan
@@ -65,6 +66,45 @@ BitikTheme(dark = isDark) {
   blur soni bilan vebdan koʻpi bilan 2,2 rang qadamiga farq qilgan (oʻlchangan).
 - **Qator balandligi.** CSSʼda `line-height` yoʻq uslublarda balandlik veb bilan bir xil. Bor boʻlganlarida Compose har qatorni butun pikselga
   yuqoriga yaxlitlaydi: n qatorli matn vebdagidan koʻpi bilan n piksel baland boʻladi. Bu maʼlum va qabul qilingan farq.
+
+## Katta shrift
+
+N sp matn telefonda qanday kattalikda boʻlsa, bu yerda ham aynan shunday (`TypedValue.applyDimension`). Androidʼning oʻzi versiyaga qarab
+turlicha hisoblaydi: 13 gacha oddiy koʻpaytma, 14 dan boshlab jadval (mayda matn yirigidan koʻproq kattalashadi; 14 da 115 % gacha hali
+koʻpaytma). Compose 1.13 esa jadvalni hamma versiyada ishlatadi, shuning uchun mavzu eski telefonlarda uning jadvalini almashtiradi:
+`phoneDensity` (`BitikFontScale.kt`).
+
+Oʻz `Density` ingizni yozish yordam bermaydi: matnni joylashtirish tuguni oʻlchaydi va undan faqat ikki sonni (`density`, `fontScale`)
+oladi. Yana bir tuzoq: piksel bilan topilgan qator balandligini `sp` ga aylantirmang, `em` bering (`wholePixelLines`) — katta shriftda
+Compose `sp` dagi qator balandligini shrift oʻlchamiga nisbat deb tushunadi.
+
+**Oʻsmaydi (dp):** ikonkalar, almashtirgichlar, oraliqlar, chegaralar, burchaklar, faqat ikonkali tugmalar.
+
+**Matn bilan oʻsadi:**
+
+- matnli har bir narsaning balandligi «kamida» deb berilgan: qidiruv maydoni (44), nom maydoni (48), qatorlar (52, 56, 64), sahifa belgisi (44),
+  suzuvchi tugma (52), tur belgisi. 100 % da bular CSSʼdagi son;
+- fayl turi kvadrati: 36 dp × harflari necha baravar kattalashgani; 85 % da shuncha kichrayadi;
+- muqova: nomi oʻsganining yarmicha kengroq (84 → 126 dp), hech qachon torroq emas. Enini `shelfCoverWidth` / `allCoversWidth` dan oling.
+
+**Joylashuv faqat 100 % dan katta shriftda oʻzgaradi:**
+
+| Qism | Joy yetmaganda |
+|---|---|
+| `RecentRow` | nomga qator enining 40 % idan kam joy qolsa, yulduzcha va vaqt uchinchi qatorga tushadi |
+| `ShelfCaption` | sarlavhaning eng uzun soʻzi sigʻmasa, tugma uning ostiga, oʻng chetga tushadi |
+| `SettingsRow`, `MenuRow` | matnning eng uzun soʻzi sigʻmasa, qiymat (bayroq bilan) matn ostiga tushadi (`ValueRow`) |
+| `DialogButtons` | ikki tugma bir qatorga sigʻmasa, ustma-ust turadi, ikkalasi oʻng chetda va bir xil balandlikda |
+| `ViewerTopBar` | «Tahrirlaş» soʻzi 420 dp × shu soʻz necha baravar oʻsgani boʻlgan ekrandan boshlab koʻrinadi, undan torida faqat ikonka |
+| `FavouriteCover` | ogohlantirishdagi uzun soʻz boʻlinadi (100 % da vebdagidek chetga chiqadi) |
+
+Soʻz faqat butun qatorga sigʻmasa boʻlinadi. «…» faqat 100 % da ham bor joyda; bitta istisno — qidiruv maydonining boʻsh turgandagi yozuvi.
+Dialog, amallar oynasi va menyu ekrandan baland boʻlsa, ichi suriladi.
+
+**Sinov.** `gallery/…/largetext/LargeTextCheck.kt` har bir komponentni 85, 100, 130 va 200 % da (va eski Androiddagi oddiy 200 % da), 320 va
+360 dp enlikda, besh tilda joylashtiradi va kesilgan matn, chetga chiqqan, ustma-ust tushgan, 100 % dagidan kichik bosiladigan joyni topsa, rasm
+chizish vazifasini roʻyxat bilan toʻxtatadi. Yangi komponent yozsangiz, uni `Pieces.kt` ga eng uzun matnlari bilan qoʻshing. `LargeText.kt` —
+odam koʻrishi uchun toʻrt varaq.
 
 ## Ikonkalar
 

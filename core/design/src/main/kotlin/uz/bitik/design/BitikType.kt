@@ -34,10 +34,8 @@ object BitikFonts {
  * `CssDriftTest` computes every rule and compares). Colour is not part of a style. A style that the CSS sets on content of
  * a document (Word, Excel, PowerPoint pages) is not here: that content stays in the web engine.
  *
- * Units: 1 CSS px = 1 sp here. Note what the web side really does: `MainActivity` calls `setTextZoom(100)`, which
- * switches off the WebView's own following of the system font size, so today the text of Bitik does NOT grow with it.
- * [BitikTheme] therefore fixes the font scale at 1 by default: with the system's scale an sp would grow and native
- * screens would differ from the web ones on every phone with large text.
+ * Units: 1 CSS px = 1 sp, and an sp is as large as the phone's font size setting makes it ([BitikTheme]). The web screens get the same
+ * sizes from the phone; `setTextZoom(100)` in `MainActivity` only keeps the WebView from enlarging the documents, too.
  *
  * Line height: where the CSS has none ("normal"), none is set here. Both sides then make the line as high as the font's
  * ascent and descent, each rounded to whole device pixels (16 px at density 2.625: 41 + 9 = 50). Where the CSS has one,

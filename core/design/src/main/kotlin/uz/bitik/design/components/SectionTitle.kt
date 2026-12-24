@@ -52,7 +52,8 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, place: SectionTitl
 /**
  * The row over the favourites (`.sh-cap`): [title] and, when there are more of them than the strip shows at once, the button that
  * unfolds them all. The gutter is the caller's, on both sides at least 12 dp: the button's word ends where the content ends, and the
- * rest of its touch target sticks out into the gutter, above and below too.
+ * rest of its touch target sticks out into the gutter, above and below too. With larger text the button goes under the title when the
+ * title's longest word has no room beside it.
  *
  * @param action "Hammasi · 7", or "Kamroq körsatiş" when [expanded]; null: nothing to unfold, no button
  * @param expanded whether all are shown; a screen reader says it
@@ -85,6 +86,14 @@ private object ShelfCaptionLayout : MeasurePolicy {
         val outside = home.captionActionOverhangEnd.toPx()
         val button = measurables.getOrNull(1)?.measure(Constraints(maxWidth = (width + outside).toInt()))
         val taken = if (button == null) 0f else button.width - outside
+        if (button != null && isTextLarger && measurables[0].minIntrinsicWidth(Constraints.Infinity) > width - taken) {
+            val over = measurables[0].measure(Constraints(maxWidth = width))
+            val overhang = home.captionActionOverhangV.toPx()
+            return layout(width, (over.height + button.height - 2 * overhang).roundToInt()) {
+                over.placeRelative(0, 0)
+                button.placeRelative((width - taken).roundToInt(), (over.height - overhang).roundToInt())
+            }
+        }
         val title = measurables[0].measure(Constraints(maxWidth = (width - taken).toInt().coerceAtLeast(0)))
         val height = maxOf(home.shelfCaptionMinHeight.toPx(), title.height.toFloat(), if (button == null) 0f else button.height - 2 * home.captionActionOverhangV.toPx())
         return layout(width, height.roundToInt()) {

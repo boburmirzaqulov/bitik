@@ -22,6 +22,13 @@ class ViewerComponentsTest {
         }
     }
 
+    @Test fun `with larger text it keeps its words only in a window as much wider`() {
+        assertEquals(ViewerBarFit.Narrow, ViewerBarFit.of(599.dp, growth = 26f / 14))
+        assertEquals(ViewerBarFit.Wide, ViewerBarFit.of(800.dp, growth = 26f / 14))
+        assertEquals(ViewerBarFit.Narrow, ViewerBarFit.of(419.dp, growth = .85f), "smaller text does not bring the wide bar to a narrow phone")
+        assertEquals(ViewerBarFit.Wide, ViewerBarFit.of(420.dp, growth = .85f))
+    }
+
     /** The bar's width comes in whole pixels: a phone of exactly 420 dp must not fall to the narrow side by a rounding. */
     @Test fun `420 dp in pixels are still 420 dp`() {
         for ((px, density) in listOf(420 to 1f, 840 to 2f, 1155 to 2.75f, 1260 to 3f, 1470 to 3.5f, 1680 to 4f))

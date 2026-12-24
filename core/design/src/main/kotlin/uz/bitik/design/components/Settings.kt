@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
@@ -18,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -54,7 +53,8 @@ private val RowPress = BitikPress.fill()
 /**
  * A row that opens something, `.s-row`: icon, [text], what is chosen now, and an arrow. [value] and the [flag] before it
  * are the language row's. The text wraps between words, the value stays in one line and keeps its width. As on the web, a word of the
- * text that is wider than what the value leaves is not broken: it runs on under the flag ("Qosımsha tili" on a 320 dp phone).
+ * text that is wider than what the value leaves is not broken: it runs on under the flag ("Qosımsha tili" on a 320 dp phone). With
+ * larger text that would hide the word: then flag and value go under the text ([ValueRow]).
  */
 @Composable
 fun SettingsRow(
@@ -69,25 +69,31 @@ fun SettingsRow(
     val colors = BitikTheme.colors
     val sizes = BitikDimens.settings
     val line = if (divider) BitikTheme.hairline else 0.dp
-    Row(
-        modifier.fillMaxWidth().focusRing(RectangleShape, BitikDimens.focusRingOffsetRow).clickable(null, RowPress, role = Role.Button, onClick = onClick).lineBelow(line, colors.desk)
+    val larger = LocalDensity.current.isTextLarger
+    ValueRow(
+        lead = {
+            Box(Modifier.width(sizes.rowPaddingStart + BitikDimens.icon.settings + BitikSpace.gap12).padding(start = sizes.rowPaddingStart)) {
+                BitikIcon(icon, tint = colors.accent, size = BitikDimens.icon.settings)
+            }
+        },
+        words = { WrappingText(text, BitikTheme.type.body, if (larger) Modifier else Modifier.wholeWords()) },
+        value = {
+            if (value != null) {
+                // in the row itself, not in a row of their own as on the web: each centring rounds, and two of them moved the flag by 2 px
+                if (flag != null) Box(Modifier.width(BitikFlags.row.width + BitikSpace.gap8)) { BitikFlag(flag) }
+                BitikText(value, BitikTheme.type.secondary, color = colors.muted, maxLines = if (larger) Int.MAX_VALUE else 1, softWrap = larger)
+            }
+        },
+        trail = {
+            Box(Modifier.width(BitikSpace.gap12 + BitikDimens.icon.chevron + sizes.rowPaddingEnd).padding(start = BitikSpace.gap12)) {
+                BitikIcon(BitikIcons.SettingsChev, tint = colors.muted, size = BitikDimens.icon.chevron)
+            }
+        },
+        gap = BitikSpace.gap12,
+        end = sizes.rowPaddingEnd,
+        modifier = modifier.fillMaxWidth().focusRing(RectangleShape, BitikDimens.focusRingOffsetRow).clickable(null, RowPress, role = Role.Button, onClick = onClick).lineBelow(line, colors.desk)
             .rowMinHeight(sizes.rowMinHeight).padding(top = sizes.rowPaddingV, bottom = sizes.rowPaddingV + line),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.width(sizes.rowPaddingStart + BitikDimens.icon.settings + BitikSpace.gap12).padding(start = sizes.rowPaddingStart)) {
-            BitikIcon(icon, tint = colors.accent, size = BitikDimens.icon.settings)
-        }
-        WrappingText(text, BitikTheme.type.body, Modifier.weight(1f).wholeWords())
-        if (value != null) {
-            Spacer(Modifier.width(BitikSpace.gap12))
-            // in the row itself, not in a row of their own as on the web: each centring rounds, and two of them moved the flag by 2 px
-            if (flag != null) Box(Modifier.width(BitikFlags.row.width + BitikSpace.gap8)) { BitikFlag(flag) }
-            BitikText(value, BitikTheme.type.secondary, color = colors.muted, maxLines = 1, softWrap = false)
-        }
-        Box(Modifier.width(BitikSpace.gap12 + BitikDimens.icon.chevron + sizes.rowPaddingEnd).padding(start = BitikSpace.gap12)) {
-            BitikIcon(BitikIcons.SettingsChev, tint = colors.muted, size = BitikDimens.icon.chevron)
-        }
-    }
+    )
 }
 
 /**

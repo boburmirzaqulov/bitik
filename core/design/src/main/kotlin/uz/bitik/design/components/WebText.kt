@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalDensity
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.em
 import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
 import kotlin.math.ceil
@@ -165,6 +167,8 @@ internal fun ClampedText(text: String, style: TextStyle, color: Color, lines: In
     val leftToRight = remember(style) { style.copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.Left) }
     val measurer = rememberTextMeasurer(cacheSize = 1)
     val dots = remember(measurer, leftToRight) { measurer.measure("…", leftToRight) }
+    // Not `minLines`: Compose keeps that height for the whole app without looking at the font scale, and takes its own sp for it.
+    val least = remember(measurer, leftToRight, lines) { measurer.measure("\n".repeat(lines - 1), leftToRight).size.height }
     // where the last line is cut, written when the text has been measured and read when it is drawn
     var cut by remember(shown, style, lines) { mutableStateOf<Cut?>(null) }
     BasicText(
@@ -175,6 +179,9 @@ internal fun ClampedText(text: String, style: TextStyle, color: Color, lines: In
             // one line and no more: under it a further one may begin, of letters higher than ours (Arabic, seen with larger text)
             clipRect(top = at.top, bottom = at.top + dots.size.height, left = -size.width, right = at.x) { this@drawWithContent.drawContent() }
             drawText(dots, color, Offset(at.x, at.top))
+        }.layout { content, constraints ->
+            val placed = content.measure(constraints.copy(minHeight = constraints.constrainHeight(least)))
+            layout(placed.width, placed.height) { placed.place(0, 0) }
         },
         leftToRight,
         onTextLayout = { r ->
@@ -184,7 +191,7 @@ internal fun ClampedText(text: String, style: TextStyle, color: Color, lines: In
                 Cut(clampedEnd(ends, dots.size.width.toFloat(), r.size.width.toFloat()), r.getLineTop(last))
             }
         },
-        overflow = TextOverflow.Clip, maxLines = lines, minLines = lines, color = { color },
+        overflow = TextOverflow.Clip, maxLines = lines, color = { color },
     )
 }
 
@@ -200,7 +207,10 @@ private class Cut(val x: Float, val top: Float)
 @Composable
 internal fun TextStyle.wholePixelLines(): TextStyle {
     val density = LocalDensity.current
-    return remember(this, density) { with(density) { copy(lineHeight = (wholeLinePx(fontSize.toPx(), lineHeight.value) - .01f).toSp()) } }          // a hair less, so that it is not rounded up to one more
+    // In em: pixels said in sp would not come back. With larger text Compose takes a line height in sp for a proportion of the font's
+    // size, and sp of the two sizes are not enlarged alike (30 px under letters of 24 would be 36). A hair less than whole, so that it
+    // is not rounded up to one more.
+    return remember(this, density) { with(density) { fontSize.toPx().let { font -> copy(lineHeight = ((wholeLinePx(font, lineHeight.value) - .01f) / font).em) } } }
 }
 
 internal fun Density.wholeLinePx(fontPx: Float, em: Float): Float = (fontPx * em).roundToInt().toFloat()
@@ -208,8 +218,11 @@ internal fun Density.wholeLinePx(fontPx: Float, em: Float): Float = (fontPx * em
 /** The height of a line of [style] in pixels, with its fraction: what a browser adds up. */
 internal fun Density.exactLine(style: TextStyle): Float = style.lineHeight.value * style.fontSize.toPx()
 
-/** How much larger than at the normal text size [style] is on this phone. */
+/** How much larger than at the normal text size [style] is on this phone: Android 14 and later enlarge small text more than large text. */
 internal fun Density.textGrowth(style: TextStyle): Float = style.fontSize.toPx() / (style.fontSize.value * density)
+
+/** Text is larger than normal: only then may things be arranged in another way than on the web at 100 %. */
+internal val Density.isTextLarger: Boolean get() = fontScale > 1f
 
 // ---------- letters of a tag ----------
 

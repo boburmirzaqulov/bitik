@@ -58,7 +58,7 @@ class HomeComponentsTest {
     /** `clamp(84px,calc((100vw - 58px) / 3.5),100px)`, the first two as Chromium laid them out. */
     @Test fun `three and a half covers fill the screen, within limits`() {
         for ((screen, width) in listOf(320 to 84f, 352 to 84f, 360 to 86.29f, 393 to 95.71f, 412 to 100f, 800 to 100f))
-            assertEquals(width, shelfCoverWidth(screen.dp).value, .01f, "$screen dp")
+            assertEquals(width, with(Density(2.625f)) { shelfCoverWidth(screen.dp) }.value, .01f, "$screen dp")
     }
 
     /** The first two as Chromium placed them, from the edge of the tile and of the tag's padding: 11.4 and 0.6 px. */
@@ -151,11 +151,20 @@ class HomeComponentsTest {
     }
 
     /** `repeat(auto-fill,minmax(84px,1fr))` with a gap of 14 px. */
-    @Test fun `all covers share the row`() {
+    @Test fun `all covers share the row`() = with(Density(2.625f)) {
         for ((width, columns, each) in listOf(Triple(288, 3, 86.67f), Triple(328, 3, 100f), Triple(380, 4, 84.5f), Triple(378, 4, 84f), Triple(377, 3, 116.33f), Triple(50, 1, 50f))) {
             assertEquals(columns, allCoversColumns(width.dp), "$width dp")
             assertEquals(each, allCoversWidth(width.dp).value, .01f, "$width dp")
         }
+    }
+
+    /** 84 dp are 126 at 200 %: two of them in a row of 288 dp. */
+    @Test fun `covers grow by half of what their name grows by, and never get narrower`() {
+        for ((scale, growth) in listOf(.85f to 1f, 1f to 1f, 1.3f to 1.15f, 2f to 1.5f)) with(Density(2.625f, scale)) {
+            assertEquals(84 * growth, shelfCoverWidth(320.dp).value, .01f, "at $scale")
+            assertEquals(100 * growth, shelfCoverWidth(412.dp).value, .01f, "at $scale")
+        }
+        with(Density(2.625f, 2f)) { assertEquals(2, allCoversColumns(288.dp)); assertEquals(137f, allCoversWidth(288.dp).value, .01f) }
     }
 
     // The pixels that Chromium painted, read off tests/parity's captures: .fav-cover (227 px wide with 2 px borders) and .fav-cover-table (226).

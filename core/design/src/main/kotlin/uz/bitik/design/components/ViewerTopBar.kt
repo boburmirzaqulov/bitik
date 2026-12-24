@@ -61,7 +61,8 @@ data class ViewerEdit(val label: String, val editing: Boolean = false, val onCli
  * screen leaves the bar out; over a photo there is [ViewerPhotoBar] instead.
  *
  * As wide as it is allowed to be. In a window narrower than 420 dp it is packed tighter, and the edit button is only an icon:
- * by the window's width and not by the bar's, like the CSS's media query.
+ * by the window's width and not by the bar's, like the CSS's media query. With larger text that is so up to a wider window, as much
+ * wider as the button's words are: at 420 dp and 200 % they would leave nothing of the name, and push ⋮ off the screen.
  *
  * @param tag the type in capitals, "DOCX"; [tagColor] is its `BitikTheme.colors.files.….accent`
  * @param insets of the phone's bars and cutout; only the sides count here (`.gut`), the top is the screen's
@@ -81,7 +82,7 @@ fun ViewerTopBar(
     insets: WindowInsets = safeArea(),
 ) {
     val density = LocalDensity.current
-    val fit = ViewerBarFit.of(with(density) { LocalWindowInfo.current.containerSize.width.toDp() })
+    val fit = with(density) { ViewerBarFit.of(LocalWindowInfo.current.containerSize.width.toDp(), textGrowth(BitikType.buttonSmall)) }
     val colors = BitikTheme.colors
     val type = BitikTheme.type
     val dimens = BitikTheme.dimens
@@ -163,7 +164,8 @@ internal enum class ViewerBarFit(
     ;
 
     companion object {
-        fun of(width: Dp) = if (width < BitikDimens.narrowScreen) Narrow else Wide
+        /** [growth]: how much larger than at the normal size the words of the edit button are. */
+        fun of(width: Dp, growth: Float = 1f) = if (width < BitikDimens.narrowScreen * growth.coerceAtLeast(1f)) Narrow else Wide
     }
 }
 

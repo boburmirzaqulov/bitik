@@ -130,7 +130,8 @@ internal fun contentEdges(window: Float, panel: Float, padding: Float): Pair<Int
 
 /**
  * The last line of a dialog, `.vd-acts`: a way out and the thing to do, on the right. Both are as high as the higher one. Words that
- * do not fit wrap in both ([shrunk]).
+ * do not fit wrap in both ([shrunk]); with larger text the second button goes under the first instead, or on a small phone the two
+ * longest words would already be wider than the dialog.
  */
 @Composable
 fun DialogButtons(cancel: String, onCancel: () -> Unit, confirm: String, onConfirm: () -> Unit, modifier: Modifier = Modifier) =
@@ -146,6 +147,14 @@ fun DialogButtons(cancel: String, onCancel: () -> Unit, confirm: String, onConfi
         val line = cssBorder(BitikDimens.hairline).roundToPx()
         val inside = intArrayOf(2 * (BitikDimens.buttonPaddingH.roundToPx() + line), 2 * (BitikDimens.buttonPrimaryPadding.roundToPx() + line))
         val natural = IntArray(2) { buttons[it].maxIntrinsicWidth(Constraints.Infinity) }
+        if (isTextLarger && natural.sum() > room) {
+            val height = buttons.maxOf { it.minIntrinsicHeight(constraints.maxWidth) }
+            val placed = buttons.map { it.measure(Constraints(maxWidth = constraints.maxWidth, minHeight = height)) }
+            return@Layout layout(constraints.maxWidth, placed.sumOf { it.height } + gap) {
+                placed[0].place(constraints.maxWidth - placed[0].width, 0)
+                placed[1].place(constraints.maxWidth - placed[1].width, placed[0].height + gap)
+            }
+        }
         val widths = if (natural.sum() <= room) natural else shrunk(natural, IntArray(2) { buttons[it].minIntrinsicWidth(Constraints.Infinity) }, inside, room)
         val height = maxOf(buttons[0].minIntrinsicHeight(widths[0]), buttons[1].minIntrinsicHeight(widths[1]))
         val placed = List(2) { buttons[it].measure(Constraints.fixed(widths[it], height)) }

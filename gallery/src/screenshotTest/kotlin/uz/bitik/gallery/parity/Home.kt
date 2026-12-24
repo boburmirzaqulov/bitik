@@ -40,8 +40,12 @@ private fun Row(index: Int, modifier: Modifier = Modifier) = with(TODAY[index]) 
     )
 }
 
+/** As the home page's strip asks for it on this phone. The phone's density: outside of the theme, but that has the same. */
 @Composable
-private fun Cover(file: String, type: String, family: FileFamily, missing: Boolean = false, width: Dp = shelfCoverWidth(LocalConfiguration.current.screenWidthDp.dp)) = Stage({ desk }) {
+private fun stripCover() = with(LocalDensity.current) { shelfCoverWidth(LocalConfiguration.current.screenWidthDp.dp) }
+
+@Composable
+private fun Cover(file: String, type: String, family: FileFamily, missing: Boolean = false, width: Dp = stripCover()) = Stage({ desk }) {
     FavouriteCover(
         coverName(file), fileTag(file, type), family, width, onClick = {},
         missingLabel = if (missing) words("Oçib bölmaydi") else null, longClickLabel = "Boşqa amallar", onLongClick = {},
@@ -119,7 +123,7 @@ fun ShelfCaptionFew() = Stage({ desk }) { ShelfCaption(words("Tanlanganlar"), Mo
 @PreviewTest @Parity360 @Parity412
 @Composable
 fun FavCoverFocus() = Stage({ desk }, room = RingRoom) {
-    WithKeys { FavouriteCover(coverName("Pasport nusxasi va boşqa hujjatlar.pdf"), "PDF", FileFamily.Pdf, shelfCoverWidth(LocalConfiguration.current.screenWidthDp.dp), {}, it) }
+    WithKeys { FavouriteCover(coverName("Pasport nusxasi va boşqa hujjatlar.pdf"), "PDF", FileFamily.Pdf, stripCover(), {}, it) }
 }
 
 @PreviewTest @Parity360 @Parity412

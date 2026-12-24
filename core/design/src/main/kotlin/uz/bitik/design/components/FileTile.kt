@@ -65,7 +65,7 @@ private val EXTENSION = Regex("""\.([a-zA-Z0-9]+)\z""")
 /**
  * A file's type as a quiet tile (`.ft`): [tag] in the colours of its [family]. A photo shows itself: give it its [picture] when
  * there is one. Silent for a screen reader, as on the web: the row says the name and the type.
- * It is 36 dp and grows with the text size of the phone: its letters would be cut off otherwise.
+ * It is 36 dp and as much larger or smaller as the phone's font size makes its letters: they would be cut off otherwise.
  */
 @Composable
 fun FileTile(tag: String, family: FileFamily, modifier: Modifier = Modifier, picture: ImageBitmap? = null) {
@@ -76,5 +76,5 @@ fun FileTile(tag: String, family: FileFamily, modifier: Modifier = Modifier, pic
     }
 }
 
-/** `.ft`: 36 dp for letters of 10 sp. Measured by the letters: above 1.03 Android enlarges small text more than the font scale says. */
+/** `.ft`: 36 dp for letters of 10 sp. Measured by the letters: Android enlarges text of this size by its own number, not by the font scale. */
 internal fun Density.fileTileSize(): Dp = BitikDimens.Home.fileTile * textGrowth(BitikType.fileTile)
