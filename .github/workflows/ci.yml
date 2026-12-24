@@ -68,7 +68,8 @@ jobs:
       # read it (the default too), so a pull request cannot put anything into what main builds with.
       # Nothing is sent to Gradle: build scans stay off unless they are asked for.
       # The cache is written once per set of build files, even by a run that failed half-way: if it is ever
-      # incomplete, delete it under Actions > Caches. Pinned to a commit because this step can write main's cache.
+      # incomplete, delete it under Actions > Caches. Pinned to a commit: it is the step that saves that cache.
+      # (The other actions of this job are on version tags, as before; nothing built here is released.)
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb   # v6.5.0
         with:
           cache-provider: basic   # the open-source one; the default is proprietary, with terms of use of its own

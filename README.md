@@ -39,6 +39,8 @@ Kerak:
 - bundletool 1.18.1: `$ANDROID_HOME/bundletool/bundletool-all.jar` (boshqa joyda boʻlsa, yoʻli `BUNDLETOOL_JAR` da).
 
 Gradleʼni oʻrnatish shart emas: `./gradlew` kerakli versiyani (9.6.1) oʻzi yuklaydi va sha256 yigʻindisini tekshiradi.
+JDK 25 topilmasa, Gradle «Unable to download toolchain matching the requirements ({languageVersion=25 …})» deb toʻxtaydi:
+bu JDK 25 ni oʻrnatish kerakligini bildiradi.
 
 SDK qismlari va bundletool (bir marta):
 
@@ -58,7 +60,7 @@ Ilovani yigʻish:
 ```
 
 `build.sh` Gradleʼning `:app:bundleRelease` vazifasini ishga tushiradi: veb qismi `assets/` ga yigʻiladi
-(`build.sh --assets`), Java va Kotlin kompilyatsiya qilinadi, R8 ishlatilmaydigan kodni olib tashlaydi,
+(`build.sh --assets`), Java va Kotlin kompilyatsiya qilinadi, R8 ishlatilmaydigan kodni olib tashlaydi (nomlar va qator raqamlari saqlanadi),
 natija imzolanadi. Keyin bundletool shu `Bitik.aab` dan `Bitik-sinov.apk` ni yasaydi.
 
 `build.sh` imzolash uchun `keys/bitik-upload.jks` va `keys/parol.txt` dan foydalanadi.
@@ -154,7 +156,8 @@ shu sodir boʻlsa yiqiladi. Boshqa buildni sinash uchun: `BITIK_ASSETS=/yoʻl/as
 
 GitHub Actions (`.github/workflows/ci.yml`) har bir pull request va `main`ga pushda uch ishni bajaradi:
 brauzer sinovlari; Android qismini Gradle bilan yigʻish (vaqtinchalik kalit bilan; natijasi reliz emas), paket tekshiruvi
-(`tests/check_package.py`) va lint; shu APKʼni Android emulyatorida sinash.
+(`tests/check_package.py`), tekshiruvning oʻz sinovlari (`tests/test_check_package.py`) va lint; shu APKʼni Android
+emulyatorida sinash.
 
 ### Qurilmada sinov (`tests/device/`)
 

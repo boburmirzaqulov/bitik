@@ -43,7 +43,8 @@ android {
 
     buildTypes {
         release {
-            // R8 removes unused code; names and line numbers are kept on purpose, see proguard-rules.pro.
+            // R8 removes unused code and simplifies inside methods, but does not inline, merge or rename:
+            // names and line numbers are kept on purpose, see proguard-rules.pro.
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("upload")

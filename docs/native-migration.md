@@ -105,7 +105,9 @@ oʻzgarmadi. Veb qismi joyida qoldi; uni avvalgidek `build.sh --assets` yigʻadi
 
 - **Versiya bitta joyda.** `version.properties` ni `build.sh` ham, Gradle ham oʻqiydi: veb qismidagi va paketdagi
   versiya bir-biridan farq qilmaydi.
-- **R8 faqat ishlatilmaydigan kodni olib tashlaydi.** `-dontobfuscate`: manba kodi ochiq, nomlarni yashirish hech narsani
+- **R8 kodni birlashtirmaydi va nomlarni oʻzgartirmaydi.** U ishlatilmaydigan kodni olib tashlaydi va metod ichidagi kodni
+  soddalashtiradi (oʻzgarmas qiymatlarni oldindan hisoblaydi, `private` aʼzolarni ochiq qiladi), lekin metodlarni bir-biriga
+  qoʻshmaydi: sinf, metod va fayl nomlari hamda qator raqamlari joyida qoladi. `-dontobfuscate`: manba kodi ochiq, nomlarni yashirish hech narsani
   himoya qilmaydi, «Diagnostika» jurnali esa haqiqiy sinf nomlari bilan foydali. `-dontoptimize`: optimizatsiya qator
   raqamlari va fayl nomlarini oʻzgartiradi, xato izini mapping faylisiz oʻqib boʻlmay qoladi. Compose tezligi R8
   optimizatsiyasiga bogʻliq, shuning uchun Compose qoʻshilganda bu qaror qayta koʻriladi.
