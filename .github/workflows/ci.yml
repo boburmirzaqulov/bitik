@@ -56,12 +56,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The Android Gradle plugin needs JDK 17 or newer. Releases are built with 21, so that is what is tested
-      # here; 17 is not tested any more.
+      # The project is built with JDK 25: gradle/gradle-daemon-jvm.properties and the toolchain in
+      # app/build.gradle.kts ask for exactly that, and Gradle does not download a JDK by itself.
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
 
       # Before anything runs ./gradlew: this step fails if gradle-wrapper.jar is not one Gradle published (on by
       # default). It also keeps Gradle's downloads between runs. Only main saves that cache, pull requests just
@@ -108,6 +108,11 @@ jobs:
       - name: Package guard (permissions, components, JS bridge, compression)
         id: guard
         run: python3 tests/check_package.py Bitik-sinov.apk Bitik.aab
+
+      # The guard is only worth something if it fails when it should: about a hundred packages, each broken in
+      # one way (a permission, a changed component, a weakened CSP, a lost bridge method...), must all be caught.
+      - name: The guard catches broken packages
+        run: python3 tests/test_check_package.py Bitik-sinov.apk Bitik.aab
 
       # what the guard's messages point at: the bundle, and the report that says which library added what
       - uses: actions/upload-artifact@v4

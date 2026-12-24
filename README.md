@@ -33,7 +33,7 @@ Kotlinʼga oʻtkazish rejalashtirilgan: qarorlar, bosqichlar va ularning holati 
 
 Kerak:
 
-- JDK 17+ (21 bilan sinalgan; `java` va `keytool` PATHʼda), Node/npm, Python 3.9+, `bash`, `curl`, `tar`, `unzip`, `sha256sum`;
+- JDK 25 (`java` va `keytool` PATHʼda; Gradle aynan 25 ni talab qiladi va uni oʻzi yuklab olmaydi), Node/npm, Python 3.9+, `bash`, `curl`, `tar`, `unzip`, `sha256sum`;
 - Android SDK (cmdline-tools bilan): `platforms;android-36`, `build-tools;36.0.0`; SDK papkasining yoʻli
   `ANDROID_HOME` oʻzgaruvchisida (`export` qilingan);
 - bundletool 1.18.1: `$ANDROID_HOME/bundletool/bundletool-all.jar` (boshqa joyda boʻlsa, yoʻli `BUNDLETOOL_JAR` da).
@@ -70,8 +70,10 @@ build-tools, .aab uchun bundletool kerak): paket nomi, minSdk/targetSdk va versi
 komponentlar va ularning `exported` qiymati; manifest bayroqlari; R8ʼdan keyin JS koʻprigi metodlari joyida ekani;
 sahifalar va ularning CSPʼsi; `.woff2`, `.wasm`, `.bcmap` fayllari siqilmagani; ortiqcha fayl, kalit yoki native kod
 yoʻqligi; APK hajmi (8 MB gacha); APK va AAB bitta yigʻishdan ekani.
-Imzo kaliti faqat `--expect-cert <sertifikat SHA-256 ining bir qismi>` berilganda solishtiriladi; usiz istalgan kalit
-oʻtadi, shuning uchun relizdan oldin shu parametr bilan ishga tushiring.
+Imzo kaliti faqat `--expect-cert <sertifikat SHA-256 ining boshi, kamida 8 belgi>` berilganda solishtiriladi; usiz istalgan
+kalit oʻtadi. Relizdan oldin `--release --expect-cert <...>` bilan ishga tushiring: bu rejimda kalit ham, .aab ham shart.
+Tekshiruvning oʻzi `python3 tests/test_check_package.py Bitik-sinov.apk Bitik.aab` bilan sinaladi: u yuzga yaqin
+ataylab buzilgan paket yasaydi va har birini tekshiruv ushlashini talab qiladi.
 
 ### Gradle va Android Studio
 

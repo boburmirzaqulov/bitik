@@ -99,7 +99,7 @@ oʻzgarmadi. Veb qismi joyida qoldi; uni avvalgidek `build.sh --assets` yigʻadi
 | Gradle | 9.6.1 | Wrapper orqali; Gradle arxivining sha256 yigʻindisi `gradle-wrapper.properties` da |
 | Android Gradle plugin | 9.5.3 | Kotlinʼni oʻzi kompilyatsiya qiladi, alohida Kotlin plugini ulanmagan |
 | Kotlin | 2.5.0 | Plugin bilan keladigan kompilyator eskiroq, shuning uchun yangisi `build.gradle.kts` da ulangan (versiya — `gradle/libs.versions.toml` da) |
-| JDK | 17+ | Kod Java 17 darajasida; yigʻish JDK 21 bilan sinalgan (CI ham shunda), 17 bilan sinalmagan |
+| JDK | 25 | Gradle, kompilyator, R8 va lint JDK 25 da ishlaydi (`gradle/gradle-daemon-jvm.properties` va toolchain; CI ham shunda). Kodning til darajasi Java 17: Android vositalari hujjatida koʻrsatilgan eng yuqori daraja shu |
 | compileSdk / targetSdk | 36 | |
 | minSdk | 24 | Android 7: qoʻllab-quvvatlanadigan telefonlar doirasi oʻzgarmadi |
 

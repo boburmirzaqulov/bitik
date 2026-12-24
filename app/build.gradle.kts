@@ -52,6 +52,8 @@ android {
         }
     }
 
+    // The language level of the code. Android's own tools document Java 17 as the newest they support, so
+    // this stays 17 although the compiler below is JDK 25. Kotlin follows it (jvmTarget = targetCompatibility).
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -73,6 +75,15 @@ android {
         // no signed list of dependencies inside the app: the build file in this repository is that list
         includeInApk = false
         includeInBundle = false
+    }
+}
+
+// The project is built with JDK 25: javac and the Kotlin compiler run on it whatever JDK started Gradle
+// (Gradle itself is put on 25 by gradle/gradle-daemon-jvm.properties). A missing JDK 25 is an error, not a
+// download: no toolchain repository is configured on purpose.
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
