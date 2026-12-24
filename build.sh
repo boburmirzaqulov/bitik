@@ -98,7 +98,9 @@ if [ "$have_ks" != "$have_pw" ]; then
   echo "keys/: the key ($KS) and its password file ($PW) must both be there, or neither" >&2; exit 1
 fi
 if [ ! -f "$KS" ]; then
-  # made next to keys/ and moved in only when complete: a failure must not leave half a pair behind
+  # made next to keys/ and moved in only when complete: a failure must not leave half a pair behind.
+  # What a killed run left is removed first: this block runs only while there is no key, so it was never used.
+  rm -rf "$PWD"/.keys-new.*
   NEW=$(mktemp -d "$PWD/.keys-new.XXXXXX")
   trap 'rm -rf "$NEW"' EXIT
   python3 -c "import secrets,string; a=string.ascii_letters+string.digits; print(''.join(secrets.choice(a) for _ in range(32)))" > "$NEW/${PW##*/}" \
@@ -106,9 +108,12 @@ if [ ! -f "$KS" ]; then
   keytool -genkeypair -keystore "$NEW/${KS##*/}" -storetype PKCS12 -alias "$ALIAS" -keyalg RSA -keysize 4096 -validity 12000 \
     -storepass:file "$NEW/${PW##*/}" -dname "CN=Bitik, O=Bitik, L=Tashkent, C=UZ" > "$NEW/keytool.txt" 2>&1 \
     || { cat "$NEW/keytool.txt" >&2; echo "keytool could not create the upload key; nothing was written to $KEYS/" >&2; exit 1; }
-  mkdir -p "$KEYS"
+  chmod 600 "$NEW/${KS##*/}" "$NEW/${PW##*/}"
+  made_keys=0
+  if [ ! -d "$KEYS" ]; then mkdir -m 700 "$KEYS"; made_keys=1; fi   # the modes of an existing keys/ are its owner's choice
   mv "$NEW/${KS##*/}" "$NEW/${PW##*/}" "$KEYS/" \
-    || { rm -f "$KS" "$PW"; echo "the new upload key could not be moved into $KEYS/; nothing was left there" >&2; exit 1; }
+    || { rm -f "$KS" "$PW"; if [ "$made_keys" = 1 ]; then rmdir "$KEYS" || true; fi
+         echo "the new upload key could not be moved into $KEYS/; nothing was left there" >&2; exit 1; }
   rm -rf "$NEW"; trap - EXIT
 fi
 
@@ -117,13 +122,13 @@ fi
 cp app/build/outputs/bundle/release/app-release.aab Bitik.aab
 # not "unzip | grep -q": grep stops at the first match, unzip dies of SIGPIPE and pipefail calls a signed bundle unsigned
 ENTRIES=$(unzip -Z1 Bitik.aab) || { echo "Bitik.aab cannot be read" >&2; exit 1; }
-grep -q '^META-INF/.*\.RSA$' <<< "$ENTRIES" || { echo "Bitik.aab is not signed" >&2; exit 1; }
-$BUNDLETOOL validate --bundle=Bitik.aab > "$OUT/validate.txt" 2>&1 || { cat "$OUT/validate.txt"; exit 1; }
+grep -Eq '^META-INF/.*\.(RSA|EC|DSA)$' <<< "$ENTRIES" || { echo "Bitik.aab is not signed" >&2; exit 1; }
+$BUNDLETOOL validate --bundle=Bitik.aab > "$OUT/validate.txt" 2>&1 || { cat "$OUT/validate.txt" >&2; exit 1; }
 echo "bundle valid: $(grep -c 'Feature modules' "$OUT/validate.txt") module(s) listed"
 
 # 3. test APK built from the bundle exactly as Play would (universal)
 $BUNDLETOOL build-apks --bundle=Bitik.aab --output="$OUT/universal.apks" --mode=universal --overwrite \
   --ks="$KS" --ks-pass="file:$PW" --ks-key-alias="$ALIAS" --key-pass="file:$PW" --aapt2="$BT/aapt2" > "$OUT/build-apks.txt" 2>&1 \
-  || { cat "$OUT/build-apks.txt"; exit 1; }
+  || { cat "$OUT/build-apks.txt" >&2; exit 1; }
 (cd "$OUT" && unzip -q -o universal.apks universal.apk && mv universal.apk "$OLDPWD/Bitik-sinov.apk")
 ls -la Bitik.aab Bitik-sinov.apk
