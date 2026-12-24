@@ -8,17 +8,24 @@ import androidx.compose.ui.unit.fontscaling.FontScaleConverterTable
 
 /**
  * A density whose sp are as large as THIS phone makes them (`TypedValue.applyDimension(COMPLEX_UNIT_SP, …)`), which is also what the
- * web side is given. [fontScale] is the phone's setting or a pinned one; the answer is the same for both.
+ * web side is given. [phone] is the phone's setting or a pinned one; the answer is the same for both. The interface goes along
+ * from [SMALLEST] to [LARGEST], as the web screens do (`TextSizes.kt` of the app); outside it has the text of the nearest end.
  *
  * Compose alone does not do that on every phone. It carries Android's table of sizes in itself (small text grows more than large text)
  * and uses it on every version. Android has one only since 14, and that version does not bend between 1 and its first table at 1.15; up
  * to 13 an sp is simply so many times larger. From 15 on both give the same number. (Compose 1.13.1 against
  * `FontScaleConverterFactory` of Android 14, 15 and 16, run side by side.)
  */
-internal fun phoneDensity(density: Float, fontScale: Float, android: Int = Build.VERSION.SDK_INT): Density {
+internal fun phoneDensity(density: Float, phone: Float, android: Int = Build.VERSION.SDK_INT): Density {
+    val fontScale = phone.coerceIn(SMALLEST, LARGEST)
     if (fontScale > 1f && (android < 34 || android == 34 && fontScale < FIRST_TABLE)) enlargePlainly(fontScale)
     return Density(density, fontScale)
 }
+
+/** The letters of a file's type (10 sp) would come under 8 dp, the least that a WebView draws. */
+internal const val SMALLEST = .8f
+/** The largest that Android's settings offer and its table is made for: above it a title of 30 sp would jump from 38 dp to 60. */
+internal const val LARGEST = 2f
 
 /** `FontScaleConverterFactory` of Android 14: below it a plain factor. */
 private const val FIRST_TABLE = 1.15f

@@ -52,35 +52,35 @@ private fun Cover(file: String, type: String, family: FileFamily, missing: Boole
     )
 }
 
-@PreviewTest @Parity360 @Parity412 @ParityLanguages
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
 @Composable
 fun SectionTitle() = Stage({ desk }, gutter = 16.dp) { SectionTitle(words("Bugun")) }
 
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun FavCover() = Cover("Pasport nusxasi va boşqa hujjatlar.pdf", "PDF", FileFamily.Pdf)
 
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun FavCoverTable() = Cover("Jadval.xlsx", "Excel", FileFamily.Sheet)
 
-@PreviewTest @Parity360 @Parity412 @ParityLanguages
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
 @Composable
 fun FavCoverMissing() = Cover("Pasport nusxasi va boşqa hujjatlar.pdf", "PDF", FileFamily.Pdf, missing = true)
 
-@PreviewTest @Parity360 @Parity412 @ParityLanguages
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
 @Composable
 fun RecentRow() = Stage({ chrome }, gutter = 16.dp) { Row(1) }
 
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun RecentRowLong() = Stage({ chrome }, gutter = 16.dp) { Row(2) }
 
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun RecentCard() = Stage({ desk }, gutter = 16.dp) { RecentCard(TODAY.size) { for (i in TODAY.indices) Row(i) } }
 
-@PreviewTest @Parity360 @Parity412 @ParityLanguages
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
 @Composable
 fun FabOpen() = Stage({ desk }, room = PaddingValues(20.95.dp, 17.14.dp, 20.95.dp, 25.14.dp)) { OpenFileButton(words("Fayl oçiş"), onClick = {}) }
 
@@ -91,15 +91,15 @@ fun FabNew() = Stage({ desk }, room = PaddingValues(14.86.dp, 12.95.dp, 14.86.dp
 // ---------- more states ----------
 
 /** A cover of which the browser paints 226 px at 360 dp, not 227 (KDoc of `width`): the same must come out here when it is told so. */
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun FavCoverNarrow() = Cover("Jadval.xlsx", "Excel", FileFamily.Sheet, width = with(LocalDensity.current) { (shelfCoverWidth(LocalConfiguration.current.screenWidthDp.dp).toPx() - .1f).toDp() })
 
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun FavCoverHyphen() = Cover("Ariza — 2026-yil uçun yakuniy nusxa.docx", "Word", FileFamily.Word)
 
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun FavCoverHyphenMissing() = Cover("Bayonnoma-yanvar oyi.docx", "Word", FileFamily.Word, missing = true)
 
@@ -107,16 +107,16 @@ fun FavCoverHyphenMissing() = Cover("Bayonnoma-yanvar oyi.docx", "Word", FileFam
 @Composable
 fun RecentRowFocus() = Stage({ chrome }, gutter = 16.dp) { WithKeys { Row(1, it) } }
 
-@PreviewTest @Parity360 @Parity412 @ParityLanguages
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
 @Composable
 fun ShelfCaption() = Stage({ desk }) { ShelfCaption(words("Tanlanganlar"), Modifier.padding(horizontal = 16.dp), words("Hammasi · {n}").replace("{n}", "5")) }
 
-@PreviewTest @Parity360 @Parity412 @ParityLanguages
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
 @Composable
 fun ShelfCaptionOpen() = Stage({ desk }) { ShelfCaption(words("Tanlanganlar"), Modifier.padding(horizontal = 16.dp), words("Kamroq körsatiş"), expanded = true) }
 
 /** Up to four favourites: nothing to unfold. */
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun ShelfCaptionFew() = Stage({ desk }) { ShelfCaption(words("Tanlanganlar"), Modifier.padding(horizontal = 16.dp)) }
 

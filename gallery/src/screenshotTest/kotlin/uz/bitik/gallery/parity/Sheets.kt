@@ -22,9 +22,13 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
 import uz.bitik.design.BitikColors
+import uz.bitik.design.BitikDimens
+import uz.bitik.design.BitikTheme
+import uz.bitik.design.BitikType
 import uz.bitik.design.components.ActionSheetPanel
 import uz.bitik.design.components.BitikToast
 import uz.bitik.design.components.DialogPanel
@@ -48,11 +52,11 @@ import uz.bitik.i18n.Lang
 @Composable
 private fun InSheet(row: @Composable () -> Unit) = Stage({ chrome }, gutter = 16.dp, content = row)
 
-@PreviewTest @Parity360 @Parity412 @ParityLanguages
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
 @Composable
 fun SheetRow() = InSheet { SheetRow(BitikIcons.Tag, words("Nomini özgartiriş"), {}) }
 
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun SheetRowDanger() = InSheet { SheetRow(BitikIcons.Trash, words("Röyxatdan öçiriş"), {}, danger = true) }
 
@@ -61,22 +65,22 @@ private val ToastRoom = PaddingValues(30.1.dp, 24.dp, 30.1.dp, 36.19.dp)
 @Composable
 private fun wholeScreen() = Modifier.requiredWidthIn(max = LocalConfiguration.current.screenWidthDp.dp)
 
-@PreviewTest @Parity360 @Parity412 @ParityLanguages
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
 @Composable
 fun Toast() = Stage({ desk }, room = ToastRoom) { BitikToast(words("Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing."), wholeScreen()) }
 
-@PreviewTest @Parity360 @Parity412 @ParityLanguages
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
 @Composable
 fun ToastAction() = Stage({ desk }, room = ToastRoom) { BitikToast(words("Tanlanganlardan olib taşlandi"), wholeScreen(), action = words("Qaytariş")) }
 
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun SettingsCard() = Stage({ desk }, gutter = 16.dp) {
     SettingsCard { SettingsRow(BitikIcons.SettingsLanguage, words("Ilova tili"), {}, value = Lang.UZ.label, flag = BitikFlags.Uz, divider = false) }
 }
 
 /** `.s-card` with three switches: hairlines between them, round corners around them */
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun SettingsCardSwitches() = Stage({ desk }, gutter = 16.dp) {
     SettingsCard {
@@ -89,22 +93,26 @@ fun SettingsCardSwitches() = Stage({ desk }, gutter = 16.dp) {
 @Composable
 private fun Awake(on: Boolean) = Stage({ chrome }, gutter = 16.dp) { SwitchRow(words("Ekran öçmasin"), on, {}, hint = words("Hujjat oçiq turganda")) }
 
-@PreviewTest @Parity360 @Parity412 @ParityLanguages
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
 @Composable
 fun SwitchRowOff() = Awake(false)
 
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun SwitchRowOn() = Awake(true)
 
-@PreviewTest @Parity360 @Parity412 @ParityLanguages
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
 @Composable
 fun BtnPrimary() = Stage({ chrome }) { PrimaryButton(words("Saqlaş"), {}, Modifier.dialogButton()) }
 
-/** In the dialog it is as high as the button beside it: here that height is given. */
-@PreviewTest @Parity360 @Parity412 @ParityLanguages
+/** In the dialog it is as high as the button beside it: here that height is given, 53.33 dp at 100 %. */
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
 @Composable
-fun BtnSecondary() = Stage({ chrome }) { SecondaryButton(words("Bekor qiliş"), {}, Modifier.dialogButton().height(53.33.dp)) }
+fun BtnSecondary() = Stage({ chrome }) {
+    val line = rememberTextMeasurer().measure("Ş", BitikType.buttonPrimary).size.height
+    val inside = BitikDimens.buttonPrimaryPadding + BitikTheme.hairline
+    SecondaryButton(words("Bekor qiliş"), {}, Modifier.dialogButton().height(with(LocalDensity.current) { (line + 2 * inside.roundToPx()).toDp() }))
+}
 
 /** As wide as the dialog leaves it: at 412 dp its edges fall on 116 and 966 px (`contentEdges`, which NameDialog shows at work). */
 @Composable
@@ -114,19 +122,19 @@ private fun Field(text: String, source: MutableInteractionSource = remember { Mu
     }
 }
 
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun NameField() = Field("qidiruv")
 
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun NameFieldFocus() = Field("qidiruv", remember { Focused })
 
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun NameFieldEmpty() = Field("")
 
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun NameFieldLong() = Field("Tanlangan hujjatning juda ham uzun nomi, maydonga siğmaydi")
 
@@ -137,7 +145,7 @@ private fun narrow() = LocalConfiguration.current.screenWidthDp < 392
 private fun BitikColors.dimmed() = if (isDark) Color(0xFF0B0F0E) else Color(0xFF949796)
 
 /** The whole dialog, without its window. */
-@PreviewTest @Parity360 @Parity412 @ParityLanguages
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
 @Composable
 fun NameDialog() = Naming()
 
@@ -153,7 +161,7 @@ private fun Naming(field: Modifier = Modifier, cancel: String = words("Bekor qil
 }
 
 /** The whole sheet, without its window. */
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun ActionSheet() = Stage({ dimmed() }, room = PaddingValues(8.dp, 44.19.dp, 8.dp, 76.19.dp)) {
     ActionSheetPanel("Shartnoma.docx", Modifier.requiredWidth(LocalConfiguration.current.screenWidthDp.dp - 16.dp)) {
@@ -165,7 +173,7 @@ fun ActionSheet() = Stage({ dimmed() }, room = PaddingValues(8.dp, 44.19.dp, 8.d
 }
 
 /** `.s-card` with three rows of 52 dp: 409.5 px, not three times 137 */
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun SettingsCardRows() = Stage({ desk }, gutter = 16.dp) {
     SettingsCard {
@@ -213,21 +221,21 @@ fun SheetRowFocus() = Stage({ chrome }, gutter = 16.dp, room = RingRoom) {
 
 // ---------- a line that ends at a hyphen: texts of targets.js (HYPHEN), the app has none here that needs two lines ----------
 
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun ToastHyphen() = Stage({ desk }, room = ToastRoom) { BitikToast("Hisobotlarning 2026-yil uçun nusxasi topilmadi. Uni qaytadan oçing.", wholeScreen()) }
 
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun SheetRowHyphen() = InSheet { SheetRow(BitikIcons.Tag, "Tanlangan hujjatdan yagona 2026-yil uçun yakuniy nusxa oliş", {}) }
 
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun SwitchRowHyphen() = Stage({ chrome }, gutter = 16.dp) {
     SwitchRow("Tanlangan hisobotingizni 2026-yil böyiça körsatiş", false, {}, hint = "Bu hujjatlarning röyxatida ham 2026-yil uçun saqlangan nusxalar")
 }
 
 /** Both buttons: how they share the width follows from where their texts may break. */
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityLargeText
 @Composable
 fun NameDialogHyphen() = Naming(cancel = "Bekor qiliş, 2026-yil qolsin", save = "Saqlaş, 2026-yil uçun")

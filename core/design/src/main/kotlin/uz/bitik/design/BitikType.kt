@@ -91,8 +91,8 @@ object BitikType {
     val segmentSelected = ui(15.0, 600, line = 1.2)
 
     // ---------- titles ----------
-    /** `.h-top h1` ("Bitik") */
-    val homeTitle = ui(30.0, 700, line = 1.2, spacing = (-.5).sp)
+    /** `.h-top h1` ("Bitik"): half a pixel at 30, and as much larger as the letters are */
+    val homeTitle = ui(30.0, 700, line = 1.2, spacing = (-.5 / 30).em)
     /** `.s-top h1` */
     val settingsTitle = ui(22.0, 700)
     /** `.h-first h2` */

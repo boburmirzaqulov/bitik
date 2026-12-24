@@ -60,7 +60,11 @@ annotation class Parity412
 @Preview(name = "w360-light-t100-en", device = W360, locale = "en", uiMode = UI_MODE_NIGHT_NO)
 annotation class ParityLanguages
 
-/** Text at 130 %: the optional group of `--large-text`, not part of the comparison today (README, "Large text"). */
+/**
+ * The phone's font size at 130 %: compared with `--large-text` (README, "Large text"). On every preview with a text in it but the ones
+ * for the focus ring. For 200 %, where most pieces are arranged in another way, the same two lines with `t200` and `2f` go here; not
+ * before compare.js takes such pictures: without `--large-text` it lets only `-t130-` pass and calls the others a mistake.
+ */
 @Preview(name = "w360-light-t130-uz", device = W360, locale = "uz", uiMode = UI_MODE_NIGHT_NO, fontScale = 1.3f)
 @Preview(name = "w360-dark-t130-uz", device = W360, locale = "uz", uiMode = UI_MODE_NIGHT_YES, fontScale = 1.3f)
 annotation class ParityLargeText

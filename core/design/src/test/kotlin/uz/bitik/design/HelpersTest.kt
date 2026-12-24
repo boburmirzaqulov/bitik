@@ -48,6 +48,11 @@ class HelpersTest {
         } finally { FontScaleConverterFactory.sLookupTables = tables }          // a phone has one version
     }
 
+    @Test fun `the interface goes along with the phone from 80 to 200 percent`() {
+        for ((phone, used) in listOf(.5f to .8f, .8f to .8f, 1f to 1f, 1.99f to 1.99f, 2f to 2f, 3.2f to 2f))
+            assertEquals(used, phoneDensity(2.625f, phone, android = 36).fontScale, "$phone")
+    }
+
     /** An equal modifier leaves the drawn shadow alone when the element is recomposed. */
     @Test fun `the shadow modifier is equal to itself`() {
         assertEquals(Modifier.bitikShadow(BitikShadows.dialog, BitikShapes.dialog), Modifier.bitikShadow(BitikShadows.dialog, RoundedCornerShape(16.dp)))
