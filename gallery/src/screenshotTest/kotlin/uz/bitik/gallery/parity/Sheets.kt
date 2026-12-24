@@ -118,12 +118,6 @@ fun NameField() = Field("qidiruv")
 @Composable
 fun NameFieldFocus() = Field("qidiruv", remember { Focused })
 
-private object Focused : MutableInteractionSource {
-    override val interactions = flowOf(FocusInteraction.Focus())
-    override suspend fun emit(interaction: Interaction) {}
-    override fun tryEmit(interaction: Interaction) = true
-}
-
 @PreviewTest @Parity360 @Parity412
 @Composable
 fun NameFieldEmpty() = Field("")

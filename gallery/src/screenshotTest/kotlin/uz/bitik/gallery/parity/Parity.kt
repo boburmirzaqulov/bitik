@@ -3,6 +3,11 @@ package uz.bitik.gallery.parity
 import android.content.res.Configuration.UI_MODE_NIGHT_NO
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.FocusInteraction
+import androidx.compose.foundation.interaction.Interaction
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -64,4 +69,14 @@ fun ParityStage(behind: Color, gutter: Dp = 0.dp, room: PaddingValues = PaddingV
     // constraints are the size it found the first time
     val widest = LocalConfiguration.current.screenWidthDp.dp - gutter * 2
     Box(Modifier.background(behind).padding(room)) { Box(Modifier.widthIn(max = widest)) { content() } }
+}
+
+/**
+ * The renderer takes one frame and nothing can be focused in it: a piece that is given this source hears that it has
+ * the focus. One for all previews (a private object of the same name in two files of a package does not compile).
+ */
+internal object Focused : MutableInteractionSource {
+    override val interactions: Flow<Interaction> = flowOf(FocusInteraction.Focus())
+    override suspend fun emit(interaction: Interaction) {}
+    override fun tryEmit(interaction: Interaction) = true
 }

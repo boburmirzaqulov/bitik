@@ -37,13 +37,6 @@ private fun words(source: String, vararg vars: Pair<String, Any>) = Words.t(sour
 private fun Stage(behind: BitikColors.() -> Color, gutter: Dp = 0.dp, room: PaddingValues = PaddingValues(), content: @Composable () -> Unit) =
     BitikTheme(dark = isSystemInDarkTheme()) { ParityStage(BitikTheme.colors.behind(), gutter, room, content) }
 
-/** The renderer takes one frame and nothing can be focused in it: the field hears that it has the focus. */
-private object Focused : MutableInteractionSource {
-    override val interactions: Flow<Interaction> = flowOf(FocusInteraction.Focus())
-    override suspend fun emit(interaction: Interaction) {}
-    override fun tryEmit(interaction: Interaction) = true
-}
-
 @PreviewTest @Parity360 @Parity412
 @Composable
 fun IconBtn() = Stage({ desk }) { IconButton(BitikIcons.HomeSettings, words("Sozlamalar"), {}, kind = IconButtonKind.Round) }
