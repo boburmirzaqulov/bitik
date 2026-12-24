@@ -92,4 +92,11 @@ async function liftFingers(page) { await page.__cdp.send('Input.dispatchTouchEve
 
 const text = (page, sel = '#vbody') => page.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, sel);
 
-module.exports = { BASE, ASSETS, launch: () => chromium.launch(), requireBuild, sample, open, openFile, tapEverything, text, pinch, liftFingers };
+/* Flags for a browser that lays a page out as a phone's WebView does, for the tests that compare it with Android pixel by pixel.
+   - The pixel ratio is the browser's own, not a context's deviceScaleFactor (which only enlarges a layout made at 1x).
+   - Letters are not hinted. Android never hints; headless Chromium does unless it is told not to, and what it does when it
+     is not told differs from build to build (the one on CI hints fully, the one on a developer's machine may not). Hinting
+     moves every letter's width to whole pixels: a line of 30 letters came out 3 px shorter on CI than on Android. */
+const phoneArgs = dpr => ['--force-device-scale-factor=' + dpr, '--font-render-hinting=none'];
+
+module.exports = { BASE, ASSETS, launch: () => chromium.launch(), phoneArgs, requireBuild, sample, open, openFile, tapEverything, text, pinch, liftFingers };

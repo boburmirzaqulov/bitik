@@ -34,7 +34,7 @@ const STEPS = {
    context's deviceScaleFactor, only enlarges the finished layout: there a 1px border is 3 px wide and line heights are
    rounded to whole CSS px, while a phone lays out in device pixels (border 2 px, a 15 px line 17.5 instead of 18).
    With its own ratio the page must take its size from the window, so there is one browser per width. */
-const launch = width => chromium.launch({ args: ['--force-device-scale-factor=' + DPR, `--window-size=${width},${T.HEIGHT[width]}`] });
+const launch = width => chromium.launch({ args: [...app.phoneArgs(DPR), `--window-size=${width},${T.HEIGHT[width]}`] });   // and without hinting: lib/app.js
 /* the tests' harness decides the rest of the page's surroundings; the time and the time zone are added here */
 const withDevice = browser => ({
   newContext: async o => {

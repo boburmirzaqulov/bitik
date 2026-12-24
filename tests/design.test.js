@@ -31,7 +31,7 @@ before(async () => {
   app.requireBuild();
   /* A real scale factor, as on a phone, not Playwright's deviceScaleFactor: with that emulation Chromium rounds borders and
      the font's ascent and descent in CSS px and scales the result (a 16 px line is 52.5 device pixels instead of 50). */
-  browser = await chromium.launch({ args: ['--force-device-scale-factor=' + DPR, '--window-size=1000,1700'] });
+  browser = await chromium.launch({ args: [...app.phoneArgs(DPR), '--window-size=1000,1700'] });   // unhinted letters too: lib/app.js
   const context = await browser.newContext({ viewport: null });
   await context.route(/^https:\/\/appassets\.androidplatform\.net\//, route => {
     const u = new URL(route.request().url());
@@ -160,7 +160,7 @@ test('borders are as many device pixels as cssBorder says', { timeout: 60000 }, 
   const cases = [...src.matchAll(/Triple\(([\d.]+)f, (\d+), (\d+)\)/g)].map(m => m.slice(1).map(Number));
   assert.ok(cases.length >= 5, 'HelpersTest.kt was not read');
   for (const [dpr, one, three] of cases) {
-    const b = await chromium.launch({ args: ['--force-device-scale-factor=' + dpr] });
+    const b = await chromium.launch({ args: app.phoneArgs(dpr) });
     try {
       const p = await (await b.newContext({ viewport: null })).newPage();
       const px = await p.evaluate(() => [1, 3].map(w => { const e = document.createElement('div'); e.style.border = w + 'px solid'; document.documentElement.append(e); return Math.round(parseFloat(getComputedStyle(e).borderTopWidth) * devicePixelRatio * 100) / 100; }));

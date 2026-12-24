@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
+const { phoneArgs } = require('./lib/app');
 
 const ROOT = path.join(__dirname, '..');
 const GALLERY = path.join(ROOT, 'gallery', 'src');
@@ -61,7 +62,7 @@ const ALL = [...PLACES.map((p, i) => ({ name: p[0], html: p[1], width: p[2] || 4
 let browser, page;
 before(async () => {
   /* a real scale factor, as on a phone: see design.test.js */
-  browser = await chromium.launch({ args: ['--force-device-scale-factor=' + DPR, '--window-size=1000,1000'] });
+  browser = await chromium.launch({ args: [...phoneArgs(DPR), '--window-size=1000,1000'] });
   page = await (await browser.newContext({ viewport: null })).newPage();
   assert.equal(await page.evaluate(() => devicePixelRatio), DPR);
 });
