@@ -237,7 +237,8 @@ val SIZES = listOf(
     Size("padding", "{dimens.Viewer.readerPillPadding}", ".rdpill"),
     Size("max-width", "calc(100vw - {dimens.Viewer.readerPillWidthInset})", ".rdpill"),
     Size("min-width, min-height", "{dimens.Viewer.readerButton}", ".rdpill button"),
-    Size("padding", "0 {dimens.Viewer.readerButtonPaddingH}", ".rdpill button"),
+    // with larger text the two views give up to half of it to their words (calc(24px - 8px × the text's growth): 16 px at 100 %, 8 px at 200 %)
+    Size("padding", "0 {dimens.Viewer.readerButtonPaddingH}", ".rdpill button", """:root[data-text="larger"] .rdpill .rdseg button"""),
     Size("width", "{dimens.hairline}", ".rdpill .rdsep"),
     Size("height", "{dimens.Viewer.readerSeparatorHeight}", ".rdpill .rdsep"),
     Size("margin", "0 {dimens.Viewer.readerSeparatorMarginH}", ".rdpill .rdsep"),
@@ -383,8 +384,6 @@ val NOT_A_TOKEN = listOf(
         """:root[data-text="larger"] .editbar span"""),
     Fixed("max-height", "2.025em", "larger text in a low window (keyboard up, landscape): a line and a half, so that the table keeps its rows",
         """@low :root[data-text="larger"] .editbar span"""),
-    Fixed("padding", "0 max(8px, 16px)", "larger text: the two views give up to half of readerButtonPaddingH to their words (8 px at 200 %), which saves the switch a line",
-        """:root[data-text="larger"] .rdpill .rdseg button"""),
     Fixed("left, right", "8px", "larger text: placed from both sides (half of readerPillWidthInset), so that it may be as wide as the screen",
         """:root[data-text="larger"] .rdpill"""),
     Fixed("gap", "2px 11px", "larger text: gap2 between two lines; 11 where the separator stood (2 + 3 + 1 + 3 + 2)", """:root[data-text="larger"] .rdpill"""),

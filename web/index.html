@@ -434,10 +434,10 @@ svg.i{width:22px;height:22px;flex:none}
 :root[data-text="larger"] .rdpill{left:8px;right:8px;width:fit-content;margin:0 auto;transform:none;flex-wrap:wrap;justify-content:center;gap:2px 11px;border-radius:28px}
 :root[data-text="larger"] .rdpill .rdseg{flex-wrap:wrap;justify-content:center}
 :root[data-text="larger"] .rdpill .rdseg button,:root[data-text="larger"] .rdpill .rdaa{flex:1 0 auto}
-/* ... and the two views give half of their side paddings to their words, by and by (16 px at 100 %, 8 px at 200 %): "Чтение | Страница"
-   then has one line on a 320 dp phone, not two, and the switch two, not three. A button is never narrower than it is at 100 %: its
-   words grow by more than the paddings give. */
-:root[data-text="larger"] .rdpill .rdseg button{padding:0 max(8px, calc(24px - 8px * var(--x14-5,1)))}
+/* ... and the two views give half of their side paddings to their words, by and by (16 px at 100 %, 8 px at 200 %, where the text
+   stops growing): "Чтение | Страница" then has one line on a 320 dp phone, not two, and the switch two, not three. A button is
+   never narrower than it is at 100 %: its words grow by more than the paddings give. */
+:root[data-text="larger"] .rdpill .rdseg button{padding:0 calc(24px - 8px * var(--x14-5,1))}
 :root[data-text="larger"] .rdpill .rdsep{display:none}
 /* ... and what the switch is higher than its 56 px, the page gets as a margin under its end: readPill writes it on .zwrap */
 .rdpill.busy .rdseg button[aria-pressed="true"]{color:transparent;background:var(--accent) radial-gradient(circle,var(--on-accent) 0 3px,transparent 3.5px) center/12px 12px no-repeat}
