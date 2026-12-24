@@ -45,6 +45,7 @@ const PLACES = [
   ['Folder', `<ul class="arc-list"><li><span class="tag dir">${svgI(IC.folder)}</span></li></ul>`], ['Chev', `<ul class="arc-list"><li><span class="chev">${svgI(IC.chev)}</span></li></ul>`],
   ['Play', disc(svgI(PLAY)).replaceAll('div class="disc"', 'button class="disc"').replace('</div></div>', '</button></div>')], ['Music', disc(svgI(IC.music))],
   ['BarEdit', '#editBtn .ic-edit', 800], ['BarSave', '#editBtn.on .ic-save', 800],
+  ['Logo', '.h-logo', 411, 37],                                        // not a size of the app: 97.1 device pixels, to see where the box cuts the drawing off
 ];
 /* the names that BitikIcons.kt really has */
 function kotlinNames(object) {
@@ -55,7 +56,7 @@ function kotlinNames(object) {
 }
 const FLAGS = [22, 26].flatMap(w => kotlinNames('BitikFlags').map(n => { const code = n.toLowerCase(); return ['Flag' + n, w === 22
   ? `<div class="s-card"><button class="s-row"><span class="s-v">${web.flag(code)}</span></button></div>` : `<div class="bk-langmenu"><button>${web.flag(code, 26, 18)}</button></div>`]; }));
-const ALL = [...PLACES.map((p, i) => ({ name: p[0], html: p[1], width: p[2] || 411, cell: i })), ...FLAGS.map((p, i) => ({ name: p[0], html: p[1], width: 411, cell: Math.ceil(PLACES.length / ROW) * ROW + i }))];
+const ALL = [...PLACES.map((p, i) => ({ name: p[0], html: p[1], width: p[2] || 411, set: p[3], cell: i })), ...FLAGS.map((p, i) => ({ name: p[0], html: p[1], width: 411, cell: Math.ceil(PLACES.length / ROW) * ROW + i }))];
 
 let browser, page;
 before(async () => {
@@ -67,10 +68,11 @@ before(async () => {
 after(async () => { if (browser) await browser.close(); });
 
 /* The app's page without its scripts in a frame as wide as the phone; every icon is found there and copied, with what the CSS
-   made of it, to its place on a sheet like the gallery's. `change` is CSS for all shapes (to see that differences are seen). */
-async function webSheet(dark, change = '') {
+   made of it, to its place on a sheet like the gallery's. `change` is CSS for all shapes of the sheet, `rule`
+   one more rule of the app (to see that differences are seen). */
+async function webSheet(dark, change = '', rule = '') {
   const css = one(/css\.textContent = `([^`]*)`/g, I18N)[1];
-  const html = INDEX.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '').replace('</style>', css + '</style>').replace(/ hidden(?=[ >])/g, '');
+  const html = INDEX.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '').replace('</style>', css + rule + '</style>').replace(/ hidden(?=[ >])/g, '');
   assert.ok(html.includes('id="findClose"') && !html.includes('<script'), 'the HTML of index.html was not cut out');
   await page.setContent('<body></body>');
   const cells = await page.evaluate(async ({ html, dark, all, dpr, cell, row, inset, change }) => {
@@ -87,14 +89,21 @@ async function webSheet(dark, change = '') {
         if (svg.length !== 1) throw new Error(`${p.name}: ${svg.length} icons in ${p.html}`);
         svg = svg[0];
         let behind = svg.parentElement; while (behind && css(behind).backgroundColor === 'rgba(0, 0, 0, 0)') behind = behind.parentElement;
+        if (p.set) svg.style.width = svg.style.height = p.set + 'px';
+        const shapes = 'path,circle,rect', from = [...svg.querySelectorAll(shapes)];
+        /* the copy below carries only what the app's CSS does to icons today; anything else must not get lost unseen */
+        const plain = { opacity: '1', transform: 'none', translate: 'none', rotate: 'none', scale: 'none', filter: 'none', 'clip-path': 'none', 'mask-image': 'none', 'mix-blend-mode': 'normal',
+          'fill-opacity': '1', 'stroke-opacity': '1', 'fill-rule': 'nonzero', 'stroke-dasharray': 'none', 'stroke-miterlimit': '4', 'paint-order': 'normal', 'vector-effect': 'none', visibility: 'visible', 'animation-name': 'none' };
+        for (const e of [svg, ...from]) for (const [k, v] of Object.entries({ ...plain, ...(e === svg ? { padding: '0px', 'border-top-width': '0px', 'background-color': 'rgba(0, 0, 0, 0)', 'background-image': 'none', 'box-shadow': 'none' } : {}) })) {
+          if (css(e).getPropertyValue(k) !== v) throw new Error(`${p.name}: <${e.tagName}> has ${k}: ${css(e).getPropertyValue(k)}, which this comparison does not copy`);
+        }
         const copy = svg.cloneNode(true), s = css(svg);
         copy.style.cssText = `position:absolute;left:${inset / dpr + .02}px;top:${inset / dpr + .02}px;` + ['width', 'height', 'color', 'border-radius', 'overflow'].map(k => `${k}:${s.getPropertyValue(k)}`).join(';');
-        const shapes = 'path,circle,rect', from = svg.querySelectorAll(shapes);
         copy.querySelectorAll(shapes).forEach((e, i) => { const s = css(from[i]); for (const k of ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin']) e.style.setProperty(k, s.getPropertyValue(k)); });
         const box = document.createElement('div'), at = n => n * cell / dpr;
         box.style.cssText = `position:absolute;left:${at(p.cell % row)}px;top:${at(Math.floor(p.cell / row))}px;width:${at(1)}px;height:${at(1)}px;background:${css(behind).backgroundColor}`;
         box.append(copy); sheet.append(box);
-        out.push({ ...p, size: parseFloat(s.width), color: s.color, on: css(behind).backgroundColor });
+        out.push({ ...p, size: parseFloat(s.width), height: parseFloat(s.height), color: s.color, on: css(behind).backgroundColor });
       }
       frame.remove();
     }
@@ -114,33 +123,36 @@ function composeSheet(dark) {
 }
 
 /* For every cell: `ink`, how much the web's icon differs from its background, in whole pixels; `mass`, how much more or less ink
-   the other picture has, in %; `moved`, the sum of all differences in % of the ink; `worst`, the largest one of a channel (of 255). */
-const compare = (a, b, cells) => page.evaluate(async ([pngs, cells, C, ROW]) => {
+   the other picture has, in %; `moved`, the sum of all differences in % of the ink; `worst`, the largest one of a channel (of 255); `outside`,
+   the same beyond the whole pixels of the icon's box, where nothing may be painted. */
+const compare = (a, b, cells) => page.evaluate(async ([pngs, cells, C, ROW, INSET, DPR]) => {
   const [a, b] = await Promise.all(pngs.map(async png => {
     const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode();
     const c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
     const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0);
     return (n) => x.getImageData(n % ROW * C, Math.floor(n / ROW) * C, C, C).data;
   }));
-  return cells.map(n => {
-    const p = a(n), q = b(n), last = p.length - 4, r = { ink: 0, other: 0, sum: 0, worst: 0, background: 0 };          // the last pixel of a cell is background
+  return cells.map(({ cell: n, size, height }) => {
+    const p = a(n), q = b(n), right = INSET + Math.round(size * DPR), bottom = INSET + Math.round(height * DPR), last = p.length - 4, r = { ink: 0, other: 0, sum: 0, worst: 0, outside: 0, background: 0 };          // the last pixel of a cell is background
     for (let i = 0; i < p.length; i++) {
       if (i % 4 === 3) continue;
       const d = Math.abs(p[i] - q[i]), k = i % 4;
       r.ink += Math.abs(p[i] - p[last + k]) / 765; r.other += Math.abs(q[i] - q[last + k]) / 765; r.sum += d / 765; r.worst = Math.max(r.worst, d);
+      const x = (i >> 2) % C, y = Math.floor((i >> 2) / C);
+      if (x < INSET || y < INSET || x >= right || y >= bottom) r.outside = Math.max(r.outside, d);
       if (i >= last) r.background = Math.max(r.background, d);
     }
-    return { ink: r.ink, mass: (r.other / r.ink - 1) * 100, moved: r.sum / r.ink * 100, worst: r.worst, background: r.background };
+    return { ink: r.ink, mass: (r.other / r.ink - 1) * 100, moved: r.sum / r.ink * 100, worst: r.worst, outside: r.outside, background: r.background };
   });
-}, [[a.toString('base64'), b.toString('base64')], cells, CELL, ROW]);
+}, [[a.toString('base64'), b.toString('base64')], cells, CELL, ROW, INSET, DPR]);
 
-/* Both sides are Skia on the processor, and 43 of the 50 icons are the same to the last bit. What is left is how it rounds the
+/* Both sides are Skia on the processor, and 45 of the 51 icons are the same to the last bit. What is left is how it rounds the
    edges: Compose scales the outline first and the browser while it paints, so a pixel on an edge can be another shade. The most
-   of it (Chromium 158, both themes): icons mass .18, moved .26, worst 43 (one pixel of the pencil); flags, where the browser
+   of it (Chromium 158, both themes): icons mass .07, moved .1, worst 43 (one pixel of the pencil); flags, where the browser
    paints stripes as rectangles and Compose as outlines, mass .6, moved 1.1, worst 31. The last test here shows that a quarter
    of a pixel, a line 5 % wider or a wrong cap is more than these limits in every icon that has them. */
 const MASS = 1, MOVED = 1.5, WORST = 50;
-const off = r => Math.abs(r.mass) > MASS || r.moved > MOVED || r.worst > WORST || r.background > 0;
+const off = r => Math.abs(r.mass) > MASS || r.moved > MOVED || r.worst > WORST || r.outside > 0 || r.background > 0;
 
 test('the sheet has the icons in the order of this file, and all of them', () => {
   const src = read('gallery', 'src', 'screenshotTest', 'kotlin', 'uz', 'bitik', 'gallery', 'icons', 'IconSheet.kt');
@@ -151,7 +163,7 @@ test('the sheet has the icons in the order of this file, and all of them', () =>
 for (const dark of [false, true]) test(`every icon looks in Compose as in the browser (${dark ? 'dark' : 'light'})`, { timeout: 60000 }, async () => {
   const { cells, png } = await webSheet(dark), compose = composeSheet(dark);
   if (process.env.BITIK_OUT) fs.writeFileSync(path.join(process.env.BITIK_OUT, `icons-web-${dark ? 'dark' : 'light'}.png`), png);
-  const seen = (await compare(png, compose, cells.map(c => c.cell))).map((r, i) => ({ name: cells[i].name, size: cells[i].size, color: cells[i].color, on: cells[i].on, ...r }));
+  const seen = (await compare(png, compose, cells)).map((r, i) => ({ name: cells[i].name, size: cells[i].size, color: cells[i].color, on: cells[i].on, ...r }));
   if (process.env.BITIK_TABLE) console.table(seen.map(r => ({ ...r, ink: +r.ink.toFixed(1), mass: +r.mass.toFixed(2), moved: +r.moved.toFixed(2) })));
   for (const r of seen) assert.ok(r.ink > 15, `the browser drew nothing: ${JSON.stringify(r)}`);
   const bad = seen.filter(off);
@@ -159,8 +171,8 @@ for (const dark of [false, true]) test(`every icon looks in Compose as in the br
 });
 
 test('a small change of an icon would be seen', { timeout: 60000 }, async () => {
-  const same = await webSheet(false), ids = same.cells.map(c => c.cell);
-  const others = async css => (await compare(same.png, (await webSheet(false, css)).png, ids)).map((r, i) => ({ name: same.cells[i].name, ...r }));
+  const same = await webSheet(false);
+  const others = async css => (await compare(same.png, (await webSheet(false, css)).png, same.cells)).map((r, i) => ({ name: same.cells[i].name, ...r }));
   assert.deepEqual((await others('')).filter(r => r.worst > 0), [], 'the browser does not draw the same twice');
   const seen = async (css, icons) => { const rows = (await others(css)).filter(r => icons.includes(r.name)); assert.ok(rows.length >= icons.length); assert.deepEqual(rows.filter(r => !off(r)).map(r => r.name), [], css); };
   const flags = [...new Set(FLAGS.map(f => f[0]))], outlines = kotlinNames('BitikIcons').filter(n => !['Logo', 'RowStar', 'BarMore', 'Play'].includes(n));
@@ -170,4 +182,10 @@ test('a small change of an icon would be seen', { timeout: 60000 }, async () => 
   await seen('svg path{stroke-linecap:butt!important}', ['X', 'Chev', 'Back', 'Down', 'Search', 'Info', 'HomeSettings', 'FindNext', 'Trash', 'Warn']);
   await seen('svg path{stroke-linejoin:miter!important}', ['Star', 'Chev', 'Play', 'FindPrev', 'SettingsDiagnostics']);
   await seen('svg path{fill:currentColor!important}', ['Star', 'Trash', 'Moon', 'Folder']);
+});
+
+test('CSS that the comparison would lose is an error', { timeout: 60000 }, async () => {
+  for (const rule of ['.h-logo{opacity:.9}', '.s-ic svg path{transform:rotate(3deg)}', '.vs-ic svg{rotate:90deg}', '.rr svg{filter:blur(1px)}', '.bk-flag{padding:1px}', '.vd-clr path{stroke-dasharray:2}']) {
+    await assert.rejects(webSheet(false, '', rule), /which this comparison does not copy/, rule);
+  }
 });

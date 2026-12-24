@@ -80,3 +80,43 @@ val FLAG_NAMES = listOf(
     IconName("kk", "Kk", "Karakalpak"),
     IconName("else", "Uz", "Uzbek, Latin and Cyrillic"),
 )
+
+/**
+ * Which icon every place in the web's scripts takes ([WebIcons.uses]). The names above say that an icon exists; this list
+ * notices when a place changes from one known icon to another.
+ */
+val ICON_USES = listOf(
+    "class=\"chev\": svgI(IC.chev)",
+    "class=\"disc\": svgI(IC.music)",
+    "class=\"fwarn\": WARN",
+    "class=\"rs\": STAR_S",
+    "class=\"tag dir\": svgI(IC.folder)",
+    "class=\"vs-ic\${r.fill ? ' fill' : ''}\": svgI(MI[r.ic])",
+    "className = 'btn primary': svgI(IC.down)",
+    "data-a=\"clr\": svgI(IC.x)",
+    "data-a=\"copy\": svgI(IC.copy)",
+    "del: svgI(TRASH)",
+    "down: IC.down",
+    "edit: IC.edit",
+    "fav: STAR",
+    "id=\"copyBtn\": svgI(IC.copy)",
+    "id=\"playDisc\": svgI('…')",
+    "id=\"uShare\": svgI(IC.share)",
+    "id=\"uWith\": svgI(IC.ext)",
+    "ren: svgI(MI.tag)",
+    "row edit: MI.edit",
+    "row fav: MI.star, fill: !!fav",
+    "row find: MI.search",
+    "row info: MI.info",
+    "row land: MI.land",
+    "row name: MI.tag",
+    "row night: MI.moon",
+    "row page: MI.page",
+    "row rot: MI.rotl",
+    "row save: MI.down",
+    "row share: MI.share",
+    "row with: MI.ext",
+    "search: IC.search",
+    "unfav: STAR",
+    "x: svgI(IC.x)",
+)

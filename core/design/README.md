@@ -41,7 +41,12 @@ BitikFlag(BitikFlags.Uz, size = BitikFlags.menu)
   `FindNext`). Har birining izohida vebda qayerda, qanday oʻlcham va rangda turgani yozilgan. Bir xil shakl vebda turli joyda turli
   qalinlikda chizilgan (papka: 1,9 va 2), shuning uchun ular alohida ikonka: oʻxshashini emas, joyiga mosini oling.
 - **Rang** — `tint` (vebdagi `currentColor`), berilmasa `ink`. Logotip va bayroqlarning rangi oʻzida. Oʻlchamni faqat `size` belgilaydi,
-  chiziq qalinligi u bilan birga oʻzgaradi. Ekran oʻqigich uchun ikonka jim: nomni tugmaning oʻzi aytadi.
+  chiziq qalinligi u bilan birga oʻzgaradi.
+- **Shaffoflik.** Shaffof `tint` har bir shaklga alohida tushadi (SVGʼda ham shunday), shuning uchun shakllar ustma-ust kelgan joy toʻqroq
+  chiqadi. CSSʼdagi `opacity` esa butun elementga tegishli (masalan, `.findbar .icon-btn:disabled{opacity:.35}`): uning oʻrniga
+  `tint.copy(alpha = …)` emas, `Modifier.alpha(…)` ishlating.
+- **Ekran oʻqigich.** Ikonkaning oʻzi ataylab jim (vebdagi `aria-hidden` kabi). Shuning uchun faqat ikonkadan iborat tugma nomni majburiy
+  parametr qilib olsin va uni oʻzi aytsin: `contentDescription` va `Role.Button`.
 - **Nega `ImageVector` emas.** Unda aylana va burchagi yumaloq toʻrtburchak yoʻq, yoy esa egri chiziq bilan taxminan almashtiriladi;
   chizganda butun ikonka avval bitmapga tushadi. `BitikSvg` SVG shakllarini oʻzidek, brauzer tartibida chizadi.
 
@@ -53,7 +58,11 @@ BitikFlag(BitikFlags.Uz, size = BitikFlags.menu)
 3. rasmlarni qayta chizing (pastga qarang) va `tests/icons.test.js` ni ishga tushiring: u har bir ikonkani ikkala mavzuda haqiqiy brauzer
    bilan piksel boʻyicha solishtiradi. Yangi ikonkani galereyadagi `IconSheet.kt` ga va shu sinovga ham qoʻshing.
 
-Tushunilmagan SVG (`transform`, `opacity`, `<g>` …) taxmin qilinmaydi, sinov xato beradi. Muharrirning (`editor-src.html`) ikonkalari bu
+Vebdagi biror joy boshqa ikonka ola boshlasa ham sinov yiqiladi: qaysi joy qaysi ikonkani olishi `WebIconNames.kt` dagi `ICON_USES` da
+yozilgan. Avval native ekranni moslang, keyin roʻyxatni.
+
+Tushunilmagan SVG (`transform`, `opacity`, `<g>` …) va boshqa yoʻl bilan qoʻyilgan rasm (`.svg` fayl, `mask`, CSSʼdagi `content` belgisi)
+taxmin qilinmaydi, sinov xato beradi. Muharrirning (`editor-src.html`) ikonkalari bu
 yerda yoʻq: u veb dvigatelda qoladi.
 
 ## CSS bilan mosligi

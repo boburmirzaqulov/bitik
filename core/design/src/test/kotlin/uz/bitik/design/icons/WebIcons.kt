@@ -20,8 +20,8 @@ class Flags(val icons: List<Icon>, val row: Pair<Int, Int>, val menu: Pair<Int, 
  * Every shape tag in the sources must belong to one of these, every `svgI(...)` must get something known, and the CSS may not
  * have a rule about `fill` or `stroke` that the names do not know. So an icon written in a new way is an error, not a gap.
  *
- * What it does not see: which of two known icons a place shows (a menu row that takes `MI.star` instead of `MI.moon`), and how
- * large. The sizes are compared by CssDriftTest and tests/icons.test.js.
+ * Pictures that are not inline SVG at all (a mask, a glyph in `content`, an .svg file, elements made by a script) are errors too.
+ * Which icon a place shows is in [uses]. How large it is, is compared by CssDriftTest and tests/icons.test.js.
  *
  * Not looked at: editor-src.html (the editor stays in the web engine: docs/native-migration.md, decision 2) and
  * web/licenses.html (a web page; its one icon is the arrow of `#backBtn`).
@@ -67,6 +67,7 @@ class WebIcons(private val index: String, private val scripts: Map<String, Strin
         nothingLeft("index.html", index, read)
         scripts.forEach { (file, source) -> if (file != "i18n-core.js") nothingLeft(file, source.replace(THUMBNAIL, ""), emptyList()) }
         paintRules()
+        otherPictures()
         return named(names, found.mapValues { (at, svg) -> at(at) { parseSvg(svg) } }).also { if (it.isEmpty()) throw SvgError("no icons were found") }
     }
 
@@ -93,10 +94,52 @@ class WebIcons(private val index: String, private val scripts: Map<String, Strin
         if (left.isNotEmpty()) throw SvgError("web/$file: drawings outside the places this reader knows:\n" + left.joinToString("\n"))
     }
 
+    /** The CSS of the page and of the language menu. */
+    private val css by lazy {
+        val page = Regex("""<style>(.*?)</style>""", RegexOption.DOT_MATCHES_ALL).findAll(index).joinToString("\n") { it.groupValues[1] }
+        Css.parse(page) + Css.parse(only(Regex("""css\.textContent = `([^`]*)`"""), scripts["i18n-core.js"].orEmpty(), "the language menu's CSS").groupValues[1])
+    }
+
+    /** The other ways to put a picture on the page. The app uses none; one that appears has to be understood here first. */
+    private fun otherPictures() {
+        css.forEach { r -> r["content"]?.let { if (it != "\"\"") throw SvgError("the CSS draws something with `content`: $r $it") } }
+        for ((file, text) in scripts + ("index.html" to index)) {
+            val source = text.replace(THUMBNAIL_IMAGE, "")
+            OTHER_PICTURE.find(source)?.let { throw SvgError("web/$file: a picture that is not inline SVG: ${around(source, it.range.first)}") }
+            // a bottom sheet that is dragged and a photo that is zoomed; an icon that a script turns would be a third
+            MOVED.findAll(source).forEach { if (it.groupValues[1] !in setOf("sheet", "el")) throw SvgError("web/$file: a script moves something: ${around(source, it.range.first)}") }
+        }
+    }
+    private fun around(source: String, at: Int) = source.substring((at - 30).coerceAtLeast(0), (at + 70).coerceAtMost(source.length)).trim()
+
+    /**
+     * Every place in the scripts of index.html that takes an icon, as "what is nearest before it on the line: what it takes":
+     * each mention of `IC`, `MI`, `svgI` and of a constant that holds an icon, and every row of the viewer's menu. (Icons in the
+     * HTML are found by their place anyway, see [IconName.at].)
+     */
+    fun uses(): List<String> {
+        icons()
+        val constants = found.keys.filter { it.all { c -> c.isUpperCase() || c == '_' } }
+        if (constants.isEmpty()) throw SvgError("no constants with icons")
+        val taken = Regex("""\bsvgI\([^()]*\)|\b(?:IC|MI)\b(?:[.\[]['\w.]+]?)?|\b(?:svgI|${constants.joinToString("|")})\b""")
+        val out = mutableListOf<String>()
+        for (line in index.substring(only(Regex("""const svgI = .*"""), index, "svgI").range.last).lines()) for (m in taken.findAll(line)) {
+            val before = line.substring(0, m.range.first)
+            if (Regex("""\bconst $""").containsMatchIn(before)) continue             // where it is made
+            val near = NEAR.findAll(before).lastOrNull()?.value?.trim(' ', ':', ',') ?: ""
+            out += "$near: " + m.value.replace(Regex("""'<.*'"""), "'…'")
+        }
+        val menu = only(Regex("""function menuRows\(\)\{\n(.*?)\n\}""", RegexOption.DOT_MATCHES_ALL), index, "menuRows()").groupValues[1]
+        for (row in menu.split(Regex("""\brow\(""")).drop(1)) {
+            val (id, icon) = (Regex("""'(\w+)', '(\w+)',""").matchAt(row, 0) ?: throw SvgError("a row of the menu: not understood: ${row.take(80)}")).destructured
+            out += "row $id: MI.$icon" + (Regex("""\bfill: [^,}]+""").find(row)?.let { ", " + it.value.trim() } ?: "")
+        }
+        return out.sorted()
+    }
+
     /** The rules of the CSS that paint icons: exactly the ones that the names use, and they fill with `currentColor`. */
     private fun paintRules() {
-        val css = Regex("""<style>(.*?)</style>""", RegexOption.DOT_MATCHES_ALL).findAll(index).joinToString("\n") { it.groupValues[1] }
-        val rules = Css.parse(css).filter { r -> r.declarations.any { (p, _) -> p == "fill" || p.startsWith("fill-") || p.startsWith("stroke") } }
+        val rules = css.filter { r -> r.declarations.any { (p, _) -> p == "fill" || p.startsWith("fill-") || p.startsWith("stroke") } }
         val known = names.mapNotNull { it.rule }.toSet()
         for (r in rules) if (r.key !in known || r.declarations != listOf("fill" to "currentColor")) throw SvgError("the CSS paints SVG in a way that is not understood: $r ${r.declarations}")
         (known - rules.map { it.key }.toSet()).forEach { throw SvgError("the CSS has no rule `$it{fill:currentColor}` any more") }
@@ -152,9 +195,14 @@ class WebIcons(private val index: String, private val scripts: Map<String, Strin
     private fun <T> at(place: String, body: () -> T): T = try { body() } catch (e: SvgError) { throw SvgError("$place: ${e.message}") }
 
     private companion object {
+        val OTHER_PICTURE = Regex("""\burl\((?!#)|\bimage-set\(|\.svg\b|image/svg|createElementNS\(""")
+        val MOVED = Regex("""([\w.\])]+)\.style\.(?:transform|rotate|scale|translate)\b""")
+        /** An id, a class or a `data-a` in the HTML, a class set by a script, or the key of an object. */
+        val NEAR = Regex(""" id="[^"]*"| class="[^"]*"| data-a="[^"]*"|\bclassName = '[^']*'|[\s,{]\w+:(?= *(?:svgI\()?$)""")
         val SHAPE = Regex("""<(?:svg|path|circle|ellipse|rect|line|polyline|polygon|use|image|g|text|symbol|defs|clipPath|mask|linearGradient|radialGradient)\b""")
         /** thumbs.js photographs a document's page through `<foreignObject>`: a picture of HTML, not an icon. */
         val THUMBNAIL = Regex("""`<svg [^`]*<foreignObject [^`]*</svg>`""")
+        const val THUMBNAIL_IMAGE = "'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)"
 
         const val FLAG_ID = "const id = 'fl' + (++fid);"
         const val FLAG_BOX = "const box = (inner, vb = '0 0 30 20') => `<svg class=\"bk-flag\" width=\"\${w}\" height=\"\${h}\" viewBox=\"\${vb}\" preserveAspectRatio=\"xMidYMid slice\" aria-hidden=\"true\">" +

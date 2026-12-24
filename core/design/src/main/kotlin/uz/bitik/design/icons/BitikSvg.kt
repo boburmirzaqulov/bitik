@@ -2,7 +2,6 @@ package uz.bitik.design.icons
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -21,9 +20,10 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikTheme
 import kotlin.math.abs
@@ -73,14 +73,14 @@ internal fun Path.arc(cx: Float, cy: Float, rx: Float, ry: Float, start: Float, 
 
 /**
  * An icon, as the web draws it: [size] is the CSS's width and height ([BitikDimens.icon] has them all), [tint] the text colour
- * around it (`currentColor`). The width of the lines grows with the size. The size is fixed, as with the CSS's `flex:none`:
- * another size in [modifier] only changes the room around it. Without a meaning of its own for a screen reader, like the web's
- * `aria-hidden` icons: the button around it has the label.
+ * around it (`currentColor`); without one, or if it is `Color.Unspecified`, the main text colour. The width of the lines grows
+ * with the size. The size is fixed, as with the CSS's `flex:none`: another size in [modifier] only changes the room around it.
+ * Without a meaning of its own for a screen reader, like the web's `aria-hidden` icons: the button around it has the label.
  */
 @Composable
 fun BitikIcon(icon: BitikSvg, modifier: Modifier = Modifier, tint: Color = BitikTheme.colors.ink, size: Dp = BitikDimens.icon.standard) {
     // read only while drawing: a new tint does not build the paths again
-    val ink by rememberUpdatedState(tint)
+    val ink by rememberUpdatedState(tint.takeOrElse { BitikTheme.colors.ink })
     Spacer(
         modifier.requiredSize(size).drawWithCache {
             // Not `this.size`: that is rounded to whole pixels, and a browser rounds only the place of an icon. 22 px are 57.75
@@ -88,7 +88,8 @@ fun BitikIcon(icon: BitikSvg, modifier: Modifier = Modifier, tint: Color = Bitik
             val box = size.toPx()
             val scale = min(box / icon.width, box / icon.height)
             val shapes = icon.scaled(scale, (box - icon.width * scale) / 2, (box - icon.height * scale) / 2)
-            onDrawBehind { shapes.forEach { draw(it, ink) } }
+            // an <svg> cuts off what leaves its box, and the box is whole pixels
+            onDrawBehind { clipRect { draw(shapes, ink) } }
         },
     )
 }
@@ -96,8 +97,7 @@ fun BitikIcon(icon: BitikSvg, modifier: Modifier = Modifier, tint: Color = Bitik
 /** A flag, as `flag()` in web/i18n-core.js draws it: it covers the whole [size] and what sticks out is cut off. */
 @Composable
 fun BitikFlag(flag: BitikSvg, modifier: Modifier = Modifier, size: DpSize = BitikFlags.row) = Spacer(
-    // `.bk-flag{border-radius:2px}`
-    modifier.requiredSize(size).clip(RoundedCornerShape(2.dp)).drawWithCache {
+    modifier.requiredSize(size).clip(BitikTheme.shapes.flag).drawWithCache {
         val scale = max(size.width.toPx() / flag.width, size.height.toPx() / flag.height)
         val left = (size.width.toPx() - flag.width * scale) / 2
         val top = (size.height.toPx() - flag.height * scale) / 2
@@ -106,7 +106,7 @@ fun BitikFlag(flag: BitikSvg, modifier: Modifier = Modifier, size: DpSize = Biti
         val edge = Path().apply { addRoundRect(RoundRect(left, top, left + flag.width * scale, top + flag.height * scale, CornerRadius(2 * scale))) }
         val line = Stroke(.6f * scale)
         onDrawBehind {
-            clipPath(edge) { shapes.forEach { draw(it, Color.Black) } }
+            clipPath(edge) { draw(shapes, Color.Black) }
             drawPath(edge, FlagEdge, style = line)
         }
     },
@@ -127,6 +127,8 @@ private fun BitikSvg.scaled(scale: Float, left: Float, top: Float): List<ScaledS
         ScaledShape(path, s.fill, s.stroke, Stroke(s.width * scale, miter = 4f, cap = s.cap, join = s.join))
     }
 }
+
+private fun DrawScope.draw(shapes: List<ScaledShape>, ink: Color) { for (i in shapes.indices) draw(shapes[i], ink) }
 
 private fun DrawScope.draw(shape: ScaledShape, ink: Color) {
     fun color(c: Color) = if (c == Ink) ink else c

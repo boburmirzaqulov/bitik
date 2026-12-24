@@ -23,7 +23,10 @@ sealed interface Paint {
 private data class Style(val fill: Paint = Paint.Solid(0), val stroke: Paint = Paint.None, val width: Double = 1.0, val cap: String = "butt", val join: String = "miter")
 
 private val PAINT_ATTRIBUTES = setOf("fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin")
-/** Attributes of `<svg>` that do not change what is drawn: the size is the CSS's or the caller's business. */
+/**
+ * What `<svg>` may have. `class`, `aria-hidden`, `width` and `height` are let through without a look: they do not change the
+ * drawing, only its size, which native code chooses by itself (compared by CssDriftTest and tests/icons.test.js).
+ */
 private val ROOT_ATTRIBUTES = PAINT_ATTRIBUTES + setOf("viewBox", "class", "aria-hidden", "width", "height")
 private val SHAPES = mapOf(
     "path" to setOf("d"), "circle" to setOf("cx", "cy", "r"), "ellipse" to setOf("cx", "cy", "rx", "ry"),

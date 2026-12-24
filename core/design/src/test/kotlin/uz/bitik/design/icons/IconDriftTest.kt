@@ -35,6 +35,15 @@ class IconDriftTest {
         assertEquals(emptyList(), twins)
     }
 
+    @Test fun `every place shows the icon it did`() {
+        val (now, known) = WebIcons(web.index, web.scripts).uses() to ICON_USES.sorted()
+        assertTrue(now.size > 30, "only ${now.size} places were found")
+        if (now != known) throw AssertionError("The web takes other icons than ICON_USES in WebIconNames.kt says. Do the same on the native screens and in tests/icons.test.js, then change the list.\n" +
+            "new on the web:\n${more(now, known).joinToString("\n")}\nnot on the web any more:\n${more(known, now).joinToString("\n")}")
+    }
+    /** What [a] has and [b] has not, or fewer times. */
+    private fun more(a: List<String>, b: List<String>) = b.toMutableList().let { rest -> a.filterNot { rest.remove(it) } }
+
     // ---------- the guard itself: each of these changes of the web must be noticed ----------
 
     private fun source(index: String = web.index, scripts: Map<String, String> = web.scripts) = WebIcons(index, scripts).let { iconSource(it.icons(), it.flags()) }
@@ -101,6 +110,29 @@ class IconDriftTest {
         fails("paints SVG in a way", { index("</style>\n", ".vs-ic svg{stroke-width:3}\n</style>\n") })
         fails("paints SVG in a way", { index(".rr svg path{fill:currentColor}", ".rr svg path{fill:var(--accent)}") })
         fails("the CSS has no rule `.rr svg path", { index(".rr svg path{fill:currentColor}", "") })
+    }
+    @Test fun `a place that takes another icon`() {
+        val now = WebIcons(web.index, web.scripts).uses()
+        fun changes(from: String, to: String, gone: List<String>, new: List<String>) {
+            val then = WebIcons(changed(web.index, from, to), web.scripts).uses()
+            assertEquals(gone to new, more(now, then) to more(then, now))
+        }
+        changes("row('night', 'moon',", "row('night', 'star',", listOf("row night: MI.moon"), listOf("row night: MI.star"))
+        changes("toggleFav, { fill: !!fav }", "toggleFav, {}", listOf("row fav: MI.star, fill: !!fav"), listOf("row fav: MI.star"))
+        changes("  search: IC.search, down:", "  search: IC.search, copy: IC.copy, down:", listOf(), listOf("copy: IC.copy"))
+        changes("  search: IC.search, down:", "  down:", listOf("search: IC.search"), listOf())
+        changes("fav: STAR, unfav", "fav: WARN, unfav", listOf("fav: STAR"), listOf("fav: WARN"))
+        changes("${'$'}{svgI(IC.music)}", "${'$'}{svgI(IC.folder)}", listOf("class=\"disc\": svgI(IC.music)"), listOf("class=\"disc\": svgI(IC.folder)"))
+        changes("${'$'}{STAR_S}</span>", "${'$'}{STAR}</span>", listOf("class=\"rs\": STAR_S"), listOf("class=\"rs\": STAR"))
+        changes("\nconst TRASH = ", "\nconst other = IC;\nconst TRASH = ", listOf(), listOf(": IC"))
+    }
+    @Test fun `pictures that are not inline SVG`() {
+        for (css in listOf(".x{-webkit-mask-image:url(icon.svg)}", ".x{background:url(\"a.png\")}", ".x{background:image-set('a.png' 1x)}")) fails("not inline SVG", { index("</style>\n", "$css\n</style>\n") })
+        fails("draws something with `content`", { index("</style>\n", ".x::before{content:\"\\2713\"}\n</style>\n") })
+        fails("draws something with `content`", { index(".s-tog::after{content:\"\"", ".s-tog::after{content:\"✓\"") })
+        for (js in listOf("x.innerHTML = '<img src=\"logo.svg\">'", "document.createElementNS(NS, 'path')", "i.src = 'data:image/svg+xml,'")) fails("not inline SVG", { source(scripts = web.scripts + ("new.js" to js)) })
+        fails("a script moves something", { source(scripts = web.scripts + ("new.js" to "svg.style.transform = 'rotate(9deg)'")) })
+        fails("a script moves something", { source(scripts = web.scripts + ("new.js" to "document.querySelector('svg').style.rotate = '9deg'")) })
     }
     @Test fun `the frame of the flags`() = fails("BitikFlag draws its frame", { flags("stroke=\"rgba(0,0,0,.18)\"", "stroke=\"rgba(0,0,0,.2)\"") })
 

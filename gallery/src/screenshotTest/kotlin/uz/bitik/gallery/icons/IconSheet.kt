@@ -94,6 +94,9 @@ private val USES = listOf(
     // from 420 dp of width on the button has a word next to a smaller icon
     use("BarEdit", icon.pill, { chrome2 }) { ink },
     use("BarSave", icon.pill, { accent }) { onAccent },
+
+    // not a size of the app: 97.1 pixels, to see that nothing is painted beyond the box
+    use("Logo", 37.dp, { desk }) { danger },
 )
 private val FLAGS = listOf(BitikFlags.row, BitikFlags.menu).flatMap { size -> tokensOf<BitikSvg>(BitikFlags).map { it.second to size } }
 
