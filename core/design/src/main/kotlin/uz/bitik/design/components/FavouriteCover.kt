@@ -34,7 +34,6 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
-import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -42,7 +41,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.isSpecified
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikOpacity
 import uz.bitik.design.BitikPress
@@ -60,12 +58,19 @@ import kotlin.math.roundToInt
 fun shelfCoverWidth(screenWidth: Dp): Dp =
     ((screenWidth - BitikDimens.Home.coverWidthInset) / BitikDimens.Home.coverPerScreen).coerceIn(BitikDimens.Home.coverMinWidth, BitikDimens.Home.coverMaxWidth)
 
+/** How many covers stand in a row of "Hammasi" (`.shelf.all`: as many of 84 dp as fit) that is [width] wide, without the gutters. */
+fun allCoversColumns(width: Dp): Int = ((width + BitikSpace.gap14) / (BitikDimens.Home.coverMinWidth + BitikSpace.gap14)).toInt().coerceAtLeast(1)
+
+/** How wide each of them is then: they share the row, less the gaps of 14 dp. */
+fun allCoversWidth(width: Dp): Dp = allCoversColumns(width).let { n -> (width - BitikSpace.gap14 * (n - 1)) / n }
+
 /**
  * A favourite on the home page's shelf (`.cov`): its first page and its name. Both together are one button: a tap opens the file,
  * a hold opens its actions; only the page shrinks while it is pressed. As with [RecentRow], a stable `key` and the way a removed one leaves are the screen's.
  *
- * @param width [shelfCoverWidth] in the strip; left out, it fills what it is given (a column of the grid in "Hammasi"). It is not said
- *   with `Modifier.width`, which rounds it to whole pixels: the height of the page follows from the width, and grows by the error
+ * @param width [shelfCoverWidth] in the strip, [allCoversWidth] in "Hammasi". It is not said with `Modifier.width`, which rounds it to
+ *   whole pixels: the height of the page follows from the width, and grows by the error. A browser paints a cover of 226.5 px 226 or
+ *   227 px wide, by the part of a pixel it starts at; here all are 227, so one in the strip can be 1 px wider than the web's
  * @param name [coverName]; two lines, cut with "…". The room is two lines high even for one, so that the covers of a row are equal
  * @param tag the type in big letters on the drawn page, in small ones on a picture: [fileTag]
  * @param family its colours; a [FileFamily.Sheet] has a grid drawn on its page, all others a few lines of text
@@ -73,15 +78,16 @@ fun shelfCoverWidth(screenWidth: Dp): Dp =
  *   turned off in Settings): the drawn page
  * @param missingLabel "Oçib bölmaydi" when the file is gone: the page is faint and the words stand in red under the name
  * @param longClickLabel what a hold does, for a screen reader ("Boşqa amallar")
+ * @param onLongClick as in [RecentRow]: the screen gives the web's tick here
  */
 @Composable
 fun FavouriteCover(
     name: String,
     tag: String,
     family: FileFamily,
+    width: Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    width: Dp = Dp.Unspecified,
     picture: ImageBitmap? = null,
     missingLabel: String? = null,
     longClickLabel: String? = null,
@@ -91,61 +97,62 @@ fun FavouriteCover(
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val colors = BitikTheme.colors
     val missing = missingLabel != null
-    val style = BitikTheme.type.coverName.withNearestLine()
-    Layout(
-        content = {
-            CoverPage(tag, family, picture, missing, source)
-            ClampedText(name, style, if (missing) colors.muted else colors.ink, lines = if (missing) 1 else 2)
-            if (missingLabel != null) {
-                BitikIcon(BitikIcons.Warn, tint = colors.danger, size = BitikDimens.Icon.warning)
-                BitikText(missingLabel, style, color = colors.danger)
-            }
-        },
-        modifier = modifier
-            .homeFocusRing(source, radius = CoverRadius)
-            .combinedClickable(source, BitikPress.none, role = Role.Button, onLongClickLabel = longClickLabel, onLongClick = onLongClick, onClick = onClick),
-        measurePolicy = remember(width) { CoverLayout(width) },
-    )
+    val style = BitikTheme.type.coverName.wholePixelLines()
+    WebHold {
+        Layout(
+            content = {
+                CoverPage(tag, family, picture, missing, source)
+                ClampedText(name, style, if (missing) colors.muted else colors.ink, lines = if (missing) 1 else 2)
+                if (missingLabel != null) {
+                    BitikIcon(BitikIcons.Warn, tint = colors.danger, size = BitikDimens.Icon.warning)
+                    BitikText(missingLabel, style, color = colors.danger)
+                }
+            },
+            modifier = modifier
+                .focusRing(BitikTheme.shapes.cover)
+                .combinedClickable(source, BitikPress.none, role = Role.Button, onLongClickLabel = longClickLabel, onLongClick = onLongClick, hapticFeedbackEnabled = false, onClick = onClick),
+            measurePolicy = remember(width) { CoverLayout(width) },
+        )
+    }
 }
 
-/** `.cov`: the corner that its focus ring follows; the same as `BitikShapes.cover`, which does not tell its number. */
-private val CoverRadius = 8.dp
-
-/** `.cov-pg`: `BitikShapes.coverPage` less its border, for what lies inside of that. */
+/** `.cov-pg`: the corner of `BitikShapes.coverPage`, which does not tell its number; what lies inside the border has less. */
 private val PageRadius = 6.dp
 
 /** `.cov`. Not a Column: the height of the page and the gap are added before they are rounded, as a browser does. */
 private class CoverLayout(private val asked: Dp) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
-        val exact = if (asked.isSpecified) asked.toPx().coerceIn(constraints.minWidth.toFloat(), constraints.maxWidth.toFloat()) else constraints.maxWidth.toFloat()
-        val width = exact.roundToInt()
-        val pageHeight = exact / BitikDimens.Home.coverAspectRatio
+        val width = asked.toPx().roundToInt()
+        val pageHeight = asked.toPx() / BitikDimens.Home.coverAspectRatio
         val page = measurables[0].measure(Constraints.fixed(width, pageHeight.roundToInt()))
-        val gap = BitikSpace.gap6.toPx()
-        val room = Constraints(maxWidth = width)
-        val name = measurables[1].measure(room)
-        // both texts have whole pixels a line (withNearestLine); the web's lines keep their fraction, and three of them are 1 px more
-        val line = exactLine(BitikTheme.type.coverName)
-        fun exactHeight(t: Placeable) = (t.height / line).roundToInt() * line
-        val nameTop = pageHeight + gap
-        val bottom = nameTop + exactHeight(name)
-        if (measurables.size == 2) return layout(width, bottom.roundToInt()) {
-            page.placeRelative(0, 0)
-            name.placeRelative(0, nameTop.roundToInt())
-        }
-        val icon = measurables[2].measure(Constraints())
+        val name = measurables[1].measure(Constraints(maxWidth = width))
+        val icon = measurables.getOrNull(2)?.measure(Constraints())
         val textX = (BitikDimens.Icon.warning + BitikSpace.gap4).toPx()
         // A word that is too long is not broken here but sticks out, as on the web (Russian "открывается": into the gap between covers).
-        val warning = measurables[3].let { it.measure(Constraints(maxWidth = max((width - textX).toInt(), it.minIntrinsicWidth(Constraints.Infinity)))) }
-        val warningTop = bottom + gap
-        val warningHeight = exactHeight(warning)
-        return layout(width, (warningTop + warningHeight).roundToInt()) {
+        val warning = measurables.getOrNull(3)?.let { it.measure(Constraints(maxWidth = max((width - textX).toInt(), it.minIntrinsicWidth(Constraints.Infinity)))) }
+        val y = coverLines(pageHeight, exactLine(BitikTheme.type.coverName), name.height, warning?.height, icon?.height ?: 0)
+        return layout(width, y.height) {
             page.placeRelative(0, 0)
-            name.placeRelative(0, nameTop.roundToInt())
-            icon.placeRelative(0, (warningTop + (warningHeight - icon.height) / 2).roundToInt())
-            warning.placeRelative(textX.roundToInt(), warningTop.roundToInt())
+            name.placeRelative(0, y.name)
+            icon?.placeRelative(0, y.icon)
+            warning?.placeRelative(textX.roundToInt(), y.warning)
         }
     }
+}
+
+/** The height of a cover with its texts, and where these start. [icon] and [warning] mean nothing when the file is there. */
+internal data class CoverLines(val height: Int, val name: Int, val icon: Int, val warning: Int)
+
+/** [name] and [warning] have whole pixels a line (wholePixelLines); the web's keep their fraction, [line], and three of them are 1 px more. */
+internal fun Density.coverLines(page: Float, line: Float, name: Int, warning: Int?, icon: Int): CoverLines {
+    fun exact(height: Int) = (height / line).roundToInt() * line
+    val gap = BitikSpace.gap6.toPx()
+    val nameTop = page + gap
+    val nameEnd = nameTop + exact(name)
+    if (warning == null) return CoverLines(nameEnd.roundToInt(), nameTop.roundToInt(), 0, 0)
+    val top = nameEnd + gap
+    val height = exact(warning)
+    return CoverLines((top + height).roundToInt(), nameTop.roundToInt(), (top + (height - icon) / 2).roundToInt(), top.roundToInt())
 }
 
 /** `.cov-pg`: a sheet of paper, light in both themes. Silent for a screen reader, as on the web. */
@@ -180,10 +187,13 @@ private fun DrawnPage(tag: String, family: FileFamily) {
     val lines = colors.sheetLine
     val files = colors.files.of(family)
     val home = BitikDimens.Home
-    val style = BitikTheme.type.coverTag.withNearestLine()
+    val style = BitikTheme.type.coverTag.wholePixelLines()
     // `line-height:1` and the paddings, added before they are rounded: 71 px at 2.625, not 18 + 34 + 18
     // (the letters stay under the upper padding, as on the web: centred, the spare pixel would push them down)
-    val tagHeight = with(LocalDensity.current) { BitikTheme.type.coverTag.fontSize.toDp() } + home.coverTagPaddingV * 2
+    val letters = with(LocalDensity.current) { BitikTheme.type.coverTag.fontSize.toDp() }
+    val tagHeight = letters + home.coverTagPaddingV * 2
+    // With larger text the tag grows from its middle, not only upwards into the grid; nothing changes at the normal size.
+    val grown = letters - BitikTheme.type.coverTag.fontSize.value.dp
     Box(
         Modifier.drawWithCache {
             val drawing = if (family == FileFamily.Sheet) coverGrid(size.width) else coverText(size.width)
@@ -197,7 +207,7 @@ private fun DrawnPage(tag: String, family: FileFamily) {
         BitikText(
             tag, style,
             // five wide letters may be wider than the room between the paddings: then they stick out on both sides
-            Modifier.padding(bottom = home.coverPaddingBottom).wrapContentWidth(Alignment.CenterHorizontally, unbounded = true)
+            Modifier.padding(bottom = (home.coverPaddingBottom - grown / 2).coerceAtLeast(0.dp)).wrapContentWidth(Alignment.CenterHorizontally, unbounded = true)
                 .background(files.coverTag, BitikTheme.shapes.coverTag).defaultMinSize(home.coverTagMinWidth, tagHeight)
                 .padding(home.coverTagPaddingH, home.coverTagPaddingV).wrapContentHeight(Alignment.Top).wrapContentWidth(tagLetters(style)),
             files.coverTagInk, maxLines = 1, softWrap = false,

@@ -2,9 +2,20 @@ package uz.bitik.gallery.parity
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
@@ -16,6 +27,7 @@ import uz.bitik.design.components.OpenFileButton
 import uz.bitik.design.components.RecentCard
 import uz.bitik.design.components.RecentRow
 import uz.bitik.design.components.SectionTitle
+import uz.bitik.design.components.ShelfCaption
 import uz.bitik.design.components.coverName
 import uz.bitik.design.components.fileTag
 import uz.bitik.design.components.shelfCoverWidth
@@ -44,18 +56,18 @@ private val TODAY = listOf(
 )
 
 @Composable
-private fun Row(index: Int) = with(TODAY[index]) {
+private fun Row(index: Int, modifier: Modifier = Modifier) = with(TODAY[index]) {
     RecentRow(
-        name, meta = word(type) + " · " + size, tag = fileTag(name, type), family, index, onClick = {}, time = time,
-        favouriteLabel = if (favourite) word("Tanlangan") else null, longClickLabel = word("Boşqa amallar uçun bosib turing"), onLongClick = {},
+        name, meta = word(type) + " · " + size, tag = fileTag(name, type), family, index, onClick = {}, modifier, time = time,
+        favouriteLabel = if (favourite) word("Tanlangan") else null, longClickLabel = "Boşqa amallar", onLongClick = {},
     )
 }
 
 @Composable
-private fun Cover(file: String, type: String, family: FileFamily, missing: Boolean = false) = Stage {
+private fun Cover(file: String, type: String, family: FileFamily, missing: Boolean = false, width: Dp = shelfCoverWidth(LocalConfiguration.current.screenWidthDp.dp)) = Stage {
     FavouriteCover(
-        coverName(file), fileTag(file, type), family, onClick = {}, width = shelfCoverWidth(LocalConfiguration.current.screenWidthDp.dp),
-        missingLabel = if (missing) word("Oçib bölmaydi") else null, longClickLabel = word("Boşqa amallar uçun bosib turing"), onLongClick = {},
+        coverName(file), fileTag(file, type), family, width, onClick = {},
+        missingLabel = if (missing) word("Oçib bölmaydi") else null, longClickLabel = "Boşqa amallar", onLongClick = {},
     )
 }
 
@@ -94,3 +106,49 @@ fun FabOpen() = Stage(room = PaddingValues(20.95.dp, 17.14.dp, 20.95.dp, 25.14.d
 @PreviewTest @Parity360 @Parity412
 @Composable
 fun FabNew() = Stage(room = PaddingValues(14.86.dp, 12.95.dp, 14.86.dp, 17.14.dp)) { NewDocumentButton(word("Yangi hujjat yoziş"), onClick = {}) }
+
+// ---------- more states ----------
+
+/** A cover of which the browser paints 226 px at 360 dp, not 227 (KDoc of `width`): the same must come out here when it is told so. */
+@PreviewTest @Parity360 @Parity412
+@Composable
+fun FavCoverNarrow() = Cover("Jadval.xlsx", "Excel", FileFamily.Sheet, width = with(LocalDensity.current) { (shelfCoverWidth(LocalConfiguration.current.screenWidthDp.dp).toPx() - .1f).toDp() })
+
+@PreviewTest @Parity360 @Parity412
+@Composable
+fun FavCoverHyphen() = Cover("Ariza — 2026-yil uçun yakuniy nusxa.docx", "Word", FileFamily.Word)
+
+@PreviewTest @Parity360 @Parity412
+@Composable
+fun FavCoverHyphenMissing() = Cover("Bayonnoma-yanvar oyi.docx", "Word", FileFamily.Word, missing = true)
+
+@PreviewTest @Parity360 @Parity412
+@Composable
+fun RecentRowFocus() = Stage(gutter = 16.dp, onCard = true) { WithFocus { Row(1, it) } }
+
+/**
+ * Really gives the focus to what [content] puts the modifier on. A button can have it only while the phone is used with keys, and it
+ * must ask before the only frame is drawn: when it has just been given its size.
+ */
+@Composable
+private fun WithFocus(content: @Composable (Modifier) -> Unit) {
+    val requester = remember { FocusRequester() }
+    CompositionLocalProvider(LocalInputModeManager provides Keys) { content(Modifier.focusRequester(requester).onSizeChanged { requester.requestFocus() }) }
+}
+private object Keys : InputModeManager {
+    override val inputMode = InputMode.Keyboard
+    override fun requestInputMode(inputMode: InputMode) = inputMode == InputMode.Keyboard
+}
+
+@PreviewTest @Parity360 @Parity412 @ParityLanguages
+@Composable
+fun ShelfCaption() = Stage { ShelfCaption(word("Tanlanganlar"), Modifier.padding(horizontal = 16.dp), word("Hammasi · {n}").replace("{n}", "5")) }
+
+@PreviewTest @Parity360 @Parity412 @ParityLanguages
+@Composable
+fun ShelfCaptionOpen() = Stage { ShelfCaption(word("Tanlanganlar"), Modifier.padding(horizontal = 16.dp), word("Kamroq körsatiş"), expanded = true) }
+
+/** Up to four favourites: nothing to unfold. */
+@PreviewTest @Parity360 @Parity412
+@Composable
+fun ShelfCaptionFew() = Stage { ShelfCaption(word("Tanlanganlar"), Modifier.padding(horizontal = 16.dp)) }

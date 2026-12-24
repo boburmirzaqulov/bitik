@@ -20,9 +20,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
-import androidx.compose.ui.unit.dp
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikPress
 import uz.bitik.design.BitikSpace
@@ -33,9 +33,6 @@ import uz.bitik.design.icons.BitikIcon
 import uz.bitik.design.icons.BitikIcons
 import kotlin.math.max
 import kotlin.math.roundToInt
-
-/** `.h-fab>button`: the corner that the focus ring follows; the same as `BitikShapes.fab`. */
-private val FabRadius = 26.dp
 
 /**
  * The large floating button of the home page, "Fayl oçiş" (`.fab-open`): a folder and [text]. As wide as its text; where that is
@@ -53,9 +50,9 @@ fun OpenFileButton(text: String, onClick: () -> Unit, modifier: Modifier = Modif
             BitikText(text, BitikTheme.type.fab, color = colors.onFabOpen, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
         modifier = modifier
-            // pressed, all that follows shrinks: shadow, background, ring
+            .focusRing(shape)
+            // pressed, all that follows shrinks: shadow and background too
             .clickable(source, BitikPress.fab, role = Role.Button, onClick = onClick)
-            .homeFocusRing(source, FabRadius)
             .bitikShadow(BitikTheme.shadows.fabOpen, shape)
             .background(colors.fabOpen, shape),
         measurePolicy = OpenFileLayout,
@@ -67,20 +64,24 @@ private object OpenFileLayout : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val home = BitikDimens.Home
         val icon = measurables[0].measure(Constraints())
-        val textX = (home.fabOpenPaddingStart + BitikDimens.Icon.fab + BitikSpace.gap9).toPx()
-        val end = home.fabOpenPaddingEnd.toPx()
-        // rounded like the width below: given exactly the width that it asked for, the text must still fit
-        val room = if (constraints.hasBoundedWidth) (constraints.maxWidth - textX - end).roundToInt().coerceAtLeast(0) else Constraints.Infinity
-        val text = measurables[1].measure(Constraints(maxWidth = room))
-        val width = constraints.constrainWidth((textX + text.width + end).roundToInt())
+        val text = measurables[1].measure(Constraints(maxWidth = if (constraints.hasBoundedWidth) openFileTextRoom(constraints.maxWidth) else Constraints.Infinity))
+        val width = constraints.constrainWidth(openFileWidth(text.width))
         // 52 dp, more only if the text itself were higher
         val height = constraints.constrainHeight(max(home.fabHeight.roundToPx(), text.height))
         return layout(width, height) {
             icon.placeRelative(home.fabOpenPaddingStart.roundToPx(), ((height - icon.height) / 2f).roundToInt())
-            text.placeRelative(textX.roundToInt(), ((height - text.height) / 2f).roundToInt())
+            text.placeRelative(openFileTextStart().roundToInt(), ((height - text.height) / 2f).roundToInt())
         }
     }
 }
+
+internal fun Density.openFileTextStart(): Float = (BitikDimens.Home.fabOpenPaddingStart + BitikDimens.Icon.fab + BitikSpace.gap9).toPx()
+
+internal fun Density.openFileWidth(text: Int): Int = (openFileTextStart() + text + BitikDimens.Home.fabOpenPaddingEnd.toPx()).roundToInt()
+
+/** Rounded like the width: a button that is given exactly the width it asked for must still have room for its text. */
+internal fun Density.openFileTextRoom(width: Int): Int =
+    (width - openFileTextStart() - BitikDimens.Home.fabOpenPaddingEnd.toPx()).roundToInt().coerceAtLeast(0)
 
 /** The small round floating button of the home page (`.fab-new`): a new document. It has only an icon, so [label] is what it is called. */
 @Composable
@@ -90,9 +91,9 @@ fun NewDocumentButton(label: String, onClick: () -> Unit, modifier: Modifier = M
     val shape = BitikTheme.shapes.fab
     Box(
         modifier
+            .focusRing(shape)
             .clickable(source, BitikPress.fab, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }
-            .homeFocusRing(source, FabRadius)
             .size(BitikDimens.Home.fabNewWidth, BitikDimens.Home.fabHeight)
             .bitikShadow(BitikTheme.shadows.fabNew, shape)
             .background(colors.chrome, shape)
