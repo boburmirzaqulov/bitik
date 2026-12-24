@@ -36,6 +36,7 @@ google-services.json
 
 # Bitik: never commit the upload key, generated assets or downloaded libraries
 keys/
+.keys-new.*/
 parol.txt
 *.apks
 libs/

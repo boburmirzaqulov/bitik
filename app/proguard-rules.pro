@@ -11,7 +11,8 @@
 -dontobfuscate
 -keepattributes SourceFile,LineNumberTable
 
-# R8 only removes unused code for now: without -dontoptimize it renumbers lines and replaces file names, and a
+# No inlining, merging or renumbering for now (R8 still simplifies inside methods and widens access): without
+# -dontoptimize it renumbers lines and replaces file names, and a
 # stack trace in the journal could no longer be read without the mapping file. Revisit when Compose arrives
 # (its speed depends on R8's optimisations); the mapping then travels inside every .aab.
 -dontoptimize
