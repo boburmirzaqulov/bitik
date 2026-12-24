@@ -12,7 +12,7 @@ class CssRule(val media: String, val selector: String, val declarations: List<Pa
 
 /**
  * As much of a CSS parser as the design tokens need. It must fail loudly rather than skip what it does not understand:
- * at-rules other than `@media` and `@keyframes`, and rules nested in rules, are an error.
+ * at-rules other than `@media`, `@container` (taken like a media query) and `@keyframes`, and rules nested in rules, are an error.
  */
 object Css {
     fun parse(css: String): List<CssRule> = parse(css.replace(Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL), ""), "")
@@ -32,7 +32,7 @@ object Css {
             val head = css.substring(i, open).trim().replace(Regex("""\s+"""), " ")
             val body = css.substring(open + 1, end - 1)
             when {
-                head.startsWith("@media") -> { require(media.isEmpty()) { "a media query in a media query: $head" }; out += parse(body, head) }
+                head.startsWith("@media") || head.startsWith("@container") -> { require(media.isEmpty()) { "a media query in a media query: $head" }; out += parse(body, head) }
                 head.startsWith("@keyframes") -> out += CssRule(media, head, listOf("" to body.trim()))
                 else -> {
                     require('@' !in head) { "the test does not understand `$head`" }
@@ -84,10 +84,10 @@ object Css {
 /**
  * The web's notation for a text size that follows the phone: `var(--sp15,15px)` is 15 sp (web/textsize.js,
  * docs/large-text.md). The tokens are the sizes at 100 %, so the CSS is compared as it is there: the px behind the comma.
- * A length that follows a text size, `calc(var(--sp10,10px) * 3.6)`, becomes what it comes to at 100 % too, `36px`.
+ * A length that follows a text size, `calc(36px * var(--x10,1))`, becomes what it comes to at 100 % too, `36px`.
  */
 object CssSp {
-    private val SP = Regex("""var\(\s*--sp([^,()]*?)\s*(?:,\s*([^()]*?)\s*)?\)""")
+    private val SP = Regex("""var\(\s*--(sp|x)(?=[\d,)])([^,()]*?)\s*(?:,\s*([^()]*?)\s*)?\)""")
 
     /** [text] (a style sheet or a whole page) as it is at 100 %. What is not written as it must be goes to [problem]. */
     fun at100(text: String, problem: (String) -> Unit): String {
@@ -107,8 +107,11 @@ object CssSp {
     }
 
     private fun plain(text: String, problem: (String) -> Unit) = SP.replace(text) { m ->
-        val (name, px) = m.destructured
-        if (Regex("""\d+(?:\.5)?px""").matches(px) && name == px.removeSuffix("px").replace('.', '-')) px
+        val (kind, name, px) = m.destructured
+        if (kind == "x") {
+            if (!Regex("""\d+(?:-5)?""").matches(name) || px != "1") problem("`${m.value}`: how much larger a text of N sp is must be written like var(--x15-5,1)")
+            "1"
+        } else if (Regex("""\d+(?:\.5)?px""").matches(px) && name == px.removeSuffix("px").replace('.', '-')) px
         else { problem("`${m.value}`: the name and the size at 100 % must be the same number, like var(--sp15-5,15.5px)"); px.ifEmpty { "0px" } }
     }
 

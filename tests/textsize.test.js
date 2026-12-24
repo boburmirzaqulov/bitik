@@ -99,6 +99,7 @@ function sourceProblems(file, text, used = new Set()) {
   }
   // the name must never stand without its px: at 100 % and in a plain browser the px is all there is
   for (const [m] of text.matchAll(/var\(\s*--sp[^)]*\)/g)) if (!FOLLOWS.test(m)) out.push(`${file}: ${m}: must be written like var(--sp15-5,15.5px)`);
+  for (const [m] of text.matchAll(/var\(\s*--x\d[^)]*\)/g)) { const x = /^var\(--x(\d+(?:-5)?),1\)$/.exec(m); if (!x || !L.FIXTURE.sp.includes(+x[1].replace('-', '.'))) out.push(`${file}: ${m}: must be written like var(--x15-5,1), with a size that web/textsize.js asks the phone for`); }
   for (const [m] of text.matchAll(/line-height\s*:\s*[\d.]+(?:px|pt)|letter-spacing\s*:\s*-?[\d.]+px|(?<![\w-])[\d.]+rem\b/g)) out.push(`${file}: ${m}: does not follow the text; use a number or em`);
   return out;
 }
@@ -130,9 +131,12 @@ test('the guard notices a font size that bypasses the mechanism, wherever it is 
   bad('web/index.html', css('font-size:var(--sp48,48px)'), /not one of the sizes/);
   bad('web/index.html', css('font-size:var(--sp15)'), /must be written like/);
   bad('web/index.html', css('height:calc(var(--sp10) * 3)'), /must be written like/);
+  for (const v of ['var(--x10)', 'var(--x10,2)', 'var(--x10.5,1)', 'var(--x48,1)']) bad('web/index.html', css(`width:calc(36px * ${v})`), /must be written like var\(--x15-5,1\)/);
+  bad('web/index.html', css('font-size:calc(15px * var(--x15,1))'), /does not follow/);
+  bad('web/index.html', '<style>@container (max-width:30em){.new{font-size:15px}}</style>', /does not follow/);
   bad('web/index.html', css('line-height:18px'), /does not follow the text/);
   bad('web/index.html', css('letter-spacing:1px'), /does not follow the text/);
-  assert.deepEqual(sourceProblems('web/index.html', css('font:600 var(--sp15-5,15.5px)/1.2 var(--ui)') + css('font-size:var(--sp15,15px);width:calc(var(--sp10,10px) * 3.6);font:inherit')), []);
+  assert.deepEqual(sourceProblems('web/index.html', css('font:600 var(--sp15-5,15.5px)/1.2 var(--ui)') + css('font-size:var(--sp15,15px);width:calc(36px * var(--x10,1));font:inherit')), []);
 });
 
 test('the Android side: no text zoom for the pages, a new font size does not restart the two screens, the page is told', () => {
@@ -242,6 +246,20 @@ test('the page asks the Android bridge, with its own object', T, async () => {
   const page = await app.open(browser, 'index.html', { ...PHONE, seed: `window.BitikAndroid = new Proxy({}, { get: (t, k) => k === 'textSizes' ? function (sp) { if (this !== window.BitikAndroid) throw new Error('Java bridge method can not be invoked on a non-injected object'); const a = ${answer}; return JSON.stringify({ scale: a.scale, phone: a.phone, px: JSON.parse(sp).map(n => a.px[n]) }); } : () => {} });` });
   assert.deepEqual(await page.evaluate(() => [BitikText.scale, getComputedStyle(document.body).fontSize]), [1.3, '19.5px']);
   assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
+
+test('a length can follow a text, and a rule can be for larger text only: none of it at 100 %', T, async () => {
+  const page = await L.openAt(browser, 'index.html', 1, PHONE);
+  await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', `<style>#t{position:fixed;width:calc(36px * var(--x10,1));height:max(84px, calc(84px * (1 + (var(--x12,1) - 1) / 2)));z-index:1}:root[data-text="larger"] #t{z-index:2}
+    #q{container-type:inline-size;width:600px;font-size:var(--sp14,14px)}@media (max-width:419.98px){}@container (max-width:29.99em){#q i{z-index:7}}</style><div id="t"></div><div id="q"><i></i></div>`));
+  const got = async (scale, android) => { await L.setPhone(page, scale, { android }); return page.evaluate(() => { const c = getComputedStyle(document.querySelector('#t')); return [c.width, c.height, c.zIndex, getComputedStyle(document.querySelector('#q i')).zIndex].join(' '); }); };
+  assert.equal(await got(1), '36px 84px 1 auto');
+  assert.equal(await got(2), '72px 126px 2 7', '30 letters of 14 sp are 780 px now: 600 are too few');
+  assert.equal(await got(1.3, 13), '46.7969px 96.5938px 2 auto', 'to the 64th of a px in which a browser lays out');
+  assert.equal(await got(.85), '30.5938px 84px 1 auto');
+  assert.equal(await got(1), '36px 84px 1 auto');
+  assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-text')), null);
   await page.context().close();
 });
 
@@ -410,6 +428,8 @@ test('the judge says nothing about a sound screen, nor about what was so at 100 
     'a long list that scrolls under a floating button': '<div style="position:absolute;inset:0"><div style="height:100%;overflow-y:auto;padding-bottom:120px">' + '<button style="display:block;width:100%;min-height:56px;font:inherit">Hisobot</button>'.repeat(20) + '</div><button style="position:absolute;right:16px;bottom:20px;min-height:52px;font:inherit">Fayl oçiş</button></div>',
     'a strip that scrolls sideways': '<div style="display:flex;overflow-x:auto;gap:8px">' + '<button style="flex:none;min-height:44px;font:inherit">Varaq</button>'.repeat(9) + '</div>',
     'a name with "…"': '<div style="width:120px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Hisobot</div>',
+    'a name with "…" at 100 % too, in a card that cuts': '<div style="overflow:hidden;width:200px"><div style="display:flex;align-items:center"><span style="min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Ijara shartnomasi 2026-yil yanvar.pdf</span><button style="flex:none;font:inherit;min-height:44px">Oçiş</button></div></div>',
+    'a name of two lines, the rest cut': '<div style="overflow:hidden;width:150px"><div style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;height:2.5em;line-height:1.25;overflow:hidden">Ijara shartnomasi 2026-yil yanvar oyi uçun</div></div>',
     'a label for screen readers': '<span style="position:absolute;width:1px;height:1px;overflow:hidden">Boşqa amallar uçun bosib turing</span><b>Matn</b>',
     'damage of 100 %': '<div style="height:8px;overflow:hidden;font-size:15px">Kesilgan</div>',
   };

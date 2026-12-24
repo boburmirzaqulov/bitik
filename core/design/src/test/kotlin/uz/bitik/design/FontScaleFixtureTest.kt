@@ -40,11 +40,7 @@ class FontScaleFixtureTest {
     }
 
     @Test fun `Compose has the sizes of Android 15 and 16`() {
-        for ((scale, dp) in table("15")) {
-            // at 1.1 Android has a row of its own, Compose works it out from its neighbours: 15 sp are 16.5 there and 16.57 here
-            val allowed = if (scale == 1.1) .08 else .002
-            assertTrue(furthest(scale, dp) <= allowed, "at $scale Compose is ${furthest(scale, dp)} dp away")
-        }
+        for ((scale, dp) in table("15")) assertTrue(furthest(scale, dp) <= .002, "at $scale Compose is ${furthest(scale, dp)} dp away")
     }
 
     @Test fun `up to Android 13 it is the plain factor, on 14 below 115 percent`() {

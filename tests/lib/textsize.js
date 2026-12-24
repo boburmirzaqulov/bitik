@@ -133,9 +133,10 @@ function survey(sel) {
     const mid = (q.t + q.b) / 2; if (e.localName !== 'textarea') lines.push({ e, a: around(e, false), s, field: true, box: { l: q.l, r: Math.min(q.r, q.l + m.width), t: mid - high / 2, b: mid + high / 2 } });
   }
   for (const L of lines) {
-    const { e, a } = L, what = `${short(L.s)} in ${name(e)}`; let gone = false;
+    const { e, a } = L, what = `${short(L.s)} in ${name(e)}`; let gone = false, left = L.box;          // left: what the boxes further in have not cut off yet
     for (const h of a.hide) {
-      const far = by(L.box, h.box)[h.k]; if (far <= EPS) continue;
+      if (left.r <= left.l || left.b <= left.t) break;
+      const far = by(left, h.box)[h.k]; left = cut(left, h.box); if (far <= EPS) continue;
       if (h.dots || h.clamp || (h.k === 'x' && a.hide.some(o => o.clamp))) look.set('shortened ' + id(e), 'shortened: ' + what); else say('clipped', e, `${what} is cut off by ${px(far)} (${h.k === 'x' ? 'sideways' : 'above or below'}) at ${name(h.e)}`, far);
       gone = true;
     }
@@ -186,8 +187,8 @@ function survey(sel) {
     if (!hit || !(e.contains(hit) || hit.contains(e))) say('out of reach', e, `the control ${sizes[id(e)].what}${hit ? ' lies under ' + name(hit) : ' has no place on the screen'}`);
   }
   /* a text under something painted over it. (Something that lets touches through is not found this way: the pairs above are.) */
-  const over = L => { const r = L.e.getBoundingClientRect(), dx = r.left - L.at.left, dy = r.top - L.at.top, y = (L.box.t + L.box.b) / 2 + dy;
-    for (const x of [L.box.l + 2, (L.box.l + L.box.r) / 2, L.box.r - 2]) { const h = document.elementFromPoint(x + dx, y); if (h && !L.e.contains(h) && !h.contains(L.e)) return h; } return null; };
+  const over = L => { const r = L.e.getBoundingClientRect(), dx = r.left - L.at.left, dy = r.top - L.at.top, q = L.seen, y = (q.t + q.b) / 2 + dy;
+    for (const x of q.r - q.l < 5 ? [] : [q.l + 2, (q.l + q.r) / 2, q.r - 2]) { const h = document.elementFromPoint(x + dx, y); if (h && !L.e.contains(h) && !h.contains(L.e)) return h; } return null; };
   for (const L of lines) {
     if (L.gone || L.field || st(L.e).pointerEvents === 'none') continue;
     if (L.a.x || L.a.y) L.e.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });

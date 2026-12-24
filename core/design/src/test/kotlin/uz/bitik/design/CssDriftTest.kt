@@ -76,16 +76,19 @@ class CssDriftTest {
     @Test fun `a line height where there was none`() = expect("type.settingsTitle", "line height is 1.2", of = changed(SETTINGS_TITLE, "font-size:var(--sp22,22px);font-weight:700;line-height:1.2}"))
     @Test fun `a text size whose name is not its px`() {
         expect("var(--sp22,23px)", "size is 23", problems = 2, of = changed(SETTINGS_TITLE, "font-size:var(--sp22,23px);font-weight:700}"))
-        for (v in listOf("var(--sp22)", "var(--sp15.5,15.5px)", "var(--sp15-3,15.3px)", "var(--spfoo,15px)", "var(--sp15,15)"))
+        for (v in listOf("var(--sp22)", "var(--sp15.5,15.5px)", "var(--sp15-3,15.3px)", "var(--sp,15px)", "var(--sp15,15)"))
             assertTrue(CssDrift(rule(".paper{font-size:$v}"), kotlin).problems().any { "must be the same number" in it }, v)
     }
     @Test fun `a length that follows a text size is compared as it is at 100 %`() {
         fun at100(css: String) = CssSp.at100(css) { error(it) }
         assertEquals("width:36px;height:84px", at100("width:calc(var(--sp10,10px) * 3.6);height:calc(42px + var(--sp12,12px)*3.5)"))
         assertEquals("a:calc(100% - 15px);b:calc(24px + env(x,0px));c:max(44px, 15px)", at100("a:calc(100% - var(--sp15,15px));b:calc(24px + env(x,0px));c:max(44px, var(--sp15,15px))"))
-        val tile = changed("width:36px;height:36px", "width:calc(var(--sp10,10px) * 3.6);height:calc(var(--sp10,10px) * 3.6)")
+        assertEquals("width:36px;margin:max(44px, 20px)", at100("width:calc(36px * var(--x10,1));margin:max(44px, calc(20px * (1 + (var(--x12-5,1) - 1) / 2)))"))
+        val tile = changed("width:36px;height:36px", "width:calc(36px * var(--x10,1));height:calc(36px * var(--x10,1))")
         assertEquals(emptySet(), CssDrift(tile, kotlin).problems().toSet() - already)
-        expect("dimens.Home.fileTile", of = changed("width:36px;height:36px", "width:calc(var(--sp10,10px) * 3.7);height:36px"))
+        expect("dimens.Home.fileTile", of = changed("width:36px;height:36px", "width:calc(37px * var(--x10,1));height:36px"))
+        for (v in listOf("var(--x10,2)", "var(--x10)", "var(--x10.5,1)"))
+            assertTrue(CssDrift(rule(".paper{width:calc(36px * $v)}"), kotlin).problems().any { "must be written like" in it }, v)
     }
     @Test fun `an underline`() = expect("type.toastAction", "underline", of = changed("padding:4px 2px;text-decoration:underline", "padding:4px 2px"))
 
@@ -132,6 +135,7 @@ class CssDriftTest {
     }
     @Test fun `a new media query`() {
         expect("(min-width:900px)", of = rule("@media (min-width:900px){.x{margin:0}}"))
+        expect("@container (max-width:30em)", of = rule("@container (max-width:30em){.x{margin:0}}"))
         expect("(max-height:300px)", of = rule("@media (max-height:300px){.x{margin:0}}"))
     }
     @Test fun `a changed breakpoint`() {
