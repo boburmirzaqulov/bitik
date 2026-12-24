@@ -57,7 +57,7 @@ svg.i{width:22px;height:22px;flex:none}
 .btn:active{transform:scale(.99)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-size:var(--sp16-5,16.5px);padding:16px;font-weight:600}
 .btn.small{padding:8px 12px;font-size:var(--sp14,14px);border-radius:10px}
-.tag{display:inline-grid;place-items:center;min-width:44px;height:28px;padding:0 6px;border-radius:7px;font:700 var(--sp11,11px)/1 var(--ui);letter-spacing:.04em;color:#fff;background:var(--fc,var(--f-other))}
+.tag{display:inline-grid;place-items:center;min-width:44px;min-height:28px;padding:0 6px;border-radius:7px;font:700 var(--sp11,11px)/1 var(--ui);letter-spacing:.04em;color:#fff;background:var(--fc,var(--f-other))}
 .icon-btn{width:42px;height:42px;display:grid;place-items:center;border:0;background:none;border-radius:10px;cursor:pointer;color:var(--muted);flex:none}
 .icon-btn:active{background:var(--chrome-2)}
 
@@ -206,16 +206,24 @@ svg.i{width:22px;height:22px;flex:none}
 .v-top .tt span{font-size:var(--sp12,12px);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .v-top .icon-btn{color:var(--ink)}
 .toast .tact{margin-left:14px;border:0;background:none;color:var(--accent-soft);font:600 var(--sp14,14px) var(--ui);cursor:pointer;padding:4px 2px;text-decoration:underline}
-.vbody{flex:1;min-height:0;overflow:auto;position:relative;-webkit-overflow-scrolling:touch}
+.vbody{flex:1;min-height:0;overflow:auto;position:relative;-webkit-overflow-scrolling:touch;font-size:var(--sp15,15px)}          /* the body's size again: #viewer has another, to be asked in */
 /* find in document */
 .findbar{flex:none;display:flex;align-items:center;gap:4px;background:var(--chrome);border-bottom:1px solid var(--line);padding-block:6px;min-width:0}
 .findbar[hidden]{display:none}
-.findbar input{flex:1;min-width:0;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg,transparent);color:var(--ink);font:var(--sp15,15px) var(--ui);padding:0 12px;outline:none}
+.findbar input{flex:1;min-width:0;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg,transparent);color:var(--ink);font:var(--sp15,15px) var(--ui);padding:0 12px;outline:none}
 .findbar input:focus{border-color:var(--accent)}
 .findbar.none input{border-color:var(--danger)}
-.findbar .cnt{flex:none;min-width:58px;text-align:center;font-size:var(--sp13,13px);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.findbar .cnt{flex:none;min-width:calc(58px * var(--x13,1));text-align:center;font-size:var(--sp13,13px);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .findbar .icon-btn{color:var(--ink)}
 .findbar .icon-btn:disabled{opacity:.35}
+/* larger text: when the field would be left with room for fewer than five of its letters, it gets a line of its own, and the counter
+   and the buttons go under it at the right edge. In a row that runs from the right and wraps upwards the field is the last one, so it
+   is the field that leaves the line; the order on the screen and for the keyboard stays what it is. */
+:root[data-text="larger"] .findbar{flex-flow:row-reverse wrap-reverse}
+:root[data-text="larger"] .findbar input{order:4;flex-basis:calc(5em + 26px)}
+:root[data-text="larger"] .findbar .cnt{order:3}
+:root[data-text="larger"] #findPrev{order:2}
+:root[data-text="larger"] #findNext{order:1}
 ::highlight(bk-find){background-color:#FFE066;color:#111}
 ::highlight(bk-find-cur){background-color:#FF8A1F;color:#111}
 .pdfhl{position:absolute;inset:0;pointer-events:none;z-index:1}
@@ -225,9 +233,12 @@ svg.i{width:22px;height:22px;flex:none}
 #viewer.full .v-top,#viewer.full .vfoot,#viewer.full .findbar{display:none}
 .vfoot{flex:none;background:var(--chrome);border-top:1px solid var(--line);display:flex;align-items:center;gap:6px;padding-block:6px;min-width:0}
 .vfoot .sp{flex:1}
+/* larger text: what has no room in the line goes to the next one, the copy button to its right end */
+:root[data-text="larger"] .vfoot{flex-wrap:wrap}
+:root[data-text="larger"] .vfoot #copyBtn{margin-left:auto}
 .vfoot .lbl{font-size:var(--sp13,13px);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;flex:none}
-.seg button{border:0;background:none;padding:7px 11px;font-size:var(--sp13-5,13.5px);cursor:pointer}
+.seg button{border:0;background:none;min-height:30px;padding:7px 11px;font-size:var(--sp13-5,13.5px);cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:var(--sp14,14px)}
 .loading div{display:flex;flex-direction:column;align-items:center;gap:12px}
@@ -239,8 +250,14 @@ svg.i{width:22px;height:22px;flex:none}
 .pill.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .editbar{flex:none;display:flex;align-items:center;gap:8px;background:var(--accent-soft);border-bottom:1px solid var(--line);padding-block:7px;font-size:var(--sp13-5,13.5px);min-width:0}
 .editbar span{flex:1;min-width:0;line-height:1.35}
-.cellbar input{flex:1;min-width:0;height:38px;border:1px solid var(--accent);border-radius:8px;padding:0 10px;background:var(--paper);color:#000;font-size:var(--sp16,16px)}
-.cellbar .ok{flex:none;height:38px;border:0;border-radius:8px;padding:0 14px;background:var(--accent);color:var(--on-accent);font-weight:600;cursor:pointer}
+.editbar .btn{min-height:35px}
+/* larger text: when the longest word has no room beside the button, the button goes under the text, to the right edge. And the text scrolls
+   after a quarter of the screen's height: it would leave a small screen no table, and with the keyboard up no field to type in either. */
+:root[data-text="larger"] .editbar{flex-wrap:wrap}
+:root[data-text="larger"] .editbar span{flex-basis:min-content;max-height:25vh;overflow-y:auto;overflow-wrap:break-word}
+:root[data-text="larger"] .editbar .btn{margin-left:auto}
+.cellbar input{flex:1;min-width:0;min-height:38px;border:1px solid var(--accent);border-radius:8px;padding:0 10px;background:var(--paper);color:#000;font-size:var(--sp16,16px)}
+.cellbar .ok{flex:none;min-height:38px;border:0;border-radius:8px;padding:0 14px;background:var(--accent);color:var(--on-accent);font-weight:600;cursor:pointer}
 .dlg-back{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:35;display:grid;place-items:center;padding:16px}
 .dlg{background:var(--chrome);border-radius:16px;padding:18px;max-width:360px;width:100%;display:flex;flex-direction:column;gap:12px;box-shadow:0 16px 40px rgba(0,0,0,.3)}
 .dlg p{margin:0;line-height:1.45}
@@ -253,7 +270,7 @@ svg.i{width:22px;height:22px;flex:none}
 .diag-acts{display:flex;flex-wrap:wrap;gap:8px}
 .diag-acts .btn{flex:1 1 auto}
 .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:10px 0 6px;font-size:var(--sp14,14px);min-width:0}
-.crumbs button{border:0;background:none;color:var(--accent);font-weight:500;padding:6px 6px;border-radius:7px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crumbs button{border:0;background:none;color:var(--accent);font-weight:500;min-height:29px;padding:6px 6px;border-radius:7px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crumbs button:last-child{color:var(--ink);cursor:default}
 .crumbs .sep{color:var(--muted)}
 .arc-list{list-style:none;margin:0;padding:0 0 28px;display:flex;flex-direction:column;gap:6px}
@@ -311,7 +328,7 @@ svg.i{width:22px;height:22px;flex:none}
    holds it, so it sits just above the footer when there is one and above the screen edge when there is not */
 .rdbar{flex:none;height:0;position:relative;z-index:6}
 .rdpill{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:4px;max-width:calc(100vw - 16px);background:var(--chrome);color:var(--ink);border:1px solid var(--line);border-radius:999px;box-shadow:0 6px 22px rgba(0,0,0,.18);white-space:nowrap}
-.rdpill button{min-width:46px;height:46px;border:0;border-radius:999px;background:none;color:var(--ink);font:600 var(--sp14-5,14.5px)/1 var(--ui);padding:0 16px;cursor:pointer;flex:none}
+.rdpill button{min-width:46px;min-height:46px;border:0;border-radius:999px;background:none;color:var(--ink);font:600 var(--sp14-5,14.5px)/1 var(--ui);padding:0 16px;cursor:pointer;flex:none}
 .rdpill button:active{background:var(--chrome-2)}
 .rdpill button:disabled{opacity:.35;cursor:default}
 .rdpill .rdseg,.rdpill .rdsize{display:flex;align-items:center;gap:2px}
@@ -323,6 +340,15 @@ svg.i{width:22px;height:22px;flex:none}
 .rdpill .rdsize .sm{font-size:var(--sp14,14px)}
 .rdpill .rdsize .lg{font-size:var(--sp20,20px)}
 .rdpill .rdval{min-width:50px;text-align:center;font-size:var(--sp14,14px);font-weight:600;font-variant-numeric:tabular-nums}
+/* larger text: what has no room in one line takes two (the two views, under them Aa), and each button is as wide as its line. An element
+   placed from the middle of the screen would be told it has half of it, so here it is placed from both sides. The line between the groups would
+   be left alone at the end of a line: the gap stands for it. */
+:root[data-text="larger"] .rdpill{left:8px;right:8px;width:fit-content;margin:0 auto;transform:none;flex-wrap:wrap;justify-content:center;gap:2px 11px;border-radius:26px}
+:root[data-text="larger"] .rdpill .rdseg{flex-wrap:wrap;justify-content:center}
+:root[data-text="larger"] .rdpill .rdseg button,:root[data-text="larger"] .rdpill .rdaa{flex:1 0 auto}
+:root[data-text="larger"] .rdpill .rdsep{display:none}
+/* ... and what the switch is higher than its 56 px, the page gets under its end (--rdh: readPill) */
+:root[data-text="larger"] .zwrap{margin-bottom:max(0px,calc(var(--rdh,56px) - 56px))}
 .rdpill.busy .rdseg button[aria-pressed="true"]{color:transparent;background:var(--accent) radial-gradient(circle,var(--on-accent) 0 3px,transparent 3.5px) center/12px 12px no-repeat}
 #viewer.full .rdbar,#viewer:has(#findIn:focus) .rdbar{display:none}
 @media (prefers-reduced-motion:no-preference){.rdpill button{transition:background-color .15s,color .15s}}
@@ -359,7 +385,7 @@ table.grid td.ed{background:#FFF6CC}
 .sheet-wrap.editing table.grid td{cursor:cell}
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
 .tabs::-webkit-scrollbar{display:none}
-.tabs button{border:1px solid var(--line);background:var(--chrome);border-radius:8px;padding:7px 12px;font-size:var(--sp13-5,13.5px);white-space:nowrap;cursor:pointer}
+.tabs button{border:1px solid var(--line);background:var(--chrome);border-radius:8px;min-height:32px;padding:7px 12px;font-size:var(--sp13-5,13.5px);white-space:nowrap;cursor:pointer}
 .tabs button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 .cellbar{flex:none;background:var(--chrome);border-top:1px solid var(--line);padding-block:7px;font-size:var(--sp13-5,13.5px);display:flex;gap:10px;min-width:0;align-items:center}
 .cellbar b{color:var(--accent);font-variant-numeric:tabular-nums;flex:none}
@@ -388,11 +414,14 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 .audio-card .disc{width:120px;height:120px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;color:var(--accent)}
 .audio-card .disc svg{width:52px;height:52px}
 .info-card{max-width:520px;margin:32px auto;padding:24px 20px;background:var(--chrome);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center}
-.info-card .tag{min-width:64px;height:40px;font-size:var(--sp14,14px);border-radius:10px}
+.info-card .tag{min-width:64px;min-height:40px;font-size:var(--sp14,14px);border-radius:10px}
 .info-card p{margin:0;color:var(--muted);line-height:1.5;font-size:var(--sp14-5,14.5px)}
 .info-card .acts{display:flex;flex-direction:column;gap:8px;width:100%}
+/* larger text: a file name without a space in it is broken rather than let out of the card */
+:root[data-text="larger"] .info-card>b,:root[data-text="larger"] .audio-card>b{max-width:100%;overflow-wrap:anywhere}
+:root[data-text="larger"] .info-card .btn,:root[data-text="larger"] .audio-card .btn{overflow-wrap:anywhere}          /* and a word wider than its button */
 .pw{display:flex;flex-direction:column;gap:10px;max-width:360px;margin:40px auto;padding:20px;background:var(--chrome);border:1px solid var(--line);border-radius:14px}
-.pw input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--paper);color:#000;font-size:var(--sp16,16px)}
+.pw input{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--paper);color:#000;font-size:var(--sp16,16px)}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
 
 /* ---------- viewer chrome: one menu sheet, floating page counter, zoom HUD, photos on black, night reading ---------- */
@@ -408,8 +437,23 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
   #editBtn #editLbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .v-top{gap:4px}
   .v-top .tt{padding-left:4px}
-  #vTag{min-width:36px;height:30px;padding:0 4px;font-size:var(--sp10,10px);letter-spacing:.02em}
+  #vTag{min-width:36px;min-height:30px;padding:0 4px;font-size:var(--sp10,10px);letter-spacing:.02em}
 }
+/* The same on a wider screen while the text is larger: the 420 px grow as the words of the edit button do (14 sp). @media does not know
+   the text size, a container counts in letters of its own: 30 of 14 sp are those 420 px. Smaller text makes it give way earlier, so
+   the rule above stays. Nothing in the viewer takes its size from #viewer: the bars' parts have their own, and .vbody has the body's again. */
+#viewer{container-type:inline-size;font-size:var(--sp14,14px)}
+@container (max-width:29.99em){
+  #editBtn{width:42px;height:42px;padding:0;justify-content:center;border:0;border-radius:21px;background:none;color:var(--ink)}
+  #editBtn svg{width:22px;height:22px}
+  #editBtn.on{background:var(--accent);color:var(--on-accent)}
+  #editBtn #editLbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .v-top{gap:4px}
+  .v-top .tt{padding-left:4px}
+  #vTag{min-width:36px;min-height:30px;padding:0 4px;font-size:var(--sp10,10px);letter-spacing:.02em}
+}
+/* larger text: the name has room for fewer than 8 of its letters, and the facts under it say the type anyway (fitBar) */
+:root[data-text="larger"] #vTag.gone{position:absolute;visibility:hidden}
 .vsheet-back{position:fixed;inset:0;z-index:32;background:rgba(0,0,0,0);transition:background-color .2s ease;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
 .vsheet-back.open{background:rgba(0,0,0,.45)}
 .vsheet{width:100%;max-width:560px;max-height:calc(100% - 24px);display:flex;flex-direction:column;background:var(--chrome);color:var(--ink);border-radius:22px 22px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.3);
@@ -427,6 +471,14 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 .vs-row .vs-ic.fill svg path{fill:currentColor}
 .vs-row .vs-lbl{flex:1;min-width:0}
 .vs-row .vs-val{color:var(--muted);font-size:var(--sp14,14px);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* larger text: a value that has no room beside its text in one line goes under it, where the text begins: the row's own padding takes the
+   icon in, so a second line starts there, and the icon with its gap counts as nothing, so a text as wide as the line stays beside it. The
+   icon stays in the middle of the text. A row with a switch is left alone: the switch never moves. */
+:root[data-text="larger"] .vs-row:has(.vs-val){flex-wrap:wrap;align-content:center;gap:2px 14px;padding-left:53px}
+:root[data-text="larger"] .vs-row:has(.vs-val) .vs-ic{margin-left:-35px}
+:root[data-text="larger"] .vs-row:has(.vs-val) .vs-lbl{flex-basis:auto;max-width:100%}
+:root[data-text="larger"] .vs-row .vs-val{white-space:normal}
+:root[data-text="larger"] .vs-row .vs-lbl{overflow-wrap:break-word}          /* a word wider than the whole line: not into the switch */
 .vs-sw{flex:none;width:46px;height:28px;border-radius:14px;background:var(--line);position:relative;transition:background-color .15s}
 .vs-sw::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:12px;background:var(--chrome);box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
 .vs-row[aria-checked="true"] .vs-sw{background:var(--accent)}
@@ -438,6 +490,12 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 .vd-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 16px;margin:0;font-size:var(--sp14-5,14.5px)}
 .vd-facts dt{color:var(--muted)}
 .vd-facts dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+/* larger text in a narrow dialog (fewer than 17 letters wide): a value goes under its name, 2 px below it, and has the whole line */
+:root[data-text="larger"] .vd-facts{container-type:inline-size}
+@container (max-width:16.99em){
+  :root[data-text="larger"] .vd-facts dt,:root[data-text="larger"] .vd-facts dd{grid-column:1 / -1}
+  :root[data-text="larger"] .vd-facts dd{margin-top:-7px}
+}
 .vd-field{display:flex;flex-direction:column;gap:6px;font-size:var(--sp14,14px);color:var(--muted)}
 .vd-field input{height:48px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--desk);color:var(--ink);font:var(--sp18,18px) var(--ui);font-variant-numeric:tabular-nums;outline:none}
 .vd-field input:focus{border-color:var(--accent)}
@@ -453,11 +511,12 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 .vd-acts .btn{min-height:44px;min-width:88px}
 /* "7 / 12": floats over the pages, shown while scrolling, fades when reading */
 .pgwrap{position:absolute;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;pointer-events:none;z-index:4}
-.pgpill{height:44px;min-width:72px;padding:0 20px;border:0;border-radius:22px;background:var(--ink);color:var(--chrome);font:600 var(--sp15,15px) var(--ui);font-variant-numeric:tabular-nums;box-shadow:0 6px 20px rgba(0,0,0,.28);cursor:pointer;
+.pgpill{min-height:44px;min-width:72px;padding:0 20px;border:0;border-radius:22px;background:var(--ink);color:var(--chrome);font:600 var(--sp15,15px) var(--ui);font-variant-numeric:tabular-nums;box-shadow:0 6px 20px rgba(0,0,0,.28);cursor:pointer;
   opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s linear .35s}
 .pgpill.show,.pgpill:focus-visible{opacity:.94;visibility:visible;pointer-events:auto;transition:opacity .15s ease}
-/* zoom percentage while zooming: under the top bar, away from the fingers */
-.zhud{position:absolute;left:50%;top:72px;transform:translateX(-50%);z-index:4;pointer-events:none;background:rgba(20,26,24,.82);color:#fff;font:600 var(--sp17,17px) var(--ui);font-variant-numeric:tabular-nums;padding:9px 16px;border-radius:12px;
+/* zoom percentage while zooming: under the top bar, away from the fingers. 72 px at 100 %, of which 18 and 15 are the bar's two lines of text:
+   they grow, and the bar with them */
+.zhud{position:absolute;left:50%;top:calc(39px + 18px * var(--x15-5,1) + 15px * var(--x12,1));transform:translateX(-50%);z-index:4;pointer-events:none;background:rgba(20,26,24,.82);color:#fff;font:600 var(--sp17,17px) var(--ui);font-variant-numeric:tabular-nums;padding:9px 16px;border-radius:12px;
   opacity:0;transition:opacity .3s ease}
 .zhud.show{opacity:1;transition:opacity .08s}
 /* a photo sits on black, edge to edge; Back and ⋮ float over it */
@@ -1196,6 +1255,22 @@ function errorText(err){
 const EDITABLE = ['docx','doc','rtf','odt','text','html','sheet','csv'];
 $('#backBtn').onclick = () => { if (!(window.bitikBackArchive && window.bitikBackArchive())) closeViewer(); };
 $('#editBtn').onclick = () => { if (!cur) return; if (cur.onEdit) cur.onEdit(); else openInEditor(); };
+/* Larger text: when the name would have room for fewer than 8 of its letters beside the type tag, the tag gives it its place; the line of
+   facts under the name says the type anyway (docs/large-text.md). CSS cannot ask how wide the tag's letters are, so this is measured. What
+   is asked does not depend on whether the tag is there now, so the answer cannot go back and forth; and nothing that is watched changes its
+   size when the tag goes. */
+function fitBar(){
+  const tag = $('#vTag'), tt = $('.v-top .tt');
+  let gone = false;
+  if (document.documentElement.dataset.text === 'larger' && tt.clientWidth && !$('#viewer').classList.contains('photo')) {
+    const gap = parseFloat(getComputedStyle(tt.parentNode).columnGap) || 0;
+    const room = tt.clientWidth - parseFloat(getComputedStyle(tt).paddingLeft) - (tag.classList.contains('gone') ? tag.offsetWidth + gap : 0);
+    gone = room < 8 * parseFloat(getComputedStyle($('#vName')).fontSize);
+  }
+  tag.classList.toggle('gone', gone);
+}
+if (window.ResizeObserver) { const ro = new ResizeObserver(fitBar); for (const e of [$('.v-top'), $('#vTag'), $('#editBtn')]) ro.observe(e); }
+document.addEventListener('bitik:text', fitBar);
 function openInEditor(){
   if (!cur) return;
   const base = cur.name.replace(/\.[^.]+$/, '');
@@ -2119,9 +2194,13 @@ function readPill(o){
   const relang = () => sync();
   document.addEventListener('bitik:lang', relang);
   sync();
+  /* With larger text the switch can take two lines. The page then ends that much later (.zwrap), so that its last line can still be read
+     above the switch; the document itself is not touched. */
+  const high = window.ResizeObserver ? new ResizeObserver(() => vbody.style.setProperty('--rdh', pill.offsetHeight + 'px')) : null;
+  if (high) high.observe(pill);
   /* while fingers pinch: the size they have reached, before a long document is laid out again */
   const preview = s => { open(true); size.querySelector('.rdval').textContent = s + '%'; };
-  return { sync, open, preview, busy: on => { pill.classList.toggle('busy', on); pill.setAttribute('aria-busy', String(on)); }, destroy(){ document.removeEventListener('pointerdown', outside, true); document.removeEventListener('bitik:lang', relang); bar.remove(); } };
+  return { sync, open, preview, busy: on => { pill.classList.toggle('busy', on); pill.setAttribute('aria-busy', String(on)); }, destroy(){ document.removeEventListener('pointerdown', outside, true); document.removeEventListener('bitik:lang', relang); if (high) high.disconnect(); vbody.style.removeProperty('--rdh'); bar.remove(); } };
 }
 
 /* Pinch in reading mode changes the text size in steps (each ~25% of finger spread is one step, with a tick), and the

@@ -398,6 +398,11 @@ class CssDrift(private val written: WebSources, private val kotlin: (name: Strin
             val css = Css.numbers(MEDIA.entries.single { it.value == query }.key.replace(Regex("[():]"), " "), "px").single().let { if (it % 1 == 0.0) it else Math.ceil(it) }.toFloat()
             if (kotlin(token, false) != css) problems += "$token is ${kotlin(token, false)} in Kotlin, $query is at $css"
         }
+        // "narrower than 420" again for larger text, in letters of the edit button's words: 29.99em of type.buttonSmall is "narrower than 30 × 14"
+        val letters = Css.numbers(MEDIA.entries.single { it.value == "@narrow-text" }.key.replace(Regex("[():]"), " "), "em").single()
+        val size = (kotlin("type.buttonSmall", false) as TextStyle).fontSize.value
+        if (Math.ceil(letters) * size != (kotlin("dimens.narrowScreen", false) as Float).toDouble())
+            problems += "@narrow-text is at $letters letters of $size sp: not dimens.narrowScreen (${kotlin("dimens.narrowScreen", false)})"
         return media.size
     }
 

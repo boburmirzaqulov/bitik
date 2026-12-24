@@ -354,9 +354,12 @@ function otherLines(was, now) {
   return now.flatMap((n, i) => n[0] === was[i][0] && [1, 2, 3, 4].every(k => same(n[k], was[i][k])) ? [] : [`"${was[i][0]}" ${was[i].slice(1).map(v => +v.toFixed(3))} -> "${n[0]}" ${n.slice(1).map(v => +v.toFixed(3))}`]).slice(0, 5);
 }
 
+/* 412 dp, a phone: at 420 the viewer's bar is the wide one at 100 % and the narrow one at 200 % (its limit grows with the edit button's
+   words, docs/large-text.md), and the type tag is 11 sp in the one and 10 sp in the other: no size to hold a text to */
+const DOCS = { viewport: { width: 412, height: 860 } };
 test('no kind of document changes with the phone\'s font size: the same boxes, the same letters, the same lines', T, async () => {
   for (const [file, sel] of FILES) {
-    const page = await L.openAt(browser, 'index.html', 1, { viewport: { width: 420, height: 860 } });
+    const page = await L.openAt(browser, 'index.html', 1, DOCS);
     await app.openFile(page, file);
     const was = await drawn(page, sel), lines = await inked(page, sel); assert.ok(was && was.length, `${file}: no ${sel}`);
     const texts = (await L.texts(page)).filter(t => t.doc);
@@ -369,7 +372,7 @@ test('no kind of document changes with the phone\'s font size: the same boxes, t
     assert.deepEqual(await drawn(page, sel), was, `${file}: the document was laid out differently at 200 %`);
     assert.deepEqual(page.errors, [], file);
     // and one that is opened on a phone at 200 % is what it is at 100 %
-    const big = await L.openAt(browser, 'index.html', 2, { viewport: { width: 420, height: 860 } });
+    const big = await L.openAt(browser, 'index.html', 2, DOCS);
     await app.openFile(big, file);
     assert.deepEqual(await drawn(big, sel), was, `${file}: opened at 200 % it is another`);
     assert.deepEqual(otherLines(lines, await inked(big, sel)), [], `${file}: opened at 200 % it has other lines`);

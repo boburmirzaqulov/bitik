@@ -152,6 +152,8 @@ class TextUse(val token: String, vararg val rules: String)
 
 val TEXT = listOf(
     TextUse("type.body", "body"),
+    // #viewer is 14 sp only to be asked how many letters of the edit button it is wide; what is shown in it has the body's size back
+    TextUse("type.body", "body", "#viewer", ".vbody"),
     TextUse("type.body", "body", "button,input,select"),
     TextUse("type.body", "body", ".s-row,.s-sw"),
     TextUse("type.body", "body", ".findbar input"),
@@ -208,6 +210,7 @@ val TEXT = listOf(
     TextUse("type.switchHint", "body", ".s-row,.s-sw", ".s-t small"),
     TextUse("type.tag", "body", ".tag"),
     TextUse("type.tagNarrow", "body", ".tag", "@narrow #vTag"),
+    TextUse("type.tagNarrow", "body", ".tag", "@narrow-text #vTag"),
     TextUse("type.tagLarge", "body", ".tag", ".info-card .tag"),
     TextUse("type.fileTile", "body", ".ft"),
     TextUse("type.firstRunTile", "body", ".h-tiles b"),
@@ -252,6 +255,7 @@ val RADII = listOf(
     RuleValue("shapes.roundButton", ".hbtn", "border-radius"),
     RuleValue("shapes.roundButton", "#viewer.photo #backBtn,#viewer.photo #moreBtn", "border-radius"),
     RuleValue("shapes.editIconButton", "@narrow #editBtn", "border-radius"),
+    RuleValue("shapes.editIconButton", "@narrow-text #editBtn", "border-radius"),
     RuleValue("shapes.textButton", ".sh-all", "border-radius"),
     RuleValue("shapes.crumb", ".crumbs button", "border-radius"),
     RuleValue("shapes.fab", ".h-fab>button", "border-radius"),
@@ -300,6 +304,8 @@ val RADII = listOf(
     RuleValue("shapes.zoomHud", ".zhud", "border-radius"),
     RuleValue("shapes.pdfMatch", ".pdfhl i", "border-radius"),
     RuleValue("shapes.round", ".rdpill", "border-radius"),
+    // with larger text the switch may take two lines, and "as round as it can be" would cut into its buttons: the radius of a floating button
+    RuleValue("shapes.fab", """:root[data-text="larger"] .rdpill""", "border-radius"),
     RuleValue("shapes.round", ".rdpill button", "border-radius"),
     RuleValue("shapes.round", ".spin", "border-radius"),
     RuleValue("shapes.round", ".audio-card .disc", "border-radius"),
@@ -349,6 +355,9 @@ val PRESSED = mapOf(
 /** The media queries of the CSS and their short names in these maps. */
 val MEDIA: Map<String, String> = mapOf(
     "@media (max-width:419.98px)" to "@narrow",                    // dimens.narrowScreen
+    // the same limit while the text is larger: 30 letters of the edit button's 14 sp (docs/large-text.md); CssDrift.mediaQueries holds the two together
+    "@container (max-width:29.99em)" to "@narrow-text",
+    "@container (max-width:16.99em)" to "@facts-narrow",            // file facts in a dialog narrower than 17 of its letters
     "@media (min-width:700px)" to "@wide",                         // dimens.wideScreen
     "@media (max-height:430px)" to "@low",                         // dimens.lowScreen
     "@media (prefers-color-scheme: dark)" to "@dark",
