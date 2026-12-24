@@ -174,7 +174,8 @@ CODE_SUFFIXES = ('.js', '.mjs', '.wasm', '.html')   # marked in the list of chan
 # What a package is built from. A release must come from committed sources, so --release fails if one of these differs
 # from the last commit (new files count, ignored ones do not).
 RELEASE_SOURCES = [SOURCE_ROOT + 'web', SOURCE_ROOT + 'editor-src.html', FONT_SOURCE.rstrip('/'), BUILD_SCRIPT, 'version.properties',
-                   'setup-libs.sh', ASSET_LOCK, 'app', 'gradle', 'settings.gradle.kts', 'build.gradle.kts', 'gradle.properties']
+                   'setup-libs.sh', ASSET_LOCK, 'app', 'gradle', 'settings.gradle.kts', 'build.gradle.kts', 'gradle.properties',
+                   'tests/check_package.py']   # and this guard itself: a release is not judged by an edited copy
 
 BUILD_TOOLS = '36.0.0'
 DEFAULT_MAX_APK_MB = 8.0        # 1 MB = 1,000,000 bytes

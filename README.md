@@ -75,7 +75,8 @@ yoʻqligi; APK hajmi (8 MB gacha); APK va AAB bitta yigʻishdan ekani. `assets/`
 fayllarimiz repozitoriydagi manbalar bilan, shriftlar git bilan, kutubxona fayllari esa `tests/assets.sha256` roʻyxati
 bilan bayt-bayt solishtiriladi.
 Imzo kaliti faqat `--expect-cert <sertifikat SHA-256 ining boshi, kamida 8 belgi>` berilganda solishtiriladi; usiz istalgan
-kalit oʻtadi. Relizdan oldin `--release --expect-cert <...>` bilan ishga tushiring: bu rejimda kalit ham, .aab ham shart.
+kalit oʻtadi. Relizdan oldin `--release --expect-cert <...>` bilan ishga tushiring: bu rejimda kalit ham, .aab ham shart, manbalar esa
+oxirgi commit bilan bir xil boʻlishi kerak (commit qilinmagan oʻzgarish boʻlsa, tekshiruv rad etadi).
 Tekshiruvning oʻzi `python3 tests/test_check_package.py Bitik-sinov.apk Bitik.aab` bilan sinaladi: u yuzga yaqin
 ataylab buzilgan paket yasaydi va har birini tekshiruv ushlashini talab qiladi.
 
@@ -123,7 +124,7 @@ Veb kutubxonalar (pdf.js, SheetJS va boshqalar) ham sha256 bilan qotirilgan. Bir
 npm pack <nom>@<versiya> && sha256sum <nom>-<versiya>.tgz     # yigʻindini setup-libs.sh ga yozing
 npm view <nom>@<versiya> dist.integrity                       # npm reyestridagi qiymat bilan solishtiring
 ./setup-libs.sh && ./build.sh
-python3 tests/check_package.py Bitik-sinov.apk --write-asset-lock   # tests/assets.sha256 ni yangilaydi
+python3 tests/check_package.py Bitik-sinov.apk --write-asset-lock   # tests/assets.sha256 ni yangilaydi (CIʼda ishlamaydi)
 git diff tests/assets.sha256                                  # oʻzgargan har bir faylni koʻrib chiqing
 ```
 
