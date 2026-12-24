@@ -1,6 +1,5 @@
 package uz.bitik.design.components
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -32,7 +31,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -42,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -51,20 +50,19 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.launch
@@ -77,8 +75,8 @@ import uz.bitik.design.BitikTheme
 import uz.bitik.design.bitikShadow
 import uz.bitik.design.icons.BitikIcon
 import uz.bitik.design.icons.BitikSvg
+import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.roundToInt
 
 /**
  * One row of the viewer's menu; what [MenuRow] shows.
@@ -102,7 +100,7 @@ data class MenuItem(
  * A row of the viewer's menu (`.vs-row`): icon, words, and at the end a value or a switch. Words that do not fit go on in
  * the next line and the row grows. The filled star of "remove from favourites" is another icon, `BitikIcons.StarFilled`.
  *
- * @param value quiet text at the end, "1 / 3"; it is never cut
+ * @param value quiet text at the end, "1 / 3"; it is never cut. Empty is the same as none
  * @param checked not null makes the row a switch (`role="switch"`), and a tap on it asks for the other state
  * @param divider the line under it: every row but the last has one
  */
@@ -143,7 +141,7 @@ fun MenuRow(
     ) {
         BitikIcon(icon, tint = colors.accent, size = BitikTheme.dimens.icon.menu)
         BitikText(label, BitikTheme.type.large, Modifier.weight(1f))
-        if (value != null) BitikText(value, BitikTheme.type.secondaryNumeric, color = colors.muted, maxLines = 1, softWrap = false)
+        if (!value.isNullOrEmpty()) BitikText(value, BitikTheme.type.secondaryNumeric, color = colors.muted, maxLines = 1, softWrap = false)
         if (checked != null) MenuSwitch(checked)
     }
 }
@@ -182,48 +180,44 @@ private fun MenuSwitch(on: Boolean) {
  *
  * To close it at once, together with its document, leave it out of the composition.
  *
+ * Not seen on a device yet. To look at there: the slide, the pull and Back; on Android 7 to 10, where the app does not draw
+ * under the phone's bars, whether the scrim also darkens the status bar (on the web it does not); in landscape, the side
+ * with a cutout, for which a popup's window sets no mode of its own.
+ *
  * @param open the caller's: it has to become false in [onDismiss]. The sheet is there until it has slid out
+ * @param onDismiss the user wants it closed; not called again while it slides out
  * @param label the name of the menu for a screen reader
  * @param insets of the phone's bars and cutout, where no row may be
  */
 @Composable
 fun MenuSheet(open: Boolean, label: String, items: List<MenuItem>, onDismiss: () -> Unit, insets: WindowInsets = safeArea()) {
-    // how much of its own height the sheet is moved down: 1 is out of sight
-    val down = remember { Animatable(1f) }
-    val there by remember { derivedStateOf { down.value < 1f } }
-    if (!open && !there) return
-    BitikPopup(WholeWindow, onDismiss, OverEverything) {
-        val isOpen by rememberUpdatedState(open)          // while it slides out nothing in it answers
-        val askToClose by rememberUpdatedState(onDismiss)
-        val dim = remember { Animatable(0f) }
-        // two effects: a hand on the handle stops the sliding, and must not stop the dimming with it
-        LaunchedEffect(open) { dim.animateTo(if (open) 1f else 0f, tween(BitikMotion.scrimMs, easing = BitikMotion.ease)) }
-        LaunchedEffect(open) { down.animateTo(if (open) 0f else 1f, SheetSlide) }
-
+    val motion = remember { MenuMotion() }
+    val isOpen by rememberUpdatedState(open)          // while it slides out nothing in it answers
+    val dismissed by rememberUpdatedState(onDismiss)
+    val askToClose = remember { { if (isOpen) dismissed() } }
+    LaunchedEffect(open) { motion.slide(open) }
+    if (!open && !motion.there) return
+    // a closing window lets go of the keys: Back is then the screen's again, as on the web
+    BitikPopup(WholeWindow, askToClose, if (open) OverEverything else SlidingOut) {
         val first = remember { FocusRequester() }
         LaunchedEffect(Unit) { first.requestFocus() }          // for somebody with a keyboard: no row takes it while the phone is touched
 
         val scope = rememberCoroutineScope()
-        val density = LocalDensity.current
-        val pull = remember { Pull() }
+        val farEnough = with(LocalDensity.current) { MenuMotion.FAR_ENOUGH.toPx() }
         val handle = Modifier.draggable(
-            rememberDraggableState { px -> pull.by(px); scope.launch { down.snapTo(pull.shown) } },
+            rememberDraggableState(motion::pull),
             Orientation.Vertical,
-            enabled = open,
+            enabled = open,          // turned off under the hand, it says "stopped" as well: see letGo
             startDragImmediately = true,
-            onDragStarted = { pull.start() },
-            onDragStopped = {
-                val far = closesMenu(with(density) { pull.px.toDp() })
-                scope.launch { down.animateTo(0f, SheetSlide) }          // back up; dismissing turns it round where it is
-                if (far && isOpen) askToClose()
-            },
+            onDragStarted = { motion.grab() },
+            onDragStopped = { scope.launch { motion.letGo(isOpen, farEnough, askToClose) } },
         )
         val scrim = BitikTheme.colors.menuScrim
         Box(
             Modifier
                 .fillMaxSize()
-                .drawBehind { drawRect(scrim, alpha = dim.value) }
-                .pointerInput(Unit) { detectTapGestures { if (isOpen) askToClose() } },
+                .drawBehind { drawRect(scrim, alpha = motion.dim) }
+                .pointerInput(Unit) { detectTapGestures { askToClose() } },
             Alignment.BottomCenter,
         ) {
             MenuPanel(
@@ -231,9 +225,8 @@ fun MenuSheet(open: Boolean, label: String, items: List<MenuItem>, onDismiss: ()
                 onPick = { if (isOpen) { if (!it.stay) askToClose(); it.onClick() } },
                 Modifier
                     .padding(top = BitikTheme.dimens.dialog.menuTopGap)
-                    .onSizeChanged { pull.sheet = it.height }
-                    .graphicsLayer { translationY = down.value * size.height }
-                    .semantics { paneTitle = label; dismiss { askToClose(); true } }
+                    .graphicsLayer { translationY = motion.shift(size.height) }
+                    .semantics { paneTitle = label; if (open) dismiss { askToClose(); true } }
                     .focusRequester(first),
                 insets,
                 handle,
@@ -254,6 +247,9 @@ fun MenuPanel(items: List<MenuItem>, onPick: (MenuItem) -> Unit, modifier: Modif
     val colors = BitikTheme.colors
     val dimens = BitikTheme.dimens.dialog
     val shape = BitikTheme.shapes.menuSheet
+    // for the ring of the arrow and Tab keys, which goes round (`trapTab` and the ArrowDown rule of the web's `openMenu`)
+    val first = remember { FocusRequester() }
+    val last = remember { FocusRequester() }
     Column(
         modifier
             .widthIn(max = dimens.menuMaxWidth)
@@ -264,61 +260,63 @@ fun MenuPanel(items: List<MenuItem>, onPick: (MenuItem) -> Unit, modifier: Modif
             .windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
             .padding(bottom = dimens.menuPaddingBottom),
     ) {
-        Box(handle.fillMaxWidth().height(dimens.menuHandleArea), Alignment.Center) {
+        Box(handle.fillMaxWidth().height(with(LocalDensity.current) { handleHeight(items.size).toDp() }), Alignment.Center) {
             Spacer(Modifier.size(dimens.menuHandleWidth, dimens.menuHandleHeight).background(colors.line, BitikTheme.shapes.menuHandle))
         }
         MenuRows(Modifier.weight(1f, fill = false).focusGroup().verticalScroll(rememberScrollState())) {
-            val last = items.lastIndex
             items.forEachIndexed { i, item ->
-                key(item.id) { MenuRow(item.icon, item.label, { onPick(item) }, value = item.value, checked = item.checked, divider = i != last) }
+                key(item.id) {
+                    var ends: Modifier = Modifier
+                    if (i == 0) ends = ends.focusRequester(first).focusProperties { up = last; previous = last }
+                    if (i == items.lastIndex) ends = ends.focusRequester(last).focusProperties { down = first; next = first }
+                    MenuRow(item.icon, item.label, { onPick(item) }, ends, item.value, item.checked, divider = i != items.lastIndex)
+                }
             }
         }
     }
 }
 
 /**
- * `.vs-rows`: one under the other, like a Column, but the browser's way of rounding. 52 dp are 136.5 pixels at density 2.625: a
- * Column makes 137 of every row, and a menu of seven rows is 3 pixels too high, while a browser adds first and rounds each
- * row's place, so the rows are 136 and 137 in turn. A row that needs more than its 52 dp gets it.
+ * `.vs-rows`: one under the other, like a Column, but with a browser's way of rounding. 52 dp are 136.5 pixels at density 2.625: a
+ * Column gives every row the same whole number and a menu of seven rows is 3 pixels off, while a browser adds first and
+ * rounds each edge, so the rows are 136 and 137 in turn. Which comes first depends on where the adding starts, and that is
+ * the bottom of the screen, because the sheet hangs there: with the last row's lower edge 10 dp above it, the edges are
+ * those of the web captures of seven and of eight rows. A row that needs more than its 52 dp gets it.
  */
 @Composable
 private fun MenuRows(modifier: Modifier, rows: @Composable () -> Unit) = Layout(rows, modifier) { measurables, constraints ->
-    val handle = BitikDimens.Dialog.menuHandleArea
-    val sum = RowSum(start = handle.toPx() - handle.roundToPx(), step = BitikDimens.Dialog.menuRowMinHeight.toPx())
-    val tops = IntArray(measurables.size)
-    val placed = measurables.mapIndexed { i, row ->
-        tops[i] = sum.top
-        row.measure(constraints.copy(minHeight = sum.least, maxHeight = Constraints.Infinity)).also { sum.add(it.height) }
+    val sum = RowSum(start = BitikDimens.Dialog.menuPaddingBottom.toPx(), step = BitikDimens.Dialog.menuRowMinHeight.toPx())
+    val bottom = sum.edge
+    val tops = IntArray(measurables.size)          // counted from the bottom here
+    val placed = arrayOfNulls<Placeable>(measurables.size)
+    for (i in measurables.indices.reversed()) {
+        placed[i] = measurables[i].measure(constraints.copy(minHeight = sum.least, maxHeight = Constraints.Infinity)).also { sum.add(it.height) }
+        tops[i] = sum.edge - bottom
     }
-    layout(constraints.maxWidth, constraints.constrainHeight(sum.top)) { placed.forEachIndexed { i, row -> row.place(0, tops[i]) } }
+    val height = sum.edge - bottom
+    layout(constraints.maxWidth, constraints.constrainHeight(height)) { placed.forEachIndexed { i, row -> row!!.place(0, height - tops[i]) } }
 }
 
-/** Where the next row begins, in whole pixels, and how high it is at [least], when every row is [step] pixels, not a whole number. */
+/** `.vs-handle`, 22 dp: rounded as one more step over the [rows], or the sheet is a pixel too high over an odd number of them. */
+internal fun Density.handleHeight(rows: Int): Int {
+    val under = BitikDimens.Dialog.menuPaddingBottom.toPx() + rows * BitikDimens.Dialog.menuRowMinHeight.toPx()
+    return RowSum(under, BitikDimens.Dialog.menuHandleArea.toPx()).least
+}
+
+/**
+ * Rows of [step] pixels, not a whole number, one on top of the other from the bottom of the screen, [start] pixels above it.
+ * [edge] is where the next one begins, [least] its height in whole pixels. Half a pixel goes down, as in a browser, which
+ * counts from the top: 1039.5 above the bottom is drawn at 1039.
+ */
 internal class RowSum(start: Float, private val step: Float) {
     private var exact = start
-    val top: Int get() = exact.roundToInt().coerceAtLeast(0)
-    val least: Int get() = (exact + step).roundToInt() - top
+    val edge: Int get() = whole(exact)
+    val least: Int get() = whole(exact + step) - edge
 
-    fun add(height: Int) { exact = if (height > least) (top + height).toFloat() else exact + step }
+    fun add(height: Int) { exact = if (height > least) (edge + height).toFloat() else exact + step }
+
+    private fun whole(px: Float) = ceil(px - .5f).toInt()
 }
-
-/** The hand on the handle, in pixels from where it went down. Above that place the sheet stays where it is, but the way counts. */
-internal class Pull {
-    var px = 0f
-        private set
-    var sheet = 0
-
-    fun start() { px = 0f }
-    fun by(more: Float) { px += more }
-
-    /** The part of the sheet's height that it is pulled down. */
-    val shown: Float get() = if (sheet == 0) 0f else (px / sheet).coerceIn(0f, 1f)
-}
-
-/** `if (dy > 60) closeMenu()`: a shorter pull lets the sheet go back up. */
-internal fun closesMenu(pulled: Dp): Boolean = pulled > 60.dp
-
-private val SheetSlide = tween<Float>(BitikMotion.sheetMs, easing = BitikMotion.sheetEasing)
 
 private object WholeWindow : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) = IntOffset.Zero
@@ -327,3 +325,4 @@ private object WholeWindow : PopupPositionProvider {
 // not cut to the room between the phone's bars, because the web's scrim lies under those too; and no gesture exclusion, which
 // is on by default for small popups at the edge and would take the Back gesture away here
 private val OverEverything = PopupProperties(focusable = true, clippingEnabled = false, excludeFromSystemGesture = false)
+private val SlidingOut = PopupProperties(focusable = false, clippingEnabled = false, excludeFromSystemGesture = false)

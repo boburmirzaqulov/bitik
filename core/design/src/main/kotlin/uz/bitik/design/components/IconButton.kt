@@ -40,9 +40,9 @@ enum class IconButtonKind(
     InSearch(BitikDimens.Home.searchClear, BitikShapes.searchField, BitikDimens.Icon.standard, BitikPress.fill(BitikShapes.searchField)),
     /** `.vd-clr`: clears a field of a dialog. It is not an `.icon-btn` on the web and shows nothing while pressed. */
     InField(BitikDimens.Dialog.fieldClear, BitikShapes.iconButton, BitikDimens.Icon.clear, BitikPress.none),
-    /** `#editBtn` on a narrow phone: a `.pill` that lost its words, so nothing while pressed. */
+    /** `#editBtn` on a narrow phone: a `.pill` that lost its words, so nothing while pressed. For [ViewerTopBar] only. */
     BarEdit(BitikDimens.iconButton, BitikShapes.editIconButton, BitikDimens.Icon.standard, BitikPress.none),
-    /** `#viewer.photo #backBtn, #moreBtn`: over a photo. Its own dark circle hides what `.icon-btn:active` would show. */
+    /** `#viewer.photo #backBtn, #moreBtn`: over a photo. Its own dark circle hides what `.icon-btn:active` would show. For [ViewerPhotoBar] only. */
     OnPhoto(BitikDimens.roundButton, BitikShapes.roundButton, BitikDimens.Icon.standard, BitikPress.none),
     ;
 

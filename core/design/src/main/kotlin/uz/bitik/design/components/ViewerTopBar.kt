@@ -5,11 +5,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
@@ -62,7 +63,8 @@ data class ViewerEdit(val label: String, val editing: Boolean = false, val onCli
  * the file can be edited, and ⋮. Name and facts are one line each and end in "…" where they do not fit. In full screen the
  * screen leaves the bar out; over a photo there is [ViewerPhotoBar] instead.
  *
- * As wide as it is allowed to be. Narrower than 420 dp it is packed tighter, and the edit button is only an icon.
+ * As wide as it is allowed to be. In a window narrower than 420 dp it is packed tighter, and the edit button is only an icon:
+ * by the window's width and not by the bar's, like the CSS's media query.
  *
  * @param tag the type in capitals, "DOCX"; [tagColor] is its `BitikTheme.colors.files.….accent`
  * @param insets of the phone's bars and cutout; only the sides count here (`.gut`), the top is the screen's
@@ -80,25 +82,26 @@ fun ViewerTopBar(
     modifier: Modifier = Modifier,
     edit: ViewerEdit? = null,
     insets: WindowInsets = safeArea(),
-) = BoxWithConstraints(modifier.fillMaxWidth()) {
-    val fit = ViewerBarFit.of(maxWidth)
+) {
+    val density = LocalDensity.current
+    val fit = ViewerBarFit.of(with(density) { LocalWindowInfo.current.containerSize.width.toDp() })
     val colors = BitikTheme.colors
     val type = BitikTheme.type
     val dimens = BitikTheme.dimens
-    val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     // `.gut` less the 8 dp by which Back and ⋮ stick out of it
-    val start = maxOf(dimens.gutter, with(density) { insets.getLeft(this, direction).toDp() }) - dimens.viewer.barButtonOverhang
-    val end = maxOf(dimens.gutter, with(density) { insets.getRight(this, direction).toDp() }) - dimens.viewer.barButtonOverhang
+    fun side(inset: Int) = maxOf(dimens.gutter, with(density) { inset.toDp() }) - dimens.viewer.barButtonOverhang
+    val left = side(insets.getLeft(density, direction))
+    val right = side(insets.getRight(density, direction))
     val hairline = BitikTheme.hairline
     val barPadding = dimens.viewer.barPaddingV
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .background(colors.chrome)
             .drawBehind { val h = hairline.roundToPx().toFloat(); drawRect(colors.line, Offset(0f, size.height - h), Size(size.width, h)) }
             .padding(bottom = hairline)          // not added to the one below: the browser rounds a border by itself, too
-            .padding(start, barPadding, end, barPadding),
+            .absolutePadding(left, barPadding, right, barPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(BitikIcons.Back, backLabel, onBack)
@@ -106,7 +109,7 @@ fun ViewerTopBar(
         // the gap and the title's own padding in one: a browser adds first and rounds once, two paddings are rounded one by one
         Column(Modifier.weight(1f).padding(start = fit.gap + fit.titlePaddingStart, end = fit.gap)) {
             BitikText(title, type.viewerTitle, Modifier.semantics { heading() }, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-            BitikText(meta, type.viewerMeta, color = colors.muted, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            if (meta.isNotEmpty()) BitikText(meta, type.viewerMeta, color = colors.muted, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
         if (edit != null) EditButton(edit, fit, Modifier.padding(end = fit.gap))
         MenuButton(menuLabel, onMenu, IconButtonKind.Plain)
@@ -116,6 +119,8 @@ fun ViewerTopBar(
 /**
  * What is left of the bar over a photo (`#viewer.photo .v-top`): two round buttons that float on the picture. Between them
  * the picture can be touched. Name and facts are there for a screen reader only.
+ *
+ * The buttons are 8 dp from the sides whatever the phone has there, like on the web, so a cutout can lie over one in landscape.
  */
 @Composable
 fun ViewerPhotoBar(
@@ -140,7 +145,7 @@ fun ViewerPhotoBar(
 private fun MenuButton(label: String, onClick: () -> Unit, kind: IconButtonKind) =
     IconButton(BitikIcons.BarMore, label, onClick, Modifier.semantics { expand { onClick(); true } }, kind)
 
-/** How the bar is packed: `@media (max-width:419.98px)`, by the width the bar gets. */
+/** How the bar is packed: `@media (max-width:419.98px)`, by the width of the window. */
 internal enum class ViewerBarFit(
     /** `.v-top` gap */
     val gap: Dp,

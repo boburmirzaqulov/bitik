@@ -2,11 +2,9 @@ package uz.bitik.design.components
 
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import org.junit.Test
-import uz.bitik.design.BitikColors
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -52,56 +50,42 @@ class ViewerComponentsTest {
         assertEquals(expected, IconButtonKind.entries.associateWith { it.size to it.iconSize })
     }
 
-    @Test fun `icon buttons take the web's colours`() {
-        for (colors in listOf(BitikColors.Light, BitikColors.Dark)) for (kind in IconButtonKind.entries) {
-            val tint = when (kind) { IconButtonKind.InField -> colors.muted; IconButtonKind.OnPhoto -> Color.White; else -> colors.ink }
-            assertEquals(tint, kind.tint(colors), "$kind")
-            assertEquals(if (kind == IconButtonKind.OnPhoto) Color(30, 30, 30, 184) else Color.Transparent, kind.fill(colors), "$kind")
+    /** `outline:2px` is 5 pixels wide at density 2.625, and `outline-offset` is where it starts: outside, just inside, further inside. */
+    @Test fun `the focus ring begins at its offset`() = with(Density(2.625f)) {
+        val width = outlineWidth()
+        assertEquals(5f, width, .05f)
+        for (offset in listOf(2.dp, (-2).dp, (-3).dp)) {
+            val middle = RoundRect(0f, 0f, 200f, 100f, CornerRadius(30f)).ringed(offset.toPx(), width)
+            val inner = -(middle.left + width / 2)          // how far outside the box, on every side
+            assertEquals(offset.toPx(), inner, .001f, "$offset left")
+            assertEquals(offset.toPx(), middle.right - width / 2 - 200f, .001f, "$offset right")
+            assertEquals(offset.toPx(), -(middle.top + width / 2), .001f, "$offset top")
+            assertEquals(offset.toPx(), middle.bottom - width / 2 - 100f, .001f, "$offset bottom")
+            assertEquals(30f + offset.toPx() + width / 2, middle.topLeftCornerRadius.x, .001f, "$offset: the corner keeps its centre")
         }
     }
 
-    @Test fun `a pull of more than 60 dp closes the menu`() {
-        assertFalse(closesMenu((-80).dp))
-        assertFalse(closesMenu(60.dp))
-        assertTrue(closesMenu(60.5.dp))
+    @Test fun `the ring of a square row is square`() =
+        assertEquals(CornerRadius.Zero, RoundRect(0f, 0f, 360f, 52f, CornerRadius.Zero).ringed(-3f, 2f).topLeftCornerRadius)
+
+    /** The upper edges of the rows in the web's capture `.vsheet` at density 2.625, from its bottom: 982, 845, 709, 572 ... */
+    @Test fun `rows of a menu are rounded where the web rounds them`() {
+        val sum = RowSum(start = 26.25f, step = 136.5f)
+        val edges = List(8) { sum.edge.also { sum.add(sum.least) } }
+        assertEquals(listOf(26, 163, 299, 436, 572, 709, 845, 982), edges)
     }
 
-    @Test fun `the sheet follows the hand down but not up`() {
-        val pull = Pull().apply { sheet = 1000 }
-        pull.start(); pull.by(-100f)
-        assertEquals(0f, pull.shown)
-        pull.by(150f)          // 50 px below where the hand went down, not 150
-        assertEquals(.05f, pull.shown)
-        pull.by(5000f)
-        assertEquals(1f, pull.shown)
-        pull.start()
-        assertEquals(0f, pull.px)
-    }
-
-    @Test fun `a sheet that has no size yet stays where it is`() = assertEquals(0f, Pull().apply { by(40f) }.shown)
-
-    /** `outline-offset` 2 px round a corner of 10 px, and -3 px inside a square row: the ring keeps the corners' centres. */
-    @Test fun `the focus ring lies round the element or inside it`() {
-        val button = RoundRect(0f, 0f, 42f, 42f, CornerRadius(10f))
-        assertEquals(RoundRect(-3f, -3f, 45f, 45f, CornerRadius(13f)), button.grown(3f))
-        assertEquals(RoundRect(2f, 2f, 358f, 50f, CornerRadius.Zero), RoundRect(0f, 0f, 360f, 52f, CornerRadius.Zero).grown(-2f))
-        assertEquals(CornerRadius.Zero, button.grown(-12f).topLeftCornerRadius)          // never less than a square corner
-    }
-
-    /** Seven rows of 136.5 pixels are 955.5 of them, not 7 × 137 = 959: the web's menu is 1039 pixels high with its handle and padding. */
-    @Test fun `rows of a menu do not add up their roundings`() {
-        val sum = RowSum(start = -.25f, step = 136.5f)
-        val heights = List(7) { sum.least.also(sum::add) }
-        assertEquals(955, sum.top)
-        assertEquals(955, heights.sum())
-        assertEquals(setOf(136, 137), heights.toSet())
-    }
-
-    @Test fun `a higher row of a menu gets its height and the next one begins under it`() {
+    @Test fun `a higher row of a menu gets its height and the next one begins over it`() {
         val sum = RowSum(start = 0f, step = 136.5f)
         sum.add(sum.least)
-        val top = sum.top
+        val edge = sum.edge
         sum.add(200)
-        assertEquals(top + 200, sum.top)
+        assertEquals(edge + 200, sum.edge)
+    }
+
+    /** The web's sheet of seven rows is 1039 pixels high (396 dp), that of eight 1176 (448 dp). */
+    @Test fun `the handle takes the pixel that is left`() = with(Density(2.625f)) {
+        assertEquals(1039, 982 + handleHeight(7))
+        assertEquals(1176, 1118 + handleHeight(8))
     }
 }

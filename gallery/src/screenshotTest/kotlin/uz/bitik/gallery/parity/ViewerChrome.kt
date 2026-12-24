@@ -1,8 +1,5 @@
 package uz.bitik.gallery.parity
 
-import androidx.compose.foundation.interaction.FocusInteraction
-import androidx.compose.foundation.interaction.Interaction
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.input.TextFieldState
@@ -12,8 +9,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import uz.bitik.design.BitikColors
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.components.IconButton
