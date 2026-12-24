@@ -1,5 +1,5 @@
 'use strict';
-/* The two functions that run INSIDE the page (sent there by capture.js, so they may use nothing from outside themselves). */
+/* The functions that run INSIDE the page (sent there by capture.js, so they may use nothing from outside themselves). */
 
 /** Text as large as Compose would make it at the phone's font size of 130 % (only for the optional large-text variants).
  *  The shipped app pins its WebView to 100 %: nobody can see the web app like this. The table is Compose's own for 1.3,
@@ -21,7 +21,28 @@ function moveAside(root, move) {
   const e = document.querySelector(move.sel); if (!e) throw new Error('nothing to move at ' + move.sel);
   const r = root.getBoundingClientRect(), was = e.getAttribute('style'); Object.assign(e.style, move.style);
   const q = root.getBoundingClientRect(); if (Math.abs(q.width - r.width) > .02 || Math.abs(q.height - r.height) > .02) throw new Error('moving ' + move.sel + ' changed the size of the piece');
-  window.__moved = [e, was];
+  (window.__moved = window.__moved || []).push([e, was]);
+}
+
+/** Makes the corners of a focus ring come out the same wherever the piece lies. Chromium paints a page in tiles, and a ring's
+ *  corner pixels differ with the place where a tile happens to end: seven pictures of one button at nine places. So what has
+ *  a ring outside its box gets a layer of its own. And a piece that has a ring itself is put on whole device pixels (by less than one),
+ *  where the browser paints box and ring as large as Compose does. capture.js undoes both. */
+function settleRings(root) {
+  const D = devicePixelRatio, moved = window.__moved = window.__moved || [], ring = e => { const c = getComputedStyle(e); return c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) ? parseFloat(c.outlineOffset) : null; };
+  for (const e of [root, ...root.querySelectorAll('*')]) {
+    const offset = ring(e); if (offset === null || (offset < 0 && e !== root)) continue;
+    moved.push([e, e.getAttribute('style')]); const r = e.getBoundingClientRect();
+    if (offset >= 0) e.style.willChange = 'transform';
+    if (e !== root) continue;
+    if (getComputedStyle(e).position === 'static') e.style.position = 'relative';
+    const c = getComputedStyle(e), free = c.position === 'absolute' || c.position === 'fixed', was = ['left', 'right', 'top', 'bottom'].map(k => parseFloat(c[k]) || 0), to = v => (Math.round(v * D) + .03) / D - v, dx = to(r.left), dy = to(r.top);          // a hair behind the pixel, never before it: there 115.5 px would be painted as 115, and Compose makes them 116
+    // both ends of what is placed by its ends: neither may stretch it
+    Object.assign(e.style, { left: was[0] + dx + 'px', right: free ? was[1] - dx + 'px' : 'auto', top: was[2] + dy + 'px', bottom: free ? was[3] - dy + 'px' : 'auto' });
+    const q = e.getBoundingClientRect(), off = v => Math.abs(v * D - Math.round(v * D));
+    if (Math.abs(q.width - r.width) > .02 || Math.abs(q.height - r.height) > .02) throw new Error('putting the ringed piece on whole pixels changed its size');
+    if (off(q.left) > .05 || off(q.top) > .05 || Math.abs(q.left - r.left) * D > .6 || Math.abs(q.top - r.top) * D > .6) throw new Error(`the ringed piece does not go to a whole pixel: ${q.left * D}, ${q.top * D}`);
+  }
 }
 
 /** The spec sheet of one element (a DOM node): geometry in CSS px (= dp) relative to the element, and the styles that differ from "nothing". */
@@ -165,4 +186,4 @@ function specSheet(root) {
   return { behind: '#' + under.map(hex).join(''), reach, rect: { x: R.left, y: R.top, w: R.width, h: R.height }, root: tree };
 }
 
-module.exports = { setTextSize, moveAside, specSheet };
+module.exports = { setTextSize, moveAside, settleRings, specSheet };

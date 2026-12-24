@@ -154,6 +154,13 @@ function lay(W, N, a, b, reach) {
   near(0, 0, reach, reach > 1 ? 1 : 0.5); near(best.dx, best.dy, 0.5, 0.25);
   return { dx: best.dx, dy: best.dy, rest: Math.max(...maps.map(([m, n]) => differ(m, n, best.dx, best.dy, win, true).max)) };
 }
+/** For a region that is flat in the web picture (lay: missing 'web'): how many pixels of the native one are of another colour. */
+function beyond(W, N, a, b) {
+  const lo = [255, 255, 255], hi = [0, 0, 0]; let n = 0;
+  for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) if (inside(W, a.x + x, a.y + y)) at(W, a.x + x, a.y + y).forEach((v, c) => { lo[c] = Math.min(lo[c], v); hi[c] = Math.max(hi[c], v); });
+  for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (inside(N, b.x + x, b.y + y) && at(N, b.x + x, b.y + y).some((v, c) => v < lo[c] - 1 || v > hi[c] + 1)) n++;
+  return n;
+}
 const measurePicture = (W, N, node, px) => lay(W, N, px(node.box), px(node.box), 2);
 
 const pxs = d => `left ${f1(d.l)} top ${f1(d.t)} right ${f1(d.r)} bottom ${f1(d.b)} px`, most = d => Math.max(...Object.values(d).map(Math.abs));
@@ -234,6 +241,21 @@ function corner(img, cx, cy, dx, dy, size, dpr) {
 /** How far outwards from box b its own ground reaches on each side, for a box inside another that has a colour of its own. */
 const ground = (b, g) => g ? { left: b.x - g.x - 1, top: b.y - g.y - 1, right: g.x + g.w - b.x - b.w - 1, bottom: g.y + g.h - b.y - b.h - 1 } : null;
 const outward = (free, k) => free && free[k] >= 1 ? Math.min(5, free[k]) : 5;
+/** The ring that an outline draws, in pixels: from `gap` to `out` outside the box (negative: inside it). */
+const ringOf = (o, dpr) => { const wide = Math.round(o.width * dpr), gap = Math.trunc(o.offset * dpr + Math.sign(o.offset) * 0.05); return { wide, gap, out: gap + wide }; };
+/** A border that lies under an outline inside the box: the web picture shows the ring's colour all over it. Then it cannot
+ *  be measured and need not be, as long as the native picture shows the ring there too. null: it does not lie under one. */
+function underRing(W, N, b, bn, node, dpr, which, thick, line, mix, what) {
+  const o = node.outline, want = o && parse(o.color), { gap, out } = o ? ringOf(o, dpr) : {}; if (!want || out > 0 || -out > 0 || -gap < thick) return null;
+  const h = which === 'left' || which === 'right', far = which === 'right' || which === 'bottom';
+  const spot = (img, q, f, i) => { const a = Math.floor((h ? q.h : q.w) * f), x = h ? (far ? q.x + q.w - 1 - i : q.x + i) : q.x + a, y = h ? q.y + a : far ? q.y + q.h - 1 - i : q.y + i; return inside(img, x, y) ? at(img, x, y) : null; };
+  let bare = 0, n = 0, seen = null;
+  for (let i = 0; i < thick; i++) for (const f of [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) {
+    const p = spot(W, b, f, i), q = spot(N, bn, f, i); if (!p || steps(p, want.rgb) > (mix || want.alpha < 1 ? 24 : 1)) return null;
+    n++; if (!q || steps(q, p) > steps(line, p) / 2) { bare++; seen = seen || q; }
+  }
+  return { name: what, verdict: bare ? 'FAIL' : 'PASS', web: 'under the ring', native: bare ? `${seen ? hex(seen) : 'nothing'} at ${bare} of ${n} places` : 'under the ring', delta: '', note: bare ? 'the ring does not cover it here' : '' };
+}
 function checkBox(W, N, node, px, dpr, blend, name, room, on, centres) {
   const b = px(node.box), out = [], radii = node.radius ? [].concat(node.radius) : [0];
   if (b.x < 0 || b.y < 0 || b.x + b.w > W.w || b.y + b.h > W.h || b.w < 8 || b.h < 8) return [{ name, verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'too small, or partly outside the picture', blind: true }];
@@ -253,7 +275,8 @@ function checkBox(W, N, node, px, dpr, blend, name, room, on, centres) {
   // the border: its colour and thickness. On a round box no line of sight meets it squarely, so its four sides are one thing there
   const round = r * dpr > 0.4 * Math.min(b.w, b.h), sidesOf = round && lines.length ? [['', ...lines.filter(l => l[1] && l[2]).reduce((a, l) => { const best = (u, v) => !u || steps(v.color, l[3].rgb) < steps(u.color, l[3].rgb) ? v : u; return [best(a[0], l[1]), best(a[1], l[2]), l[3], l[4], a[4].concat([[l[1].thick, l[2].thick]])]; }, [null, null, lines[0][3], lines[0][4], []])]] : lines.map(l => [...l, l[1] && l[2] ? [[l[1].thick, l[2].thick]] : []]);
   for (const [k, p, q, want, col, thick] of sidesOf) {
-    const what = `${name} border${k && ' ' + k}`, mix = seeThrough || want.alpha < 1;
+    const what = `${name} border${k && ' ' + k}`, mix = seeThrough || want.alpha < 1, bw = typeof bd.width === 'number' ? bd.width : bd.width[k];
+    const covered = k && underRing(W, N, b, bn, node, dpr, k, Math.max(1, Math.round(bw * dpr)), want.rgb, blend, what); if (covered) { out.push(covered); continue; }
     if (!p || steps(p.color, want.rgb) > (mix ? 24 : 1)) { out.push({ name: what, verdict: 'REVIEW', web: col + ' by the spec', native: 'not measured', delta: '', note: 'the web picture does not show this border clearly: look at it yourself', blind: true }); continue; }
     if (!q || !thick.length) { out.push({ name: what, verdict: 'FAIL', web: hex(p.color), native: 'no border', delta: '' }); continue; }
     const ds = steps(p.color, q.color), mean = i => thick.reduce((s, t) => s + t[i], 0) / thick.length, a = mean(0), c = mean(1);
@@ -287,7 +310,7 @@ function checkBox(W, N, node, px, dpr, blend, name, room, on, centres) {
  *  focus. The browser cuts its width and its distance down to whole pixels, so its edges are sharp. moved: how far the native box itself
  *  lies off on each side, where that is known: the ring is judged against its own box. */
 function checkOutline(W, N, node, px, dpr, blend, name, room, moved = {}) {
-  const b = px(node.box), o = node.outline, want = parse(o.color), wide = Math.round(o.width * dpr), gap = Math.trunc(o.offset * dpr + Math.sign(o.offset) * 0.05), out = gap + wide, mix = blend || (want && want.alpha < 1);
+  const b = px(node.box), o = node.outline, want = parse(o.color), { wide, gap, out } = ringOf(o, dpr), mix = blend || (want && want.alpha < 1);
   const none = (verdict, native, note) => [{ name, verdict, web: `${o.color} ${wide} px`, native, delta: '', note, ...(verdict === 'REVIEW' ? { blind: true } : {}) }];
   if (!want || wide < 1) return none('REVIEW', 'not measured', 'the spec sheet does not give it a colour and a width: look at it yourself');
   const bn = { ...b }; if (b.x === room.left && b.x + b.w === W.w - room.right) bn.w += N.w - W.w; if (b.y === room.top && b.y + b.h === W.h - room.bottom) bn.h += N.h - W.h;
@@ -310,13 +333,16 @@ function checkOutline(W, N, node, px, dpr, blend, name, room, moved = {}) {
   const lost = seen.filter(i => !q[i]); if (lost.length) return none('FAIL', 'nothing at the ' + lost.map(i => KS[i]).join(', '));
   const off = i => moved[KS[i]] || 0, most = f => seen.reduce((m, i) => Math.max(m, Math.abs(f(i))), 0), thick = v => v.z - v.a, list = f => seen.map(i => f1(f(i))).join(' ');
   const dt = most(i => thick(q[i]) - thick(p[i])), dp = most(i => ((q[i].a + q[i].z) - (p[i].a + p[i].z)) / 2 - off(i)), ds = most(i => q[i].soft - p[i].soft), dc = steps(cw, cn);
-  const n = Math.ceil(Math.max(0, r + out) * 0.6) + wide + 4, corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, y]) => { const spot = v => ({ x: x ? v.x + v.w + out - n + 2 : v.x - out - 2, y: y ? v.y + v.h + out - n + 2 : v.y - out - 2, w: n, h: n }); return lay(W, N, spot(b), spot(bn), 0.5); });
-  const rest = corners.map(m => m.missing ? NaN : m.rest), blind = rest.some(Number.isNaN);
+  const n = Math.ceil(Math.max(0, r + out) * 0.6) + wide + 4, corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, y]) => { const spot = v => ({ x: x ? v.x + v.w + out - n + 2 : v.x - out - 2, y: y ? v.y + v.h + out - n + 2 : v.y - out - 2, w: n, h: n }), m = lay(W, N, spot(b), spot(bn), 0.5); return m.missing === 'web' && steps(at(W, Math.max(0, spot(b).x), Math.max(0, spot(b).y)), cw) >= 8 ? { cut: true, drawn: beyond(W, N, spot(b), spot(bn)) } : m; });
+  // where the web shows nothing at all, the round corners of a card have cut the ring's off: then the native side must show nothing either
+  const cut = corners.filter(m => m.cut).length, drawn = Math.max(...corners.map(m => m.drawn || 0)), rest = corners.filter(m => !m.cut).map(m => m.missing ? NaN : m.rest), blind = rest.some(Number.isNaN), all = cut ? `${cut} of 4 cut off` : '';
   return [{ name: name + ' colour', ...graded(dc, mix ? TH.blendSteps : TH.colorSteps), web: hex(cw), native: hex(cn), delta: st(dc) },
     { name: name + ' thickness', ...graded(dt, TH.outlinePx), web: list(i => thick(p[i])) + ' px', native: list(i => thick(q[i])) + ' px', delta: f1(dt) + ' px' },
     { name: name + ' place', ...graded(dp, TH.outlinePx), web: '', native: 'inwards by ' + list(i => ((q[i].a + q[i].z) - (p[i].a + p[i].z)) / 2 - off(i)) + ' px', delta: f1(dp) + ' px' },
     { name: name + ' sharpness', ...graded(ds, TH.outlineSoftPx), web: list(i => p[i].soft), native: list(i => q[i].soft) + ' px half covered', delta: f2(ds) + ' px', note: ds > TH.outlineSoftPx.pass ? 'its distance or width is not in whole pixels' : '' },
-    blind ? { name: name + ' corners', verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'look at them yourself', blind: true } : { name: name + ' corners', ...graded(Math.max(...rest), TH.cornerRest), web: '', native: rest.map(f2).join(' '), delta: f2(Math.max(...rest)) }];
+    drawn ? { name: name + ' corners', verdict: 'FAIL', web: all, native: `${drawn} px drawn there`, delta: '', note: 'the web shows no ring at this corner' } :
+    !rest.length ? { name: name + ' corners', verdict: 'PASS', web: all, native: all, delta: '' } :
+    blind ? { name: name + ' corners', verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'look at them yourself', blind: true } : { name: name + ' corners', ...graded(Math.max(...rest), TH.cornerRest), web: all, native: rest.map(f2).join(' '), delta: f2(Math.max(...rest)) }];
 }
 /** The shadow of a box. around: the box of the parent, whose ground the shadow falls on (null: the picture). */
 function checkShadow(W, N, node, px, dpr, name, room, around) {
@@ -324,8 +350,9 @@ function checkShadow(W, N, node, px, dpr, name, room, around) {
   const b = px(node.box), g = around ? px(around) : { x: 0, y: 0, w: W.w, h: W.h }, bn = { ...b }, root = !around; if (root) { bn.w += N.w - W.w; bn.h += N.h - W.h; }
   const reach = { left: 0, top: 0, right: 0, bottom: 0 }; for (const s of outer) { const e = 1.5 * s.blur + s.spread; for (const [k, v] of [['left', e - s.x], ['right', e + s.x], ['top', e - s.y], ['bottom', e + s.y]]) reach[k] = Math.max(reach[k], Math.floor(v * dpr)); }
   const limit = ground(b, g), r = Math.min(node.box.h, node.box.w) / 2 * dpr, moved = root ? {} : null;
-  if (root) for (const k of ['left', 'top', 'right', 'bottom']) { const p = side(W, b, k, null, null, r), q = side(N, bn, k, null, null, r); moved[k] = p && q ? Math.max(-2, Math.min(2, q.pos - p.pos)) : 0; }
-  const m = measureShadow(W, N, b, bn, reach, limit, moved), l = Object.entries(m); if (!l.length) return [{ name: name + ' shadow', verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'no room around it: look at it yourself', blind: true }];
+  const ring = node.outline && ringOf(node.outline, dpr), out = ring && ring.gap > 0 ? Math.max(1, ring.gap - 2) : 5;          // only the ground between the box and its ring
+  if (root) for (const k of ['left', 'top', 'right', 'bottom']) { const p = side(W, b, k, null, null, r, out), q = side(N, bn, k, null, null, r, out); moved[k] = p && q ? Math.max(-2, Math.min(2, q.pos - p.pos)) : 0; }
+  const m = measureShadow(W, N, b, bn, reach, limit, moved, ring), l = Object.entries(m); if (!l.length) return [{ name: name + ' shadow', verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'no room around it: look at it yourself', blind: true }];
   const dark = Math.max(...l.map(([, v]) => v.dark)), d = Math.max(...l.map(([, v]) => Math.abs(v.max)));
   return [{ name: name + ' shadow', ...graded(d, { pass: TH.shadowSteps.pass, review: TH.shadowSteps.pass + TH.shadowSteps.reviewShare * dark }), web: `${f1(dark)} steps at its darkest`, native: l.map(([k, v]) => `${k} ${f1(v.max)}`).join(' ') + ' steps', delta: f1(d) + ' steps' }];
 }
@@ -344,12 +371,15 @@ function range(v, w, h, top) {
   for (let y = 0; y < h; y++) { const r = y * w; for (let x = 0; x < w; x++) { let m = t[r + x]; if (y && t[r + x - w] > m) m = t[r + x - w]; if (y < h - 1 && t[r + x + w] > m) m = t[r + x + w]; o[r + x] = m * s; } }
   return o;
 }
+/** The first w × h values of a picture that is `from` wide. */
+const cutTo = (v, from, w, h) => { if (from === w) return v; const o = new Float32Array(w * h); for (let y = 0; y < h; y++) o.set(v.subarray(y * from, y * from + w), y * w); return o; };
 /** Marks the pixels of either picture whose value lies outside what the other has within 1 px. */
 function structure(W, N) {
   const w = Math.min(W.w, N.w), h = Math.min(W.h, N.h), bad = new Uint8Array(w * h), busy = new Uint8Array(w * h);
   for (let c = 0; c < 3; c++) {
-    const a = channel(W, c, w, h), b = channel(N, c, w, h), al = range(a, w, h, false), ah = range(a, w, h, true), bl = range(b, w, h, false), bh = range(b, w, h, true);
-    const al2 = range(al, w, h, false), ah2 = range(ah, w, h, true), bl2 = range(bl, w, h, false), bh2 = range(bh, w, h, true);
+    // each from its whole picture: where one is a pixel longer, that pixel is the neighbour of the other's last one
+    const wide = img => { const v = channel(img, c, img.w, img.h), l = range(v, img.w, img.h, false), t = range(v, img.w, img.h, true); return [v, l, t, range(l, img.w, img.h, false), range(t, img.w, img.h, true)].map(q => cutTo(q, img.w, w, h)); };
+    const [a, al, ah, al2, ah2] = wide(W), [b, bl, bh, bl2, bh2] = wide(N);
     for (let i = 0; i < w * h; i++) {
       const local = Math.max(ah2[i] - al2[i], bh2[i] - bl2[i]), out = Math.max(bl[i] - a[i], a[i] - bh[i], al[i] - b[i], b[i] - ah[i]);
       if (local > 12) busy[i] = 1; if (out > TH.structureTol.base + TH.structureTol.share * local) bad[i] = 1;
@@ -367,9 +397,10 @@ function structure(W, N) {
   return { w, h, bad, share: ne ? nb / ne * 100 : 0, busy: ne, lump };
 }
 /** The shadow of a box along the four normals: on each side the mean colour at every distance from the edge, over the middle
- *  of the side, in both pictures; the largest difference of a channel in steps. limit: how far the ground around it reaches. */
-function measureShadow(W, N, b, bn, reach, limit, moved) {
-  const out = {};
+ *  of the side, in both pictures; the largest difference of a channel in steps. limit: how far the ground around it reaches.
+ *  ring: a focus ring in the shadow, left out with 2 px on either side of it: it has checks of its own. */
+function measureShadow(W, N, b, bn, reach, limit, moved, ring) {
+  const out = {}, free = i => !ring || ring.out <= 0 || i + 2 <= ring.gap - 2 || i + 2 > ring.out + 2;          // entry i of a profile lies i + 2 px outside the box
   for (const [k, sx, sy] of [['left', -1, 0], ['top', 0, -1], ['right', 1, 0], ['bottom', 0, 1]]) {
     const n = Math.min(reach[k], limit[k]); if (n < 3) continue;
     const prof = (img, q) => { const len = sx ? q.h : q.w, from = Math.floor(len * .4), to = Math.ceil(len * .6), v = [];
@@ -378,20 +409,38 @@ function measureShadow(W, N, b, bn, reach, limit, moved) {
     // the native profile is read from where its own edge is: measured on a piece that lies free (moved); inside a small ground,
     // like a switch's, there is no room to measure it, and the best fit within a pixel is taken
     const p = prof(W, b), raw = prof(N, bn), from = t => p.map((_, i) => { const x = Math.max(0, Math.min(raw.length - 1, i + t)), i0 = Math.floor(x), f = x - i0, i1 = Math.min(raw.length - 1, i0 + 1); return raw[i0].map((v, c) => v * (1 - f) + raw[i1][c] * f); });
-    const off = q => p.reduce((s, v, i) => i ? s + steps(v, q[i]) ** 2 : s, 0), q = moved ? from(-(moved[k] || 0)) : [-1, -.75, -.5, -.25, 0, .25, .5, .75, 1].map(from).sort((u, v) => off(u) - off(v))[0];
-    const dark = Math.max(...p.map(v => steps(v, p[p.length - 1])));
+    const off = q => p.reduce((s, v, i) => i && free(i) ? s + steps(v, q[i]) ** 2 : s, 0), q = moved ? from(-(moved[k] || 0)) : [-1, -.75, -.5, -.25, 0, .25, .5, .75, 1].map(from).sort((u, v) => off(u) - off(v))[0];
+    const dark = Math.max(...p.map((v, i) => free(i) ? steps(v, p[p.length - 1]) : 0));
     // a mean over a few pixels: single steps are the rounding of a slow gradient
     const wide = Math.max(1, Math.min(5, p.length >> 1)), D = p.map((v, i) => [0, 1, 2].map(c => q[i][c] - v[c])), mean = i => [0, 1, 2].map(c => { let s = 0; for (let j = 0; j < wide; j++) s += D[i + j][c]; return s / wide; });
-    let m = 0, sum = 0; for (let i = 1; i + wide <= p.length; i++) { const d = mean(i).sort((x, y) => Math.abs(y) - Math.abs(x))[0]; if (Math.abs(d) > Math.abs(m)) m = d; sum += d; }
-    out[k] = { max: m, mean: sum / p.length, dark, n };
+    let m = 0, sum = 0, seen = 0; for (let i = 1; i + wide <= p.length; i++) { if (![...Array(wide).keys()].every(j => free(i + j))) continue; seen++; const d = mean(i).sort((x, y) => Math.abs(y) - Math.abs(x))[0]; if (Math.abs(d) > Math.abs(m)) m = d; sum += d; }
+    if (seen) out[k] = { max: m, mean: sum / p.length, dark, n };
   }
   return out;
 }
-/** The largest difference around the element (its shadow), after a 5 × 5 mean; 3 px next to the element are its own edge. */
-function around(W, N, el) {
+/** The largest difference around the element (its shadow), after a 5 × 5 mean; 3 px next to the element are its own edge.
+ *  rings: [box, radius, ring] of the outlines in the picture. They have checks of their own, so their pixels, and 2 px on
+ *  either side for one that is a little off, count for nothing here; the mean is taken over what is left. */
+function around(W, N, el, rings = []) {
+  if (rings.length) return aroundRings(W, N, el, rings);
   const w = Math.min(W.w, N.w), h = Math.min(W.h, N.h), near = (x, y) => x >= el.x - 5 && y >= el.y - 5 && x < el.x + el.w + 5 && y < el.y + el.h + 5; let m = 0, where = null, n = 0;
   for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { if (near(x, y)) continue; n++;
     for (let c = 0; c < 3; c++) { let s = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) s += W.data[((y + j) * W.w + x + i) * 4 + c] - N.data[((y + j) * N.w + x + i) * 4 + c]; s = Math.abs(s) / 25; if (s > m) { m = s; where = [x, y]; } } }
+  return { m: n ? m : NaN, where };
+}
+/** The same with rings. The room kept around a ring ends 2 or 3 px behind it, so here a mean reaches to the very edge of the picture. */
+function aroundRings(W, N, el, rings) {
+  const w = Math.min(W.w, N.w), h = Math.min(W.h, N.h), use = new Uint8Array(w * h).fill(1); let m = 0, where = null, n = 0;
+  for (const [b, r, g] of rings) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    // how far outside the box, 1 = the pixel next to it; the corners of the ring go round those of the box
+    const p = Math.max(b.x + r - x, x - (b.x + b.w - 1 - r)), q = Math.max(b.y + r - y, y - (b.y + b.h - 1 - r)), d = r >= 1 && p > 0 && q > 0 ? Math.hypot(p, q) - r : Math.max(p, q) - r;
+    if (d > g.gap - 2 && d < g.out + 3) use[y * w + x] = 0;
+  }
+  const near = (x, y) => x >= el.x - 3 && y >= el.y - 3 && x < el.x + el.w + 3 && y < el.y + el.h + 3;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (near(x, y)) use[y * w + x] = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!use[y * w + x]) continue; const s = [0, 0, 0]; let k = 0;
+    for (let j = Math.max(0, y - 2); j <= Math.min(h - 1, y + 2); j++) for (let i = Math.max(0, x - 2); i <= Math.min(w - 1, x + 2); i++) if (use[j * w + i]) { k++; for (let c = 0; c < 3; c++) s[c] += W.data[(j * W.w + i) * 4 + c] - N.data[(j * N.w + i) * 4 + c]; }
+    if (k < 5) continue; n++; const v = Math.max(...s.map(Math.abs)) / k; if (v > m) { m = v; where = [x, y]; } }
   return { m: n ? m : NaN, where };
 }
 
@@ -401,7 +450,7 @@ function compare(W, N, sheet) {
   add({ name: 'size', ...graded(dm, TH.sizePx), web: `${W.w} × ${W.h} px`, native: `${N.w} × ${N.h} px`, delta: `${dw} × ${dh} px (${f1(dw / dpr)} × ${f1(dh / dpr)} dp)` });
   let clear = 0; for (let i = 3; i < N.data.length; i += 4) if (N.data[i] !== 255) clear++;
   if (clear) add({ name: 'background', verdict: 'FAIL', web: 'opaque', native: clear + ' px see-through', delta: '', note: 'the preview must paint the colour that lies behind the piece' });
-  const st = structure(W, N);
+  const st = structure(W, N), rings = [];
   if (dm <= TH.sizePx.review) {          // of different size: the places in the two pictures do not correspond, more numbers would only mislead
     const room = (sheet && sheet.picture.bleedPx) || { left: 0, top: 0, right: 0, bottom: 0 }, el = { x: room.left, y: room.top, w: Math.min(W.w, N.w) - room.left - room.right, h: Math.min(W.h, N.h) - room.top - room.bottom };
     const where = ([x, y]) => `${f1((x - room.left) / dpr)}, ${f1((y - room.top) / dpr)} dp`, around0 = Object.values(room).some(Boolean);
@@ -427,7 +476,8 @@ function compare(W, N, sheet) {
         if (drawn && !n.box) { add({ name: named('box ' + n.el), verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'the spec sheet cannot say where it is: look at it yourself', blind: true }); continue; }
         if (drawn) { const name = named('box ' + n.el); if (n.background || n.border) add(checkBox(W, N, n, px, dpr, blend, name, room, parent && (parent.background || parent.border) ? parent : null, centres)); if (n === sheet.spec ? around0 : true) add(checkShadow(W, N, n, px, dpr, name, room, parent && parent.box)); found++; }
         // a ring inside its box covers the box's own edge: there is nothing to hold it against then
-        if (n.outline) { add(checkOutline(W, N, n, px, dpr, blend, named('outline ' + n.el), room, n.outline.offset > 0 ? centres.get(n.box) : undefined)); found++; }
+        if (n.outline) { const g = ringOf(n.outline, dpr), b = px(n.box); if (g.out > 0) rings.push([b, Math.min(Math.max(...[].concat(n.radius || 0).map(v => typeof v === 'number' ? v : 1e3)) * dpr, b.w / 2, b.h / 2), g]);
+          add(checkOutline(W, N, n, px, dpr, blend, named('outline ' + n.el), room, n.outline.offset > 0 ? centres.get(n.box) : undefined)); found++; }
         for (const t of n.text || []) { const l = checkText(W, N, t, px, dpr, n.font.color, blend, where), base = l.length ? l[0].name.replace(/ colour$/, '') : '', u = named(base); add(u === base ? l : l.map(c => ({ ...c, name: c.name.replace(base, u) }))); found++; }
       }
       if (!found) add({ name: 'spec sheet', verdict: 'FAIL', web: 'nothing to compare in it', native: '', delta: '', note: 'capture again' });
@@ -439,7 +489,7 @@ function compare(W, N, sheet) {
     if (around0) {
       const ring = img => { const m = new Map(); for (let x = 0; x < img.w; x++) for (const y of [0, img.h - 1]) { const k = key(img.data, (y * img.w + x) * 4); m.set(k, (m.get(k) || 0) + 1); } return unkey([...m].sort((p, q) => q[1] - p[1])[0][0]); }, p = ring(W), q = ring(N), d = steps(p, q);
       add({ name: 'behind', ...graded(d, TH.colorSteps), web: hex(p), native: hex(q), delta: st0(d), note: d && hex(q) === '#FAFAFA' ? 'the render tool paints this where the preview paints nothing' : '' });
-      const a = around(W, N, el); add({ name: 'surroundings', ...graded(a.m, TH.aroundSteps), web: '', native: '', delta: f1(a.m) + ' steps', note: a.where ? 'the largest at ' + where(a.where) : '' });
+      const a = around(W, N, el, rings); add({ name: 'surroundings', ...graded(a.m, TH.aroundSteps), web: '', native: '', delta: f1(a.m) + ' steps', note: a.where ? 'the largest at ' + where(a.where) : '' });
     }
     add({ name: 'structure', ...graded(st.share, TH.structurePct), web: '', native: '', delta: f1(st.share) + ' % unmatched' });
     add({ name: 'largest lump', ...graded(st.lump.n, TH.lumpPx), web: '', native: '', delta: st.lump.n + ' px', note: st.lump.n ? `at ${where([st.lump.x, st.lump.y])}, ${f1(st.lump.w / dpr)} × ${f1(st.lump.h / dpr)} dp` : '' });

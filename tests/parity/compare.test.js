@@ -162,6 +162,56 @@ test('an outline: colour, thickness, place, corners and sharp edges, outside a b
   }
 });
 
+test('an outline that a round card cuts off at its corners, and one that lies over a border: the same on both sides, or a FAIL', () => {
+  const ACCENT = [15, 110, 122], P = v => v / DPR, bw = 460, bh = 140, BOX = [180, 200, 190], sharp = [[0, 0], [bw - 45, 0], [bw - 45, bh - 45], [0, bh - 45]];
+  // a row that fills a card: its ring (5 px, just inside its edge) is cut by the card's corners of r px; under the ring a line of 2 px at the bottom
+  const draw = ({ r = 42, corner = -1, off = 0, over = 0, half = false, none = false } = {}) => paint(bw, bh, BEHIND, [
+    [0, 0, P(bw), P(bh), P(r), BOX], ...(none ? [[0, P(bh - 2), P(bw), P(2), 0, LINE]] : [[0, 0, P(bw), P(bh - off), P(r), ACCENT], [P(5), P(5), P(bw - 10), P(bh - 10 - off), P(Math.max(0, r - 5)), BOX],
+      ...(corner < 0 ? [] : [[P(sharp[corner][0]), P(sharp[corner][1]), P(45), P(45), 0, ACCENT], [P(Math.max(5, sharp[corner][0] - 5)), P(Math.max(5, sharp[corner][1] - 5)), P(45), P(45), 0, BOX]])]),
+    ...(over ? [[P(half ? bw / 2 : 50), P(bh - 2), P(half ? bw / 2 - 50 : bw - 100), P(over), 0, LINE]] : []), ...(off ? [[P(50), P(bh - off), P(bw - 100), P(off), 0, LINE]] : []), ...write('loi', 20, 20, INK, BOX)]);
+  const sheet = { picture: plain(0), origin: { x: 0, y: 0 }, behind: hex(BEHIND), spec: { el: 'div', box: { x: 0, y: 0, w: P(bw), h: P(bh) }, children: [{ el: 'button', box: { x: 0, y: 0, w: P(bw), h: P(bh) }, border: { width: { top: 0, right: 0, bottom: .76, left: 0 }, color: { top: 'none', right: 'none', bottom: hex(LINE), left: 'none' } }, outline: { width: 1.9, color: hex(ACCENT), offset: -2 }, font: { color: hex(INK) }, text: [line('loi', 20, 20)] }] } };
+  const web = draw(), v = o => compare(web, draw(o), sheet), ok = v({});
+  assert.equal(ok.verdict, 'PASS', say(ok)); assert.match(find(ok, /^outline.*corners/)[0].web, /4 of 4 cut off/); assert.equal(find(ok, /border bottom/)[0].web, 'under the ring');
+  for (const corner of [0, 1, 2, 3]) assert.equal(verdict(v({ corner }), /^outline.*corners/), 'FAIL', 'the native side draws corner ' + corner);
+  const square = draw({ r: 0 }), back = compare(square, draw(), sheet); assert.equal(verdict(back, /^outline.*corners/), 'FAIL', 'only the web draws the corners');
+  const one = compare(draw({ corner: 2 }), draw({ corner: 2 }), sheet); assert.equal(verdict(one, /^outline/), 'PASS', say(one)); assert.match(find(one, /^outline.*corners/)[0].web, /3 of 4/);
+  assert.equal(verdict(compare(draw({ corner: 2 }), web, sheet), /^outline.*corners/), 'FAIL', 'the one corner that the web shows');
+  // the line
+  for (const over of [1, 2]) assert.equal(verdict(v({ over }), /border bottom/), 'FAIL', `the native line lies over the ring, ${over} px`);
+  assert.equal(verdict(v({ over: 2, half: true }), /border bottom/), 'FAIL', 'over a part of it');
+  assert.equal(verdict(v({ off: 2 }), /border bottom/), 'FAIL', 'the native ring ends above the line');
+  assert.equal(verdict(compare(draw({ over: 2 }), web, sheet), /border bottom/), 'FAIL', 'only the web shows the line');
+  assert.equal(verdict(v({ none: true }), /border bottom/), 'FAIL', 'a line and no ring'); assert.equal(verdict(v({ none: true }), /^outline/), 'FAIL');
+});
+
+test('a ringed row that is 137 px high on one side and 136 on the other: the line at its foot is no lump', () => {
+  // 52 dp are 136.5 px. The ring lies 2 px inside the row's edge, so the last rows of pixels are ring, line, line
+  const ACCENT = [15, 110, 122], P = v => v / DPR, bw = 400, BOX = [180, 200, 190], DARK = [70, 20, 20];
+  const draw = (h, foot = 2) => paint(bw, h, BOX, [[P(2), P(2), P(bw - 4), P(h - 4), 0, ACCENT], [P(7), P(7), P(bw - 14), P(h - 14), 0, BOX], [0, P(h - foot), P(bw), P(foot), 0, DARK], ...write('loi', 20, 20, INK, BOX)]);
+  const sheet = { picture: plain(0), origin: { x: 0, y: 0 }, behind: hex(BOX), spec: { el: 'button', box: { x: 0, y: 0, w: P(bw), h: P(137) }, outline: { width: 1.9, color: hex(ACCENT), offset: -3 }, font: { color: hex(INK) }, text: [line('loi', 20, 20)] } };
+  const lump = (a, b) => verdict(compare(draw(...a), draw(...b), { ...sheet, spec: { ...sheet.spec, box: { ...sheet.spec.box, h: P(a[0]) } } }), /^(structure|largest lump)/);
+  assert.equal(lump([137], [136]), 'PASS'); assert.equal(lump([136], [137]), 'PASS'); assert.equal(lump([137], [136, 0]), 'FAIL', 'no line'); assert.equal(lump([136], [137, 0]), 'FAIL', 'no line');
+});
+
+test('a ring belongs to the outline checks only: 1 px off fails there and nowhere else, and the shadow behind it is still judged', () => {
+  const ACCENT = [15, 110, 122], P = v => v / DPR, bw = 210, bh = 116, BOX = [180, 200, 190], failed = r => r.checks.filter(c => c.verdict !== 'PASS').map(c => c.name);
+  for (const [B, dark, r] of [[13, 0, 32], [13, 0, 0], [60, 40, 32]]) {
+    const draw = ({ gap = 5, wide = 5, dx = 0, dy = 0, shade = dark, spread = 500, tint = 0 } = {}) => { const o = gap + wide, soft = BEHIND.map(v => v - tint), at = (x, y) => { const d = Math.hypot(Math.max(0, B - x, x - B - bw), Math.max(0, B - y, y - B - bh)); return d > B - .9 && !shade ? BEHIND : soft.map(v => v - shade * Math.exp(-d * d / spread)); };
+      const img = paint(bw + 2 * B, bh + 2 * B, at, [[P(B), P(B), P(bw), P(bh), P(r), BOX], ...write('loi', P(B) + 14, P(B) + 14, INK, BOX)]);
+      // the ring lies on the shadow, which shows between it and the box
+      const inRing = (x, y, e) => { const R = r ? r + e : 0, l = B - e + dx, t = B - e + dy, cx = Math.max(l + R - x, x - (l + bw + 2 * e - R), 0), cy = Math.max(t + R - y, y - (t + bh + 2 * e - R), 0); return x >= l && x < l + bw + 2 * e && y >= t && y < t + bh + 2 * e && cx * cx + cy * cy <= R * R; };
+      for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) { let n = 0; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const u = x + (i + .5) / 4, v = y + (j + .5) / 4; if (inRing(u, v, o) && !inRing(u, v, gap)) n++; } if (n) for (let c = 0; c < 3; c++) { const k = (y * img.w + x) * 4 + c; img.data[k] = round(img.data[k] + (ACCENT[c] - img.data[k]) * n / 16); } }
+      return img; };
+    const sheet = { picture: plain(B), origin: { x: B, y: B }, behind: hex(BEHIND), spec: { el: 'button', box: { x: 0, y: 0, w: P(bw), h: P(bh) }, radius: P(r), background: hex(BOX), outline: { width: 1.9, color: hex(ACCENT), offset: 2 }, ...(dark ? { shadow: [{ x: 0, y: 0, blur: 14, spread: 0, color: '#000000 @0.2' }] } : {}), font: { color: hex(INK) }, text: [line('loi', 14, 14)] } };
+    if (!r) delete sheet.spec.radius;
+    const web = draw(), v = o => compare(web, draw(o), sheet), ok = v({}); assert.equal(ok.verdict, 'PASS', say(ok)); assert.equal(find(ok, /^surroundings/).length, 1); if (dark) find(ok, /shadow$/);
+    for (const o of [{ dx: 1 }, { dy: -1 }, { gap: 4 }, { gap: 6 }]) { const l = failed(v(o)); assert.ok(l.length && l.every(n => /^outline/.test(n)) && l.some(n => /place$/.test(n)), `${JSON.stringify([B, r, o])}: ${l}`); }
+    // what is not the ring is still seen beside it
+    assert.equal(verdict(v({ tint: 8, ...(dark ? {} : { shade: .01 }) }), /^surroundings/), 'FAIL', 'the ground round it darker');
+    if (dark) for (const o of [{ shade: 28 }, { shade: 0 }, { spread: 900 }]) { assert.equal(verdict(v(o), /shadow$/), 'FAIL', JSON.stringify(o)); assert.equal(verdict(v(o), /^surroundings/), 'FAIL', JSON.stringify(o)); }
+  }
+});
+
 test('what cannot be measured is never a PASS; nor is an empty picture, a missing background or an empty sheet', () => {
   const faint = JSON.parse(JSON.stringify(BUTTON)); faint.spec.children.push({ el: '::before', background: '#FFFFFF', size: { w: 4, h: 4 } });
   const r = compare(WEB, WEB, faint); assert.equal(r.verdict, 'REVIEW'); assert.ok(r.checks.some(c => c.blind && c.verdict === 'REVIEW'));

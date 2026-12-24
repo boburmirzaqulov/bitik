@@ -131,12 +131,12 @@ Every check gives PASS, REVIEW or FAIL, and a pair is as good as its worst check
 | … on the box it lies on | a knob on its switch | ≤ 0.75 px | ≤ 1.5 | 0.5 | 1.0 (0.5 dp) |
 | box … radius | from the area a corner leaves empty | ≤ 0.45 dp | ≤ 0.85 | 0.4 | 0.95 (1 dp) |
 | box … corner | where a radius cannot be measured: laid over each other | ≤ 0.27 | ≤ 0.4 | 0.22 | 0.49 |
-| box … border | colour equal; thickness | ≤ 0.35 px | ≤ 0.6 | 0.3 | 0.7 |
+| box … border | colour equal; thickness. Under a ring inside the box: covered on both sides | ≤ 0.35 px | ≤ 0.6 | 0.3 | 0.7 |
 | outline … thickness, place | the focus ring, on all four sides, against its box where that can be seen | ≤ 0.35 px | ≤ 0.6 | 0.0 | 1 |
 | outline … sharpness | how much of its two edges is half covered: a ring off the pixel grid is blurred | ≤ 0.2 px | ≤ 0.35 | 0.01 | 0.5 (a quarter of a pixel) |
-| outline … colour, corners | equal; laid over each other | as above | | 0 | 1 step |
+| outline … colour, corners | equal; laid over each other. A corner that a round card cuts off on the web must be missing here too | as above | | 0 | 1 step |
 | box … shadow | along the four normals | ≤ 2.3 steps | + 4 % of its darkest | 2.1 | 2.6 (1 dp offset) |
-| surroundings | the rest of the shadow | ≤ 3 steps | ≤ 4.5 | 2.0 | 3.0 |
+| surroundings | the rest of the shadow, without the focus ring, which has the outline checks | ≤ 3 steps | ≤ 4.5 | 2.0 | 3.0 |
 | structure, largest lump | edge pixels without a counterpart, for what no other check looks at | ≤ 3 %, 16 px | ≤ 8 %, 40 px | 0.3 %, 9 px | – |
 
 *Noise* is the most in the 64 pairs of `--demo`, where nothing is wrong, measured with Chromium 158.0.8127 and unhinted letters (`phoneArgs` in
@@ -159,7 +159,16 @@ Compose previews and altered web renders. The limits are in `thresholds.js`; cha
 The real app from `assets/`, through the harness of the browser tests, with the time fixed, animations off, fonts loaded, and the page at rest. Chromium
 runs with its *own* pixel ratio of 2.625 (`--force-device-scale-factor`), which lays out in device pixels as a phone does. Playwright's
 `deviceScaleFactor` only enlarges a layout made at 1, with 3 px borders and line heights rounded to whole dp. Room for a shadow is three sigmas of it; the capture stops
-when the picture does not end in the plain background. Two captures of the same build are equal byte for byte.
+when the picture does not end in the plain background.
+
+**A focus ring needs nothing from you.** Chromium paints a page in tiles, and the corner pixels of the same ring differ with where a tile ends. So the
+capture gives whatever has a ring *outside* its box a layer of its own, and puts a piece that has a ring itself on whole device pixels (by half of one at
+most): a box of 115.5 px is then 116 px, as in Compose. Use `move` only to get a piece away from the edge of the screen.
+
+**A text the app does not have**, such as one that breaks at a hyphen: the step `['text', selector, text]` puts it in the place of the element's
+only text. Leave a few dp between the end of each line and its room, or the two renderers may break it at different words by a hair.
+
+Two captures of the same build are equal byte for byte.
 
 ## The demo
 

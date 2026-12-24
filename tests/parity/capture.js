@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
 const app = require('../lib/app');
 const { openNative } = require('../lib/native');
 const png = require('./lib/png');
-const { setTextSize, moveAside, specSheet } = require('./lib/sheet');
+const { setTextSize, moveAside, settleRings, specSheet } = require('./lib/sheet');
 const { webHash, assetsMatchWeb } = require('./lib/fresh');
 const T = require('./targets');
 
@@ -27,6 +27,11 @@ const STEPS = {
   fill: (n, sel, text) => n.page.fill(sel, text),
   focus: (n, sel) => n.page.focus(sel),
   press: (n, sel, key) => n.page.press(sel, key),
+  // only the text itself, not an icon beside it, and never two texts at once: nothing may go missing unnoticed
+  text: (n, sel, s) => n.page.locator(sel).evaluate((e, s) => {
+    const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), l = []; while (w.nextNode()) if (w.currentNode.data.trim()) l.push(w.currentNode);
+    if (l.length !== 1) throw new Error(`the element has ${l.length} texts, not one`); l[0].data = s;
+  }, s),
   wait: (n, sel) => n.page.waitForSelector(sel, { state: 'visible' })
 };
 
@@ -109,6 +114,7 @@ async function shoot(page, cdp, id, target, v) {
   }, [el, target.hide || []]);
   if (target.move) await el.evaluate(moveAside, target.move);
   await el.evaluate(e => e.scrollIntoView({ block: 'nearest' }));
+  await el.evaluate(settleRings);          // after the scrolling, which decides where the piece lies
   await page.evaluate(async () => { await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); if (document.fonts.status !== 'loaded') throw new Error('fonts are still loading'); });
   const s = await el.evaluate(specSheet), fonts = await usedFonts(cdp);
   // something lying over the element would be photographed as part of it
@@ -132,7 +138,7 @@ async function shoot(page, cdp, id, target, v) {
     if (cutAt.length && (k === 'top' || k === 'bottom' ? i < 2 || i > n - 3 : false)) continue;
     if (Math.max(...behind.map((v, c) => Math.abs(v - p[c]))) > 1) throw new Error(`${what}: the ${k} edge of the picture is ${png.hex(p)}, not the background ${s.behind}`);
   }
-  await page.evaluate(() => { window.__hidden.forEach(e => { e.style.visibility = ''; }); if (window.__moved) { const [e, was] = window.__moved; if (was === null) e.removeAttribute('style'); else e.setAttribute('style', was); window.__moved = null; } });
+  await page.evaluate(() => { window.__hidden.forEach(e => { e.style.visibility = ''; }); for (const [e, was] of (window.__moved || []).reverse()) if (was === null) e.removeAttribute('style'); else e.setAttribute('style', was); window.__moved = []; });
   const system = fonts.filter(f => f.endsWith('(system)')), known = target.systemFont && target.systemFont[v.lang];
   if (system.length && !known) throw new Error(`${what}: drawn with a font of this machine, ${system.join(', ')}: not what a phone shows. Is assets/fonts complete? If the app's font really lacks these letters, say so in systemFont`);
   if (known && !system.length) throw new Error(`${what}: the app's own font draws all of it now: remove its systemFont`);
