@@ -42,6 +42,7 @@ GUARD = pathlib.Path(guard.__file__).resolve()
 PKG = guard.PACKAGE
 APP = 'uz/bitik/muharrir'
 CHECKS_APK, CHECKS_BOTH = len(guard.CHECKS), len(guard.CHECKS) + len(guard.AAB_CHECKS)
+SOURCE_ROOT, ASSET_ROOT = guard.SOURCE_ROOT, guard.ASSET_ROOT
 LATER = 'already reported above'   # what the 2nd, 3rd... check says when the same thing stops it
 
 
@@ -227,30 +228,84 @@ def fast_pages():
     holds(problems(START + POLICY + POLICY), '2 Content-Security-Policy tags')
 
 
+def python_blocks():
+    """The two Python blocks of "build.sh --assets": the first makes editor.html, the second adds the policies."""
+    script = (guard.REPO / guard.BUILD_SCRIPT).read_text(encoding='utf-8')
+    blocks = re.findall(r"<<'PY'\n(.*?)\nPY\n", script, re.S)
+    equal([('editor-src.html' in b, 'Content-Security-Policy' in b) for b in blocks], [(True, False), (False, True)])
+    # what is copied, joined and stamped around them
+    part = script[:script.index('echo "assets ready"')]
+    copied = {guard.SOURCE_ROOT + name for name in re.findall(r'(?<![\w/])web/[\w.-]+', part)} | {guard.SOURCE_ROOT + 'editor-src.html'}
+    equal(copied, {source for sources in guard.OWN_ASSETS.values() for source in sources})
+    stamped = re.findall(r'(?m)^sed .*__VERSION__\S* (.*)$', part)
+    equal([line.split() for line in stamped], [['assets/' + name for name in guard.STAMPED]])
+    return blocks
+
+
 def fast_asset_sources():
-    # the pages are made here a second time, by the Python block of build.sh itself: editor_page() must not drift from it
-    script = (guard.REPO / 'build.sh').read_text(encoding='utf-8')
-    blocks = [b for b in re.findall(r"<<'PY'\n(.*?)\nPY\n", script, re.S) if 'editor-src.html' in b]
-    equal(len(blocks), 1)
-    with tempfile.TemporaryDirectory() as temp:
-        (pathlib.Path(temp) / 'assets').mkdir()
-        shutil.copy(guard.REPO / 'editor-src.html', temp)
-        subprocess.run([sys.executable, '-c', blocks[0]], cwd=temp, check=True)
-        made = (pathlib.Path(temp) / 'assets' / 'editor.html').read_bytes()
-    equal(guard.own_asset('editor.html', '1.2.3') == made, True)
-    assert b'jszip.min.js' in made and b'googleapis' not in made
-    # what is compared, for a page: everything but the one tag, and that tag at its place
-    source = b'<head><meta charset="utf-8"><title>x</title>\n<p>\n'
-    page = source.replace(b'<title>', POLICY.encode() + b'<title>')
-    equal(guard.difference('index.html', page, source), None)
-    holds(guard.difference('index.html', page.replace(b'<p>', b'<b>'), source), 'line 2')
-    holds(guard.difference('index.html', page + b' ', source), 'line 3')
-    holds(guard.difference('index.html', page[:-1], source), 'line 2')
-    holds(guard.difference('index.html', source, source), 'no CSP tag where build.sh inserts it')
-    holds(guard.difference('index.html', page.replace(POLICY.encode(), POLICY.encode() * 2), source), 'line 1')
-    holds(guard.difference('index.html', page, b'<p>'), 'its source has no')
-    equal(guard.difference('safe.js', b'a', b'a'), None)
-    holds(guard.difference('safe.js', b'', b'a'), 'line 1')
+    # Our pages are made here a second time, by build.sh's own two blocks, so that what the guard reproduces cannot drift.
+    blocks, scripts, saved = python_blocks(), {*guard.OWN_ASSETS, *guard.read_lock(), 'x/.hidden.js'}, guard.REPO
+    real = saved / guard.SOURCE_ROOT
+    try:
+        for ends in ('\n', '\r\n', '\r'):   # the first block reads text, so it takes every kind of line end
+            with tempfile.TemporaryDirectory() as temp:
+                guard.REPO, build = pathlib.Path(temp) / 'repo', pathlib.Path(temp) / 'build'
+                sources = guard.REPO / guard.SOURCE_ROOT
+                sources.mkdir(parents=True)
+                shutil.copytree(real / 'web', sources / 'web')
+                text = (real / 'editor-src.html').read_text(encoding='utf-8')
+                for folder in (sources, build):
+                    folder.mkdir(exist_ok=True)
+                    (folder / 'editor-src.html').write_bytes(text.replace('\n', ends).encode('utf-8'))
+                for name in scripts:
+                    (build / 'assets' / name).parent.mkdir(parents=True, exist_ok=True)
+                    (build / 'assets' / name).write_bytes(b'')
+                (build / 'assets/index.html').write_bytes((real / 'web/index.html').read_bytes().replace(b'__VERSION__', b'1.2.3'))
+                shutil.copy(real / 'web/licenses.html', build / 'assets')
+                for block in blocks:
+                    subprocess.run([sys.executable, '-c', block], cwd=build, check=True, stdout=subprocess.DEVNULL)
+                for name in guard.PAGES:
+                    made = (build / 'assets' / name).read_bytes()
+                    equal(made.count(b'http-equiv="Content-Security-Policy"'), 1)
+                    equal(guard.difference(made, guard.own_asset(name, '1.2.3', scripts)), None)
+                    equal(guard.page_problems(made.decode('utf-8'), scripts), [])
+    finally:
+        guard.REPO = saved
+
+
+def fast_policy_refused():
+    # where build.sh stops, the guard must not go on with a page that has no policy, or half of one
+    page, scripts = '<meta charset="utf-8"><script>1</script>', {'a.js', 'worker.js'}
+    make = lambda text, names: failure_of(guard.page_with_policy, text, names, 'x.html')
+    equal(make(page, scripts), None)
+    holds(make(page, set()), 'no scripts are known')
+    holds(make(page, {'a.js'}), 'no scripts are known')
+    holds(make(page + '\r', scripts), 'build.sh refuses')
+    holds(make(page + '<script type="module">2</script>', scripts), 'build.sh refuses')
+    holds(make('<script>1</script>', scripts), 'it has no <meta charset')
+
+
+def fast_difference():
+    page = b'<head>\n<meta charset="utf-8">%s<p>x\n' % POLICY.encode()
+    equal(guard.difference(page, page), None)
+    holds(guard.difference(page.replace(b"object-src 'none'", b"object-src 'self'"), page), 'in the CSP tag')
+    holds(guard.difference(page.replace(b'<p>', b'<b>'), page), 'in line 2')
+    for data, where in ((page + b' ', 'line 3'), (page[:-1], 'line 2'), (b'', 'line 1')):
+        holds(guard.difference(data, page), where)
+
+
+def fast_lock():
+    line = '0' * 64 + '  '
+    equal(guard.parse_lock('# x\n%sa/b.js\n%sc d.js\n' % (line, line)), {'a/b.js': '0' * 64, 'c d.js': '0' * 64})
+    for text, why in {
+        '': 'lists no file', '# only this\n': 'lists no file', line + './a.js\n': 'line 1 does not name the file as the package does',
+        line + 'a//b.js\n': 'as the package does', line + 'a\\b.js\n': 'as the package does', line + 'a/../b.js\n': 'as the package does',
+        line + 'b.js\n' + line + 'B.js\n': 'line 2 is not in order: B.js must stand before b.js', line + 'a\n' + line + 'a\n': 'names a a second time',
+        line + 'a.js\r\n': 'carriage return', line + ' a.js\n': 'is not "sha256  path"', line.replace('  ', '\t') + 'a\n': 'is not "sha256  path"',
+        line.replace('0', 'A') + 'a\n': 'is not "sha256  path"', '\ufeff' + line + 'a\n': 'is not "sha256  path"', line + 'safe.js\n': 'files of our own',
+        line + 'fonts/a.woff2\n': 'files of our own',
+    }.items():
+        holds(failure_of(guard.parse_lock, text), why)
 
 
 def fast_names():
@@ -304,7 +359,10 @@ FAST = [
     ('aapt2 text: line breaks in values, unknown lines (review K4)', fast_manifest_text),
     ('a component outside <application>', fast_misplaced_component),
     ('%d pages that a browser reads differently (review W1)' % len(NOT_AS_IT_SEEMS), fast_pages),
-    ('our pages are made as build.sh makes them', fast_asset_sources),
+    ('our pages, policy included, are made as build.sh makes them', fast_asset_sources),
+    ('a policy that build.sh would not make', fast_policy_refused),
+    ('where a file differs', fast_difference),
+    ('lock file: every wrong form is named (review N5)', fast_lock),
     ('names that must not be in a package (review C1, C3)', fast_names),
     ('a failure is worked out once; a timeout is not misalignment', fast_once_and_timeouts),
 ]
@@ -313,6 +371,18 @@ FAST = [
 # ---------------------------------------------------------------------------------------------------------------
 # 2. Package tests: the workshop
 # ---------------------------------------------------------------------------------------------------------------
+def place(name):
+    """The cases below say "assets/..." and "web/...": where that is today, if the web app was moved."""
+    for prefix in ('base/', 'base/root/', ''):
+        if name.startswith(prefix + 'assets/'):
+            return prefix + ASSET_ROOT + name[len(prefix + 'assets/'):]
+    return name
+
+
+def source_place(name):
+    return SOURCE_ROOT + name if name.startswith(('web/', 'assets/', 'editor-src.html')) else name
+
+
 def tool(*command, ok=True, **options):
     done = subprocess.run([str(c) for c in command], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300, **options)
     if ok and done.returncode:
@@ -344,10 +414,12 @@ class Workshop:
             self.dex = {n: z.read(n) for n in self.entries if re.match(r'classes\d*\.dex$', n)}
         assert self.dex, 'no dex in ' + apk
         self.font = next(n for n in self.entries if n.endswith('.woff2'))
+        self.repository = self.clean_repository()
         # the manifest as text, from the bundle: so the tests follow the app when it changes
         text = tool(*guard.bundletool(), 'dump', 'manifest', '--bundle=' + aab).stdout.decode('utf-8')
         # the resources are not here when it is linked again, and no check looks at where these point
         self.manifest_text = re.sub(r'"@(?!android:)[^"/]+/[^"]+"', '"@android:style/Theme"', text)
+        self.version = re.search(r'android:versionName="([^"]+)"', text).group(1)
         self.unlinkable = set()
         self.same_binary, self.same_proto, self.same_tree = self.link(lambda root: None)
         # both copies are re-signed with one key: the starting point of every case
@@ -365,9 +437,10 @@ class Workshop:
         return path, hashlib.sha256(certificate).hexdigest()   # not read by way of the guard
 
     # -- packages
-    def repack(self, source, target, change=None, add=None, drop=(), method=None):
+    def repack(self, source, target, change=None, add=None, drop=(), method=None, stored=()):
         """Copies a package with changes, and returns what must be found in the finished one."""
-        change, add, method, wanted = change or {}, add or {}, method or {}, {}
+        change, add, method = ({place(n): v for n, v in (d or {}).items()} for d in (change, add, method))
+        drop, wanted = [place(n) for n in drop], {}
         with zipfile.ZipFile(source) as old, zipfile.ZipFile(target, 'w') as new:
             names = old.namelist()
             for name in [*change, *drop, *method]:
@@ -386,7 +459,7 @@ class Workshop:
                 new.writestr(name, data, how)
             for name, data in add.items():
                 assert name not in names, name + ' is in the package already'
-                new.writestr(name, data, zipfile.ZIP_DEFLATED)
+                new.writestr(name, data, zipfile.ZIP_STORED if name in map(place, stored) else zipfile.ZIP_DEFLATED)
                 wanted[name] = data
         return wanted, drop, method
 
@@ -409,7 +482,7 @@ class Workshop:
         else:
             shutil.copy(raw, done)
         if key:
-            tool(guard.build_tool('apksigner'), 'sign', '--ks', self.keys[key][0], '--ks-pass', 'pass:' + PASSWORD,
+            tool(guard.build_tool('apksigner'), 'sign', '--v1-signing-enabled', 'false', '--ks', self.keys[key][0], '--ks-pass', 'pass:' + PASSWORD,
                  *([] if aligned else ['--alignment-preserved', 'true']), done)
         else:
             assert tool(guard.build_tool('apksigner'), 'verify', done, ok=False).returncode, 'the APK should be unsigned'
@@ -431,16 +504,20 @@ class Workshop:
     def after_signing(self, source, change=None, add=None):
         """The signature files stay as they are, so they no longer fit."""
         done = self.folder() / os.path.basename(source)
-        change, add = change or {}, add or {}
+        change, add = ({place(n): v for n, v in (d or {}).items()} for d in (change, add))
         with zipfile.ZipFile(source) as old, zipfile.ZipFile(done, 'w') as new:
             for info in old.infolist():
                 data = old.read(info.filename)
                 new.writestr(info.filename, change[info.filename](data) if info.filename in change else data, info.compress_type)
             for name, data in add.items():
-                new.writestr(name, data)
+                new.writestr(zipfile.ZipInfo(name), data)   # as ZipInfo: data is kept even if the name ends in "/"
+        if source.endswith('.apk'):   # aligned again, so that only the signature is wrong
+            loose = done.with_suffix('.raw')
+            done.rename(loose)
+            tool(guard.build_tool('zipalign'), '-f', '4', loose, done)
         with zipfile.ZipFile(source) as old, zipfile.ZipFile(done) as new:
             assert change or add
-            assert all(old.read(n) != new.read(n) for n in change) and all(n not in old.namelist() and n in new.namelist() for n in add)
+            assert all(old.read(n) != new.read(n) for n in change) and all(n not in old.namelist() and new.read(n) == data for n, data in add.items())
         return str(done)
 
     def flipped(self):
@@ -571,22 +648,36 @@ class Workshop:
         return (folder / 'classes.dex').read_bytes()
 
     # -- guards and tools
-    def other_guard(self, allow='', sources=None, files=None):
-        """A copy of the repository's parts that the guard reads: with more in its allow-lists, other app sources, or
-        other files (path: new content, a change, or None to delete it) that git does not know about."""
-        root = self.folder()
-        (root / 'tests').mkdir()
+    def clean_repository(self):
+        """Every file of the repository that the guard reads or asks git about, as it lies here, in one commit."""
+        root = self.folder() / 'repository'
+        names = guard.git('ls-files', '-z', '--', *guard.RELEASE_SOURCES, '.gitattributes', '.gitignore')
+        for name in names:
+            if (guard.REPO / name).is_file():   # one that was deleted here is deleted there
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(guard.REPO / name, root / name)
+        assert (root / guard.ASSET_LOCK).is_file() and (root / guard.BUILD_SCRIPT).is_file(), 'the copy of the repository is not whole'
+        self.git(root, 'init', '-q')
+        self.git(root, 'add', '-A')
+        self.git(root, 'commit', '-q', '-m', 'all')
+        return root
+
+    @staticmethod
+    def git(root, *arguments):
+        environment = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+        return tool('git', '-C', root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', *arguments,
+                    env=environment).stdout.decode('utf-8')
+
+    def other_guard(self, allow='', sources=None, files=None, then=()):
+        """The guard in a clean copy of the repository: with more in its allow-lists, other app sources, or other files (path:
+        new content, a change, or None to delete it). Nothing of that is committed; `then` is a git command to end with."""
+        root = self.folder() / 'repository'
+        shutil.copytree(self.repository, root)
         text = GUARD.read_text(encoding='utf-8')
         assert text.count('\nTHIS = ') == 1
         (root / 'tests' / GUARD.name).write_text(text.replace('\nTHIS = ', '\n%s\nTHIS = ' % allow), encoding='utf-8')
-        for name in ('version.properties', 'editor-src.html', guard.ASSET_LOCK, '.gitattributes'):
-            shutil.copy(guard.REPO / name, root / name)
-        for name in ('web', 'app/src/main', 'assets/fonts'):
-            shutil.copytree(guard.REPO / name, root / name)
-        tool('git', 'init', '-q', root)
-        tool('git', '-C', root, 'add', 'assets/fonts')
         for name, change in [*(('app/src/main/' + n, c) for n, c in (sources or {}).items()), *(files or {}).items()]:
-            path = root / name
+            path = root / source_place(name)
             if change is None:
                 path.unlink()
                 continue
@@ -596,6 +687,8 @@ class Workshop:
             assert after != before or not path.exists(), 'the sources did not change'
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(after)
+        if then:
+            self.git(root, *then)
         return root / 'tests' / GUARD.name
 
     def sdk(self, **fakes):
@@ -666,7 +759,7 @@ class Case:
     a function that looks at what the run left behind and returns what is wrong with it."""
 
     def __init__(self, name, expect, build, code=None, shows=()):
-        titles = {t for t, _ in guard.CHECKS + guard.AAB_CHECKS}
+        titles = {t for t, _ in guard.CHECKS + guard.AAB_CHECKS} | {'lock file'}
         assert all(expect.values()) and set(expect) <= titles, 'bad expectation in ' + name
         self.name, self.expect, self.build = name, expect, build
         self.code = (1 if expect else 0) if code is None else code
@@ -679,16 +772,20 @@ class Case:
             arguments, options = built if isinstance(built, tuple) else (built, {})
         except Exception as e:
             return ['could not be built: %s: %s' % (type(e).__name__, e)]
-        environment = {**os.environ, **options.get('env', {})}
+        # CI runs this suite too, and there the guard refuses to write a lock
+        environment = {**{k: v for k, v in os.environ.items() if k != 'CI'}, **options.get('env', {})}
         done = subprocess.run([sys.executable, str(options.get('guard', GUARD)), *map(str, arguments)], stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, env=environment, cwd=options.get('cwd', workshop.temp), timeout=600)
         output = done.stdout.decode('utf-8', 'replace')
+        for moved, name in ((SOURCE_ROOT + 'web/', 'web/'), (SOURCE_ROOT + 'editor-src.html', 'editor-src.html'), (SOURCE_ROOT + 'assets/', 'assets/'),
+                            (ASSET_ROOT, 'assets/')):
+            output = output.replace(moved, name)   # see place()
         found, current, marks = {}, None, 0
         for line in output.splitlines():
-            m = re.match(r'\[(PASS|FAIL|SKIP)\] ([^:]+): ', line)
+            m = re.match(r'\[(PASS|LOCK|FAIL|SKIP)\] ([^:]+): ', line)
             if m:
-                marks += 1
-                current = m.group(2) if m.group(1) != 'PASS' else None
+                marks += m.group(2) != 'lock file'   # that one is a step after the checks
+                current = m.group(2) if m.group(1) in ('FAIL', 'SKIP') else None
                 if current:
                     found[current] = line
             elif current and line.startswith('  '):
@@ -701,6 +798,8 @@ class Case:
         wrong += ['"%s" did not fail' % t for t in self.expect if t not in found]
         wrong += ['unexpected: ' + text for t, text in found.items() if t not in self.expect]
         wrong += ['"%s" failed for another reason than %r: %s' % (t, text, found[t]) for t, text in self.expect.items() if t in found and text not in found[t]]
+        if self.code == 0 and '--write-asset-lock' in arguments and ('RESULT: LOCK WRITTEN' not in output or '[LOCK] asset sources' not in output):
+            wrong.append('the output looks as if the lock had been compared')
         wrong += ['the output does not show %r' % text for text in self.shows if text not in output]
         wrong += options['after']() if 'after' in options else []
         return wrong + (['output: ' + output[-3000:]] if wrong and self.code == 2 else [])
@@ -789,20 +888,102 @@ def with_lock(change):
     return lambda w: ([w.apk], {'guard': w.other_guard(files={guard.ASSET_LOCK: change})})
 
 
-def new_lock(w, apk, accepted, before=None):
+def new_lock(w, apk, accepted, before=None, more=(), script=None):
     """Runs --write-asset-lock in a copy of the repository, then looks whether the lock was written, or left alone."""
-    script = w.other_guard(files={guard.ASSET_LOCK: before} if before else {})
+    script = script or w.other_guard(files={guard.ASSET_LOCK: before} if before else {})
     lock = script.parent.parent / guard.ASSET_LOCK
     old = lock.read_bytes()
 
     def after():
         if not accepted:
             return [] if lock.read_bytes() == old else ['the lock file was written although it must not be']
-        again = tool(sys.executable, script, apk, ok=False)
+        again = tool(sys.executable, script, apk, *more, ok=False)
         return ([] if lock.read_bytes() != old else ['the lock file did not change']) + (
             [] if again.returncode == 0 else ['the package does not pass with its new lock: ' + again.stdout.decode()[-1500:]]) + (
             [] if len(list(lock.parent.iterdir())) == 2 else ['something else was left in tests/'])
+    return [apk, *more, '--write-asset-lock'], {'guard': script, 'after': after}
+
+
+CERTIFICATE = lambda w: ['--release', '--expect-cert', w.keys['first'][1][:16]]
+
+
+def release(w, code=None, then=(), **files):
+    """--release in a copy of the repository, with packages of which nothing is wrong unless `code` gives another safe.js."""
+    changed = {'assets/safe.js': code} if code else None
+    packages = [w.build_apk(change=changed), w.build_aab(change={'base/' + n: d for n, d in changed.items()})] if code else [w.apk, w.aab]
+    return [*packages, *CERTIFICATE(w)], {'guard': w.other_guard(then=then, **files)}
+
+
+def without_git_answers(w):
+    script = w.other_guard()
+    shutil.rmtree(script.parent.parent / '.git')
+    return script
+
+
+def changed_policy(data):
+    """Review T3: a looser policy that breaks none of the rules in the guard."""
+    for old, new in ((rb"worker-src [^;]*; ", b""), (rb"frame-src 'self'", b"frame-src 'self' data: blob:"),
+                     (rb"default-src 'self'", b"default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval'"),
+                     (rb" 'wasm-unsafe-eval'", b" 'sha256-%s=' 'wasm-unsafe-eval'" % (b'A' * 43)),
+                     (rb"connect-src 'self' data: blob:", b"connect-src 'self' data: blob: " + guard.APP_ORIGIN.encode())):
+        data, times = re.subn(old, new, data, count=1)
+        assert times == 1, old
+    return data
+
+
+def same_crc(data):
+    """Review T20: a page with a wide-open policy and the CRC-32 of the real one. CRC-32 is linear, so four free bytes are
+    enough to reach any value; a counter in front of them is raised until they are plain letters."""
+    policy = re.search(rb'content="([^"]*)">', data)
+    head, tail = data[:policy.start(1)] + b"default-src * 'unsafe-inline' 'unsafe-eval'; script-src * 'unsafe-inline' 'unsafe-eval'; x-", data[policy.end(1):]
+    page = lambda count, free: head + b'%06d' % count + free + tail
+    zero = zlib.crc32(page(0, bytes(4)))
+    basis = {}   # highest bit -> (value, which of the 32 free bits make it)
+    for bit in range(32):
+        value, bits = zlib.crc32(page(0, (1 << bit).to_bytes(4, 'little'))) ^ zero, 1 << bit
+        while value:
+            top = value.bit_length()
+            if top not in basis:
+                basis[top] = value, bits
+                break
+            value, bits = value ^ basis[top][0], bits ^ basis[top][1]
+    for count in range(1000000):
+        missing, free = zlib.crc32(data) ^ zlib.crc32(page(count, bytes(4))), 0
+        while missing:
+            value, bits = basis[missing.bit_length()]
+            missing, free = missing ^ value, free ^ bits
+        free = free.to_bytes(4, 'little')
+        if free.isalnum():
+            forged = page(count, free)
+            assert zlib.crc32(forged) == zlib.crc32(data) and forged != data
+            return forged
+    raise AssertionError('no plain letters found')
+
+
+def planted_link(w, name):
+    """A symbolic link in tests/, to a file outside that must stay as it is. -> (arguments, options)"""
+    script = w.other_guard()
+    lock, outside = script.parent.parent / guard.ASSET_LOCK, w.folder() / 'precious.txt'
+    planted = lock.with_name(name)
+    text = lock.read_bytes()
+    outside.write_bytes(text)
+    planted.unlink(missing_ok=True)
+    planted.symlink_to(outside)
+    apk = w.build_apk(change={PDF: one_byte})
+
+    def after():
+        wrong = [] if outside.read_bytes() == text else ['the file outside was written']
+        wrong += [] if planted.is_symlink() else ['the planted link is gone']
+        return wrong + ([] if planted == lock or (not lock.is_symlink() and lock.read_bytes() != text) else ['the lock was not written as a file'])
     return [apk, '--write-asset-lock'], {'guard': script, 'after': after}
+
+
+def staged_elsewhere(w, variable):
+    """Review T18: the environment points git at another repository, in which the changed font is known."""
+    new = b'/* other */'
+    other = w.other_guard(files={'assets/fonts/fonts.css': new}, then=['commit', '-q', '-a', '-m', 'x'] if variable == 'GIT_DIR' else ['add', '-A']).parent.parent
+    value = other / '.git' / ('index' if variable == 'GIT_INDEX_FILE' else '')
+    return [w.build_apk(change={'assets/fonts/fonts.css': new})], {'guard': w.other_guard(), 'env': {variable: str(value)}}
 
 
 def dropped_lines(text):
@@ -813,6 +994,16 @@ def dropped_lines(text):
 REBUILD, REVIEW = 'rebuild: assets are stale or were edited by hand', 'review the change and refresh tests/assets.sha256 with --write-asset-lock'
 PDF = 'assets/pdfjs/pdf.min.js'
 SCRIPT = b'<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>'
+
+IN_POLICY = 'index.html is not what build.sh makes of web/index.html: first difference in the CSP tag'
+
+
+def with_new_script(w):
+    """Review T15: a library file more, and the pages as build.sh would make them with it. -> (APK, accepted)"""
+    names = {n[len(ASSET_ROOT):] for n in w.entries if n.startswith(ASSET_ROOT)} | {'pdfjs/x.js'}
+    pages = {'assets/' + page: guard.own_asset(page, w.version, names) for page in guard.PAGES}
+    return w.build_apk(add={'assets/pdfjs/x.js': b'x()'}, change=pages), True
+
 
 CASES = [
     # -- what must pass. The re-packed copies prove that the workshop itself breaks nothing.
@@ -955,23 +1146,23 @@ CASES = [
     Case('the size limit', {'size': 'over the limit'}, lambda w: [w.apk, '--max-apk-mb', '0.1']),
 
     # -- web pages
-    Case('CSP loosened in five ways', {'web assets': "CSP script-src has 'unsafe-inline'"},
+    Case('CSP loosened in five ways', {'web assets': "CSP script-src has 'unsafe-inline'", 'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in the CSP tag'},
          cut_csp("'wasm-unsafe-eval'", "'unsafe-inline' 'unsafe-eval' 'self' https://cdn.x.com/a.js *"),
          shows=['script-src has %s:' % s for s in ("'unsafe-eval'", "'self'", 'https://cdn.x.com/a.js', '*')]),
-    Case('no CSP in one page, two in another', {'web assets': 'editor.html: 0 Content-Security-Policy tags', 'asset sources': 'editor.html is not what build.sh makes of editor-src.html: no CSP tag where'},
+    Case('no CSP in one page, two in another', {'web assets': 'editor.html: 0 Content-Security-Policy tags', 'asset sources': 'editor.html is not what build.sh makes of editor-src.html: first difference in the CSP tag'},
          lambda w: [w.build_apk(change={EDITOR: replaced('Content-Security-Policy', 'X'),
                                         'assets/licenses.html': replaced('<meta http-equiv', '<meta http-equiv="content-security-policy" content="script-src *"><meta http-equiv')})],
          shows='licenses.html: 2 Content-Security-Policy tags'),
-    Case('the CSP in a comment', {'web assets': 'index.html: 0 Content-Security-Policy tags', 'asset sources': 'no CSP tag where'},
+    Case('the CSP in a comment', {'web assets': 'index.html: 0 Content-Security-Policy tags', 'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in'},
          lambda w: [w.build_apk(change={INDEX: lambda d: re.sub(rb'(<meta http-equiv[^>]*>)', rb'<!--\1-->', d, count=1)})]),
-    Case('review W1: an element before the CSP ends <head>', {'web assets': 'index.html: the page does not begin with', 'asset sources': 'no CSP tag where'}, cut_csp('<meta http-equiv', '<div hidden></div><meta http-equiv')),
+    Case('review W1: an element before the CSP ends <head>', {'web assets': 'index.html: the page does not begin with', 'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in'}, cut_csp('<meta http-equiv', '<div hidden></div><meta http-equiv')),
     Case('review W2: other kinds of pages', {'web assets': 'assets/Extra.HTML is a page this check does not know', 'asset sources': 'unaccounted for: Extra.HTML, x.svg, y.xht'},
          with_extra({'assets/Extra.HTML': b'<p>', 'assets/x.svg': SCRIPT, 'assets/y.xht': b'<p/>'}), shows=['assets/x.svg is a page', 'assets/y.xht is a page']),
-    Case("review W3: object-src and base-uri 'self'", {'web assets': "CSP object-src is 'self', expected 'none'"},
+    Case("review W3: object-src and base-uri 'self'", {'web assets': "CSP object-src is 'self', expected 'none'", 'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in the CSP tag'},
          lambda w: [w.build_apk(change={INDEX: lambda d: replaced("base-uri 'none'", "base-uri 'self'")(replaced("object-src 'none'", "object-src 'self'")(d))})],
          shows="CSP base-uri is 'self', expected 'none'"),
-    Case('W3: form-action gone', {'web assets': "CSP form-action is missing, expected 'none'"}, cut_csp("; form-action 'none'", '')),
-    Case('no default-src', {'web assets': 'CSP has no default-src'}, cut_csp("default-src 'self'; ", '')),
+    Case('W3: form-action gone', {'web assets': "CSP form-action is missing, expected 'none'", 'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in the CSP tag'}, cut_csp("; form-action 'none'", '')),
+    Case('no default-src', {'web assets': 'CSP has no default-src', 'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in the CSP tag'}, cut_csp("default-src 'self'; ", '')),
     Case('an inline script changed after the CSP was made', {'web assets': 'an inline <script> has no hash', 'asset sources': 'index.html is not what'}, cut_csp('<script>', '<script> ')),
     Case('a script of the CSP is not in the package', {'web assets': 'assets/thumbs.js is not in the package', 'asset sources': 'thumbs.js is not what build.sh makes of web/thumbs.js: not in the package'}, lambda w: [w.build_apk(drop=['assets/thumbs.js'])]),
     Case('placeholder left in one file, wrong version in another', {'web assets': 'assets/theme.js still holds the placeholder', 'version': 'shows version 9.9.9', 'asset sources': 'errlog.js is not what'},
@@ -979,29 +1170,29 @@ CASES = [
                                         'assets/errlog.js': lambda d: re.sub(rb"(const VERSION = ')[^']+", rb'\g<1>9.9.9', d, count=1)})]),
     Case('that text in the file of a library is only another file than the locked one', {'asset sources': 'jszip.min.js: not the locked file'}, lambda w: [w.build_apk(change={'assets/jszip.min.js': lambda d: d + b'//__VERSION__'})]),
 
-    Case('content written twice in the CSP tag', {'web assets': '<meta> has the attribute content twice', 'asset sources': 'no CSP tag where'},
+    Case('content written twice in the CSP tag', {'web assets': '<meta> has the attribute content twice', 'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in'},
          cut_csp('Content-Security-Policy" ', 'Content-Security-Policy" content="default-src * \'unsafe-inline\' \'unsafe-eval\' data: blob:" ')),
-    Case('http-equiv written twice in the CSP tag', {'web assets': '<meta> has the attribute http-equiv twice', 'asset sources': 'no CSP tag where'},
+    Case('http-equiv written twice in the CSP tag', {'web assets': '<meta> has the attribute http-equiv twice', 'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in'},
          cut_csp('<meta http-equiv', '<meta http-equiv="x-nothing" http-equiv')),
     Case('an attribute written twice somewhere else', {'web assets': 'licenses.html: <script> has the attribute src twice', 'asset sources': 'licenses.html is not what'},
          cut_csp('<script src="theme.js"', '<script src="theme.js" src="thumbs.js"', 'assets/licenses.html')),
 
     # -- where each asset comes from
-    Case('safe.js emptied, APK and AAB', {'asset sources': 'safe.js is not what build.sh makes of web/safe.js: first difference in line 1; ' + REBUILD,
+    Case('safe.js emptied, APK and AAB', {'asset sources': 'safe.js is not what build.sh makes of web/safe.js: first difference in line 1: found',
                                           'AAB asset sources': 'safe.js is not what build.sh makes of web/safe.js'},
-         lambda w: [w.build_apk(change={'assets/safe.js': b'/* emptied */'}), w.build_aab(change={'base/assets/safe.js': b'/* emptied */'})]),
+         lambda w: [w.build_apk(change={'assets/safe.js': b'/* emptied */'}), w.build_aab(change={'base/assets/safe.js': b'/* emptied */'})], shows=REBUILD),
     Case('i18n.js without its second half', {'asset sources': 'i18n.js is not what build.sh makes of web/i18n-dict.js + web/i18n-core.js'},
-         lambda w: [w.build_apk(change={'assets/i18n.js': (guard.REPO / 'web/i18n-dict.js').read_bytes()})]),
+         lambda w: [w.build_apk(change={'assets/i18n.js': (guard.REPO / SOURCE_ROOT / 'web/i18n-dict.js').read_bytes()})]),
     Case('one byte of index.html, not in the CSP', {'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in line'},
          cut_csp('<title>Bitik', '<title>Bitjk'), shows=REBUILD),
     Case('editor.html changed', {'asset sources': 'editor.html is not what build.sh makes of editor-src.html: first difference in line'},
          cut_csp('initial-scale=1', 'initial-scale=2', EDITOR), shows='see editor_page()'),
     Case('one byte of pdf.min.js', {'asset sources': 'pdfjs/pdf.min.js: not the locked file; a library changed'}, lambda w: [w.build_apk(change={PDF: one_byte})], shows=REVIEW),
-    Case('a font changed', {'asset sources': 'is not the file that git tracks; ' + REBUILD}, lambda w: [w.build_apk(change={w.font: one_byte})]),
+    Case('a font changed', {'asset sources': 'is not the file of the last commit; ' + REBUILD}, lambda w: [w.build_apk(change={w.font: one_byte})]),
     Case('a font missing', {'asset sources': '.woff2 is not in the package; ' + REBUILD}, lambda w: [w.build_apk(drop=[w.font])]),
     Case('an unknown file, APK and AAB', {'asset sources': 'unaccounted for: extra.bin', 'AAB asset sources': 'unaccounted for: extra.bin'},
          lambda w: [w.build_apk(add={'assets/extra.bin': b'x'}), w.build_aab(add={'base/assets/extra.bin': b'x'})]),
-    Case('a file next to the fonts that git does not track', {'asset sources': 'unaccounted for: fonts/new.txt'},
+    Case('a file next to the fonts that git does not track', {'asset sources': 'unaccounted for: fonts/new.txt; not in the last commit. If the font belongs to the app, commit it'},
          lambda w: ([w.build_apk(add={'assets/fonts/new.txt': b'x'})], {'guard': w.other_guard(files={'assets/fonts/new.txt': b'x'})})),
     Case('our source is newer than the package', {'asset sources': 'theme.js is not what'}, lambda w: ([w.apk], {'guard': w.other_guard(files={'web/theme.js': lambda t: t + '//'})})),
     Case('our source is missing', {'asset sources': 'FileNotFoundError'}, lambda w: ([w.apk], {'guard': w.other_guard(files={'web/safe.js': None})})),
@@ -1016,16 +1207,73 @@ CASES = [
     Case('lock that answers for a file of our own', {'asset sources': 'lists files of our own'}, with_lock(
         lambda t: re.sub(r'(?m)^(.{64}  xlsx)', '0' * 64 + r'  safe.js\n\1', t))),
     Case('--write-asset-lock accepts a changed library', {}, lambda w: new_lock(w, w.build_apk(change={PDF: one_byte}, drop=['assets/pdfjs/cmaps/LICENSE']), True),
-         shows=['changed pdfjs/pdf.min.js', 'removed pdfjs/cmaps/LICENSE', 'review these 2 changes']),
+         shows=['changed pdfjs/pdf.min.js  ', '<- CODE, read it', 'removed pdfjs/cmaps/LICENSE  ', 'review these 2 changes', 'NOT compared (lock being written)']),
     Case('--write-asset-lock makes a lock where there is none', {}, lambda w: new_lock(w, w.apk, True, before='# nothing\n'), shows=['added   jszip.min.js', 'lists no file at all']),
     Case('--write-asset-lock refuses: a file of our own is wrong', {'asset sources': 'safe.js is not what'},
          lambda w: new_lock(w, w.build_apk(change={'assets/safe.js': b'x', PDF: one_byte}), False), shows='was NOT written'),
     Case('--write-asset-lock refuses: another check failed', {'size': 'over the limit'},
          lambda w: (lambda built: ([*built[0], '--max-apk-mb', '0.1'], built[1]))(new_lock(w, w.build_apk(change={PDF: one_byte}), False)), shows='was NOT written'),
 
+    Case('review T15: --write-asset-lock and a new script', {}, lambda w: new_lock(w, *with_new_script(w)),
+         shows=['added   pdfjs/x.js  none -> ', '<- CODE, read it', 'NOT compared (lock being written)']),
+    Case('review T6b: a file name that the lock cannot hold', {'lock file': 'cannot be written into the lock'},
+         lambda w: new_lock(w, w.build_apk(add={'assets/ lead.bin': b'x'}), False), shows='it was NOT written'),
+    Case('T6b: a line break in a file name', {'lock file': 'cannot be written into the lock'},
+         lambda w: new_lock(w, w.build_apk(add={'assets/zz\n%s  zzz.bin' % ('0' * 64): b'x'}), False)),
+    Case('review T17: a link planted beside the lock', {}, lambda w: planted_link(w, 'assets.sha256.new')),
+    Case('T17: the lock itself is a link', {'lock file': 'is a symbolic link'}, lambda w: planted_link(w, 'assets.sha256')),
+    Case('--write-asset-lock in CI', {}, lambda w: ([w.apk, '--write-asset-lock'], {'env': {'CI': 'true'}}), code=2, shows='is not for CI'),
+    Case('--write-asset-lock without a change', {}, lambda w: ([w.apk, '--write-asset-lock'], {'guard': w.other_guard()}), shows=['no change', 'LOCK WRITTEN (no change)']),
+
+    # -- what is only true of the bundle (reviews T2, T20), or was hidden from one of the two
+    Case('review T3: another policy that breaks no rule, APK and AAB', {'asset sources': IN_POLICY, 'AAB asset sources': IN_POLICY},
+         lambda w: [w.build_apk(change={INDEX: changed_policy}), w.build_aab(change={'base/' + INDEX: changed_policy})]),
+    Case('review T20: a page in the AAB with an open policy and the right CRC-32',
+         {'AAB contents': 'differ between the APK and the AAB', 'AAB asset sources': IN_POLICY, 'AAB web assets': 'CSP script-src has *'},
+         lambda w: [w.apk, w.build_aab(change={'base/' + INDEX: same_crc})], shows='not from one build: assets/index.html'),
+    Case('review T2: base/root/assets/ in the AAB', {'AAB contents': 'base/root/assets/evil.js: bundletool copies base/root/ to the top of the APK'},
+         lambda w: [w.apk, w.build_aab(add={'base/root/assets/evil.js': b'x'})], shows='not from one build: assets/evil.js'),
+    Case('review T2b: a page and a second safe.js there', {'AAB contents': 'two entries of the bundle become one file of the APK: assets/safe.js'},
+         lambda w: [w.apk, w.build_aab(add={'base/root/assets/frame.html': b'<script>1</script>', 'base/root/assets/safe.js': b'/*other*/'})],
+         shows='base/root/assets/frame.html, base/root/assets/safe.js: bundletool copies'),
+    Case('an asset under base/dex/, and an unknown folder in base/', {'AAB contents': 'unexpected in base/ of the bundle: apex'},
+         lambda w: [w.apk, w.build_aab(add={'base/dex/assets/x.txt': b'x', 'base/apex/y': b'x'})], shows='not from one build: assets/x.txt'),
+    Case('a dex file that only the AAB has', {'AAB contents': 'not from one build: classes'}, lambda w: [w.apk, w.build_aab(add={'base/dex/' + w.next_dex(): b'x'})]),
+    Case('a dex file that only the APK has', {'AAB contents': 'not from one build: classes'},
+         lambda w: [w.build_apk(add={w.next_dex(): w.compile({'com/lib/Tiny.java': OBJECT % ('com.lib', 'Tiny', '')})}), w.aab]),
+    Case('review T1: entries of the APK that end in "/" and hold data',
+         {'contents': 'entries that end in "/": assets/evil.js/', 'asset sources': 'unaccounted for: evil.js/', 'signature': 'apksigner failed'},
+         lambda w: [w.after_signing(w.apk, add={'assets/evil.js/': b'evil()'})]),
+    Case('review T1b: the same in the AAB', {'AAB contents': 'entries that end in "/": assets/evil.js/', 'AAB asset sources': 'unaccounted for: evil.js/',
+                                             'AAB signature': 'added to the bundle after it was signed'},
+         lambda w: [w.apk, w.after_signing(w.aab, add={'base/assets/evil.js/': b'evil()'})]),
+    Case('T1b: outside base/', {'AAB contents': 'entries that end in "/": BUNDLE-METADATA/x/', 'AAB signature': 'added to the bundle after it was signed'},
+         lambda w: [w.apk, w.after_signing(w.aab, add={'BUNDLE-METADATA/x/': b''})]),
+
+    # -- committed or not
+    Case('review T5: a font that was only added, and shipped', {'asset sources': 'unaccounted for: fonts/evil.woff2; not in the last commit'},
+         lambda w: ([w.build_apk(add={'assets/fonts/evil.woff2': b'x'}, stored=['assets/fonts/evil.woff2'])], {'guard': w.other_guard(files={'assets/fonts/evil.woff2': b'x'}, then=['add', '-A'])}),
+         shows='[NOTE] not committed: A assets/fonts/evil.woff2'),
+    Case('review T5b: a font file changed and added, and shipped', {'asset sources': 'fonts/fonts.css is not the file of the last commit'},
+         lambda w: ([w.build_apk(change={'assets/fonts/fonts.css': b'/* new */'})], {'guard': w.other_guard(files={'assets/fonts/fonts.css': b'/* new */'}, then=['add', '-A'])})),
+    Case('review T7: --release from a source that was not committed', {'committed sources': 'these differ from the last commit: M web/safe.js'},
+         lambda w: release(w, code=b'/* gutted */', files={'web/safe.js': b'/* gutted */'})),
+    Case('T7: without --release a note', {}, lambda w: ([w.build_apk(change={'assets/safe.js': b'/* gutted */'})], {'guard': w.other_guard(files={'web/safe.js': b'/* gutted */'})}),
+         shows=['[NOTE] not committed: M web/safe.js', 'the sources in this checkout']),
+    Case('--release: a new file in the app', {'committed sources': '?? app/src/main/java/New.java'}, lambda w: release(w, files={'app/src/main/java/New.java': b'x'})),
+    Case('--release: a file that git ignores does not count', {}, lambda w: release(w, files={'app/build/x.txt': b'x'})),
+    Case('--release: a change that git was told to hide', {'committed sources': 'git was told to ignore changes of it) gradle.properties'},
+         lambda w: release(w, then=['update-index', '--assume-unchanged', 'gradle.properties'])),
+    Case('git cannot answer', {'asset sources': 'git failed', 'committed sources': 'git failed'}, lambda w: ([w.apk], {'guard': without_git_answers(w)})),
+    Case('a source that the last commit does not have', {'committed sources': 'holds no setup-libs.sh'},
+         lambda w: ([w.apk], {'guard': w.other_guard(files={'setup-libs.sh': None}, then=['commit', '-q', '-a', '-m', 'x'])})),
+    Case('review T18: GIT_INDEX_FILE of another repository', {'asset sources': 'fonts/fonts.css is not the file of the last commit'}, lambda w: staged_elsewhere(w, 'GIT_INDEX_FILE')),
+    Case('T18: GIT_DIR of another repository', {'asset sources': 'fonts/fonts.css is not the file of the last commit'}, lambda w: staged_elsewhere(w, 'GIT_DIR')),
+    Case('T18: GIT_DIR that does not exist', {}, lambda w: ([w.apk], {'env': {'GIT_DIR': '/nonexistent'}})),
+
     # -- signatures and releases
     Case('--release with --write-asset-lock', {}, lambda w: [w.apk, w.aab, '--release', '--expect-cert', w.keys['first'][1][:16], '--write-asset-lock'], code=2, shows='exclude each other'),
-    Case('--release with everything it needs, 16 digits', {}, lambda w: [w.apk, w.aab, '--release', '--expect-cert', w.keys['first'][1][:16]], shows='starts with --expect-cert'),
+    Case('--release with everything it needs, 16 digits', {}, release, shows=['starts with --expect-cert', 'is as in the last commit']),
     Case('--expect-cert in capitals with colons', {}, lambda w: [w.apk, w.aab, '--expect-cert', ':'.join(re.findall('..', w.keys['first'][1][:16].upper()))]),
     Case('--expect-cert of another key', {'signature': 'NOT the expected key', 'AAB signature': 'NOT the expected key'}, lambda w: [w.apk, w.aab, '--expect-cert', w.keys['second'][1][:16]]),
     Case('review S4: digits from the middle of the digest', {'signature': 'does not start with', 'AAB signature': 'does not start with'},
@@ -1045,7 +1293,7 @@ CASES = [
     Case('AAB from another build, with a second module', {'AAB contents': 'differ between the APK and the AAB', 'AAB asset sources': 'theme.js is not what build.sh makes of web/theme.js'},
          lambda w: [w.apk, w.build_aab(change={'base/assets/theme.js': lambda d: d + b' '}, add={'feature1/x': b'x'})], shows='another module?'),
     Case('AAB without code', {'AAB contents': 'base/dex/classes.dex is not in the bundle'}, lambda w: [w.apk, w.build_aab(drop=['base/dex/classes.dex'])]),
-    Case('AAB that is no zip', {'AAB contents': 'BadZipFile', 'AAB asset sources': LATER, 'AAB manifest': 'java failed', 'AAB signature': 'keytool failed'}, not_a_zip),
+    Case('AAB that is no zip', {'AAB contents': 'BadZipFile', 'AAB web assets': LATER, 'AAB asset sources': LATER, 'AAB manifest': 'java failed', 'AAB signature': 'keytool failed'}, not_a_zip),
 
     # -- tools that are missing or broken: never a pass
     Case('review K6b: bad bundle manifest, no bundletool', {'AAB manifest': 'bundletool not found'},
@@ -1061,7 +1309,7 @@ CASES = [
     Case('dexdump prints nothing', {'components': 'its header says', 'JavaScript bridge': LATER}, lambda w: ([w.apk], {'env': {'ANDROID_HOME': w.sdk(dexdump='exit 0')}})),
     Case('dexdump fails', {'components': 'boom', 'JavaScript bridge': LATER}, lambda w: ([w.apk], {'env': {'ANDROID_HOME': w.sdk(dexdump='echo boom >&2; exit 3')}})),
     Case('apksigner prints nothing', {'signature': 'the APK is not signed'}, lambda w: ([w.apk], {'env': {'ANDROID_HOME': w.sdk(apksigner='exit 0')}})),
-    Case('no Java and no git', {'asset sources': 'git not found', 'AAB asset sources': LATER, 'signature': 'apksigner failed', 'AAB manifest': 'java not found', 'AAB signature': 'keytool not found'},
+    Case('no Java and no git', {'asset sources': 'git not found', 'AAB asset sources': LATER, 'committed sources': 'git not found', 'signature': 'apksigner failed', 'AAB manifest': 'java not found', 'AAB signature': 'keytool not found'},
          lambda w: ([w.apk, w.aab], {'env': {'PATH': '/nonexistent', 'JAVA_HOME': ''}})),
 ]
 
