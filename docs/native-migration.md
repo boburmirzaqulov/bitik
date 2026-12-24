@@ -30,7 +30,7 @@ Word, Excel, PowerPoint va muharrir hozirgi veb dvigatelda ishlayveradi, lekin u
 ilova bilan tor va qatʼiy tiplangan koʻprik orqali bogʻlanadi. Uning atrofidagi hamma narsa — yuqori panel, menyular,
 qidiruv, sahifa belgisi — native boʻladi. Sabablari:
 
-- hujjat koʻrinishi allaqachon tekshirilgan (181 ta brauzer sinovi);
+- hujjat koʻrinishi allaqachon tekshirilgan (brauzer sinovlari, 200 dan ortiq);
 - bepul va internet talab qilmaydi;
 - Androidʼda Office hujjatlarini chizadigan mos bepul native kutubxona topilmadi: Apache POI faylni oʻqiydi, lekin
   matnni sahifalarga joylashtirmaydi;
@@ -39,9 +39,12 @@ qidiruv, sahifa belgisi — native boʻladi. Sabablari:
 
 ### 3. «Oʻzgarmaydi» degani oʻlchanadi
 
-Bugungi ekranlarning etalon skrinshotlari olinadi: ikki xil ekran eni, yorugʻ va tungi mavzu, besh til, katta shrift.
-Har bir native ekran shu etalonlar bilan avtomatik solishtiriladi. Piksel darajasida bir xillik kutilmaydi (pastda,
-«Xavflar»da): qabul qilinadigan farq chegarasi 1-bosqichda etalonlar bilan birga belgilanadi.
+Bugungi veb ilovaning har bir qismi (tugma, qator, karta, panel) telefon zichligida suratga olinadi va oʻlchanadi: ikki xil
+ekran eni, yorugʻ va tungi mavzu, matn uzunligi muhim joylarda besh til. Har bir native qism shu etalon bilan avtomatik
+solishtiriladi (`tests/parity`, CIʼda alohida ish). Etalonlar repozitoriyda saqlanmaydi: ular har safar haqiqiy veb ilovadan
+yangidan olinadi, shuning uchun eskirib qolmaydi. Farq chegaralari oʻlchab belgilangan va `tests/parity/README.md` da
+yozilgan: masalan, matn qatori 0,65 pikseldan, quti chegarasi 1 pikseldan ortiq farq qilmasligi, tekis rang esa aynan bir xil boʻlishi kerak
+(yarim shaffof joylarda bir pogʻona farqqa ruxsat bor).
 
 ## Texnik tanlovlar
 
@@ -49,19 +52,20 @@ Har bir native ekran shu etalonlar bilan avtomatik solishtiriladi. Piksel daraja
 |---|---|
 | Til va interfeys | Kotlin, Jetpack Compose; Activityʼlar hozirgidek qoladi (`MainActivity`, boshqa ilovadan ochilgan fayl uchun `OpenActivity`, `PlayerActivity`) |
 | Holat | ViewModel + StateFlow, coroutines |
-| Maʼlumotlar | Room — soʻnggi fayllar, tanlanganlar, oʻqish joylari; DataStore — sozlamalar |
+| Maʼlumotlar | Room — soʻnggi fayllar, tanlanganlar, oʻqish joylari va sozlamalar (bitta ombor; DataStore kerak boʻlmadi) |
 | Office va muharrir | Hozirgi veb dvigatel, alohida modulda |
 | Yigʻish | Gradle, R8, sha256 yigʻindisi bilan tekshiriladigan bogʻliqliklar |
 | Xavfsizlik | Hozirgi shartlar oʻzgarmaydi («Oʻzgarmas xavfsizlik shartlari» boʻlimiga qarang) |
 
 ## Bosqichlar
 
-Muddatlar bitta tajribali (senior) dasturchi uchun taxmin, sana emas. Jami 22 hafta, yaʼni zaxirasiz 5 oy; amalda 5–6 oy.
+Muddatlar bitta tajribali (senior) dasturchi uchun taxmin, sana emas. Jami 23 hafta, yaʼni zaxirasiz 5 oydan sal koʻp; amalda 6 oy atrofida.
 
 | № | Bosqich | Nima qilinadi | Muddat | Holati |
 |---|---|---|---|---|
 | 0 | Poydevor | Gradle va Kotlin, ilovaning oʻzi oʻzgarmaydi; CI va imzolash yangi yigʻishda | 1 hafta | bajarildi |
-| 1 | Dizayn tizimi va maʼlumotlar | Composeʼda ranglar, shriftlar, tugmalar, pastki oynalar, dialoglar; tarjimalar bitta manbadan; tanlanganlar va tarix native omborga oʻtadi; etalon skrinshotlar va solishtirish vositasi | 3 hafta | rejada |
+| 1 | Dizayn tizimi va maʼlumotlar | Composeʼda ranglar, shriftlar, ikonkalar va komponentlar; tarjimalar bitta manbadan; native ombor (hozircha `localStorage` ning nusxasi); veb bilan solishtirish vositasi | 3 hafta | kod tayyor (3.11.0); loyiha egasi telefonda sinagach — bajarildi |
+| 1a | Katta shrift | Ilova telefon sozlamasidagi shrift oʻlchamiga ergashadi (hozir matn 100 % ga qotirilgan); hamma ekran 130 % va 200 % da tekshiriladi. Alohida versiya boʻlib chiqadi | 1 hafta | rejada |
 | 2 | Bosh sahifa, Sozlamalar, Diagnostika | Tokcha, roʻyxat, qidiruv, nom berish oynasi; ochilish vaqti shu bosqichdan oldin va keyin oʻlchanadi | 4 hafta | rejada |
 | 3 | Koʻrish oynasining panellari | Yuqori panel, ⋮ menyusi, qidiruv, toʻliq ekran, burish | 3 hafta | rejada |
 | 4 | Rasm, matn, JSON, video, arxivlar | Katta rasmlar boʻlaklab chiziladi; video pleyer `VideoView` dan Media3ʼga oʻtadi; arxiv roʻyxati native, ochish hozirgi dvigatelda | 3 hafta | rejada |
@@ -69,12 +73,38 @@ Muddatlar bitta tajribali (senior) dasturchi uchun taxmin, sana emas. Jami 22 ha
 | 6 | Office dvigatelini ajratish | Tor koʻprik; keraksiz boʻlib qolgan veb kod olib tashlanadi | 3 hafta | rejada |
 | 7 | Yakunlash va 4.0.0 | Tezlik, TalkBack, planshetlar, Google Play | 2 hafta | rejada |
 
-### 1-bosqich: maʼlumotlarni koʻchirish
+### Maʼlumotlarni koʻchirish: ikki qadam
 
-Native ombor 1-bosqichda yaratiladi va `localStorage` dagi yozuvlar unga koʻchiriladi. Shundan keyin asosiy manba — native
-ombor; hali veb boʻlgan ekranlar (Office koʻrish oynasi ham) maʼlumotni koʻprik orqali oladi. Yozuvlar ikkala omborga ham
-yoziladi; bu shu maʼlumotni koʻrsatadigan oxirgi veb ekran almashtirilgan relizdan keyin yana bitta reliz davom etadi.
-`localStorage` dagi eski nusxa undan keyin yana ikki reliz saqlanadi va faqat shundan soʻng oʻchiriladi.
+Tanlanganlar va oʻqish joylari — foydalanuvchining yoʻqotib boʻlmaydigan maʼlumoti, shuning uchun koʻchirish ikki qadamga boʻlingan.
+
+1. **Kuzatuvchi ombor (1-bosqich, 3.11.0 dan).** Asosiy manba hamon sahifaning `localStorage` i. Sahifa ochilganda hamma
+   yozuvni, keyin har bir oʻzgarishni native omborga yuboradi (`web/mirror.js`); ombor ularni saqlaydi, lekin hech bir ekran
+   undan oʻqimaydi. Sozlamalar › Diagnostika ikkala tomondagi yozuvlar soni va nazorat yigʻindisini solishtirib, «Maʼlumotlar
+   nusxasi mos» yoki farq borligini koʻrsatadi. Shu tariqa ombor haqiqiy telefonlarda, haqiqiy maʼlumot bilan sinaladi, xato
+   boʻlsa ham foydalanuvchi hech narsa yoʻqotmaydi. Muharrir qoralamasi va xatolar jurnali omborga yuborilmaydi.
+   Ombor fayli (`databases/bitik.db`) Androidʼning zaxira nusxasiga va telefondan telefonga koʻchirishga kiradi — xuddi
+   `localStorage` ning oʻzi kabi: unda yangi turdagi maʼlumot yoʻq, bor maʼlumotning (fayl nomlari, manzillar, tanlanganlarga
+   berilgan nomlar, oʻqish joylari) ikkinchi nusxasi bor. Muqova rasmlari avvalgidek zaxiraga kirmaydi.
+2. **Manba almashadi (2-bosqich, birinchi native ekran bilan).** Asosiy manba — native ombor; hali veb boʻlgan ekranlar
+   (Office koʻrish oynasi ham) maʼlumotni koʻprik orqali oladi. Yozuvlar ikkala omborga ham yoziladi; bu shu maʼlumotni
+   koʻrsatadigan oxirgi veb ekran almashtirilgan relizdan keyin yana bitta reliz davom etadi. `localStorage` dagi eski nusxa
+   undan keyin yana ikki reliz saqlanadi va faqat shundan soʻng oʻchiriladi.
+
+Ikkinchi qadamdan oldin hal qilinishi shart: ombor fayli buzilgan holatda nima boʻlishi (hozir u shunchaki qaytadan
+toʻldiriladi, chunki manba sahifada); 1 MB dan katta yozuv (hozir u koʻprikdan oʻtmaydi va nusxada boʻlmaydi); tanlangan
+tilning qayerda saqlanishi (Android tomondagi `lang` sozlamasi har ishga tushishda qayta yoziladi, uni «tanlov» deb oʻqib boʻlmaydi).
+
+### 1a-bosqich: katta shrift
+
+Hozir ilova matnni 100 % ga qotiradi (`setTextZoom(100)`): telefon sozlamasida shriftni kattalashtirgan odam Bitikda buni
+koʻrmaydi. Bu alohida ish sifatida 1-bosqichdan keyin, 2-bosqichdan oldin qilinadi va alohida versiya boʻlib chiqadi:
+
+- veb ekranlar ham, native komponentlar ham tizimdagi shrift oʻlchamiga ergashadi;
+- hamma ekran 130 % va 200 % da tekshiriladi: matn kesilmaydi, ustma-ust tushmaydi, tugmalar bosiladigan boʻlib qoladi;
+- buning sinovlari yoziladi (`tests/parity` da 130 % uchun tayyor, hozircha oʻchirilgan guruh bor: `--large-text`).
+
+Native komponentlar shuni hisobga olib yozilgan: matnli qismlarning balandligi qotirilmagan. Maʼlum istisno: roʻyxatdagi
+fayl turi belgisi (36 dp kvadrat) vebdagidek oʻzgarmas, 130 % da «DOCX» yozuvi unga sigʻmaydi — bu shu ishda hal qilinadi.
 
 ### 5-bosqich: PDF boʻyicha qaror
 
@@ -119,12 +149,51 @@ oʻzgarmadi. Veb qismi joyida qoldi; uni avvalgidek `build.sh --assets` yigʻadi
   Veb kutubxonalar ham `setup-libs.sh` da sha256 bilan qotirilgan, paketdagi har bir fayl esa `tests/assets.sha256` bilan solishtiriladi.
   Yangilash tartibi — [README.md](../README.md) ning «Bogʻliqliklarni yangilash» boʻlimida.
 
+## 1-bosqich qarorlari
+
+Foydalanuvchi koʻradigan hech narsa oʻzgarmadi (Diagnostikadagi bitta yangi qatordan tashqari). Ilovaga hozircha faqat
+`:core:data` ulangan; Compose va komponentlar ilova paketiga 2-bosqichda, birinchi native ekran bilan kiradi.
+
+| Modul | Vazifasi | Veb bilan nima bogʻlab turadi |
+|---|---|---|
+| `:core:i18n` | Lugʻat, lotin → kirill oʻgirish, sanalar. Oddiy Kotlin, Android kerak emas | Lugʻat yigʻish vaqtida `web/i18n-dict.js` dan hosil boʻladi; sahifa hosil qilgan `tests/fixtures/i18n.tsv` dagi har bir javobni Kotlin ham aynan shunday berishi shart |
+| `:core:design` | Ranglar, shriftlar, oʻlchamlar, soyalar, ikonkalar, komponentlar (Compose, Materialʼsiz) | `CssDriftTest` va `IconDriftTest`: CSSʼdagi qiymat yoki SVG oʻzgarsa, sinov yiqiladi; koʻrinish — `tests/parity` |
+| `:core:data` | Room ombori va veb nusxasini qabul qiluvchi qism | `tests/mirror.test.js`, `tests/data-parity.test.js`, emulyatorda `PhoneDatabaseTest` va qurilma ssenariysi (ilova oʻldirilgandan keyin ham nusxa mos) |
+| `:gallery` | Rasmlar chiziladigan modul, ilovaga kirmaydi | — |
+
+- **Compose foundation, Materialʼsiz.** Bitikning koʻrinishi Material emas; Material komponentlarini qayta boʻyashdan koʻra
+  oʻzimiznikini yozish aniqroq va paketni kichikroq qiladi. Versiyalar: Compose BOM 2026.12.00, Room 2.8.5 (KSP bilan).
+  Compose modullari compileSdk 37.1 ni talab qiladi; ilovaning targetSdk va minSdk qiymatlari oʻzgarmadi.
+- **Brauzer telefondagidek sozlanadi.** Solishtirishda Chromium telefon zichligida (`--force-device-scale-factor`) va shrift
+  «hinting»isiz (`--font-render-hinting=none`) ishga tushiriladi: Android harflarni piksel toʻriga tortmaydi, headless Chromium
+  esa tortadi va qator 3–4 pikselga farq qilib qoladi (CIʼda shunday boʻlgan).
+- **Komponentlardagi tuzatishlarning sababi yozilgan.** Brauzer uzunliklarni avval qoʻshib, keyin yaxlitlaydi, Compose esa
+  har birini alohida yaxlitlaydi; qator balandligini Compose butun pikselgacha oshiradi. Har bir shunday tuzatish kodda izoh bilan turadi.
+- **2-bosqichda toʻgʻrilanadigan maʼlum farq.** Bildirishnoma (toast) matnida qator uzilishi boʻlsa (boshqa ilovadan kelgan fayl
+  nomida uchrashi mumkin), veb uni boʻshliq qilib koʻrsatadi, native komponent esa yangi qatordan boshlaydi.
+- **Tekshirilmagani.** Rasmlar kompyuterda chizilgan. Haqiqiy telefondagi koʻrinish, bosishga javob, animatsiyalar, klaviatura
+  va TalkBack 2-bosqichda, komponentlar birinchi marta ekranga chiqqanda sinaladi.
+
+### Loyiha egasi hal qiladigan savollar
+
+Veb ilovadagi quyidagi holatlar native tomonga aynan koʻchirildi (shart — «oʻzgarmaydi»). Tuzatish kerak boʻlsa, bu alohida,
+koʻrinadigan oʻzgarish boʻladi:
+
+- Oʻzbekiston bayrogʻida 12 ta oʻrniga 11 ta yulduz chizilgan.
+- Qoraqalpoq tilidagi ǵ va ń harflari ilova shriftida (Golos Text) yoʻq: ular telefonning oʻz shrifti bilan chiziladi.
+- Tungi mavzuda fayl turi belgisi (masalan, och yashil ustidagi oq «XLSX») past kontrastli; qidiruvni tozalash tugmasining
+  bosilgani koʻrinmaydi; menyudagi oʻchiq almashtirgichning dumalogʻi fonga qoʻshilib ketadi.
+- Besh harfli tur belgisi («XHTML») 36 dp kvadratga sigʻmay, oʻng chetida kesiladi.
+- Rus tilida fayli topilmagan tanlanganning ostidagi yozuv qoʻshni muqova tomonga 7 dp chiqib turadi.
+- Bildirishnoma (toast) ekran enining yarmidan oshmaydi, CSSʼda esa kengroq boʻlishiga ruxsat berilgan.
+- Tugmaning oʻchirilgan (disabled) koʻrinishi vebda yoʻq: u yoqilgandek koʻrinadi.
+
 ## Bosqich qachon tugagan hisoblanadi
 
 - brauzer sinovlari oʻtgan (`npm test`);
 - qurilma sinovlari emulyatorda oʻtgan (`tests/device/`);
 - paket tekshiruvi oʻtgan (`tests/check_package.py`);
-- etalon skrinshotlar bilan solishtirish oʻtgan (birinchi native ekran chiqadigan 2-bosqichdan boshlab);
+- veb bilan solishtirish oʻtgan (`node tests/parity/run.js`): har bir native qism PASS, yoki REVIEW boʻlsa — sababi yozib qabul qilingan;
 - eng eski Android (API 24 emulyatori) sinovlari oʻtgan (`tests/device/run.sh oldest`): ilova oʻrnatiladi, ishga tushadi va boshqa
   ilovadan fayl qabul qiladi (veb sahifalar u yerdagi eski WebViewʼda ishlamaydi; native ekranlar esa shu yerda sinaladi);
 - loyiha egasi buildni haqiqiy telefonda sinab koʻrgan;
@@ -136,8 +205,9 @@ oʻzgarmadi. Veb qismi joyida qoldi; uni avvalgidek `build.sh --assets` yigʻadi
 |---|---|
 | Koʻchirishda tanlanganlar yoʻqolishi | Ikkala omborga yozish va eski omborning zaxira nusxasi (1-bosqich) |
 | Jetpack PDF yetarli boʻlmasligi | 5-bosqichdagi sinov; hozirgi PDF dvigateli olib tashlanmaydi |
-| APK hajmi oshishi | Hozir 6,3 MB; Compose bilan yana taxminan 2–3 MB kutiladi (oʻlchanmagan). Bu paket tekshiruvidagi 8 MB chegaradan oshishi mumkin: chegara faqat koʻrib chiqilgan qaror bilan koʻtariladi |
-| Ekran aynan bir xil chiqmasligi | Piksel darajasida bir xillik kutilmaydi: shrift chizilishi, surish inersiyasi va animatsiyalar WebView va Composeʼda biroz farq qiladi. Qabul qilinadigan farq chegarasi 1-bosqichda etalonlar bilan birga belgilanadi |
+| APK hajmi oshishi | 3.11.0 da 6,5 MB (Room va coroutines qoʻshildi, +0,2 MB). Compose ilovaga 2-bosqichda kiradi: yana taxminan 2–3 MB kutiladi (oʻlchanmagan). Bu paket tekshiruvidagi 8 MB chegaradan oshishi mumkin: chegara faqat koʻrib chiqilgan qaror bilan koʻtariladi |
+| Ekran aynan bir xil chiqmasligi | Qotib turgan koʻrinish oʻlchanadi va chegaralar ichida bir xil (`tests/parity`). Oʻlchanmaydigani: surish inersiyasi, animatsiyalar, bosishga javob, haqiqiy telefonning zichligi — bular har bir ekran almashtirilganda qurilmada qoʻlda solishtiriladi |
+| Kompyuterdagi rasm telefondagidan farq qilishi | Etalon ham, native rasm ham kompyuterda chiziladi (Chromium va Android Studio renderi). Birinchi native ekran chiqqanda telefondagi skrinshot bilan bir marta solishtiriladi va farq boʻlsa chegaralar qayta koʻriladi |
 | Kutubxonalar manifestga ruxsat yoki komponent qoʻshishi (masalan, AndroidX core, Media3) | `tests/check_package.py` buni ushlaydi; ortiqcha yozuv `tools:node="remove"` bilan olib tashlanadi, zarur komponent esa koʻrib chiqilgach tekshiruv roʻyxatiga qoʻshiladi. «Ruxsat yoʻq» sharti oʻzgarmaydi |
 
 ## Oʻzgarmas xavfsizlik shartlari

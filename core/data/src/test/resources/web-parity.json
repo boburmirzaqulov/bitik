@@ -1,0 +1,621 @@
+{
+ "about": "Made by tests/data-parity.test.js from the page's own functions: do not edit by hand",
+ "keys": [
+  "bitik.fav.v1",
+  "bitik.recent.v1",
+  "bitik.pos.v1",
+  "bitik.thumbs.v1",
+  "bitik.lang",
+  "bitik.theme",
+  "bitik.night",
+  "bitik.awake",
+  "bitik.thumbs",
+  "bitik.read",
+  "bitik.readsize",
+  "bitik.fullHint"
+ ],
+ "max": 524288,
+ "digests": [
+  [
+   "",
+   "811c9dc51b873593"
+  ],
+  [
+   "bitik",
+   "b2c7c6506bd65e32"
+  ],
+  [
+   "Özbekça 😀 \ud83d",
+   "4f753861773403cf"
+  ],
+  [
+   "\u0000￿﻿",
+   "5cdbdd8d76dccf73"
+  ],
+  [
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "616035e53edffbe6"
+  ]
+ ],
+ "fileKeys": [
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":0}",
+   "a.pdf|0"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":-0}",
+   "a.pdf|0"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":1}",
+   "a.pdf|1"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":123456}",
+   "a.pdf|123456"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":-1}",
+   "a.pdf|-1"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":1000.0}",
+   "a.pdf|1000"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":1e3}",
+   "a.pdf|1000"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":1.5}",
+   "a.pdf|1.5"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":1e-7}",
+   "a.pdf|1e-7"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":\"123\"}",
+   "a.pdf|123"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":\"0\"}",
+   "a.pdf|0"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":\"\"}",
+   "a.pdf|0"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":\"abc\"}",
+   "a.pdf|abc"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":true}",
+   "a.pdf|true"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":false}",
+   "a.pdf|0"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":null}",
+   "a.pdf|0"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":[]}",
+   "a.pdf|"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":[5]}",
+   "a.pdf|5"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":{}}",
+   "a.pdf|[object Object]"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":12345678901234567890}",
+   "a.pdf|12345678901234567000"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":9007199254740991}",
+   "a.pdf|9007199254740991"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":9007199254740993}",
+   "a.pdf|9007199254740992"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":1e21}",
+   "a.pdf|1e+21"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":1E400}",
+   "a.pdf|Infinity"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\"}",
+   "a.pdf|0"
+  ],
+  [
+   "{\"uri\":\"u\",\"size\":1}",
+   "undefined|1"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.pdf\",\"size\":7}",
+   "a.pdf|7"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"Hisobot 2026.PDF\",\"size\":7}",
+   "Hisobot 2026.PDF|7"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"arxiv.tar.gz\",\"size\":7}",
+   "arxiv.tar.gz|7"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"nom\",\"size\":7}",
+   "nom|7"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.\",\"size\":7}",
+   "a.|7"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\".env\",\"size\":7}",
+   ".env|7"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.çç\",\"size\":7}",
+   "a.çç|7"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.b c\",\"size\":7}",
+   "a.b c|7"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a.7z\",\"size\":7}",
+   "a.7z|7"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"\",\"size\":7}",
+   "|7"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"Oʻzbek O‘g’il`´ ŞAHAR\",\"size\":7}",
+   "Oʻzbek O‘g’il`´ ŞAHAR|7"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"ҲИСОБОТ Ü\",\"size\":7}",
+   "ҲИСОБОТ Ü|7"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"İSTANBUL ΣΑΣ\",\"size\":7}",
+   "İSTANBUL ΣΑΣ|7"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"a b\",\"size\":7}",
+   "a b|7"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"ẞ ŉ ǰ\",\"size\":7}",
+   "ẞ ŉ ǰ|7"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"𐐀 😀\",\"size\":7}",
+   "𐐀 😀|7"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"kesik \\ud83d\",\"size\":7}",
+   "kesik \ud83d|7"
+  ],
+  [
+   "{\"uri\":\"u\",\"name\":\"é É\",\"size\":7}",
+   "é É|7"
+  ]
+ ],
+ "folds": [
+  [
+   "a.pdf",
+   "a.pdf"
+  ],
+  [
+   "Hisobot 2026.PDF",
+   "hisobot 2026.pdf"
+  ],
+  [
+   "arxiv.tar.gz",
+   "arxiv.tar.gz"
+  ],
+  [
+   "nom",
+   "nom"
+  ],
+  [
+   "a.",
+   "a."
+  ],
+  [
+   ".env",
+   ".env"
+  ],
+  [
+   "a.çç",
+   "a.çç"
+  ],
+  [
+   "a.b c",
+   "a.b c"
+  ],
+  [
+   "a.7z",
+   "a.7z"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "Oʻzbek O‘g’il`´ ŞAHAR",
+   "o'zbek o'g'il'' şahar"
+  ],
+  [
+   "ҲИСОБОТ Ü",
+   "ҳисобот ü"
+  ],
+  [
+   "İSTANBUL ΣΑΣ",
+   "İstanbul σασ"
+  ],
+  [
+   "a b",
+   "a b"
+  ],
+  [
+   "ẞ ŉ ǰ",
+   "ß ŉ ǰ"
+  ],
+  [
+   "𐐀 😀",
+   "𐐨 😀"
+  ],
+  [
+   "kesik \ud83d",
+   "kesik \ud83d"
+  ],
+  [
+   "é É",
+   "é é"
+  ]
+ ],
+ "extensions": [
+  [
+   "a.pdf",
+   "pdf"
+  ],
+  [
+   "Hisobot 2026.PDF",
+   "pdf"
+  ],
+  [
+   "arxiv.tar.gz",
+   "gz"
+  ],
+  [
+   "nom",
+   ""
+  ],
+  [
+   "a.",
+   ""
+  ],
+  [
+   ".env",
+   "env"
+  ],
+  [
+   "a.çç",
+   ""
+  ],
+  [
+   "a.b c",
+   ""
+  ],
+  [
+   "a.7z",
+   "7z"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "Oʻzbek O‘g’il`´ ŞAHAR",
+   ""
+  ],
+  [
+   "ҲИСОБОТ Ü",
+   ""
+  ],
+  [
+   "İSTANBUL ΣΑΣ",
+   ""
+  ],
+  [
+   "a b",
+   ""
+  ],
+  [
+   "ẞ ŉ ǰ",
+   ""
+  ],
+  [
+   "𐐀 😀",
+   ""
+  ],
+  [
+   "kesik \ud83d",
+   ""
+  ],
+  [
+   "é É",
+   ""
+  ]
+ ],
+ "recents": "[{\"uri\":\"content://org.telegram.messenger.provider/media/1.pdf\",\"name\":\"tg.pdf\"},{\"uri\":\"CONTENT://Org.TELEGRAM.x/2\",\"name\":\"katta.pdf\"},{\"uri\":\"content://uz.bitik.muharrir.fav/00/a.pdf\",\"name\":\"nusxa.pdf\"},{\"uri\":\"content://org.challegram/3\",\"name\":\"tgx.pdf\"},{\"uri\":\"content://org.nekogram.x/4\",\"name\":\"neko.pdf\"},{\"uri\":\"content://it.nekox/5\",\"name\":\"nekox.pdf\"},{\"uri\":\"content://org.telegram.plus.messenger/6\",\"name\":\"plus.pdf\"},{\"uri\":\"content://docs/telegram/7\",\"name\":\"papka telegram.pdf\"},{\"uri\":\"file:///telegram/8\",\"name\":\"fayl.pdf\"},{\"uri\":\"content://uz.bitik.muharrir/9\",\"name\":\"boshqa provayder.pdf\"},{\"uri\":\" content://org.telegram/10\",\"name\":\"boşliq.pdf\"},{\"uri\":\"content://d/1\",\"name\":\"2_5287.pdf\"},{\"uri\":\"content://d/2\",\"name\":\"100%_YANGI Oʻquv reja.docx\"},{\"uri\":\"content://d/3\",\"name\":\"ҲИСОБОТ.xlsx\"},{\"uri\":\"content://d/4\",\"name\":\"oxirgi\\u001cbelgi.txt\"},{\"uri\":\"content://d/1\",\"name\":\"takror.pdf\"}]",
+ "favourites": "[{\"id\":\"a\",\"uri\":\"copy/a\",\"src\":\"content://d/1\",\"name\":\"2_5287.pdf\",\"title\":\"Ijara ŞARTNOMASI\"},{\"id\":\"b\",\"uri\":\"content://d/1\",\"src\":\"\",\"name\":\"2_5287.pdf\",\"title\":\"Ikkinçi nom\"},{\"id\":\"c\",\"uri\":\"content://d/2\",\"name\":\"reja.docx\"},{\"id\":\"d\",\"uri\":\"x\",\"src\":\"content://d/2\",\"name\":\"reja.docx\",\"title\":\"Keyingi reja\"},{\"id\":\"e\",\"uri\":\"content://d/3\",\"name\":\"ҲИСОБОТ.xlsx\",\"title\":\"\"},{\"id\":\"f\",\"uri\":\"y\",\"src\":\"content://org.telegram.messenger.provider/media/1.pdf\",\"name\":\"tg.pdf\",\"title\":\"Telegramdan\"}]",
+ "searches": [
+  {
+   "query": "",
+   "recents": [
+    "content://docs/telegram/7",
+    "file:///telegram/8",
+    "content://uz.bitik.muharrir/9",
+    " content://org.telegram/10",
+    "content://d/1",
+    "content://d/2",
+    "content://d/3",
+    "content://d/4",
+    "content://d/1"
+   ],
+   "favourites": [
+    "copy/a",
+    "content://d/1",
+    "content://d/2",
+    "x",
+    "content://d/3",
+    "y"
+   ]
+  },
+  {
+   "query": "   ",
+   "recents": [
+    "content://docs/telegram/7",
+    "file:///telegram/8",
+    "content://uz.bitik.muharrir/9",
+    " content://org.telegram/10",
+    "content://d/1",
+    "content://d/2",
+    "content://d/3",
+    "content://d/4",
+    "content://d/1"
+   ],
+   "favourites": [
+    "copy/a",
+    "content://d/1",
+    "content://d/2",
+    "x",
+    "content://d/3",
+    "y"
+   ]
+  },
+  {
+   "query": " şartnoma ",
+   "recents": [
+    "content://d/1",
+    "content://d/1"
+   ],
+   "favourites": [
+    "copy/a"
+   ]
+  },
+  {
+   "query": "ikkinçi",
+   "recents": [],
+   "favourites": [
+    "content://d/1"
+   ]
+  },
+  {
+   "query": "keyingi",
+   "recents": [],
+   "favourites": [
+    "x"
+   ]
+  },
+  {
+   "query": "5287",
+   "recents": [
+    "content://d/1"
+   ],
+   "favourites": [
+    "copy/a",
+    "content://d/1"
+   ]
+  },
+  {
+   "query": "o'QUV",
+   "recents": [
+    "content://d/2"
+   ],
+   "favourites": []
+  },
+  {
+   "query": "ҳисоб",
+   "recents": [
+    "content://d/3"
+   ],
+   "favourites": [
+    "content://d/3"
+   ]
+  },
+  {
+   "query": "%_",
+   "recents": [
+    "content://d/2"
+   ],
+   "favourites": []
+  },
+  {
+   "query": "%",
+   "recents": [
+    "content://d/2"
+   ],
+   "favourites": []
+  },
+  {
+   "query": "_",
+   "recents": [
+    "content://d/1",
+    "content://d/2"
+   ],
+   "favourites": [
+    "copy/a",
+    "content://d/1"
+   ]
+  },
+  {
+   "query": "yöq",
+   "recents": [],
+   "favourites": []
+  },
+  {
+   "query": "telegram",
+   "recents": [
+    "content://docs/telegram/7"
+   ],
+   "favourites": [
+    "y"
+   ]
+  },
+  {
+   "query": "pdf",
+   "recents": [
+    "content://docs/telegram/7",
+    "file:///telegram/8",
+    "content://uz.bitik.muharrir/9",
+    " content://org.telegram/10",
+    "content://d/1",
+    "content://d/1"
+   ],
+   "favourites": [
+    "copy/a",
+    "content://d/1",
+    "y"
+   ]
+  },
+  {
+   "query": "﻿pdf﻿",
+   "recents": [
+    "content://docs/telegram/7",
+    "file:///telegram/8",
+    "content://uz.bitik.muharrir/9",
+    " content://org.telegram/10",
+    "content://d/1",
+    "content://d/1"
+   ],
+   "favourites": [
+    "copy/a",
+    "content://d/1",
+    "y"
+   ]
+  },
+  {
+   "query": " pdf　",
+   "recents": [
+    "content://docs/telegram/7",
+    "file:///telegram/8",
+    "content://uz.bitik.muharrir/9",
+    " content://org.telegram/10",
+    "content://d/1",
+    "content://d/1"
+   ],
+   "favourites": [
+    "copy/a",
+    "content://d/1",
+    "y"
+   ]
+  },
+  {
+   "query": "\u001cpdf",
+   "recents": [],
+   "favourites": []
+  },
+  {
+   "query": "pdf\u001f",
+   "recents": [],
+   "favourites": []
+  },
+  {
+   "query": "oxirgi\u001c",
+   "recents": [
+    "content://d/4"
+   ],
+   "favourites": []
+  },
+  {
+   "query": "pdf",
+   "recents": [],
+   "favourites": []
+  },
+  {
+   "query": " pdf",
+   "recents": [
+    "content://docs/telegram/7",
+    "file:///telegram/8",
+    "content://uz.bitik.muharrir/9",
+    " content://org.telegram/10",
+    "content://d/1",
+    "content://d/1"
+   ],
+   "favourites": [
+    "copy/a",
+    "content://d/1",
+    "y"
+   ]
+  },
+  {
+   "query": "​pdf",
+   "recents": [],
+   "favourites": []
+  },
+  {
+   "query": "PDF",
+   "recents": [
+    "content://docs/telegram/7",
+    "file:///telegram/8",
+    "content://uz.bitik.muharrir/9",
+    " content://org.telegram/10",
+    "content://d/1",
+    "content://d/1"
+   ],
+   "favourites": [
+    "copy/a",
+    "content://d/1",
+    "y"
+   ]
+  },
+  {
+   "query": "nom",
+   "recents": [
+    "content://d/1",
+    "content://d/1"
+   ],
+   "favourites": [
+    "copy/a",
+    "content://d/1"
+   ]
+  }
+ ]
+}

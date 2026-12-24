@@ -280,3 +280,72 @@ scenario('starring a PDF and a Word file keeps a cover for each; unstarring dele
   }
   assert.ok(!d.appNotes().some(l => /qidiruv/.test(l)), 'no file name in the app\'s log lines');
 });
+
+/* The native copy of what the page stores (web/mirror.js -> the bridge -> the Room database of :core:data), on a real
+   device: Diagnostika compares the page's localStorage with what is read back from the database, count by count and by
+   fingerprint, and says "in step" only if all of it agrees. That alone would not show that anything survived the
+   process: the new page sends everything again before it asks. The log line does: "mirror: N keys, M written" says how
+   many of the keys the database had to change to agree with the page, and after a restart that must be none. */
+scenario('the native copy of the lists is in step: after starring and renaming, and again in a new process', async () => {
+  const TAKEN = /^mirror: (\d+) keys, (\d+) written$/;
+  const plain = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const line = new RegExp(ui('Maʼlumotlar nusxasi mos: tanlanganlar {f}, sönggi fayllar {r}, öqiş joylari {p}, boşqalar {o}').split(/\{\w\}/).map(plain).join('(\\d+)'));
+  const tapOn = async (what, label, ready = () => true) => {
+    const s = await d.waitScreen(what, s => s.onScreen(s.find(ui(label))) && ready(s));
+    d.tap(s, s.find(ui(label)));
+  };
+  /** Settings › Diagnostika from the home page and back: the counts of the "in step" line. */
+  const counts = async () => {
+    await tapOn('the home page', 'Sozlamalar', isHome);
+    await tapOn('Settings', 'Diagnostika', isSettings);
+    const t = await d.waitScreen('the line that the copy is in step', s => s.has(line));          // on a difference the timeout shows the line that was there
+    const n = t.find(line), [favs, recents, places, other] = (n.text || n.desc).match(line).slice(1).map(Number);
+    d.back();
+    await d.waitScreen('Settings without the sheet', s => isSettings(s) && !s.has(line));
+    d.back();
+    await d.waitScreen('the home page again', isHome);
+    return { favs, recents, places, other };
+  };
+  const pid = await openInMain('qidiruv.pdf', PDF);
+  await tapOn('the ⋮ button', 'Boşqa amallar');
+  await tapOn('the document menu', 'Tanlanganlarga qöşiş');
+  await tapOn('the name dialog', 'Saqlaş', s => s.has(ui('Nomi')));
+  await d.waitScreen('the name dialog closed', s => !s.has(ui('Saqlaş')));
+  await tapOn('the ⋮ button again', 'Boşqa amallar');
+  await tapOn('the document menu of a favourite', 'Nomini özgartiriş');
+  // The field comes with the old name in it: its own clear button empties it and gives it the focus, then goes away.
+  // The dialog is still moving when it first shows (it slides in, then the keyboard pushes it up), and a tap aimed at
+  // where the button was a moment ago lands beside it: aim again, at the button's present place, until it is gone.
+  await d.waitFor('the emptied field', () => {
+    const s = d.screen();
+    if (!s || !(s.has(ui('Nomi')) && s.has(ui('Saqlaş')))) return new d.Miss(s ? s.toString() : '(no dump)');
+    const clear = s.find(ui('Tozalaş'));
+    if (!clear) return s;
+    if (s.onScreen(clear)) d.tap(s, clear);
+    return new d.Miss(s.toString());
+  }, { interval: 1200 });
+  d.sh('input text Shartnoma7');
+  await tapOn('the new name alone in the field, the button in reach', 'Saqlaş', s => s.has(/^Shartnoma7\b/));
+  await d.waitScreen('the new name in the top bar', s => s.has('Shartnoma7') && !s.has(ui('Saqlaş')));
+  d.back();
+  await d.waitScreen('the favourite on the shelf', s => isHome(s) && s.has({ contains: 'Shartnoma7' }));
+  const first = await counts();
+  assert.deepEqual([first.favs, first.recents], [1, 1], JSON.stringify(first));
+
+  const snapshots = () => d.appNotes().map(l => l.match(TAKEN)).filter(Boolean).map(m => ({ keys: +m[1], written: +m[2] }));
+  const starts = snapshots().length;
+  assert.ok(starts >= 1, 'the database took the snapshot of the first start: ' + JSON.stringify(d.appNotes()));
+  await d.killInBackground(PKG);
+  d.launch(MAIN);
+  await d.waitScreen('the favourite after the restart', s => isHome(s) && s.has({ contains: 'Shartnoma7' }));
+  assert.notEqual(d.pidof(PKG), pid, 'a new process');
+  await d.waitFor('the snapshot of the new process', () => snapshots().length > starts || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
+  const again = snapshots()[starts];
+  assert.ok(again.keys >= 2, 'at least the favourites and the recent files: ' + JSON.stringify(again));
+  assert.equal(again.written, 0, 'the database of the first process already held all that the page has: ' + JSON.stringify(again));
+  const second = await counts();
+  assert.deepEqual([second.favs, second.recents, second.places], [first.favs, first.recents, first.places], 'the same after the restart');
+  const notes = d.appNotes();
+  assert.ok(!notes.some(l => /^mirror: failed/.test(l)), 'the native side reported a failure: ' + JSON.stringify(notes));
+  assert.ok(!notes.some(l => /Shartnoma7|qidiruv/.test(l)), 'no name in the app\'s log lines');
+});

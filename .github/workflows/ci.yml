@@ -16,7 +16,7 @@ jobs:
   web-tests:
     name: Browser tests (security, regression)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -47,6 +47,66 @@ jobs:
       - name: Run the tests
         working-directory: tests
         run: npm test
+
+  # "Nobody may notice": every native piece is laid over a picture of the web piece it replaces, on the same
+  # machine, without a device (tests/parity/README.md). Chromium draws the web side, the Compose preview renderer
+  # the native side. A FAIL or an unaccepted REVIEW fails the job; the report shows both pictures.
+  parity:
+    name: Looks the same (web against Compose)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      # pinned and with the open-source cache, as in the build job below (its comments say why)
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb   # v6.5.0
+        with:
+          cache-provider: basic
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Android platforms
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
+
+      - name: Viewer libraries
+        run: ./setup-libs.sh
+
+      - name: Test tools and sample files
+        run: |
+          pip install -r tests/requirements.txt
+          (cd tests && npm install --no-audit --no-fund && npx playwright install --with-deps chromium)
+          python3 tests/make_samples.py
+
+      # The judge first: pieces made only for it, with known answers. If this fails, the tool or the machine is
+      # at fault (another Chromium, another renderer), not a component.
+      - name: The tool agrees with itself on this machine
+        run: node tests/parity/run.js --demo
+
+      # Then the real ones: every piece of tests/parity/targets.js that has a Compose version (native: true), at two
+      # screen widths, light and dark, and in the other languages where the length of the text matters.
+      - name: Every native piece looks like its web piece
+        run: node tests/parity/run.js
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: parity-report
+          path: |
+            tests/parity/out/report.html
+            tests/parity/out/report/
+          retention-days: 7
+          if-no-files-found: ignore
 
   android-build:
     name: Android build (compile check)
@@ -80,7 +140,7 @@ jobs:
 
       - name: Android platform 36, build-tools 36.0.0 and bundletool
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
           curl -sSfL -o "$RUNNER_TEMP/bundletool-all.jar" https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
           echo "675786493983787ffa11550bdb7c0715679a44e1643f3ff980a529e9c822595c  $RUNNER_TEMP/bundletool-all.jar" | sha256sum -c -
           echo "BUNDLETOOL_JAR=$RUNNER_TEMP/bundletool-all.jar" >> "$GITHUB_ENV"
@@ -131,6 +191,22 @@ jobs:
         id: lint
         run: ./gradlew --console=plain :app:lintRelease
 
+      # The Kotlin modules' own tests: the words equal the web side's, the design tokens equal the CSS, the
+      # native store maps every record the page writes.
+      - name: Unit tests (i18n, design, data)
+        run: ./gradlew --console=plain :core:i18n:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest
+
+      # The pictures of the design system in the repository are what the code draws today: all of them are deleted and
+      # drawn again here (no device). Afterwards git must see no difference: no picture changed, none missing (a
+      # preview that was removed or renamed leaves its old picture behind otherwise), none new (a preview nobody
+      # committed a picture for). The parity previews' pictures are not committed and git ignores them.
+      - name: Gallery pictures are current
+        run: |
+          find gallery/src/screenshotTestDefaultDebug/reference -name '*.png' -not -path '*/parity/*' -delete
+          ./gradlew --console=plain :gallery:updateDebugScreenshotTestDefaultTestSuite
+          changed="$(git status --porcelain -- gallery/src/screenshotTestDefaultDebug/reference)"
+          if [ -n "$changed" ]; then echo "$changed"; echo "Draw the pictures again as README.md says, and commit them."; exit 1; fi
+
       # After a failure, what Gradle wrote about it: the full lint report or the short one of the fatal checks
       # that the build step runs by itself (lintVital), and which download did not match its checksum.
       # The warnings of a passing run can be seen with the same commands on any computer.
@@ -142,6 +218,8 @@ jobs:
             app/build/reports/lint-results-*
             app/build/intermediates/lint_vital_intermediate_text_report/
             build/reports/dependency-verification/
+            core/*/build/reports/tests/
+            gallery/build/reports/tests/
           retention-days: 7
           if-no-files-found: ignore
 
@@ -149,7 +227,7 @@ jobs:
     name: Device smoke tests (Android emulator)
     needs: android-build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -163,10 +241,17 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # 25 for Gradle (the data module's tests on the device), 17 for the small helper app, which is compiled by hand
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: |
+            17
+            25
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb   # v6.5.0, as in the build job
+        with:
+          cache-provider: basic
 
       - uses: actions/setup-node@v4
         with:
@@ -183,7 +268,7 @@ jobs:
         run: |
           pip install -r tests/requirements.txt
           python3 tests/make_samples.py
-          tests/device/build-caller.sh
+          JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH" tests/device/build-caller.sh
 
       # The tests run inside the emulator step. Only a failed boot is retried: run.sh leaves out/started once
       # the emulator is up, so a failing test is never retried (a flaky test must be fixed, not rerun).
@@ -199,7 +284,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
           emulator-boot-timeout: 300
           disable-animations: true
-          script: tests/device/run.sh
+          script: tests/device/ci.sh
 
       - name: The emulator did not boot - once more
         if: steps.device.outcome == 'failure' && hashFiles('tests/device/out/started') == ''
@@ -226,7 +311,7 @@ jobs:
     name: Oldest Android (API 24 emulator)
     needs: android-build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -240,10 +325,17 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # 25 for Gradle (the data module's tests on the device), 17 for the small helper app, which is compiled by hand
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: |
+            17
+            25
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb   # v6.5.0, as in the build job
+        with:
+          cache-provider: basic
 
       - uses: actions/setup-node@v4
         with:
@@ -260,7 +352,7 @@ jobs:
         run: |
           pip install -r tests/requirements.txt
           python3 tests/make_samples.py
-          tests/device/build-caller.sh
+          JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH" tests/device/build-caller.sh
 
       # The tests run inside the emulator step. Only a failed boot is retried: run.sh leaves out/started once
       # the emulator is up, so a failing test is never retried (a flaky test must be fixed, not rerun).
@@ -276,7 +368,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
           emulator-boot-timeout: 300
           disable-animations: true
-          script: tests/device/run.sh oldest
+          script: tests/device/ci.sh oldest
 
       - name: The emulator did not boot - once more
         if: steps.device.outcome == 'failure' && hashFiles('tests/device/out/started') == ''

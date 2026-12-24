@@ -1,0 +1,94 @@
+package uz.bitik.design.components
+
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class ViewerComponentsTest {
+    /** `#editBtn svg`: 22 px up to `@media (max-width:419.98px)`, 17 px from 420 on. The words come with the smaller icon. */
+    @Test fun `the edit button changes at 420 dp`() {
+        for (width in listOf(280.dp, 360.dp, 412.dp, 419.dp, 419.9.dp)) {
+            assertEquals(22.dp, ViewerBarFit.of(width).editIcon, "$width")
+            assertFalse(ViewerBarFit.of(width).editWords, "$width")
+        }
+        for (width in listOf(420.dp, 432.dp, 800.dp)) {
+            assertEquals(17.dp, ViewerBarFit.of(width).editIcon, "$width")
+            assertTrue(ViewerBarFit.of(width).editWords, "$width")
+        }
+    }
+
+    /** The bar's width comes in whole pixels: a phone of exactly 420 dp must not fall to the narrow side by a rounding. */
+    @Test fun `420 dp in pixels are still 420 dp`() {
+        for ((px, density) in listOf(420 to 1f, 840 to 2f, 1155 to 2.75f, 1260 to 3f, 1470 to 3.5f, 1680 to 4f))
+            with(Density(density)) {
+                assertEquals(ViewerBarFit.Wide, ViewerBarFit.of(px.toDp()), "$px px at $density")
+                assertEquals(ViewerBarFit.Narrow, ViewerBarFit.of((px - 1).toDp()), "${px - 1} px at $density")
+            }
+    }
+
+    @Test fun `the narrow bar is packed tighter`() {
+        val narrow = ViewerBarFit.Narrow
+        val wide = ViewerBarFit.Wide
+        assertEquals(listOf(4.dp, 4.dp, 36.dp, 30.dp, 4.dp), listOf(narrow.gap, narrow.titlePaddingStart, narrow.tagMinWidth, narrow.tagHeight, narrow.tagPaddingH))
+        assertEquals(listOf(6.dp, 0.dp, 44.dp, 28.dp, 6.dp), listOf(wide.gap, wide.titlePaddingStart, wide.tagMinWidth, wide.tagHeight, wide.tagPaddingH))
+    }
+
+    @Test fun `every kind of icon button has the web's sizes`() {
+        val expected = mapOf(
+            IconButtonKind.Plain to (42.dp to 22.dp),          // .icon-btn
+            IconButtonKind.Round to (44.dp to 22.dp),          // .hbtn
+            IconButtonKind.InSearch to (44.dp to 22.dp),       // .h-field .icon-btn
+            IconButtonKind.InField to (44.dp to 18.dp),        // .vd-clr
+            IconButtonKind.BarEdit to (42.dp to 22.dp),        // #editBtn
+            IconButtonKind.OnPhoto to (44.dp to 22.dp),        // #viewer.photo #backBtn
+        )
+        assertEquals(expected, IconButtonKind.entries.associateWith { it.size to it.iconSize })
+    }
+
+    /** Width and offsets of `outline:2px` in pixels, read off Chromium's pictures at `--force-device-scale-factor`. */
+    @Test fun `the focus ring is on whole pixels like Chromium's`() {
+        for ((density, px) in mapOf(
+            1f to listOf(2, 2, -2, -3), 1.5f to listOf(3, 3, -3, -4), 2f to listOf(4, 4, -4, -6), 2.625f to listOf(5, 5, -5, -7),
+            2.75f to listOf(5, 5, -5, -8), 3f to listOf(6, 6, -6, -9), 3.5f to listOf(7, 7, -7, -10),
+        )) with(Density(density)) {
+            assertEquals(px.map { it.toFloat() }, listOf(outlineWidth(), outlineOffset(2.dp), outlineOffset((-2).dp), outlineOffset((-3).dp)), "at $density")
+        }
+    }
+
+    @Test fun `the ring begins at its offset`() {
+        for (offset in listOf(5f, -5f, -7f)) {
+            val middle = RoundRect(0f, 0f, 200f, 100f, CornerRadius(30f)).ringed(offset, 5f)
+            assertEquals(listOf(-offset, -offset, 200 + offset, 100 + offset), listOf(middle.left + 2.5f, middle.top + 2.5f, middle.right - 2.5f, middle.bottom - 2.5f), "$offset: its inner side")
+            assertEquals(30f + offset + 2.5f, middle.topLeftCornerRadius.x, "$offset: the corner keeps its centre")
+        }
+    }
+
+    @Test fun `the ring of a square row is square`() =
+        assertEquals(CornerRadius.Zero, RoundRect(0f, 0f, 360f, 52f, CornerRadius.Zero).ringed(-3f, 2f).topLeftCornerRadius)
+
+    /** The upper edges of the rows in the web's capture `.vsheet` at density 2.625, from its bottom: 982, 845, 709, 572 ... */
+    @Test fun `rows of a menu are rounded where the web rounds them`() {
+        val sum = RowPlaces(gap = 0f, start = 26.25f, upwards = true)
+        val edges = List(8) { -sum.edge.also { _ -> sum.add(sum.least(136.5f), 136.5f) } }
+        assertEquals(listOf(26, 163, 299, 436, 572, 709, 845, 982), edges)
+    }
+
+    @Test fun `a higher row of a menu gets its height and the next one begins over it`() {
+        val sum = RowPlaces(gap = 0f, upwards = true)
+        sum.add(sum.least(136.5f), 136.5f)
+        val edge = sum.edge
+        sum.add(200, 136.5f)
+        assertEquals(edge - 200, sum.edge)
+    }
+
+    /** The web's sheet of seven rows is 1039 pixels high (396 dp), that of eight 1176 (448 dp). */
+    @Test fun `the handle takes the pixel that is left`() = with(Density(2.625f)) {
+        assertEquals(1039, 982 + handleHeight(7))
+        assertEquals(1176, 1118 + handleHeight(8))
+    }
+}

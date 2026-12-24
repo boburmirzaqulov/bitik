@@ -1,0 +1,181 @@
+# Parity: does the native piece look like the web piece?
+
+The web screens are being replaced by Compose screens, and nobody may notice. These tools turn "it looks the same" into
+numbers: `capture.js` photographs and measures a piece of the real web app, `compare.js` lays the picture of the Compose
+version over it and gives a verdict, `run.js` does everything in the right order. No device is needed.
+
+## The one command
+
+```
+node tests/parity/run.js                  # every piece that has a Compose version
+node tests/parity/run.js btn-primary      # only this one
+node tests/parity/run.js --demo           # the tool's own test pieces
+```
+
+It builds `assets/`, captures the web pieces, deletes the old native pictures, renders the previews and compares. The report is
+`tests/parity/out/report.html`. `--keep-web` leaves the web side as it is, when only Compose code has changed.
+
+- Gradle is started as `./gradlew`; another command goes into `PARITY_GRADLE` (on the shared build machine:
+  `PARITY_GRADLE=/home/claude/tools/g`).
+- Playwright comes from `tests/node_modules`; if it is elsewhere, set `NODE_PATH`.
+- Once per checkout: `./setup-libs.sh` and `python3 tests/make_samples.py`.
+
+Exit code: 0 everything is PASS (or accepted), 1 there is a FAIL or a REVIEW, 2 nothing was judged.
+
+## Building a component, step by step
+
+1. **Capture**: `node tests/parity/capture.js btn-primary` → `out/web/btn-primary/<variant>.png` and `.json`. A piece that is not
+   in `targets.js` yet is a new line there; its `expect` says what it must contain, so that it cannot turn into another element.
+2. **Read the spec sheet** (the JSON) instead of the CSS; see "Reading a spec sheet".
+3. **Write the preview** in the package `uz.bitik.gallery.parity` (`gallery/src/screenshotTest/…`). Its name is the target's:
+   `btn-primary` → `BtnPrimary`. Nothing else connects the two.
+
+   ```kotlin
+   @PreviewTest @Parity360 @Parity412 @ParityLanguages
+   @Composable
+   fun BtnPrimary() = ParityStage(behind = BitikTheme.colors.chrome) { PrimaryButton(words("Saqlaş")) {} }
+   ```
+   - `@Parity360` and `@Parity412` always; `@ParityLanguages` when the target has `langs`. `parityLang()` gives the app's code:
+     `uzc` is the Android locale `b+uz+Cyrl`, `kaa` is `kaa`.
+   - `ParityStage` paints what lies behind the piece: `behind` in the sheet. **Not** the picture's corners, which can be a shadow or a
+     hairline. A preview that paints nothing gets `#FAFAFA` from the render tool, and fails.
+   - No `widthDp`: the piece has the width of the screen less the `gutter` on both sides, so a row must fill it by itself.
+   - A piece with a shadow gets `room`: `bleedDp` of the sheet.
+4. **Say that it exists**: `native: true` on the target's line. From then on every variant is expected. A target with `native: true` and
+   no preview fails, and so does a preview without it, or one that is named after nothing.
+5. **Run** `run.js btn-primary` and read the report.
+
+`compare.js` prints what it did *not* compare: targets that are still web only, variants left out on the command line.
+
+## Accepting a REVIEW
+
+REVIEW means "a person must look", and until then the run fails. When it is right, copy the line that `compare.js` prints into
+`accepted.json` and write the reason:
+
+```json
+[{ "target": "fab-new", "variant": "w360-light-t100-uz", "reason": "looked at: …", "native": "…", "piece": "…",
+   "checks": { "box button#newBtn.fab-new shadow": 2.8, "surroundings": 3.4 } }]
+```
+An acceptance made on one machine holds on another with a different browser build, because it is not tied to the web *picture*:
+
+- `native`: the hash of the native picture, which the renderer draws alike everywhere.
+- `piece`: the hash of what the web side says the piece is (texts, colours, fonts, paddings, shadows, icons), without measured places.
+- `checks`: the checks it covers, each up to a number. The printed line leaves some room above the measured one, a quarter of the way from PASS to
+  FAIL. `"look"` stands for a check that has no number; where there is one, it does not help.
+
+It is void when the native picture or the web piece changes, when a number grows past its ceiling, or when another check says REVIEW. A FAIL cannot be accepted.
+
+## Nothing old is judged
+
+A picture is tied to what it was made from (`lib/fresh.js`). `capture.js` refuses an `assets/` that was not built from the present `web/`;
+`compare.js` refuses captures of an older `web/`, and native pictures that did not come out of the last `run.js` or whose previews or
+modules have changed since. The native pictures are not committed.
+
+**Not comparable.** Karakalpak ǵ is not in the app's font, so the browser takes a font of the machine it runs on, and a phone takes its own.
+Such captures say nothing about a user's screen: the targets concerned say so (`systemFont`), and both tools list them. They count neither
+as right nor as wrong. Any *other* text drawn with a system font stops the capture.
+
+## Variants
+
+`w360-light-t100-uz` = width, colour scheme, text size, language. Every target: 360 and 412 dp × light and dark in Uzbek; at 360 dp in light
+also `uzc`, `kaa`, `ru`, `en` where the length of the text matters.
+
+**Large text** is off. The shipped app pins its text to 100 % (`setTextZoom(100)`), so there is no web screen at another size to compare with.
+`--large-text` with `@ParityLargeText` adds two variants at 130 %, in which the web page is given Compose's own table of sizes: they show
+what a layout does with larger text, not that it is right. They wait for the day the app follows the phone's font size.
+
+## Reading a spec sheet
+
+All lengths are dp (= CSS px), all boxes relative to the piece. `children` is the tree as built; empty values are left out.
+
+| In the sheet | In Compose |
+|---|---|
+| `picture.elementPx` | the size to hit, in px at 2.625 px/dp |
+| `behind`, `picture.bleedDp` | `behind` and `room` of `ParityStage` |
+| `border.devicePx: 2` for a CSS `1px` | **not `1.dp`** (that draws 3 px). The browser cuts a border down to whole pixels: `floor(1.dp.toPx())` |
+| `padding` + `border.width` | both are inside the box |
+| `shadow {x, y, blur, color @alpha}` | `bitikShadow` of `:core:design`: Android makes another sigma of the same number than CSS |
+| `outline {width, offset}` | `focusRing`. The browser cuts both to whole pixels: `2px` and `2px` are 5 px and 5 px here, not 5.25 |
+| `opacity` with a `shadow` | a layer (`alpha`, `graphicsLayer`) is as large as its element and cuts the shadow off: put the room inside it |
+| `font.lineHeight` | `LineHeightStyle(Center, Trim.None)`. Compose rounds each line up to whole pixels: three lines of 16.8 dp are 3 px taller than on the web, and need 16.76 |
+| `letterSpacingEm` | `letterSpacing = 0.03.em` |
+| `text[].box`, `baseline`, `ink`, `glyphs` | where the line sits, how far the letters reach, `[letter, left, width]` for each |
+| `text[].visible` | what is left of the line after cutting (`ellipsis`, `maxLines`) |
+| `svg` | the icon's own drawing |
+| `::after` with `box` | a drawn part without an element, such as the knob of a switch |
+
+- Use `textMotion = TextMotion.Animated` (`BitikType` does). The default rounds every letter's width to whole pixels.
+- **Rounding adds up.** Compose rounds every padding, gap and icon by itself, the browser adds first. 12 + 36 + 12 dp are 159 px in a `Row` and
+  157.5 on the web. When a row is 2 px off without a wrong value in it, take the pixel out of one gap.
+- `fontsUsed`: the `latin-ext` files (ş, ğ, ı) call themselves "GolosText-Regular" in every weight; their weight is right. Weight 700 in the CSS
+  is drawn with the 600 file: there is no bolder one.
+
+## Verdicts
+
+Every check gives PASS, REVIEW or FAIL, and a pair is as good as its worst check. The score only sorts the report.
+
+| Check | What it does | PASS | REVIEW | Noise (Chromium 158) | Least error |
+|---|---|---|---|---|---|
+| size | of the picture; if this fails, nothing else is judged | ≤ 1 px | – | 1 | 2 (0.8 dp) |
+| fill, behind | flat colours, both ways; what lies behind | equal | – | 0 | 1 step |
+| … where something is half transparent | each renderer rounds the mix | ≤ 1 step | – | 1 | 2 (page pill, opaque) |
+| text … letters | each letter laid over its counterpart: the largest one-sided difference in 3 × 3 px | ≤ 0.22 | ≤ 0.35 | 0.14 | 0.75 |
+| text … position | where the ink begins and ends | ≤ 1.25 px | ≤ 1.9 | 1.1 | 2.0 |
+| text … length | longer or higher: size, letter spacing, rounded widths | ≤ 0.65 px | ≤ 1.2 | 0.4 | 1.0 (0.1 px spacing) |
+| text … weight | amount of ink | ± 8 % | ± 10 % | 5 % (7 % with the browser of CI) | 14 % |
+| text, icon … colour | of fully covered pixels | equal | – | 0 | 1 step |
+| icon … drawing | as for a letter; also covers and drawings of several colours | ≤ 0.22 | ≤ 0.35 | 0.13 | 0.29 (thinner stroke) |
+| icon … position / size | | ≤ 1.4 / 0.8 px | ≤ 1.9 / 1.3 | 1.3 / 0.5 | 2.0 / 2.7 |
+| icon … ink | | ± 6.5 % | ± 10 % | 4 % | 17 % |
+| box … edges | of every box with a background or border | ≤ 1.05 px | ≤ 1.6 | 1.0 | 2.0 |
+| … on the box it lies on | a knob on its switch | ≤ 0.75 px | ≤ 1.5 | 0.5 | 1.0 (0.5 dp) |
+| box … radius | from the area a corner leaves empty | ≤ 0.45 dp | ≤ 0.85 | 0.4 | 0.95 (1 dp) |
+| box … corner | where a radius cannot be measured: laid over each other | ≤ 0.27 | ≤ 0.4 | 0.22 | 0.49 |
+| box … border | colour equal; thickness. Under a ring inside the box: covered on both sides | ≤ 0.35 px | ≤ 0.6 | 0.3 | 0.7 |
+| outline … thickness, place | the focus ring, on all four sides, against its box where that can be seen | ≤ 0.35 px | ≤ 0.6 | 0.0 | 1 |
+| outline … sharpness | how much of its two edges is half covered: a ring off the pixel grid is blurred | ≤ 0.2 px | ≤ 0.35 | 0.01 | 0.5 (a quarter of a pixel) |
+| outline … colour, corners | equal; laid over each other. A corner that a round card cuts off on the web must be missing here too | as above | | 0 | 1 step |
+| box … shadow | along the four normals | ≤ 2.3 steps | + 4 % of its darkest | 2.1 | 2.6 (1 dp offset) |
+| surroundings | the rest of the shadow, without the focus ring, which has the outline checks | ≤ 3 steps | ≤ 4.5 | 2.0 | 3.0 |
+| structure, largest lump | edge pixels without a counterpart, for what no other check looks at | ≤ 3 %, 16 px | ≤ 8 %, 40 px | 0.3 %, 9 px | – |
+
+*Noise* is the most in the 64 pairs of `--demo`, where nothing is wrong, measured with Chromium 158.0.8127 and unhinted letters (`phoneArgs` in
+`tests/lib/app.js`); another build smooths a little differently, so the run and its report end with the browser that drew the web side. *least error* the least that a deliberate mistake gave, in rendered
+Compose previews and altered web renders. The limits are in `thresholds.js`; change one only with new measurements, and write them there.
+
+## What the tool cannot see
+
+- **REVIEW by design**, because the numbers lie too close to the noise: letter spacing off by 0.1 px on a short word (1.0 px of length), a faint shadow
+  1 dp too low (2.6 steps), a knob 1 px off its place, a radius off by half a dp.
+- **PASS although it may be meant otherwise**: anything moved by one pixel (0.4 dp) as a whole. Correct pieces do that too. A font size off by 0.2 sp
+  on two or three letters. A letter that looks exactly like another (Latin B, Cyrillic В).
+- Motion, touch feedback, scrolling, focus order; TalkBack, contrast, tap targets.
+- A real phone: these are 420 dpi pictures made on a computer. Other densities round differently.
+- What a target leaves out (`hide`), and widths, themes and languages that are not among its variants.
+- Of a photograph or another picture whose content is not part of the piece: nothing.
+
+## How the web is photographed
+
+The real app from `assets/`, through the harness of the browser tests, with the time fixed, animations off, fonts loaded, and the page at rest. Chromium
+runs with its *own* pixel ratio of 2.625 (`--force-device-scale-factor`), which lays out in device pixels as a phone does. Playwright's
+`deviceScaleFactor` only enlarges a layout made at 1, with 3 px borders and line heights rounded to whole dp. Room for a shadow is three sigmas of it; the capture stops
+when the picture does not end in the plain background.
+
+**A focus ring needs nothing from you.** Chromium paints a page in tiles, and the corner pixels of the same ring differ with where a tile ends. So the
+capture gives whatever has a ring *outside* its box a layer of its own, and puts a piece that has a ring itself on whole device pixels (by half of one at
+most): a box of 115.5 px is then 116 px, as in Compose. Use `move` only to get a piece away from the edge of the screen.
+
+**A text the app does not have**, such as one that breaks at a hyphen: the step `['text', selector, text]` puts it in the place of the element's
+only text. Leave a few dp between the end of each line and its room, or the two renderers may break it at different words by a hair.
+
+Two captures of the same build are equal byte for byte.
+
+## The demo
+
+`gallery/…/parity/demo/Demo.kt`: fourteen pieces copied by hand from their sheets. They are no components; they show that the chain works and
+measure the noise that the limits stand on. They need the app's fonts in `:core:design`; without them `run.js --demo` stops with exit code 2.
+The default run does not look at them.
+
+## Self-test
+
+`node --test tests/parity/compare.test.js`: the mathematics on drawn pictures and the command's rules. No browser, no Gradle, about ten seconds.

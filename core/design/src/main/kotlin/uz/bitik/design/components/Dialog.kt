@@ -1,0 +1,206 @@
+package uz.bitik.design.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.offset
+import uz.bitik.design.BitikDialog
+import uz.bitik.design.BitikDimens
+import uz.bitik.design.BitikSpace
+import uz.bitik.design.BitikTheme
+import uz.bitik.design.BitikType
+import uz.bitik.design.bitikShadow
+import uz.bitik.design.cssBorder
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** `.dlg-back`: a window over the whole screen, [content] at its [place] in it, [margin] from the edges. A tap beside the content closes. */
+@Composable
+internal fun DialogStage(onDismissRequest: () -> Unit, place: Alignment, margin: Dp, content: @Composable () -> Unit) =
+    BitikDialog(onDismissRequest) { DialogLayer(onDismissRequest, place, margin, content) }
+
+/** What is in the window: the way out, the content over it, and toasts over both. */
+@Composable
+private fun DialogLayer(onDismissRequest: () -> Unit, place: Alignment, margin: Dp, content: @Composable () -> Unit) {
+    val dismiss by rememberUpdatedState(onDismissRequest)
+    Box(Modifier.fillMaxSize()) {
+        // Filling the window, the content leaves no "outside" for Compose's own dismissal. Silent: a screen reader has Back
+        Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { dismiss() } })
+        Box(Modifier.align(place).padding(margin).pointerInput(Unit) { }) { content() }          // a tap on the content stops here
+        ToastOver()
+    }
+}
+
+/** What a dialog leaves free around and inside itself; `@media (max-height:430px)` packs it tighter. */
+internal class DialogRoom private constructor(val margin: Dp, val paddingH: Dp, val paddingV: Dp, val gap: Dp) {
+    companion object {
+        val Usual = with(BitikDimens.dialog) { DialogRoom(screenPadding, padding, padding, BitikSpace.gap12) }
+        val Low = with(BitikDimens.dialog) { DialogRoom(lowScreenPadding, lowPaddingH, lowPaddingV, BitikSpace.gap8) }
+
+        /** For a window of this [height], which on a phone lying on its side with the keyboard open is very little. */
+        fun of(height: Dp) = if (height <= BitikDimens.lowScreen) Low else Usual
+    }
+}
+
+/**
+ * A small dialog of the viewer, `.vdlg` in the middle of the screen: [title] and [content] under it. A tap beside it and Back
+ * call [onDismissRequest]. In a low window it is packed tighter, and it scrolls when it does not fit.
+ */
+@Composable
+fun TitledDialog(title: String, onDismissRequest: () -> Unit, content: @Composable ColumnScope.() -> Unit) = BitikDialog(onDismissRequest) {
+    BoxWithConstraints {
+        val room = DialogRoom.of(maxHeight)
+        val screen = maxWidth
+        DialogLayer(onDismissRequest, Alignment.Center, room.margin) { DialogPanel(title, Modifier, room, screen, content) }
+    }
+}
+
+/**
+ * The panel of [TitledDialog] without the window and the dimmed screen: `.dlg.vdlg`. [screen] is how wide the screen is in whose
+ * middle it stands: that decides where its content begins, to the pixel ([contentEdges]).
+ */
+@Composable
+fun DialogPanel(title: String, modifier: Modifier = Modifier, screen: Dp = Dp.Unspecified, content: @Composable ColumnScope.() -> Unit) = DialogPanel(title, modifier, DialogRoom.Usual, screen, content)
+
+@Composable
+private fun DialogPanel(title: String, modifier: Modifier, room: DialogRoom, screen: Dp, content: @Composable ColumnScope.() -> Unit) {
+    val colors = BitikTheme.colors
+    val shape = BitikTheme.shapes.dialog
+    Column(
+        modifier.semantics { paneTitle = title }.widthIn(max = BitikDimens.dialog.maxWidth).fillMaxWidth()
+            .bitikShadow(BitikTheme.shadows.dialog, shape).background(colors.chrome, shape)
+            .clip(shape).verticalScroll(rememberScrollState())          // clip: what scrolls must not show in the corners
+            .then(if (screen == Dp.Unspecified) Modifier.padding(horizontal = room.paddingH) else Modifier.betweenEdges(screen, room)).padding(vertical = room.paddingV),
+        Arrangement.spacedBy(room.gap),
+    ) {
+        WrappingText(title, BitikTheme.type.dialogTitle, Modifier.semantics { heading() })
+        content()
+    }
+}
+
+/** The horizontal paddings of the panel, with the place of the panel's edge in mind. */
+private fun Modifier.betweenEdges(screen: Dp, room: DialogRoom) = layout { measurable, constraints ->
+    val window = screen.toPx()
+    val (from, to) = contentEdges(window, min(BitikDimens.dialog.maxWidth.toPx(), window - 2 * room.margin.toPx()), room.paddingH.toPx())
+    val content = measurable.measure(constraints.offset(horizontal = -(constraints.maxWidth - (to - from))))
+    layout(constraints.maxWidth, content.height) { content.place(from, 0) }
+}
+
+/**
+ * Where the content of a panel of width [panel] in the middle of [window] begins and ends, in pixels from the panel's left edge
+ * (none of the numbers need be whole). A browser rounds places on the screen: 68.25 + 47.25 is 116 and 1013.25 - 47.25 is 966, 850
+ * between them. The panel's own 945 less twice 47 would be 851.
+ */
+internal fun contentEdges(window: Float, panel: Float, padding: Float): Pair<Int, Int> {
+    val left = (window - panel) / 2
+    return (left + padding).roundToInt() - left.roundToInt() to (left + panel - padding).roundToInt() - left.roundToInt()
+}
+
+/**
+ * The last line of a dialog, `.vd-acts`: a way out and the thing to do, on the right. Both are as high as the higher one. Words that
+ * do not fit wrap in both ([shrunk]).
+ */
+@Composable
+fun DialogButtons(cancel: String, onCancel: () -> Unit, confirm: String, onConfirm: () -> Unit, modifier: Modifier = Modifier) =
+    Layout(
+        {
+            SecondaryButton(cancel, onCancel, Modifier.dialogButton())
+            PrimaryButton(confirm, onConfirm, Modifier.dialogButton())
+        },
+        modifier.fillMaxWidth(),
+    ) { buttons, constraints ->
+        val gap = BitikSpace.gap8.roundToPx()
+        val room = constraints.maxWidth - gap
+        val line = cssBorder(BitikDimens.hairline).roundToPx()
+        val inside = intArrayOf(2 * (BitikDimens.buttonPaddingH.roundToPx() + line), 2 * (BitikDimens.buttonPrimaryPadding.roundToPx() + line))
+        val natural = IntArray(2) { buttons[it].maxIntrinsicWidth(Constraints.Infinity) }
+        val widths = if (natural.sum() <= room) natural else shrunk(natural, IntArray(2) { buttons[it].minIntrinsicWidth(Constraints.Infinity) }, inside, room)
+        val height = maxOf(buttons[0].minIntrinsicHeight(widths[0]), buttons[1].minIntrinsicHeight(widths[1]))
+        val placed = List(2) { buttons[it].measure(Constraints.fixed(widths[it], height)) }
+        layout(constraints.maxWidth, height) {
+            // in this order: the keyboard goes from one to the next as they are placed
+            placed[0].place(constraints.maxWidth - widths[1] - gap - widths[0], 0)
+            placed[1].place(constraints.maxWidth - widths[1], 0)
+        }
+    }
+
+/**
+ * `flex-shrink:1` for two things that are [natural] pixels wide and have only [room]: each gives up in proportion to its content (its
+ * width without the paddings, [inside]), but none gets narrower than [least], its longest word; the other then gives the rest.
+ */
+internal fun shrunk(natural: IntArray, least: IntArray, inside: IntArray, room: Int): IntArray {
+    val over = natural.sum() - room
+    val content = IntArray(2) { natural[it] - inside[it] }
+    val first = natural[0] - (over * (content[0].toFloat() / content.sum())).roundToInt()
+    val second = room - first
+    return when {
+        first < least[0] -> intArrayOf(least[0], maxOf(room - least[0], least[1]))
+        second < least[1] -> intArrayOf(maxOf(room - least[1], least[0]), least[1])
+        else -> intArrayOf(first, second)
+    }
+}
+
+/** The words of [NameDialog], in the language of the interface. [title] is "Tanlanganlarga qöşiş" or "Nomini özgartiriş". */
+@Immutable
+data class NameDialogWords(val title: String, val label: String, val hint: String, val clear: String, val cancel: String, val save: String)
+
+/**
+ * Asks what to call a favourite, `askFavName()`. [state] is the name, [fileName] what the file itself is called: the placeholder.
+ * [onSave] gets the text as it is (the app cleans it; empty means the file's own name), from the button and from the
+ * keyboard's "done". [onCancel] is every other way out: the button, Back, a tap beside the dialog. Neither closes it.
+ *
+ * [adding]: the field does not take the focus, so one tap saves and no keyboard jumps up. Otherwise (renaming) it has the
+ * focus and all of the name is selected.
+ */
+@Composable
+fun NameDialog(words: NameDialogWords, state: TextFieldState, fileName: String, adding: Boolean, onCancel: () -> Unit, onSave: (String) -> Unit) {
+    TitledDialog(words.title, onCancel) {
+        val focus = remember { FocusRequester() }
+        if (!adding) LaunchedEffect(Unit) { focus.requestFocus() }
+        NameDialogContent(words, state, fileName, onCancel, onSave, Modifier.focusRequester(focus))
+    }
+}
+
+/** `.vd-hint` says `line-height:1.4`, but in a dialog the rule `.dlg p` (1.45) is the stronger one: the capture has lines of 18.85 px. */
+private val HintText = BitikType.fieldHint.copy(lineHeight = 1.45.em)
+
+/** What stands in [NameDialog] under the title; for a [DialogPanel]. [field] goes to the text field. */
+@Composable
+fun NameDialogContent(words: NameDialogWords, state: TextFieldState, fileName: String, onCancel: () -> Unit, onSave: (String) -> Unit, field: Modifier = Modifier) {
+    val save = { onSave(state.text.toString()) }
+    NameField(state, words.label, words.clear, field, placeholder = fileName, onDone = save)
+    WrappingText(words.hint, HintText.wholePixelLines(), color = BitikTheme.colors.muted)
+    DialogButtons(words.cancel, onCancel, words.save, save)
+}

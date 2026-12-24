@@ -1,0 +1,3 @@
+[
+  {"target": "fav-cover-hyphen", "variant": "w412-dark-t100-uz", "reason": "looked at: the same words break in the same places. The mark that allows the break after the hyphen (withWebBreaks) stands between \"-\" and \"y\" and takes their kerning away: 0.7 px, limit 0.65", "native": "821eaed28957629e", "piece": "d4f746ffc683490e", "checks": {"text \"Ariza — 2026-yil\" length": 0.824}}
+]

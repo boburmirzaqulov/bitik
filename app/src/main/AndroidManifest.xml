@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:label="@string/app_name"
@@ -66,5 +67,13 @@
             android:authorities="uz.bitik.muharrir.fav"
             android:exported="false"
             android:grantUriPermissions="true" />
+        <!-- Room brings this service for apps that open one database in several processes and ask for it
+             (enableMultiInstanceInvalidation). Bitik has one process and one open database (Databases in :core:data),
+             so nothing ever starts it: a component that is not there cannot be reached.
+             MissingClass: Room is not on this module's own classpath, only :core:data compiles against it. -->
+        <service
+            android:name="androidx.room.MultiInstanceInvalidationService"
+            tools:ignore="MissingClass"
+            tools:node="remove" />
     </application>
 </manifest>

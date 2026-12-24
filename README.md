@@ -20,22 +20,30 @@ lotin ↔ kirill oʻgirish, eski ↔ yangi alifboga oʻtkazish.
 | `web/i18n-dict.js`, `web/i18n-core.js` | Tarjimalar: manba til — oʻzbek lotin (yangi alifbo), kirill avtomatik hosil qilinadi |
 | `app/` | Android moduli: `build.gradle.kts`, R8 qoidalari (`proguard-rules.pro`), manifest va resurslar (`src/main/`) |
 | `app/src/main/java/`, `app/src/main/kotlin/` | Android qismining Java va Kotlin kodi: WebView, fayl koʻprigi, video pleyer, tanlanganlar |
+| `core/i18n/` | Tarjimalar Kotlinʼda: lugʻat yigʻish vaqtida `web/i18n-dict.js` dan hosil qilinadi, lotin → kirill oʻgirish, sanalar. Android kerak emas (oddiy Kotlin/JVM) |
+| `core/design/` | Dizayn tizimi Jetpack Composeʼda: ranglar, shriftlar, oʻlchamlar, soyalar, ikonkalar (veb ilovaning oʻz SVGʼlaridan) va komponentlar (`components/`). Qiymatlar veb ilovaning CSSʼi bilan test orqali bogʻlangan. Batafsil: [core/design/README.md](core/design/README.md) |
+| `core/data/` | Native ombor (Room): soʻnggi fayllar, tanlanganlar, oʻqish joylari, sozlamalar. Hozircha `localStorage` ning nusxasi (pastga qarang) |
+| `web/mirror.js` | Sahifadagi `localStorage` oʻzgarishlarini native omborga yuboradi |
+| `gallery/` | Ilovaga kirmaydigan modul: Compose qismlarining rasmlari qurilmasiz, shu kompyuterda chiziladi (dizayn tizimi varaqlari repozitoriyda, `tests/parity` uchun rasmlar esa har safar yangidan) |
 | `assets/fonts/` | Oflayn shriftlar (Golos Text, Tinos, Arimo, PT Serif, PT Sans — SIL OFL) |
 | `version.properties` | Versiya raqami va nomi — yagona joy; `build.sh` ham, Gradle ham shu yerdan oʻqiydi |
 | `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `gradle/`, `gradlew` | Gradle: sozlamalar, vositalar versiyalari (`gradle/libs.versions.toml`), bogʻliqliklarning sha256 yigʻindilari (`gradle/verification-metadata.xml`), wrapper |
 | `build.sh`, `setup-libs.sh` | Veb qismi va relizni yigʻish; veb kutubxonalarni yuklash |
 | `docs/native-migration.md` | Native Kotlin + Jetpack Compose ilovaga bosqichma-bosqich oʻtish rejasi |
 
-Hozir interfeysning deyarli hammasi WebView ichida ishlaydi. Uni koʻrinishini oʻzgartirmasdan, qismma-qism native
-Kotlinʼga oʻtkazish rejalashtirilgan: qarorlar, bosqichlar va ularning holati — [docs/native-migration.md](docs/native-migration.md).
+Hozir foydalanuvchi koʻradigan interfeysning hammasi WebView ichida ishlaydi. U koʻrinishini oʻzgartirmasdan, qismma-qism native
+Kotlinʼga oʻtkazilmoqda: qarorlar, bosqichlar va ularning holati — [docs/native-migration.md](docs/native-migration.md).
+1-bosqichda poydevor qurildi (`core/` modullari): native komponentlar tayyor va veb asli bilan solishtirilgan, lekin hali
+birorta ekran almashtirilmagan. Native ombor ham hozircha faqat kuzatuvchi: asosiy manba — sahifaning `localStorage` i,
+ombor uning nusxasini saqlaydi va Sozlamalar › Diagnostika ikkalasi mos kelishini koʻrsatadi.
 
 ## Yigʻish
 
 Kerak:
 
 - JDK 25 (`java` va `keytool` PATHʼda; Gradle aynan 25 ni talab qiladi va uni oʻzi yuklab olmaydi), Node/npm, Python 3.9+, `bash`, `curl`, `tar`, `unzip`, `sha256sum`;
-- Android SDK (cmdline-tools bilan): `platforms;android-36`, `build-tools;36.0.0`; SDK papkasining yoʻli
-  `ANDROID_HOME` oʻzgaruvchisida (`export` qilingan);
+- Android SDK (cmdline-tools bilan): `platforms;android-36`, `platforms;android-37.1` (Compose modullari uchun),
+  `build-tools;36.0.0`; SDK papkasining yoʻli `ANDROID_HOME` oʻzgaruvchisida (`export` qilingan);
 - bundletool 1.18.1: `$ANDROID_HOME/bundletool/bundletool-all.jar` (boshqa joyda boʻlsa, yoʻli `BUNDLETOOL_JAR` da).
 
 Gradleʼni oʻrnatish shart emas: `./gradlew` kerakli versiyani (9.6.1) oʻzi yuklaydi va sha256 yigʻindisini tekshiradi.
@@ -45,7 +53,7 @@ bu JDK 25 ni oʻrnatish kerakligini bildiradi.
 SDK qismlari va bundletool (bir marta):
 
 ```bash
-"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "platforms;android-37.1" "build-tools;36.0.0"
 mkdir -p "$ANDROID_HOME/bundletool"
 curl -fL -o "$ANDROID_HOME/bundletool/bundletool-all.jar" \
   https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
@@ -89,7 +97,19 @@ reliz imzolanmagan holda chiqadi. Debug APK boshqa kalit bilan imzolanadi, shuni
 ```bash
 ./gradlew :app:assembleDebug     # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:lintRelease       # Android lint
+./gradlew :core:i18n:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest    # modullarning oʻz sinovlari (qurilmasiz)
 ```
+
+Dizayn tizimidagi biror qiymat, ikonka yoki koʻrinish oʻzgarsa, rasmlarni qayta chizib, commit qiling (eski rasmlar avval
+oʻchiriladi: nomi oʻzgargan koʻrinishning eskisi oʻzicha yoʻqolmaydi):
+
+```bash
+find gallery/src/screenshotTestDefaultDebug/reference -name '*.png' -not -path '*/parity/*' -delete
+./gradlew :gallery:updateDebugScreenshotTestDefaultTestSuite
+git add -A gallery/src/screenshotTestDefaultDebug/reference
+```
+
+CI ham xuddi shunday qiladi va repozitoriydagidan farq chiqsa (oʻzgargan, ortiqcha yoki yetishmayotgan rasm), toʻxtaydi.
 
 Yigʻish hozircha faqat Linuxʼda sinalgan (CI va ishlab chiqish kompyuteri). Android Studio, macOS va Windowsʼda sinalmagan.
 Loyihani Android Studioʼda ochish uchun uning Android Gradle plugin 9.5.3 ni qoʻllab-quvvatlaydigan versiyasi kerak boʻladi.
@@ -102,13 +122,19 @@ mumkin (qaysi `bash` ishlatilishini `-Pbitik.bash=<yoʻl>` bilan koʻrsatsa boʻ
 roʻyxatda yoʻq yoki mos kelmagan faylni Gradle rad etadi. `gradle/libs.versions.toml` da versiya oʻzgargach:
 
 ```bash
-./gradlew --gradle-user-home "$(mktemp -d)" --no-daemon --no-build-cache --rerun-tasks --write-verification-metadata sha256 \
-  help :app:bundleRelease :app:lintRelease :app:assembleDebug :app:lintDebug
+./gradlew --gradle-user-home "$(mktemp -d)" --no-daemon --no-build-cache --rerun-tasks --continue --write-verification-metadata sha256 \
+  help :app:bundleRelease :app:lintRelease :app:assembleDebug :app:lintDebug \
+  :core:i18n:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest \
+  :gallery:updateDebugScreenshotTestDefaultTestSuite :core:data:connectedDebugAndroidTest
 git diff gradle/verification-metadata.xml     # har bir yangi yozuvni koʻrib chiqing
 ```
 
 Boʻsh Gradle keshi (`--gradle-user-home`) va `--rerun-tasks` shart: kesh toʻla boʻlsa, Gradle ayrim yordamchi fayllarni
 (ota POM va BOM) roʻyxatga yozmaydi va toza kompyuterda (CI) yigʻish «Dependency verification failed» bilan toʻxtaydi.
+
+Oxirgi vazifa (`connectedDebugAndroidTest`) qurilma ulanmagan boʻlsa xato bilan tugaydi — bu kutilgan hol: unga kerakli fayllar
+shungacha yuklab olinadi va roʻyxatga yoziladi (`--continue` shuning uchun). Xotirasi kam kompyuterda vazifalarni bir nechta
+buyruqqa boʻlib, bitta `--gradle-user-home` bilan ketma-ket ishga tushirish mumkin.
 
 Buyruq vazifalarni haqiqatan bajaradi, shuning uchun Android SDK va `./setup-libs.sh` kerak. U yangi yozuvlarni qoʻshadi,
 eski versiyalarnikini oʻchirmaydi: ularni qoʻlda olib tashlang. `aapt2` uchun faqat buyruq ishlagan operatsion tizimning
@@ -162,6 +188,12 @@ npm test
 | `tests/thumbs.test.js` | Bosh sahifa rasmlari: tanlangan hujjat muqovasi (PDF, Word ikki rejimda, Excel, matn, RTF, slaydlar — birinçi sahifaning yuqorisi, tungi öqişda ham oq), soʻnggi fayllardagi surat (EXIF burilişi bilan), tanlanmagan hujjat va Telegram suratiga rasm yoʻqligi; Android bilan almaşuv (tasodifiy hex nom, faqat ≤80 KB JPEG/WebP), olib taşlaşda / roʻyxatdan çiqqanda / `bitik.thumbs` öçirilganda öçiriliş, 80 ta çegara, buzilgan indeks, oynani yopiş, uzun vazifa yoʻqligi, jurnalda fayl nomi yoʻqligi |
 | `tests/favname.test.js` | Tanlangan faylga oʻz nomini berish: qoʻshishda soʻrash (faylning nomi tayyor turadi), keyin oʻzgartirish (bosh sahifa va ⋮ menyusi), nom tokchada, roʻyxatda, yuqori panelda va qidiruvda; faylning oʻzi oʻzgarmasligi |
 | `tests/units.test.js` | Lugʻat (tarjimalar toʻliqligi, yangi alifbo), lotin ↔ kirill oʻgirish qoidalari, havolalarni tasniflash |
+| `tests/i18n.test.js` | Kotlin tarjimalari veb bilan bir xil ekani: sahifaning oʻzi `tests/fixtures/i18n.tsv` ni hosil qiladi (har bir yozuv besh tilda, kirillga oʻgirish, sanalar, sonlar), `:core:i18n` sinovlari shu faylni kutadi. Lugʻat oʻzgarsa: `node tests/lib/i18n-fixture.js` |
+| `tests/design.test.js` | Dizayn tizimi brauzer bilan: matn qatorining eni va balandligi, ingichka chiziqlar, soyalar, bosilgan holat rangi Composeʼda ham vebdagidek |
+| `tests/icons.test.js` | Har bir ikonka va bayroq Composeʼda brauzerdagidek chizilishi (piksel boʻyicha), kichik oʻzgarish ham sezilishi |
+| `tests/mirror.test.js` | `web/mirror.js`: qaysi kalitlar native omborga yuboriladi (muharrir qoralamasi va xatolar jurnali yuborilmaydi), 1 MB chegarasi, koʻprik boʻlmasa yoki xato bersa sahifa ishlashda davom etishi |
+| `tests/data-parity.test.js` | Sahifa roʻyxatlarni qanday saralashi va tozalashi native ombor sinovlari kutgan javoblar bilan bir xil ekani (`core/data/src/test/resources/web-parity.json`) |
+| `tests/parity/` | Native komponent veb aslidek koʻrinishi (pastga qarang); `compare.test.js` — solishtirish vositasining oʻz sinovi |
 | `tests/device/smoke.test.js` | Androidʼda (emulyatorda, pastga qarang): ishga tushish, boshqa ilovadan ochish (VIEW, SEND, MediaStore URI), Ortga chaqirgan ilovaga qaytishi, soʻnggi fayllar (Telegram vaqtinchalik fayli kirmasligi), HOME va qaytish, ekran burilishi, tizim ilovani fonda toʻxtatgandan keyin ochiq hujjatga qaytish (oʻz oynasida va boshqa ilova vazifasida), Sozlamalar va «Diagnostika» oynasi; crash/ANR yoʻqligi |
 | `tests/device/oldest.test.js` | Eng eski Androidʼda (7.0, API 24 emulyatori) ilovaning Android qismi: oʻrnatilishi, sinflarning eski tizimda yuklanishi, launcherdan va boshqa ilovadan (VIEW, SEND) ishga tushishi, toʻgʻri vazifaga (task) tushishi, Ortga, ekran burilishi; crash yoʻqligi. Sahifaning oʻzi bu yerda tekshirilmaydi (pastga qarang) |
 
@@ -170,8 +202,26 @@ shu sodir boʻlsa yiqiladi. Boshqa buildni sinash uchun: `BITIK_ASSETS=/yoʻl/as
 
 GitHub Actions (`.github/workflows/ci.yml`) har bir pull request va `main`ga pushda quyidagilarni bajaradi:
 brauzer sinovlari; Android qismini Gradle bilan yigʻish (vaqtinchalik kalit bilan; natijasi reliz emas), paket tekshiruvi
-(`tests/check_package.py`), tekshiruvning oʻz sinovlari (`tests/test_check_package.py`) va lint; shu APKʼni ikkita Android
-emulyatorida sinash (API 35 va API 24). Hammasi boʻlib toʻrtta ish.
+(`tests/check_package.py`), tekshiruvning oʻz sinovlari (`tests/test_check_package.py`), lint, modullarning sinovlari va
+dizayn tizimi rasmlari; native komponentlarni veb asli bilan solishtirish (`tests/parity`); shu APKʼni ikkita Android
+emulyatorida sinash (API 35 va API 24) — u yerda native omborning oʻz sinovi ham ishlaydi
+(`:core:data:connectedDebugAndroidTest`). Hammasi boʻlib beshta ish.
+
+### Native qism veb aslidek koʻrinadimi (`tests/parity/`)
+
+Native ekran veb ekran oʻrniga qoʻyilganda foydalanuvchi farqni sezmasligi kerak. Buni koʻz bilan emas, oʻlchov bilan
+tekshiramiz: `capture.js` haqiqiy veb ilovaning bir qismini (tugma, qator, karta) telefon zichligida suratga oladi va oʻlchaydi,
+Compose varianti qurilmasiz chiziladi, `compare.js` ikkalasini ustma-ust qoʻyib baho beradi: PASS, REVIEW (odam qarashi kerak)
+yoki FAIL. Har bir harf, ikonka, chegara, burchak radiusi, soya va rang alohida tekshiriladi; ikki ekran eni, yorugʻ va tungi
+mavzu, matn uzunligi muhim joylarda besh til.
+
+```bash
+node tests/parity/run.js                # Compose varianti bor hamma qismlar; hisobot: tests/parity/out/report.html
+node tests/parity/run.js recent-row     # faqat bittasi
+```
+
+Chegaralar, ularning qanday oʻlchangani va vosita nimani koʻra olmasligi — [tests/parity/README.md](tests/parity/README.md).
+Bu rasmlar kompyuterda chizilgan: haqiqiy telefondagi koʻrinish, animatsiyalar va bosishga javob shu bilan tekshirilmaydi.
 
 ### Qurilmada sinov (`tests/device/`)
 

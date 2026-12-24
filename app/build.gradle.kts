@@ -69,6 +69,8 @@ android {
         resources {
             // Kotlin's reflection tables and build leftovers: nothing in the app reads them
             excludes += setOf("kotlin/**", "META-INF/*.version", "META-INF/*.kotlin_module", "DebugProbesKt.bin", "kotlin-tooling-metadata.json")
+            // one more copy of the Apache License for each AndroidX library: its text is on the app's own licences page
+            excludes += "META-INF/androidx/**/LICENSE.txt"
         }
     }
 
@@ -86,6 +88,11 @@ java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(25)
     }
+}
+
+dependencies {
+    // the native store that shadows the page's localStorage (Room and coroutines come with it)
+    implementation(project(":core:data"))
 }
 
 // The web app (viewer, editor, their libraries and the Content-Security-Policy) is put together by
