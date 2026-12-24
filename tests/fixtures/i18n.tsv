@@ -1,0 +1,1063 @@
+lang	uz	Özbekça	ÖZ	uz
+lang	uzc	Ўзбекча	ЎЗ	uz-Cyrl
+lang	kaa	Qaraqalpaqsha	QQ	kaa
+lang	ru	Русский	RU	ru
+lang	en	English	EN	en
+word	Fayl	Fayl	Файл	Fayl	Файл	File
+word	Oçiş	Oçiş	Очиш	Ashıw	Открыть	Open
+word	Saqlaş	Saqlaş	Сақлаш	Saqlaw	Сохранить	Save
+word	Yopiş	Yopiş	Ёпиш	Jabıw	Закрыть	Close
+word	Orqaga	Orqaga	Орқага	Artqa	Назад	Back
+word	Bekor qiliş	Bekor qiliş	Бекор қилиш	Biykarlaw	Отмена	Cancel
+word	Tahrirlaş	Tahrirlaş	Таҳрирлаш	Ózgertiw	Редактировать	Edit
+word	Matn	Matn	Матн	Tekst	Текст	Text
+word	Rasm	Rasm	Расм	Súwret	Рисунок	Picture
+word	Video	Video	Видео	Video	Видео	Video
+word	Audio	Audio	Аудио	Audio	Аудио	Audio
+word	Sahifa	Sahifa	Саҳифа	Bet	Страница	Page
+word	Hujjat	Hujjat	Ҳужжат	Hújjet	Документ	Document
+word	OK	OK	OK	OK	OK	OK
+word	Boşqa ilovada oçiş	Boşqa ilovada oçiş	Бошқа иловада очиш	Basqa qosımshada ashıw	Открыть в другом приложении	Open in another app
+word	Ulaşiş	Ulaşiş	Улашиш	Bólisiw	Поделиться	Share
+word	Saqlaş bekor qilindi	Saqlaş bekor qilindi	Сақлаш бекор қилинди	Saqlaw biykarlandı	Сохранение отменено	Saving was cancelled
+word	«{s}» saqlandi	«{s}» saqlandi	«{s}» сақланди	«{s}» saqlandı	«{s}» сохранён	“{s}” saved
+word	«{s}» oçildi	«{s}» oçildi	«{s}» очилди	«{s}» ashıldı	«{s}» открыт	“{s}” opened
+word	«{s}» muharrirga oçildi	«{s}» muharrirga oçildi	«{s}» муҳаррирга очилди	«{s}» redaktorda ashıldı	«{s}» открыт в редакторе	“{s}” opened in the editor
+word	«{s}» yuklab olinmoqda	«{s}» yuklab olinmoqda	«{s}» юклаб олинмоқда	«{s}» júklenbekte	Скачивание «{s}»	Downloading “{s}”
+word	{n} sahifa	{n} sahifa	{n} саҳифа	{n} bet	стр.: {n}	{n} pages
+word	≈{n} sahifa	≈{n} sahifa	≈{n} саҳифа	≈{n} bet	≈{n} стр.	≈{n} pages
+word	{n}-sahifa	{n}-sahifa	{n}-саҳифа	{n}-bet	Стр. {n}	Page {n}
+word	Oddiy	Oddiy	Оддий	Ápiwayı	Обычный	Normal
+word	Fayl oçiş	Fayl oçiş	Файл очиш	Fayl ashıw	Открыть файл	Open a file
+word	Yangi hujjat yoziş	Yangi hujjat yoziş	Янги ҳужжат ёзиш	Jańa hújjet jazıw	Написать новый документ	Write a new document
+word	Sozlamalar	Sozlamalar	Созламалар	Sazlawlar	Настройки	Settings
+word	Fayl nomi böyiça qidiriş	Fayl nomi böyiça qidiriş	Файл номи бўйича қидириш	Fayl atı boyınsha izlew	Поиск по имени файла	Search by file name
+word	Bugun	Bugun	Бугун	Búgin	Сегодня	Today
+word	Keça	Keça	Кеча	Keshe	Вчера	Yesterday
+word	Duşanba	Duşanba	Душанба	Dúyshembi	Понедельник	Monday
+word	Seşanba	Seşanba	Сешанба	Siyshembi	Вторник	Tuesday
+word	Çorşanba	Çorşanba	Чоршанба	Sárshembi	Среда	Wednesday
+word	Payşanba	Payşanba	Пайшанба	Piyshembi	Четверг	Thursday
+word	Juma	Juma	Жума	Juma	Пятница	Friday
+word	Şanba	Şanba	Шанба	Shembi	Суббота	Saturday
+word	Yakşanba	Yakşanba	Якшанба	Ekshembi	Воскресенье	Sunday
+word	{n}-betda qolgansiz	{n}-betda qolgansiz	{n}-бетда қолгансиз	{n}-bette qalǵansız	Остановились на стр. {n}	Stopped at page {n}
+word	{p} / {n}-betda qolgansiz	{p} / {n}-betda qolgansiz	{p} / {n}-бетда қолгансиз	{p} / {n}-bette qalǵansız	Остановились на стр. {p} из {n}	Stopped at page {p} of {n}
+word	{n}% öqilgan	{n}% öqilgan	{n}% ўқилган	{n}% oqılǵan	Прочитано {n}%	{n}% read
+word	Hammasi · {n}	Hammasi · {n}	Ҳаммаси · {n}	Barlıǵı · {n}	Все · {n}	All · {n}
+word	Tanlangan	Tanlangan	Танланган	Saylanǵan	В избранном	Favourite
+word	Kamroq körsatiş	Kamroq körsatiş	Камроқ кўрсатиш	Azıraq kórsetiw	Свернуть	Show fewer
+word	Boşqa amallar uçun bosib turing	Boşqa amallar uçun bosib turing	Бошқа амаллар учун босиб туринг	Basqa ámeller ushın basıp turıń	Нажмите и удерживайте, чтобы открыть действия	Press and hold for more actions
+word	Röyxatdan öçiriş	Röyxatdan öçiriş	Рўйхатдан ўчириш	Dizimnen óshiriw	Убрать из списка	Remove from the list
+word	Birinçi faylni oçing	Birinçi faylni oçing	Биринчи файлни очинг	Birinshi fayldı ashıń	Откройте первый файл	Open your first file
+word	Word, Excel, PowerPoint, PDF, matn, rasm, video va arxivlar bitta ilovada oçiladi.	Word, Excel, PowerPoint, PDF, matn, rasm, video va arxivlar bitta ilovada oçiladi.	Word, Excel, PowerPoint, PDF, матн, расм, видео ва архивлар битта иловада очилади.	Word, Excel, PowerPoint, PDF, tekst, súwret, video hám arxivler bir qosımshada ashıladı.	Word, Excel, PowerPoint, PDF, текст, изображения, видео и архивы открываются в одном приложении.	Word, Excel, PowerPoint, PDF, text, pictures, video and archives open in one app.
+word	Telegram yoki fayl menejerida faylni bosib, «Bitik bilan oçiş»ni tanlasangiz ham böladi.	Telegram yoki fayl menejerida faylni bosib, «Bitik bilan oçiş»ni tanlasangiz ham böladi.	Telegram ёки файл менежерида файлни босиб, «Bitik билан очиш»ни танласангиз ҳам бўлади.	Telegram yamasa fayl menedjerinde fayldı basıp, «Bitik penen ashıw»dı tańlasańız da boladı.	Можно и так: нажмите на файл в Telegram или файловом менеджере и выберите «Открыть с помощью Bitik».	You can also tap a file in Telegram or a file manager and choose “Open with Bitik”.
+word	Ilova tili	Ilova tili	Илова тили	Qosımsha tili	Язык приложения	App language
+word	Körinişi	Körinişi	Кўриниши	Kórinisi	Оформление	Appearance
+word	Tizimga mos	Tizimga mos	Тизимга мос	Sistemaǵa sáykes	Как в системе	System
+word	Yoruğ	Yoruğ	Ёруғ	Jaqtı	Светлая	Light
+word	Tungi	Tungi	Тунги	Túngi	Тёмная	Dark
+word	Tungi öqiş	Tungi öqiş	Тунги ўқиш	Túngi oqıw	Ночное чтение	Night reading
+word	Qoronğida hujjat sahifasi xiralaşadi	Qoronğida hujjat sahifasi xiralaşadi	Қоронғида ҳужжат саҳифаси хиралашади	Qarańǵıda hújjet beti kómeskilenedi	В темноте страница документа приглушается	Dims the document page in the dark
+word	Ekran öçmasin	Ekran öçmasin	Экран ўчмасин	Ekran óshpesin	Не выключать экран	Keep the screen on
+word	Hujjat oçiq turganda	Hujjat oçiq turganda	Ҳужжат очиқ турганда	Hújjet ashıq turǵanda	Пока открыт документ	While a document is open
+word	Fayl körinişlari	Fayl körinişlari	Файл кўринишлари	Fayl kórinisleri	Миниатюры файлов	File previews
+word	Tanlanganlar va rasmlarning kiçik surati	Tanlanganlar va rasmlarning kiçik surati	Танланганлар ва расмларнинг кичик сурати	Saylanǵanlar hám súwretlerdiń kishi kórinisi	Маленькие превью избранного и фотографий	Small pictures of favourites and photos
+word	Ilova haqida	Ilova haqida	Илова ҳақида	Qosımsha haqqında	О приложении	About the app
+word	internetga ulanmaydi	internetga ulanmaydi	интернетга уланмайди	internetke qosılmaydı	не выходит в интернет	never goes online
+word	Sönggi fayllar	Sönggi fayllar	Сўнгги файллар	Sońǵı fayllar	Недавние файлы	Recent files
+word	Bu yerda faqat yangi fayl oçiş mumkin	Bu yerda faqat yangi fayl oçiş mumkin	Бу ерда фақат янги файл очиш мумкин	Bul jerde tek jańa fayl ashıw múmkin	Здесь можно открыть только новый файл	Only new files can be opened here
+word	Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.	Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.	Файл топилмади ёки унга рухсат тугаган. Уни қайтадан очинг.	Fayl tabılmadı yamasa oǵan ruqsat waqtı pitken. Onı qaytadan ashıń.	Файл не найден или доступ к нему истёк. Откройте его заново.	The file wasn’t found or access to it has expired. Open it again.
+word	Boşqa amallar	Boşqa amallar	Бошқа амаллар	Basqa ámeller	Другие действия	More actions
+word	Bitik muharririda tahrirlaş	Bitik muharririda tahrirlaş	Bitik муҳарририда таҳрирлаш	Bitik redaktorında ózgertiw	Редактировать в редакторе Bitik	Edit in the Bitik editor
+word	Jadvalni tahrirlaş	Jadvalni tahrirlaş	Жадвални таҳрирлаш	Kesteni ózgertiw	Редактировать таблицу	Edit the sheet
+word	Oçilmoqda…	Oçilmoqda…	Очилмоқда…	Ashılmaqta…	Открывается…	Opening…
+word	Jadvaldagi özgarişlar saqlanmagan.	Jadvaldagi özgarişlar saqlanmagan.	Жадвалдаги ўзгаришлар сақланмаган.	Kestedegi ózgerisler saqlanbaǵan.	Изменения в таблице не сохранены.	Your changes to the sheet aren’t saved.
+word	Özgarişlar saqlanmagan.	Özgarişlar saqlanmagan.	Ўзгаришлар сақланмаган.	Ózgerisler saqlanbaǵan.	Изменения не сохранены.	Your changes aren’t saved.
+word	Saqlamasdan çiqiş	Saqlamasdan çiqiş	Сақламасдан чиқиш	Saqlamay shıǵıw	Выйти без сохранения	Leave without saving
+word	Saqlamasdan tugatiş	Saqlamasdan tugatiş	Сақламасдан тугатиш	Saqlamay tamamlaw	Завершить без сохранения	Finish without saving
+word	Muharrirga ötkazib bölmadi	Muharrirga ötkazib bölmadi	Муҳаррирга ўтказиб бўлмади	Redaktorǵa ótkeriw múmkin bolmadı	Не удалось открыть в редакторе	Couldn’t open this in the editor
+word	Nusxa olindi	Nusxa olindi	Нусха олинди	Nusqa alındı	Скопировано	Copied
+word	Nusxa olib bölmadi	Nusxa olib bölmadi	Нусха олиб бўлмади	Nusqa alıw múmkin bolmadı	Не удалось скопировать	Couldn’t copy
+word	Içki kutubxona yuklanmadi. Ilovani qayta oçib köring.	Içki kutubxona yuklanmadi. Ilovani qayta oçib köring.	Ички кутубхона юкланмади. Иловани қайта очиб кўринг.	Ishki kitapxana júklenbedi. Qosımshanı qayta ashıp kóriń.	Не загрузилась встроенная библиотека. Перезапустите приложение.	A built-in library failed to load. Reopen the app and try again.
+word	Içki kutubxona yuklanmadi. Ilovani qayta oçing.	Içki kutubxona yuklanmadi. Ilovani qayta oçing.	Ички кутубхона юкланмади. Иловани қайта очинг.	Ishki kitapxana júklenbedi. Qosımshanı qayta ashıń.	Не загрузилась встроенная библиотека. Перезапустите приложение.	A built-in library failed to load. Reopen the app.
+word	Fayl parol bilan himoyalangan.	Fayl parol bilan himoyalangan.	Файл парол билан ҳимояланган.	Fayl parol menen qorǵalǵan.	Файл защищён паролем.	The file is password-protected.
+word	Faylni öqib bölmadi. Ruxsat tugagan bölişi mumkin — faylni qaytadan oçing.	Faylni öqib bölmadi. Ruxsat tugagan bölişi mumkin — faylni qaytadan oçing.	Файлни ўқиб бўлмади. Рухсат тугаган бўлиши мумкин — файлни қайтадан очинг.	Fayldı oqıw múmkin bolmadı. Ruqsat waqtı pitken bolıwı múmkin — fayldı qaytadan ashıń.	Не удалось прочитать файл. Возможно, доступ истёк — откройте файл заново.	Couldn’t read the file. Access may have expired — open the file again.
+word	Bu faylni oçişda xato böldi. Fayl buzilgan yoki format qöllab-quvvatlanmaydi.	Bu faylni oçişda xato böldi. Fayl buzilgan yoki format qöllab-quvvatlanmaydi.	Бу файлни очишда хато бўлди. Файл бузилган ёки формат қўллаб-қувватланмайди.	Bul fayldı ashıwda qáte boldı. Fayl buzılǵan yamasa format qollap-quwatlanbaydı.	Не удалось открыть файл. Возможно, он повреждён или формат не поддерживается.	Something went wrong opening this file. It may be damaged or in an unsupported format.
+word	Fayl juda katta ({s}): uni içida oçiş uçun telefon xotirasi yetmaydi. «Boşqa ilovada oçiş»ni tanlang.	Fayl juda katta ({s}): uni içida oçiş uçun telefon xotirasi yetmaydi. «Boşqa ilovada oçiş»ni tanlang.	Файл жуда катта ({s}): уни ичида очиш учун телефон хотираси етмайди. «Бошқа иловада очиш»ни танланг.	Fayl júdá úlken ({s}): onı bul jerde ashıw ushın telefon yadı jetpeydi. «Basqa qosımshada ashıw»dı tańlań.	Файл слишком большой ({s}): для открытия здесь не хватает памяти телефона. Выберите «Открыть в другом приложении».	The file is too large ({s}) to open here — the phone doesn’t have enough memory. Choose “Open in another app”.
+word	Bu turdagi faylni içida körsatib bölmaydi.	Bu turdagi faylni içida körsatib bölmaydi.	Бу турдаги файлни ичида кўрсатиб бўлмайди.	Bul túrdegi fayldı bul jerde kórsetiw múmkin emes.	Этот тип файла нельзя показать здесь.	This type of file can’t be shown here.
+word	Bu turdagi faylni içida körsatib bölmaydi — uni Microsoft ilovasida oçing.	Bu turdagi faylni içida körsatib bölmaydi — uni Microsoft ilovasida oçing.	Бу турдаги файлни ичида кўрсатиб бўлмайди — уни Microsoft иловасида очинг.	Bul túrdegi fayldı bul jerde kórsetiw múmkin emes — onı Microsoft qosımshasında ashıń.	Такой файл нельзя показать здесь — откройте его в приложении Microsoft.	This type of file can’t be shown here — open it in a Microsoft app.
+word	Bu audio yoki videoni içki pleyer öqiy olmadi.	Bu audio yoki videoni içki pleyer öqiy olmadi.	Бу аудио ёки видеони ички плеер ўқий олмади.	Bul audio yamasa videonı ishki pleyer oqıy almadı.	Встроенный плеер не смог воспроизвести этот файл.	The built-in player couldn’t play this audio or video.
+word	Telefon pleyerida oçiş	Telefon pleyerida oçiş	Телефон плеерида очиш	Telefon pleyerinde ashıw	Открыть в плеере телефона	Open in the phone’s player
+word	Ijro etiş	Ijro etiş	Ижро этиш	Oynatıw	Воспроизвести	Play
+word	telefon pleyerida oçiladi	telefon pleyerida oçiladi	телефон плеерида очилади	telefon pleyerinde ashıladı	откроется в плеере телефона	opens in the phone’s player
+word	HEIC rasm formatini bu yerda körsatib bölmaydi. «Boşqa ilovada oçiş»ni tanlang.	HEIC rasm formatini bu yerda körsatib bölmaydi. «Boşqa ilovada oçiş»ni tanlang.	HEIC расм форматини бу ерда кўрсатиб бўлмайди. «Бошқа иловада очиш»ни танланг.	HEIC súwretlerin bul jerde kórsetiw múmkin emes. «Basqa qosımshada ashıw»dı tańlań.	Изображения HEIC нельзя показать здесь. Выберите «Открыть в другом приложении».	HEIC images can’t be shown here. Choose “Open in another app”.
+word	Rasmni oçib bölmadi.	Rasmni oçib bölmadi.	Расмни очиб бўлмади.	Súwretti ashıw múmkin bolmadı.	Не удалось открыть изображение.	Couldn’t open the image.
+word	Office fayli	Office fayli	Оффице файли	Office faylı	Файл Office	Office file
+word	Visio çizmasi (eski format)	Visio çizmasi (eski format)	Visio чизмаси (эски формат)	Visio sızılması (eski format)	Чертёж Visio (старый формат)	Visio drawing (old format)
+word	Visio trafareti	Visio trafareti	Visio трафарети	Visio trafaretı	Набор элементов Visio	Visio stencil
+word	Visio şabloni	Visio şabloni	Visio шаблони	Visio úlgisi	Шаблон Visio	Visio template
+word	Project rejasi	Project rejasi	Project режаси	Project rejesi	План Project	Project plan
+word	Project şabloni	Project şabloni	Project шаблони	Project úlgisi	Шаблон Project	Project template
+word	OneNote daftari	OneNote daftari	OneNote дафтари	OneNote dápteri	Записная книжка OneNote	OneNote notebook
+word	OneNote paketi	OneNote paketi	OneNote пакети	OneNote paketi	Пакет OneNote	OneNote package
+word	Publisher naşri	Publisher naşri	Publisher нашри	Publisher basılımı	Публикация Publisher	Publisher publication
+word	Access maʼlumotlar bazasi	Access maʼlumotlar bazasi	Access маълумотлар базаси	Access maǵlıwmatlar bazası	База данных Access	Access database
+word	Outlook xati	Outlook xati	Outlook хати	Outlook xatı	Письмо Outlook	Outlook message
+word	Outlook şabloni	Outlook şabloni	Outlook шаблони	Outlook úlgisi	Шаблон Outlook	Outlook template
+word	Outlook arxivi	Outlook arxivi	Outlook архиви	Outlook arxivi	Архив Outlook	Outlook archive
+word	InfoPath formasi	InfoPath formasi	ИнфоПатҳ формаси	InfoPath forması	Форма InfoPath	InfoPath form
+word	PDF parol bilan himoyalangan	PDF parol bilan himoyalangan	PDF парол билан ҳимояланган	PDF parol menen qorǵalǵan	PDF защищён паролем	This PDF is password-protected
+word	Parol	Parol	Парол	Parol	Пароль	Password
+word	Parol notöğri. Qayta kiriting.	Parol notöğri. Qayta kiriting.	Парол нотўғри. Қайта киритинг.	Parol qáte. Qayta kiritiń.	Неверный пароль. Попробуйте ещё раз.	Wrong password. Try again.
+word	Kiçiklaştiriş	Kiçiklaştiriş	Кичиклаштириш	Kishireytiw	Уменьшить	Zoom out
+word	Kattalaştiriş	Kattalaştiriş	Катталаштириш	Úlkeytiw	Увеличить	Zoom in
+word	Eski Word (.doc) formati: matn körsatilmoqda, rasmlar va bezaklar körinmaydi. Töliq köriniş uçun «Boşqa ilovada oçiş»ni tanlang.	Eski Word (.doc) formati: matn körsatilmoqda, rasmlar va bezaklar körinmaydi. Töliq köriniş uçun «Boşqa ilovada oçiş»ni tanlang.	Эски Word (.doc) формати: матн кўрсатилмоқда, расмлар ва безаклар кўринмайди. Тўлиқ кўриниш учун «Бошқа иловада очиш»ни танланг.	Eski Word (.doc) formatı: tek tekst kórsetilmekte, súwretler hám bezewler kórinbeydi. Tolıq kóriniw ushın «Basqa qosımshada ashıw»dı tańlań.	Старый формат Word (.doc): показан только текст, без рисунков и оформления. Для полного вида выберите «Открыть в другом приложении».	Old Word (.doc) format: showing the text only; pictures and formatting aren’t shown. For the full view choose “Open in another app”.
+word	Eski PowerPoint (.ppt) formati: slaydlar matni körsatilmoqda. Töliq köriniş uçun «Boşqa ilovada oçiş»ni tanlang.	Eski PowerPoint (.ppt) formati: slaydlar matni körsatilmoqda. Töliq köriniş uçun «Boşqa ilovada oçiş»ni tanlang.	Эски PowerPoint (.ppt) формати: слайдлар матни кўрсатилмоқда. Тўлиқ кўриниш учун «Бошқа иловада очиш»ни танланг.	Eski PowerPoint (.ppt) formatı: slaydlar teksti kórsetilmekte. Tolıq kóriniw ushın «Basqa qosımshada ashıw»dı tańlań.	Старый формат PowerPoint (.ppt): показан только текст слайдов. Для полного вида выберите «Открыть в другом приложении».	Old PowerPoint (.ppt) format: showing the slide text only. For the full view choose “Open in another app”.
+word	OpenDocument taqdimoti: slaydlar matni körsatilmoqda.	OpenDocument taqdimoti: slaydlar matni körsatilmoqda.	OpenDocument тақдимоти: слайдлар матни кўрсатилмоқда.	OpenDocument prezentaciyası: slaydlar teksti kórsetilmekte.	Презентация OpenDocument: показан текст слайдов.	OpenDocument presentation: showing the slide text.
+word	Visio çizmasi: şakllardagi matnlar körsatilmoqda.	Visio çizmasi: şakllardagi matnlar körsatilmoqda.	Visio чизмаси: шакллардаги матнлар кўрсатилмоқда.	Visio sızılması: figuralardaǵı tekstler kórsetilmekte.	Чертёж Visio: показан текст из фигур.	Visio drawing: showing the text inside the shapes.
+word	XPS hujjati: sahifalar matni körsatilmoqda.	XPS hujjati: sahifalar matni körsatilmoqda.	XPS ҳужжати: саҳифалар матни кўрсатилмоқда.	XPS hújjeti: betler teksti kórsetilmekte.	Документ XPS: показан текст страниц.	XPS document: showing the page text.
+word	Bu faylda matn topilmadi.	Bu faylda matn topilmadi.	Бу файлда матн топилмади.	Bul faylda tekst tabılmadı.	В этом файле не найден текст.	No text was found in this file.
+word	Matn yöq	Matn yöq	Матн йўқ	Tekst joq	Нет текста	No text
+word	{n}-slayd	{n}-slayd	{n}-слайд	{n}-slayd	Слайд {n}	Slide {n}
+word	{n} slayd	{n} slayd	{n} слайд	{n} slayd	слайдов: {n}	{n} slides
+word	{n} xatboşi	{n} xatboşi	{n} хатбоши	{n} abzac	абзацев: {n}	{n} paragraphs
+word	{n} varaq	{n} varaq	{n} варақ	{n} paraq	листов: {n}	{n} sheets
+word	{n} qator	{n} qator	{n} қатор	{n} qatar	строк: {n}	{n} rows
+word	{n} ta JSON yozuv	{n} ta JSON yozuv	{n} та JSON ёзув	{n} JSON jazıw	JSON-записей: {n}	{n} JSON records
+word	JSON xatosi: {s}	JSON xatosi: {s}	JSON хатоси: {s}	JSON qátesi: {s}	Ошибка JSON: {s}	JSON error: {s}
+word	Fayl katta: birinçi 4 MB körsatildi.	Fayl katta: birinçi 4 MB körsatildi.	Файл катта: биринчи 4 MB кўрсатилди.	Fayl úlken: birinshi 4 MB kórsetildi.	Большой файл: показаны первые 4 МБ.	Large file: showing the first 4 MB.
+word	Çiroyli	Çiroyli	Чиройли	Shıraylı	Красиво	Formatted
+word	Asl	Asl	Асл	Túpnusqa	Исходный	Raw
+word	Qatorni öraş	Qatorni öraş	Қаторни ўраш	Qatardı oraw	Перенос строк	Wrap lines
+word	Nusxa	Nusxa	Нусха	Nusqa	Копировать	Copy
+word	Kod	Kod	Код	Kod	Код	Code
+word	Bu varaq böş.	Bu varaq böş.	Бу варақ бўш.	Bul paraq bos.	Этот лист пуст.	This sheet is empty.
+word	Varaq katta: birinçi {a} qator va {b} ustun körsatildi.	Varaq katta: birinçi {a} qator va {b} ustun körsatildi.	Варақ катта: биринчи {a} қатор ва {b} устун кўрсатилди.	Paraq úlken: birinshi {a} qatar hám {b} baǵana kórsetildi.	Большой лист: показаны первые {a} строк и {b} столбцов.	Large sheet: showing the first {a} rows and {b} columns.
+word	saqlanmagan	saqlanmagan	сақланмаган	saqlanbaǵan	не сохранено	unsaved
+word	Tahrirlaş rejimi: katakka bosing.	Tahrirlaş rejimi: katakka bosing.	Таҳрирлаш режими: катакка босинг.	Ózgertiw rejimi: katakqa basıń.	Режим правки: нажмите на ячейку.	Editing: tap a cell.
+word	Fayl .xlsx bölib saqlanadi; şrift va ranglar saqlanmaydi.	Fayl .xlsx bölib saqlanadi; şrift va ranglar saqlanmaydi.	Файл .xlsx бўлиб сақланади; шрифт ва ранглар сақланмайди.	Fayl .xlsx bolıp saqlanadı; shrift hám reńler saqlanbaydı.	Сохраняется как .xlsx; шрифты и цвета не сохраняются.	Saves as .xlsx; fonts and colours aren’t kept.
+word	Asl fayl özgarmaydi.	Asl fayl özgarmaydi.	Асл файл ўзгармайди.	Túpnusqa fayl ózgermeydi.	Исходный файл не изменится.	The original file isn’t changed.
+word	Tugatiş	Tugatiş	Тугатиш	Tamamlaw	Готово	Done
+word	{s} qiymati	{s} qiymati	{s} қиймати	{s} mánisi	Значение {s}	{s} value
+word	Maxfiylik siyosati	Maxfiylik siyosati	Махфийлик сиёсати	Qupıyalıq siyasatı	Политика конфиденциальности	Privacy policy
+word	Litsenziyalar	Litsenziyalar	Литсензиялар	Licenziyalar	Лицензии	Licenses
+word	Diagnostika	Diagnostika	Диагностика	Diagnostika	Диагностика	Diagnostics
+word	Bu matn heç qayerga özi yuborilmaydi va unda fayl nomlari yoki hujjat matni yöq.	Bu matn heç qayerga özi yuborilmaydi va unda fayl nomlari yoki hujjat matni yöq.	Бу матн ҳеч қаерга ўзи юборилмайди ва унда файл номлари ёки ҳужжат матни йўқ.	Bul tekst hesh qayaqqa ózi jiberilmeydi hám onda fayl atları yamasa hújjet teksti joq.	Этот текст никуда не отправляется сам и не содержит имён файлов или текста документов.	This text is never sent anywhere by itself, and it contains no file names or document text.
+word	Hozirça heç qanday xato yozilmagan.	Hozirça heç qanday xato yozilmagan.	Ҳозирча ҳеч қандай хато ёзилмаган.	Házirshe hesh qanday qáte jazılmaǵan.	Ошибок пока не записано.	No errors have been recorded.
+word	Nusxalaş	Nusxalaş	Нусхалаш	Nusqalaw	Копировать	Copy
+word	Tozalaş	Tozalaş	Тозалаш	Tazalaw	Очистить	Clear
+word	Jurnal tozalandi	Jurnal tozalandi	Журнал тозаланди	Jurnal tazalandı	Журнал очищен	Log cleared
+word	Oçiq kodli litsenziyalar	Oçiq kodli litsenziyalar	Очиқ кодли литсензиялар	Ashıq kodlı licenziyalar	Лицензии открытого ПО	Open-source licenses
+word	Bitik quyidagi oçiq kodli dasturlar va şriftlardan foydalanadi. Ularning mualliflariga rahmat.	Bitik quyidagi oçiq kodli dasturlar va şriftlardan foydalanadi. Ularning mualliflariga rahmat.	Bitik қуйидаги очиқ кодли дастурлар ва шрифтлардан фойдаланади. Уларнинг муаллифларига раҳмат.	Bitik tómendegi ashıq kodlı baǵdarlamalar hám shriftlerden paydalanadı. Olardıń avtorlarına raxmet.	Bitik использует следующие программы и шрифты с открытым кодом. Спасибо их авторам.	Bitik uses the following open-source software and fonts. Thanks to their authors.
+word	Kutubxonalar	Kutubxonalar	Кутубхоналар	Kitapxanalar	Библиотеки	Libraries
+word	Şriftlar	Şriftlar	Шрифтлар	Shriftler	Шрифты	Fonts
+word	Öqiş	Öqiş	Ўқиш	Oqıw	Чтение	Reading
+word	Hujjat körinişi	Hujjat körinişi	Ҳужжат кўриниши	Hújjet kórinisi	Вид документа	Document view
+word	Matn ölçami	Matn ölçami	Матн ўлчами	Tekst ólshemi	Размер текста	Text size
+word	Matn ölçami: {n}%	Matn ölçami: {n}%	Матн ўлчами: {n}%	Tekst ólshemi: {n}%	Размер текста: {n}%	Text size: {n}%
+word	Kiçikroq matn	Kiçikroq matn	Кичикроқ матн	Kishirek tekst	Уменьшить текст	Smaller text
+word	Kattaroq matn	Kattaroq matn	Каттароқ матн	Úlkenirek tekst	Увеличить текст	Larger text
+word	Tanlanganlar	Tanlanganlar	Танланганлар	Saylanǵanlar	Избранное	Favourites
+word	Tanlanganlarga qöşiş	Tanlanganlarga qöşiş	Танланганларга қўшиш	Saylanǵanlarǵa qosıw	Добавить в избранное	Add to favourites
+word	Tanlanganlardan olib taşlaş	Tanlanganlardan olib taşlaş	Танланганлардан олиб ташлаш	Saylanǵanlardan alıp taslaw	Убрать из избранного	Remove from favourites
+word	Tanlanganlarga qöşildi	Tanlanganlarga qöşildi	Танланганларга қўшилди	Saylanǵanlarǵa qosıldı	Добавлено в избранное	Added to favourites
+word	Nomini özgartiriş	Nomini özgartiriş	Номини ўзгартириш	Atın ózgertiw	Переименовать	Rename
+word	Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi.	Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi.	Бу ном фақат Битикда кўринади, файлнинг ўзи ўзгармайди.	Bul at tek Bitikte kórinedi, fayldıń ózi ózgermeydi.	Это имя видно только в Bitik. Сам файл не переименовывается.	This name is shown only in Bitik. The file itself is not renamed.
+word	Fayl nomi	Fayl nomi	Файл номи	Fayl atı	Имя файла	File name
+word	Tanlanganlarga qöşildi — nusxasi ilova içida saqlandi	Tanlanganlarga qöşildi — nusxasi ilova içida saqlandi	Танланганларга қўшилди — нусхаси илова ичида сақланди	Saylanǵanlarǵa qosıldı — nusqası qosımsha ishinde saqlandı	Добавлено в избранное — копия сохранена в приложении	Added to favourites — a copy is kept in the app
+word	Tanlanganlardan olib taşlandi	Tanlanganlardan olib taşlandi	Танланганлардан олиб ташланди	Saylanǵanlardan alıp taslandı	Убрано из избранного	Removed from favourites
+word	Qaytariş	Qaytariş	Қайтариш	Qaytarıw	Вернуть	Undo
+word	Oçib bölmaydi	Oçib bölmaydi	Очиб бўлмайди	Ashıw múmkin emes	Не открывается	Can’t be opened
+word	Fayl endi mavjud emas yoki unga ruxsat yöq. U tanlanganlarda qoladi — kerak bölmasa, uni bosib turib olib taşlang.	Fayl endi mavjud emas yoki unga ruxsat yöq. U tanlanganlarda qoladi — kerak bölmasa, uni bosib turib olib taşlang.	Файл энди мавжуд эмас ёки унга рухсат йўқ. U танланганларда қолади — керак бўлмаса, уни босиб туриб олиб ташланг.	Fayl endi joq yamasa oǵan ruqsat joq. Ol saylanǵanlarda qaladı — kerek bolmasa, onı basıp turıp alıp taslań.	Файл больше недоступен или доступ к нему утрачен. Он останется в избранном — чтобы убрать его, нажмите на него и удерживайте.	This file no longer exists or access to it was lost. It stays in favourites — press and hold it to remove it.
+word	Saqlanmoqda…	Saqlanmoqda…	Сақланмоқда…	Saqlanbaqta…	Сохранение…	Saving…
+word	Tanlanganlarga qöşib bölmadi.	Tanlanganlarga qöşib bölmadi.	Танланганларга қўшиб бўлмади.	Saylanǵanlarǵa qosıw múmkin bolmadı.	Не удалось добавить в избранное.	Couldn’t add to favourites.
+word	Fayl juda katta: uni tanlanganlarga saqlab bölmaydi.	Fayl juda katta: uni tanlanganlarga saqlab bölmaydi.	Файл жуда катта: уни танланганларга сақлаб бўлмайди.	Fayl júdá úlken: onı saylanǵanlarǵa saqlaw múmkin emes.	Файл слишком большой для избранного.	The file is too large to keep in favourites.
+word	Arxiv	Arxiv	Архив	Arxiv	Архив	Archive
+word	{n} ta fayl	{n} ta fayl	{n} та файл	{n} fayl	файлов: {n}	{n} files
+word	{s} içida	{s} içida	{s} ичида	{s} ishinde	в {s}	in {s}
+word	Arxiv böş.	Arxiv böş.	Архив бўш.	Arxiv bos.	Архив пуст.	The archive is empty.
+word	Arxivdan çiqarilmoqda…	Arxivdan çiqarilmoqda…	Архивдан чиқарилмоқда…	Arxivten shıǵarılmaqta…	Извлечение…	Extracting…
+word	Bu faylni arxivdan çiqarib bölmadi.	Bu faylni arxivdan çiqarib bölmadi.	Бу файлни архивдан чиқариб бўлмади.	Bul fayldı arxivten shıǵarıw múmkin bolmadı.	Не удалось извлечь этот файл из архива.	Couldn’t extract this file from the archive.
+word	Arxiv parol bilan himoyalangan	Arxiv parol bilan himoyalangan	Архив парол билан ҳимояланган	Arxiv parol menen qorǵalǵan	Архив защищён паролем	This archive is password-protected
+word	Parol notöğri yoki bu şifrlaş turi qöllab-quvvatlanmaydi.	Parol notöğri yoki bu şifrlaş turi qöllab-quvvatlanmaydi.	Парол нотўғри ёки бу шифрлаш тури қўллаб-қувватланмайди.	Parol qáte yamasa bul shifrlaw túri qollap-quwatlanbaydı.	Неверный пароль или этот тип шифрования не поддерживается.	Wrong password, or this type of encryption isn’t supported.
+word	Arxivni oçib bölmadi: fayl buzilgan yoki bu arxiv turi qöllab-quvvatlanmaydi.	Arxivni oçib bölmadi: fayl buzilgan yoki bu arxiv turi qöllab-quvvatlanmaydi.	Архивни очиб бўлмади: файл бузилган ёки бу архив тури қўллаб-қувватланмайди.	Arxivti ashıw múmkin bolmadı: fayl buzılǵan yamasa bul arxiv túri qollap-quwatlanbaydı.	Не удалось открыть архив: файл повреждён или этот тип архива не поддерживается.	Couldn’t open the archive: the file is damaged or this archive type isn’t supported.
+word	Köp qismli RAR arxivni (part1, part2…) oçib bölmaydi. Birinçi qismini (.part1.rar) oçing yoki arxivni bitta fayl qilib yuboring.	Köp qismli RAR arxivni (part1, part2…) oçib bölmaydi. Birinçi qismini (.part1.rar) oçing yoki arxivni bitta fayl qilib yuboring.	Кўп қисмли RAR архивни (парт1, парт2…) очиб бўлмайди. Биринчи қисмини (.part1.rar) очинг ёки архивни битта файл қилиб юборинг.	Kóp bólimli RAR arxivti (part1, part2…) ashıw múmkin emes. Birinshi bólimin (.part1.rar) ashıń yamasa arxivti bir fayl etip jiberiwdi sorań.	Многотомные RAR-архивы (part1, part2…) так не открыть. Откройте первую часть (.part1.rar) или попросите прислать архив одним файлом.	Multi-part RAR archives (part1, part2…) can’t be opened this way. Open the first part (.part1.rar), or ask for the archive as a single file.
+word	Bu telefonda .gz faylni oçib bölmaydi.	Bu telefonda .gz faylni oçib bölmaydi.	Бу телефонда .gz файлни очиб бўлмайди.	Bul telefonda .gz fayldı ashıw múmkin emes.	На этом телефоне нельзя открыть файл .gz.	.gz files can’t be opened on this phone.
+word	Qurilmaga saqlaş	Qurilmaga saqlaş	Қурилмага сақлаш	Qurılmaǵa saqlaw	Сохранить на телефон	Save to phone
+word	Fayl juda katta: uni arxivdan saqlab bölmaydi.	Fayl juda katta: uni arxivdan saqlab bölmaydi.	Файл жуда катта: уни архивдан сақлаб бўлмайди.	Fayl júdá úlken: onı arxivten saqlaw múmkin emes.	Файл слишком большой, чтобы сохранить его из архива.	The file is too large to save from the archive.
+word	Bitik muharriri	Bitik muharriri	Bitik муҳаррири	Bitik redaktorı	Редактор Bitik	Bitik editor
+word	Hujjat nomi	Hujjat nomi	Ҳужжат номи	Hújjet atı	Название документа	Document name
+word	Nomsiz hujjat	Nomsiz hujjat	Номсиз ҳужжат	Atsız hújjet	Документ без названия	Untitled document
+word	Oçiş (Ctrl+O)	Oçiş (Ctrl+O)	Очиш (Ctrl+O)	Ashıw (Ctrl+O)	Открыть (Ctrl+O)	Open (Ctrl+O)
+word	Word fayli sifatida saqlaş (Ctrl+S)	Word fayli sifatida saqlaş (Ctrl+S)	Word файли сифатида сақлаш (Ctrl+S)	Word faylı retinde saqlaw (Ctrl+S)	Сохранить как файл Word (Ctrl+S)	Save as a Word file (Ctrl+S)
+word	Word (.docx)	Word (.docx)	Word (.docx)	Word (.docx)	Word (.docx)	Word (.docx)
+word	Boş sahifa	Boş sahifa	Бош саҳифа	Bas bet	Главная	Home
+word	Qöşiş	Qöşiş	Қўшиш	Qosıw	Вставка	Insert
+word	Til	Til	Тил	Jazıw	Письмо	Script
+word	Brauzerda saqlandi	Brauzerda saqlandi	Браузерда сақланди	Brauzerde saqlandı	Сохранено в браузере	Saved in this browser
+word	Yangi hujjat	Yangi hujjat	Янги ҳужжат	Jańa hújjet	Новый документ	New document
+word	Veb-sahifa (.html)	Veb-sahifa (.html)	Веб-саҳифа (.html)	Veb-bet (.html)	Веб-страница (.html)	Web page (.html)
+word	Oddiy matn (.txt)	Oddiy matn (.txt)	Оддий матн (.txt)	Ápiwayı tekst (.txt)	Обычный текст (.txt)	Plain text (.txt)
+word	Yuklab oliş	Yuklab oliş	Юклаб олиш	Júklep alıw	Скачать	Download
+word	Hujjat şu brauzerda avtomatik saqlanadi. Boşqa qurilmaga ötkaziş uçun Word faylini yuklab oling.	Hujjat şu brauzerda avtomatik saqlanadi. Boşqa qurilmaga ötkaziş uçun Word faylini yuklab oling.	Ҳужжат шу браузерда автоматик сақланади. Бошқа қурилмага ўтказиш учун Word файлини юклаб олинг.	Hújjet usı brauzerde avtomat túrde saqlanadı. Basqa qurılmaǵa ótkeriw ushın Word faylın júklep alıń.	Документ автоматически сохраняется в этом браузере. Чтобы перенести его на другое устройство, скачайте файл Word.	The document is saved automatically in this browser. To move it to another device, download the Word file.
+word	Joriy hujjat tozalanadi. Kerak bölsa, avval Word faylini yuklab oling.	Joriy hujjat tozalanadi. Kerak bölsa, avval Word faylini yuklab oling.	Жорий ҳужжат тозаланади. Керак бўлса, аввал Word файлини юклаб олинг.	Házirgi hújjet tazalanadı. Kerek bolsa, aldın Word faylın júklep alıń.	Текущий документ будет очищен. Если он нужен, сначала скачайте файл Word.	The current document will be cleared. If you need it, download the Word file first.
+word	Yangi hujjat oçildi	Yangi hujjat oçildi	Янги ҳужжат очилди	Jańa hújjet ashıldı	Создан новый документ	New document created
+word	Tarix	Tarix	Тарих	Tariyx	История	History
+word	Bekor qiliş (Ctrl+Z)	Bekor qiliş (Ctrl+Z)	Бекор қилиш (Ctrl+Z)	Biykarlaw (Ctrl+Z)	Отменить (Ctrl+Z)	Undo (Ctrl+Z)
+word	Qaytariş (Ctrl+Y)	Qaytariş (Ctrl+Y)	Қайтариш (Ctrl+Y)	Qaytarıw (Ctrl+Y)	Вернуть (Ctrl+Y)	Redo (Ctrl+Y)
+word	Şrift	Şrift	Шрифт	Shrift	Шрифт	Font
+word	Şrift ölçami	Şrift ölçami	Шрифт ўлчами	Shrift ólshemi	Размер шрифта	Font size
+word	Qalin (Ctrl+B)	Qalin (Ctrl+B)	Қалин (Ctrl+B)	Qalıń (Ctrl+B)	Полужирный (Ctrl+B)	Bold (Ctrl+B)
+word	Kursiv (Ctrl+I)	Kursiv (Ctrl+I)	Курсив (Ctrl+I)	Kursiv (Ctrl+I)	Курсив (Ctrl+I)	Italic (Ctrl+I)
+word	Tagiga çizilgan (Ctrl+U)	Tagiga çizilgan (Ctrl+U)	Тагига чизилган (Ctrl+U)	Astı sızılǵan (Ctrl+U)	Подчёркнутый (Ctrl+U)	Underline (Ctrl+U)
+word	Ustidan çizilgan	Ustidan çizilgan	Устидан чизилган	Ústi sızılǵan	Зачёркнутый	Strikethrough
+word	Yuqori indeks	Yuqori indeks	Юқори индекс	Joqarı indeks	Надстрочный	Superscript
+word	Quyi indeks	Quyi indeks	Қуйи индекс	Tómengi indeks	Подстрочный	Subscript
+word	Matn rangi	Matn rangi	Матн ранги	Tekst reńi	Цвет текста	Text colour
+word	Ajratiş rangi	Ajratiş rangi	Ажратиш ранги	Ajıratıw reńi	Цвет выделения	Highlight colour
+word	Avtomatik (qora)	Avtomatik (qora)	Автоматик (қора)	Avtomat (qara)	Авто (чёрный)	Automatic (black)
+word	Ajratişni olib taşlaş	Ajratişni olib taşlaş	Ажратишни олиб ташлаш	Ajıratıwdı alıp taslaw	Убрать выделение	Remove highlight
+word	Formatni tozalaş	Formatni tozalaş	Форматни тозалаш	Formattı tazalaw	Очистить формат	Clear formatting
+word	Belgili röyxat	Belgili röyxat	Белгили рўйхат	Belgili dizim	Маркированный список	Bulleted list
+word	Raqamli röyxat	Raqamli röyxat	Рақамли рўйхат	Nomerli dizim	Нумерованный список	Numbered list
+word	Çekinişni kamaytiriş	Çekinişni kamaytiriş	Чекинишни камайтириш	Sheginisti azaytıw	Уменьшить отступ	Decrease indent
+word	Çekinişni oşiriş	Çekinişni oşiriş	Чекинишни ошириш	Sheginisti asırıw	Увеличить отступ	Increase indent
+word	Qatorlar oraliği	Qatorlar oraliği	Қаторлар оралиғи	Qatarlar aralıǵı	Междустрочный интервал	Line spacing
+word	Çapga tekislaş	Çapga tekislaş	Чапга текислаш	Shepke tegislew	По левому краю	Align left
+word	Markazga tekislaş	Markazga tekislaş	Марказга текислаш	Orayǵa tegislew	По центру	Center
+word	Öngga tekislaş	Öngga tekislaş	Ўнгга текислаш	Ońǵa tegislew	По правому краю	Align right
+word	Ikki tomonga tekislaş	Ikki tomonga tekislaş	Икки томонга текислаш	Eki tárepke tegislew	По ширине	Justify
+word	Xatboşi	Xatboşi	Хатбоши	Abzac	Абзац	Paragraph
+word	Matn Aa	Matn Aa	Матн Aa	Tekst Aa	Текст Aa	Text Aa
+word	Sarlavha 1	Sarlavha 1	Сарлавҳа 1	Ataması 1	Заголовок 1	Heading 1
+word	Sarlavha 2	Sarlavha 2	Сарлавҳа 2	Ataması 2	Заголовок 2	Heading 2
+word	Sarlavha 3	Sarlavha 3	Сарлавҳа 3	Ataması 3	Заголовок 3	Heading 3
+word	Iqtibos	Iqtibos	Иқтибос	Citata	Цитата	Quote
+word	Uslublar	Uslublar	Услублар	Stiller	Стили	Styles
+word	Topiş va almaştiriş	Topiş va almaştiriş	Топиш ва алмаштириш	Tabıw hám almastırıw	Найти и заменить	Find and replace
+word	Jadval	Jadval	Жадвал	Keste	Таблица	Table
+word	Jadval qöşiş	Jadval qöşiş	Жадвал қўшиш	Keste qosıw	Вставить таблицу	Insert table
+word	Ölçamni tanlang	Ölçamni tanlang	Ўлчамни танланг	Ólshemdi tańlań	Выберите размер	Choose a size
+word	{c} ustun × {r} qator	{c} ustun × {r} qator	{c} устун × {r} қатор	{c} baǵana × {r} qatar	{c} столб. × {r} стр.	{c} columns × {r} rows
+word	+ Qator	+ Qator	+ Қатор	+ Qatar	+ Строка	+ Row
+word	+ Ustun	+ Ustun	+ Устун	+ Baǵana	+ Столбец	+ Column
+word	− Qator	− Qator	− Қатор	− Qatar	− Строка	− Row
+word	− Ustun	− Ustun	− Устун	− Baǵana	− Столбец	− Column
+word	Jadvalni öçiriş	Jadvalni öçiriş	Жадвални ўчириш	Kesteni óshiriw	Удалить таблицу	Delete table
+word	Havola	Havola	Ҳавола	Siltew	Ссылка	Link
+word	Tasvir va havola	Tasvir va havola	Тасвир ва ҳавола	Súwret hám siltew	Рисунки и ссылки	Pictures and links
+word	Manzil	Manzil	Манзил	Mánzil	Адрес	Address
+word	Körinadigan matn	Körinadigan matn	Кўринадиган матн	Kórinetuǵın tekst	Отображаемый текст	Text to display
+word	Havolani olib taşlaş	Havolani olib taşlaş	Ҳаволани олиб ташлаш	Siltewdi alıp taslaw	Удалить ссылку	Remove link
+word	Qöyiş	Qöyiş	Қўйиш	Qoyıw	Вставить	Insert
+word	Sahifa uzilişi	Sahifa uzilişi	Саҳифа узилиши	Bet úziliwi	Разрыв страницы	Page break
+word	Çiziq	Çiziq	Чизиқ	Sızıq	Линия	Line
+word	Sahifalar	Sahifalar	Саҳифалар	Betler	Страницы	Pages
+word	Bugungi sana	Bugungi sana	Бугунги сана	Búgingi sáne	Сегодняшняя дата	Today’s date
+word	Belgilar	Belgilar	Белгилар	Belgiler	Символы	Symbols
+word	Özbek harflari	Özbek harflari	Ўзбек ҳарфлари	Ózbek háripleri	Узбекские буквы	Uzbek letters
+word	Fayl juda katta: uni arxiv içida oçib bölmaydi. Arxivni boşqa ilovada oçing.	Fayl juda katta: uni arxiv içida oçib bölmaydi. Arxivni boşqa ilovada oçing.	Файл жуда катта: уни архив ичида очиб бўлмайди. Архивни бошқа иловада очинг.	Fayl júdá úlken: onı arxiv ishinde ashıw múmkin emes. Arxivti basqa qosımshada ashıń.	Файл слишком большой, чтобы открыть его внутри архива. Откройте архив в другом приложении.	This file is too large to open inside the archive. Open the archive in another app.
+word	Tutuq belgisi	Tutuq belgisi	Тутуқ белгиси	Tutıq belgisi	Апостроф (тутук)	Apostrophe (tutuq)
+word	Qöştirnoq	Qöştirnoq	Қўштирноқ	Qos tırnaq	Кавычки	Quotation marks
+word	Tire	Tire	Тире	Sızıqsha	Тире	Dash
+word	Çap	Çap	Чап	Shep	Слева	Left
+word	Markaz	Markaz	Марказ	Oray	Центр	Center
+word	Öng	Öng	Ўнг	Oń	Справа	Right
+word	Öçiriş	Öçiriş	Ўчириш	Óshiriw	Удалить	Delete
+word	Hoşiyalar	Hoşiyalar	Ҳошиялар	Shetler	Поля	Margins
+word	Hoşiyalar, mm	Hoşiyalar, mm	Ҳошиялар, mm	Shetler, mm	Поля, мм	Margins, mm
+word	Davlat standarti	Davlat standarti	Давлат стандарти	Mámleketlik standart	Госстандарт	State standard
+word	Tor	Tor	Тор	Tar	Узкие	Narrow
+word	Keng	Keng	Кенг	Keń	Широкие	Wide
+word	Boşqa…	Boşqa…	Бошқа…	Basqa…	Другие…	Custom…
+word	çap	çap	чап	shep	лев.	left
+word	öng	öng	ўнг	oń	прав.	right
+word	yuq	yuq	юқ	joq.	верх.	top
+word	past	past	паст	tóm.	ниж.	bottom
+word	Yuqori	Yuqori	Юқори	Joqarı	Сверху	Top
+word	Pastki	Pastki	Пастки	Tómengi	Снизу	Bottom
+word	Qöllaş	Qöllaş	Қўллаш	Qollaw	Применить	Apply
+word	Yönaliş	Yönaliş	Йўналиш	Baǵdar	Ориентация	Orientation
+word	Kitob	Kitob	Китоб	Kitap	Книжная	Portrait
+word	Albom	Albom	Албом	Albom	Альбомная	Landscape
+word	Ölçam	Ölçam	Ўлчам	Ólshem	Размер	Size
+word	Köriniş	Köriniş	Кўриниш	Kóriniw	Вид	View
+word	Sahifa çegaralari	Sahifa çegaralari	Саҳифа чегаралари	Bet shegaraları	Границы страниц	Page boundaries
+word	Kirillga ögiriş	Kirillga ögiriş	Кириллга ўгириш	Kirillge awdarıw	В кириллицу	To Cyrillic
+word	Lotinga ögiriş	Lotinga ögiriş	Лотинга ўгириш	Latınǵa awdarıw	В латиницу	To Latin
+word	Matn belgilanmagan bölsa, butun hujjat ögiriladi.	Matn belgilanmagan bölsa, butun hujjat ögiriladi.	Матн белгиланмаган бўлса, бутун ҳужжат ўгирилади.	Tekst belgilenbegen bolsa, pútkil hújjet awdarıladı.	Если текст не выделен, преобразуется весь документ.	If no text is selected, the whole document is converted.
+word	Yozuv	Yozuv	Ёзув	Jazıw	Письмо	Script
+word	Tutuq belgilarini tuzatiş	Tutuq belgilarini tuzatiş	Тутуқ белгиларини тузатиш	Tutıq belgilerin dúzetiw	Исправить апострофы	Fix apostrophes
+word	Söz içidagi ' belgisini ʼ ga, o' va g' ni ö va ğ ga almaştiradi.	Söz içidagi ' belgisini ʼ ga, o' va g' ni ö va ğ ga almaştiradi.	Сўз ичидаги ' белгисини ʼ га, o' ва g' ни ö ва ğ га алмаштиради.	Sóz ishindegi ' belgisin ʼ belgisine, o' hám g' di ö hám ğ ge almastıradı.	Заменяет ' внутри слова на ʼ, а o' и g' — на ö и ğ.	Replaces ' inside words with ʼ, and o' and g' with ö and ğ.
+word	Yangi alifbo: oʻ → ö, gʻ → ğ, sh → ş, ch → ç.	Yangi alifbo: oʻ → ö, gʻ → ğ, sh → ş, ch → ç.	Янги лотин алифбоси: oʻ → ö, gʻ → ğ, sh → ş, ch → ç.	Ózbek tiliniń jańa álipbesi: oʻ → ö, gʻ → ğ, sh → ş, ch → ç.	Новый узбекский алфавит: oʻ → ö, gʻ → ğ, sh → ş, ch → ç.	New Uzbek alphabet: oʻ → ö, gʻ → ğ, sh → ş, ch → ç.
+word	Yangi alifboga	Yangi alifboga	Янги алифбога	Jańa álipbege	В новый алфавит	To new alphabet
+word	Eski alifboga	Eski alifboga	Эски алифбога	Eski álipbege	В старый алфавит	To old alphabet
+word	Alifbo	Alifbo	Алифбо	Álipbe	Алфавит	Alphabet
+word	Yangi alifboga ötkazildi	Yangi alifboga ötkazildi	Янги алифбога ўтказилди	Jańa álipbege ótkerildi	Переведено на новый алфавит	Converted to the new alphabet
+word	Eski alifboga ötkazildi	Eski alifboga ötkazildi	Эски алифбога ўтказилди	Eski álipbege ótkerildi	Переведено на старый алфавит	Converted to the old alphabet
+word	Imlo	Imlo	Имло	Imla	Орфография	Spelling
+word	Kirill yozuviga ögirildi	Kirill yozuviga ögirildi	Кирилл ёзувига ўгирилди	Kirill jazıwına awdarıldı	Преобразовано в кириллицу	Converted to Cyrillic
+word	Lotin yozuviga ögirildi	Lotin yozuviga ögirildi	Лотин ёзувига ўгирилди	Latın jazıwına awdarıldı	Преобразовано в латиницу	Converted to Latin
+word	Tutuq belgilari tuzatildi	Tutuq belgilari tuzatildi	Тутуқ белгилари тузатилди	Tutıq belgileri dúzetildi	Апострофы исправлены	Apostrophes fixed
+word	Özgartiradigan matn topilmadi	Özgartiradigan matn topilmadi	Ўзгартирадиган матн топилмади	Ózgertetuǵın tekst tabılmadı	Нечего изменять	Nothing to change
+word	Hujjatdan qidiriş	Hujjatdan qidiriş	Ҳужжатдан қидириш	Hújjetten izlew	Поиск в документе	Find in document
+word	Qidiriş…	Qidiriş…	Қидириш…	Izlew…	Найти…	Find…
+word	Oldingi	Oldingi	Олдинги	Aldınǵı	Предыдущее	Previous
+word	Keyingi	Keyingi	Кейинги	Keyingi	Следующее	Next
+word	Bu PDF skanerlangan: unda qidiriladigan matn yöq.	Bu PDF skanerlangan: unda qidiriladigan matn yöq.	Бу PDF сканерланган: унда қидириладиган матн йўқ.	Bul PDF skanerlengen: onda izlenetuǵın tekst joq.	Этот PDF — скан: в нём нет текста для поиска.	This PDF is a scan: it has no text to search.
+word	Çapga buriş	Çapga buriş	Чапга буриш	Shepke burıw	Повернуть влево	Rotate left
+word	Ekranni yotqiziş	Ekranni yotqiziş	Экранни ётқизиш	Ekrandı jatqızıw	Повернуть экран горизонтально	Turn the screen sideways
+word	Panellarni qaytariş uçun ekranga yana bir marta bosing.	Panellarni qaytariş uçun ekranga yana bir marta bosing.	Панелларни қайтариш учун экранга яна бир марта босинг.	Panellerdi qaytarıw ushın ekranǵa jáne bir ret basıń.	Нажмите на экран ещё раз, чтобы вернуть панели.	Tap the screen again to bring the bars back.
+word	Hujjat menyusi	Hujjat menyusi	Ҳужжат менюси	Hújjet menyusı	Меню документа	Document menu
+word	Sahifaga ötiş	Sahifaga ötiş	Саҳифага ўтиш	Betke ótiw	Перейти к странице	Go to page
+word	Fayl haqida	Fayl haqida	Файл ҳақида	Fayl haqqında	О файле	File info
+word	{p}-sahifa, jami {n}. Sahifaga ötiş	{p}-sahifa, jami {n}. Sahifaga ötiş	{p}-саҳифа, жами {n}. Саҳифага ўтиш	{p}-bet, barlıǵı {n}. Betke ótiw	Страница {p} из {n}. Перейти к странице	Page {p} of {n}. Go to page
+word	Sahifa raqami	Sahifa raqami	Саҳифа рақами	Bet nomeri	Номер страницы	Page number
+word	1 dan {n} gaça raqam yozing.	1 dan {n} gaça raqam yozing.	1 дан {n} гача рақам ёзинг.	1 den {n} ge shekem san jazıń.	Введите число от 1 до {n}.	Enter a number from 1 to {n}.
+word	Ötiş	Ötiş	Ўтиш	Ótiw	Перейти	Go
+word	Nomi	Nomi	Номи	Atı	Имя	Name
+word	Turi	Turi	Тури	Túri	Тип	Type
+word	Hajmi	Hajmi	Ҳажми	Kólemi	Размер	Size
+word	Ölçamlari	Ölçamlari	Ўлчамлари	Ólshemleri	Размеры	Dimensions
+word	Varaqlar	Varaqlar	Варақлар	Paraqlar	Листы	Sheets
+word	Slaydlar	Slaydlar	Слайдлар	Slaydlar	Слайды	Slides
+word	Davomiyligi	Davomiyligi	Давомийлиги	Dawamlılıǵı	Длительность	Duration
+word	Fayllar	Fayllar	Файллар	Fayllar	Файлы	Files
+word	Topiş	Topiş	Топиш	Tabıw	Найти	Find
+word	Topiş…	Topiş…	Топиш…	Tabıw…	Найти…	Find…
+word	Almaştiriş	Almaştiriş	Алмаштириш	Almastırıw	Заменить	Replace
+word	Almaştiriş…	Almaştiriş…	Алмаштириш…	Almastırıw…	Заменить на…	Replace with…
+word	Oldingisi	Oldingisi	Олдингиси	Aldınǵısı	Предыдущее	Previous
+word	Keyingisi	Keyingisi	Кейингиси	Keyingisi	Следующее	Next
+word	Barçasini	Barçasini	Барчасини	Barlıǵın	Заменить все	Replace all
+word	Topilmadi	Topilmadi	Топилмади	Tabılmadı	Не найдено	Not found
+word	Heç narsa topilmadi	Heç narsa topilmadi	Ҳеч нарса топилмади	Hesh nárse tabılmadı	Ничего не найдено	Nothing found
+word	{n} ta joy almaştirildi	{n} ta joy almaştirildi	{n} та жой алмаштирилди	{n} orın almastırıldı	Заменено: {n}	{n} replaced
+word	{n} söz	{n} söz	{n} сўз	{n} sóz	слов: {n}	{n} words
+word	{n} belgi	{n} belgi	{n} белги	{n} belgi	знаков: {n}	{n} characters
+word	{s}, kitob	{s}, kitob	{s}, китоб	{s}, kitap	{s}, книжная	{s}, portrait
+word	{s}, albom	{s}, albom	{s}, албом	{s}, albom	{s}, альбомная	{s}, landscape
+word	Masştab	Masştab	Масштаб	Masshtab	Масштаб	Zoom
+word	Moslaş	Moslaş	Мослаш	Sáykeslew	По ширине	Fit
+word	Mobil	Mobil	Мобил	Mobil	Моб.	Mobile
+word	Kenglikka moslaş	Kenglikka moslaş	Кенгликка мослаш	Keńlikke sáykeslew	По ширине экрана	Fit to width
+word	Word fayli tayyorlanmoqda…	Word fayli tayyorlanmoqda…	Word файли тайёрланмоқда…	Word faylı tayarlanbaqta…	Готовим файл Word…	Preparing the Word file…
+word	Word faylini yaratib bölmadi	Word faylini yaratib bölmadi	Word файлини яратиб бўлмади	Word faylın jaratıw múmkin bolmadı	Не удалось создать файл Word	Couldn’t create the Word file
+word	Kutubxona yuklanmadi. Internetni tekşirib, qayta urining.	Kutubxona yuklanmadi. Internetni tekşirib, qayta urining.	Кутубхона юкланмади. Интернетни текшириб, қайта урининг.	Kitapxana júklenbedi. Internetti tekserip, qayta urınıp kóriń.	Библиотека не загрузилась. Проверьте интернет и попробуйте снова.	A library failed to load. Check your internet connection and try again.
+word	Fayl oçilmoqda…	Fayl oçilmoqda…	Файл очилмоқда…	Fayl ashılmaqta…	Открываем файл…	Opening the file…
+word	Bu faylni oçib bölmadi. .docx, .html yoki .txt tanlang.	Bu faylni oçib bölmadi. .docx, .html yoki .txt tanlang.	Бу файлни очиб бўлмади. .docx, .html ёки .txt танланг.	Bul fayldı ashıw múmkin bolmadı. .docx, .html yamasa .txt tańlań.	Не удалось открыть файл. Выберите .docx, .html или .txt.	Couldn’t open this file. Choose a .docx, .html or .txt file.
+word	Rasmni oçib bölmadi. PNG yoki JPG faylni tanlang.	Rasmni oçib bölmadi. PNG yoki JPG faylni tanlang.	Расмни очиб бўлмади. PNG ёки JPG файлни танланг.	Súwretti ashıw múmkin bolmadı. PNG yamasa JPG fayl tańlań.	Не удалось открыть изображение. Выберите файл PNG или JPG.	Couldn’t open the image. Choose a PNG or JPG file.
+word	Faylni muharrirga yuklab bölmadi	Faylni muharrirga yuklab bölmadi	Файлни муҳаррирга юклаб бўлмади	Fayldı redaktorǵa júklew múmkin bolmadı	Не удалось загрузить файл в редактор	Couldn’t load the file into the editor
+word	Oldingi saqlaş oynasi hali oçiq	Oldingi saqlaş oynasi hali oçiq	Олдинги сақлаш ойнаси ҳали очиқ	Aldınǵı saqlaw aynası ele ashıq	Предыдущее окно сохранения ещё открыто	The previous save dialog is still open
+word	Bu körinişda faylni saqlab bölmadi	Bu körinişda faylni saqlab bölmadi	Бу кўринишда файлни сақлаб бўлмади	Bul kóriniste fayldı saqlaw múmkin bolmadı	В этом режиме нельзя сохранить файл	Files can’t be saved in this view
+fill	«{s}» saqlandi	«1» saqlandi	«1» сақланди	«1» saqlandı	«1» сохранён	“1” saved	s	number	1
+fill	«{s}» saqlandi	«Şe0» saqlandi	«Şe0» сақланди	«Şe0» saqlandı	«Şe0» сохранён	“Şe0” saved	s	string	Şe0
+fill	«{s}» oçildi	«1» oçildi	«1» очилди	«1» ashıldı	«1» открыт	“1” opened	s	number	1
+fill	«{s}» oçildi	«Şe0» oçildi	«Şe0» очилди	«Şe0» ashıldı	«Şe0» открыт	“Şe0” opened	s	string	Şe0
+fill	«{s}» muharrirga oçildi	«1» muharrirga oçildi	«1» муҳаррирга очилди	«1» redaktorda ashıldı	«1» открыт в редакторе	“1” opened in the editor	s	number	1
+fill	«{s}» muharrirga oçildi	«Şe0» muharrirga oçildi	«Şe0» муҳаррирга очилди	«Şe0» redaktorda ashıldı	«Şe0» открыт в редакторе	“Şe0” opened in the editor	s	string	Şe0
+fill	«{s}» yuklab olinmoqda	«1» yuklab olinmoqda	«1» юклаб олинмоқда	«1» júklenbekte	Скачивание «1»	Downloading “1”	s	number	1
+fill	«{s}» yuklab olinmoqda	«Şe0» yuklab olinmoqda	«Şe0» юклаб олинмоқда	«Şe0» júklenbekte	Скачивание «Şe0»	Downloading “Şe0”	s	string	Şe0
+fill	{n} sahifa	1 sahifa	1 саҳифа	1 bet	стр.: 1	1 page	n	number	1
+fill	{n} sahifa	Şe0 sahifa	Şe0 саҳифа	Şe0 bet	стр.: Şe0	Şe0 pages	n	string	Şe0
+fill	≈{n} sahifa	≈1 sahifa	≈1 саҳифа	≈1 bet	≈1 стр.	≈1 page	n	number	1
+fill	≈{n} sahifa	≈Şe0 sahifa	≈Şe0 саҳифа	≈Şe0 bet	≈Şe0 стр.	≈Şe0 pages	n	string	Şe0
+fill	{n}-sahifa	1-sahifa	1-саҳифа	1-bet	Стр. 1	Page 1	n	number	1
+fill	{n}-sahifa	Şe0-sahifa	Şe0-саҳифа	Şe0-bet	Стр. Şe0	Page Şe0	n	string	Şe0
+fill	{n}-betda qolgansiz	1-betda qolgansiz	1-бетда қолгансиз	1-bette qalǵansız	Остановились на стр. 1	Stopped at page 1	n	number	1
+fill	{n}-betda qolgansiz	Şe0-betda qolgansiz	Şe0-бетда қолгансиз	Şe0-bette qalǵansız	Остановились на стр. Şe0	Stopped at page Şe0	n	string	Şe0
+fill	{p} / {n}-betda qolgansiz	1 / 1-betda qolgansiz	1 / 1-бетда қолгансиз	1 / 1-bette qalǵansız	Остановились на стр. 1 из 1	Stopped at page 1 of 1	p	number	1	n	number	1
+fill	{p} / {n}-betda qolgansiz	Şe0 / Şe1-betda qolgansiz	Şe0 / Şe1-бетда қолгансиз	Şe0 / Şe1-bette qalǵansız	Остановились на стр. Şe0 из Şe1	Stopped at page Şe0 of Şe1	p	string	Şe0	n	string	Şe1
+fill	{n}% öqilgan	1% öqilgan	1% ўқилган	1% oqılǵan	Прочитано 1%	1% read	n	number	1
+fill	{n}% öqilgan	Şe0% öqilgan	Şe0% ўқилган	Şe0% oqılǵan	Прочитано Şe0%	Şe0% read	n	string	Şe0
+fill	Hammasi · {n}	Hammasi · 1	Ҳаммаси · 1	Barlıǵı · 1	Все · 1	All · 1	n	number	1
+fill	Hammasi · {n}	Hammasi · Şe0	Ҳаммаси · Şe0	Barlıǵı · Şe0	Все · Şe0	All · Şe0	n	string	Şe0
+fill	Fayl juda katta ({s}): uni içida oçiş uçun telefon xotirasi yetmaydi. «Boşqa ilovada oçiş»ni tanlang.	Fayl juda katta (1): uni içida oçiş uçun telefon xotirasi yetmaydi. «Boşqa ilovada oçiş»ni tanlang.	Файл жуда катта (1): уни ичида очиш учун телефон хотираси етмайди. «Бошқа иловада очиш»ни танланг.	Fayl júdá úlken (1): onı bul jerde ashıw ushın telefon yadı jetpeydi. «Basqa qosımshada ashıw»dı tańlań.	Файл слишком большой (1): для открытия здесь не хватает памяти телефона. Выберите «Открыть в другом приложении».	The file is too large (1) to open here — the phone doesn’t have enough memory. Choose “Open in another app”.	s	number	1
+fill	Fayl juda katta ({s}): uni içida oçiş uçun telefon xotirasi yetmaydi. «Boşqa ilovada oçiş»ni tanlang.	Fayl juda katta (Şe0): uni içida oçiş uçun telefon xotirasi yetmaydi. «Boşqa ilovada oçiş»ni tanlang.	Файл жуда катта (Şe0): уни ичида очиш учун телефон хотираси етмайди. «Бошқа иловада очиш»ни танланг.	Fayl júdá úlken (Şe0): onı bul jerde ashıw ushın telefon yadı jetpeydi. «Basqa qosımshada ashıw»dı tańlań.	Файл слишком большой (Şe0): для открытия здесь не хватает памяти телефона. Выберите «Открыть в другом приложении».	The file is too large (Şe0) to open here — the phone doesn’t have enough memory. Choose “Open in another app”.	s	string	Şe0
+fill	{n}-slayd	1-slayd	1-слайд	1-slayd	Слайд 1	Slide 1	n	number	1
+fill	{n}-slayd	Şe0-slayd	Şe0-слайд	Şe0-slayd	Слайд Şe0	Slide Şe0	n	string	Şe0
+fill	{n} slayd	1 slayd	1 слайд	1 slayd	слайдов: 1	1 slide	n	number	1
+fill	{n} slayd	Şe0 slayd	Şe0 слайд	Şe0 slayd	слайдов: Şe0	Şe0 slides	n	string	Şe0
+fill	{n} xatboşi	1 xatboşi	1 хатбоши	1 abzac	абзацев: 1	1 paragraph	n	number	1
+fill	{n} xatboşi	Şe0 xatboşi	Şe0 хатбоши	Şe0 abzac	абзацев: Şe0	Şe0 paragraphs	n	string	Şe0
+fill	{n} varaq	1 varaq	1 варақ	1 paraq	листов: 1	1 sheet	n	number	1
+fill	{n} varaq	Şe0 varaq	Şe0 варақ	Şe0 paraq	листов: Şe0	Şe0 sheets	n	string	Şe0
+fill	{n} qator	1 qator	1 қатор	1 qatar	строк: 1	1 row	n	number	1
+fill	{n} qator	Şe0 qator	Şe0 қатор	Şe0 qatar	строк: Şe0	Şe0 rows	n	string	Şe0
+fill	{n} ta JSON yozuv	1 ta JSON yozuv	1 та JSON ёзув	1 JSON jazıw	JSON-записей: 1	1 JSON record	n	number	1
+fill	{n} ta JSON yozuv	Şe0 ta JSON yozuv	Şe0 та JSON ёзув	Şe0 JSON jazıw	JSON-записей: Şe0	Şe0 JSON records	n	string	Şe0
+fill	JSON xatosi: {s}	JSON xatosi: 1	JSON хатоси: 1	JSON qátesi: 1	Ошибка JSON: 1	JSON error: 1	s	number	1
+fill	JSON xatosi: {s}	JSON xatosi: Şe0	JSON хатоси: Şe0	JSON qátesi: Şe0	Ошибка JSON: Şe0	JSON error: Şe0	s	string	Şe0
+fill	Varaq katta: birinçi {a} qator va {b} ustun körsatildi.	Varaq katta: birinçi 1 qator va 1 ustun körsatildi.	Варақ катта: биринчи 1 қатор ва 1 устун кўрсатилди.	Paraq úlken: birinshi 1 qatar hám 1 baǵana kórsetildi.	Большой лист: показаны первые 1 строк и 1 столбцов.	Large sheet: showing the first 1 row and 1 column.	a	number	1	b	number	1
+fill	Varaq katta: birinçi {a} qator va {b} ustun körsatildi.	Varaq katta: birinçi Şe0 qator va Şe1 ustun körsatildi.	Варақ катта: биринчи Şe0 қатор ва Şe1 устун кўрсатилди.	Paraq úlken: birinshi Şe0 qatar hám Şe1 baǵana kórsetildi.	Большой лист: показаны первые Şe0 строк и Şe1 столбцов.	Large sheet: showing the first Şe0 rows and Şe1 column.	a	string	Şe0	b	string	Şe1
+fill	{s} qiymati	1 qiymati	1 қиймати	1 mánisi	Значение 1	1 value	s	number	1
+fill	{s} qiymati	Şe0 qiymati	Şe0 қиймати	Şe0 mánisi	Значение Şe0	Şe0 value	s	string	Şe0
+fill	Matn ölçami: {n}%	Matn ölçami: 1%	Матн ўлчами: 1%	Tekst ólshemi: 1%	Размер текста: 1%	Text size: 1%	n	number	1
+fill	Matn ölçami: {n}%	Matn ölçami: Şe0%	Матн ўлчами: Şe0%	Tekst ólshemi: Şe0%	Размер текста: Şe0%	Text size: Şe0%	n	string	Şe0
+fill	{n} ta fayl	1 ta fayl	1 та файл	1 fayl	файлов: 1	1 file	n	number	1
+fill	{n} ta fayl	Şe0 ta fayl	Şe0 та файл	Şe0 fayl	файлов: Şe0	Şe0 files	n	string	Şe0
+fill	{s} içida	1 içida	1 ичида	1 ishinde	в 1	in 1	s	number	1
+fill	{s} içida	Şe0 içida	Şe0 ичида	Şe0 ishinde	в Şe0	in Şe0	s	string	Şe0
+fill	{c} ustun × {r} qator	1 ustun × 1 qator	1 устун × 1 қатор	1 baǵana × 1 qatar	1 столб. × 1 стр.	1 column × 1 row	c	number	1	r	number	1
+fill	{c} ustun × {r} qator	Şe0 ustun × Şe1 qator	Şe0 устун × Şe1 қатор	Şe0 baǵana × Şe1 qatar	Şe0 столб. × Şe1 стр.	Şe0 columns × Şe1 row	c	string	Şe0	r	string	Şe1
+fill	{p}-sahifa, jami {n}. Sahifaga ötiş	1-sahifa, jami 1. Sahifaga ötiş	1-саҳифа, жами 1. Саҳифага ўтиш	1-bet, barlıǵı 1. Betke ótiw	Страница 1 из 1. Перейти к странице	Page 1 of 1. Go to page	p	number	1	n	number	1
+fill	{p}-sahifa, jami {n}. Sahifaga ötiş	Şe0-sahifa, jami Şe1. Sahifaga ötiş	Şe0-саҳифа, жами Şe1. Саҳифага ўтиш	Şe0-bet, barlıǵı Şe1. Betke ótiw	Страница Şe0 из Şe1. Перейти к странице	Page Şe0 of Şe1. Go to page	p	string	Şe0	n	string	Şe1
+fill	1 dan {n} gaça raqam yozing.	1 dan 1 gaça raqam yozing.	1 дан 1 гача рақам ёзинг.	1 den 1 ge shekem san jazıń.	Введите число от 1 до 1.	Enter a number from 1 to 1.	n	number	1
+fill	1 dan {n} gaça raqam yozing.	1 dan Şe0 gaça raqam yozing.	1 дан Şe0 гача рақам ёзинг.	1 den Şe0 ge shekem san jazıń.	Введите число от 1 до Şe0.	Enter a number from 1 to Şe0.	n	string	Şe0
+fill	{n} ta joy almaştirildi	1 ta joy almaştirildi	1 та жой алмаштирилди	1 orın almastırıldı	Заменено: 1	1 replaced	n	number	1
+fill	{n} ta joy almaştirildi	Şe0 ta joy almaştirildi	Şe0 та жой алмаштирилди	Şe0 orın almastırıldı	Заменено: Şe0	Şe0 replaced	n	string	Şe0
+fill	{n} söz	1 söz	1 сўз	1 sóz	слов: 1	1 word	n	number	1
+fill	{n} söz	Şe0 söz	Şe0 сўз	Şe0 sóz	слов: Şe0	Şe0 words	n	string	Şe0
+fill	{n} belgi	1 belgi	1 белги	1 belgi	знаков: 1	1 character	n	number	1
+fill	{n} belgi	Şe0 belgi	Şe0 белги	Şe0 belgi	знаков: Şe0	Şe0 characters	n	string	Şe0
+fill	{s}, kitob	1, kitob	1, китоб	1, kitap	1, книжная	1, portrait	s	number	1
+fill	{s}, kitob	Şe0, kitob	Şe0, китоб	Şe0, kitap	Şe0, книжная	Şe0, portrait	s	string	Şe0
+fill	{s}, albom	1, albom	1, албом	1, albom	1, альбомная	1, landscape	s	number	1
+fill	{s}, albom	Şe0, albom	Şe0, албом	Şe0, albom	Şe0, альбомная	Şe0, landscape	s	string	Şe0
+fill	{n} ta fayl	{n} ta fayl	{n} та файл	{n} fayl	файлов: {n}	{n} files
+fill	{n} ta fayl	{n} ta fayl	{n} та файл	{n} fayl	файлов: {n}	{n} files	n	null	\N
+fill	{n} ta fayl	{n} ta fayl	{n} та файл	{n} fayl	файлов: {n}	{n} files	x	number	1
+fill	{n} ta fayl	0 ta fayl	0 та файл	0 fayl	файлов: 0	0 files	n	number	0
+fill	{n} ta fayl	 ta fayl	 та файл	 fayl	файлов: 	 files	n	string	
+fill	{n} ta fayl	false ta fayl	false та файл	false fayl	файлов: false	false files	n	boolean	false
+fill	{n} ta fayl	2 ta fayl	2 та файл	2 fayl	файлов: 2	2 files	n	number	2
+fill	{n} ta fayl	2.5 ta fayl	2.5 та файл	2.5 fayl	файлов: 2.5	2.5 files	n	number	2.5
+fill	{n} ta fayl	0.1 ta fayl	0.1 та файл	0.1 fayl	файлов: 0.1	0.1 files	n	number	0.1
+fill	{n} ta fayl	0.0001 ta fayl	0.0001 та файл	0.0001 fayl	файлов: 0.0001	0.0001 files	n	number	0.0001
+fill	{n} ta fayl	-0.5 ta fayl	-0.5 та файл	-0.5 fayl	файлов: -0.5	-0.5 files	n	number	-0.5
+fill	{n} ta fayl	12345678 ta fayl	12345678 та файл	12345678 fayl	файлов: 12345678	12345678 files	n	number	12345678
+fill	{n} ta fayl	12345678.25 ta fayl	12345678.25 та файл	12345678.25 fayl	файлов: 12345678.25	12345678.25 files	n	number	12345678.25
+fill	{n} ta fayl	11 ta fayl	11 та файл	11 fayl	файлов: 11	11 files	n	number	11
+fill	{n} ta fayl	21 ta fayl	21 та файл	21 fayl	файлов: 21	21 files	n	number	21
+fill	{n} ta fayl	2,1 ta fayl	2,1 та файл	2,1 fayl	файлов: 2,1	2,1 files	n	string	2,1
+fill	{n} ta fayl	1.1 ta fayl	1.1 та файл	1.1 fayl	файлов: 1.1	1.1 files	n	string	1.1
+fill	{n} ta fayl	(1 ta fayl	(1 та файл	(1 fayl	файлов: (1	(1 file	n	string	(1
+fill	«{s}» saqlandi	«{n}» saqlandi	«{n}» сақланди	«{n}» saqlandı	«{n}» сохранён	“{n}” saved	s	string	{n}
+fill	«{s}» saqlandi	«$1 $& \\ {s}» saqlandi	«$1 $& \\ {s}» сақланди	«$1 $& \\ {s}» saqlandı	«$1 $& \\ {s}» сохранён	“$1 $& \\ {s}” saved	s	string	$1 $& \\ {s}
+fill	«{s}» saqlandi	«oçiş» saqlandi	«oçiş» сақланди	«oçiş» saqlandı	«oçiş» сохранён	“oçiş” saved	s	string	oçiş
+fill	«{s}» saqlandi	«1 files.zip» saqlandi	«1 files.zip» сақланди	«1 files.zip» saqlandı	«1 files.zip» сохранён	“1 file.zip” saved	s	string	1 files.zip
+fill	Yöq söz {n} e	Yöq söz 7 e	Йўқ сўз 7 э	Yöq söz 7 e	Yöq söz 7 e	Yöq söz 7 e	n	number	7
+fill	Yöq söz {n} e	Yöq söz {n} e	Йўқ сўз {n} э	Yöq söz {n} e	Yöq söz {n} e	Yöq söz {n} e
+fill	{s}{s}{t}	aab	aab	aab	aab	aab	s	string	a	t	string	b
+fill	{a{b}c}	{axc}	{аxц}	{axc}	{axc}	{axc}	b	string	x	a	string	y
+fill	{ö} {} {n o}	{ö} {} {n o}	{ў} {} {н о}	{ö} {} {n o}	{ö} {} {n o}	{ö} {} {n o}	ö	string	x	n	string	y
+fill							n	number	1
+fill	1 pages	1 pages	1 пагес	1 pages	1 pages	1 page
+fill	1 page	1 page	1 паге	1 page	1 page	1 page
+fill	11 pages	11 pages	11 пагес	11 pages	11 pages	11 pages
+fill	1 pagesize	1 pagesize	1 пагесизе	1 pagesize	1 pagesize	1 pagesize
+fill	1 pages_	1 pages_	1 пагес_	1 pages_	1 pages_	1 pages_
+fill	1 pagesö	1 pagesö	1 пагесў	1 pagesö	1 pagesö	1 pageö
+fill	1 pages, 1 rows · 1 slides	1 pages, 1 rows · 1 slides	1 пагес, 1 ровс · 1 слидес	1 pages, 1 rows · 1 slides	1 pages, 1 rows · 1 slides	1 page, 1 row · 1 slide
+fill	1  pages	1  pages	1  пагес	1  pages	1  pages	1  pages
+fill	a1 pages	a1 pages	а1 пагес	a1 pages	a1 pages	a1 page
+fill	0.1 pages	0.1 pages	0.1 пагес	0.1 pages	0.1 pages	0.1 pages
+fill	,1 pages	,1 pages	,1 пагес	,1 pages	,1 pages	,1 pages
+fill	-1 pages	-1 pages	-1 пагес	-1 pages	-1 pages	-1 page
+fill	1 1 pages	1 1 pages	1 1 пагес	1 1 pages	1 1 pages	1 1 page
+fill	1 Pages	1 Pages	1 Пагес	1 Pages	1 Pages	1 Pages
+fill	1 JSON records	1 JSON records	1 JSON рецордс	1 JSON records	1 JSON records	1 JSON record
+fill	1 records	1 records	1 рецордс	1 records	1 records	1 record
+fill	1 JSON pages	1 JSON pages	1 JSON пагес	1 JSON pages	1 JSON pages	1 JSON pages
+fill	1 files 1 sheets 1 words 1 characters 1 paragraphs 1 columns	1 files 1 sheets 1 words 1 characters 1 paragraphs 1 columns	1 филес 1 сҳеетс 1 вордс 1 цҳарацтерс 1 параграпҳс 1 цолумнс	1 files 1 sheets 1 words 1 characters 1 paragraphs 1 columns	1 files 1 sheets 1 words 1 characters 1 paragraphs 1 columns	1 file 1 sheet 1 word 1 character 1 paragraph 1 column
+fill	1 pages1 pages	1 pages1 pages	1 пагес1 пагес	1 pages1 pages	1 pages1 pages	1 pages1 page
+fill	1 pages\n1 pages	1 pages\n1 pages	1 пагес\n1 пагес	1 pages\n1 pages	1 pages\n1 pages	1 page\n1 page
+fill	1 	1 	1 	1 	1 	1 
+fill	1 pages	1 pages	1 пагес	1 pages	1 pages	1 page
+fill	1 pages.	1 pages.	1 пагес.	1 pages.	1 pages.	1 page.
+fill	1 files	1 files	1 филес	1 files	1 files	1 file
+fill	1 files.	1 files.	1 филес.	1 files.	1 files.	1 file.
+fill	1 rows	1 rows	1 ровс	1 rows	1 rows	1 row
+fill	1 rows.	1 rows.	1 ровс.	1 rows.	1 rows.	1 row.
+fill	1 sheets	1 sheets	1 сҳеетс	1 sheets	1 sheets	1 sheet
+fill	1 sheets.	1 sheets.	1 сҳеетс.	1 sheets.	1 sheets.	1 sheet.
+fill	1 slides	1 slides	1 слидес	1 slides	1 slides	1 slide
+fill	1 slides.	1 slides.	1 слидес.	1 slides.	1 slides.	1 slide.
+fill	1 words	1 words	1 вордс	1 words	1 words	1 word
+fill	1 words.	1 words.	1 вордс.	1 words.	1 words.	1 word.
+fill	1 characters	1 characters	1 цҳарацтерс	1 characters	1 characters	1 character
+fill	1 characters.	1 characters.	1 цҳарацтерс.	1 characters.	1 characters.	1 character.
+fill	1 paragraphs	1 paragraphs	1 параграпҳс	1 paragraphs	1 paragraphs	1 paragraph
+fill	1 paragraphs.	1 paragraphs.	1 параграпҳс.	1 paragraphs.	1 paragraphs.	1 paragraph.
+fill	1 columns	1 columns	1 цолумнс	1 columns	1 columns	1 column
+fill	1 columns.	1 columns.	1 цолумнс.	1 columns.	1 columns.	1 column.
+fill	1 records	1 records	1 рецордс	1 records	1 records	1 record
+fill	1 records.	1 records.	1 рецордс.	1 records.	1 records.	1 record.
+fill	1 JSON records	1 JSON records	1 JSON рецордс	1 JSON records	1 JSON records	1 JSON record
+fill	1 JSON records.	1 JSON records.	1 JSON рецордс.	1 JSON records.	1 JSON records.	1 JSON record.
+letters	ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÇÖçöĞğŞş
+cyrillic	A bA Ab	A бА Аб
+cyrillic	B bB Bb	B бБ Бб
+cyrillic	C bC Cb	C бЦ Цб
+cyrillic	D bD Db	D бД Дб
+cyrillic	E bE Eb	E бЕ Эб
+cyrillic	F bF Fb	F бФ Фб
+cyrillic	G bG Gb	G бГ Гб
+cyrillic	H bH Hb	H бҲ Ҳб
+cyrillic	I bI Ib	I бИ Иб
+cyrillic	J bJ Jb	J бЖ Жб
+cyrillic	K bK Kb	K бК Кб
+cyrillic	L bL Lb	L бЛ Лб
+cyrillic	M bM Mb	M бМ Мб
+cyrillic	N bN Nb	N бН Нб
+cyrillic	O bO Ob	O бО Об
+cyrillic	P bP Pb	P бП Пб
+cyrillic	Q bQ Qb	Q бҚ Қб
+cyrillic	R bR Rb	R бР Рб
+cyrillic	S bS Sb	S бС Сб
+cyrillic	T bT Tb	T бТ Тб
+cyrillic	U bU Ub	U бУ Уб
+cyrillic	V bV Vb	V бВ Вб
+cyrillic	W bW Wb	W бВ Вб
+cyrillic	X bX Xb	X бХ Хб
+cyrillic	Y bY Yb	Y бЙ Йб
+cyrillic	Z bZ Zb	Z бЗ Зб
+cyrillic	a ba ab	а ба аб
+cyrillic	b bb bb	б бб бб
+cyrillic	c bc cb	ц бц цб
+cyrillic	d bd db	д бд дб
+cyrillic	e be eb	э бе эб
+cyrillic	f bf fb	ф бф фб
+cyrillic	g bg gb	г бг гб
+cyrillic	h bh hb	ҳ бҳ ҳб
+cyrillic	i bi ib	и би иб
+cyrillic	j bj jb	ж бж жб
+cyrillic	k bk kb	к бк кб
+cyrillic	l bl lb	л бл лб
+cyrillic	m bm mb	м бм мб
+cyrillic	n bn nb	н бн нб
+cyrillic	o bo ob	о бо об
+cyrillic	p bp pb	п бп пб
+cyrillic	q bq qb	қ бқ қб
+cyrillic	r br rb	р бр рб
+cyrillic	s bs sb	с бс сб
+cyrillic	t bt tb	т бт тб
+cyrillic	u bu ub	у бу уб
+cyrillic	v bv vb	в бв вб
+cyrillic	w bw wb	в бв вб
+cyrillic	x bx xb	х бх хб
+cyrillic	y by yb	й бй йб
+cyrillic	z bz zb	з бз зб
+cyrillic	Ç bÇ Çb	Ч бЧ Чб
+cyrillic	Ö bÖ Öb	Ў бЎ Ўб
+cyrillic	ç bç çb	ч бч чб
+cyrillic	ö bö öb	ў бў ўб
+cyrillic	Ğ bĞ Ğb	Ғ бҒ Ғб
+cyrillic	ğ bğ ğb	ғ бғ ғб
+cyrillic	Ş bŞ Şb	Ш бШ Шб
+cyrillic	ş bş şb	ш бш шб
+cyrillic	Word	Word
+cyrillic	Wordni	Вордни
+cyrillic	Word word	Word ворд
+cyrillic	Excel	Excel
+cyrillic	Excelni	Эхцелни
+cyrillic	Excel excel	Excel эхцел
+cyrillic	PowerPoint	PowerPoint
+cyrillic	PowerPointni	ПоверПоинтни
+cyrillic	PowerPoint powerpoint	PowerPoint поверпоинт
+cyrillic	PDF	PDF
+cyrillic	PDFni	ПДФни
+cyrillic	PDF pdf	PDF пдф
+cyrillic	JSON	JSON
+cyrillic	JSONni	ЖСОНни
+cyrillic	JSON json	JSON жсон
+cyrillic	JSONL	JSONL
+cyrillic	JSONLni	ЖСОНЛни
+cyrillic	JSONL jsonl	JSONL жсонл
+cyrillic	HTML	HTML
+cyrillic	HTMLni	ҲТМЛни
+cyrillic	HTML html	HTML ҳтмл
+cyrillic	XML	XML
+cyrillic	XMLni	ХМЛни
+cyrillic	XML xml	XML хмл
+cyrillic	CSV	CSV
+cyrillic	CSVni	ЦСВни
+cyrillic	CSV csv	CSV цсв
+cyrillic	RTF	RTF
+cyrillic	RTFni	РТФни
+cyrillic	RTF rtf	RTF ртф
+cyrillic	ODT	ODT
+cyrillic	ODTni	ОДТни
+cyrillic	ODT odt	ODT одт
+cyrillic	ODP	ODP
+cyrillic	ODPni	ОДПни
+cyrillic	ODP odp	ODP одп
+cyrillic	XPS	XPS
+cyrillic	XPSni	ХПСни
+cyrillic	XPS xps	XPS хпс
+cyrillic	Visio	Visio
+cyrillic	Visioni	Висиони
+cyrillic	Visio visio	Visio висио
+cyrillic	Access	Access
+cyrillic	Accessni	Аццессни
+cyrillic	Access access	Access аццесс
+cyrillic	OneNote	OneNote
+cyrillic	OneNoteni	ОнеНотени
+cyrillic	OneNote onenote	OneNote оненоте
+cyrillic	Outlook	Outlook
+cyrillic	Outlookni	Оутлоокни
+cyrillic	Outlook outlook	Outlook оутлоок
+cyrillic	Project	Project
+cyrillic	Projectni	Прожецтни
+cyrillic	Project project	Project прожецт
+cyrillic	Publisher	Publisher
+cyrillic	Publisherni	Публисҳерни
+cyrillic	Publisher publisher	Publisher публисҳер
+cyrillic	Microsoft	Microsoft
+cyrillic	Microsoftni	Мицрософтни
+cyrillic	Microsoft microsoft	Microsoft мицрософт
+cyrillic	OpenDocument	OpenDocument
+cyrillic	OpenDocumentni	ОпенДоцументни
+cyrillic	OpenDocument opendocument	OpenDocument опендоцумент
+cyrillic	Telegram	Telegram
+cyrillic	Telegramni	Телеграмни
+cyrillic	Telegram telegram	Telegram телеграм
+cyrillic	Android	Android
+cyrillic	Androidni	Андроидни
+cyrillic	Android android	Android андроид
+cyrillic	Google	Google
+cyrillic	Googleni	Гооглени
+cyrillic	Google google	Google гоогле
+cyrillic	Bitik	Bitik
+cyrillic	Bitikni	Битикни
+cyrillic	Bitik bitik	Bitik битик
+cyrillic	HEIC	HEIC
+cyrillic	HEICni	ҲЕИЦни
+cyrillic	HEIC heic	HEIC ҳеиц
+cyrillic	PNG	PNG
+cyrillic	PNGni	ПНГни
+cyrillic	PNG png	PNG пнг
+cyrillic	JPG	JPG
+cyrillic	JPGni	ЖПГни
+cyrillic	JPG jpg	JPG жпг
+cyrillic	JPEG	JPEG
+cyrillic	JPEGni	ЖПЕГни
+cyrillic	JPEG jpeg	JPEG жпег
+cyrillic	MP4	MP4
+cyrillic	MP4ni	MP4ни
+cyrillic	MP4 mp4	MP4 мп4
+cyrillic	MP3	MP3
+cyrillic	MP3ni	MP3ни
+cyrillic	MP3 mp3	MP3 мп3
+cyrillic	UTF	UTF
+cyrillic	UTFni	УТФни
+cyrillic	UTF utf	UTF утф
+cyrillic	Ctrl	Ctrl
+cyrillic	Ctrlni	Цтрлни
+cyrillic	Ctrl ctrl	Ctrl цтрл
+cyrillic	Shift	Shift
+cyrillic	Shiftni	Сҳифтни
+cyrillic	Shift shift	Shift сҳифт
+cyrillic	Windows	Windows
+cyrillic	Windowsni	Виндовсни
+cyrillic	Windows windows	Windows виндовс
+cyrillic	Aa	Aa
+cyrillic	Aani	Аани
+cyrillic	Aa aa	Aa аа
+cyrillic	OK	OK
+cyrillic	OKni	ОКни
+cyrillic	OK ok	OK ок
+cyrillic	GB	GB
+cyrillic	GBni	ГБни
+cyrillic	GB gb	GB гб
+cyrillic	MB	MB
+cyrillic	MBni	МБни
+cyrillic	MB mb	MB мб
+cyrillic	KB	KB
+cyrillic	KBni	КБни
+cyrillic	KB kb	KB кб
+cyrillic	mm	mm
+cyrillic	mmni	ммни
+cyrillic	mm mm	mm mm
+cyrillic	Times	Times
+cyrillic	Timesni	Тимесни
+cyrillic	Times times	Times тимес
+cyrillic	Arial	Arial
+cyrillic	Arialni	Ариални
+cyrillic	Arial arial	Arial ариал
+cyrillic	Calibri	Calibri
+cyrillic	Calibrini	Цалибрини
+cyrillic	Calibri calibri	Calibri цалибри
+cyrillic	Georgia	Georgia
+cyrillic	Georgiani	Георгиани
+cyrillic	Georgia georgia	Georgia георгиа
+cyrillic	Courier	Courier
+cyrillic	Courierni	Цоуриерни
+cyrillic	Courier courier	Courier цоуриер
+cyrillic	New	New
+cyrillic	Newni	Невни
+cyrillic	New new	New нев
+cyrillic	Roman	Roman
+cyrillic	Romanni	Романни
+cyrillic	Roman roman	Roman роман
+cyrillic	PT	PT
+cyrillic	PTni	ПТни
+cyrillic	PT pt	PT пт
+cyrillic	Serif	Serif
+cyrillic	Serifni	Серифни
+cyrillic	Serif serif	Serif сериф
+cyrillic	Sans	Sans
+cyrillic	Sansni	Сансни
+cyrillic	Sans sans	Sans санс
+cyrillic	Tab	Tab
+cyrillic	Tabni	Табни
+cyrillic	Tab tab	Tab таб
+cyrillic	Enter	Enter
+cyrillic	Enterni	Энтерни
+cyrillic	Enter enter	Enter энтер
+cyrillic	boob|boOb|bogb|boGb|boyb|boYb|boab|boeb|boEb|boub|botb|boTb|boşb|boŞb|boʻb|boʼb|bo'b|bo‘b|bo’b|bo`b|bo0b|bo_b|bo.b|bo{b|bo}b|bo-b|bo b|boжb|boÉb|boıb	бооб|боОб|богб|боГб|бойб|боЙб|боаб|боеб|боЕб|боуб|ботб|боТб|бошб|боШб|бўб|боъб|боъб|бўб|боъб|бо`б|бо0б|бо_б|бо.б|бо{б|бо}б|бо-б|бо б|божб|боÉб|боıб
+cyrillic	 oob| oOb| ogb| oGb| oyb| oYb| oab| oeb| oEb| oub| otb| oTb| oşb| oŞb| oʻb| oʼb| o'b| o‘b| o’b| o`b| o0b| o_b| o.b| o{b| o}b| o-b| o b| oжb| oÉb| oıb	 ооб| оОб| огб| оГб| ойб| оЙб| оаб| оеб| оЕб| оуб| отб| оТб| ошб| оШб| ўб| оъб| оъб| ўб| оъб| о`б| о0б| о_б| о.б| о{б| о}б| о-б| о б| ожб| оÉб| оıб
+cyrillic	bOob|bOOb|bOgb|bOGb|bOyb|bOYb|bOab|bOeb|bOEb|bOub|bOtb|bOTb|bOşb|bOŞb|bOʻb|bOʼb|bO'b|bO‘b|bO’b|bO`b|bO0b|bO_b|bO.b|bO{b|bO}b|bO-b|bO b|bOжb|bOÉb|bOıb	бОоб|бООб|бОгб|бОГб|бОйб|бОЙб|бОаб|бОеб|бОЕб|бОуб|бОтб|бОТб|бОшб|бОШб|бЎб|бОъб|бОъб|бЎб|бОъб|бО`б|бО0б|бО_б|бО.б|бО{б|бО}б|бО-б|бО б|бОжб|бОÉб|бОıб
+cyrillic	 Oob| OOb| Ogb| OGb| Oyb| OYb| Oab| Oeb| OEb| Oub| Otb| OTb| Oşb| OŞb| Oʻb| Oʼb| O'b| O‘b| O’b| O`b| O0b| O_b| O.b| O{b| O}b| O-b| O b| Oжb| OÉb| Oıb	 Ооб| ООб| Огб| ОГб| Ойб| ОЙб| Оаб| Оеб| ОЕб| Оуб| Отб| ОТб| Ошб| ОШб| Ўб| Оъб| Оъб| Ўб| Оъб| O`б| O0б| O_б| O.б| O{б| O}б| O-б| O б| Oжб| OÉб| Oıб
+cyrillic	bgob|bgOb|bggb|bgGb|bgyb|bgYb|bgab|bgeb|bgEb|bgub|bgtb|bgTb|bgşb|bgŞb|bgʻb|bgʼb|bg'b|bg‘b|bg’b|bg`b|bg0b|bg_b|bg.b|bg{b|bg}b|bg-b|bg b|bgжb|bgÉb|bgıb	бгоб|бгОб|бггб|бгГб|бгйб|бгЙб|бгаб|бгеб|бгЕб|бгуб|бгтб|бгТб|бгшб|бгШб|бғб|бгъб|бгъб|бғб|бгъб|бг`б|бг0б|бг_б|бг.б|бг{б|бг}б|бг-б|бг б|бгжб|бгÉб|бгıб
+cyrillic	 gob| gOb| ggb| gGb| gyb| gYb| gab| geb| gEb| gub| gtb| gTb| gşb| gŞb| gʻb| gʼb| g'b| g‘b| g’b| g`b| g0b| g_b| g.b| g{b| g}b| g-b| g b| gжb| gÉb| gıb	 гоб| гОб| ггб| гГб| гйб| гЙб| габ| геб| гЕб| губ| гтб| гТб| гшб| гШб| ғб| гъб| гъб| ғб| гъб| г`б| г0б| г_б| г.б| г{б| г}б| г-б| г б| гжб| гÉб| гıб
+cyrillic	bGob|bGOb|bGgb|bGGb|bGyb|bGYb|bGab|bGeb|bGEb|bGub|bGtb|bGTb|bGşb|bGŞb|bGʻb|bGʼb|bG'b|bG‘b|bG’b|bG`b|bG0b|bG_b|bG.b|bG{b|bG}b|bG-b|bG b|bGжb|bGÉb|bGıb	бГоб|бГОб|бГгб|бГГб|бГйб|бГЙб|бГаб|бГеб|бГЕб|бГуб|бГтб|бГТб|бГшб|бГШб|бҒб|бГъб|бГъб|бҒб|бГъб|бГ`б|бГ0б|бГ_б|бГ.б|бГ{б|бГ}б|бГ-б|бГ б|бГжб|бГÉб|бГıб
+cyrillic	 Gob| GOb| Ggb| GGb| Gyb| GYb| Gab| Geb| GEb| Gub| Gtb| GTb| Gşb| GŞb| Gʻb| Gʼb| G'b| G‘b| G’b| G`b| G0b| G_b| G.b| G{b| G}b| G-b| G b| Gжb| GÉb| Gıb	 Гоб| ГОб| Ггб| ГГб| Гйб| ГЙб| Габ| Геб| ГЕб| Губ| Гтб| ГТб| Гшб| ГШб| Ғб| Гъб| Гъб| Ғб| Гъб| G`б| G0б| G_б| G.б| G{б| G}б| G-б| G б| Gжб| GÉб| Gıб
+cyrillic	byob|byOb|bygb|byGb|byyb|byYb|byab|byeb|byEb|byub|bytb|byTb|byşb|byŞb|byʻb|byʼb|by'b|by‘b|by’b|by`b|by0b|by_b|by.b|by{b|by}b|by-b|by b|byжb|byÉb|byıb	бёб|бёб|бйгб|бйГб|бййб|бйЙб|бяб|беб|беб|бюб|бйтб|бйТб|бйшб|бйШб|бйъб|бйъб|бйъб|бйъб|бйъб|бй`б|бй0б|бй_б|бй.б|бй{б|бй}б|бй-б|бй б|бйжб|бйÉб|бйıб
+cyrillic	 yob| yOb| ygb| yGb| yyb| yYb| yab| yeb| yEb| yub| ytb| yTb| yşb| yŞb| yʻb| yʼb| y'b| y‘b| y’b| y`b| y0b| y_b| y.b| y{b| y}b| y-b| y b| yжb| yÉb| yıb	 ёб| ёб| йгб| йГб| ййб| йЙб| яб| еб| еб| юб| йтб| йТб| йшб| йШб| йъб| йъб| йъб| йъб| йъб| й`б| й0б| й_б| й.б| й{б| й}б| й-б| й б| йжб| йÉб| йıб
+cyrillic	bYob|bYOb|bYgb|bYGb|bYyb|bYYb|bYab|bYeb|bYEb|bYub|bYtb|bYTb|bYşb|bYŞb|bYʻb|bYʼb|bY'b|bY‘b|bY’b|bY`b|bY0b|bY_b|bY.b|bY{b|bY}b|bY-b|bY b|bYжb|bYÉb|bYıb	бЁб|бЁб|бЙгб|бЙГб|бЙйб|бЙЙб|бЯб|бЕб|бЕб|бЮб|бЙтб|бЙТб|бЙшб|бЙШб|бЙъб|бЙъб|бЙъб|бЙъб|бЙъб|бЙ`б|бЙ0б|бЙ_б|бЙ.б|бЙ{б|бЙ}б|бЙ-б|бЙ б|бЙжб|бЙÉб|бЙıб
+cyrillic	 Yob| YOb| Ygb| YGb| Yyb| YYb| Yab| Yeb| YEb| Yub| Ytb| YTb| Yşb| YŞb| Yʻb| Yʼb| Y'b| Y‘b| Y’b| Y`b| Y0b| Y_b| Y.b| Y{b| Y}b| Y-b| Y b| Yжb| YÉb| Yıb	 Ёб| Ёб| Йгб| ЙГб| Ййб| ЙЙб| Яб| Еб| Еб| Юб| Йтб| ЙТб| Йшб| ЙШб| Йъб| Йъб| Йъб| Йъб| Йъб| Y`б| Y0б| Y_б| Y.б| Y{б| Y}б| Y-б| Y б| Yжб| YÉб| Yıб
+cyrillic	baob|baOb|bagb|baGb|bayb|baYb|baab|baeb|baEb|baub|batb|baTb|başb|baŞb|baʻb|baʼb|ba'b|ba‘b|ba’b|ba`b|ba0b|ba_b|ba.b|ba{b|ba}b|ba-b|ba b|baжb|baÉb|baıb	баоб|баОб|багб|баГб|байб|баЙб|бааб|баеб|баЕб|бауб|батб|баТб|башб|баШб|баъб|баъб|баъб|баъб|баъб|ба`б|ба0б|ба_б|ба.б|ба{б|ба}б|ба-б|ба б|бажб|баÉб|баıб
+cyrillic	 aob| aOb| agb| aGb| ayb| aYb| aab| aeb| aEb| aub| atb| aTb| aşb| aŞb| aʻb| aʼb| a'b| a‘b| a’b| a`b| a0b| a_b| a.b| a{b| a}b| a-b| a b| aжb| aÉb| aıb	 аоб| аОб| агб| аГб| айб| аЙб| ааб| аеб| аЕб| ауб| атб| аТб| ашб| аШб| аъб| аъб| аъб| аъб| аъб| а`б| а0б| а_б| а.б| а{б| а}б| а-б| а б| ажб| аÉб| аıб
+cyrillic	beob|beOb|begb|beGb|beyb|beYb|beab|beeb|beEb|beub|betb|beTb|beşb|beŞb|beʻb|beʼb|be'b|be‘b|be’b|be`b|be0b|be_b|be.b|be{b|be}b|be-b|be b|beжb|beÉb|beıb	беоб|беОб|бегб|беГб|бейб|беЙб|беаб|бееб|беЕб|беуб|бетб|беТб|бешб|беШб|беъб|беъб|беъб|беъб|беъб|бе`б|бе0б|бе_б|бе.б|бе{б|бе}б|бе-б|бе б|бежб|беÉб|беıб
+cyrillic	 eob| eOb| egb| eGb| eyb| eYb| eab| eeb| eEb| eub| etb| eTb| eşb| eŞb| eʻb| eʼb| e'b| e‘b| e’b| e`b| e0b| e_b| e.b| e{b| e}b| e-b| e b| eжb| eÉb| eıb	 эоб| эОб| эгб| эГб| эйб| эЙб| эаб| эеб| эЕб| эуб| этб| эТб| эшб| эШб| эъб| эъб| эъб| эъб| эъб| э`б| э0б| э_б| э.б| э{б| э}б| э-б| э б| эжб| эÉб| эıб
+cyrillic	bEob|bEOb|bEgb|bEGb|bEyb|bEYb|bEab|bEeb|bEEb|bEub|bEtb|bETb|bEşb|bEŞb|bEʻb|bEʼb|bE'b|bE‘b|bE’b|bE`b|bE0b|bE_b|bE.b|bE{b|bE}b|bE-b|bE b|bEжb|bEÉb|bEıb	бЕоб|бЕОб|бЕгб|бЕГб|бЕйб|бЕЙб|бЕаб|бЕеб|бЕЕб|бЕуб|бЕтб|бЕТб|бЕшб|бЕШб|бЕъб|бЕъб|бЕъб|бЕъб|бЕъб|бЕ`б|бЕ0б|бЕ_б|бЕ.б|бЕ{б|бЕ}б|бЕ-б|бЕ б|бЕжб|бЕÉб|бЕıб
+cyrillic	 Eob| EOb| Egb| EGb| Eyb| EYb| Eab| Eeb| EEb| Eub| Etb| ETb| Eşb| EŞb| Eʻb| Eʼb| E'b| E‘b| E’b| E`b| E0b| E_b| E.b| E{b| E}b| E-b| E b| Eжb| EÉb| Eıb	 Эоб| ЭОб| Эгб| ЭГб| Эйб| ЭЙб| Эаб| Эеб| ЭЕб| Эуб| Этб| ЭТб| Эшб| ЭШб| Эъб| Эъб| Эъб| Эъб| Эъб| E`б| E0б| E_б| E.б| E{б| E}б| E-б| E б| Eжб| EÉб| Eıб
+cyrillic	buob|buOb|bugb|buGb|buyb|buYb|buab|bueb|buEb|buub|butb|buTb|buşb|buŞb|buʻb|buʼb|bu'b|bu‘b|bu’b|bu`b|bu0b|bu_b|bu.b|bu{b|bu}b|bu-b|bu b|buжb|buÉb|buıb	буоб|буОб|бугб|буГб|буйб|буЙб|буаб|буеб|буЕб|бууб|бутб|буТб|бушб|буШб|буъб|буъб|буъб|буъб|буъб|бу`б|бу0б|бу_б|бу.б|бу{б|бу}б|бу-б|бу б|бужб|буÉб|буıб
+cyrillic	 uob| uOb| ugb| uGb| uyb| uYb| uab| ueb| uEb| uub| utb| uTb| uşb| uŞb| uʻb| uʼb| u'b| u‘b| u’b| u`b| u0b| u_b| u.b| u{b| u}b| u-b| u b| uжb| uÉb| uıb	 уоб| уОб| угб| уГб| уйб| уЙб| уаб| уеб| уЕб| ууб| утб| уТб| ушб| уШб| уъб| уъб| уъб| уъб| уъб| у`б| у0б| у_б| у.б| у{б| у}б| у-б| у б| ужб| уÉб| уıб
+cyrillic	btob|btOb|btgb|btGb|btyb|btYb|btab|bteb|btEb|btub|bttb|btTb|btşb|btŞb|btʻb|btʼb|bt'b|bt‘b|bt’b|bt`b|bt0b|bt_b|bt.b|bt{b|bt}b|bt-b|bt b|btжb|btÉb|btıb	бтоб|бтОб|бтгб|бтГб|бтйб|бтЙб|бтаб|бтеб|бтЕб|бтуб|бттб|бтТб|бтшб|бтШб|бтъб|бтъб|бтъб|бтъб|бтъб|бт`б|бт0б|бт_б|бт.б|бт{б|бт}б|бт-б|бт б|бтжб|бтÉб|бтıб
+cyrillic	 tob| tOb| tgb| tGb| tyb| tYb| tab| teb| tEb| tub| ttb| tTb| tşb| tŞb| tʻb| tʼb| t'b| t‘b| t’b| t`b| t0b| t_b| t.b| t{b| t}b| t-b| t b| tжb| tÉb| tıb	 тоб| тОб| тгб| тГб| тйб| тЙб| таб| теб| тЕб| туб| ттб| тТб| тшб| тШб| тъб| тъб| тъб| тъб| тъб| т`б| т0б| т_б| т.б| т{б| т}б| т-б| т б| тжб| тÉб| тıб
+cyrillic	bTob|bTOb|bTgb|bTGb|bTyb|bTYb|bTab|bTeb|bTEb|bTub|bTtb|bTTb|bTşb|bTŞb|bTʻb|bTʼb|bT'b|bT‘b|bT’b|bT`b|bT0b|bT_b|bT.b|bT{b|bT}b|bT-b|bT b|bTжb|bTÉb|bTıb	бТоб|бТОб|бТгб|бТГб|бТйб|бТЙб|бТаб|бТеб|бТЕб|бТуб|бТтб|бТТб|бТшб|бТШб|бТъб|бТъб|бТъб|бТъб|бТъб|бТ`б|бТ0б|бТ_б|бТ.б|бТ{б|бТ}б|бТ-б|бТ б|бТжб|бТÉб|бТıб
+cyrillic	 Tob| TOb| Tgb| TGb| Tyb| TYb| Tab| Teb| TEb| Tub| Ttb| TTb| Tşb| TŞb| Tʻb| Tʼb| T'b| T‘b| T’b| T`b| T0b| T_b| T.b| T{b| T}b| T-b| T b| Tжb| TÉb| Tıb	 Тоб| ТОб| Тгб| ТГб| Тйб| ТЙб| Tab| Теб| ТЕб| Туб| Ттб| ТТб| Тшб| ТШб| Тъб| Тъб| Тъб| Тъб| Тъб| T`б| T0б| T_б| T.б| T{б| T}б| T-б| T б| Tжб| TÉб| Tıб
+cyrillic	bşob|bşOb|bşgb|bşGb|bşyb|bşYb|bşab|bşeb|bşEb|bşub|bştb|bşTb|bşşb|bşŞb|bşʻb|bşʼb|bş'b|bş‘b|bş’b|bş`b|bş0b|bş_b|bş.b|bş{b|bş}b|bş-b|bş b|bşжb|bşÉb|bşıb	бшоб|бшОб|бшгб|бшГб|бшйб|бшЙб|бшаб|бшеб|бшЕб|бшуб|бштб|бшТб|бшшб|бшШб|бшъб|бшъб|бшъб|бшъб|бшъб|бш`б|бш0б|бш_б|бш.б|бш{б|бш}б|бш-б|бш б|бшжб|бшÉб|бшıб
+cyrillic	 şob| şOb| şgb| şGb| şyb| şYb| şab| şeb| şEb| şub| ştb| şTb| şşb| şŞb| şʻb| şʼb| ş'b| ş‘b| ş’b| ş`b| ş0b| ş_b| ş.b| ş{b| ş}b| ş-b| ş b| şжb| şÉb| şıb	 шоб| шОб| шгб| шГб| шйб| шЙб| шаб| шеб| шЕб| шуб| штб| шТб| шшб| шШб| шъб| шъб| шъб| шъб| шъб| ш`б| ш0б| ш_б| ш.б| ш{б| ш}б| ш-б| ш б| шжб| шÉб| шıб
+cyrillic	bŞob|bŞOb|bŞgb|bŞGb|bŞyb|bŞYb|bŞab|bŞeb|bŞEb|bŞub|bŞtb|bŞTb|bŞşb|bŞŞb|bŞʻb|bŞʼb|bŞ'b|bŞ‘b|bŞ’b|bŞ`b|bŞ0b|bŞ_b|bŞ.b|bŞ{b|bŞ}b|bŞ-b|bŞ b|bŞжb|bŞÉb|bŞıb	бШоб|бШОб|бШгб|бШГб|бШйб|бШЙб|бШаб|бШеб|бШЕб|бШуб|бШтб|бШТб|бШшб|бШШб|бШъб|бШъб|бШъб|бШъб|бШъб|бШ`б|бШ0б|бШ_б|бШ.б|бШ{б|бШ}б|бШ-б|бШ б|бШжб|бШÉб|бШıб
+cyrillic	 Şob| ŞOb| Şgb| ŞGb| Şyb| ŞYb| Şab| Şeb| ŞEb| Şub| Ştb| ŞTb| Şşb| ŞŞb| Şʻb| Şʼb| Ş'b| Ş‘b| Ş’b| Ş`b| Ş0b| Ş_b| Ş.b| Ş{b| Ş}b| Ş-b| Ş b| Şжb| ŞÉb| Şıb	 Шоб| ШОб| Шгб| ШГб| Шйб| ШЙб| Шаб| Шеб| ШЕб| Шуб| Штб| ШТб| Шшб| ШШб| Шъб| Шъб| Шъб| Шъб| Шъб| Ш`б| Ш0б| Ш_б| Ш.б| Ш{б| Ш}б| Ш-б| Ш б| Шжб| ШÉб| Шıб
+cyrillic	bʻob|bʻOb|bʻgb|bʻGb|bʻyb|bʻYb|bʻab|bʻeb|bʻEb|bʻub|bʻtb|bʻTb|bʻşb|bʻŞb|bʻʻb|bʻʼb|bʻ'b|bʻ‘b|bʻ’b|bʻ`b|bʻ0b|bʻ_b|bʻ.b|bʻ{b|bʻ}b|bʻ-b|bʻ b|bʻжb|bʻÉb|bʻıb	бъоб|бъОб|бъгб|бъГб|бъйб|бъЙб|бъаб|бъэб|бъЭб|бъуб|бътб|бъТб|бъшб|бъШб|бʻʻб|бʻʼб|бʻ'б|бʻ‘б|бʻ’б|бʻ`б|бʻ0б|бʻ_б|бʻ.б|бʻ{б|бʻ}б|бʻ-б|бʻ б|бʻжб|бʻÉб|бʻıб
+cyrillic	 ʻob| ʻOb| ʻgb| ʻGb| ʻyb| ʻYb| ʻab| ʻeb| ʻEb| ʻub| ʻtb| ʻTb| ʻşb| ʻŞb| ʻʻb| ʻʼb| ʻ'b| ʻ‘b| ʻ’b| ʻ`b| ʻ0b| ʻ_b| ʻ.b| ʻ{b| ʻ}b| ʻ-b| ʻ b| ʻжb| ʻÉb| ʻıb	 ʻоб| ʻОб| ʻгб| ʻГб| ʻйб| ʻЙб| ʻаб| ʻэб| ʻЭб| ʻуб| ʻтб| ʻТб| ʻшб| ʻШб| ʻʻб| ʻʼб| ʻ'б| ʻ‘б| ʻ’б| ʻ`б| ʻ0б| ʻ_б| ʻ.б| ʻ{б| ʻ}б| ʻ-б| ʻ б| ʻжб| ʻÉб| ʻıб
+cyrillic	bʼob|bʼOb|bʼgb|bʼGb|bʼyb|bʼYb|bʼab|bʼeb|bʼEb|bʼub|bʼtb|bʼTb|bʼşb|bʼŞb|bʼʻb|bʼʼb|bʼ'b|bʼ‘b|bʼ’b|bʼ`b|bʼ0b|bʼ_b|bʼ.b|bʼ{b|bʼ}b|bʼ-b|bʼ b|bʼжb|bʼÉb|bʼıb	бъоб|бъОб|бъгб|бъГб|бъйб|бъЙб|бъаб|бъэб|бъЭб|бъуб|бътб|бъТб|бъшб|бъШб|бʼʻб|бʼʼб|бʼ'б|бʼ‘б|бʼ’б|бʼ`б|бʼ0б|бʼ_б|бʼ.б|бʼ{б|бʼ}б|бʼ-б|бʼ б|бʼжб|бʼÉб|бʼıб
+cyrillic	 ʼob| ʼOb| ʼgb| ʼGb| ʼyb| ʼYb| ʼab| ʼeb| ʼEb| ʼub| ʼtb| ʼTb| ʼşb| ʼŞb| ʼʻb| ʼʼb| ʼ'b| ʼ‘b| ʼ’b| ʼ`b| ʼ0b| ʼ_b| ʼ.b| ʼ{b| ʼ}b| ʼ-b| ʼ b| ʼжb| ʼÉb| ʼıb	 ʼоб| ʼОб| ʼгб| ʼГб| ʼйб| ʼЙб| ʼаб| ʼэб| ʼЭб| ʼуб| ʼтб| ʼТб| ʼшб| ʼШб| ʼʻб| ʼʼб| ʼ'б| ʼ‘б| ʼ’б| ʼ`б| ʼ0б| ʼ_б| ʼ.б| ʼ{б| ʼ}б| ʼ-б| ʼ б| ʼжб| ʼÉб| ʼıб
+cyrillic	b'ob|b'Ob|b'gb|b'Gb|b'yb|b'Yb|b'ab|b'eb|b'Eb|b'ub|b'tb|b'Tb|b'şb|b'Şb|b'ʻb|b'ʼb|b''b|b'‘b|b'’b|b'`b|b'0b|b'_b|b'.b|b'{b|b'}b|b'-b|b' b|b'жb|b'Éb|b'ıb	бъоб|бъОб|бъгб|бъГб|бъйб|бъЙб|бъаб|бъэб|бъЭб|бъуб|бътб|бъТб|бъшб|бъШб|б'ʻб|б'ʼб|б''б|б'‘б|б'’б|б'`б|б'0б|б'_б|б'.б|б'{б|б'}б|б'-б|б' б|б'жб|б'Éб|б'ıб
+cyrillic	 'ob| 'Ob| 'gb| 'Gb| 'yb| 'Yb| 'ab| 'eb| 'Eb| 'ub| 'tb| 'Tb| 'şb| 'Şb| 'ʻb| 'ʼb| ''b| '‘b| '’b| '`b| '0b| '_b| '.b| '{b| '}b| '-b| ' b| 'жb| 'Éb| 'ıb	 'об| 'Об| 'гб| 'Гб| 'йб| 'Йб| 'аб| 'эб| 'Эб| 'уб| 'тб| 'Тб| 'шб| 'Шб| 'ʻб| 'ʼб| ''б| '‘б| '’б| '`б| '0б| '_б| '.б| '{б| '}б| '-б| ' б| 'жб| 'Éб| 'ıб
+cyrillic	b‘ob|b‘Ob|b‘gb|b‘Gb|b‘yb|b‘Yb|b‘ab|b‘eb|b‘Eb|b‘ub|b‘tb|b‘Tb|b‘şb|b‘Şb|b‘ʻb|b‘ʼb|b‘'b|b‘‘b|b‘’b|b‘`b|b‘0b|b‘_b|b‘.b|b‘{b|b‘}b|b‘-b|b‘ b|b‘жb|b‘Éb|b‘ıb	бъоб|бъОб|бъгб|бъГб|бъйб|бъЙб|бъаб|бъэб|бъЭб|бъуб|бътб|бъТб|бъшб|бъШб|б‘ʻб|б‘ʼб|б‘'б|б‘‘б|б‘’б|б‘`б|б‘0б|б‘_б|б‘.б|б‘{б|б‘}б|б‘-б|б‘ б|б‘жб|б‘Éб|б‘ıб
+cyrillic	 ‘ob| ‘Ob| ‘gb| ‘Gb| ‘yb| ‘Yb| ‘ab| ‘eb| ‘Eb| ‘ub| ‘tb| ‘Tb| ‘şb| ‘Şb| ‘ʻb| ‘ʼb| ‘'b| ‘‘b| ‘’b| ‘`b| ‘0b| ‘_b| ‘.b| ‘{b| ‘}b| ‘-b| ‘ b| ‘жb| ‘Éb| ‘ıb	 ‘об| ‘Об| ‘гб| ‘Гб| ‘йб| ‘Йб| ‘аб| ‘эб| ‘Эб| ‘уб| ‘тб| ‘Тб| ‘шб| ‘Шб| ‘ʻб| ‘ʼб| ‘'б| ‘‘б| ‘’б| ‘`б| ‘0б| ‘_б| ‘.б| ‘{б| ‘}б| ‘-б| ‘ б| ‘жб| ‘Éб| ‘ıб
+cyrillic	b’ob|b’Ob|b’gb|b’Gb|b’yb|b’Yb|b’ab|b’eb|b’Eb|b’ub|b’tb|b’Tb|b’şb|b’Şb|b’ʻb|b’ʼb|b’'b|b’‘b|b’’b|b’`b|b’0b|b’_b|b’.b|b’{b|b’}b|b’-b|b’ b|b’жb|b’Éb|b’ıb	бъоб|бъОб|бъгб|бъГб|бъйб|бъЙб|бъаб|бъэб|бъЭб|бъуб|бътб|бъТб|бъшб|бъШб|б’ʻб|б’ʼб|б’'б|б’‘б|б’’б|б’`б|б’0б|б’_б|б’.б|б’{б|б’}б|б’-б|б’ б|б’жб|б’Éб|б’ıб
+cyrillic	 ’ob| ’Ob| ’gb| ’Gb| ’yb| ’Yb| ’ab| ’eb| ’Eb| ’ub| ’tb| ’Tb| ’şb| ’Şb| ’ʻb| ’ʼb| ’'b| ’‘b| ’’b| ’`b| ’0b| ’_b| ’.b| ’{b| ’}b| ’-b| ’ b| ’жb| ’Éb| ’ıb	 ’об| ’Об| ’гб| ’Гб| ’йб| ’Йб| ’аб| ’эб| ’Эб| ’уб| ’тб| ’Тб| ’шб| ’Шб| ’ʻб| ’ʼб| ’'б| ’‘б| ’’б| ’`б| ’0б| ’_б| ’.б| ’{б| ’}б| ’-б| ’ б| ’жб| ’Éб| ’ıб
+cyrillic	b`ob|b`Ob|b`gb|b`Gb|b`yb|b`Yb|b`ab|b`eb|b`Eb|b`ub|b`tb|b`Tb|b`şb|b`Şb|b`ʻb|b`ʼb|b`'b|b`‘b|b`’b|b``b|b`0b|b`_b|b`.b|b`{b|b`}b|b`-b|b` b|b`жb|b`Éb|b`ıb	б`об|б`Об|б`гб|б`Гб|б`йб|б`Йб|б`аб|б`эб|б`Эб|б`уб|б`тб|б`Тб|б`шб|б`Шб|б`ʻб|б`ʼб|б`'б|б`‘б|б`’б|б``б|б`0б|б`_б|б`.б|б`{б|б`}б|б`-б|б` б|б`жб|б`Éб|б`ıб
+cyrillic	 `ob| `Ob| `gb| `Gb| `yb| `Yb| `ab| `eb| `Eb| `ub| `tb| `Tb| `şb| `Şb| `ʻb| `ʼb| `'b| `‘b| `’b| ``b| `0b| `_b| `.b| `{b| `}b| `-b| ` b| `жb| `Éb| `ıb	 `об| `Об| `гб| `Гб| `йб| `Йб| `аб| `эб| `Эб| `уб| `тб| `Тб| `шб| `Шб| `ʻб| `ʼб| `'б| `‘б| `’б| ``б| `0б| `_б| `.б| `{б| `}б| `-б| ` б| `жб| `Éб| `ıб
+cyrillic	b0ob|b0Ob|b0gb|b0Gb|b0yb|b0Yb|b0ab|b0eb|b0Eb|b0ub|b0tb|b0Tb|b0şb|b0Şb|b0ʻb|b0ʼb|b0'b|b0‘b|b0’b|b0`b|b00b|b0_b|b0.b|b0{b|b0}b|b0-b|b0 b|b0жb|b0Éb|b0ıb	б0об|б0Об|б0гб|б0Гб|б0йб|б0Йб|б0аб|б0эб|б0Эб|б0уб|б0тб|б0Тб|б0шб|б0Шб|б0ʻб|б0ʼб|б0'б|б0‘б|б0’б|б0`б|б00б|б0_б|б0.б|б0{б|б0}б|б0-б|б0 б|б0жб|б0Éб|б0ıб
+cyrillic	 0ob| 0Ob| 0gb| 0Gb| 0yb| 0Yb| 0ab| 0eb| 0Eb| 0ub| 0tb| 0Tb| 0şb| 0Şb| 0ʻb| 0ʼb| 0'b| 0‘b| 0’b| 0`b| 00b| 0_b| 0.b| 0{b| 0}b| 0-b| 0 b| 0жb| 0Éb| 0ıb	 0об| 0Об| 0гб| 0Гб| 0йб| 0Йб| 0аб| 0эб| 0Эб| 0уб| 0тб| 0Тб| 0шб| 0Шб| 0ʻб| 0ʼб| 0'б| 0‘б| 0’б| 0`б| 00б| 0_б| 0.б| 0{б| 0}б| 0-б| 0 б| 0жб| 0Éб| 0ıб
+cyrillic	b_ob|b_Ob|b_gb|b_Gb|b_yb|b_Yb|b_ab|b_eb|b_Eb|b_ub|b_tb|b_Tb|b_şb|b_Şb|b_ʻb|b_ʼb|b_'b|b_‘b|b_’b|b_`b|b_0b|b__b|b_.b|b_{b|b_}b|b_-b|b_ b|b_жb|b_Éb|b_ıb	б_об|б_Об|б_гб|б_Гб|б_йб|б_Йб|б_аб|б_эб|б_Эб|б_уб|б_тб|б_Тб|б_шб|б_Шб|б_ʻб|б_ʼб|б_'б|б_‘б|б_’б|б_`б|б_0б|б__б|б_.б|б_{б|б_}б|б_-б|б_ б|б_жб|б_Éб|б_ıб
+cyrillic	 _ob| _Ob| _gb| _Gb| _yb| _Yb| _ab| _eb| _Eb| _ub| _tb| _Tb| _şb| _Şb| _ʻb| _ʼb| _'b| _‘b| _’b| _`b| _0b| __b| _.b| _{b| _}b| _-b| _ b| _жb| _Éb| _ıb	 _об| _Об| _гб| _Гб| _йб| _Йб| _аб| _эб| _Эб| _уб| _тб| _Тб| _шб| _Шб| _ʻб| _ʼб| _'б| _‘б| _’б| _`б| _0б| __б| _.б| _{б| _}б| _-б| _ б| _жб| _Éб| _ıб
+cyrillic	b.ob|b.Ob|b.gb|b.Gb|b.yb|b.Yb|b.ab|b.eb|b.Eb|b.ub|b.tb|b.Tb|b.şb|b.Şb|b.ʻb|b.ʼb|b.'b|b.‘b|b.’b|b.`b|b.0b|b._b|b..b|b.{b|b.}b|b.-b|b. b|b.жb|b.Éb|b.ıb	б.ob|б.Об|б.gb|б.Гб|б.yb|б.Йб|б.ab|б.eb|б.Эб|б.ub|б.tb|б.Тб|б.шб|б.Шб|б.ʻб|б.ʼб|б.'б|б.‘б|б.’б|б.`б|б.0b|б._б|б..б|б.{б|б.}б|б.-б|б. б|б.жб|б.Éб|б.ıб
+cyrillic	 .ob| .Ob| .gb| .Gb| .yb| .Yb| .ab| .eb| .Eb| .ub| .tb| .Tb| .şb| .Şb| .ʻb| .ʼb| .'b| .‘b| .’b| .`b| .0b| ._b| ..b| .{b| .}b| .-b| . b| .жb| .Éb| .ıb	 .ob| .Об| .gb| .Гб| .yb| .Йб| .ab| .eb| .Эб| .ub| .tb| .Тб| .шб| .Шб| .ʻб| .ʼб| .'б| .‘б| .’б| .`б| .0b| ._б| ..б| .{б| .}б| .-б| . б| .жб| .Éб| .ıб
+cyrillic	b{ob|b{Ob|b{gb|b{Gb|b{yb|b{Yb|b{ab|b{eb|b{Eb|b{ub|b{tb|b{Tb|b{şb|b{Şb|b{ʻb|b{ʼb|b{'b|b{‘b|b{’b|b{`b|b{0b|b{_b|b{.b|b{{b|b{}b|b{-b|b{ b|b{жb|b{Éb|b{ıb	б{об|б{Об|б{гб|б{Гб|б{йб|б{Йб|б{аб|б{эб|б{Эб|б{уб|б{тб|б{Тб|б{шб|б{Шб|б{ʻб|б{ʼб|б{'б|б{‘б|б{’б|б{`б|б{0б|б{_б|б{.б|б{{б|б{}б|б{-б|б{ б|б{жб|б{Éб|б{ıб
+cyrillic	 {ob| {Ob| {gb| {Gb| {yb| {Yb| {ab| {eb| {Eb| {ub| {tb| {Tb| {şb| {Şb| {ʻb| {ʼb| {'b| {‘b| {’b| {`b| {0b| {_b| {.b| {{b| {}b| {-b| { b| {жb| {Éb| {ıb	 {об| {Об| {гб| {Гб| {йб| {Йб| {аб| {эб| {Эб| {уб| {тб| {Тб| {шб| {Шб| {ʻб| {ʼб| {'б| {‘б| {’б| {`б| {0б| {_б| {.б| {{б| {}б| {-б| { б| {жб| {Éб| {ıб
+cyrillic	b}ob|b}Ob|b}gb|b}Gb|b}yb|b}Yb|b}ab|b}eb|b}Eb|b}ub|b}tb|b}Tb|b}şb|b}Şb|b}ʻb|b}ʼb|b}'b|b}‘b|b}’b|b}`b|b}0b|b}_b|b}.b|b}{b|b}}b|b}-b|b} b|b}жb|b}Éb|b}ıb	б}об|б}Об|б}гб|б}Гб|б}йб|б}Йб|б}аб|б}эб|б}Эб|б}уб|б}тб|б}Тб|б}шб|б}Шб|б}ʻб|б}ʼб|б}'б|б}‘б|б}’б|б}`б|б}0б|б}_б|б}.б|б}{б|б}}б|б}-б|б} б|б}жб|б}Éб|б}ıб
+cyrillic	 }ob| }Ob| }gb| }Gb| }yb| }Yb| }ab| }eb| }Eb| }ub| }tb| }Tb| }şb| }Şb| }ʻb| }ʼb| }'b| }‘b| }’b| }`b| }0b| }_b| }.b| }{b| }}b| }-b| } b| }жb| }Éb| }ıb	 }об| }Об| }гб| }Гб| }йб| }Йб| }аб| }эб| }Эб| }уб| }тб| }Тб| }шб| }Шб| }ʻб| }ʼб| }'б| }‘б| }’б| }`б| }0б| }_б| }.б| }{б| }}б| }-б| } б| }жб| }Éб| }ıб
+cyrillic	b-ob|b-Ob|b-gb|b-Gb|b-yb|b-Yb|b-ab|b-eb|b-Eb|b-ub|b-tb|b-Tb|b-şb|b-Şb|b-ʻb|b-ʼb|b-'b|b-‘b|b-’b|b-`b|b-0b|b-_b|b-.b|b-{b|b-}b|b--b|b- b|b-жb|b-Éb|b-ıb	б-об|б-Об|б-гб|б-Гб|б-йб|б-Йб|б-аб|б-эб|б-Эб|б-уб|б-тб|б-Тб|б-шб|б-Шб|б-ʻб|б-ʼб|б-'б|б-‘б|б-’б|б-`б|б-0б|б-_б|б-.б|б-{б|б-}б|б--б|б- б|б-жб|б-Éб|б-ıб
+cyrillic	 -ob| -Ob| -gb| -Gb| -yb| -Yb| -ab| -eb| -Eb| -ub| -tb| -Tb| -şb| -Şb| -ʻb| -ʼb| -'b| -‘b| -’b| -`b| -0b| -_b| -.b| -{b| -}b| --b| - b| -жb| -Éb| -ıb	 -об| -Об| -гб| -Гб| -йб| -Йб| -аб| -эб| -Эб| -уб| -тб| -Тб| -шб| -Шб| -ʻб| -ʼб| -'б| -‘б| -’б| -`б| -0б| -_б| -.б| -{б| -}б| --б| - б| -жб| -Éб| -ıб
+cyrillic	b ob|b Ob|b gb|b Gb|b yb|b Yb|b ab|b eb|b Eb|b ub|b tb|b Tb|b şb|b Şb|b ʻb|b ʼb|b 'b|b ‘b|b ’b|b `b|b 0b|b _b|b .b|b {b|b }b|b -b|b  b|b жb|b Éb|b ıb	б об|б Об|б гб|б Гб|б йб|б Йб|б аб|б эб|б Эб|б уб|б тб|б Тб|б шб|б Шб|б ʻб|б ʼб|б 'б|б ‘б|б ’б|б `б|б 0б|б _б|б .б|б {б|б }б|б -б|б  б|б жб|б Éб|б ıб
+cyrillic	  ob|  Ob|  gb|  Gb|  yb|  Yb|  ab|  eb|  Eb|  ub|  tb|  Tb|  şb|  Şb|  ʻb|  ʼb|  'b|  ‘b|  ’b|  `b|  0b|  _b|  .b|  {b|  }b|  -b|   b|  жb|  Éb|  ıb	  об|  Об|  гб|  Гб|  йб|  Йб|  аб|  эб|  Эб|  уб|  тб|  Тб|  шб|  Шб|  ʻб|  ʼб|  'б|  ‘б|  ’б|  `б|  0б|  _б|  .б|  {б|  }б|  -б|   б|  жб|  Éб|  ıб
+cyrillic	bжob|bжOb|bжgb|bжGb|bжyb|bжYb|bжab|bжeb|bжEb|bжub|bжtb|bжTb|bжşb|bжŞb|bжʻb|bжʼb|bж'b|bж‘b|bж’b|bж`b|bж0b|bж_b|bж.b|bж{b|bж}b|bж-b|bж b|bжжb|bжÉb|bжıb	бжоб|бжОб|бжгб|бжГб|бжйб|бжЙб|бжаб|бжэб|бжЭб|бжуб|бжтб|бжТб|бжшб|бжШб|бжʻб|бжʼб|бж'б|бж‘б|бж’б|бж`б|бж0б|бж_б|бж.б|бж{б|бж}б|бж-б|бж б|бжжб|бжÉб|бжıб
+cyrillic	 жob| жOb| жgb| жGb| жyb| жYb| жab| жeb| жEb| жub| жtb| жTb| жşb| жŞb| жʻb| жʼb| ж'b| ж‘b| ж’b| ж`b| ж0b| ж_b| ж.b| ж{b| ж}b| ж-b| ж b| жжb| жÉb| жıb	 жоб| жОб| жгб| жГб| жйб| жЙб| жаб| жэб| жЭб| жуб| жтб| жТб| жшб| жШб| жʻб| жʼб| ж'б| ж‘б| ж’б| ж`б| ж0б| ж_б| ж.б| ж{б| ж}б| ж-б| ж б| жжб| жÉб| жıб
+cyrillic	bÉob|bÉOb|bÉgb|bÉGb|bÉyb|bÉYb|bÉab|bÉeb|bÉEb|bÉub|bÉtb|bÉTb|bÉşb|bÉŞb|bÉʻb|bÉʼb|bÉ'b|bÉ‘b|bÉ’b|bÉ`b|bÉ0b|bÉ_b|bÉ.b|bÉ{b|bÉ}b|bÉ-b|bÉ b|bÉжb|bÉÉb|bÉıb	бÉоб|бÉОб|бÉгб|бÉГб|бÉйб|бÉЙб|бÉаб|бÉэб|бÉЭб|бÉуб|бÉтб|бÉТб|бÉшб|бÉШб|бÉʻб|бÉʼб|бÉ'б|бÉ‘б|бÉ’б|бÉ`б|бÉ0б|бÉ_б|бÉ.б|бÉ{б|бÉ}б|бÉ-б|бÉ б|бÉжб|бÉÉб|бÉıб
+cyrillic	 Éob| ÉOb| Égb| ÉGb| Éyb| ÉYb| Éab| Éeb| ÉEb| Éub| Étb| ÉTb| Éşb| ÉŞb| Éʻb| Éʼb| É'b| É‘b| É’b| É`b| É0b| É_b| É.b| É{b| É}b| É-b| É b| Éжb| ÉÉb| Éıb	 Éоб| ÉОб| Éгб| ÉГб| Éйб| ÉЙб| Éаб| Éэб| ÉЭб| Éуб| Éтб| ÉТб| Éшб| ÉШб| Éʻб| Éʼб| É'б| É‘б| É’б| É`б| É0б| É_б| É.б| É{б| É}б| É-б| É б| Éжб| ÉÉб| Éıб
+cyrillic	bıob|bıOb|bıgb|bıGb|bıyb|bıYb|bıab|bıeb|bıEb|bıub|bıtb|bıTb|bışb|bıŞb|bıʻb|bıʼb|bı'b|bı‘b|bı’b|bı`b|bı0b|bı_b|bı.b|bı{b|bı}b|bı-b|bı b|bıжb|bıÉb|bııb	бıоб|бıОб|бıгб|бıГб|бıйб|бıЙб|бıаб|бıэб|бıЭб|бıуб|бıтб|бıТб|бıшб|бıШб|бıʻб|бıʼб|бı'б|бı‘б|бı’б|бı`б|бı0б|бı_б|бı.б|бı{б|бı}б|бı-б|бı б|бıжб|бıÉб|бııб
+cyrillic	 ıob| ıOb| ıgb| ıGb| ıyb| ıYb| ıab| ıeb| ıEb| ıub| ıtb| ıTb| ışb| ıŞb| ıʻb| ıʼb| ı'b| ı‘b| ı’b| ı`b| ı0b| ı_b| ı.b| ı{b| ı}b| ı-b| ı b| ıжb| ıÉb| ııb	 ıоб| ıОб| ıгб| ıГб| ıйб| ıЙб| ıаб| ıэб| ıЭб| ıуб| ıтб| ıТб| ıшб| ıШб| ıʻб| ıʼб| ı'б| ı‘б| ı’б| ı`б| ı0б| ı_б| ı.б| ı{б| ı}б| ı-б| ı б| ıжб| ıÉб| ııб
+cyrillic		
+cyrillic	 	 
+cyrillic	a	а
+cyrillic	A	A
+cyrillic	e	э
+cyrillic	E	E
+cyrillic	Ishoq	Исҳоқ
+cyrillic	ISHOQ	ISHOQ
+cyrillic	Oçiş	Очиш
+cyrillic	OÇIŞ	ОЧИШ
+cyrillic	şahar	шаҳар
+cyrillic	Çoy	Чой
+cyrillic	Özbekiston	Ўзбекистон
+cyrillic	ĞALABA	ҒАЛАБА
+cyrillic	wifi	вифи
+cyrillic	cent	цент
+cyrillic	oʻzbek	ўзбек
+cyrillic	Oʻzbek	Ўзбек
+cyrillic	o‘zbek	ўзбек
+cyrillic	o’zbek	оъзбек
+cyrillic	o'zbek	оъзбек
+cyrillic	gʻoz	ғоз
+cyrillic	Gʻoz	Ғоз
+cyrillic	G‘OZ	ҒОЗ
+cyrillic	g'oz	гъоз
+cyrillic	oʻe	ўэ
+cyrillic	oʻ'a	ў'а
+cyrillic	oʻ	ў
+cyrillic	g‘	ғ
+cyrillic	yoz	ёз
+cyrillic	yaxşi	яхши
+cyrillic	yulduz	юлдуз
+cyrillic	yetti	етти
+cyrillic	Yoz	Ёз
+cyrillic	YOZ	YOZ
+cyrillic	yOZ	ёЗ
+cyrillic	Yaxşi	Яхши
+cyrillic	Yulduz	Юлдуз
+cyrillic	Yetti	Етти
+cyrillic	yyo	йё
+cyrillic	yöq	йўқ
+cyrillic	yoʻq	ёъқ
+cyrillic	may	май
+cyrillic	yilyo	йилё
+cyrillic	ekran	экран
+cyrillic	Ekran	Экран
+cyrillic	kema	кема
+cyrillic	poema	поема
+cyrillic	aeroport	аеропорт
+cyrillic	a'e	аъэ
+cyrillic	eski e	эски э
+cyrillic	yee	ее
+cyrillic	elektr energiya	электр энергия
+cyrillic	maʼlumot	маълумот
+cyrillic	ma'lumot	маълумот
+cyrillic	ma‘lumot	маълумот
+cyrillic	ma’no	маъно
+cyrillic	maʻno	маъно
+cyrillic	'qöştirnoq'	'қўштирноқ'
+cyrillic	san'at'	санъат'
+cyrillic	o''z	о''з
+cyrillic	sunʼiy	сунъий
+cyrillic	aʼ	аʼ
+cyrillic	ʼa	ʼа
+cyrillic	a`b	а`б
+cyrillic	«Bitik»ni	«Bitik»ни
+cyrillic	Word fayli	Word файли
+cyrillic	word	ворд
+cyrillic	WORD	WORD
+cyrillic	Wordga	Вордга
+cyrillic	Bitikda	Битикда
+cyrillic	PDF	PDF
+cyrillic	Pdf	Пдф
+cyrillic	PDFni	ПДФни
+cyrillic	A4	A4
+cyrillic	Aa	Aa
+cyrillic	mm	mm
+cyrillic	MM	MM
+cyrillic	Ctrl+S	Ctrl+S
+cyrillic	JSON yozuv	JSON ёзув
+cyrillic	MP4 video	MP4 видео
+cyrillic	OneNote daftari	OneNote дафтари
+cyrillic	New	New
+cyrillic	Newton	Невтон
+cyrillic	Word's	Вордъс
+cyrillic	WordʼExcel	ВордъЭхцел
+cyrillic	Times New Roman	Times New Roman
+cyrillic	PT Serif	PT Serif
+cyrillic	B	B
+cyrillic	BÖ	БЎ
+cyrillic	AB	AB
+cyrillic	Öz	Ўз
+cyrillic	İstanbul	İстанбул
+cyrillic	ıssıq	ıссıқ
+cyrillic	été	éтé
+cyrillic	.docx fayl	.docx файл
+cyrillic	.doc.	.doc.
+cyrillic	fayl.pdf	файл.pdf
+cyrillic	fayl.PDF	файл.PDF
+cyrillic	.toolong	.тоолонг
+cyrillic	.a	.а
+cyrillic	.ab	.ab
+cyrillic	.abcde	.abcde
+cyrillic	.abcdef	.абцдеф
+cyrillic	.docX	.доцХ
+cyrillic	.doc_	.доц_
+cyrillic	.docö	.docў
+cyrillic	.mp4	.mp4
+cyrillic	gap.keyin gap	гап.keyin гап
+cyrillic	gap. Keyin	гап. Кейин
+cyrillic	...ab	...ab
+cyrillic	part1.rar	парт1.rar
+cyrillic	1.5 mm	1.5 mm
+cyrillic	{n} ta	{n} та
+cyrillic	{n}-sahifa	{n}-саҳифа
+cyrillic	{nom	{ном
+cyrillic	{}	{}
+cyrillic	{n o}	{н о}
+cyrillic	{{n}}	{{n}}
+cyrillic	{ö}	{ў}
+cyrillic	{n_1}ta	{n_1}та
+cyrillic	a{n}e	а{n}э
+cyrillic	{n}e	{n}э
+cyrillic	{a{b}c}	{а{b}ц}
+cyrillic	e{e}e	э{e}э
+cyrillic	Файл	Файл
+cyrillic	Сақлаш	Сақлаш
+cyrillic	Файл oçiş	Файл очиш
+cyrillic	жe	жэ
+cyrillic	Ўзбек ва lotin	Ўзбек ва лотин
+cyrillic	№ 5	№ 5
+cyrillic	10 MB	10 MB
+cyrillic	12-dekabr	12-декабр
+cyrillic	e-poçta	э-почта
+cyrillic	e_poçta	э_почта
+cyrillic	😀 kulgi	😀 кулги
+cyrillic	a\tb\nc	а\tб\nц
+cyrillic	\\n	\\н
+pick	\N	\N	uz
+pick			uz
+pick		ru	ru
+pick	UZ	ru	ru
+pick	de	en-US	en
+pick	uz-Cyrl	uz	uz
+pick	 uz	ru	ru
+pick	uz	ru-RU	uz
+pick	uzc	en	uzc
+pick	kaa	en	kaa
+pick	ru	en	ru
+pick	en	ru	en
+pick	\N	uz	uz
+pick	\N	uz-UZ	uz
+pick	\N	uz-Latn-UZ	uz
+pick	\N	uz-Cyrl	uzc
+pick	\N	uz-Cyrl-UZ	uzc
+pick	\N	UZ-CYRL-uz	uzc
+pick	\N	uz_Cyrl_UZ	uz
+pick	\N	uz-Arab-AF	uz
+pick	\N	kaa	kaa
+pick	\N	kaa-UZ	kaa
+pick	\N	kaa-Cyrl	kaa
+pick	\N	KAA	kaa
+pick	\N	ka-GE	uz
+pick	\N	ru	ru
+pick	\N	ru-RU	ru
+pick	\N	RU	ru
+pick	\N	r	uz
+pick	\N	en	en
+pick	\N	en-GB	en
+pick	\N	EN-us	en
+pick	\N	eng	en
+pick	\N	kk-KZ	uz
+pick	\N	tr-TR	uz
+pick	\N	zz	uz
+pick	\N	-ru	uz
+date	2026	1	1	uz	2026-yil 1-yanvar	1-yanvar	1-yan	1-yan 2026
+date	2026	1	1	uzc	2026 йил 1 январ	1 январ	1-янв	1-янв 2026
+date	2026	1	1	kaa	2026-jıl 1-yanvar	1-yanvar	1-yan	1-yan 2026
+date	2026	1	1	ru	1 января 2026 г.	1 января	1 янв	1 янв 2026
+date	2026	1	1	en	January 1, 2026	January 1	Jan 1	Jan 1 2026
+date	1999	1	28	uz	1999-yil 28-yanvar	28-yanvar	28-yan	28-yan 1999
+date	1999	1	28	uzc	1999 йил 28 январ	28 январ	28-янв	28-янв 1999
+date	1999	1	28	kaa	1999-jıl 28-yanvar	28-yanvar	28-yan	28-yan 1999
+date	1999	1	28	ru	28 января 1999 г.	28 января	28 янв	28 янв 1999
+date	1999	1	28	en	January 28, 1999	January 28	Jan 28	Jan 28 1999
+date	2026	2	2	uz	2026-yil 2-fevral	2-fevral	2-fev	2-fev 2026
+date	2026	2	2	uzc	2026 йил 2 феврал	2 феврал	2-фев	2-фев 2026
+date	2026	2	2	kaa	2026-jıl 2-fevral	2-fevral	2-fev	2-fev 2026
+date	2026	2	2	ru	2 февраля 2026 г.	2 февраля	2 фев	2 фев 2026
+date	2026	2	2	en	February 2, 2026	February 2	Feb 2	Feb 2 2026
+date	1999	2	28	uz	1999-yil 28-fevral	28-fevral	28-fev	28-fev 1999
+date	1999	2	28	uzc	1999 йил 28 феврал	28 феврал	28-фев	28-фев 1999
+date	1999	2	28	kaa	1999-jıl 28-fevral	28-fevral	28-fev	28-fev 1999
+date	1999	2	28	ru	28 февраля 1999 г.	28 февраля	28 фев	28 фев 1999
+date	1999	2	28	en	February 28, 1999	February 28	Feb 28	Feb 28 1999
+date	2026	3	3	uz	2026-yil 3-mart	3-mart	3-mar	3-mar 2026
+date	2026	3	3	uzc	2026 йил 3 март	3 март	3-мар	3-мар 2026
+date	2026	3	3	kaa	2026-jıl 3-mart	3-mart	3-mar	3-mar 2026
+date	2026	3	3	ru	3 марта 2026 г.	3 марта	3 мар	3 мар 2026
+date	2026	3	3	en	March 3, 2026	March 3	Mar 3	Mar 3 2026
+date	1999	3	28	uz	1999-yil 28-mart	28-mart	28-mar	28-mar 1999
+date	1999	3	28	uzc	1999 йил 28 март	28 март	28-мар	28-мар 1999
+date	1999	3	28	kaa	1999-jıl 28-mart	28-mart	28-mar	28-mar 1999
+date	1999	3	28	ru	28 марта 1999 г.	28 марта	28 мар	28 мар 1999
+date	1999	3	28	en	March 28, 1999	March 28	Mar 28	Mar 28 1999
+date	2026	4	4	uz	2026-yil 4-aprel	4-aprel	4-apr	4-apr 2026
+date	2026	4	4	uzc	2026 йил 4 апрел	4 апрел	4-апр	4-апр 2026
+date	2026	4	4	kaa	2026-jıl 4-aprel	4-aprel	4-apr	4-apr 2026
+date	2026	4	4	ru	4 апреля 2026 г.	4 апреля	4 апр	4 апр 2026
+date	2026	4	4	en	April 4, 2026	April 4	Apr 4	Apr 4 2026
+date	1999	4	28	uz	1999-yil 28-aprel	28-aprel	28-apr	28-apr 1999
+date	1999	4	28	uzc	1999 йил 28 апрел	28 апрел	28-апр	28-апр 1999
+date	1999	4	28	kaa	1999-jıl 28-aprel	28-aprel	28-apr	28-apr 1999
+date	1999	4	28	ru	28 апреля 1999 г.	28 апреля	28 апр	28 апр 1999
+date	1999	4	28	en	April 28, 1999	April 28	Apr 28	Apr 28 1999
+date	2026	5	5	uz	2026-yil 5-may	5-may	5-may	5-may 2026
+date	2026	5	5	uzc	2026 йил 5 май	5 май	5-май	5-май 2026
+date	2026	5	5	kaa	2026-jıl 5-may	5-may	5-may	5-may 2026
+date	2026	5	5	ru	5 мая 2026 г.	5 мая	5 мая	5 мая 2026
+date	2026	5	5	en	May 5, 2026	May 5	May 5	May 5 2026
+date	1999	5	27	uz	1999-yil 27-may	27-may	27-may	27-may 1999
+date	1999	5	27	uzc	1999 йил 27 май	27 май	27-май	27-май 1999
+date	1999	5	27	kaa	1999-jıl 27-may	27-may	27-may	27-may 1999
+date	1999	5	27	ru	27 мая 1999 г.	27 мая	27 мая	27 мая 1999
+date	1999	5	27	en	May 27, 1999	May 27	May 27	May 27 1999
+date	2026	6	6	uz	2026-yil 6-iyun	6-iyun	6-iyu	6-iyu 2026
+date	2026	6	6	uzc	2026 йил 6 июн	6 июн	6-июн	6-июн 2026
+date	2026	6	6	kaa	2026-jıl 6-iyun	6-iyun	6-iyu	6-iyu 2026
+date	2026	6	6	ru	6 июня 2026 г.	6 июня	6 июн	6 июн 2026
+date	2026	6	6	en	June 6, 2026	June 6	Jun 6	Jun 6 2026
+date	1999	6	26	uz	1999-yil 26-iyun	26-iyun	26-iyu	26-iyu 1999
+date	1999	6	26	uzc	1999 йил 26 июн	26 июн	26-июн	26-июн 1999
+date	1999	6	26	kaa	1999-jıl 26-iyun	26-iyun	26-iyu	26-iyu 1999
+date	1999	6	26	ru	26 июня 1999 г.	26 июня	26 июн	26 июн 1999
+date	1999	6	26	en	June 26, 1999	June 26	Jun 26	Jun 26 1999
+date	2026	7	7	uz	2026-yil 7-iyul	7-iyul	7-iyu	7-iyu 2026
+date	2026	7	7	uzc	2026 йил 7 июл	7 июл	7-июл	7-июл 2026
+date	2026	7	7	kaa	2026-jıl 7-iyul	7-iyul	7-iyu	7-iyu 2026
+date	2026	7	7	ru	7 июля 2026 г.	7 июля	7 июл	7 июл 2026
+date	2026	7	7	en	July 7, 2026	July 7	Jul 7	Jul 7 2026
+date	1999	7	25	uz	1999-yil 25-iyul	25-iyul	25-iyu	25-iyu 1999
+date	1999	7	25	uzc	1999 йил 25 июл	25 июл	25-июл	25-июл 1999
+date	1999	7	25	kaa	1999-jıl 25-iyul	25-iyul	25-iyu	25-iyu 1999
+date	1999	7	25	ru	25 июля 1999 г.	25 июля	25 июл	25 июл 1999
+date	1999	7	25	en	July 25, 1999	July 25	Jul 25	Jul 25 1999
+date	2026	8	8	uz	2026-yil 8-avgust	8-avgust	8-avg	8-avg 2026
+date	2026	8	8	uzc	2026 йил 8 август	8 август	8-авг	8-авг 2026
+date	2026	8	8	kaa	2026-jıl 8-avgust	8-avgust	8-avg	8-avg 2026
+date	2026	8	8	ru	8 августа 2026 г.	8 августа	8 авг	8 авг 2026
+date	2026	8	8	en	August 8, 2026	August 8	Aug 8	Aug 8 2026
+date	1999	8	24	uz	1999-yil 24-avgust	24-avgust	24-avg	24-avg 1999
+date	1999	8	24	uzc	1999 йил 24 август	24 август	24-авг	24-авг 1999
+date	1999	8	24	kaa	1999-jıl 24-avgust	24-avgust	24-avg	24-avg 1999
+date	1999	8	24	ru	24 августа 1999 г.	24 августа	24 авг	24 авг 1999
+date	1999	8	24	en	August 24, 1999	August 24	Aug 24	Aug 24 1999
+date	2026	9	9	uz	2026-yil 9-sentabr	9-sentabr	9-sen	9-sen 2026
+date	2026	9	9	uzc	2026 йил 9 сентябр	9 сентябр	9-сен	9-сен 2026
+date	2026	9	9	kaa	2026-jıl 9-sentyabr	9-sentyabr	9-sen	9-sen 2026
+date	2026	9	9	ru	9 сентября 2026 г.	9 сентября	9 сен	9 сен 2026
+date	2026	9	9	en	September 9, 2026	September 9	Sep 9	Sep 9 2026
+date	1999	9	23	uz	1999-yil 23-sentabr	23-sentabr	23-sen	23-sen 1999
+date	1999	9	23	uzc	1999 йил 23 сентябр	23 сентябр	23-сен	23-сен 1999
+date	1999	9	23	kaa	1999-jıl 23-sentyabr	23-sentyabr	23-sen	23-sen 1999
+date	1999	9	23	ru	23 сентября 1999 г.	23 сентября	23 сен	23 сен 1999
+date	1999	9	23	en	September 23, 1999	September 23	Sep 23	Sep 23 1999
+date	2026	10	10	uz	2026-yil 10-oktabr	10-oktabr	10-okt	10-okt 2026
+date	2026	10	10	uzc	2026 йил 10 октябр	10 октябр	10-окт	10-окт 2026
+date	2026	10	10	kaa	2026-jıl 10-oktyabr	10-oktyabr	10-okt	10-okt 2026
+date	2026	10	10	ru	10 октября 2026 г.	10 октября	10 окт	10 окт 2026
+date	2026	10	10	en	October 10, 2026	October 10	Oct 10	Oct 10 2026
+date	1999	10	22	uz	1999-yil 22-oktabr	22-oktabr	22-okt	22-okt 1999
+date	1999	10	22	uzc	1999 йил 22 октябр	22 октябр	22-окт	22-окт 1999
+date	1999	10	22	kaa	1999-jıl 22-oktyabr	22-oktyabr	22-okt	22-okt 1999
+date	1999	10	22	ru	22 октября 1999 г.	22 октября	22 окт	22 окт 1999
+date	1999	10	22	en	October 22, 1999	October 22	Oct 22	Oct 22 1999
+date	2026	11	11	uz	2026-yil 11-noyabr	11-noyabr	11-noy	11-noy 2026
+date	2026	11	11	uzc	2026 йил 11 ноябр	11 ноябр	11-ноя	11-ноя 2026
+date	2026	11	11	kaa	2026-jıl 11-noyabr	11-noyabr	11-noy	11-noy 2026
+date	2026	11	11	ru	11 ноября 2026 г.	11 ноября	11 ноя	11 ноя 2026
+date	2026	11	11	en	November 11, 2026	November 11	Nov 11	Nov 11 2026
+date	1999	11	21	uz	1999-yil 21-noyabr	21-noyabr	21-noy	21-noy 1999
+date	1999	11	21	uzc	1999 йил 21 ноябр	21 ноябр	21-ноя	21-ноя 1999
+date	1999	11	21	kaa	1999-jıl 21-noyabr	21-noyabr	21-noy	21-noy 1999
+date	1999	11	21	ru	21 ноября 1999 г.	21 ноября	21 ноя	21 ноя 1999
+date	1999	11	21	en	November 21, 1999	November 21	Nov 21	Nov 21 1999
+date	2026	12	12	uz	2026-yil 12-dekabr	12-dekabr	12-dek	12-dek 2026
+date	2026	12	12	uzc	2026 йил 12 декабр	12 декабр	12-дек	12-дек 2026
+date	2026	12	12	kaa	2026-jıl 12-dekabr	12-dekabr	12-dek	12-dek 2026
+date	2026	12	12	ru	12 декабря 2026 г.	12 декабря	12 дек	12 дек 2026
+date	2026	12	12	en	December 12, 2026	December 12	Dec 12	Dec 12 2026
+date	1999	12	20	uz	1999-yil 20-dekabr	20-dekabr	20-dek	20-dek 1999
+date	1999	12	20	uzc	1999 йил 20 декабр	20 декабр	20-дек	20-дек 1999
+date	1999	12	20	kaa	1999-jıl 20-dekabr	20-dekabr	20-dek	20-dek 1999
+date	1999	12	20	ru	20 декабря 1999 г.	20 декабря	20 дек	20 дек 1999
+date	1999	12	20	en	December 20, 1999	December 20	Dec 20	Dec 20 1999
