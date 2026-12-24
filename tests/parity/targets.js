@@ -63,6 +63,12 @@ const STATES = {
   'home-toast-action': { seed: 'lists', steps: [['hold', '#favList>li:nth-child(3) .cov'], ['click', '.act-sheet [data-a="unfav"]'], ['wait', '.toast .tact']] },
   'home-missing': { seed: 'lists', steps: [['click', '#favList>li:nth-child(2) .cov'], ['wait', '.cov.missing']] },          // the same with a favourite: it stays, with a warning
   'home-focus': { seed: 'lists', keepFocus: true, steps: [['focus', '#recent .rrow[data-i="1"] .rmain']] },          // :focus-visible: the page has not been touched
+  'home-focus-cover': { seed: 'lists', keepFocus: true, steps: [['focus', '#favList>li:nth-child(2) .cov']] },
+  'home-focus-settings': { seed: 'lists', keepFocus: true, steps: [['focus', '#setBtn']] },
+  'home-focus-open': { seed: 'lists', keepFocus: true, steps: [['focus', '#openBtn']] },
+  'home-sheet-keys': { seed: 'lists', keepFocus: true, steps: [['hold', '#recent .rrow[data-i="1"] .rmain'], ['focus', '.act-sheet [data-a="ren"]'], ['wait', '.act-sheet [data-a="ren"]:focus-visible']] },
+  'viewer-pdf-keys': { seed: 'empty', keepFocus: true, steps: [['open', 'qidiruv.pdf'], ['wait', '#pgPill.show'], ['focus', '#pgPill']] },
+  'viewer-menu-keys': { seed: 'empty', keepFocus: true, steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['press', '.vs-row[data-row="find"]', 'ArrowDown'], ['wait', '.vs-row[data-row="page"]:focus-visible']] },
   'home-many': { seed: 'lists', lists: MANY, steps: [['wait', '#favMore']] },
   'home-many-open': { seed: 'lists', lists: MANY, steps: [['click', '#favMore'], ['wait', '#favMore[aria-expanded="true"]']] },
   'home-many-missing': { seed: 'lists', lists: many('Bayonnoma-yanvar oyi.docx'), steps: [['click', '#favList>li:nth-child(2) .cov'], ['wait', '.cov.missing']] },
@@ -89,6 +95,7 @@ const KAA = { kaa: "ǵ is not in the app's font" };
 const FAB_ROOM = { sel: '#hFab', style: { right: '40px', bottom: '60px' } }, TOAST_ROOM = { sel: '.toast', style: { bottom: '80px' } };
 /* with the button beside the caption the strip starts half a device pixel lower, and the browser rounds everything in it the other way: put on a whole one, as in the other states */
 const SHELF_WHOLE = { sel: '#favList', style: { marginTop: '.2px' } };
+const ringed = (sel, style) => ({ sel, style: { position: 'relative', willChange: 'transform', ...style } });
 const LONG = 'Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).pptx', HINT = 'Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi.';
 const TARGETS = {
   // home
@@ -130,7 +137,7 @@ const TARGETS = {
   'name-field-long':  { native: true, state: 'name-dialog-long', sel: '.vdlg .vd-in', expect: { label: 'Tozalaş' } },          // a name that ends in …
   'action-sheet':     { native: true, state: 'home-sheet', sel: '.act-sheet', expect: ['Shartnoma.docx', 'Nomini özgartiriş', 'Bekor qiliş'], hide: ['#home'], atEdge: true, move: { sel: '.act-sheet', style: { marginBottom: '90px' } } },          // four rows of 136.5 px
   'settings-card-rows': { native: true, state: 'settings', sel: '#setMain>.s-card:nth-of-type(4)', expect: ['Maxfiylik siyosati', 'Litsenziyalar', 'Diagnostika'] },          // three rows of 136.5 px
-  // the keyboard's focus ring. The tool does not measure an outline, it asks for a look: see accepted.json
+  // the keyboard's focus ring. In the first two the tool asks for a look at a spot where the ring covers what it would measure: see accepted.json
   'settings-row-focus': { native: true, state: 'settings-keys', sel: '#setMain>.s-card:nth-child(1)', expect: ['Ilova tili'] },
   'switch-row-focus': { native: true, state: 'settings-keys-switch', sel: '#awakeSw', expect: ['Ekran öçmasin'] },
   'name-dialog-keys': { native: true, state: 'name-dialog-keys', sel: '.vdlg', expect: ['Tanlanganlarga qöşiş', 'Bekor qiliş', 'Saqlaş'], hide: ['#viewer'], atEdge: true },          // the ring around a button
@@ -148,6 +155,17 @@ const TARGETS = {
   'recent-row-focus': { native: true, state: 'home-focus', sel: '#recent .rrow[data-i="1"]', expect: ['DOCX', 'Shartnoma.docx'], hide: ['#hFab'] },          // the ring lies inside the row
   'shelf-caption':    { native: true, state: 'home-many', sel: '#favSec .sh-cap', expect: ['Tanlanganlar', '· 5'], langs: LANGS, systemFont: KAA },
   'shelf-caption-open': { native: true, state: 'home-many-open', sel: '#favSec .sh-cap', expect: ['Tanlanganlar', 'Kamroq körsatiş'], langs: LANGS, systemFont: KAA },
+  // the keyboard's focus ring round each kind of thing that has one (inside: menu rows). "surroundings" takes a ring for a part of the shadow and allows
+  // it nothing, so the box is moved to a whole pixel, by less than half of one, where the browser paints it as large as we do (calc: at the two widths it
+  // stands at another part of a pixel). And on its own layer: as a part of the page the corners of a ring come out differently wherever a tile, in which
+  // Chromium paints a page, happens to end: seven pictures of one button at nine places, all whole pixels
+  'btn-primary-focus': { native: true, state: 'name-dialog-keys', sel: '.vdlg [data-a="ok"]', expect: ['Saqlaş'], move: ringed('.vdlg [data-a="ok"]', { left: 'calc(.11px - (100vw - 360px) * .19 / 52)', top: '.16px' }) },
+  'icon-btn-focus':   { native: true, state: 'home-focus-settings', sel: '#setBtn', expect: { label: 'Sozlamalar' }, move: ringed('#setBtn', { left: '.2px' }) },
+  'fav-cover-focus':  { native: true, state: 'home-focus-cover', sel: '#favList>li:nth-child(2) .cov', expect: ['PDF', 'Pasport nusxasi va boşqa hujjatlar'], move: ringed('#favList>li:nth-child(2) .cov', { left: '-.09px' }) },
+  'fab-open-focus':   { native: true, state: 'home-focus-open', sel: '#openBtn', expect: ['Fayl oçiş'], hide: ['#hMain', '#newBtn'], move: ringed('#openBtn', { left: '-23.87px', top: '-39.98px' }) },
+  'page-pill-focus':  { native: true, state: 'viewer-pdf-keys', sel: '#pgPill', expect: ['1 / 3'], hide: ['#vbody'], move: ringed('#pgPill', { left: 'calc((100vw - 360px) * .15 / 52 - .04px)', top: '-60.15px' }) },
+  'menu-row-focus':   { native: true, state: 'viewer-menu-keys', sel: '.vs-row[data-row="page"]', expect: ['Sahifaga ötiş', '1 / 3'], move: { sel: '.vsheet', style: { position: 'relative', top: 'var(--D,-.19px) var(--L,0px)' } } },          // the dark theme has one more row
+  'sheet-row-focus':  { native: true, state: 'home-sheet-keys', sel: '.act-sheet [data-a="ren"]', expect: ['Nomini özgartiriş'], move: ringed('.act-sheet [data-a="ren"]', {}) },
   'shelf-caption-few': { native: true, state: 'home', sel: '#favSec .sh-cap', expect: ['Tanlanganlar'] },
 };
 
