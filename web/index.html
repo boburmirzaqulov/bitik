@@ -297,11 +297,13 @@ svg.i{width:22px;height:22px;flex:none}
 .vfoot .lbl{font-size:var(--sp13,13px);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;flex:none}
 .seg button{border:0;background:none;padding:7px 11px;font-size:var(--sp13-5,13.5px);cursor:pointer}
-/* Smaller text: a thing to tap that is as high as its words is not lower than at 100 % (its height there, with the app's font). Behind
-   data-text="smaller" and nowhere else: from 100 % on a button is its words and its paddings, whatever font draws them. Written for
-   every size, this number made the button 1 px higher where a font with a lower line drew the words. The same below for the button
-   over a table being edited, a step of an archive's path and a sheet's tab. */
-:root[data-text="smaller"] .seg button{min-height:30px}
+/* Smaller text: a thing to tap that is as high as its words is not lower than at 100 %: its height there with the app's font, to the
+   next whole px (30.4 on a phone's dense screen, where a line is a fraction of a px higher than the 16 of a plain one). Behind
+   data-text="smaller" and nowhere else: from 100 % on a button is its words and its paddings, whatever font draws them and whatever
+   the screen. Written for every size, such a number made buttons higher than they were: by 1 px where a font with a lower line
+   drew the words, by a part of one on every phone. The same below for the button over a table being edited, a step of an archive's
+   path and a sheet's tab. */
+:root[data-text="smaller"] .seg button{min-height:31px}
 .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:var(--sp14,14px)}
 .loading div{display:flex;flex-direction:column;align-items:center;gap:12px}
@@ -477,7 +479,7 @@ table.grid td.ed{background:#FFF6CC}
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
 .tabs::-webkit-scrollbar{display:none}
 .tabs button{border:1px solid var(--line);background:var(--chrome);border-radius:8px;padding:7px 12px;font-size:var(--sp13-5,13.5px);white-space:nowrap;cursor:pointer}
-:root[data-text="smaller"] .tabs button{min-height:32px}          /* not lower than at 100 % (.seg button) */
+:root[data-text="smaller"] .tabs button{min-height:33px}          /* not lower than at 100 % (.seg button) */
 .tabs button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 .cellbar{flex:none;background:var(--chrome);border-top:1px solid var(--line);padding-block:7px;font-size:var(--sp13-5,13.5px);display:flex;gap:10px;min-width:0;align-items:center}
 .cellbar b{color:var(--accent);font-variant-numeric:tabular-nums;flex:none}
@@ -2300,12 +2302,12 @@ function readPill(o){
      56 px, so that the last line of the document can still be read above it: a margin under the page's wrapper, and the document itself is
      not touched. It is written on that one element and only when it changes: a variable on #vbody, as this was at first, is inherited, so
      every write had each element of the document styled again (a long one stood still for seconds on every tap that hides the bars). With
-     one line, which is all there is at 100 % and below, nothing is written at all. A switch that is not shown (full screen, the find field)
+     one line nothing is written at all, and never at 100 % and below, where one line is all there is. A switch that is not shown (full screen, the find field)
      has no height and says nothing about the page: its margin stays, and the reader at the end of the text stays where they are. */
   const end = () => vbody.querySelector(':scope > .zwrap');
   const high = window.ResizeObserver ? new ResizeObserver(() => {
     const h = pill.offsetHeight, page = end(); if (!h || !page) return;
-    const more = h > 56 ? h - 56 + 'px' : '';
+    const more = h > 56 && document.documentElement.dataset.text === 'larger' ? h - 56 + 'px' : '';
     if (page.style.marginBottom !== more) page.style.marginBottom = more;
   }) : null;
   if (high) high.observe(pill);

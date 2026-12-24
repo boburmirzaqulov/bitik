@@ -695,7 +695,9 @@ test('at 100 % the viewer\'s own code writes nothing into an open document; with
   await home();
 });
 
-test('at 100 % a button is as high as its words and its paddings, whatever font draws them; what keeps it from shrinking is there below 100 % only', T, async () => {
+test('at 100 % a button is as high as its words and its paddings, whatever font draws them; what keeps it from shrinking is there below 100 % only', T, () => wordsHigh());
+/* On the page that `page` is: the test above on this file's page, and the last test of the file on the screens of phones. */
+async function wordsHigh() {
   await home();
   /* The app's words are drawn with Golos Text, which comes with the app (assets/fonts): on the phone as here. The phone's own font
      draws them until a face has arrived, for letters Golos has not, and for file names in other scripts: Roboto on most phones, whose
@@ -759,7 +761,8 @@ test('at 100 % a button is as high as its words and its paddings, whatever font 
   assert.deepEqual([...seen].sort(), [...SELS].sort(), 'every kind of button was looked at');
   assert.ok(lines.size >= 2, `the fonts have lines of ${[...lines]} px at 14 px: one font only says nothing`);
   await home();
-});
+  return [...lines];
+}
 
 test('the narrow bar is written twice in the CSS, for a narrow screen and for large text: both say the same', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'web', 'index.html'), 'utf8');
@@ -804,4 +807,23 @@ test('the watcher: content wider than a box that scrolls, a new "…", a squeeze
   // and says nothing about a row that wraps, a name that ends in "…" at 100 % as well, or a strip that is there to be scrolled sideways
   assert.deepEqual(await probe(`<div style="overflow-y:auto;height:200px"><div style="display:flex;flex-wrap:wrap">${row}<button style="font:inherit">Oçiş</button></div></div><div style="width:150px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Uzun bir sarlavha, 100 % da ham</div><div class="strip" style="overflow-x:auto;white-space:nowrap">${row.repeat(2)}</div>`, '.strip'), []);
   await home();
+});
+
+/* ================= the same on a phone's screen =================
+   The page of this file has one px of the screen for each px of the CSS, where a line of words is a whole number of px high. A phone has
+   2.625 or 3 (and more), and there a line is a fraction higher or lower: a sheet's tab is 32.33 px high, a step of a path 28.67. A least
+   height read off this machine's whole numbers and written for every size made the buttons higher at 100 % on every phone, with the
+   app's own font, and no comparison made here could see it. The last test of the file, in a browser of its own for each screen: the
+   file's browser is closed first (one at a time: the machines that run this are small). */
+test('on the screens of phones (2.625 and 3 px for one): at 100 % a button is as high as its words and its paddings, whatever font draws them', T, async () => {
+  const { chromium } = require('playwright');
+  await browser.close();
+  for (const ratio of [2.625, 3]) {
+    browser = await chromium.launch({ args: [...app.phoneArgs(ratio), `--blink-settings=minimumFontSize=${L.SMALLEST},minimumLogicalFontSize=${L.SMALLEST}`] });
+    n = await openNative(browser, { viewport: { width: 360, height: 740 }, seed: L.seed(1), reducedMotion: true }); page = n.page;
+    const lines = await wordsHigh();
+    assert.ok(lines.some(l => l % 1), `on a screen of ${ratio} the lines of the fonts are ${lines} px at 14 px: none is a fraction, so this is not such a screen`);
+    assert.deepEqual(page.errors, []);
+    await browser.close();
+  }
 });

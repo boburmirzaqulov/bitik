@@ -363,12 +363,13 @@ val NOT_A_TOKEN = listOf(
     Fixed("grid-template-columns", "auto minmax(0,1fr)", "names as wide as the longest, values take the rest", ".vd-facts"),
 
     // ---- the viewer at other font sizes (docs/large-text.md). The tokens are the sizes at 100 %; these are what a rule does beside them ----
-    // smaller text only (docs/large-text.md, "Below 100 %"): things to tap that are as high as their words are not lower than at 100 % with the app's font.
-    // Never ungated: with another font's line the number made the button higher at 100 %
-    Fixed("min-height", "30px", "smaller text: as high as at 100 % (7 + 16 + 7)", """:root[data-text="smaller"] .seg button"""),
-    Fixed("min-height", "32px", "smaller text: as high as at 100 %", """:root[data-text="smaller"] .tabs button"""),
-    Fixed("min-height", "29px", "smaller text: as high as at 100 %", """:root[data-text="smaller"] .crumbs button"""),
-    Fixed("min-height", "35px", "smaller text: as high as at 100 %", """:root[data-text="smaller"] .editbar .btn"""),
+    // smaller text only (docs/large-text.md, "Below 100 %"): things to tap that are as high as their words are not lower than at 100 % with the app's font
+    // (their height there, to the next whole px: on a dense screen a line is a fraction of a px higher). Never ungated: with another font's line, and on
+    // every phone's screen, the number made the button higher at 100 %
+    Fixed("min-height", "31px", "smaller text: as high as at 100 % (7 + 16.4 + 7)", """:root[data-text="smaller"] .seg button"""),
+    Fixed("min-height", "33px", "smaller text: as high as at 100 % (32.3)", """:root[data-text="smaller"] .tabs button"""),
+    Fixed("min-height", "29px", "smaller text: as high as at 100 % (28.9)", """:root[data-text="smaller"] .crumbs button"""),
+    Fixed("min-height", "35px", "smaller text: as high as at 100 % (34.8)", """:root[data-text="smaller"] .editbar .btn"""),
     // menu row with a value: ValueRow puts the value under the words; here the row's padding takes the icon in (18 + 21 + 14)
     Fixed("gap", "2px 14px", "larger text: space.gap2 between words and the value under them, space.gap14 beside the icon",
         """:root[data-text="larger"] .vs-row:has(.vs-val)"""),
