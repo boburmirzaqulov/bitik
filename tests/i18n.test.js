@@ -28,7 +28,7 @@ test('the fixture has every dictionary key and every kind of record', () => {
   assert.equal(of('lang').length, 5);
   assert.equal(of('letters').length, 1);
   assert.equal(of('date').length, 12 * 2 * 5);
-  for (const kind of ['fill', 'cyrillic', 'pick']) assert.ok(of(kind).length > 30, 'too few records: ' + kind);
+  for (const kind of ['fill', 'cyrillic', 'pick', 'millis']) assert.ok(of(kind).length > 30, 'too few records: ' + kind);
 });
 
 test('a changed word or rule on the web side shows up in the fixture', () => {

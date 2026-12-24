@@ -1,7 +1,5 @@
 package uz.bitik.i18n
 
-import java.math.BigDecimal
-
 /**
  * The words of the interface: T() of web/i18n-core.js. The key is the Uzbek text itself, as in web/i18n-dict.js.
  * Each language's table is built when that language is first asked for and never changes after that.
@@ -11,6 +9,7 @@ object Words {
 
     /**
      * [source] in [lang], its {placeholders} filled from [vars]; one without a value stays as it is written.
+     * Numbers are written as JavaScript writes them (see [jsNumber]).
      * A text that is not in the dictionary comes back in Uzbek (for [Lang.UZC]: in Cyrillic).
      */
     fun t(source: String, lang: Lang, vars: Map<String, Any?> = emptyMap()): String {
@@ -52,12 +51,7 @@ object Words {
         return out.toString()
     }
 
-    /** Numbers as JavaScript writes them: 2.0 is "2" and 12345678.0 has no exponent (it would have one from 1e21 up). */
-    private fun shown(value: Any): String = when {
-        value is Double && value.isFinite() || value is Float && value.isFinite() ->
-            BigDecimal(value.toString()).stripTrailingZeros().toPlainString()
-        else -> value.toString()
-    }
+    private fun shown(value: Any): String = if (value is Number) jsNumber(value) else value.toString()
 
     private val COUNTED = arrayOf("page", "file", "row", "sheet", "slide", "word", "character", "paragraph", "column", "record", "JSON record")
 

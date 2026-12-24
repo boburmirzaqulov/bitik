@@ -1,6 +1,7 @@
 package uz.bitik.i18n
 
 import java.util.Calendar
+import java.util.Date
 import java.util.GregorianCalendar
 import java.util.Locale
 import java.util.TimeZone
@@ -14,12 +15,14 @@ private val MONTHS = mapOf(
 )
 
 /**
- * A calendar day and the ways the interface writes it ([month] is 1 to 12).
+ * A calendar day and the ways the interface writes it ([month] is 1 to 12). Dates are counted as JavaScript counts
+ * them: today's leap year rule for all of time, and the years 1, 0, -1 where history says 1 AD, 1 BC, 2 BC.
+ * A day that does not exist is refused (JavaScript would turn 30 February into 2 March: here it can only be a mistake).
  * Not java.time.LocalDate: that class is missing on Android 7, which the app still supports.
  */
 data class Day(val year: Int, val month: Int, val day: Int) {
     init {
-        require(month in 1..12 && day in 1..31) { "not a day: $year-$month-$day" }
+        require(month in 1..12 && day in 1..daysIn(year, month)) { "not a day: $year-$month-$day" }
     }
 
     /** "2026-yil 12-dekabr", "December 12, 2026": older days in the recent list, the editor's "today's date". */
@@ -58,11 +61,21 @@ data class Day(val year: Int, val month: Int, val day: Int) {
     private fun monthName(lang: Lang) = MONTHS.getValue(lang)[month - 1]
 
     companion object {
+        private fun daysIn(year: Int, month: Int) = when (month) {
+            2 -> if (year % 4 == 0 && year % 100 != 0 || year % 400 == 0) 29 else 28
+            4, 6, 9, 11 -> 30
+            else -> 31
+        }
+
         /** The day it was at [millis] (since 1970) in [zone]. */
         fun of(millis: Long, zone: TimeZone = TimeZone.getDefault()): Day {
             // Calendar.getInstance() would count years the Buddhist way on a phone set to Thai
-            val c = GregorianCalendar(zone, Locale.ROOT).apply { timeInMillis = millis }
-            return Day(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
+            val c = GregorianCalendar(zone, Locale.ROOT).apply {
+                gregorianChange = Date(Long.MIN_VALUE)          // or days before 15 October 1582 would be Julian ones
+                timeInMillis = millis
+            }
+            val year = c.get(Calendar.YEAR).let { if (c.get(Calendar.ERA) == GregorianCalendar.BC) 1 - it else it }
+            return Day(year, c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
         }
     }
 }

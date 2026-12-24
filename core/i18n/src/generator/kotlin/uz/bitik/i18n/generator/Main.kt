@@ -16,7 +16,13 @@ fun main(args: Array<String>) {
     File(output, "uz/bitik/i18n/Dictionary.kt").apply { parentFile.mkdirs() }.writeText(kotlinSource(dictionary))
 }
 
-/** One array per language, so that a language nobody chose is never loaded; the same position is the same row. */
+/** One array per language, so that a language nobody chose is never loaded; the same position is the same row.
+ *
+ * This holds up to about 8,000 rows (there are a few hundred). Then the compiler says "Method too large": filling an array
+ * takes 8 bytes of code per text and a method may have 64 KB. The other limit, 65,535 constants per class, is as near
+ * (two for each different text), so more functions in this object would not help: write the rows in portions of a few
+ * thousand into several objects (Dictionary0, Dictionary1...) and let Words.table() go through them.
+ */
 fun kotlinSource(dictionary: WebDictionary): String = buildString {
     append("// Generated from web/i18n-dict.js by :core:i18n:generateWords. Do not edit.\n")
     append("package uz.bitik.i18n\n\n")

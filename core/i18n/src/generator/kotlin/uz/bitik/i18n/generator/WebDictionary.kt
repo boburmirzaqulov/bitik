@@ -16,6 +16,14 @@ private const val MIDDLE = """; const D = { en: {}, ru: {}, kaa: {} };
     D.uzc = {"""
 private const val TAIL = "; window.BITIK_DICT = D; })();"
 
+// What every JavaScript object has from birth. The web side looks words up in plain objects, so a key or a placeholder
+// with such a name finds a function there and its source code lands on the screen.
+private val OBJECT_MEMBERS = setOf(
+    "constructor", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString", "toString", "valueOf",
+    "__proto__", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
+)
+private val PLACEHOLDER = Regex("""\{(\w+)\}""")
+
 /** Reads web/i18n-dict.js without running it. Accepts only the shape the file has; the rest is a [DictionaryError]. */
 fun parseDictionary(source: String): WebDictionary = Parser(tokens(source)).file()
 
@@ -29,6 +37,8 @@ private class Parser(private val tokens: List<Token>) {
         list("]") {
             val line = here.line
             val row = row()
+            if (isArrayIndex(row.uz)) throw DictionaryError(line, "the key '${row.uz}' is a whole number: JavaScript moves such keys to the front")
+            if (row.uz in OBJECT_MEMBERS) throw DictionaryError(line, "the key '${row.uz}' is the name of something every JavaScript object has")
             if (rows.put(row.uz, row) != null) throw DictionaryError(line, "the key '${row.uz}' is there twice")
         }
         if (rows.isEmpty()) throw DictionaryError(here.line, "the dictionary has no rows")
@@ -66,9 +76,16 @@ private class Parser(private val tokens: List<Token>) {
         at++
     }
 
+    /** "0", "1", "10"... up to 2^32 - 2, but not "01" or "+1". */
+    private fun isArrayIndex(key: String) =
+        key.length <= 10 && key.all { it in '0'..'9' } && (key == "0" || key[0] != '0') && key.toLong() < 4294967295L
+
     private fun text(): String {
         if (here.kind != Kind.TEXT) throw DictionaryError(here.line, "expected a quoted text, found $here")
         if (here.value.isBlank()) throw DictionaryError(here.line, "an empty text")
+        for (m in PLACEHOLDER.findAll(here.value)) {
+            if (m.groupValues[1] in OBJECT_MEMBERS) throw DictionaryError(here.line, "the placeholder ${m.value} has the name of something every JavaScript object has")
+        }
         return tokens[at++].value
     }
 

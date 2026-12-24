@@ -1,6 +1,7 @@
 package uz.bitik.i18n
 
 import java.io.File
+import java.util.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -9,7 +10,7 @@ import kotlin.test.fail
 /** The Kotlin side against tests/fixtures/i18n.tsv: what web/i18n-core.js and web/i18n-dict.js answer. */
 class FixtureTest {
     private val records: Map<String, List<List<String?>>> =
-        File("../../tests/fixtures/i18n.tsv").readText().trimEnd('\n').split('\n')
+        File(System.getProperty("bitik.i18n.fixture") ?: error("run this with Gradle: it says where the fixture is")).readText().trimEnd('\n').split('\n')
             .map { line -> line.split('\t').map(::field) }
             .groupBy({ it[0]!! }, { it.drop(1) })
 
@@ -31,7 +32,7 @@ class FixtureTest {
     }
 
     @Test fun `no kind of record is left unread`() =
-        assertEquals(setOf<String?>("lang", "word", "fill", "letters", "cyrillic", "pick", "date"), records.keys)
+        assertEquals(setOf<String?>("lang", "word", "fill", "letters", "cyrillic", "pick", "date", "millis"), records.keys)
 
     @Test fun languages() {
         val web = of("lang", 5)
@@ -57,7 +58,7 @@ class FixtureTest {
                     else -> error("a value of type $type")
                 }
             }
-            val whole = vars.mapValues { (_, v) -> if (v is Double && v % 1 == 0.0) v.toInt() else v }
+            val whole = vars.mapValues { (_, v) -> if (v is Double && v == v.toInt().toDouble()) v.toInt() else v }
             for (lang in Lang.entries) {
                 same("key: ${r[0]}, values: $vars", lang, r[1 + lang.ordinal], Words.t(r[0]!!, lang, vars))
                 same("key: ${r[0]}, values: $whole", lang, r[1 + lang.ordinal], Words.t(r[0]!!, lang, whole))
@@ -89,6 +90,12 @@ class FixtureTest {
             same("dayMonth, $day", lang, r[5], day.dayMonth(lang))
             same("short, $day", lang, r[6], day.short(lang))
             same("short with the year, $day", lang, r[7], day.short(lang, withYear = true))
+        }
+    }
+
+    @Test fun `days of points in time`() {
+        for (r in of("millis", 20)) for (lang in Lang.entries) {
+            same("${r[0]} ms in ${r[1]}", lang, r[2 + lang.ordinal], Day.of(r[0]!!.toLong(), TimeZone.getTimeZone(r[1])).long(lang))
         }
     }
 }

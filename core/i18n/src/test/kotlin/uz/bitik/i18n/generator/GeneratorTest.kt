@@ -52,6 +52,18 @@ class GeneratorTest {
         fails(file(good, "'b': 'x'"), "not in the dictionary")
     }
 
+    @Test fun `names that mean something to JavaScript itself`() {
+        for (key in listOf("0", "1", "10", "4294967294")) fails(file("['$key', 'b', 'c', 'd']"), "i18n-dict.js:4: the key '$key' is a whole number")
+        for (key in listOf("__proto__", "constructor", "toString")) fails(file("['$key', 'b', 'c', 'd']"), "the key '$key' is the name of something")
+        for (name in listOf("constructor", "toString", "__proto__", "hasOwnProperty", "valueOf")) {
+            fails(file("['a {$name}', 'b', 'c', 'd']"), "i18n-dict.js:4: the placeholder {$name}")
+            fails(file("['a', 'b', 'c', 'd {$name}']"), "the placeholder {$name}")
+            fails(file(good, "'a': 'x {$name}'"), "the placeholder {$name}")
+        }
+        val fine = listOf("01", "1.5", "-1", "1 ta", "4294967295", "constructor {n}", "{n_1} {nom}")
+        assertEquals(fine, parseDictionary(file(fine.joinToString { "['$it', 'b', 'c', 'd']" })).rows.map { it.uz })
+    }
+
     @Test fun `string forms it cannot read`() {
         fails(file("['a', `b`, 'c', 'd']"), "'`' is not something")
         fails(file("['a', 'b' + 'x', 'c', 'd']"), "'+' is not something")

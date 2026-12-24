@@ -25,7 +25,20 @@ class DayTest {
         }
     }
 
-    @Test fun `a month counted from 0 is noticed`() {
-        assertFailsWith<IllegalArgumentException> { Day(2026, 0, 1) }
+    @Test fun `a day that does not exist is refused`() {
+        for ((y, m, d) in listOf(Triple(2026, 0, 1), Triple(2026, 13, 1), Triple(2026, 1, 0), Triple(2026, 1, 32), Triple(2026, 4, 31),
+            Triple(2026, 2, 29), Triple(1900, 2, 29), Triple(2024, 2, 30))) {
+            assertFailsWith<IllegalArgumentException>("$y-$m-$d") { Day(y, m, d) }
+        }
+        for ((y, m, d) in listOf(Triple(2024, 2, 29), Triple(2000, 2, 29), Triple(0, 2, 29), Triple(-4, 2, 29), Triple(2026, 12, 31))) Day(y, m, d)
+    }
+
+    @Test fun `every day from before the year 0 to 2100 is one the constructor takes`() {
+        var before: Day? = null
+        for (t in -62325000000000L..4102444800000L step 86400000L) {
+            val day = Day.of(t, TimeZone.getTimeZone("UTC"))
+            if (before != null) assertEquals(true, day.day == before.day + 1 || day.day == 1, "$before is followed by $day")
+            before = day
+        }
     }
 }

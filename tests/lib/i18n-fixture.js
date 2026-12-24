@@ -31,7 +31,7 @@ const CYRILLIC_INPUTS = [
   'oʻzbek', 'Oʻzbek', 'o‘zbek', 'o’zbek', "o'zbek", 'gʻoz', 'Gʻoz', 'G‘OZ', "g'oz", 'oʻe', "oʻ'a", 'oʻ', 'g‘',
   'yoz', 'yaxşi', 'yulduz', 'yetti', 'Yoz', 'YOZ', 'yOZ', 'Yaxşi', 'Yulduz', 'Yetti', 'yyo', 'yöq', 'yoʻq', 'may', 'yilyo',
   'ekran', 'Ekran', 'kema', 'poema', 'aeroport', "a'e", 'eski e', 'yee', 'elektr energiya',
-  'maʼlumot', "ma'lumot", 'ma‘lumot', 'ma’no', 'maʻno', "'qöştirnoq'", "san'at'", "o''z", 'sunʼiy', 'aʼ', 'ʼa', 'a`b', '«Bitik»ni',
+  'maʼlumot', 'MAʼLUMOT', 'MAʼlumot', 'maʼLUMOT', 'Aʼlo', 'aʼLO', "SAN'AT", "San'At", "sAN'aT", 'SAN’AT', 'ÖʼĞ', "ma'lumot", 'ma‘lumot', 'ma’no', 'maʻno', "'qöştirnoq'", "san'at'", "o''z", 'sunʼiy', 'aʼ', 'ʼa', 'a`b', '«Bitik»ni',
   'Word fayli', 'word', 'WORD', 'Wordga', 'Bitikda', 'PDF', 'Pdf', 'PDFni', 'A4', 'Aa', 'mm', 'MM', 'Ctrl+S', 'JSON yozuv', 'MP4 video', 'OneNote daftari',
   'New', 'Newton', "Word's", 'WordʼExcel', 'Times New Roman', 'PT Serif', 'B', 'BÖ', 'AB', 'Öz', 'İstanbul', 'ıssıq', 'été',
   '.docx fayl', '.doc.', 'fayl.pdf', 'fayl.PDF', '.toolong', '.a', '.ab', '.abcde', '.abcdef', '.docX', '.doc_', '.docö', '.mp4', 'gap.keyin gap', 'gap. Keyin', '...ab', 'part1.rar', '1.5 mm',
@@ -42,15 +42,34 @@ const CYRILLIC_INPUTS = [
 const FILLS = [
   ['{n} ta fayl', {}], ['{n} ta fayl', { n: null }], ['{n} ta fayl', { x: 1 }], ['{n} ta fayl', { n: 0 }], ['{n} ta fayl', { n: '' }], ['{n} ta fayl', { n: false }],
   ['{n} ta fayl', { n: 2.0 }], ['{n} ta fayl', { n: 2.5 }], ['{n} ta fayl', { n: 0.1 }], ['{n} ta fayl', { n: 0.0001 }], ['{n} ta fayl', { n: -0.5 }], ['{n} ta fayl', { n: 12345678 }], ['{n} ta fayl', { n: 12345678.25 }],
+  // where JavaScript changes to an exponent, both sides of the edge
+  ...[1e21, -1e21, 1.5e21, 123456789012345680000, 999999999999999900000, 1e-7, -1e-7, 1.23e-7, 1e-6, 0.00000123, 9.99e-7, 5e-324, 1e23, 2 ** -44, 2 ** 53, 2 ** 63, 0.1 + 0.2, 2239782678849375.75, 2239782678849375.25, 1.7976931348623157e308, NaN, -Infinity].map(n => ['{n} ta fayl', { n }]),
   ['{n} ta fayl', { n: 11 }], ['{n} ta fayl', { n: 21 }], ['{n} ta fayl', { n: '2,1' }], ['{n} ta fayl', { n: '1.1' }], ['{n} ta fayl', { n: '(1' }],
   ['«{s}» saqlandi', { s: '{n}' }], ['«{s}» saqlandi', { s: '$1 $& \\ {s}' }], ['«{s}» saqlandi', { s: 'oçiş' }], ['«{s}» saqlandi', { s: '1 files.zip' }],
   // not in the dictionary
-  ['Yöq söz {n} e', { n: 7 }], ['Yöq söz {n} e', {}], ['{s}{s}{t}', { s: 'a', t: 'b' }], ['{a{b}c}', { b: 'x', a: 'y' }], ['{ö} {} {n o}', { 'ö': 'x', n: 'y' }], ['', { n: 1 }],
+  ['Yöq söz {n} e', { n: 7 }], ['Yöq söz {n} e', {}], ['{s}{s}{t}', { s: 'a', t: 'b' }], ['{nom} {n_1}', { nom: 'a', n_1: 2 }], ['{nom} {n_1} {N2}', { n: 'x', N2: 'b' }], ['{a{b}c}', { b: 'x', a: 'y' }], ['{ö} {} {n o}', { 'ö': 'x', n: 'y' }], ['', { n: 1 }],
   ...['1 pages', '1 page', '11 pages', '1 pagesize', '1 pages_', '1 pagesö', '1 pages, 1 rows · 1 slides', '1  pages', 'a1 pages', '0.1 pages', ',1 pages', '-1 pages', '1 1 pages', '1 Pages',
     '1 JSON records', '1 records', '1 JSON pages', '1 files 1 sheets 1 words 1 characters 1 paragraphs 1 columns', '1 pages1 pages', '1 pages\n1 pages', '1 '].map(s => [s, {}])
 ];
+/* every two-letter language code: a language the web side starts to accept, or to treat as Russian, must show up */
+const ISO_639_1 = ('aa ab ae af ak am an ar as av ay az ba be bg bh bi bm bn bo br bs ca ce ch co cr cs cu cv cy da de dv dz ee el en eo es et eu '
+  + 'fa ff fi fj fo fr fy ga gd gl gn gu gv ha he hi ho hr ht hu hy hz ia id ie ig ii ik io is it iu ja jv ka kg ki kj kk kl km kn ko kr ks ku kv kw ky '
+  + 'la lb lg li ln lo lt lu lv mg mh mi mk ml mn mr ms mt my na nb nd ne ng nl nn no nr nv ny oc oj om or os pa pi pl ps pt qu rm rn ro ru rw '
+  + 'sa sc sd se sg si sk sl sm sn so sq sr ss st su sv sw ta te tg th ti tk tl tn to tr ts tt tw ty ug uk ur uz ve vi vo wa wo xh yi yo za zh zu').split(' ');
 const PICKS = [[null, null], ['', ''], ['', 'ru'], ['UZ', 'ru'], ['de', 'en-US'], ['uz-Cyrl', 'uz'], [' uz', 'ru'], ['uz', 'ru-RU'], ['uzc', 'en'], ['kaa', 'en'], ['ru', 'en'], ['en', 'ru'],
-  ...['uz', 'uz-UZ', 'uz-Latn-UZ', 'uz-Cyrl', 'uz-Cyrl-UZ', 'UZ-CYRL-uz', 'uz_Cyrl_UZ', 'uz-Arab-AF', 'kaa', 'kaa-UZ', 'kaa-Cyrl', 'KAA', 'ka-GE', 'ru', 'ru-RU', 'RU', 'r', 'en', 'en-GB', 'EN-us', 'eng', 'kk-KZ', 'tr-TR', 'zz', '-ru'].map(l => [null, l])];
+  ...ISO_639_1.map(l => [null, l]),
+  ...['rus', 'run', 'enx', 'kaax', 'uzx', 'uz-cyrlx', 'uz_UZ', 'uz-Latn', 'uz-UZ-Cyrl', 'kaa-Latn-UZ', 'kaa_UZ', 'KAA-uz', 'kaz', 'ru-KZ', 'ru_RU', 'RU-ru', 'Ru-Cyrl', 'en-Latn-US', 'EN-GB', 'be-BY', 'KK-kz', 'tg-Cyrl-TJ', 'uk-UA'].map(l => [null, l]),
+  ...['uz-UZ', 'uz-Latn-UZ', 'uz-Cyrl', 'uz-Cyrl-UZ', 'UZ-CYRL-uz', 'uz_Cyrl_UZ', 'uz-Arab-AF', 'kaa', 'kaa-UZ', 'kaa-Cyrl', 'KAA', 'ka-GE', 'ru-RU', 'RU', 'r', 'en-GB', 'EN-us', 'eng', 'kk-KZ', 'tr-TR', 'zz', '-ru'].map(l => [null, l])];
+
+/* [milliseconds, time zone]: the day there. The first ones can only come from a damaged list, but then both sides
+   must still show the same date: before 1582 (no Julian calendar here), BC, and the years around 0. */
+const MILLIS = [-12220000000000, -65000000000000, -62135596800001, -62135596800000, -62167219200001, -60000000000000, -12219292800001, -2208988800000, -1, 0, 1e12,
+  951782400000, 1767207599999, 1767207600000, 1772953200000, 1793512800000, 253402300800000].flatMap(t => ['Asia/Tashkent', 'UTC', 'America/New_York'].map(z => [t, z]));
+/* a day in another time zone than this machine's: Node follows a change of TZ at once */
+function inZone(zone, f) {
+  const before = process.env.TZ;
+  try { process.env.TZ = zone; return f(); } finally { if (before === undefined) delete process.env.TZ; else process.env.TZ = before; }
+}
 
 const esc = v => v === null ? '\\N' : String(v).replace(/\\/g, '\\\\').replace(/\t/g, '\\t').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
 
@@ -86,6 +105,7 @@ function build(src = sources()) {
     const date = new Date(y, m - 1, d, 12);
     web.forEach((w, i) => add('date', y, m, d, codes[i], w.I18N.longDate(date), w.I18N.dayMonth(date), w.I18N.shortDate(date), w.I18N.shortDate(date, true)));
   }
+  for (const [t, zone] of MILLIS) inZone(zone, () => add('millis', t, zone, ...web.map(w => w.I18N.longDate(new Date(t)))));
   return out.join('\n') + '\n';
 }
 

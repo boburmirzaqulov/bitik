@@ -428,6 +428,28 @@ fill	{n} ta fayl	0.0001 ta fayl	0.0001 та файл	0.0001 fayl	файлов: 0
 fill	{n} ta fayl	-0.5 ta fayl	-0.5 та файл	-0.5 fayl	файлов: -0.5	-0.5 files	n	number	-0.5
 fill	{n} ta fayl	12345678 ta fayl	12345678 та файл	12345678 fayl	файлов: 12345678	12345678 files	n	number	12345678
 fill	{n} ta fayl	12345678.25 ta fayl	12345678.25 та файл	12345678.25 fayl	файлов: 12345678.25	12345678.25 files	n	number	12345678.25
+fill	{n} ta fayl	1e+21 ta fayl	1e+21 та файл	1e+21 fayl	файлов: 1e+21	1e+21 files	n	number	1e+21
+fill	{n} ta fayl	-1e+21 ta fayl	-1e+21 та файл	-1e+21 fayl	файлов: -1e+21	-1e+21 files	n	number	-1e+21
+fill	{n} ta fayl	1.5e+21 ta fayl	1.5e+21 та файл	1.5e+21 fayl	файлов: 1.5e+21	1.5e+21 files	n	number	1.5e+21
+fill	{n} ta fayl	123456789012345680000 ta fayl	123456789012345680000 та файл	123456789012345680000 fayl	файлов: 123456789012345680000	123456789012345680000 files	n	number	123456789012345680000
+fill	{n} ta fayl	999999999999999900000 ta fayl	999999999999999900000 та файл	999999999999999900000 fayl	файлов: 999999999999999900000	999999999999999900000 files	n	number	999999999999999900000
+fill	{n} ta fayl	1e-7 ta fayl	1e-7 та файл	1e-7 fayl	файлов: 1e-7	1e-7 files	n	number	1e-7
+fill	{n} ta fayl	-1e-7 ta fayl	-1e-7 та файл	-1e-7 fayl	файлов: -1e-7	-1e-7 files	n	number	-1e-7
+fill	{n} ta fayl	1.23e-7 ta fayl	1.23e-7 та файл	1.23e-7 fayl	файлов: 1.23e-7	1.23e-7 files	n	number	1.23e-7
+fill	{n} ta fayl	0.000001 ta fayl	0.000001 та файл	0.000001 fayl	файлов: 0.000001	0.000001 files	n	number	0.000001
+fill	{n} ta fayl	0.00000123 ta fayl	0.00000123 та файл	0.00000123 fayl	файлов: 0.00000123	0.00000123 files	n	number	0.00000123
+fill	{n} ta fayl	9.99e-7 ta fayl	9.99e-7 та файл	9.99e-7 fayl	файлов: 9.99e-7	9.99e-7 files	n	number	9.99e-7
+fill	{n} ta fayl	5e-324 ta fayl	5e-324 та файл	5e-324 fayl	файлов: 5e-324	5e-324 files	n	number	5e-324
+fill	{n} ta fayl	1e+23 ta fayl	1e+23 та файл	1e+23 fayl	файлов: 1e+23	1e+23 files	n	number	1e+23
+fill	{n} ta fayl	5.684341886080802e-14 ta fayl	5.684341886080802e-14 та файл	5.684341886080802e-14 fayl	файлов: 5.684341886080802e-14	5.684341886080802e-14 files	n	number	5.684341886080802e-14
+fill	{n} ta fayl	9007199254740992 ta fayl	9007199254740992 та файл	9007199254740992 fayl	файлов: 9007199254740992	9007199254740992 files	n	number	9007199254740992
+fill	{n} ta fayl	9223372036854776000 ta fayl	9223372036854776000 та файл	9223372036854776000 fayl	файлов: 9223372036854776000	9223372036854776000 files	n	number	9223372036854776000
+fill	{n} ta fayl	0.30000000000000004 ta fayl	0.30000000000000004 та файл	0.30000000000000004 fayl	файлов: 0.30000000000000004	0.30000000000000004 files	n	number	0.30000000000000004
+fill	{n} ta fayl	2239782678849375.8 ta fayl	2239782678849375.8 та файл	2239782678849375.8 fayl	файлов: 2239782678849375.8	2239782678849375.8 files	n	number	2239782678849375.8
+fill	{n} ta fayl	2239782678849375.2 ta fayl	2239782678849375.2 та файл	2239782678849375.2 fayl	файлов: 2239782678849375.2	2239782678849375.2 files	n	number	2239782678849375.2
+fill	{n} ta fayl	1.7976931348623157e+308 ta fayl	1.7976931348623157e+308 та файл	1.7976931348623157e+308 fayl	файлов: 1.7976931348623157e+308	1.7976931348623157e+308 files	n	number	1.7976931348623157e+308
+fill	{n} ta fayl	NaN ta fayl	NaN та файл	NaN fayl	файлов: NaN	NaN files	n	number	NaN
+fill	{n} ta fayl	-Infinity ta fayl	-Infinity та файл	-Infinity fayl	файлов: -Infinity	-Infinity files	n	number	-Infinity
 fill	{n} ta fayl	11 ta fayl	11 та файл	11 fayl	файлов: 11	11 files	n	number	11
 fill	{n} ta fayl	21 ta fayl	21 та файл	21 fayl	файлов: 21	21 files	n	number	21
 fill	{n} ta fayl	2,1 ta fayl	2,1 та файл	2,1 fayl	файлов: 2,1	2,1 files	n	string	2,1
@@ -440,6 +462,8 @@ fill	«{s}» saqlandi	«1 files.zip» saqlandi	«1 files.zip» сақланди	
 fill	Yöq söz {n} e	Yöq söz 7 e	Йўқ сўз 7 э	Yöq söz 7 e	Yöq söz 7 e	Yöq söz 7 e	n	number	7
 fill	Yöq söz {n} e	Yöq söz {n} e	Йўқ сўз {n} э	Yöq söz {n} e	Yöq söz {n} e	Yöq söz {n} e
 fill	{s}{s}{t}	aab	aab	aab	aab	aab	s	string	a	t	string	b
+fill	{nom} {n_1}	a 2	a 2	a 2	a 2	a 2	nom	string	a	n_1	number	2
+fill	{nom} {n_1} {N2}	{nom} {n_1} b	{nom} {n_1} b	{nom} {n_1} b	{nom} {n_1} b	{nom} {n_1} b	n	string	x	N2	string	b
 fill	{a{b}c}	{axc}	{аxц}	{axc}	{axc}	{axc}	b	string	x	a	string	y
 fill	{ö} {} {n o}	{ö} {} {n o}	{ў} {} {н о}	{ö} {} {n o}	{ö} {} {n o}	{ö} {} {n o}	ö	string	x	n	string	y
 fill							n	number	1
@@ -820,6 +844,16 @@ cyrillic	eski e	эски э
 cyrillic	yee	ее
 cyrillic	elektr energiya	электр энергия
 cyrillic	maʼlumot	маълумот
+cyrillic	MAʼLUMOT	МАъЛУМОТ
+cyrillic	MAʼlumot	МАълумот
+cyrillic	maʼLUMOT	маъЛУМОТ
+cyrillic	Aʼlo	Аъло
+cyrillic	aʼLO	аъЛО
+cyrillic	SAN'AT	САНъАТ
+cyrillic	San'At	СанъАт
+cyrillic	sAN'aT	сАНъаТ
+cyrillic	SAN’AT	САНъАТ
+cyrillic	ÖʼĞ	ЎъҒ
 cyrillic	ma'lumot	маълумот
 cyrillic	ma‘lumot	маълумот
 cyrillic	ma’no	маъно
@@ -916,7 +950,213 @@ pick	uzc	en	uzc
 pick	kaa	en	kaa
 pick	ru	en	ru
 pick	en	ru	en
+pick	\N	aa	uz
+pick	\N	ab	uz
+pick	\N	ae	uz
+pick	\N	af	uz
+pick	\N	ak	uz
+pick	\N	am	uz
+pick	\N	an	uz
+pick	\N	ar	uz
+pick	\N	as	uz
+pick	\N	av	uz
+pick	\N	ay	uz
+pick	\N	az	uz
+pick	\N	ba	uz
+pick	\N	be	uz
+pick	\N	bg	uz
+pick	\N	bh	uz
+pick	\N	bi	uz
+pick	\N	bm	uz
+pick	\N	bn	uz
+pick	\N	bo	uz
+pick	\N	br	uz
+pick	\N	bs	uz
+pick	\N	ca	uz
+pick	\N	ce	uz
+pick	\N	ch	uz
+pick	\N	co	uz
+pick	\N	cr	uz
+pick	\N	cs	uz
+pick	\N	cu	uz
+pick	\N	cv	uz
+pick	\N	cy	uz
+pick	\N	da	uz
+pick	\N	de	uz
+pick	\N	dv	uz
+pick	\N	dz	uz
+pick	\N	ee	uz
+pick	\N	el	uz
+pick	\N	en	en
+pick	\N	eo	uz
+pick	\N	es	uz
+pick	\N	et	uz
+pick	\N	eu	uz
+pick	\N	fa	uz
+pick	\N	ff	uz
+pick	\N	fi	uz
+pick	\N	fj	uz
+pick	\N	fo	uz
+pick	\N	fr	uz
+pick	\N	fy	uz
+pick	\N	ga	uz
+pick	\N	gd	uz
+pick	\N	gl	uz
+pick	\N	gn	uz
+pick	\N	gu	uz
+pick	\N	gv	uz
+pick	\N	ha	uz
+pick	\N	he	uz
+pick	\N	hi	uz
+pick	\N	ho	uz
+pick	\N	hr	uz
+pick	\N	ht	uz
+pick	\N	hu	uz
+pick	\N	hy	uz
+pick	\N	hz	uz
+pick	\N	ia	uz
+pick	\N	id	uz
+pick	\N	ie	uz
+pick	\N	ig	uz
+pick	\N	ii	uz
+pick	\N	ik	uz
+pick	\N	io	uz
+pick	\N	is	uz
+pick	\N	it	uz
+pick	\N	iu	uz
+pick	\N	ja	uz
+pick	\N	jv	uz
+pick	\N	ka	uz
+pick	\N	kg	uz
+pick	\N	ki	uz
+pick	\N	kj	uz
+pick	\N	kk	uz
+pick	\N	kl	uz
+pick	\N	km	uz
+pick	\N	kn	uz
+pick	\N	ko	uz
+pick	\N	kr	uz
+pick	\N	ks	uz
+pick	\N	ku	uz
+pick	\N	kv	uz
+pick	\N	kw	uz
+pick	\N	ky	uz
+pick	\N	la	uz
+pick	\N	lb	uz
+pick	\N	lg	uz
+pick	\N	li	uz
+pick	\N	ln	uz
+pick	\N	lo	uz
+pick	\N	lt	uz
+pick	\N	lu	uz
+pick	\N	lv	uz
+pick	\N	mg	uz
+pick	\N	mh	uz
+pick	\N	mi	uz
+pick	\N	mk	uz
+pick	\N	ml	uz
+pick	\N	mn	uz
+pick	\N	mr	uz
+pick	\N	ms	uz
+pick	\N	mt	uz
+pick	\N	my	uz
+pick	\N	na	uz
+pick	\N	nb	uz
+pick	\N	nd	uz
+pick	\N	ne	uz
+pick	\N	ng	uz
+pick	\N	nl	uz
+pick	\N	nn	uz
+pick	\N	no	uz
+pick	\N	nr	uz
+pick	\N	nv	uz
+pick	\N	ny	uz
+pick	\N	oc	uz
+pick	\N	oj	uz
+pick	\N	om	uz
+pick	\N	or	uz
+pick	\N	os	uz
+pick	\N	pa	uz
+pick	\N	pi	uz
+pick	\N	pl	uz
+pick	\N	ps	uz
+pick	\N	pt	uz
+pick	\N	qu	uz
+pick	\N	rm	uz
+pick	\N	rn	uz
+pick	\N	ro	uz
+pick	\N	ru	ru
+pick	\N	rw	uz
+pick	\N	sa	uz
+pick	\N	sc	uz
+pick	\N	sd	uz
+pick	\N	se	uz
+pick	\N	sg	uz
+pick	\N	si	uz
+pick	\N	sk	uz
+pick	\N	sl	uz
+pick	\N	sm	uz
+pick	\N	sn	uz
+pick	\N	so	uz
+pick	\N	sq	uz
+pick	\N	sr	uz
+pick	\N	ss	uz
+pick	\N	st	uz
+pick	\N	su	uz
+pick	\N	sv	uz
+pick	\N	sw	uz
+pick	\N	ta	uz
+pick	\N	te	uz
+pick	\N	tg	uz
+pick	\N	th	uz
+pick	\N	ti	uz
+pick	\N	tk	uz
+pick	\N	tl	uz
+pick	\N	tn	uz
+pick	\N	to	uz
+pick	\N	tr	uz
+pick	\N	ts	uz
+pick	\N	tt	uz
+pick	\N	tw	uz
+pick	\N	ty	uz
+pick	\N	ug	uz
+pick	\N	uk	uz
+pick	\N	ur	uz
 pick	\N	uz	uz
+pick	\N	ve	uz
+pick	\N	vi	uz
+pick	\N	vo	uz
+pick	\N	wa	uz
+pick	\N	wo	uz
+pick	\N	xh	uz
+pick	\N	yi	uz
+pick	\N	yo	uz
+pick	\N	za	uz
+pick	\N	zh	uz
+pick	\N	zu	uz
+pick	\N	rus	ru
+pick	\N	run	ru
+pick	\N	enx	en
+pick	\N	kaax	kaa
+pick	\N	uzx	uz
+pick	\N	uz-cyrlx	uzc
+pick	\N	uz_UZ	uz
+pick	\N	uz-Latn	uz
+pick	\N	uz-UZ-Cyrl	uz
+pick	\N	kaa-Latn-UZ	kaa
+pick	\N	kaa_UZ	kaa
+pick	\N	KAA-uz	kaa
+pick	\N	kaz	uz
+pick	\N	ru-KZ	ru
+pick	\N	ru_RU	ru
+pick	\N	RU-ru	ru
+pick	\N	Ru-Cyrl	ru
+pick	\N	en-Latn-US	en
+pick	\N	EN-GB	en
+pick	\N	be-BY	uz
+pick	\N	KK-kz	uz
+pick	\N	tg-Cyrl-TJ	uz
+pick	\N	uk-UA	uz
 pick	\N	uz-UZ	uz
 pick	\N	uz-Latn-UZ	uz
 pick	\N	uz-Cyrl	uzc
@@ -929,11 +1169,9 @@ pick	\N	kaa-UZ	kaa
 pick	\N	kaa-Cyrl	kaa
 pick	\N	KAA	kaa
 pick	\N	ka-GE	uz
-pick	\N	ru	ru
 pick	\N	ru-RU	ru
 pick	\N	RU	ru
 pick	\N	r	uz
-pick	\N	en	en
 pick	\N	en-GB	en
 pick	\N	EN-us	en
 pick	\N	eng	en
@@ -1061,3 +1299,54 @@ date	1999	12	20	uzc	1999 йил 20 декабр	20 декабр	20-дек	20-д�
 date	1999	12	20	kaa	1999-jıl 20-dekabr	20-dekabr	20-dek	20-dek 1999
 date	1999	12	20	ru	20 декабря 1999 г.	20 декабря	20 дек	20 дек 1999
 date	1999	12	20	en	December 20, 1999	December 20	Dec 20	Dec 20 1999
+millis	-12220000000000	Asia/Tashkent	1582-yil 7-oktabr	1582 йил 7 октябр	1582-jıl 7-oktyabr	7 октября 1582 г.	October 7, 1582
+millis	-12220000000000	UTC	1582-yil 6-oktabr	1582 йил 6 октябр	1582-jıl 6-oktyabr	6 октября 1582 г.	October 6, 1582
+millis	-12220000000000	America/New_York	1582-yil 6-oktabr	1582 йил 6 октябр	1582-jıl 6-oktyabr	6 октября 1582 г.	October 6, 1582
+millis	-65000000000000	Asia/Tashkent	-90-yil 27-mart	-90 йил 27 март	-90-jıl 27-mart	27 марта -90 г.	March 27, -90
+millis	-65000000000000	UTC	-90-yil 27-mart	-90 йил 27 март	-90-jıl 27-mart	27 марта -90 г.	March 27, -90
+millis	-65000000000000	America/New_York	-90-yil 26-mart	-90 йил 26 март	-90-jıl 26-mart	26 марта -90 г.	March 26, -90
+millis	-62135596800001	Asia/Tashkent	1-yil 1-yanvar	1 йил 1 январ	1-jıl 1-yanvar	1 января 1 г.	January 1, 1
+millis	-62135596800001	UTC	0-yil 31-dekabr	0 йил 31 декабр	0-jıl 31-dekabr	31 декабря 0 г.	December 31, 0
+millis	-62135596800001	America/New_York	0-yil 31-dekabr	0 йил 31 декабр	0-jıl 31-dekabr	31 декабря 0 г.	December 31, 0
+millis	-62135596800000	Asia/Tashkent	1-yil 1-yanvar	1 йил 1 январ	1-jıl 1-yanvar	1 января 1 г.	January 1, 1
+millis	-62135596800000	UTC	1-yil 1-yanvar	1 йил 1 январ	1-jıl 1-yanvar	1 января 1 г.	January 1, 1
+millis	-62135596800000	America/New_York	0-yil 31-dekabr	0 йил 31 декабр	0-jıl 31-dekabr	31 декабря 0 г.	December 31, 0
+millis	-62167219200001	Asia/Tashkent	0-yil 1-yanvar	0 йил 1 январ	0-jıl 1-yanvar	1 января 0 г.	January 1, 0
+millis	-62167219200001	UTC	-1-yil 31-dekabr	-1 йил 31 декабр	-1-jıl 31-dekabr	31 декабря -1 г.	December 31, -1
+millis	-62167219200001	America/New_York	-1-yil 31-dekabr	-1 йил 31 декабр	-1-jıl 31-dekabr	31 декабря -1 г.	December 31, -1
+millis	-60000000000000	Asia/Tashkent	68-yil 3-sentabr	68 йил 3 сентябр	68-jıl 3-sentyabr	3 сентября 68 г.	September 3, 68
+millis	-60000000000000	UTC	68-yil 3-sentabr	68 йил 3 сентябр	68-jıl 3-sentyabr	3 сентября 68 г.	September 3, 68
+millis	-60000000000000	America/New_York	68-yil 3-sentabr	68 йил 3 сентябр	68-jıl 3-sentyabr	3 сентября 68 г.	September 3, 68
+millis	-12219292800001	Asia/Tashkent	1582-yil 15-oktabr	1582 йил 15 октябр	1582-jıl 15-oktyabr	15 октября 1582 г.	October 15, 1582
+millis	-12219292800001	UTC	1582-yil 14-oktabr	1582 йил 14 октябр	1582-jıl 14-oktyabr	14 октября 1582 г.	October 14, 1582
+millis	-12219292800001	America/New_York	1582-yil 14-oktabr	1582 йил 14 октябр	1582-jıl 14-oktyabr	14 октября 1582 г.	October 14, 1582
+millis	-2208988800000	Asia/Tashkent	1900-yil 1-yanvar	1900 йил 1 январ	1900-jıl 1-yanvar	1 января 1900 г.	January 1, 1900
+millis	-2208988800000	UTC	1900-yil 1-yanvar	1900 йил 1 январ	1900-jıl 1-yanvar	1 января 1900 г.	January 1, 1900
+millis	-2208988800000	America/New_York	1899-yil 31-dekabr	1899 йил 31 декабр	1899-jıl 31-dekabr	31 декабря 1899 г.	December 31, 1899
+millis	-1	Asia/Tashkent	1970-yil 1-yanvar	1970 йил 1 январ	1970-jıl 1-yanvar	1 января 1970 г.	January 1, 1970
+millis	-1	UTC	1969-yil 31-dekabr	1969 йил 31 декабр	1969-jıl 31-dekabr	31 декабря 1969 г.	December 31, 1969
+millis	-1	America/New_York	1969-yil 31-dekabr	1969 йил 31 декабр	1969-jıl 31-dekabr	31 декабря 1969 г.	December 31, 1969
+millis	0	Asia/Tashkent	1970-yil 1-yanvar	1970 йил 1 январ	1970-jıl 1-yanvar	1 января 1970 г.	January 1, 1970
+millis	0	UTC	1970-yil 1-yanvar	1970 йил 1 январ	1970-jıl 1-yanvar	1 января 1970 г.	January 1, 1970
+millis	0	America/New_York	1969-yil 31-dekabr	1969 йил 31 декабр	1969-jıl 31-dekabr	31 декабря 1969 г.	December 31, 1969
+millis	1000000000000	Asia/Tashkent	2001-yil 9-sentabr	2001 йил 9 сентябр	2001-jıl 9-sentyabr	9 сентября 2001 г.	September 9, 2001
+millis	1000000000000	UTC	2001-yil 9-sentabr	2001 йил 9 сентябр	2001-jıl 9-sentyabr	9 сентября 2001 г.	September 9, 2001
+millis	1000000000000	America/New_York	2001-yil 8-sentabr	2001 йил 8 сентябр	2001-jıl 8-sentyabr	8 сентября 2001 г.	September 8, 2001
+millis	951782400000	Asia/Tashkent	2000-yil 29-fevral	2000 йил 29 феврал	2000-jıl 29-fevral	29 февраля 2000 г.	February 29, 2000
+millis	951782400000	UTC	2000-yil 29-fevral	2000 йил 29 феврал	2000-jıl 29-fevral	29 февраля 2000 г.	February 29, 2000
+millis	951782400000	America/New_York	2000-yil 28-fevral	2000 йил 28 феврал	2000-jıl 28-fevral	28 февраля 2000 г.	February 28, 2000
+millis	1767207599999	Asia/Tashkent	2025-yil 31-dekabr	2025 йил 31 декабр	2025-jıl 31-dekabr	31 декабря 2025 г.	December 31, 2025
+millis	1767207599999	UTC	2025-yil 31-dekabr	2025 йил 31 декабр	2025-jıl 31-dekabr	31 декабря 2025 г.	December 31, 2025
+millis	1767207599999	America/New_York	2025-yil 31-dekabr	2025 йил 31 декабр	2025-jıl 31-dekabr	31 декабря 2025 г.	December 31, 2025
+millis	1767207600000	Asia/Tashkent	2026-yil 1-yanvar	2026 йил 1 январ	2026-jıl 1-yanvar	1 января 2026 г.	January 1, 2026
+millis	1767207600000	UTC	2025-yil 31-dekabr	2025 йил 31 декабр	2025-jıl 31-dekabr	31 декабря 2025 г.	December 31, 2025
+millis	1767207600000	America/New_York	2025-yil 31-dekabr	2025 йил 31 декабр	2025-jıl 31-dekabr	31 декабря 2025 г.	December 31, 2025
+millis	1772953200000	Asia/Tashkent	2026-yil 8-mart	2026 йил 8 март	2026-jıl 8-mart	8 марта 2026 г.	March 8, 2026
+millis	1772953200000	UTC	2026-yil 8-mart	2026 йил 8 март	2026-jıl 8-mart	8 марта 2026 г.	March 8, 2026
+millis	1772953200000	America/New_York	2026-yil 8-mart	2026 йил 8 март	2026-jıl 8-mart	8 марта 2026 г.	March 8, 2026
+millis	1793512800000	Asia/Tashkent	2026-yil 1-noyabr	2026 йил 1 ноябр	2026-jıl 1-noyabr	1 ноября 2026 г.	November 1, 2026
+millis	1793512800000	UTC	2026-yil 1-noyabr	2026 йил 1 ноябр	2026-jıl 1-noyabr	1 ноября 2026 г.	November 1, 2026
+millis	1793512800000	America/New_York	2026-yil 1-noyabr	2026 йил 1 ноябр	2026-jıl 1-noyabr	1 ноября 2026 г.	November 1, 2026
+millis	253402300800000	Asia/Tashkent	10000-yil 1-yanvar	10000 йил 1 январ	10000-jıl 1-yanvar	1 января 10000 г.	January 1, 10000
+millis	253402300800000	UTC	10000-yil 1-yanvar	10000 йил 1 январ	10000-jıl 1-yanvar	1 января 10000 г.	January 1, 10000
+millis	253402300800000	America/New_York	9999-yil 31-dekabr	9999 йил 31 декабр	9999-jıl 31-dekabr	31 декабря 9999 г.	December 31, 9999

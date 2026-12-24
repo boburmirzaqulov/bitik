@@ -5,7 +5,8 @@ Pure Kotlin/JVM: no Android classes, and nothing that Android 7 lacks.
 
 **What comes from what.** A translation is written only in `web/i18n-dict.js`. The task `generateWords` (its program is in
 `src/generator`) turns that file into `build/generated/words/…/Dictionary.kt` before every compile that needs it. It
-accepts only the shape the file has today and fails the build on anything else, with the line number. The rules (choice
+accepts only the shape the file has today and fails the build on anything else (also on keys and placeholders whose names
+mean something to JavaScript itself, such as `toString`), with the line number. The rules (choice
 of the language, placeholders, English singulars, Cyrillic, dates) are written by hand here and in `web/i18n-core.js`.
 
 **API**
