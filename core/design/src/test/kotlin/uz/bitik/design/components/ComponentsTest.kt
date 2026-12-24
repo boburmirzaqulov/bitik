@@ -38,6 +38,18 @@ class ComponentsTest {
         assertNull(state.shown)
     }
 
+    @Test fun `the host that came last shows the toast, and the one below takes over what is left`() {
+        val state = ToastState()
+        assertTrue(state.isOnTop("anybody"), "the first frame, before any host has come in")
+        state.enter("screen"); state.enter("dialog")
+        assertTrue(state.isOnTop("dialog")); assertTrue(!state.isOnTop("screen"))
+        state.leave("dialog")
+        assertTrue(state.isOnTop("screen"))
+        state.show("a", ms = 60_000)
+        Thread.sleep(20)
+        assertTrue(assertNotNull(state.shown).left() in 1..59_985)
+    }
+
     // ---------- the line under a toast's action ----------
     private fun line(vararg letters: Pair<Float, Float>, width: Float = 100f) =
         WebUnderline.lineAround(letters.map { WebUnderline.Piece(it.first, it.second) }, width, 4f).map { it.start to it.end }
@@ -69,6 +81,32 @@ class ComponentsTest {
         assertEquals(BitikDimens.dialog.lowScreenPadding, DialogRoom.of(430.dp).margin)          // max-height includes its limit
         assertEquals(BitikSpace.gap8, DialogRoom.of(300.dp).gap)
         assertEquals(BitikDimens.dialog.screenPadding, DialogRoom.of(431.dp).margin)
+    }
+
+    /** Tops and heights of rows that need [heights] pixels (0: no more than 52 dp), at density 2.625. */
+    private fun rows(gap: Float, vararg heights: Int): Pair<List<Int>, Int> {
+        val places = RowPlaces(gap)
+        val tops = heights.map { places.top.also { _ -> places.add(maxOf(it, places.least(136.5f)), 136.5f) } }
+        return tops to places.bottom
+    }
+
+    @Test fun `rows are rounded where they stand, not each by itself`() {
+        assertEquals(listOf(0, 137, 273) to 410, rows(0f, 0, 0, 0))          // 409.5
+        assertEquals(listOf(0, 158, 315, 473) to 609, rows(21f, 0, 0, 0, 0))          // the action sheet
+        assertEquals(listOf(0, 137, 337) to 474, rows(0f, 0, 200, 0), "a row that needs more")
+        assertEquals(emptyList<Int>() to 0, rows(21f))
+    }
+
+    @Test fun `the content of a dialog begins where the browser rounds it to`() {
+        assertEquals(48 to 898, contentEdges(1081.5f, 945f, 47.25f))          // 412 dp: 850 px, not 851
+        assertEquals(47 to 814, contentEdges(945f, 861f, 47.25f))          // 360 dp
+    }
+
+    @Test fun `buttons that do not fit shrink by what they contain, down to a word or 88 dp`() {
+        val inside = intArrayOf(88, 88)
+        assertEquals(listOf(284, 416), shrunk(intArrayOf(388, 588), intArrayOf(100, 100), inside, 700).toList())          // 300 and 500 of content give up 276 as 3 to 5
+        assertEquals(listOf(231, 469), shrunk(intArrayOf(231, 800), intArrayOf(231, 200), inside, 700).toList())
+        assertEquals(listOf(400, 300), shrunk(intArrayOf(800, 310), intArrayOf(200, 300), inside, 700).toList())
     }
 
     // ---------- name field ----------

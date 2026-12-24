@@ -10,16 +10,20 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
@@ -51,11 +55,12 @@ import uz.bitik.design.bitikShadow
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.time.TimeSource
 
 /**
  * A short message over the screen, `.toast`, with one [action] at most ("Qaytariş"). It is as wide as its text but no wider
  * than half of the space it is given, which has to be the width of the screen: see [toastWidth]. Longer text wraps, and the
- * action stands after the last word like a word of its own, or alone in a new line. A screen reader reads a new text aloud.
+ * action, which has to be short, stays in one line: it stands after the last word like a word of its own, or alone in a new line. A screen reader reads a new text aloud.
  *
  * Usually shown by a [ToastHost].
  */
@@ -95,7 +100,7 @@ private fun TextWithAction(text: String, action: String, onAction: () -> Unit) {
             // The paddings at the end and below are what is left of the room. The one above is rounded down: in the browser
             // 26.25 + 44 + 10.5 px come to 80.75, and 11 px here would put the word a pixel lower.
             val above = with(density) { floor(sizes.toastActionPaddingV.toPx()).toDp() }
-            Box(Modifier.padding(start = sizes.toastActionMarginStart).fillMaxSize().clickable(role = Role.Button) { click() }.padding(start = sizes.toastActionPaddingH, top = above)) {
+            Box(Modifier.padding(start = sizes.toastActionMarginStart).fillMaxSize().webFocusRing(RectangleShape).clickable(role = Role.Button) { click() }.padding(start = sizes.toastActionPaddingH, top = above)) {
                 BitikText(action, ActionText, Modifier.drawBehind { with(underline) { draw(0f, laid.firstBaseline, colors.accentSoft) } }, color = colors.accentSoft, maxLines = 1, softWrap = false)
             }
         })
@@ -155,7 +160,18 @@ internal fun toastWidth(word: Int, natural: Int, screen: Int, paddings: Float, i
 /** What a [ToastHost] shows: `toast()` of the web app. There is one at a time, a new one takes the place of the last. */
 @Stable
 class ToastState {
-    internal class Shown(val text: String, val action: String?, val ms: Long, val onAction: () -> Unit)
+    internal class Shown(val text: String, val action: String?, val ms: Long, val onAction: () -> Unit) {
+        private val since = TimeSource.Monotonic.markNow()
+        /** Of its time, in milliseconds: another host that takes it over does not start again. */
+        fun left(): Long = (ms - since.elapsedNow().inWholeMilliseconds).coerceAtLeast(0)
+    }
+
+    /** Where it can be shown; the last one is in the window above the others. */
+    private val hosts = mutableStateListOf<Any>()
+    internal fun enter(host: Any) { hosts += host }
+    internal fun leave(host: Any) { hosts -= host }
+    /** Before any host has come in (the first frame) everybody may. */
+    internal fun isOnTop(host: Any) = hosts.isEmpty() || hosts.last() === host
 
     internal var shown by mutableStateOf<Shown?>(null)
         private set
@@ -168,15 +184,29 @@ class ToastState {
     internal fun act(toast: Shown) { hide(); toast.onAction() }
 }
 
+/** The toasts of the screen around, for the dialogs opened from it: `CompositionLocalProvider(LocalToasts provides state) { }` around all of it. */
+val LocalToasts = staticCompositionLocalOf<ToastState?> { null }
+
+/** In the window of a dialog: the host that is above the dialog while it is open. */
+@Composable
+internal fun ToastOver() { LocalToasts.current?.let { ToastHost(it) } }
+
 /**
  * The place of toasts over a screen that it fills: in the middle, 24 dp above the bottom, without a transition. The space
  * for the navigation bar (`env(safe-area-inset-bottom)`) has to be in [modifier].
+ *
+ * On the web a toast is above an open dialog (`z-index` 40 over 35). A dialog here is a window of its own, over everything that
+ * the screen draws, its popups too. So the dialogs of this package have a host of their own when [LocalToasts] is given; the one
+ * that came last shows the toast, and when its dialog closes the screen's host goes on with it for the rest of its time.
  */
 @Composable
 fun ToastHost(state: ToastState, modifier: Modifier = Modifier) {
+    val me = remember { Any() }
+    DisposableEffect(state) { state.enter(me); onDispose { state.leave(me) } }
     val toast = state.shown ?: return
+    if (!state.isOnTop(me)) return
     // by identity: the same text shown again starts its time again
-    LaunchedEffect(toast) { delay(toast.ms); state.hide() }
+    LaunchedEffect(toast) { delay(toast.left()); state.hide() }
     Box(modifier.fillMaxSize().padding(bottom = BitikDimens.viewer.toastBottom), Alignment.BottomCenter) {
         BitikToast(toast.text, action = toast.action, onAction = { state.act(toast) })
     }

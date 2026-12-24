@@ -4,10 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -43,8 +41,8 @@ private val RowContent = Arrangement.spacedBy(BitikSpace.gap14)
 fun SheetRow(icon: BitikSvg, text: String, onClick: () -> Unit, modifier: Modifier = Modifier, danger: Boolean = false) {
     val ink = if (danger) BitikTheme.colors.danger else BitikTheme.colors.ink
     Row(
-        modifier.fillMaxWidth().clickable(null, SheetRowPress, role = Role.Button, onClick = onClick)
-            .heightIn(min = BitikDimens.dialog.actionRowMinHeight).padding(horizontal = BitikDimens.dialog.actionRowPaddingH),
+        modifier.fillMaxWidth().webFocusRing(BitikShapes.actionRow).clickable(null, SheetRowPress, role = Role.Button, onClick = onClick)
+            .rowMinHeight(BitikDimens.dialog.actionRowMinHeight).padding(horizontal = BitikDimens.dialog.actionRowPaddingH),
         RowContent, Alignment.CenterVertically,
     ) {
         BitikIcon(icon, tint = ink)
@@ -62,12 +60,12 @@ private val SheetRowPress = BitikPress.fill(BitikShapes.actionRow)
  * It appears and disappears at once and has no handle to drag: that is the viewer's menu (`.vsheet`), another sheet.
  */
 @Composable
-fun ActionSheet(title: String, onDismissRequest: () -> Unit, rows: @Composable ColumnScope.() -> Unit) =
+fun ActionSheet(title: String, onDismissRequest: () -> Unit, rows: @Composable () -> Unit) =
     DialogStage(onDismissRequest, Alignment.BottomCenter, BitikDimens.dialog.actionSheetScreenPadding) { ActionSheetPanel(title, rows = rows) }
 
 /** The panel of [ActionSheet] without the window and the dimmed screen: `.dlg.act-sheet`. */
 @Composable
-fun ActionSheetPanel(title: String, modifier: Modifier = Modifier, rows: @Composable ColumnScope.() -> Unit) {
+fun ActionSheetPanel(title: String, modifier: Modifier = Modifier, rows: @Composable () -> Unit) {
     val colors = BitikTheme.colors
     val shape = BitikTheme.shapes.actionSheet
     val sizes = BitikDimens.dialog
@@ -84,9 +82,7 @@ fun ActionSheetPanel(title: String, modifier: Modifier = Modifier, rows: @Compos
             Modifier.padding(horizontal = sizes.actionTitleMarginH).padding(bottom = sizes.actionTitleMarginBottom + BitikSpace.gap4).semantics { heading() },
             color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        Column(verticalArrangement = SheetRows, content = rows)
+        // 8 dp, not the 2 of `.act-sheet .acts{gap:2px}`: the later rule `.dlg .acts{gap:8px}` wins, and the capture has 8
+        PixelRows(gap = BitikSpace.gap8, rows = rows)
     }
 }
-
-/** 8 dp, not the 2 of `.act-sheet .acts{gap:2px}`: the later rule `.dlg .acts{gap:8px}` wins, and the capture has 8. */
-private val SheetRows = Arrangement.spacedBy(BitikSpace.gap8)

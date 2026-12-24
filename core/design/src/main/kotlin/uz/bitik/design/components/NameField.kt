@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -99,6 +100,10 @@ fun NameField(
         withFrameNanos { }
         state.edit { selectAll() }
     }
+    val scroll = rememberScrollState()
+    // Without the focus the beginning of the name is what is seen (see FieldBox), as a browser scrolls back to it. The hidden
+    // text has to stand at the same place: otherwise a tap would put the cursor beside another letter than the one under the finger.
+    LaunchedEffect(scroll, focused) { snapshotFlow { focused.value }.collect { if (!it) scroll.scrollTo(0) } }
     BasicTextField(
         state, modifier.then(WatchFocus(interactionSource, focused)).focusRequester(focus).fillMaxWidth(),
         inputTransformation = remember(maxLength) { CutToLength(maxLength) },
@@ -107,6 +112,7 @@ fun NameField(
         onKeyboardAction = { onDone() },
         lineLimits = TextFieldLineLimits.SingleLine,
         interactionSource = interactionSource,
+        scrollState = scroll,
         cursorBrush = remember(colors) { SolidColor(colors.caret) },
         // the caption is inside, like the text in a <label>: a tap on it goes to the field, a screen reader reads it with the field
         decorator = { inner ->
@@ -152,7 +158,7 @@ private fun FieldBox(state: TextFieldState, focused: State<Boolean>, placeholder
 /** `.vd-clr`: no look of its own while pressed */
 @Composable
 private fun ClearButton(label: String, onClick: () -> Unit) =
-    Box(Modifier.size(BitikDimens.dialog.fieldClear).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label }, Alignment.Center) {
+    Box(Modifier.size(BitikDimens.dialog.fieldClear).webFocusRing(BitikTheme.shapes.iconButton).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label }, Alignment.Center) {
         BitikIcon(BitikIcons.X, tint = BitikTheme.colors.muted, size = BitikDimens.icon.clear)
     }
 
