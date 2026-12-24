@@ -135,10 +135,6 @@ private fun WithFocus(content: @Composable (Modifier) -> Unit) {
     val requester = remember { FocusRequester() }
     CompositionLocalProvider(LocalInputModeManager provides Keys) { content(Modifier.focusRequester(requester).onSizeChanged { requester.requestFocus() }) }
 }
-private object Keys : InputModeManager {
-    override val inputMode = InputMode.Keyboard
-    override fun requestInputMode(inputMode: InputMode) = inputMode == InputMode.Keyboard
-}
 
 @PreviewTest @Parity360 @Parity412 @ParityLanguages
 @Composable

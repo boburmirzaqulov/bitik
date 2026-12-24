@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -79,4 +81,13 @@ internal object Focused : MutableInteractionSource {
     override val interactions: Flow<Interaction> = flowOf(FocusInteraction.Focus())
     override suspend fun emit(interaction: Interaction) {}
     override fun tryEmit(interaction: Interaction) = true
+}
+
+/**
+ * A phone that is used with keys: only then can a button have the focus, and only then is the ring of `:focus-visible`
+ * drawn. Provide it as LocalInputModeManager around a piece that asks for the focus. One for all previews.
+ */
+internal object Keys : InputModeManager {
+    override val inputMode get() = InputMode.Keyboard
+    override fun requestInputMode(inputMode: InputMode) = inputMode == InputMode.Keyboard
 }

@@ -190,11 +190,6 @@ fun SettingsCardRows() = Stage({ it.desk }, gutter = 16.dp) {
 // The ring of `:focus-visible`. The real focus, not a source that speaks of one: a phone used with keys, and the first (or
 // second) thing in the piece asks for it as soon as it has a place, which is before the one frame is drawn.
 
-private object Keys : InputModeManager {
-    override val inputMode get() = InputMode.Keyboard
-    override fun requestInputMode(inputMode: InputMode) = inputMode == InputMode.Keyboard
-}
-
 @Composable
 private fun WithKeys(piece: @Composable (focused: Modifier) -> Unit) {
     val here = remember { FocusRequester() }
