@@ -163,20 +163,27 @@ npm test
 | `tests/favname.test.js` | Tanlangan faylga oʻz nomini berish: qoʻshishda soʻrash (faylning nomi tayyor turadi), keyin oʻzgartirish (bosh sahifa va ⋮ menyusi), nom tokchada, roʻyxatda, yuqori panelda va qidiruvda; faylning oʻzi oʻzgarmasligi |
 | `tests/units.test.js` | Lugʻat (tarjimalar toʻliqligi, yangi alifbo), lotin ↔ kirill oʻgirish qoidalari, havolalarni tasniflash |
 | `tests/device/smoke.test.js` | Androidʼda (emulyatorda, pastga qarang): ishga tushish, boshqa ilovadan ochish (VIEW, SEND, MediaStore URI), Ortga chaqirgan ilovaga qaytishi, soʻnggi fayllar (Telegram vaqtinchalik fayli kirmasligi), HOME va qaytish, ekran burilishi, tizim ilovani fonda toʻxtatgandan keyin ochiq hujjatga qaytish (oʻz oynasida va boshqa ilova vazifasida), Sozlamalar va «Diagnostika» oynasi; crash/ANR yoʻqligi |
+| `tests/device/oldest.test.js` | Eng eski Androidʼda (7.0, API 24 emulyatori) ilovaning Android qismi: oʻrnatilishi, sinflarning eski tizimda yuklanishi, launcherdan va boshqa ilovadan (VIEW, SEND) ishga tushishi, toʻgʻri vazifaga (task) tushishi, Ortga, ekran burilishi; crash yoʻqligi. Sahifaning oʻzi bu yerda tekshirilmaydi (pastga qarang) |
 
 Namuna fayllardagi "hujum"lar zararsiz: ular faqat `window.PWNED` oʻzgaruvchisini oʻrnatishga urinadi, test esa
 shu sodir boʻlsa yiqiladi. Boshqa buildni sinash uchun: `BITIK_ASSETS=/yoʻl/assets npm test`.
 
-GitHub Actions (`.github/workflows/ci.yml`) har bir pull request va `main`ga pushda uch ishni bajaradi:
+GitHub Actions (`.github/workflows/ci.yml`) har bir pull request va `main`ga pushda quyidagilarni bajaradi:
 brauzer sinovlari; Android qismini Gradle bilan yigʻish (vaqtinchalik kalit bilan; natijasi reliz emas), paket tekshiruvi
-(`tests/check_package.py`), tekshiruvning oʻz sinovlari (`tests/test_check_package.py`) va lint; shu APKʼni Android
-emulyatorida sinash.
+(`tests/check_package.py`), tekshiruvning oʻz sinovlari (`tests/test_check_package.py`) va lint; shu APKʼni ikkita Android
+emulyatorida sinash (API 35 va API 24). Hammasi boʻlib toʻrtta ish.
 
 ### Qurilmada sinov (`tests/device/`)
 
 Brauzer sinovlari Android qismini ishlatmaydi: intentlar, Ortga va vazifalar (task) steki, fayl serveri
 (`/__file/...`), `content://` ruxsatlari, ekran burilishi. Buni `tests/device/` tekshiradi: haqiqiy Android
 tizimida (CIʼda API 35 emulyatori) ilovani kompyuterdan `adb` orqali boshqaradi — sinovlarning oʻzi Gradleʼsiz va instrumentation APKʼsiz ishlaydi.
+
+Ilova Android 7.0 dan (API 24) boshlab ishlaydi, shuning uchun CI shu APKʼni API 24 emulyatorida ham sinaydi
+(`tests/device/run.sh oldest`). U yerdagi WebView 2016-yilniki va emulyatorda yangilanmaydi (haqiqiy Android 7 telefonida
+Play Marketʼdan yangisi keladi), u ilova sahifalarini ishga tushira olmaydi. Shuning uchun bu sinov faqat Android qismini
+tekshiradi: paket oʻrnatiladi, sinflar eski tizimda yuklanadi, ekranlar ochiladi va toʻgʻri vazifaga tushadi, Ortga va
+ekran burilishi ishlaydi, crash yoʻq. Kompilyator, R8 yoki kutubxona oʻzgarganda eski tizimda aynan shu buzilishi mumkin.
 
 - Ekran `uiautomator dump` bilan oʻqiladi: WebView sahifadagi matn va tugma nomlarini accessibility daraxtida beradi.
   Qaysi oyna ochiqligi va vazifalar `dumpsys activity` dan olinadi. Har bir kutish — muddatli soʻrov, qatʼiy `sleep` yoʻq.

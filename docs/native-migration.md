@@ -125,7 +125,8 @@ oʻzgarmadi. Veb qismi joyida qoldi; uni avvalgidek `build.sh --assets` yigʻadi
 - qurilma sinovlari emulyatorda oʻtgan (`tests/device/`);
 - paket tekshiruvi oʻtgan (`tests/check_package.py`);
 - etalon skrinshotlar bilan solishtirish oʻtgan (birinchi native ekran chiqadigan 2-bosqichdan boshlab);
-- native kod qoʻshilgan bosqichlarda ilova API 24 emulyatorida ishga tushgan va fayl ochgan;
+- eng eski Android (API 24 emulyatori) sinovlari oʻtgan (`tests/device/run.sh oldest`): ilova oʻrnatiladi, ishga tushadi va boshqa
+  ilovadan fayl qabul qiladi (veb sahifalar u yerdagi eski WebViewʼda ishlamaydi; native ekranlar esa shu yerda sinaladi);
 - loyiha egasi buildni haqiqiy telefonda sinab koʻrgan;
 - reliz izohida foydalanuvchi nimani sezishi va nimani sezmasligi yozilgan.
 

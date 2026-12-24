@@ -106,7 +106,9 @@ function tap(scr, node) {
 
 /** Component and task of the activity the user sees, e.g. { component: 'uz.bitik.muharrir/.MainActivity', task: 12 }. */
 function resumed() {
-  const m = sh('dumpsys activity activities').match(/topResumedActivity=ActivityRecord\{\w+ u\d+ (\S+) t(\d+)/);
+  const dump = sh('dumpsys activity activities');
+  // Android 10 and later name it topResumedActivity; before that (the oldest Android the app runs on is 7) mFocusedActivity
+  const m = dump.match(/topResumedActivity=ActivityRecord\{\w+ u\d+ (\S+) t(\d+)/) || dump.match(/mFocusedActivity: ActivityRecord\{\w+ u\d+ (\S+) t(\d+)/);
   return m ? { component: m[1], task: +m[2] } : null;
 }
 function waitResumed(component, opts) {
@@ -122,7 +124,15 @@ function activities(pkg = PKG) {
   }
   return [...seen.values()];
 }
-const pidof = pkg => sh(`pidof ${pkg}`, { allowFail: true }).trim();
+/* Old systems have no pidof, and their `ps` lists every process (the new one needs -A): the name is the last column. */
+let hasPidof = null;
+function pidof(pkg) {
+  if (hasPidof === null) hasPidof = /pidof/.test(sh('ls /system/bin/pidof', { allowFail: true }));
+  if (hasPidof) return sh(`pidof ${pkg}`, { allowFail: true }).trim();
+  let rows = sh('ps -A', { allowFail: true }).split('\n');
+  if (rows.length < 5) rows = sh('ps', { allowFail: true }).split('\n');
+  return rows.map(l => l.trim().split(/\s+/)).filter(c => c[c.length - 1] === pkg).map(c => c[1]).join(' ');
+}
 
 const home = () => sh('input keyevent KEYCODE_HOME');
 const back = () => sh('input keyevent KEYCODE_BACK');
@@ -260,8 +270,16 @@ async function prepareDevice({ bitikApk, callerApk }) {
   for (const p of [PKG, CALLER_PKG]) adb(['uninstall', p], { allowFail: true });
   adb(['install', '-r', bitikApk], { timeout: 180000 });
   adb(['install', '-r', callerApk], { timeout: 180000 });
-  homeComponent = sh('cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME').trim().split('\n').pop();
-  const wv = (sh('dumpsys webviewupdate').match(/Current WebView package \(name, version\): \((.*)\)/) || [])[1];
+  homeComponent = sh('cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME', { allowFail: true }).trim().split('\n').pop();
+  if (!/^[\w.]+\/[\w.$]+$/.test(homeComponent)) {            // an old system cannot be asked: Home shows which one it is
+    home();
+    homeComponent = (await waitFor('the launcher after Home', () => { const r = resumed(); return r && !r.component.startsWith(PKG + '/') && r; }, { timeout: 20000 })).component;
+  }
+  let wv = (sh('dumpsys webviewupdate', { allowFail: true }).match(/Current WebView package \(name, version\): \((.*)\)/) || [])[1];
+  for (const p of wv ? [] : ['com.google.android.webview', 'com.android.webview']) {      // an old system does not say: ask the package
+    const v = (sh(`dumpsys package ${p}`, { allowFail: true }).match(/versionName=(\S+)/) || [])[1];
+    if (v) { wv = `${p}, ${v}`; break; }
+  }
   const locale = sh('getprop persist.sys.locale').trim() || sh('getprop ro.product.locale').trim();
   return { sdk: sh('getprop ro.build.version.sdk').trim(), webview: wv || '?', locale, launcher: homeComponent };
 }
