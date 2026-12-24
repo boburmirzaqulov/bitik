@@ -48,7 +48,10 @@ async function judge(page, root, { sideways = [], dots = [], icons = [], ...opts
       if (b && (Math.abs(b[1] - w) > .5 || Math.abs(b[2] - h) > .5) && !ok(icons, name)) bad.push(`${at}icon: ${name} is ${r1(w)} x ${r1(h)} px, ${r1(b[1])} x ${r1(b[2])} at 100 %`);
     }
   }
-  const r = await L.checkScreen(page, root, opts);
+  // The judge itself reports sideways scrolling since it was mended ("scrolls sideways: nav#tabs.tabs.band by 39 px …"):
+  // what is meant to scroll sideways here is meant to there too.
+  const meant = l => /^scrolls sideways: /.test(l) && ok(sideways, l.replace(/^scrolls sideways: /, ''));
+  const r = await L.checkScreen(page, root, { ...opts, ignore: [].concat(opts.ignore || [], meant) });
   for (const [percent, { problems, look }] of Object.entries(r)) {
     for (const l of problems) bad.push(`  ${percent} %: ${l}`);
     for (const l of look) if (/^shortened/.test(l) && !ok(dots, l)) bad.push(`  ${percent} %: ${l} (ends in "…" now, and did not at 100 %)`);
