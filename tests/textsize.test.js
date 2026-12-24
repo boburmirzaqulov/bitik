@@ -13,7 +13,7 @@ const { openNative } = require('./lib/native');
 const L = require('./lib/textsize');
 
 let browser;
-before(async () => { app.requireBuild(); browser = await app.launch(); });
+before(async () => { app.requireBuild(); browser = await L.launch(); });          // a browser that, like the WebView, draws no letters under 8 px
 after(async () => { await browser.close(); });
 const T = { timeout: 180000 };
 const PHONE = { viewport: { width: 360, height: 740 } };
@@ -42,7 +42,6 @@ const FIXED = [
   ['web/index.html', 'script { font-size:14px }', 'the same on a drawing\'s page'],
   ['web/index.html', 'script { font-size:15px }', 'the text of an XPS page'],
   ['web/index.html', "script { .font = '20px sans-serif' }", 'measures letters for the search marks on a PDF page'],
-  ['web/index.html', 'script { fontSize }', 'reads the body text size of a Word document'],
   ['web/thumbs.js', 'script { font:15px sans-serif }', 'the cover picture of a document'],
   ['editor-src.html', '.doc { font-size:14pt }', 'the document being written'],
   ['editor-src.html', '.doc h1 { font-size:20pt }', 'the same'],
@@ -56,41 +55,54 @@ const FIXED = [
   ['editor-src.html', 'h3 { font-size:13pt }', 'the same'],
   ['editor-src.html', "script { fontSize = pendingSize + 'pt' }", 'the size chosen for the document\'s text'],
   ['editor-src.html', 'script { fontSize = value }', 'the same'],
+  ['editor-src.html', "script { 'fontSize' }", 'the same: the name of the editing command that sets it'],
+  ['editor-src.html', "script { 'fontSize' }", 'the same'],
+  ['editor-src.html', "script { 'fontSize' }", 'the same'],
+  ['editor-src.html', "script { 'fontSize' }", 'the same'],
 ];
 const FOLLOWS = /^var\(--sp(\d+(?:-5)?),(\d+(?:\.5)?)px\)$/;
-const KEYWORD = /^(inherit|initial|unset)$/;
+/* "what the parent has". Not `initial`: that is the browser's own 16 px, which follows nothing */
+const KEYWORD = /^(inherit|unset)$/i;
+/* a line height that follows its letters: a number, em or %, or none of its own */
+const LINE = /^(normal|inherit|unset|[\d.]+(?:em|%)?)$/i;
+const FIXED_LENGTH = /[\d.](?:px|pt|pc|cm|mm|in|q|rem|vw|vh|vmin|vmax)\b/i;
 
-/** Every place that sets a font size: { where, how, size } (size: the size part of the value). */
+/** Every place that sets a font size: { where, how, size, line } (size: the size part of the value; line: the line height in a `font`). */
 function fontSizes(file, text) {
   const out = [], html = file.endsWith('.html');
   const add = (where, prop, value) => {
-    value = value.trim().replace(/\s*!important$/, '');
-    const m = prop === 'font' ? /^((?:(?:italic|bold|\d{3}) )*)(var\([^()]*\)|[^\s/]+)/.exec(value) : null;
+    value = value.trim().replace(/\s*!important$/i, '');
+    const m = /^font$/i.test(prop) ? /^((?:(?:italic|bold|\d{3}) )*)(var\([^()]*\)|[^\s/]+)(?:\s*\/\s*([^\s]+))?/i.exec(value) : null;
     if (KEYWORD.test(value)) return;
-    out.push({ where, how: `${prop}:${value}`, size: m ? m[2] : value });
+    out.push({ where, how: `${prop.toLowerCase()}:${value}`, size: m ? m[2] : value, line: m && m[3] ? m[3] : '' });
   };
   let rest = text;
-  if (html) rest = text.replace(/<style\b[^>]*>([\s\S]*?)<\/style>/g, (m, css) => {
+  if (html) rest = text.replace(/<style\b[^>]*>([\s\S]*?)<\/style>/gi, (m, css) => {
     for (const [, sel, body] of css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\$\{[^{}]*\}/g, 'x').matchAll(/([^{}]+)\{([^{}]*)\}/g))
-      for (const [, p, v] of body.matchAll(/(?:^|;)\s*(font|font-size)\s*:\s*([^;]+)/g)) add(sel.trim(), p, v);
+      for (const [, p, v] of body.matchAll(/(?:^|;)\s*(font|font-size)\s*:\s*([^;]+)/gi)) add(sel.trim(), p, v);
     return '';
   });
   rest = rest.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/(^|\s)\/\/.*$/gm, '');
   // what scripts write: CSS in strings and style="..." attributes, and the properties of a style object or a canvas
-  for (const [, p, v] of rest.matchAll(/(?<![\w-])(font|font-size)\s*:\s*((?:var\([^()]*\)|[^;}"'`<>{])+)/g)) add('script', p, v);
-  for (const [m] of rest.matchAll(/\.font\s*=\s*[^;]+|\bfontSize\s*=(?!=)\s*[^;)]+|setProperty\(\s*['"]font[^)]*\)|\.(?:zoom|textSizeAdjust)\s*=(?!=)[^;]+/g)) out.push({ where: 'script', how: m.trim(), size: '' });
+  for (const [, p, v] of rest.matchAll(/(?<![\w-])(font|font-size)\s*:\s*((?:var\([^()]*\)|[^;}"'`<>{])+)/gi)) add('script', p, v);
+  /* ... and every other way to a font size: a value put together from pieces ('font-size:' + n + 'px'), a style object's property
+     by any of its names, an attribute (SVG's font-size="12", <font size>), the browser's own text scaling */
+  const WAYS = [/(?<![\w-])font(?:-size)?\s*:\s*['"`]\s*\+[^;]*/, /\.font\s*=\s*[^;]+/, /\bfontSize\s*=(?!=)\s*[^;)]+/, /\bfontSize\s*:\s*[^;,)}]+/, /setProperty\(\s*['"]font[^)]*\)/,
+    /['"]font-?size['"]/, /(?<![\w-])font-size\s*=\s*["']?[^\s"'>]*/, /<font\b[^>]*/, /\.(?:zoom|textSizeAdjust|webkitTextSizeAdjust)\s*=(?!=)[^;]+/];
+  for (const [m] of rest.matchAll(new RegExp(WAYS.map(r => r.source).join('|'), 'gi'))) out.push({ where: 'script', how: m.trim(), size: '', line: '' });
   return out;
 }
 
 /** What is wrong with the font sizes of a source: a list of lines. used: collects which lines of FIXED were needed. */
 function sourceProblems(file, text, used = new Set()) {
   const out = [], flat = s => s.replace(/\s+/g, ' ').trim();
-  for (const { where, how, size } of fontSizes(file, text)) {
+  for (const { where, how, size, line: high } of fontSizes(file, text)) {
     if (/^\w+\.zoom|^\.zoom/.test(how)) continue;                       // the documents' own zoom: not a font size
     const m = FOLLOWS.exec(size);
     if (m) {
       if (m[1].replace('-', '.') !== m[2]) out.push(`${file}: ${where} { ${how} }: the name and the px must be the same number`);
       else if (!L.FIXTURE.sp.includes(+m[2])) out.push(`${file}: ${where} { ${how} }: ${m[2]} is not one of the sizes that web/textsize.js asks the phone for`);
+      if (high && !LINE.test(high)) out.push(`${file}: ${where} { ${how} }: the line height ${high} does not follow the text; use a number or em`);
       continue;
     }
     const line = flat(`${where} { ${how} }`), i = FIXED.findIndex(([f, l], i) => f === file && !used.has(i) && (l === line || (l === 'script { ' + flat(how) + ' }' && where === 'script')));
@@ -100,13 +112,17 @@ function sourceProblems(file, text, used = new Set()) {
   // the name must never stand without its px: at 100 % and in a plain browser the px is all there is
   for (const [m] of text.matchAll(/var\(\s*--sp[^)]*\)/g)) if (!FOLLOWS.test(m)) out.push(`${file}: ${m}: must be written like var(--sp15-5,15.5px)`);
   for (const [m] of text.matchAll(/var\(\s*--x\d[^)]*\)/g)) { const x = /^var\(--x(\d+(?:-5)?),1\)$/.exec(m); if (!x || !L.FIXTURE.sp.includes(+x[1].replace('-', '.'))) out.push(`${file}: ${m}: must be written like var(--x15-5,1), with a size that web/textsize.js asks the phone for`); }
-  for (const [m] of text.matchAll(/line-height\s*:\s*[\d.]+(?:px|pt)|letter-spacing\s*:\s*-?[\d.]+px|(?<![\w-])[\d.]+rem\b/g)) out.push(`${file}: ${m}: does not follow the text; use a number or em`);
+  // lengths that belong to a text and would stay behind when it grows, however they are written (18PX, calc(18px))
+  for (const [m, v] of text.matchAll(/(?<![\w-])line-height\s*:\s*([^;}"'`<>]+)/gi)) if (!LINE.test(v.trim().replace(/\s*!important$/i, ''))) out.push(`${file}: ${flat(m)}: does not follow the text; use a number or em`);
+  for (const [m, v] of text.matchAll(/(?<![\w-])(?:letter|word)-spacing\s*:\s*([^;}"'`<>]+)/gi)) if (FIXED_LENGTH.test(v)) out.push(`${file}: ${flat(m)}: does not follow the text; use a number or em`);
+  for (const [m] of text.matchAll(/(?<![\w-])[\d.]+rem\b/gi)) out.push(`${file}: ${m}: does not follow the text; use a number or em`);
+  for (const [m] of text.matchAll(/(?<![\w])(?:-webkit-)?text-size-adjust\s*:[^;}"'`<>]*/gi)) out.push(`${file}: ${flat(m)}: the browser's own text scaling would enlarge the documents too`);
   return out;
 }
 
 test('every font size in the sources follows the phone, or is the content of a document and says why', () => {
   const used = new Set(), problems = SOURCES.flatMap(f => sourceProblems(f, read(f), used));
-  FIXED.forEach(([f, l], i) => { if (!used.has(i) && l !== 'script { fontSize }') problems.push(`FIXED: ${f}: ${l}: not in the source any more`); });
+  FIXED.forEach(([f, l], i) => { if (!used.has(i)) problems.push(`FIXED: ${f}: ${l}: not in the source any more`); });
   assert.deepEqual(problems, []);
   const n = SOURCES.reduce((n, f) => n + (read(f).match(/var\(--sp/g) || []).length, 0);
   assert.ok(n > 120, `only ${n} sizes were found: does the test still read the sources?`);
@@ -136,14 +152,50 @@ test('the guard notices a font size that bypasses the mechanism, wherever it is 
   bad('web/index.html', '<style>@container (max-width:30em){.new{font-size:15px}}</style>', /does not follow/);
   bad('web/index.html', css('line-height:18px'), /does not follow the text/);
   bad('web/index.html', css('letter-spacing:1px'), /does not follow the text/);
-  assert.deepEqual(sourceProblems('web/index.html', css('font:600 var(--sp15-5,15.5px)/1.2 var(--ui)') + css('font-size:var(--sp15,15px);width:calc(36px * var(--x10,1));font:inherit')), []);
+  // ... in the short form, by a keyword, in capitals, inside calc()
+  bad('web/index.html', css('font:600 var(--sp14,14px)/20px var(--ui)'), /the line height 20px does not follow the text/);
+  bad('web/index.html', css('font:600 var(--sp14,14px) / calc(20px) var(--ui)'), /the line height calc\(20px\) does not follow/);
+  bad('web/index.html', css('font-size:initial'), /\.new \{ font-size:initial \}: does not follow/);
+  bad('web/index.html', css('font:initial'), /\.new \{ font:initial \}: does not follow/);
+  bad('web/index.html', css('FONT-SIZE:15px'), /\.new \{ font-size:15px \}: does not follow/);
+  bad('web/index.html', css('Font:600 15PX/1.2 var(--ui)'), /does not follow/);
+  bad('web/index.html', css('line-height:calc(18px)'), /line-height:calc\(18px\): does not follow the text/);
+  bad('web/index.html', css('line-height:18PX'), /does not follow the text/);
+  bad('web/index.html', css('LINE-HEIGHT:1.2rem'), /does not follow the text/);
+  bad('web/index.html', css('word-spacing:4px'), /word-spacing:4px: does not follow the text/);
+  bad('web/index.html', css('letter-spacing:calc(1PX + .1em)'), /does not follow the text/);
+  bad('web/index.html', css('-webkit-text-size-adjust:none'), /text scaling/);
+  bad('web/index.html', css('text-size-adjust:150%'), /text scaling/);
+  // ... by a script, in every way a script can
+  bad('web/new.js', "e.style.cssText = 'font-size:' + n + 'px'", /script \{ font-size:' \+ n \+ 'px' \}: does not follow/);
+  bad('web/new.js', 'e.style.cssText = "font:" + size + "px sans-serif"', /does not follow/);
+  bad('web/new.js', "Object.assign(e.style, { fontSize: '15px' })", /script \{ fontSize: '15px' \}: does not follow/);
+  bad('web/new.js', "e.style['font-size'] = '15px'", /script \{ 'font-size' \}: does not follow/);
+  bad('web/new.js', 'e.style["fontSize"] = "15px"', /script \{ "fontSize" \}: does not follow/);
+  bad('web/new.js', "e.style.webkitTextSizeAdjust = '150%'", /does not follow/);
+  bad('web/index.html', '<font size="5">Katta</font>', /script \{ <font size="5" \}: does not follow/);
+  bad('web/index.html', '<svg><text font-size="12">A</text></svg>', /script \{ font-size="12 \}: does not follow/);
+  bad('web/new.js', "t.setAttribute('font-size', 12)", /does not follow/);
+  assert.deepEqual(sourceProblems('web/index.html', css('font:600 var(--sp15-5,15.5px)/1.2 var(--ui)') + css('font-size:var(--sp15,15px);width:calc(36px * var(--x10,1));font:inherit;line-height:1.35!important;letter-spacing:.02em;word-spacing:1em;line-height:120%')
+    + '<script>const size = getComputedStyle(e).fontSize, same = a.fontSize === b.fontSize;</script>'), []);
 });
 
-test('the Android side: no text zoom for the pages, a new font size does not restart the two screens, the page is told', () => {
+test('the Android side: no text zoom for the pages, a new font size does not restart the two screens, the page is told wherever a change can show', () => {
   const manifest = read('app/src/main/AndroidManifest.xml'), main = read('app/src/main/java/uz/bitik/muharrir/MainActivity.java');
   for (const name of ['MainActivity', 'OpenActivity']) assert.match(new RegExp(`android:name="\\.${name}"[^>]*android:configChanges="([^"]*)"`).exec(manifest)[1], /\|fontScale\b/, name);
   assert.deepEqual(main.match(/setTextZoom\([^)]*\)/g), ['setTextZoom(100)'], 'a text zoom enlarges the documents too');
-  assert.match(/void onConfigurationChanged\([^]*?\n    }\n/.exec(main)[0], /window\.BitikText\.refresh\(\)/);
+  // Android 7 does not always call onConfigurationChanged for a new font size (MainActivity.syncText says why): the application's
+  // callback, onResume and the window focus look too
+  const body = name => new RegExp(`\\n    (?:public |protected |private )?void ${name}\\([^]*?\\n    }\\n`).exec(main)[0];
+  for (const [name, call] of [['onConfigurationChanged', 'syncText("changed", c)'], ['onResume', 'syncText("resume", null)'], ['onWindowFocusChanged', 'syncText("focus", null)']]) assert.ok(body(name).includes(call), name);
+  assert.match(main, /registerComponentCallbacks\(textWatch\)/); assert.match(main, /unregisterComponentCallbacks\(textWatch\)/);
+  assert.match(main, /public void onConfigurationChanged\(Configuration c\) \{ syncText\("application", c\); \}/);
+  assert.match(body('syncText'), /web\.evaluateJavascript\(REFRESH_TEXT,/);
+  // what the Android side runs in the page, run here: it asks the page to fetch its sizes again and says what came of it
+  const script = /REFRESH_TEXT = ("[^]*?");\n/.exec(main)[1].split(/"\s*\+\s*"/).join('').slice(1, -1);
+  const run = BitikText => new Function('window', 'return ' + script)({ BitikText });
+  assert.equal(run(undefined), 'none'); assert.equal(run({}), 'none'); assert.equal(run({ refresh: 1 }), 'none', 'an element of a document with this id is not the page\'s own object');
+  assert.equal(run({ refresh: () => true, phone: 2.5, scale: 2 }), 'changed 2.5 2'); assert.equal(run({ refresh: () => false, phone: 1, scale: 1 }), 'same 1 1');
 });
 
 /* ================= 2. the sizes ================= */
@@ -159,7 +211,7 @@ async function assertSizes(page, what, scales = [1.3, 2], android) {
     const now = await L.texts(page);
     assert.equal(now.length, was.length, `${what}: other texts at ${scale}`);
     now.forEach((t, i) => {
-      const b = was[i], want = b.doc ? b.size : px[b.size];
+      const b = was[i], want = b.doc ? b.size : Math.max(L.SMALLEST, px[b.size]);          // 9 sp at 85 %: 8 px, the least a WebView draws
       if (!(want && near(t.size, want))) bad.push(`${t.where} "${t.s}" is ${t.size} px at ${scale}, ${b.size} at 1: expected ${want}`);
       if (b.line && !near(t.line / t.size, b.line / b.size) && Math.abs(t.line / t.size - b.line / b.size) > .01) bad.push(`${t.where} "${t.s}": lines of ${t.line} px for letters of ${t.size}, ${b.line} for ${b.size} at 1`);
     });
@@ -235,7 +287,10 @@ test('without a phone, and on a phone at 100 %, nothing is set; a phone that ans
   await L.setPhone(page, 1.3); await L.setPhone(page, 1);
   assert.deepEqual(await style(page), ['', '15px', 1], 'back at 100 % nothing stays');
   await L.setPhone(page, 2);
-  for (const answer of ['"{"', '"{}"', '"null"', 'JSON.stringify({ scale: 1.3, phone: 1.3, px: [1, 2] })', 'JSON.stringify({ scale: 1.3, phone: 1.3, px: JSON.parse(s).map(() => -1) })', 'JSON.stringify({ scale: 1.3, phone: 1.3, px: JSON.parse(s).map(() => "x;}*{display:none") })', '(() => { throw new Error("Java exception") })()'])
+  for (const answer of ['"{"', '"{}"', '"null"', 'JSON.stringify({ scale: 1.3, phone: 1.3, px: [1, 2] })', 'JSON.stringify({ scale: 1.3, phone: 1.3, px: JSON.parse(s).map(() => -1) })', 'JSON.stringify({ scale: 1.3, phone: 1.3, px: JSON.parse(s).map(() => "x;}*{display:none") })', '(() => { throw new Error("Java exception") })()',
+    // sizes that are numbers and cannot be sizes: letters of a fraction of a px, or of several times what 200 % makes of them
+    'JSON.stringify({ scale: 1.3, phone: 1.3, px: JSON.parse(s).map(n => .001) })', 'JSON.stringify({ scale: 1.3, phone: 1.3, px: JSON.parse(s).map(n => 999) })',
+    'JSON.stringify({ scale: 1.3, phone: 1.3, px: JSON.parse(s).map(n => n * .49) })', 'JSON.stringify({ scale: 1.3, phone: 1.3, px: JSON.parse(s).map((n, i) => i === 40 ? n * 3.01 : n * 1.3) })'])
     assert.equal(await page.evaluate(a => { window.bitikTextSizes = new Function('s', 'return ' + a); BitikText.refresh(); return getComputedStyle(document.body).fontSize; }, answer), '27px', answer);
   assert.ok((await page.evaluate(() => BitikErr.entries().map(e => e.w))).includes('textsize'), 'the journal says so');
   await page.context().close();
@@ -273,8 +328,8 @@ test('every size the page asks for is in Android\'s table of the tests, and the 
 
 /* sample, what of it is a document's content, and a place to scroll to */
 const FILES = [
-  ['qidiruv.pdf', '.pdfpage'], ['qidiruv.docx', '.docxhost'], ['oqish.docx', '.docxhost'], ['lex.doc', '.paper'], ['normal.xlsx', 'table.grid'], ['kop-varaq.xlsx', 'table.grid'],
-  ['qidiruv.txt', '.code,.paper'], ['data.json', '.code'], ['evil.pptx', '.pptxhost,.slides'], ['foto-kichik.jpg', '.imgstage'], ['evil.html', 'html']          // a page of its own in a frame
+  ['qidiruv.pdf', '.pdfpage'], ['qidiruv.docx', '.docxhost'], ['oqish.docx', '.docxhost'], ['lex.doc', '.paper'], ['taqlid.doc', '.paper'], ['xat.rtf', '.paper'], ['normal.xlsx', 'table.grid'], ['kop-varaq.xlsx', 'table.grid'],
+  ['qidiruv.txt', '.code,.paper'], ['data.json', '.code'], ['evil.pptx', '.pptxhost,.slides'], ['taqdimot.pptx', '.pptxhost,.slides'], ['foto-kichik.jpg', '.imgstage'], ['evil.html', 'html']          // a page of its own in a frame
 ];
 /** The document as drawn: every box and font size of its content relative to the document's own corner. */
 const drawn = (page, sel) => (sel === 'html' ? page.frames().find(f => f !== page.mainFrame()) : page).evaluate(sel => {
@@ -283,23 +338,74 @@ const drawn = (page, sel) => (sel === 'html' ? page.frames().find(f => f !== pag
   return [host, ...host.querySelectorAll('*')].slice(0, 4000).filter(e => e.getClientRects().length).map(e => { const b = e.getBoundingClientRect(); return [e.localName, r(b.left - o.left), r(b.top - o.top), r(b.width), r(b.height), [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) ? getComputedStyle(e).fontSize : ''].join(); });
 }, sel);
 
-test('no kind of document changes with the phone\'s font size: the same boxes, the same letters', T, async () => {
+/** The document's lines: the box of every piece of text on its line, relative to the document's own corner, in px to a thousandth
+ *  (a browser lays out in 64ths). A line box depends on more than the font sizes of its letters: the block's own, inherited size is
+ *  in it too (the strut), and that is where the interface's size could get into a document unseen by `drawn`. */
+const inked = (page, sel) => (sel === 'html' ? page.frames().find(f => f !== page.mainFrame()) : page).evaluate(sel => {
+  const host = sel === 'html' ? document.body : document.querySelector('#vbody').querySelector(sel); if (!host) return null;
+  const o = host.getBoundingClientRect(), out = [], w = document.createTreeWalker(host, NodeFilter.SHOW_TEXT), rg = document.createRange();
+  for (let t; (t = w.nextNode()) && out.length < 6000;) { if (!t.data.trim()) continue; rg.selectNodeContents(t); for (const b of rg.getClientRects()) out.push([t.data.trim().slice(0, 16), b.left - o.left, b.top - o.top, b.width, b.height]); }
+  return out;
+}, sel);
+/** What differs between two of them. Beyond 30 000 px a coordinate is no longer exact in the browser's own numbers (a 64th of a px there), so it may differ by that. */
+function otherLines(was, now) {
+  if (!was || !now || was.length !== now.length) return [`${was && was.length} pieces of text, then ${now && now.length}`];
+  const same = (a, b) => Math.abs(a - b) <= (Math.abs(a) > 30000 ? .02 : .001);
+  return now.flatMap((n, i) => n[0] === was[i][0] && [1, 2, 3, 4].every(k => same(n[k], was[i][k])) ? [] : [`"${was[i][0]}" ${was[i].slice(1).map(v => +v.toFixed(3))} -> "${n[0]}" ${n.slice(1).map(v => +v.toFixed(3))}`]).slice(0, 5);
+}
+
+test('no kind of document changes with the phone\'s font size: the same boxes, the same letters, the same lines', T, async () => {
   for (const [file, sel] of FILES) {
     const page = await L.openAt(browser, 'index.html', 1, { viewport: { width: 420, height: 860 } });
     await app.openFile(page, file);
-    const was = await drawn(page, sel); assert.ok(was && was.length, `${file}: no ${sel}`);
+    const was = await drawn(page, sel), lines = await inked(page, sel); assert.ok(was && was.length, `${file}: no ${sel}`);
     const texts = (await L.texts(page)).filter(t => t.doc);
-    if (!/foto|html|pdf/.test(file)) assert.ok(texts.length >= 1, `${file}: ${texts.length} texts of the document`);
+    if (!/foto|html|pdf/.test(file)) { assert.ok(texts.length >= 1, `${file}: ${texts.length} texts of the document`); assert.ok(lines.length >= 1, `${file}: no line of text`); }
     await assertSizes(page, file, [2]);
-    await L.setPhone(page, 2);
+    for (const [scale, android] of [[1.3, 15], [1.3, 13], [2, 15]]) {
+      await L.setPhone(page, scale, { android });
+      assert.deepEqual(otherLines(lines, await inked(page, sel)), [], `${file}: other lines at ${scale} on Android ${android}`);
+    }
     assert.deepEqual(await drawn(page, sel), was, `${file}: the document was laid out differently at 200 %`);
     assert.deepEqual(page.errors, [], file);
     // and one that is opened on a phone at 200 % is what it is at 100 %
     const big = await L.openAt(browser, 'index.html', 2, { viewport: { width: 420, height: 860 } });
     await app.openFile(big, file);
     assert.deepEqual(await drawn(big, sel), was, `${file}: opened at 200 % it is another`);
+    assert.deepEqual(otherLines(lines, await inked(big, sel)), [], `${file}: opened at 200 % it has other lines`);
     await page.context().close(); await big.context().close();
   }
+});
+
+test('a document that uses the app\'s own names keeps its own look: classes, CSS variables, an id of the app', T, async () => {
+  const page = await L.openAt(browser, 'index.html', 1, PHONE);
+  await app.openFile(page, 'taqlid.doc');
+  /* the font size of each marked piece, the width of one, where the two links go; whether the app's element still has its id alone, and
+     whether the links find their paragraphs */
+  const look = () => page.evaluate(() => { const p = document.querySelector('#vbody .paper'), o = {};
+    for (const e of p.querySelectorAll('[data-t]')) o[e.dataset.t] = e.dataset.t === 'wide' ? getComputedStyle(e).width : e.localName === 'a' ? e.getAttribute('href') : getComputedStyle(e).fontSize;
+    return { ...o, appsId: document.querySelectorAll('[id="vTag"]').length, toAppFinds: !!p.querySelector('[id="' + o.toApp.slice(1) + '"]'), toOwnFinds: !!p.querySelector('[id="boshqa"]') }; });
+  // 16 px is the page's own size (.paper.wdoc), what a paragraph has that says nothing: the app's .note is 13.5 px, its .btn 16.5 in a frame,
+  // its .tag 11. The file's own variable (--own) works, the app's (--sp30, --sp20, --x30) are not found: the value behind the comma counts.
+  const want = { note: '16px', btn: '16px', tag: '16px', style: '12px', mine: '11px', wide: '100px', own: '19px', id: '13px', toApp: '#bd-vTag', toOwn: '#boshqa', appsId: 1, toAppFinds: true, toOwnFinds: true };
+  for (const scale of [1, 2, .85]) { await L.setPhone(page, scale); assert.deepEqual(await look(), want, 'at ' + scale); }
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#vbody .paper [data-t="btn"]')).borderTopWidth), '0px', 'no frame of the app\'s button');
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
+
+test('a document with an element named like a hook of the page cannot switch the font size off', T, async () => {
+  // on the phone: the bridge and no test hook, so that window.bitikTextSizes is whatever the page makes of the name
+  const answer = scale => JSON.stringify(L.answerFor(scale));
+  const page = await app.open(browser, 'index.html', { ...PHONE, seed: `window.__scale = ${answer(1)}; window.BitikAndroid = new Proxy({}, { get: (t, k) => k === 'textSizes' ? sp => { const a = window.__scale; return JSON.stringify({ scale: a.scale, phone: a.phone, px: JSON.parse(sp).map(n => a.px[n]) }); } : k === 'openUri' ? () => '' : () => {} });` });
+  await app.openFile(page, 'taqlid.doc');
+  assert.deepEqual(await page.evaluate(() => ['bitikTextSizes', 'BitikText', 'logErr', 'BitikAndroid'].map(n => [document.querySelectorAll('[id="' + n + '"]').length, window[n] instanceof Element])),
+    [[1, true], [1, false], [1, false], [1, false]], 'the document has the four ids; only the name that no script has set is the element');
+  await page.evaluate(a => { window.__scale = JSON.parse(a); return window.BitikText.refresh(); }, answer(2));
+  assert.deepEqual(await page.evaluate(() => [getComputedStyle(document.body).fontSize, BitikText.scale, getComputedStyle(document.querySelector('#vbody .paper p')).fontSize]), ['27px', 2, '16px']);
+  assert.ok(!(await page.evaluate(() => BitikErr.entries().map(e => e.w))).includes('textsize'), 'nothing went wrong on the way');
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
 });
 
 test('what the app itself says in the viewer follows: the list of an archive, the password form, the cards, menu and dialogs', T, async () => {
@@ -321,25 +427,33 @@ test('Word in page view, a sheet being edited and the reading size keep their si
   await app.openFile(page, 'qidiruv.docx');
   const mode = () => page.evaluate(() => document.querySelector('.docxhost').classList.contains('rd'));
   assert.equal(await mode(), true, 'a phone opens Word in reading view');
+  /** the same boxes and the same lines at 130 % and 200 % as at 100 % */
+  const unchanged = async (p, sel, what) => {
+    await L.setPhone(p, 1);
+    const was = await drawn(p, sel), lines = await inked(p, sel); assert.ok(lines.length > 3, what + ': ' + lines.length + ' lines');
+    for (const [scale, android] of [[1.3, 15], [1.3, 13], [2, 15]]) {
+      await L.setPhone(p, scale, { android });
+      assert.deepEqual(await drawn(p, sel), was, `${what}: other boxes at ${scale} on Android ${android}`);
+      assert.deepEqual(otherLines(lines, await inked(p, sel)), [], `${what}: other lines at ${scale} on Android ${android}`);
+    }
+    await L.setPhone(p, 1);
+  };
+  await unchanged(page, '.docxhost', 'reading view');
   await page.click('.rdaa'); await page.click('.rdsize [data-d="1"]');
-  let was = await drawn(page, '.docxhost');
-  await assertSizes(page, 'reading view, enlarged', [2]); await L.setPhone(page, 2);
-  assert.deepEqual(await drawn(page, '.docxhost'), was);
-  await L.setPhone(page, 1);
+  await assertSizes(page, 'reading view, enlarged', [2]);
+  await unchanged(page, '.docxhost', 'reading view, enlarged');
   await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await page.click('.rdseg [data-m="page"]'); await page.waitForTimeout(400);
   assert.equal(await mode(), false);
-  was = await drawn(page, '.docxhost'); await L.setPhone(page, 2);
-  assert.deepEqual(await drawn(page, '.docxhost'), was);
+  await unchanged(page, '.docxhost', 'page view');
   await page.context().close();
 
   const sheet = await L.openAt(browser, 'index.html', 1, PHONE);
   await app.openFile(sheet, 'normal.xlsx');
   await sheet.click('#editBtn'); await sheet.waitForTimeout(400);
   await sheet.locator('table.grid td').first().click(); await sheet.waitForSelector('#cellIn');
-  was = await drawn(sheet, 'table.grid');
   const n = await assertSizes(sheet, 'a sheet being edited', [2]); assert.ok(n.document > 3);
+  await unchanged(sheet, 'table.grid', 'a sheet being edited');
   await L.setPhone(sheet, 2);
-  assert.deepEqual(await drawn(sheet, 'table.grid'), was);
   // the field under the table is a field of the interface: nothing else could enlarge it
   assert.equal(await sheet.evaluate(() => getComputedStyle(document.querySelector('#cellIn')).fontSize), '28px');
   await sheet.context().close();
@@ -395,9 +509,16 @@ test('Diagnostika says how large the text is, in every language, and copies it',
 /* ================= 4. the judge ================= */
 
 const PIECE = `<div id="probe" style="position:fixed;inset:0;z-index:99;background:#fff;color:#000;overflow:hidden;font-size:var(--sp15,15px);padding:10px">HERE</div>`;
-async function judge(html, opts) {
+const DOT = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', ICON = '<svg viewBox="0 0 24 24" style="STYLE"><path d="M2 2h20v20H2z"/></svg>';
+/** A page with this piece on it. run: a function for the page, after the piece is in it. */
+async function probe(html, run) {
   const page = await L.openAt(browser, 'index.html', 1, PHONE);
   await page.evaluate(h => document.body.insertAdjacentHTML('beforeend', h), PIECE.replace('HERE', html));
+  if (run) await page.evaluate(run);
+  return page;
+}
+async function judge(html, { run, ...opts } = {}) {
+  const page = await probe(html, run);
   const r = await L.checkScreen(page, '#probe', { scales: [2], ...opts }); await page.context().close();
   return r[200];
 }
@@ -416,6 +537,13 @@ test('the judge finds each kind of damage', T, async () => {
     ['a control that got smaller', '<div style="display:flex;width:300px"><b style="flex:none">Sarlavha matni</b><button aria-label="Yana" style="flex:0 1 44px;min-width:0;height:44px;padding:0;border:0"></button></div><style>#probe b{width:calc(var(--sp15,15px) * 18)}</style>', /^smaller: the control button "Yana" is [\d.]+ px wide, \d+ at 100 %/],
     ['a text under another box', '<div style="position:relative;height:40px"><span>Tanlangan</span><i style="position:absolute;left:85px;top:0;width:200px;height:40px;background:#ccc"></i></div>', /^covered: "Tanlangan" in span lies under i/],
     ['a word cut in two', '<div style="width:200px;word-break:break-all">Tanlangan fayllar</div>', /^broken word: "fayllar"/],
+    // overflow-y:auto makes overflow-x auto too: what is too wide lies behind a sideways scroll, "in reach" for every check above (Settings, the ⋮ menu, dialogs)
+    ['a row too wide for a pane that scrolls up and down', '<div style="height:300px;overflow-y:auto"><div style="display:flex;white-space:nowrap;align-items:center;gap:12px"><span>Ilova tili</span><b>Özbekça</b><button style="flex:none;font:inherit;min-height:44px">Özgartiriş</button></div></div>', /^scrolls sideways: div by [\d.]+ px/],
+    ['a line too wide for a dialog with overflow:auto', '<div style="overflow:auto;max-height:200px;width:300px;background:#eee"><div style="white-space:nowrap">Faylni saqlaşdan oldin nomini kiriting</div></div>', /^scrolls sideways: div by [\d.]+ px/],
+    ['an icon squeezed by its text', `<div style="display:flex;width:200px;align-items:center">${ICON.replace('STYLE', 'flex:0 1 24px;min-width:0;height:24px')}<span style="flex:none">Tanlangan fayllar</span></div>`, /^squeezed: the picture svg in div is [\d.]+ px wide, 24 at 100 %/],
+    ['a text over an icon that comes before it', `<div style="display:flex;align-items:center;width:240px">${ICON.replace('STYLE', 'flex:none;width:24px;height:24px')}<span style="white-space:nowrap;margin-left:calc(140px - 9em)">Tanlangan</span></div>`, /^overlap: "Tanlangan" in span and the picture svg in div by [\d.]+ px/],
+    ['a label cut off by contain:paint', '<div style="contain:paint;height:20px">Kesilgan yozuv</div>', /^clipped: "Kesilgan yozuv" in div is cut off by [\d.]+ px \(above or below\)/],
+    ['a label cut off by a clip-path', '<div style="clip-path:inset(0 round 6px);height:20px">Kesilgan yozuv</div>', /^clipped: "Kesilgan yozuv" in div is cut off by [\d.]+ px \(above or below\)/],
   ];
   for (const [what, html, re] of cases) {
     const r = await judge(html), hit = r.problems.filter(l => re.test(l));
@@ -432,18 +560,55 @@ test('the judge says nothing about a sound screen, nor about what was so at 100 
     'a name of two lines, the rest cut': '<div style="overflow:hidden;width:150px"><div style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;height:2.5em;line-height:1.25;overflow:hidden">Ijara shartnomasi 2026-yil yanvar oyi uçun</div></div>',
     'a label for screen readers': '<span style="position:absolute;width:1px;height:1px;overflow:hidden">Boşqa amallar uçun bosib turing</span><b>Matn</b>',
     'damage of 100 %': '<div style="height:8px;overflow:hidden;font-size:15px">Kesilgan</div>',
+    'a sheet that is closed: put away under the screen by a transform': '<b>Matn</b><div style="position:absolute;left:0;right:0;bottom:0;transform:translateY(100%);background:#eee;padding:12px"><button style="font:inherit;min-height:44px">Yopiş</button><p style="margin:0">Yopiq varaqning matni</p></div>',
+    'a tag that lies on a cover picture at 100 % too': `<div style="position:relative;width:120px"><img style="display:block;width:120px;height:80px" src="${DOT}" alt=""><span style="position:absolute;left:6px;bottom:6px;background:#fff">PDF</span></div>`,
+    'a pane that scrolls up and down and has room sideways': '<div style="height:200px;overflow-y:auto">' + '<div style="display:flex;align-items:center;gap:12px;min-height:52px;flex-wrap:wrap"><span style="flex:1;min-width:0">Ilova tili</span><button style="font:inherit;min-height:44px">Özgartiriş</button></div>'.repeat(6) + '</div>',
+    'an icon beside a text that wraps': `<div style="display:flex;width:200px;align-items:center;gap:8px">${ICON.replace('STYLE', 'flex:none;width:24px;height:24px')}<span style="min-width:0">Tanlangan fayllar</span></div>`,
   };
   for (const [what, html] of Object.entries(sound)) assert.deepEqual((await judge(html)).problems, [], what);
+  // a part of the page that is drawn again when the font size changes is still the same part: its button is not "gone", and its damage of 100 % is not new
+  const again = () => document.addEventListener('bitik:text', () => { const e = document.querySelector('#again'); e.innerHTML = e.innerHTML; });
+  assert.deepEqual((await judge('<div id="again"><p style="margin:0">Matn</p><button style="font:inherit;min-height:44px">Saqlaş</button><div style="height:8px;overflow:hidden;font-size:15px">Kesilgan</div></div>', { run: again })).problems, [], 'a part that is drawn again');
+  // ... while a button that really goes is missed
+  const gone = () => document.addEventListener('bitik:text', e => { if (e.detail.scale > 1) document.querySelector('#again button').remove(); });
+  assert.match((await judge('<div id="again"><p style="margin:0">Matn</p><button style="font:inherit;min-height:44px">Saqlaş</button></div>', { run: gone })).problems.join(), /^out of reach: the control button "Saqlaş" is gone$/);
   assert.match((await judge(sound['a name with "…"'].replace('120px', '70px'))).look.join(), /^shortened: "Hisobot"/, 'a text that is shortened now is listed for a person');
   assert.deepEqual((await judge('<div style="height:20px;overflow:hidden">Kesilgan</div>', { ignore: [/Kesilgan/] })).problems, []);
   const page = await L.openAt(browser, 'index.html', 1, PHONE);
   await assert.rejects(L.checkScreen(page, '#nowhere'), /nothing at #nowhere/); await assert.rejects(L.checkScreen(page, '#settings'), /not on the screen/);
   await page.context().close();
 });
-test('assertScreen fails with a list of what is wrong, and leaves the page at 100 %', T, async () => {
-  const page = await L.openAt(browser, 'index.html', 1, PHONE);
-  await page.evaluate(h => document.body.insertAdjacentHTML('beforeend', h), PIECE.replace('HERE', '<div style="height:20px;overflow:hidden">Kesilgan</div>'));
+test('assertScreen fails with a list of what is wrong, and leaves the page at the font size it had', T, async () => {
+  let page = await probe('<div style="height:20px;overflow:hidden">Kesilgan</div>');
   await assert.rejects(L.assertScreen(page, '#probe'), /#probe: 2 problem\(s\)[^]*130 %: clipped: "Kesilgan"[^]*200 %: clipped/);
   assert.equal(await page.evaluate(() => BitikText.scale), 1);
+  // a page that was at 200 % on a phone set to 250 % is there again afterwards, also after a failure
+  await L.setPhone(page, 2, { phone: 2.5, android: 13 });
+  await assert.rejects(L.assertScreen(page, '#probe', { scales: [1.3] }), /1 problem/);
+  assert.deepEqual(await page.evaluate(() => [BitikText.scale, BitikText.phone, getComputedStyle(document.querySelector('#probe')).fontSize]), [2, 2.5, '30px']);
+  await assert.rejects(L.checkScreen(page, '#nowhere'), /nothing at #nowhere/);
+  assert.equal(await page.evaluate(() => BitikText.scale), 2, 'also when there was nothing to look at');
+  await page.context().close();
+  // a page without a phone ends at 100 %
+  page = await app.open(browser, 'index.html', PHONE);
+  await page.evaluate(h => document.body.insertAdjacentHTML('beforeend', h), PIECE.replace('HERE', '<b>Matn</b>'));
+  await L.assertScreen(page, '#probe');
+  assert.deepEqual(await page.evaluate(() => [BitikText.scale, getComputedStyle(document.querySelector('#probe')).fontSize]), [1, '15px']);
+  await page.context().close();
+});
+test('a text that ends in "…" now and did not at 100 % fails assertScreen, unless a person has said that it may', T, async () => {
+  const page = await probe('<div style="width:70px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Hisobot</div><div style="width:150px"><div style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden">Ijara şartnomasi yanvar</div></div>');          // the third line is the one that is cut
+  await assert.rejects(L.assertScreen(page, '#probe', { scales: [2] }), /#probe: 2 problem\(s\)[^]*200 %: shortened: "Hisobot" in div\n  200 %: shortened: "yanvar" in div/);
+  await assert.rejects(L.assertScreen(page, '#probe', { scales: [2], ignore: [/^shortened: "Hisobot"/] }), /#probe: 1 problem\(s\)[^]*shortened: "yanvar"/);
+  const r = await L.assertScreen(page, '#probe', { scales: [2], ignore: [/^shortened: /] });          // the name of a file: shortened at 100 % too when it is long
+  assert.deepEqual(r[200], { problems: [], look: ['shortened: "Hisobot" in div', 'shortened: "yanvar" in div'] }, 'checkScreen still lists them, for whoever reads `look` itself');
+  await page.context().close();
+});
+test('setPhone comes back when the page has settled: a length that follows the text may be animated', T, async () => {
+  const page = await probe('<div id="slow" style="height:10px;background:#000;width:calc(100px * var(--x10,1));transition:width .4s linear"></div>');
+  const width = () => page.evaluate(() => getComputedStyle(document.querySelector('#slow')).width);
+  assert.equal(await width(), '100px');
+  await L.setPhone(page, 2); assert.equal(await width(), '200px', 'not somewhere on the way');
+  await L.setPhone(page, 1); assert.equal(await width(), '100px');
   await page.context().close();
 });

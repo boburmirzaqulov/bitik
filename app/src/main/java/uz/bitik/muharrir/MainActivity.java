@@ -7,6 +7,7 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ComponentCallbacks;
 import android.content.ComponentName;
 import android.content.UriPermission;
 import android.content.Context;
@@ -96,6 +97,19 @@ public class MainActivity extends Activity {
     private boolean webDead;
     private AlertDialog linkDialog;
 
+    /* ---- the phone's font size (TextSizes, web/textsize.js, docs/large-text.md) ----
+       textTold: the font size of the phone for which the page was last given its text sizes; 0 while no page has asked.
+       Written on the bridge thread. textAsked: the font size for which the page has been told to ask again and has not
+       answered yet. textWatch: see syncText. */
+    private volatile float textTold;
+    private float textAsked;
+    private ComponentCallbacks textWatch;
+    /* Tells the page to fetch its text sizes again and says what came of it: "none" (no page of ours there, or not yet),
+       "same" or "changed", then the font size the page has now: the phone's and the one in use. BitikText cannot be an element
+       of a document that happens to have this id: textsize.js sets it in the <head>, before the page has a body. */
+    private static final String REFRESH_TEXT = "(function(){var t=window.BitikText;if(!t||typeof t.refresh!=='function')return 'none';"
+            + "var c=t.refresh();return (c?'changed':'same')+' '+t.phone+' '+t.scale})()";
+
     /* ---- coming back after Android stopped the process in the background ----
        What is on screen goes into the saved instance state (memory held by the system, never a file of ours):
        Android hands it back only when it recreates this screen, not after the user swiped the app away or left it. */
@@ -124,6 +138,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         try { if (linkDialog != null && linkDialog.isShowing()) linkDialog.dismiss(); } catch (Exception ignored) { /* window already gone */ }
         linkDialog = null;
+        if (textWatch != null) { getApplicationContext().unregisterComponentCallbacks(textWatch); textWatch = null; }
         if (web != null && !webDead) {
             webDead = true;
             try { if (root != null) root.removeView(web); web.destroy(); } catch (Exception ignored) { /* teardown, best effort */ }
@@ -201,6 +216,12 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(true);
 
         web.addJavascriptInterface(new Bridge(), "BitikAndroid");
+        // the application is told of every change of the phone's settings, this screen not always: see syncText
+        textWatch = new ComponentCallbacks() {
+            @Override public void onConfigurationChanged(Configuration c) { syncText("application", c); }
+            @Override public void onLowMemory() { }
+        };
+        getApplicationContext().registerComponentCallbacks(textWatch);
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -868,6 +889,43 @@ public class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus && immersive) applyImmersive();          // a dialog or another app may have brought the bars back
+        if (hasFocus) syncText("focus", null);                // back from the phone's settings in a window over this one
+    }
+
+    /**
+     * The page has the text sizes of one font size of the phone. When the phone has another one now, the page is told to
+     * ask again: it is not loaded again, the open document stays where it is (web/textsize.js).
+     *
+     * Called wherever a change can show, because Android does not always say so. On the Android 7 emulator a screen
+     * started at 130 % was never told that the phone went back to 100 % (CI). Read from Android 7.0's sources, the reason
+     * is this: when it starts a screen, it notes the font size 1.0 for it whatever the phone is set to (the task's empty
+     * settings are merged into the note in ActivityThread.performLaunchActivity, and "empty" has the font size 1.0 there).
+     * A change to exactly 100 % is then no change, and onConfigurationChanged is not called: not while the screen is in
+     * front, and not on the way back from the phone's settings. The screen's resources are right all the same, so they
+     * are what is compared here; the application's own callback is called every time, and onResume and the window focus
+     * are where a user comes back. A turn of the phone or the keyboard changes nothing here and writes nothing.
+     *
+     * why: who noticed; told: the settings that Android handed to a callback. Every log line is fixed words and numbers:
+     * the emulator tests read them to say which step failed (tests/device).
+     */
+    private void syncText(String why, Configuration told) {
+        if (web == null || webDead) return;
+        float page = textTold;
+        if (page == 0) return;                                 // no page has asked yet: it asks at its start
+        float now = TextSizes.phone(this), app = TextSizes.phone(getApplicationContext());
+        float said = told == null || told.fontScale <= 0 ? now : told.fontScale;
+        if (now == page && app == page && said == page) return;
+        boolean ask = now != page && now != textAsked;
+        Log.i("Bitik", "font: " + why + ", screen " + now + ", application " + app + (told == null ? "" : ", told " + said) + ", page " + page
+                + (ask ? ": asking the page" : now == page ? ": nothing new for this screen" : ": already asked"));
+        if (!ask) return;
+        textAsked = now;
+        web.evaluateJavascript(REFRESH_TEXT, v -> {
+            textAsked = 0;
+            // the answer is the script's own, but it comes from a page that shows documents: only its known shape is written out
+            boolean known = v != null && v.matches("\"(none|same|changed)( [0-9.]{1,8}){0,2}\"");
+            Log.i("Bitik", "font: the page answered " + (known ? v.replace("\"", "") : "something else"));
+        });
     }
 
     private static boolean isLight(int c) {
@@ -896,8 +954,7 @@ public class MainActivity extends Activity {
         applyBarColors();
         if (webDead) return;
         web.evaluateJavascript("window.bitikSyncBars && window.bitikSyncBars()", null);
-        // the font size (or the display size) may be what changed: the page asks for its text sizes again and stays as it is
-        web.evaluateJavascript("window.BitikText && window.BitikText.refresh()", null);
+        syncText("changed", c);          // the font size may be what changed
     }
 
     @Override
@@ -905,6 +962,7 @@ public class MainActivity extends Activity {
         super.onResume();
         // a file screen opened by another app may have changed the favourites or the recent list meanwhile
         if (web != null && !webDead && indexReady) web.evaluateJavascript("window.bitikResume && window.bitikResume()", null);
+        syncText("resume", null);        // the font size may have been changed in the phone's settings meanwhile
     }
 
     @Override
@@ -953,7 +1011,9 @@ public class MainActivity extends Activity {
          *  and again when the phone's font size changes. */
         @JavascriptInterface
         public String textSizes(String sp) {
-            return TextSizes.answer(MainActivity.this, sp);
+            TextSizes.Answer a = TextSizes.answer(MainActivity.this, sp);
+            if (!a.json.isEmpty()) textTold = a.phone;          // what syncText compares the phone with from now on
+            return a.json;
         }
 
         /** Settings › "Ekran öçmasin": the page turns it on while a document is open and off when it closes. */

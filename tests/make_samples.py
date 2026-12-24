@@ -417,6 +417,22 @@ with open(out('lex.doc'), 'w', encoding='utf-8') as f:
             + ''.join('<p class="MsoNormal">%d-modda. LEXMARK%d Fuqarolar öz huquqlaridan foydalanadi va qonunga rioya qiladi.</p>' % (i, i) for i in range(1, 121))
             + '</div></body></html>')
 
+# --- Word-HTML that uses the app's own names (textsize.test.js): the classes of its notes and buttons, its CSS variables for
+#     text sizes, an id of one of its elements and the names of its hooks. None of it may change how the document looks,
+#     let the document's text follow the phone's font size, or switch a part of the app off.
+with open(out('taqlid.doc'), 'w', encoding='utf-8') as f:
+    f.write('<html xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>'
+            'p.MsoNormal{font-size:12pt}.mine{font-size:var(--sp20,11px)}.wide{width:calc(100px*var(--x30,1));background:#ddd}'
+            'body{--own:19px}.own{font-size:var(--own,5px)}#vTag{font-size:13px}#boshqa{color:#333}</style></head><body>'
+            '<p class="MsoNormal">TAQLID oddiy matn</p>'
+            '<p class="note" data-t="note">note sinfi</p><p><span class="btn primary" data-t="btn">btn primary</span> <span class="tag" data-t="tag">tag</span></p>'
+            '<p style="font-size:var(--sp30,12px)" data-t="style">style ichida --sp30</p>'
+            '<p class="mine" data-t="mine">öz qoidasi --sp20</p><div class="wide" data-t="wide">keng</div><p class="own" data-t="own">öz özgaruvçisi</p>'
+            '<p id="vTag" data-t="id">ilova id-si</p><p><a href="#vTag" data-t="toApp">ilova id-siga</a> <a href="#boshqa" data-t="toOwn">öz id-siga</a></p><p id="boshqa">öz id-si</p>'
+            '<p id="bitikTextSizes">bitikTextSizes</p><p id="BitikText">BitikText</p><p id="logErr">logErr</p><p id="BitikAndroid">BitikAndroid</p>'
+            + ''.join('<p class="MsoNormal">%d-band. Tomonlar öz majburiyatlarini bajaradi.</p>' % i for i in range(1, 31))
+            + '</body></html>')
+
 # --- home page pictures (thumbs.test.js): a first page with a coloured picture, an ordinary deck, a small photo
 # stored on its side (EXIF 6, under the size the viewer shows as a plain <img>), an RTF letter
 def thumb_samples():

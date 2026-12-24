@@ -11,7 +11,11 @@
    WebView's own text zoom stays at 100: it would enlarge the documents too.
    Loaded without defer in the <head> of every page, so the sizes are right before the first paint. When the setting
    changes while a page is open, the Android side calls BitikText.refresh(): the page is not loaded again, the document
-   stays open where it was. Then 'bitik:text' fires on document ({ scale }): for code that measured something; CSS follows by itself. */
+   stays open where it was. Then 'bitik:text' fires on document ({ scale }): for code that measured something; CSS follows by itself.
+   A document is shown inside these pages and brings its own ids, and a window answers window.someId with that element.
+   So nothing here is believed for merely being there: a hook must be a function. window.BitikText itself, which the
+   Android side calls, cannot be such an element: this script sets it in the <head>, before the page has a body, and a
+   property that a script has set comes before an element's name. */
 (function(){
 'use strict';
 const SP = []; for (let n = 8; n <= 40; n += .5) SP.push(n);
@@ -22,17 +26,20 @@ let now = { scale: 1, phone: 1, px: SP };
 /* { scale: what the app uses, phone: what the phone is set to, px: one number for each of SP }, or null: nobody to ask */
 function ask(){
   const b = window.BitikAndroid, arg = JSON.stringify(SP);
-  const s = window.bitikTextSizes ? window.bitikTextSizes(arg)          // tests only: a phone's setting without the rest of the phone
-    : b && b.textSizes ? b.textSizes(arg) : null;
+  const s = typeof window.bitikTextSizes === 'function' ? window.bitikTextSizes(arg)          // tests only: a phone's setting without the rest of the phone
+    : b && b.textSizes ? b.textSizes(arg) : null;          // the bridge is the WebView's own property of the window: no element takes its place
   if (typeof s !== 'string') return null;
   const a = JSON.parse(s), num = v => typeof v === 'number' && v > 0 && v < 1000;
-  if (!num(a.scale) || !num(a.phone) || !Array.isArray(a.px) || a.px.length !== SP.length || !a.px.every(num)) throw new Error('not an answer');
+  /* a size is never less than half or more than three times its sp (the app goes along from 80 to 200 %): an answer
+     outside is a broken one, and letters of 0.001 or 999 px would be worse than the text as it is */
+  const size = (v, i) => num(v) && v >= SP[i] * .5 && v <= SP[i] * 3;
+  if (!a || !num(a.scale) || !num(a.phone) || !Array.isArray(a.px) || a.px.length !== SP.length || !a.px.every(size)) throw new Error('not an answer');
   return a;
 }
 /* answers whether anything changed. A failure leaves the text as it was (at first: 100 %) and goes to the journal. */
 function read(){
   let a = null;
-  try { a = ask(); } catch (e) { if (window.logErr) logErr('textsize', e); return false; }
+  try { a = ask(); } catch (e) { const log = window.logErr; if (typeof log === 'function') log('textsize', e); return false; }
   if (!a || (a.scale === now.scale && a.phone === now.phone && a.px.every((v, i) => v === now.px[i]))) return false;
   now = a;
   SP.forEach((n, i) => {
@@ -46,6 +53,7 @@ read();
 window.BitikText = {
   get scale(){ return now.scale; },
   get phone(){ return now.phone; },
-  refresh(){ if (read()) document.dispatchEvent(new CustomEvent('bitik:text', { detail: { scale: now.scale } })); }
+  /* answers whether anything changed (the Android side writes it into the log: MainActivity.syncText) */
+  refresh(){ const changed = read(); if (changed) document.dispatchEvent(new CustomEvent('bitik:text', { detail: { scale: now.scale } })); return changed; }
 };
 })();

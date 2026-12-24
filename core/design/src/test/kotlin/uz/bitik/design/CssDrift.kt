@@ -203,9 +203,12 @@ class CssDrift(private val written: WebSources, private val kotlin: (name: Strin
             }
         }
         private fun px(v: String) = Css.numbers(v, "px").singleOrNull() ?: error("font-size: $v is not in px")
+        private val CALC_EM = Regex("""calc\((-?[\d.]+)em / ([\d.]+)\)""")
         fun letterSpacingEm() = when {                                                      // in em, whatever the CSS unit
             spacing == "0" || spacing == "normal" -> 0.0
             spacing.endsWith("em") -> spacing.removeSuffix("em").toDouble()
+            // calc(-1em / 60): a sixtieth of the letters' size, exactly (-0.5 px at 30 px; "-.0166667em" came to -0.500001 px)
+            CALC_EM.matches(spacing) -> CALC_EM.find(spacing)!!.let { it.groupValues[1].toDouble() / it.groupValues[2].toDouble() }
             spacing.endsWith("px") -> spacing.removeSuffix("px").toDouble() / size
             else -> error("letter-spacing: $spacing")
         }
@@ -413,8 +416,9 @@ class CssDrift(private val written: WebSources, private val kotlin: (name: Strin
         val links = Regex("""<link\b[^>]*stylesheet[^>]*>""").findAll(web.index).map { it.value }.toList()
         if (links != listOf("""<link rel="stylesheet" href="fonts/fonts.css">""")) problems += "web/index.html: style sheets that the test does not read: $links"
         val makers = (web.scripts + ("index.html" to web.index)).mapValues { Regex("""createElement\(\s*['"`]style|new CSSStyleSheet|insertRule""").findAll(it.value).count() }.filterValues { it > 0 }
-        // index.html: the styles of an opened HTML document, kept inside it; thumbs.js: the same for its small picture
-        val known = mapOf("i18n-core.js" to 1, "index.html" to 2, "thumbs.js" to 1)
+        // index.html: the styles of an opened HTML document, kept inside it (read twice: once to give the file's class names and
+        // variables names of their own, once to confine its rules to the page; then put into the page); thumbs.js: the same for its small picture
+        val known = mapOf("i18n-core.js" to 1, "index.html" to 3, "thumbs.js" to 1)
         if (makers != known) problems += "scripts that make style sheets: $makers, known: $known; the test reads only the one in i18n-core.js"
     }
 

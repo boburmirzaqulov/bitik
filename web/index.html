@@ -70,7 +70,7 @@ svg.i{width:22px;height:22px;flex:none}
 .vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .h-top{flex:none;display:flex;align-items:center;gap:12px;padding-top:16px;padding-bottom:2px;padding-right:max(8px,env(safe-area-inset-right,0px))}
 .h-logo{width:40px;height:40px;flex:none}
-.h-top h1{flex:1;min-width:0;margin:0;font-size:var(--sp30,30px);font-weight:700;line-height:1.2;letter-spacing:-.0166667em}
+.h-top h1{flex:1;min-width:0;margin:0;font-size:var(--sp30,30px);font-weight:700;line-height:1.2;letter-spacing:calc(-1em / 60)}
 .hbtn{width:44px;height:44px;border-radius:22px;color:var(--ink)}
 /* the search: a quiet filled field, always there (hidden on first run, when there is nothing to search) */
 .h-search{flex:none;padding-top:8px;padding-bottom:6px}
@@ -2375,9 +2375,37 @@ async function showWordHtml(kind, u8){
     /* a page declaring windows-1251 that is not valid UTF-8 was already decoded as 1251 by decodeText */
     html = kind === 'wordxml' ? wordXmlToHtml(text) : text; }
   const d = new DOMParser().parseFromString(html, 'text/html');
-  const css = [...d.querySelectorAll('style')].map(x => x.textContent).join('\n');
+  let css = [...d.querySelectorAll('style')].map(x => x.textContent).join('\n');
   d.querySelectorAll('script,noscript,iframe,frame,frameset,object,embed,applet,link,meta,base,form,input,button,select,textarea,style,title,xml,template').forEach(e => e.remove());
   const tw = d.createTreeWalker(d.body, NodeFilter.SHOW_COMMENT); const cm = []; let c; while ((c = tw.nextNode())) cm.push(c); cm.forEach(x => x.remove());
+  /* The file's class names and CSS variables get names of their own. Left as they are, a class="note" or "btn primary" in the file takes
+     the app's rules for .note and .btn, and a var() in it that names one of the app's text sizes finds that size: text of a document
+     that follows the phone's font size, which no document may (docs/large-text.md). Ids stay, because links inside the file go to
+     them; only an id that an element of the app has too is renamed (the app's rule for it must not reach the file either). A rule of
+     the file that asks for a class by attribute ([class^="Mso"]) no longer matches: Word does not write such rules. */
+  const NS = 'bd-', taken = new Set();
+  const ownVars = t => t.replace(/(var\(\s*)--/gi, '$1--' + NS).replace(/(^|[;{]\s*)--(?=[^\s:;{}]+\s*:)/g, '$1--' + NS);
+  d.body.querySelectorAll('*').forEach(el => {
+    const cls = (el.getAttribute('class') || '').trim(), id = el.getAttribute('id'), st = el.getAttribute('style');
+    if (cls) el.setAttribute('class', cls.split(/\s+/).map(x => NS + x).join(' '));
+    if (id && document.getElementById(id)) { taken.add(id); el.setAttribute('id', NS + id); }
+    if (st && st.includes('--')) el.setAttribute('style', ownVars(st));
+  });
+  if (taken.size) d.body.querySelectorAll('a[href^="#"]').forEach(a => { const to = a.getAttribute('href').slice(1); if (taken.has(to)) a.setAttribute('href', '#' + NS + to); });
+  if (css.trim() && typeof CSSStyleSheet !== 'undefined') try {
+    /* the same names in the file's own rules: every .class, and #id where the id was renamed (not inside [...] or a string) */
+    const own = sel => { let out = '', q = '', deep = 0;
+      for (let i = 0; i < sel.length; i++) { const ch = sel[i]; out += ch;
+        if (q) { if (ch === '\\') out += sel[++i] || ''; else if (ch === q) q = ''; continue; }
+        if (ch === '"' || ch === "'") q = ch; else if (ch === '[') deep++; else if (ch === ']') deep--;
+        else if (ch === '\\') out += sel[++i] || '';
+        else if (!deep && ch === '.' && /[^\s\d.#:>+~,()[\]]/.test(sel[i + 1] || ' ')) out += NS;
+        else if (!deep && ch === '#') { const m = /^(?:[\w-]|[^\x00-\x7f])+/.exec(sel.slice(i + 1)); if (m && taken.has(m[0])) out += NS; } }
+      return out; };
+    const sheet = new CSSStyleSheet(); sheet.replaceSync(ownVars(css.replace(/@import[^;]+;/g, '')));
+    const walk = rules => { for (const r of rules) { if (r.type === 1) r.selectorText = own(r.selectorText); else if (r.cssRules) walk(r.cssRules); } };
+    walk(sheet.cssRules); css = [...sheet.cssRules].map(r => r.cssText).join('\n');
+  } catch { css = ''; }
   d.body.querySelectorAll('*').forEach(el => {
     for (const a of [...el.attributes]) if (/^on/i.test(a.name)) el.removeAttribute(a.name);
     if (el.tagName === 'A') { const href = el.getAttribute('href') || ''; if (!/^(https?:|mailto:|tel:|#)/i.test(href.trim())) el.removeAttribute('href'); else el.setAttribute('rel', 'noopener'); }
