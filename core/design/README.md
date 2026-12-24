@@ -72,7 +72,8 @@ BitikTheme(dark = isDark) {
 N sp matn telefonda qanday kattalikda boʻlsa, bu yerda ham aynan shunday (`TypedValue.applyDimension`). Androidʼning oʻzi versiyaga qarab
 turlicha hisoblaydi: 13 gacha oddiy koʻpaytma, 14 dan boshlab jadval (mayda matn yirigidan koʻproq kattalashadi; 14 da 115 % gacha hali
 koʻpaytma). Compose 1.13 esa jadvalni hamma versiyada ishlatadi, shuning uchun mavzu eski telefonlarda uning jadvalini almashtiradi:
-`phoneDensity` (`BitikFontScale.kt`).
+`phoneDensity` (`BitikFontScale.kt`). Mavzu telefonga 80 % dan 200 % gacha ergashadi, vebdagi kabi (`TextSizes.kt`); undan tashqarida eng yaqin
+chegara olinadi.
 
 Oʻz `Density` ingizni yozish yordam bermaydi: matnni joylashtirish tuguni oʻlchaydi va undan faqat ikki sonni (`density`, `fontScale`)
 oladi. Yana bir tuzoq: piksel bilan topilgan qator balandligini `sp` ga aylantirmang, `em` bering (`wholePixelLines`) — katta shriftda
