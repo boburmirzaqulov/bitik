@@ -61,7 +61,12 @@ const STATES = {
   'name-dialog': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="fav"]'], ['wait', '.vdlg #fnIn']] },
   'name-dialog-focus': { seed: 'empty', keepFocus: true, steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="fav"]'], ['wait', '.vdlg #fnIn'], ['focus', '#fnIn'], ['press', '#fnIn', 'End']] },          // End: the first focus selects the text
   'name-dialog-empty': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="fav"]'], ['wait', '.vdlg #fnIn'], ['click', '.vdlg .vd-clr']] },
-  'name-dialog-long': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="fav"]'], ['wait', '.vdlg #fnIn'], ['fill', '#fnIn', 'Tanlangan hujjatning juda ham uzun nomi, maydonga siğmaydi']] }
+  'name-dialog-long': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="fav"]'], ['wait', '.vdlg #fnIn'], ['fill', '#fnIn', 'Tanlangan hujjatning juda ham uzun nomi, maydonga siğmaydi']] },
+  'viewer-find-none': { seed: 'empty', steps: [['open', 'qidiruv.txt'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="find"]'], ['fill', '#findIn', 'zzzz'], ['wait', '#findNext:disabled']] },
+  'viewer-photo': { seed: 'empty', steps: [['open', 'foto-kichik.jpg'], ['wait', '#viewer.photo #backBtn']] },
+  'viewer-cells': { seed: 'empty', steps: [['open', 'normal.xlsx'], ['click', '#editBtn'], ['wait', '#editBtn.on']] },
+  'viewer-menu-switch': { seed: 'empty', steps: [['open', 'qidiruv.docx'], ['click', '#moreBtn'], ['wait', '.vs-row[data-row="land"]']] },
+  'viewer-menu-switched': { seed: 'empty', steps: [['open', 'qidiruv.docx'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="land"]'], ['wait', '.vs-row[data-row="land"][aria-checked="true"]']] },
 };
 
 const KAA = { kaa: "ǵ is not in the app's font" };
@@ -69,8 +74,8 @@ const FAB_ROOM = { sel: '#hFab', style: { right: '40px', bottom: '60px' } }, TOA
 const LONG = 'Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).pptx', HINT = 'Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi.';
 const TARGETS = {
   // home
-  'icon-btn':         { state: 'home', sel: '#setBtn', expect: { label: 'Sozlamalar' } },
-  'search-field':     { state: 'home', sel: '#hSearch .h-field', expect: { label: 'Fayl nomi böyiça qidiriş' }, langs: LANGS },
+  'icon-btn':         { native: true, state: 'home', sel: '#setBtn', expect: { label: 'Sozlamalar' } },
+  'search-field':     { native: true, state: 'home', sel: '#hSearch .h-field', expect: { label: 'Fayl nomi böyiça qidiriş' }, langs: LANGS },
   'section-title':    { state: 'home', sel: '#recent .rgrp:nth-child(1) .h-cap', expect: ['Bugun'], langs: LANGS },
   'fav-cover':        { state: 'home', sel: '#favList>li:nth-child(2) .cov', expect: ['PDF', 'Pasport nusxasi va boşqa hujjatlar'] },          // two-line caption, a page of text
   'fav-cover-table':  { state: 'home', sel: '#favList>li:nth-child(3) .cov', expect: ['XLSX', 'Jadval'] },          // one-line caption, a grid
@@ -79,7 +84,7 @@ const TARGETS = {
   'recent-card':      { state: 'home', sel: '#recent .rgrp:nth-child(1) .rlist', expect: ['Hisobot.xlsx', 'Shartnoma.docx', LONG, 'Buyruq.pdf'], hide: ['#hFab'] },
   'fab-open':         { state: 'home', sel: '#openBtn', expect: ['Fayl oçiş'], hide: ['#hMain', '#newBtn'], move: FAB_ROOM, langs: LANGS },
   'fab-new':          { state: 'home', sel: '#newBtn', expect: { label: 'Yangi hujjat yoziş' }, hide: ['#hMain', '#openBtn'], move: FAB_ROOM },
-  'search-field-on':  { state: 'home-search', sel: '#hSearch .h-field', expect: { label: 'Fayl nomi böyiça qidiriş' } },
+  'search-field-on':  { native: true, state: 'home-search', sel: '#hSearch .h-field', expect: { label: 'Fayl nomi böyiça qidiriş' } },
   'sheet-row':        { native: true, state: 'home-sheet', sel: '.act-sheet [data-a="ren"]', expect: ['Nomini özgartiriş'], langs: LANGS },
   'sheet-row-danger': { native: true, state: 'home-sheet', sel: '.act-sheet [data-a="del"]', expect: ['Röyxatdan öçiriş'] },
   'toast':            { native: true, state: 'home-toast', sel: '.toast', expect: ['Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.'], hide: ['#hMain', '#hFab'], move: TOAST_ROOM, langs: LANGS, systemFont: KAA },
@@ -89,11 +94,11 @@ const TARGETS = {
   'switch-row-off':   { native: true, state: 'settings', sel: '#awakeSw[aria-checked="false"]', expect: ['Ekran öçmasin', 'Hujjat oçiq turganda'], langs: LANGS, systemFont: KAA },          // a middle row, so no corner of the card is in it
   'switch-row-on':    { native: true, state: 'settings-on', sel: '#awakeSw[aria-checked="true"]', expect: ['Ekran öçmasin', 'Hujjat oçiq turganda'] },
   // viewer
-  'viewer-top':       { state: 'viewer-pdf', sel: '#viewer .v-top', expect: ['PDF', 'qidiruv.pdf'] },
-  'page-pill':        { state: 'viewer-pdf', sel: '#pgPill', expect: ['1 / 3'], hide: ['#vbody'], move: { sel: '.pgwrap', style: { bottom: '80px' } } },          // its opacity is .94: the plain desk colour behind it
-  'viewer-top-edit':  { state: 'viewer-txt', sel: '#viewer .v-top', expect: ['TXT', 'qidiruv.txt', 'Tahrirlaş'] },
-  'menu-row':         { state: 'viewer-menu', sel: '.vs-row[data-row="fav"]', expect: ['Tanlanganlarga qöşiş'], langs: LANGS, systemFont: KAA },
-  'menu-row-value':   { state: 'viewer-menu', sel: '.vs-row[data-row="page"]', expect: ['Sahifaga ötiş', '1 / 3'] },
+  'viewer-top':       { native: true, state: 'viewer-pdf', sel: '#viewer .v-top', expect: ['PDF', 'qidiruv.pdf'] },
+  'page-pill':        { native: true, state: 'viewer-pdf', sel: '#pgPill', expect: ['1 / 3'], hide: ['#vbody'], move: { sel: '.pgwrap', style: { bottom: '80px' } } },          // its opacity is .94: the plain desk colour behind it
+  'viewer-top-edit':  { native: true, state: 'viewer-txt', sel: '#viewer .v-top', expect: ['TXT', 'qidiruv.txt', 'Tahrirlaş'] },
+  'menu-row':         { native: true, state: 'viewer-menu', sel: '.vs-row[data-row="fav"]', expect: ['Tanlanganlarga qöşiş'], langs: LANGS, systemFont: KAA },
+  'menu-row-value':   { native: true, state: 'viewer-menu', sel: '.vs-row[data-row="page"]', expect: ['Sahifaga ötiş', '1 / 3'] },
   // the naming dialog, whole and in pieces
   'btn-primary':      { native: true, state: 'name-dialog', sel: '.vdlg [data-a="ok"]', expect: ['Saqlaş'], langs: LANGS },
   'btn-secondary':    { native: true, state: 'name-dialog', sel: '.vdlg [data-a="no"]', expect: ['Bekor qiliş'], langs: LANGS },
@@ -104,7 +109,13 @@ const TARGETS = {
   // more states of the pieces above
   'settings-card-switches': { native: true, state: 'settings', sel: '#setMain>.s-card:nth-of-type(3)', expect: ['Tungi öqiş', 'Ekran öçmasin', 'Fayl körinişlari'] },          // hairlines between the rows, the last one without
   'name-field-empty': { native: true, state: 'name-dialog-empty', sel: '.vdlg .vd-in', expect: { label: 'Tozalaş' } },          // the placeholder; the button to clear is there but hidden
-  'name-field-long':  { native: true, state: 'name-dialog-long', sel: '.vdlg .vd-in', expect: { label: 'Tozalaş' } }          // a name that ends in …
+  'name-field-long':  { native: true, state: 'name-dialog-long', sel: '.vdlg .vd-in', expect: { label: 'Tozalaş' } },          // a name that ends in …
+  // more states of the viewer's pieces
+  'icon-btn-disabled': { native: true, state: 'viewer-find-none', sel: '#findNext', expect: { label: 'Keyingi' } },
+  'icon-btn-photo':   { native: true, state: 'viewer-photo', sel: '#backBtn', expect: { label: 'Orqaga' }, hide: ['#vbody'] },          // a half-transparent circle on the black behind a photo
+  'viewer-top-save':  { native: true, state: 'viewer-cells', sel: '#viewer .v-top', expect: ['XLSX', 'normal.xlsx', 'Saqlaş'] },
+  'menu-row-off':     { native: true, state: 'viewer-menu-switch', sel: '.vs-row[data-row="land"][aria-checked="false"]', expect: ['Ekranni yotqiziş'] },
+  'menu-row-on':      { native: true, state: 'viewer-menu-switched', sel: '.vs-row[data-row="land"][aria-checked="true"]', expect: ['Ekranni yotqiziş'] },
 };
 
 /* Every target in uz at both widths and in both colour schemes; its other languages at 360 dp, light. */
