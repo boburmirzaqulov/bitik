@@ -122,7 +122,7 @@ async function shoot(page, cdp, id, target, v) {
   // the browser paints a box on whole device pixels: from the rounded left edge to the rounded right edge
   const { rect } = s, x0 = Math.round(rect.x * DPR), y0 = Math.round(rect.y * DPR), w = Math.round((rect.x + rect.w) * DPR) - x0, h = Math.round((rect.y + rect.h) * DPR) - y0;
   const room = { left: x0, top: y0, right: shot.w - x0 - w, bottom: shot.h - y0 - h }, bleed = {}, cutAt = [];
-  for (const k of SIDES) { bleed[k] = Math.round(s.reach[k] * DPR); if (bleed[k] > room[k]) { if (!target.atEdge) throw new Error(`${what}: the shadow reaches past the ${k} edge of the screen: give the target a "move"`); bleed[k] = room[k]; cutAt.push(k); } }
+  for (const k of SIDES) { bleed[k] = Math.round(s.reach[k] * DPR); if (bleed[k] > room[k]) { if (!target.atEdge) throw new Error(`${what}: the shadow or the outline reaches past the ${k} edge of the screen: give the target a "move"`); bleed[k] = room[k]; cutAt.push(k); } }
   if (room.left < 0 || room.top < 0 || room.right < 0 || room.bottom < 0) throw new Error(`${what}: not wholly on the screen`);
   const img = png.crop(shot, x0 - bleed.left, y0 - bleed.top, w + bleed.left + bleed.right, h + bleed.top + bleed.bottom);
   // around a piece with a shadow the picture must end in the plain background; otherwise the shadow is cut off or a neighbour is in it

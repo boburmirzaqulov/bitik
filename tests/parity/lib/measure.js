@@ -9,6 +9,8 @@ const TH = require('../thresholds');
 const RANK = { PASS: 0, REVIEW: 1, FAIL: 2 };
 const worst = l => l.reduce((a, b) => RANK[b] > RANK[a] ? b : a, 'PASS');
 const grade = (v, t) => !Number.isFinite(v) ? 'FAIL' : v <= t.pass + 1e-9 ? 'PASS' : v <= t.review + 1e-9 ? 'REVIEW' : 'FAIL';
+/** What a check says: its verdict, the number (or numbers) behind it, and the limits they were held against. */
+const graded = (value, limit) => Array.isArray(value) ? { verdict: worst(value.map((v, i) => grade(v, limit[i]))), value, limit } : { verdict: grade(value, limit), value, limit };
 const steps = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]));
 const f1 = v => (Math.round(v * 10) / 10).toFixed(1), f2 = v => (Math.round(v * 100) / 100).toFixed(2);
 const key = (d, o) => d[o] << 16 | d[o + 1] << 8 | d[o + 2], unkey = k => [k >> 16, k >> 8 & 255, k & 255];
@@ -42,7 +44,7 @@ function checkFills(W, N, area, declared = new Set(), blended = false, skip = nu
     if (there) { out.push({ name: 'fill', verdict: 'FAIL', web: `${mine} on ${web ? here : there} px`, native: `${mine} on ${web ? there : here} px`, delta: 'area', note: 'the same colour covers far less in one of the pictures' }); continue; }
     const o = near(k, to), pair = o === undefined ? k + '/none' : web ? k + '/' + o : o + '/' + k; if (done.has(pair)) continue; done.add(pair);
     const dl = o === undefined ? 255 : steps(unkey(k), unkey(o)), other = o === undefined ? 'nothing like it' : hex(unkey(o)), mix = blended && !declared.has(mine);
-    out.push({ name: 'fill', verdict: grade(dl, mix ? TH.blendSteps : TH.colorSteps), web: web ? mine : other, native: web ? other : mine, delta: dl + (dl === 1 ? ' step' : ' steps'), ...(mix ? { note: 'a mix with something half transparent' } : {}) });
+    out.push({ name: 'fill', ...graded(dl, mix ? TH.blendSteps : TH.colorSteps), web: web ? mine : other, native: web ? other : mine, delta: dl + (dl === 1 ? ' step' : ' steps'), ...(mix ? { note: 'a mix with something half transparent' } : {}) });
   }
   return out;
 }
@@ -159,32 +161,32 @@ const st = n => n + (n === 1 ? ' step' : ' steps'), st0 = st;
 function colorCheck(name, w, n, want, blend) {
   // a pure colour covers as many pixels in both pictures; a shade that only happens to be frequent does not
   const d = steps(w.ink, n.ink), exact = w.exact && n.exact && (d === 0 || n.count >= 0.4 * w.count), mix = blend || (want && want.alpha < 1);
-  return { name: name + ' colour', verdict: grade(d, !exact ? TH.thinSteps : mix ? TH.blendSteps : TH.colorSteps), web: hex(w.ink), native: hex(n.ink), delta: st(d), ...(exact ? {} : { note: 'too thin to show its pure colour: compared roughly' }) };
+  return { name: name + ' colour', ...graded(d, !exact ? TH.thinSteps : mix ? TH.blendSteps : TH.colorSteps), web: hex(w.ink), native: hex(n.ink), delta: st(d), ...(exact ? {} : { note: 'too thin to show its pure colour: compared roughly' }) };
 }
 const gone = (name, m) => ({ name, verdict: 'FAIL', web: m.missing === 'web' ? 'nothing there' : 'there', native: m.missing === 'web' ? '' : 'nothing there', delta: '', note: m.missing === 'web' ? 'the spec sheet has it, the web picture does not: capture again' : '' });
 function checkText(W, N, line, px, dpr, color, blend, where) {
   const name = `text "${line.text.trim().slice(0, 24)}"`, m = measureText(W, N, line, px, dpr, color); if (!m) return []; if (m.missing) return [gone(name, m)];
   const out = [colorCheck(name, m.w, m.n, parse(line.color || color), blend)], move = most(m.d), far = m.glyphs.reduce((a, g) => Math.max(a, Math.abs(g.dx), Math.abs(g.dy)), 0), stretch = Math.max(Math.abs(m.length), Math.abs(m.size));
-  out.push({ name: name + ' position', verdict: grade(Math.max(move, far), TH.textPx), web: '', native: pxs(m.d), delta: f1(Math.max(move, far)) + ' px', worst: move });
-  out.push({ name: name + ' length', verdict: grade(stretch, TH.textStretchPx), web: '', native: `${f1(m.length)} px longer, ${f1(m.size)} px higher`, delta: f1(stretch) + ' px', note: stretch > TH.textStretchPx.pass ? 'another font size, letter spacing or rounded letter widths (TextMotion.Animated)' : '' });
-  out.push({ name: name + ' weight', verdict: grade(Math.abs(m.mass - 1), TH.inkMass), web: '100 %', native: Math.round(m.mass * 100) + ' % of the ink', delta: Math.round(Math.abs(m.mass - 1) * 100) + ' %' });
+  out.push({ name: name + ' position', ...graded(Math.max(move, far), TH.textPx), web: '', native: pxs(m.d), delta: f1(Math.max(move, far)) + ' px', worst: move });
+  out.push({ name: name + ' length', ...graded(stretch, TH.textStretchPx), web: '', native: `${f1(m.length)} px longer, ${f1(m.size)} px higher`, delta: f1(stretch) + ' px', note: stretch > TH.textStretchPx.pass ? 'another font size, letter spacing or rounded letter widths (TextMotion.Animated)' : '' });
+  out.push({ name: name + ' weight', ...graded(Math.abs(m.mass - 1), TH.inkMass), web: '100 %', native: Math.round(m.mass * 100) + ' % of the ink', delta: Math.round(Math.abs(m.mass - 1) * 100) + ' %' });
   if (!m.glyphs.length) out.push({ name: name + ' letters', verdict: 'FAIL', web: '', native: '', delta: '', note: 'the spec sheet does not say where the letters are: capture again' });
   else {
     const bad = m.glyphs.filter(g => g.rest > TH.glyphRest.pass).sort((a, b) => b.rest - a.rest), max = m.glyphs.reduce((a, g) => Math.max(a, g.rest), 0);
-    out.push({ name: name + ' letters', verdict: grade(max, TH.glyphRest), web: m.glyphs.length + ' letters', native: bad.length ? 'differs at ' + bad.slice(0, 6).map(g => `"${g.ch}"`).join(' ') : 'the same', delta: f2(max), note: bad.length ? `the largest at ${where(bad[0].at)}` : '', glyphs: m.glyphs });
+    out.push({ name: name + ' letters', ...graded(max, TH.glyphRest), web: m.glyphs.length + ' letters', native: bad.length ? 'differs at ' + bad.slice(0, 6).map(g => `"${g.ch}"`).join(' ') : 'the same', delta: f2(max), note: bad.length ? `the largest at ${where(bad[0].at)}` : '', glyphs: m.glyphs });
   }
   return out;
 }
 function checkIcon(W, N, node, px, blend, name, where) {
   if (node.manyColours || node.backgroundImage || node.image) { const m = measurePicture(W, N, node, px); if (m.missing) return [gone(name, m)]; const mv = Math.max(Math.abs(m.dx), Math.abs(m.dy));
-    return [{ name: name + ' position', verdict: grade(mv, TH.iconPx), web: '', native: `${f1(m.dx)} ${f1(m.dy)} px`, delta: f1(mv) + ' px' }, { name: name + ' drawing', verdict: grade(m.rest, TH.iconRest), web: '', native: '', delta: f2(m.rest), note: 'several colours: compared as a picture' }]; }
+    return [{ name: name + ' position', ...graded(mv, TH.iconPx), web: '', native: `${f1(m.dx)} ${f1(m.dy)} px`, delta: f1(mv) + ' px' }, { name: name + ' drawing', ...graded(m.rest, TH.iconRest), web: '', native: '', delta: f2(m.rest), note: 'several colours: compared as a picture' }]; }
   const m = measureIcon(W, N, node, px); if (m.missing) return [gone(name, m)];
   const move = most(m.d), stretch = Math.max(Math.abs(m.wide), Math.abs(m.high));
   return [colorCheck(name, m.w, m.n, parse(node.color), blend),
-    { name: name + ' position', verdict: grade(move, TH.iconPx), web: '', native: pxs(m.d), delta: f1(move) + ' px' },
-    { name: name + ' size', verdict: grade(stretch, TH.iconStretchPx), web: '', native: `${f1(m.wide)} px wider, ${f1(m.high)} px higher`, delta: f1(stretch) + ' px' },
-    { name: name + ' ink', verdict: grade(Math.abs(m.mass - 1), TH.iconMass), web: '100 %', native: Math.round(m.mass * 100) + ' %', delta: Math.round(Math.abs(m.mass - 1) * 100) + ' %' },
-    { name: name + ' drawing', verdict: grade(m.rest, TH.iconRest), web: '', native: '', delta: f2(m.rest), note: m.rest > TH.iconRest.pass ? 'the largest at ' + where(m.at) : '' }];
+    { name: name + ' position', ...graded(move, TH.iconPx), web: '', native: pxs(m.d), delta: f1(move) + ' px' },
+    { name: name + ' size', ...graded(stretch, TH.iconStretchPx), web: '', native: `${f1(m.wide)} px wider, ${f1(m.high)} px higher`, delta: f1(stretch) + ' px' },
+    { name: name + ' ink', ...graded(Math.abs(m.mass - 1), TH.iconMass), web: '100 %', native: Math.round(m.mass * 100) + ' %', delta: Math.round(Math.abs(m.mass - 1) * 100) + ' %' },
+    { name: name + ' drawing', ...graded(m.rest, TH.iconRest), web: '', native: '', delta: f2(m.rest), note: m.rest > TH.iconRest.pass ? 'the largest at ' + where(m.at) : '' }];
 }
 
 /* ---------- boxes: edges, borders, corners ---------- */
@@ -236,7 +238,7 @@ function checkBox(W, N, node, px, dpr, blend, name, room, on, centres) {
   const b = px(node.box), out = [], radii = node.radius ? [].concat(node.radius) : [0];
   if (b.x < 0 || b.y < 0 || b.x + b.w > W.w || b.y + b.h > W.h || b.w < 8 || b.h < 8) return [{ name, verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'too small, or partly outside the picture', blind: true }];
   const r = Math.min(Math.max(...radii.map(v => typeof v === 'number' ? v : 1e3)), node.box.w / 2, node.box.h / 2);
-  const outsideAt = img => r >= 3 && inside(img, b.x, b.y) ? at(img, b.x, b.y) : null, free = ground(b, on && px(on.box)), lines = [];
+  const outsideAt = img => r >= 3 && inside(img, b.x, b.y) ? at(img, b.x, b.y) : null, free = ground(b, on && px(on.box)) || (node.outline && node.outline.offset > 0 ? Object.fromEntries(['left', 'top', 'right', 'bottom'].map(k => [k, Math.max(1, Math.trunc(node.outline.offset * dpr) - 2)])) : null), lines = [];
   // a sharp inset shadow (the ring of a focused field) is a border by another name
   const ring = (node.shadow || []).find(s => s.inset && !s.blur && s.spread > 0 && !s.x && !s.y), S = {}, moved = [], bd = node.border || (ring && { width: ring.spread, color: ring.color }), bn = { ...b }, root = b.x === room.left && b.y === room.top && W.w - b.x - b.w === room.right && W.h - b.y - b.h === room.bottom;
   if (root) { bn.w += N.w - W.w; bn.h += N.h - W.h; }          // the piece itself: the native picture may be a pixel longer, and its box with it
@@ -255,16 +257,16 @@ function checkBox(W, N, node, px, dpr, blend, name, room, on, centres) {
     if (!p || steps(p.color, want.rgb) > (mix ? 24 : 1)) { out.push({ name: what, verdict: 'REVIEW', web: col + ' by the spec', native: 'not measured', delta: '', note: 'the web picture does not show this border clearly: look at it yourself', blind: true }); continue; }
     if (!q || !thick.length) { out.push({ name: what, verdict: 'FAIL', web: hex(p.color), native: 'no border', delta: '' }); continue; }
     const ds = steps(p.color, q.color), mean = i => thick.reduce((s, t) => s + t[i], 0) / thick.length, a = mean(0), c = mean(1);
-    out.push({ name: what, verdict: worst([grade(ds, mix ? TH.blendSteps : TH.colorSteps), grade(Math.abs(a - c), TH.borderPx)]), web: `${hex(p.color)} ${f1(a)} px`, native: `${hex(q.color)} ${f1(c)} px`, delta: `${st(ds)}, ${f1(Math.abs(a - c))} px` });
+    out.push({ name: what, ...graded([ds, Math.abs(a - c)], [mix ? TH.blendSteps : TH.colorSteps, TH.borderPx]), web: `${hex(p.color)} ${f1(a)} px`, native: `${hex(q.color)} ${f1(c)} px`, delta: `${st(ds)}, ${f1(Math.abs(a - c))} px` });
   }
   if (moved.length) { const m = Math.max(...moved.map(([, v]) => Math.abs(v))); // where its centre went, against the box it lies on: rounding moves the two together, a mistake moves one on the other
     const by = Object.fromEntries(moved), mid = (u, v) => by[u] !== undefined && by[v] !== undefined ? (by[u] - by[v]) / 2 : 0, own = [mid('left', 'right'), mid('top', 'bottom')], base = on ? centres.get(on) || [0, 0] : own, off = Math.max(Math.abs(own[0] - base[0]), Math.abs(own[1] - base[1]));
-    centres.set(node, own);
-    out.unshift({ name: name + ' edges', verdict: worst([grade(m, TH.boxPx), Number.isNaN(m) ? 'FAIL' : grade(off, TH.boxCentrePx)]), web: '', native: moved.map(([k, v]) => Number.isNaN(v) ? k + ' no edge' : `${k} ${f1(v)}`).join(' ') + ' px', delta: Number.isNaN(m) ? 'missing' : f1(m) + ' px', off, note: off > TH.boxCentrePx.pass ? `moved by ${f1(off)} px on the box it lies on` : '' }); }
+    centres.set(node, own); centres.set(node.box, by);
+    out.unshift({ name: name + ' edges', ...graded([m, off], [TH.boxPx, TH.boxCentrePx]), web: '', native: moved.map(([k, v]) => Number.isNaN(v) ? k + ' no edge' : `${k} ${f1(v)}`).join(' ') + ' px', delta: Number.isNaN(m) ? 'missing' : f1(m) + ' px', off, note: off > TH.boxCentrePx.pass ? `moved by ${f1(off)} px on the box it lies on` : '' }); }
   if (node.background) {          // its own fill, however small the box is in the picture: the most frequent colour well inside
     const fillOf = (img, q) => { const m = new Map(); for (let y = q.y + 4; y < q.y + q.h - 4; y++) for (let x = q.x + 4; x < q.x + q.w - 4; x++) if (inside(img, x, y)) { const k = key(img.data, (y * img.w + x) * 4); m.set(k, (m.get(k) || 0) + 1); } const l = [...m].sort((u, v) => v[1] - u[1]); return l.length ? unkey(l[0][0]) : null; };
     const p = fillOf(W, b), q = fillOf(N, bn), want = parse(node.background);
-    if (p && q && (seeThrough || node.filter || steps(p, want.rgb) <= 1)) { const d = steps(p, q); out.push({ name: name + ' fill', verdict: grade(d, seeThrough || node.filter ? TH.blendSteps : TH.colorSteps), web: hex(p), native: hex(q), delta: st(d) }); }
+    if (p && q && (seeThrough || node.filter || steps(p, want.rgb) <= 1)) { const d = steps(p, q); out.push({ name: name + ' fill', ...graded(d, seeThrough || node.filter ? TH.blendSteps : TH.colorSteps), web: hex(p), native: hex(q), delta: st(d) }); }
   }
   if (r >= 3) {
     const size = Math.min(Math.ceil(r * dpr) + 7, Math.floor(b.w / 2) - 1, Math.floor(b.h / 2) - 1), off = (k, i) => S[k][i] ? Math.round(S[k][i].pos) : 0;
@@ -272,14 +274,49 @@ function checkBox(W, N, node, px, dpr, blend, name, room, on, centres) {
     const P = places(0), Q = places(1), ways = ['top left', 'top right', 'bottom right', 'bottom left'], p = P.map(k => corner(W, ...k, size, dpr)), q = Q.map(k => corner(N, ...k, size, dpr));
     // the method is trusted only where it finds, in the web picture, the radius the CSS says
     const each = i => Math.min(typeof radii[i % radii.length] === 'number' ? radii[i % radii.length] : 1e3, r), seen = [0, 1, 2, 3].filter(i => Math.abs(p[i] - each(i)) <= 0.3 + each(i) * 0.07);
-    if (seen.length) { const m = Math.max(...seen.map(i => Math.abs(p[i] - q[i]))); out.push({ name: name + ' radius', verdict: grade(m, TH.radiusDp), web: seen.map(i => f1(p[i])).join(' ') + ' dp', native: seen.map(i => f1(q[i])).join(' ') + ' dp', delta: f2(m) + ' dp', radii: seen.map(i => [p[i], q[i]]) }); }
+    if (seen.length) { const m = Math.max(...seen.map(i => Math.abs(p[i] - q[i]))); out.push({ name: name + ' radius', ...graded(m, TH.radiusDp), web: seen.map(i => f1(p[i])).join(' ') + ' dp', native: seen.map(i => f1(q[i])).join(' ') + ' dp', delta: f2(m) + ' dp', radii: seen.map(i => [p[i], q[i]]) }); }
     // the others (faint, inside a shadow, or letters close by): the corner of one picture laid over that of the other
     for (const i of [0, 1, 2, 3].filter(i => !seen.includes(i))) {
       const n = Math.ceil(r * dpr * 0.6) + 5, at0 = ([x, y, dx, dy]) => ({ x: dx > 0 ? x - 2 : x - n + 3, y: dy > 0 ? y - 2 : y - n + 3, w: n, h: n }), m = lay(W, N, at0(P[i]), at0(Q[i]), 0.5);
-      out.push(m.missing ? { name: `${name} corner ${ways[i]}`, verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'too little contrast: look at it yourself', blind: true } : { name: `${name} corner ${ways[i]}`, verdict: grade(m.rest, TH.cornerRest), web: '', native: '', delta: f2(m.rest), note: 'its radius cannot be measured here: compared as a picture' });
+      out.push(m.missing ? { name: `${name} corner ${ways[i]}`, verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'too little contrast: look at it yourself', blind: true } : { name: `${name} corner ${ways[i]}`, ...graded(m.rest, TH.cornerRest), web: '', native: '', delta: f2(m.rest), note: 'its radius cannot be measured here: compared as a picture' });
     }
   }
   return out;
+}
+/** An outline: the ring that CSS draws around a box at a distance (or inside it, at a negative one), here round what has the
+ *  focus. The browser cuts its width and its distance down to whole pixels, so its edges are sharp. moved: how far the native box itself
+ *  lies off on each side, where that is known: the ring is judged against its own box. */
+function checkOutline(W, N, node, px, dpr, blend, name, room, moved = {}) {
+  const b = px(node.box), o = node.outline, want = parse(o.color), wide = Math.round(o.width * dpr), gap = Math.trunc(o.offset * dpr + Math.sign(o.offset) * 0.05), out = gap + wide, mix = blend || (want && want.alpha < 1);
+  const none = (verdict, native, note) => [{ name, verdict, web: `${o.color} ${wide} px`, native, delta: '', note, ...(verdict === 'REVIEW' ? { blind: true } : {}) }];
+  if (!want || wide < 1) return none('REVIEW', 'not measured', 'the spec sheet does not give it a colour and a width: look at it yourself');
+  const bn = { ...b }; if (b.x === room.left && b.x + b.w === W.w - room.right) bn.w += N.w - W.w; if (b.y === room.top && b.y + b.h === W.h - room.bottom) bn.h += N.h - W.h;
+  const rad = Math.max(...[].concat(node.radius || 0).map(v => typeof v === 'number' ? v : 1e3)), r = Math.min(rad * dpr, b.w / 2, b.h / 2), mid = wide >> 1, last = wide + (gap > 0 ? Math.min(4, gap - 1) : 4), KS = ['left', 'top', 'right', 'bottom'];
+  // the pixels across the ring, from four outside its outer edge (t = 0) to four inside its inner one, at several places of each side
+  const across = (img, q) => KS.map(k => { const h = k === 'left' || k === 'right', far = k === 'right' || k === 'bottom', len = h ? q.h : q.w;
+    return (r > 0.4 * len ? [0.47, 0.485, 0.5, 0.515, 0.53] : r > 0.25 * len ? [0.42, 0.46, 0.5, 0.54, 0.58] : [0.28, 0.32, 0.36, 0.5, 0.64, 0.68, 0.72]).map(f => { const l = [], along = Math.floor(len * f);
+      for (let t = -4; t < last; t++) { const x = h ? (far ? q.x + q.w - 1 + out - t : q.x - out + t) : q.x + along, y = h ? q.y + along : far ? q.y + q.h - 1 + out - t : q.y - out + t; l.push(inside(img, x, y) ? at(img, x, y) : null); }
+      return l; }); });
+  const lw = across(W, b), ln = across(N, bn), best = l => l.flat().map(q => q[4 + mid]).filter(Boolean).sort((p, q) => steps(p, want.rgb) - steps(q, want.rgb))[0], cw = best(lw), cn = best(ln);
+  if (!cw || steps(cw, want.rgb) > (mix ? 24 : 1)) return none('REVIEW', 'not measured', 'the web picture does not show it where the spec sheet has it: look at it yourself');
+  if (!cn || steps(cn, want.rgb) > 60) return none('FAIL', 'nothing like it there');
+  // one line: how much of each pixel the ring covers, against the ground on that side of it; from its middle to both ends
+  const line = (l, c) => { const other = i => l[i] && steps(l[i], c) >= 8 ? l[i] : null, find = is => is.map(other).find(Boolean), go = find([1, 0, 2, 3]), gi = find([wide + 6, wide + 7, wide + 5, wide + 4]); if (!go && !gi) return null;
+    const cov = i => { if (!l[i]) return 0; const g = i < 4 + mid ? go || gi : gi || go, v = Math.max(0, 1 - steps(l[i], c) / steps(g, c)); return v < 0.12 ? 0 : v; }; if (cov(4 + mid) < 0.5) return null;
+    let a = mid, z = mid, soft = 0; for (let i = 3 + mid; i >= 0 && cov(i); i--) { a -= cov(i); soft += Math.min(cov(i), 1 - cov(i)); } for (let i = 4 + mid; i < l.length && cov(i); i++) { z += cov(i); soft += Math.min(cov(i), 1 - cov(i)); }
+    return { a, z, soft }; };
+  const med = v => v.sort((p, q) => p - q)[v.length >> 1], sum = (l, c) => l.map(s => { const m = s.map(q => line(q, c)).filter(Boolean); return m.length < 3 ? null : { a: med(m.map(v => v.a)), z: med(m.map(v => v.z)), soft: med(m.map(v => v.soft)) }; }), p = sum(lw, cw), q = sum(ln, cn);
+  const seen = [0, 1, 2, 3].filter(i => p[i]); if (seen.length < 4) return none('REVIEW', 'not measured', 'the web picture does not show all four sides of it: look at it yourself');
+  const lost = seen.filter(i => !q[i]); if (lost.length) return none('FAIL', 'nothing at the ' + lost.map(i => KS[i]).join(', '));
+  const off = i => moved[KS[i]] || 0, most = f => seen.reduce((m, i) => Math.max(m, Math.abs(f(i))), 0), thick = v => v.z - v.a, list = f => seen.map(i => f1(f(i))).join(' ');
+  const dt = most(i => thick(q[i]) - thick(p[i])), dp = most(i => ((q[i].a + q[i].z) - (p[i].a + p[i].z)) / 2 - off(i)), ds = most(i => q[i].soft - p[i].soft), dc = steps(cw, cn);
+  const n = Math.ceil(Math.max(0, r + out) * 0.6) + wide + 4, corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, y]) => { const spot = v => ({ x: x ? v.x + v.w + out - n + 2 : v.x - out - 2, y: y ? v.y + v.h + out - n + 2 : v.y - out - 2, w: n, h: n }); return lay(W, N, spot(b), spot(bn), 0.5); });
+  const rest = corners.map(m => m.missing ? NaN : m.rest), blind = rest.some(Number.isNaN);
+  return [{ name: name + ' colour', ...graded(dc, mix ? TH.blendSteps : TH.colorSteps), web: hex(cw), native: hex(cn), delta: st(dc) },
+    { name: name + ' thickness', ...graded(dt, TH.outlinePx), web: list(i => thick(p[i])) + ' px', native: list(i => thick(q[i])) + ' px', delta: f1(dt) + ' px' },
+    { name: name + ' place', ...graded(dp, TH.outlinePx), web: '', native: 'inwards by ' + list(i => ((q[i].a + q[i].z) - (p[i].a + p[i].z)) / 2 - off(i)) + ' px', delta: f1(dp) + ' px' },
+    { name: name + ' sharpness', ...graded(ds, TH.outlineSoftPx), web: list(i => p[i].soft), native: list(i => q[i].soft) + ' px half covered', delta: f2(ds) + ' px', note: ds > TH.outlineSoftPx.pass ? 'its distance or width is not in whole pixels' : '' },
+    blind ? { name: name + ' corners', verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'look at them yourself', blind: true } : { name: name + ' corners', ...graded(Math.max(...rest), TH.cornerRest), web: '', native: rest.map(f2).join(' '), delta: f2(Math.max(...rest)) }];
 }
 /** The shadow of a box. around: the box of the parent, whose ground the shadow falls on (null: the picture). */
 function checkShadow(W, N, node, px, dpr, name, room, around) {
@@ -290,7 +327,7 @@ function checkShadow(W, N, node, px, dpr, name, room, around) {
   if (root) for (const k of ['left', 'top', 'right', 'bottom']) { const p = side(W, b, k, null, null, r), q = side(N, bn, k, null, null, r); moved[k] = p && q ? Math.max(-2, Math.min(2, q.pos - p.pos)) : 0; }
   const m = measureShadow(W, N, b, bn, reach, limit, moved), l = Object.entries(m); if (!l.length) return [{ name: name + ' shadow', verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'no room around it: look at it yourself', blind: true }];
   const dark = Math.max(...l.map(([, v]) => v.dark)), d = Math.max(...l.map(([, v]) => Math.abs(v.max)));
-  return [{ name: name + ' shadow', verdict: grade(d, { pass: TH.shadowSteps.pass, review: TH.shadowSteps.pass + TH.shadowSteps.reviewShare * dark }), web: `${f1(dark)} steps at its darkest`, native: l.map(([k, v]) => `${k} ${f1(v.max)}`).join(' ') + ' steps', delta: f1(d) + ' steps' }];
+  return [{ name: name + ' shadow', ...graded(d, { pass: TH.shadowSteps.pass, review: TH.shadowSteps.pass + TH.shadowSteps.reviewShare * dark }), web: `${f1(dark)} steps at its darkest`, native: l.map(([k, v]) => `${k} ${f1(v.max)}`).join(' ') + ' steps', delta: f1(d) + ' steps' }];
 }
 
 /* ---------- structure ---------- */
@@ -361,7 +398,7 @@ function around(W, N, el) {
 function compare(W, N, sheet) {
   const dpr = sheet ? sheet.picture.perDp : 2.625, checks = [];
   const add = l => checks.push(...[].concat(l)), dw = N.w - W.w, dh = N.h - W.h, dm = Math.max(Math.abs(dw), Math.abs(dh));
-  add({ name: 'size', verdict: grade(dm, TH.sizePx), web: `${W.w} × ${W.h} px`, native: `${N.w} × ${N.h} px`, delta: `${dw} × ${dh} px (${f1(dw / dpr)} × ${f1(dh / dpr)} dp)` });
+  add({ name: 'size', ...graded(dm, TH.sizePx), web: `${W.w} × ${W.h} px`, native: `${N.w} × ${N.h} px`, delta: `${dw} × ${dh} px (${f1(dw / dpr)} × ${f1(dh / dpr)} dp)` });
   let clear = 0; for (let i = 3; i < N.data.length; i += 4) if (N.data[i] !== 255) clear++;
   if (clear) add({ name: 'background', verdict: 'FAIL', web: 'opaque', native: clear + ' px see-through', delta: '', note: 'the preview must paint the colour that lies behind the piece' });
   const st = structure(W, N);
@@ -386,25 +423,26 @@ function compare(W, N, sheet) {
       for (const [n, parent, blend] of nodes) {
         if (n.svg) { add(checkIcon(W, N, n, px, blend, named('icon'), where)); found++; continue; }
         if ((n.backgroundImage || n.image) && n.box) { add(checkIcon(W, N, n, px, blend, named('picture ' + n.el), where)); found++; }          // lines drawn by a CSS gradient, a thumbnail
-        if (n.outline) add({ name: named('outline ' + n.el), verdict: 'REVIEW', web: n.outline.color, native: 'not measured', delta: '', note: 'look at it yourself', blind: true });
         const drawn = n.background || n.border || n.shadow;
         if (drawn && !n.box) { add({ name: named('box ' + n.el), verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'the spec sheet cannot say where it is: look at it yourself', blind: true }); continue; }
         if (drawn) { const name = named('box ' + n.el); if (n.background || n.border) add(checkBox(W, N, n, px, dpr, blend, name, room, parent && (parent.background || parent.border) ? parent : null, centres)); if (n === sheet.spec ? around0 : true) add(checkShadow(W, N, n, px, dpr, name, room, parent && parent.box)); found++; }
+        // a ring inside its box covers the box's own edge: there is nothing to hold it against then
+        if (n.outline) { add(checkOutline(W, N, n, px, dpr, blend, named('outline ' + n.el), room, n.outline.offset > 0 ? centres.get(n.box) : undefined)); found++; }
         for (const t of n.text || []) { const l = checkText(W, N, t, px, dpr, n.font.color, blend, where), base = l.length ? l[0].name.replace(/ colour$/, '') : '', u = named(base); add(u === base ? l : l.map(c => ({ ...c, name: c.name.replace(base, u) }))); found++; }
       }
       if (!found) add({ name: 'spec sheet', verdict: 'FAIL', web: 'nothing to compare in it', native: '', delta: '', note: 'capture again' });
     }
     if (sheet && !around0 && sheet.spec.radius && sheet.spec.background) {          // the four corners show what lies behind it
       const p = at(W, 0, 0), q = [at(N, 0, 0), at(N, N.w - 1, 0), at(N, N.w - 1, N.h - 1), at(N, 0, N.h - 1)].sort((u, v) => steps(v, p) - steps(u, p))[0], d = steps(p, q);
-      if (hex(p) === sheet.behind) add({ name: 'behind', verdict: grade(d, TH.colorSteps), web: hex(p), native: hex(q), delta: st0(d), note: d && hex(q) === '#FAFAFA' ? 'the render tool paints this where the preview paints nothing' : '' });
+      if (hex(p) === sheet.behind) add({ name: 'behind', ...graded(d, TH.colorSteps), web: hex(p), native: hex(q), delta: st0(d), note: d && hex(q) === '#FAFAFA' ? 'the render tool paints this where the preview paints nothing' : '' });
     }
     if (around0) {
       const ring = img => { const m = new Map(); for (let x = 0; x < img.w; x++) for (const y of [0, img.h - 1]) { const k = key(img.data, (y * img.w + x) * 4); m.set(k, (m.get(k) || 0) + 1); } return unkey([...m].sort((p, q) => q[1] - p[1])[0][0]); }, p = ring(W), q = ring(N), d = steps(p, q);
-      add({ name: 'behind', verdict: grade(d, TH.colorSteps), web: hex(p), native: hex(q), delta: st0(d), note: d && hex(q) === '#FAFAFA' ? 'the render tool paints this where the preview paints nothing' : '' });
-      const a = around(W, N, el); add({ name: 'surroundings', verdict: grade(a.m, TH.aroundSteps), web: '', native: '', delta: f1(a.m) + ' steps', note: a.where ? 'the largest at ' + where(a.where) : '' });
+      add({ name: 'behind', ...graded(d, TH.colorSteps), web: hex(p), native: hex(q), delta: st0(d), note: d && hex(q) === '#FAFAFA' ? 'the render tool paints this where the preview paints nothing' : '' });
+      const a = around(W, N, el); add({ name: 'surroundings', ...graded(a.m, TH.aroundSteps), web: '', native: '', delta: f1(a.m) + ' steps', note: a.where ? 'the largest at ' + where(a.where) : '' });
     }
-    add({ name: 'structure', verdict: grade(st.share, TH.structurePct), web: '', native: '', delta: f1(st.share) + ' % unmatched' });
-    add({ name: 'largest lump', verdict: grade(st.lump.n, TH.lumpPx), web: '', native: '', delta: st.lump.n + ' px', note: st.lump.n ? `at ${where([st.lump.x, st.lump.y])}, ${f1(st.lump.w / dpr)} × ${f1(st.lump.h / dpr)} dp` : '' });
+    add({ name: 'structure', ...graded(st.share, TH.structurePct), web: '', native: '', delta: f1(st.share) + ' % unmatched' });
+    add({ name: 'largest lump', ...graded(st.lump.n, TH.lumpPx), web: '', native: '', delta: st.lump.n + ' px', note: st.lump.n ? `at ${where([st.lump.x, st.lump.y])}, ${f1(st.lump.w / dpr)} × ${f1(st.lump.h / dpr)} dp` : '' });
   }
   const verdict = worst(checks.map(c => c.verdict));
   // one number for sorting and for progress ("how close"), never for the verdict

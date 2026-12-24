@@ -53,9 +53,17 @@ REVIEW means "a person must look", and until then the run fails. When it is righ
 `accepted.json` and write the reason:
 
 ```json
-[{ "target": "fab-new", "variant": "w360-light-t100-uz", "reason": "shadow 1 step darker at the edge", "web": "…", "native": "…" }]
+[{ "target": "fab-new", "variant": "w360-light-t100-uz", "reason": "looked at: …", "native": "…", "piece": "…",
+   "checks": { "box button#newBtn.fab-new shadow": 2.8, "surroundings": 3.4 } }]
 ```
-The two hashes are those of the pictures: when either changes, the acceptance is void. A FAIL cannot be accepted.
+An acceptance made on one machine holds on another with a different browser build, because it is not tied to the web *picture*:
+
+- `native`: the hash of the native picture, which the renderer draws alike everywhere.
+- `piece`: the hash of what the web side says the piece is (texts, colours, fonts, paddings, shadows, icons), without measured places.
+- `checks`: the checks it covers, each up to a number. The printed line leaves some room above the measured one, a quarter of the way from PASS to
+  FAIL. `"look"` stands for a check that has no number; where there is one, it does not help.
+
+It is void when the native picture or the web piece changes, when a number grows past its ceiling, or when another check says REVIEW. A FAIL cannot be accepted.
 
 ## Nothing old is judged
 
@@ -87,6 +95,7 @@ All lengths are dp (= CSS px), all boxes relative to the piece. `children` is th
 | `border.devicePx: 2` for a CSS `1px` | **not `1.dp`** (that draws 3 px). The browser cuts a border down to whole pixels: `floor(1.dp.toPx())` |
 | `padding` + `border.width` | both are inside the box |
 | `shadow {x, y, blur, color @alpha}` | `bitikShadow` of `:core:design`: Android makes another sigma of the same number than CSS |
+| `outline {width, offset}` | `focusRing`. The browser cuts both to whole pixels: `2px` and `2px` are 5 px and 5 px here, not 5.25 |
 | `opacity` with a `shadow` | a layer (`alpha`, `graphicsLayer`) is as large as its element and cuts the shadow off: put the room inside it |
 | `font.lineHeight` | `LineHeightStyle(Center, Trim.None)`. Compose rounds each line up to whole pixels: three lines of 16.8 dp are 3 px taller than on the web, and need 16.76 |
 | `letterSpacingEm` | `letterSpacing = 0.03.em` |
@@ -123,6 +132,9 @@ Every check gives PASS, REVIEW or FAIL, and a pair is as good as its worst check
 | box … radius | from the area a corner leaves empty | ≤ 0.45 dp | ≤ 0.85 | 0.4 | 0.95 (1 dp) |
 | box … corner | where a radius cannot be measured: laid over each other | ≤ 0.27 | ≤ 0.4 | 0.22 | 0.49 |
 | box … border | colour equal; thickness | ≤ 0.35 px | ≤ 0.6 | 0.3 | 0.7 |
+| outline … thickness, place | the focus ring, on all four sides, against its box where that can be seen | ≤ 0.35 px | ≤ 0.6 | 0.0 | 1 |
+| outline … sharpness | how much of its two edges is half covered: a ring off the pixel grid is blurred | ≤ 0.2 px | ≤ 0.35 | 0.01 | 0.5 (a quarter of a pixel) |
+| outline … colour, corners | equal; laid over each other | as above | | 0 | 1 step |
 | box … shadow | along the four normals | ≤ 2.3 steps | + 4 % of its darkest | 2.1 | 2.6 (1 dp offset) |
 | surroundings | the rest of the shadow | ≤ 3 steps | ≤ 4.5 | 2.0 | 3.0 |
 | structure, largest lump | edge pixels without a counterpart, for what no other check looks at | ≤ 3 %, 16 px | ≤ 8 %, 40 px | 0.3 %, 9 px | – |

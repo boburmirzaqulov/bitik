@@ -10,19 +10,16 @@
    Exit code: 0 all PASS (or accepted), 1 a FAIL or a REVIEW nobody has accepted, 2 nothing was judged. */
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
 const png = require('./lib/png');
 const { compare } = require('./lib/measure');
 const { html } = require('./lib/report');
+const { accept, entry, pieceHash, pictureHash } = require('./lib/accept');
 const fresh = require('./lib/fresh');
 const T = require('./targets');
 
 const PACKAGE = path.join('uz', 'bitik', 'gallery', 'parity'), REFERENCE = path.join(fresh.ROOT, 'gallery', 'src', 'screenshotTestDefaultDebug', 'reference');
 const DEFAULTS = { web: path.join(__dirname, 'out', 'web'), native: REFERENCE, out: path.join(__dirname, 'out', 'report.html'), accepted: path.join(__dirname, 'accepted.json'), stamp: path.join(__dirname, 'out', 'render.json') };
 const ORDER = ['FAIL', 'REVIEW', 'ACCEPTED', 'NOT COMPARABLE', 'PASS'];
-
-/** The hash of what a picture shows (not of its file: another compression is the same picture). */
-const pictureHash = i => crypto.createHash('sha256').update(`${i.w}x${i.h}`).update(i.data).digest('hex').slice(0, 16);
 
 /** The native pictures by preview and variant: { BtnPrimary: { 'w360-light-t100-uz': [file, …] } }, and the files whose name says neither. */
 function nativePictures(root, demo) {
@@ -54,23 +51,8 @@ function judge(target, variant, files, o, stamp) {
     if (stamp && stamp.pictures[r.nativePath] !== fresh.fileHash(files[0])) fail('native render', 'stale: this picture did not come from the last run.js');
   }
   if (r.checks.length) return r;
-  r.hashes = { web: pictureHash(r.web), native: pictureHash(r.native) };
+  r.hashes = { native: pictureHash(r.native), piece: pieceHash(sheet) };
   return Object.assign(r, compare(r.web, r.native, sheet));
-}
-
-/** accepted.json: pairs a person has looked at, [{ target, variant, reason, web, native }]. Only a REVIEW can be accepted, and
- *  only these two pictures: when either changes, somebody has to look again. */
-function accept(results, list) {
-  const notes = [];
-  for (const a of list) {
-    const name = `${a.target} ${a.variant}`, r = results.find(x => x.target === a.target && x.variant === a.variant);
-    if (!T.TARGETS[a.target] || !a.variant || !(a.reason || '').trim() || !a.web || !a.native) throw new Error(`accepted.json: an entry needs a known target, variant, reason, web and native: ${JSON.stringify(a)}`);
-    if (!r) continue;
-    if (r.verdict === 'PASS') notes.push(`${name} passes now: remove it from accepted.json`);
-    else if (r.verdict === 'FAIL') notes.push(`${name} fails: accepted.json has no say in that`);
-    else if (r.verdict === 'REVIEW') { if (r.hashes.web === a.web && r.hashes.native === a.native) { r.verdict = 'ACCEPTED'; r.reason = a.reason; } else notes.push(`${name}: its acceptance ("${a.reason}") is void, the ${r.hashes.web === a.web ? 'native' : 'web'} picture has changed`); }
-  }
-  return notes;
 }
 
 function run(argv, roots = {}) {
@@ -99,7 +81,7 @@ function run(argv, roots = {}) {
     for (const f of odd) results.push({ id: f, target: f, variant: '', verdict: 'FAIL', score: 0, checks: [{ name: 'preview', verdict: 'FAIL', note: 'the name of the picture does not say preview and variant: does its @Preview have a name from targets.js, without dots?' }] });
   }
   if (!results.length) throw new Error('nothing to compare: ' + (list.length ? 'nothing fits the filter' : 'no target has native: true yet'));
-  const notes = accept(results, JSON.parse(fs.readFileSync(o.accepted, 'utf8')));
+  const notes = accept(results, JSON.parse(fs.readFileSync(o.accepted, 'utf8')), T.TARGETS);
   results.sort((a, b) => ORDER.indexOf(a.verdict) - ORDER.indexOf(b.verdict) || a.score - b.score);
   const web = o.demo ? [] : Object.keys(T.TARGETS).filter(id => !T.TARGETS[id].native); if (web.length) left.push(`${web.length} targets are still web only: ${web.join(', ')}`);
   fs.mkdirSync(path.dirname(o.out), { recursive: true });
@@ -110,7 +92,7 @@ function run(argv, roots = {}) {
     if (r.verdict === 'PASS') { console.log(`PASS   ${String(r.score).padStart(3)}  ${r.target} ${r.variant}`); continue; }
     console.log(`${r.verdict.padEnd(6)} ${String(r.score).padStart(3)}  ${r.target} ${r.variant}${r.reason ? ': ' + r.reason : ''}`);
     for (const c of r.checks) if (c.verdict !== 'PASS') console.log(`         ${c.verdict} ${c.name}: ${[c.web && 'web ' + c.web, c.native && 'native ' + c.native, c.delta && 'difference ' + c.delta, c.note].filter(Boolean).join('; ')}`);
-    if (r.verdict === 'REVIEW') console.log(`         look at it in the report; if it is right, for accepted.json: ${JSON.stringify({ target: r.target, variant: r.variant, reason: '', ...r.hashes })}`);
+    if (r.verdict === 'REVIEW') console.log(`         look at it in the report; if it is right, for accepted.json: ${JSON.stringify(entry(r))}`);
   }
   for (const n of notes) console.log('NOTE   ' + n);
   for (const l of left) console.log('NOT COMPARED  ' + l);
@@ -122,4 +104,4 @@ function run(argv, roots = {}) {
 }
 
 if (require.main === module) { try { process.exitCode = run(process.argv.slice(2)); } catch (e) { console.error('compare: ' + e.message); process.exitCode = 2; } }
-module.exports = { run, pictureHash, PACKAGE, REFERENCE, DEFAULTS };
+module.exports = { run, PACKAGE, REFERENCE, DEFAULTS };

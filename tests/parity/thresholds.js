@@ -52,6 +52,11 @@ module.exports = {
   // Border thickness, px. Noise 0.3 (on a circle), error (`1.dp` for a CSS "1px") 0.7–1.0.
   borderPx: { pass: 0.35, review: 0.6 },
 
+  // OUTLINES (the focus ring): thickness and place, px. Both sides draw it in whole pixels from the edge of the box. Error 1.
+  outlinePx: { pass: 0.35, review: 0.6 },
+  // How much of its two edges is half covered, px: none on the web; a ring a quarter of a pixel off the grid (5.25 px) has 0.5.
+  outlineSoftPx: { pass: 0.2, review: 0.35 },
+
   // SHADOWS along the four normals of a box: the largest difference in steps, over five pixels. REVIEW reaches a share of the
   // shadow's darkest place further. Noise 2.1, errors: 1 dp of offset on the faintest shadow 2.6–3.0 (REVIEW), 2 dp of offset or 4–6 dp of blur 4.5–8.
   shadowSteps: { pass: 2.3, reviewShare: 0.04 },

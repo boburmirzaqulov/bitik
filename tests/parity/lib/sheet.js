@@ -160,6 +160,8 @@ function specSheet(root) {
   // how far the shadows reach: a CSS blur of B is a Gaussian with sigma B / 2, gone after three sigmas
   const reach = { left: 0, top: 0, right: 0, bottom: 0 };
   for (const s of tree.shadow || []) if (!s.inset) { const e = 1.5 * s.blur + s.spread; for (const [k, v] of [['left', e - s.x], ['right', e + s.x], ['top', e - s.y], ['bottom', e + s.y]]) reach[k] = Math.max(reach[k], Math.ceil(v)); }
+  // and a ring around a part: its distance and its width beyond the piece, and one more for the ground outside it
+  (function walk(n) { if (n.outline && n.box) { const e = n.outline.offset + n.outline.width, b = n.box; for (const [k, v] of [['left', e - b.x], ['top', e - b.y], ['right', b.x + b.w + e - R.width], ['bottom', b.y + b.h + e - R.height]]) if (v > 0.1) reach[k] = Math.max(reach[k], Math.ceil(v) + 1); } for (const k of n.children || []) walk(k); })(tree);
   return { behind: '#' + under.map(hex).join(''), reach, rect: { x: R.left, y: R.top, w: R.width, h: R.height }, root: tree };
 }
 

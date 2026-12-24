@@ -11,7 +11,8 @@ const zlib = require('zlib');
 const png = require('./lib/png');
 const { compare } = require('./lib/measure');
 const fresh = require('./lib/fresh');
-const { run, pictureHash, PACKAGE } = require('./compare');
+const { entry: entryOf, pieceHash, pictureHash } = require('./lib/accept');
+const { run, PACKAGE } = require('./compare');
 const T = require('./targets');
 
 const DPR = 2.625, BEHIND = [228, 232, 230], FILL = [15, 110, 122], INK = [255, 255, 255], LINE = [210, 217, 214], MUTED = [130, 180, 190];
@@ -142,6 +143,25 @@ test('the edge of a switch right next to the soft shadow of its knob: found wher
   const moved = edges(page([111, 115, 113, 110, 105], 2)); assert.equal(moved.verdict, 'FAIL'); assert.match(moved.native, /^left (1\.9|2\.[01]) /);
 });
 
+test('an outline: colour, thickness, place, corners and sharp edges, outside a box and inside a row', () => {
+  const ACCENT = [15, 110, 122], P = v => v / DPR, B = 24, bw = 210, bh = 116, BOX = [180, 200, 190];
+  // everything in whole pixels: a ring of `wide` px whose inner edge is `gap` px outside the box (negative: its outer edge is inside)
+  const draw = (gap0, r, { wide = 5, gap = gap0, dx = 0, color = ACCENT, rr = r, none } = {}) => { const o = gap + wide, R = v => rr ? P(rr + v) : 0; return paint(bw + 2 * B, bh + 2 * B, BEHIND, [
+    ...(none || gap0 < 0 ? [] : [[P(B - o + dx), P(B - o), P(bw + 2 * o), P(bh + 2 * o), R(o), color], [P(B - gap + dx), P(B - gap), P(bw + 2 * gap), P(bh + 2 * gap), R(gap), BEHIND]]), [P(B), P(B), P(bw), P(bh), P(r), BOX],
+    ...(none || gap0 > 0 ? [] : [[P(B - o + dx), P(B - o), P(bw + 2 * o), P(bh + 2 * o), 0, color], [P(B - gap + dx), P(B - gap), P(bw + 2 * gap), P(bh + 2 * gap), 0, BOX]]), ...write('loi', P(B) + 14, P(B) + 14, INK, BOX)]); };
+  for (const [gap, r, offset] of [[5, 32, 2], [-5, 0, -2]]) {
+    const sheet = { picture: plain(B), origin: { x: B, y: B }, behind: hex(BEHIND), spec: { el: 'button', box: { x: 0, y: 0, w: P(bw), h: P(bh) }, radius: P(r), background: hex(BOX), outline: { width: 1.9, color: hex(ACCENT), offset }, font: { color: hex(INK) }, text: [line('loi', 14, 14)] } };
+    if (!r) delete sheet.spec.radius;
+    const web = draw(gap, r), v = o => compare(web, draw(gap, r, o), sheet), ok = v({});
+    assert.equal(ok.verdict, 'PASS', say(ok)); assert.equal(find(ok, /^outline/).length, 5, 'colour, thickness, place, sharpness, corners'); assert.match(find(ok, /^outline.*thickness/)[0].web, /^5\.0 5\.0 5\.0 5\.0/);
+    for (const wide of [4, 6]) assert.equal(verdict(v({ wide, gap: gap < 0 ? gap + 5 - wide : gap }), /^outline.*thickness/), 'FAIL', wide + ' px thick');
+    for (const o of [{ gap: gap - 1 }, { dx: 1 }, ...(gap > 0 ? [{ gap: gap + 1 }] : [])]) { const c = v(o); assert.equal(verdict(c, /^outline.*place/), 'FAIL', '1 px off'); assert.equal(verdict(c, /^outline.*thickness/), 'PASS', 'moved, not thicker'); }
+    for (const color of [[15, 110, 123], [82, 181, 190], INK, [26, 36, 34]]) assert.equal(verdict(v({ color }), /^outline/), 'FAIL', 'colour ' + color);
+    for (const q of [.25, .5]) assert.equal(verdict(v({ gap: gap - q }), /^outline.*sharpness/), 'FAIL', `not on whole pixels, off by ${q}: blurred, though hardly moved`);
+    assert.equal(verdict(v({ none: true }), /^outline/), 'FAIL', 'no ring'); if (r) assert.equal(verdict(v({ rr: 20 }), /^outline.*corners/), 'FAIL', 'other corners');
+  }
+});
+
 test('what cannot be measured is never a PASS; nor is an empty picture, a missing background or an empty sheet', () => {
   const faint = JSON.parse(JSON.stringify(BUTTON)); faint.spec.children.push({ el: '::before', background: '#FFFFFF', size: { w: 4, h: 4 } });
   const r = compare(WEB, WEB, faint); assert.equal(r.verdict, 'REVIEW'); assert.ok(r.checks.some(c => c.blind && c.verdict === 'REVIEW'));
@@ -192,13 +212,27 @@ test('the command: expected, missing, doubled, stale and forgotten pictures; acc
     web(V, { made: 'before' }); assert.equal(go(), 1); assert.match(said.join('\n'), /stale: web\//); web(V, { target: 'toast' }); assert.equal(go(), 1, 'a sheet in the wrong place'); web(V);
     // drawn with a font of this machine: shown, never counted as right
     web(V, { notComparable: 'no such letters' }); assert.equal(go(), 0); assert.match(said.join('\n'), /NOT COMPARABLE .*\n.*no such letters/); assert.throws(() => go('--variant', V), /nothing was judged/); web(V);
-    // REVIEW fails until somebody has accepted exactly these two pictures
-    const off = button({ step: 6 + .4 / DPR }), entry = { target: id, variant: V, reason: 'looked at it', web: pictureHash(WEB), native: pictureHash(off) };
-    put(shot('SectionTitle', V), png.encode(off)); stamp(); assert.equal(go(), 1); assert.match(said.join('\n'), /REVIEW .*section-title/); assert.ok(said.join('\n').includes(`"native":"${entry.native}"`), 'the entry to copy is printed');
-    put('accepted.json', JSON.stringify([entry])); assert.equal(go(), 0, said.join('\n')); assert.match(said.join('\n'), /ACCEPTED .*looked at it/);
-    put('accepted.json', JSON.stringify([{ ...entry, native: 'another' }])); assert.equal(go(), 1); assert.match(said.join('\n'), /is void, the native picture has changed/);
-    put('accepted.json', JSON.stringify([{ ...entry, reason: ' ' }])); assert.throws(() => go(), /needs a known target, variant, reason/);
-    const bad = button({ word: 'löol' }); put(shot('SectionTitle', V), png.encode(bad)); stamp(); put('accepted.json', JSON.stringify([{ ...entry, native: pictureHash(bad) }])); assert.equal(go(), 1, 'a FAIL cannot be accepted');
+    // REVIEW fails until somebody has accepted it: this native picture, this web piece, these checks up to these numbers
+    const spaced = (px, more) => button({ step: 6 + px / DPR, ...more }), off = spaced(.3), put2 = img => { put(shot('SectionTitle', V), png.encode(img)); stamp(); }, accepted = (...l) => put('accepted.json', JSON.stringify(l)), all1 = () => said.join('\n');
+    put2(off); assert.equal(go(), 1); assert.match(all1(), /REVIEW .*section-title/);
+    const entry = { ...JSON.parse(/for accepted\.json: (\{.*\})$/m.exec(all1())[1]), reason: 'looked at it' }, L = 'text "löoi" length';
+    assert.equal(entry.native, pictureHash(off)); assert.deepEqual(Object.keys(entry.checks), [L]); assert.ok(entry.checks[L] > 0.8 && entry.checks[L] < 1.2, 'some room, but not up to FAIL: ' + entry.checks[L]);
+    accepted(entry); assert.equal(go(), 0, all1()); assert.match(all1(), /ACCEPTED .*looked at it/);
+    // another browser build: other smoothing, places a hair elsewhere, the same piece
+    const soft = { ...WEB, data: Buffer.from(WEB.data) }; let touched = 0; for (let y = 50; y < 90; y++) for (let x = 90; x < 230; x++) { const o = (y * W + x) * 4, near = (o1, k) => WEB.data[o1 + k]; if (Math.abs(near(o - 4, 0) - near(o + 4, 0)) > 60) for (let k = 0; k < 3; k++) { const v = Math.round(near(o, k) * .94 + (near(o - 4, k) + near(o + 4, k)) * .03); if (v !== near(o, k)) touched++; soft.data[o + k] = v; } }
+    const other = JSON.parse(JSON.stringify(BUTTON)); other.origin.x = .03; other.spec.text[0].glyphs.forEach(g => { g[1] += .02; }); other.spec.text[0].ink.w += .03; other.spec.box.h += .01;
+    const redraw = (img, sheet = BUTTON) => { web(V, { browser: 'chromium 0.9', origin: sheet.origin, spec: sheet.spec }); put(`web/${id}/${V}.png`, png.encode(img)); };
+    assert.ok(touched > 200 && pictureHash(soft) !== pictureHash(WEB)); redraw(soft, other); assert.equal(go(), 0, all1()); assert.match(all1(), /ACCEPTED .*looked at it/);
+    // the web piece really changed, though nothing that is measured did
+    for (const f of [s => { s.padding = 3; }, s => { s.text[0].text = 'lóoi'; }, s => { s.children[0].svg = '<svg r="1">'; }, s => { s.font.weight = 500; }]) { const n = JSON.parse(JSON.stringify(BUTTON)); f(n.spec); redraw(WEB, n); assert.equal(go(), 1); assert.match(all1(), /is void: the web piece has changed/); }
+    // the same check, but further off (the web line has become shorter); another check that nobody accepted; another native picture
+    redraw(button({ step: 6 - .06 / DPR })); assert.equal(go(), 1); assert.match(all1(), /is void: text "löoi" length is now [\d.]+, accepted was up to/);
+    redraw(button({ r: 12.7 })); assert.equal(go(), 1); assert.match(all1(), /is void: it does not name box button radius/); web(V);
+    accepted({ ...entry, checks: { ...entry.checks, [L]: 'look' } }); assert.equal(go(), 1, '"look" is no way round a number');
+    put2(spaced(.3, { ix: .3 / DPR })); accepted(entry); assert.equal(go(), 1); assert.match(all1(), /is void: the native picture has changed/); put2(off);
+    for (const e of [{ ...entry, reason: ' ' }, { ...entry, checks: {} }, { ...entry, checks: { [L]: 'much' } }, { target: id, variant: V, reason: 'old', web: 'x', native: 'y' }]) { accepted(e); assert.throws(() => go(), /an entry needs a known target, variant, reason/); }
+    accepted(entry, entry); assert.throws(() => go(), /two entries/);
+    const bad = button({ word: 'löol' }); put(shot('SectionTitle', V), png.encode(bad)); stamp(); accepted({ ...entry, native: pictureHash(bad), checks: { [L]: 99, 'text "löoi" letters': 99, 'largest lump': 9999 } }); assert.equal(go(), 1, 'a FAIL cannot be accepted'); assert.match(all1(), /accepted\.json has no say/);
     put('accepted.json', '[]'); put(shot('SectionTitle', V), 'rubbish'); stamp(); assert.equal(go(), 1, 'a damaged picture');
     assert.throws(() => go('nosuch'), /no target/); assert.throws(() => go('--what'), /unknown option/); delete T.TARGETS[id].native; assert.throws(() => go('--variant', V), /no target has native: true/);
   } finally { console.log = log; for (const [k, n] of had) if (n) T.TARGETS[k].native = n; else delete T.TARGETS[k].native; fs.rmSync(dir, { recursive: true, force: true }); }
