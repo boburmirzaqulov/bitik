@@ -114,6 +114,9 @@ oʻzgarmadi. Veb qismi joyida qoldi; uni avvalgidek `build.sh --assets` yigʻadi
 - **JS koʻprigi saqlanadi.** Sahifa `@JavascriptInterface` metodlarini nomi bilan chaqiradi; `app/proguard-rules.pro`
   ularni olib tashlash va nomini oʻzgartirishni taqiqlaydi.
 - **Bogʻliqliklar tekshiriladi.** `gradle/verification-metadata.xml` dagi sha256 ga mos kelmagan faylni Gradle rad etadi.
+  Maven Central bitta manzildan keladigan soʻrovlar sonini cheklaydi (CIʼda «429 Too Many Requests» yigʻishni toʻxtatgan),
+  shuning uchun avval uning Googleʼdagi nusxasi soʻraladi; qaysi biri javob bersa ham, fayl shu sha256 ga mos kelishi shart.
+  Veb kutubxonalar ham `setup-libs.sh` da sha256 bilan qotirilgan, paketdagi har bir fayl esa `tests/assets.sha256` bilan solishtiriladi.
   Yangilash tartibi — [README.md](../README.md) ning «Bogʻliqliklarni yangilash» boʻlimida.
 
 ## Bosqich qachon tugagan hisoblanadi
