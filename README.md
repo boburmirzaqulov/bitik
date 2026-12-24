@@ -67,11 +67,13 @@ natija imzolanadi. Keyin bundletool shu `Bitik.aab` dan `Bitik-sinov.apk` ni yas
 Ikkalasi ham boʻlmasa, yangi kalit va parol yaratiladi (bunday build reliz emas). Faqat bittasi boʻlsa, `build.sh` xato
 bilan toʻxtaydi. `keys/` papkasi hech qachon repozitoriyga qoʻshilmaydi.
 
-Tayyor paketni `python3 tests/check_package.py Bitik-sinov.apk Bitik.aab` tekshiradi (Java, `ANDROID_HOME` dagi
+Tayyor paketni `python3 tests/check_package.py Bitik-sinov.apk Bitik.aab` tekshiradi (Java, `git`, `ANDROID_HOME` dagi
 build-tools, .aab uchun bundletool kerak): paket nomi, minSdk/targetSdk va versiya; hech qanday ruxsat yoʻqligi;
 komponentlar va ularning `exported` qiymati; manifest bayroqlari; R8ʼdan keyin JS koʻprigi metodlari joyida ekani;
 sahifalar va ularning CSPʼsi; `.woff2`, `.wasm`, `.bcmap` fayllari siqilmagani; ortiqcha fayl, kalit yoki native kod
-yoʻqligi; APK hajmi (8 MB gacha); APK va AAB bitta yigʻishdan ekani.
+yoʻqligi; APK hajmi (8 MB gacha); APK va AAB bitta yigʻishdan ekani. `assets/` dagi har bir fayl hisobga olinadi: oʻz
+fayllarimiz repozitoriydagi manbalar bilan, shriftlar git bilan, kutubxona fayllari esa `tests/assets.sha256` roʻyxati
+bilan bayt-bayt solishtiriladi.
 Imzo kaliti faqat `--expect-cert <sertifikat SHA-256 ining boshi, kamida 8 belgi>` berilganda solishtiriladi; usiz istalgan
 kalit oʻtadi. Relizdan oldin `--release --expect-cert <...>` bilan ishga tushiring: bu rejimda kalit ham, .aab ham shart.
 Tekshiruvning oʻzi `python3 tests/test_check_package.py Bitik-sinov.apk Bitik.aab` bilan sinaladi: u yuzga yaqin
@@ -114,6 +116,16 @@ Gradle plugin yangilanganda ularning jar fayllarini Googleʼning Maven repozitor
 yozish kerak.
 
 Gradleʼning oʻzi yangilanganda: `./gradlew wrapper --gradle-version <versiya> --gradle-distribution-sha256-sum <sha256>`.
+
+Veb kutubxonalar (pdf.js, SheetJS va boshqalar) ham sha256 bilan qotirilgan. Birortasini yangilash uchun:
+
+```bash
+npm pack <nom>@<versiya> && sha256sum <nom>-<versiya>.tgz     # yigʻindini setup-libs.sh ga yozing
+npm view <nom>@<versiya> dist.integrity                       # npm reyestridagi qiymat bilan solishtiring
+./setup-libs.sh && ./build.sh
+python3 tests/check_package.py Bitik-sinov.apk --write-asset-lock   # tests/assets.sha256 ni yangilaydi
+git diff tests/assets.sha256                                  # oʻzgargan har bir faylni koʻrib chiqing
+```
 
 ## Sinovlar
 
