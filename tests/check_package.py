@@ -11,13 +11,18 @@ Why it exists: any library may add permissions and components to the app through
 drop code that is only called by name from JavaScript. Neither shows up in a diff of this repository, only in the
 package itself. So the package is what is checked, after every CI build and before every release.
 
+After a viewer library was changed on purpose (setup-libs.sh), its new files are accepted into tests/assets.sha256 with
+
+    python3 tests/check_package.py Bitik-sinov.apk --write-asset-lock
+
 Exit code: 0 every check passed, 1 at least one did not, 2 wrong usage.
 
 A check that could not run is SKIPPED, and that fails the run too: "not checked" must never look like "fine".
 The one exception is what was switched off by hand with --no-bundletool. tests/test_check_package.py proves that every
 check catches what it is for: run it after a change here.
 
-Needs Python 3.9+ (standard library only), Java, and the Android build-tools. Reads the repository, never writes to it.
+Needs Python 3.9+ (standard library only), Java, git, and the Android build-tools. Reads the repository and writes nothing
+there, except tests/assets.sha256 when asked to with --write-asset-lock.
 """
 import argparse
 import base64
@@ -136,9 +141,23 @@ PAGES = ('index.html', 'editor.html', 'licenses.html')   # the only pages the ap
 PAGE_SUFFIXES = ('.html', '.htm', '.xhtml', '.xht', '.svg', '.xml', '.mhtml', '.mht')   # what a WebView may run scripts in
 PINNED_TO_NONE = ('object-src', 'base-uri', 'form-action')   # the CSP directives that build.sh closes completely
 STORED_SUFFIXES = ('.woff2', '.wasm', '.bcmap')          # keep equal to noCompress in app/build.gradle.kts
-# source with the __VERSION__ placeholder -> asset where build.sh (its sed line) replaces it
-VERSION_STAMPS = {'web/index.html': 'assets/index.html', 'web/errlog.js': 'assets/errlog.js'}
-JOINED_SCRIPTS = {'i18n.js'}   # our own script without a file of the same name in web/: build.sh joins it from two
+
+# Every file in assets/ must be accounted for: ours is compared with its source in this repository, a third-party one with
+# the lock file. Ours, and the sources that build.sh --assets makes each from (several are joined). Keep equal to build.sh.
+OWN_ASSETS = {
+    'index.html': ['web/index.html'],
+    'licenses.html': ['web/licenses.html'],
+    'editor.html': ['editor-src.html'],   # wrapped into a page by editor_page()
+    'errlog.js': ['web/errlog.js'],
+    'i18n.js': ['web/i18n-dict.js', 'web/i18n-core.js'],
+    'imgworker.js': ['web/imgworker.js'],
+    'safe.js': ['web/safe.js'],
+    'theme.js': ['web/theme.js'],
+    'thumbs.js': ['web/thumbs.js'],
+}
+STAMPED = ('index.html', 'errlog.js')   # where build.sh (its sed line) replaces __VERSION__
+FONTS = 'fonts/'                        # ours too: compared with what git tracks under assets/fonts/
+ASSET_LOCK = 'tests/assets.sha256'      # everything else in assets/
 
 BUILD_TOOLS = '36.0.0'
 DEFAULT_MAX_APK_MB = 8.0        # 1 MB = 1,000,000 bytes
@@ -208,6 +227,19 @@ class once:
 # ---------------------------------------------------------------------------------------------------------------
 # Tools
 # ---------------------------------------------------------------------------------------------------------------
+def git_blobs(folder):
+    """{path: object id} of the files that git tracks under a folder of this repository. Not what lies on the disk there:
+    build.sh ships the whole folder, so a file that nobody committed must be noticed."""
+    git = shutil.which('git')
+    if not git:
+        raise Skipped('git not found: it says which files of %s belong to the repository' % folder)
+    lines = run([git, '-C', str(REPO), 'ls-files', '--stage', '-z', '--', folder]).split('\0')
+    blobs = {path: about.split()[1] for about, path in (line.split('\t', 1) for line in lines if line)}
+    if not blobs:
+        raise Failed('git tracks no file under %s in %s' % (folder, REPO))
+    return blobs
+
+
 def android_home():
     return pathlib.Path(os.environ.get('ANDROID_HOME') or os.environ.get('ANDROID_SDK_ROOT') or '/opt/android')
 
@@ -706,58 +738,63 @@ def read_dex(raw, path, dex):
 # ---------------------------------------------------------------------------------------------------------------
 # Web pages
 # ---------------------------------------------------------------------------------------------------------------
+# How every page must begin, literally as the sources and build.sh write it. A CSP tag counts for the browser only if it
+# stands in <head>, and much ends the head or swallows the tag without a word: </br>, a no-break space, <style/> (for a
+# browser that "/" means nothing, so the tag after it is style text), a nested <template>, <![CDATA[...>, <!-->. Python's
+# parser disagrees with browsers on many of them, and differently from version to version. With nothing at all allowed
+# before the tag, none of that has to be known here.
+PAGE_START = re.compile('<!doctype html>\n<html lang="[a-z]+">\n?<head>\n?<meta charset="utf-8">'
+                        '<meta http-equiv="Content-Security-Policy" content="([^"&<>]*)">')
+CSP_TAG = re.compile(rb'<meta http-equiv="Content-Security-Policy" content="[^"&<>]*">')
+# What build.sh writes into a policy. Python also splits at blanks that are none in a CSP (no-break space, vertical tab),
+# and a comma begins a second policy.
+POLICY_TEXT = re.compile(r"[A-Za-z0-9 :;/'.+=*_-]*")
+
+
 class Page(html.parser.HTMLParser):
-    """Collects the CSP tags and scripts of a page. A real parser, so a commented-out CSP does not count."""
-    HEAD_TAGS = {'html', 'head', 'meta', 'title', 'link', 'style', 'base', 'script', 'noscript', 'template'}
-    HOLDS_TEXT = {'title', 'style', 'script', 'noscript', 'template'}
+    """Collects the CSP tags and inline scripts of a page, and the attributes that were written twice."""
 
     def __init__(self, text):
         super().__init__(convert_charrefs=True)
-        self.policies, self.ignored, self.inline, self.scripts_before_policy = [], 0, [], 0
-        self.in_script, self.left_head, self.inside = False, False, None
-        self.feed(text.lstrip('\ufeff'))
+        self.policies, self.inline, self.repeated, self.in_script = 0, [], [], False
+        self.feed(text)
         self.close()
 
     def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        # The first element (or text) that cannot stand in <head> ends it, whether or not </head> is written.
-        self.left_head |= tag not in self.HEAD_TAGS
-        if tag == 'meta' and (attrs.get('http-equiv') or '').strip().lower() == 'content-security-policy':
-            self.policies.append(attrs.get('content') or '')
-            self.ignored += self.left_head or self.inside is not None
-        elif tag == 'script':
-            self.scripts_before_policy += not self.policies
-            self.in_script = 'src' not in attrs
+        first = {}
+        for name, value in attrs:
+            if name in first:
+                self.repeated.append('<%s> has the attribute %s twice (line %d)' % (tag, name, self.getpos()[0]))
+            first.setdefault(name, value)   # as browsers do; dict(attrs) would keep the last
+        # compared without strip(): with a blank around it a browser does not know the name either
+        self.policies += tag == 'meta' and (first.get('http-equiv') or '').lower() == 'content-security-policy'
+        if tag == 'script':
+            self.in_script = 'src' not in first
             if self.in_script:
                 self.inline.append('')
-        if tag in self.HOLDS_TEXT and self.inside is None:
-            self.inside = tag
 
     def handle_data(self, data):
         if self.in_script:
             self.inline[-1] += data
-        elif self.inside is None and data.strip():
-            self.left_head = True
 
     def handle_endtag(self, tag):
-        self.left_head |= tag == 'head'
         if tag == 'script':
             self.in_script = False
-        if tag == self.inside:
-            self.inside = None
 
 
 def page_problems(text, assets):
-    page = Page(text)
-    if len(page.policies) != 1:
-        return ['%d Content-Security-Policy tags, expected exactly 1 (build.sh adds it)' % len(page.policies)]
-    if page.ignored:
-        return ['the CSP tag is not inside <head> (some element or text before it ended the head, or it is in a <template> or '
-                '<noscript>); the browser ignores it, so the page has no policy at all']
-    problems, policy = [], {}
-    if page.scripts_before_policy:
-        problems.append('%d <script> before the CSP tag: the policy does not apply to them' % page.scripts_before_policy)
-    for part in page.policies[0].split(';'):
+    page, start = Page(text), PAGE_START.match(text)
+    problems = [r + ': a browser takes the first and ignores the second, so the page is not what it seems' for r in page.repeated]
+    if page.policies != 1:
+        problems.append('%d Content-Security-Policy tags, expected exactly 1 (build.sh adds it)' % page.policies)
+    if not start:
+        problems.append('the page does not begin with doctype, <html>, <head>, <meta charset="utf-8"> and then the CSP tag, exactly as '
+                        'build.sh writes them: with anything else before the tag, or in it, a browser may ignore the policy (PAGE_START in %s)' % THIS)
+        return problems
+    if not POLICY_TEXT.fullmatch(start.group(1)):
+        problems.append('the CSP holds %r: a browser may split it differently there' % POLICY_TEXT.sub('', start.group(1))[:20])
+    policy = {}
+    for part in start.group(1).split(';'):
         name, *sources = part.split() or ['']
         if name.lower() in policy:
             problems.append('CSP names %s twice; the browser ignores the second' % name)
@@ -798,6 +835,129 @@ def version_stamps(source, stamped):
 
 
 # ---------------------------------------------------------------------------------------------------------------
+# Where each asset comes from
+# ---------------------------------------------------------------------------------------------------------------
+def editor_page(source):
+    """What build.sh makes of editor-src.html: the same replacements and the same wrapper. If that block of build.sh
+    changes, change this one too: every difference shows as an editor.html that is not the expected one."""
+    s = re.sub(r'<link rel="preconnect"[^>]*>\n', '', source)
+    s = re.sub(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com[^"]*">', '<link rel="stylesheet" href="fonts/fonts.css">', s)
+    s = s.replace('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', 'jszip.min.js')
+    s = s.replace('https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js', 'mammoth.browser.min.js')
+    s = s.replace('Kutubxona yuklanmadi. Internetni tek\u015firib, qayta urining.', 'I\u00e7ki kutubxona yuklanmadi. Ilovani qayta o\u00e7ing.')
+    return ('<!doctype html>\n<html lang="uz"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">'
+            '<style>:root{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}body{margin:0}img{max-width:100%}</style>'
+            '<script src="safe.js"></script><script src="errlog.js"></script><script src="theme.js"></script>'
+            '</head><body>\n' + s + '\n</body></html>\n')
+
+
+def own_asset(name, version):
+    """The bytes that build.sh makes of our sources, for a page without its CSP tag."""
+    data = b''.join((REPO / source).read_bytes() for source in OWN_ASSETS[name])
+    if not data.strip():
+        raise Failed('%s is empty: nothing to compare assets/%s with' % (' + '.join(OWN_ASSETS[name]), name))
+    if name in STAMPED:
+        data = data.replace(b'__VERSION__', version.encode())
+    return editor_page(data.decode('utf-8')).encode('utf-8') if name == 'editor.html' else data
+
+
+def difference(name, data, expected):
+    """Where an asset of ours differs from what build.sh would have made, or None if it does not."""
+    if name in PAGES:   # exactly one CSP tag, after the first charset, and nothing else is added to a page
+        charset = b'<meta charset="utf-8">'
+        at = expected.find(charset) + len(charset)
+        if at < len(charset):
+            return 'its source has no <meta charset="utf-8">'
+        tag = CSP_TAG.match(data, at)
+        if not tag:
+            return 'no CSP tag where build.sh inserts it'
+        data = data[:at] + data[tag.end():]
+    if data == expected:
+        return None
+    at = next((i for i, (a, b) in enumerate(zip(data, expected)) if a != b), min(len(data), len(expected)))
+    return 'first difference in line %d%s' % (expected.count(b'\n', 0, at) + 1, ', not counting the CSP tag' if name in PAGES else '')
+
+
+def read_lock():
+    """{path in assets/: sha256}. A lock that cannot be read, or that locks nothing, is a failure."""
+    path, lock, previous = REPO / ASSET_LOCK, {}, ''
+    refresh = 'restore it from git, or write it with --write-asset-lock'
+    if not path.is_file():
+        raise Failed('%s is missing, so the third-party files cannot be checked: %s' % (ASSET_LOCK, refresh))
+    for number, line in enumerate(path.read_text(encoding='utf-8').split('\n'), 1):
+        if not line or line.startswith('#'):
+            continue
+        entry = re.match(r'([0-9a-f]{64})  (\S.*)$', line)
+        if not entry or entry.group(2) <= previous:
+            raise Failed('%s line %d is not "sha256  path", or not in order: %s' % (ASSET_LOCK, number, refresh))
+        previous = entry.group(2)
+        lock[previous] = entry.group(1)
+    if not lock:
+        raise Failed('%s lists no file at all: %s' % (ASSET_LOCK, refresh))
+    ours = [n for n in lock if n in OWN_ASSETS or n.startswith(FONTS)]
+    if ours:
+        raise Failed('%s lists files of our own, which are compared with their sources: %s' % (ASSET_LOCK, listed(ours)))
+    return lock
+
+
+def write_lock(hashes):
+    """Writes the lock file and returns what changed in it, one line per file."""
+    try:
+        before = read_lock()
+    except Failed as e:
+        print('[NOTE] the lock file as it was: %s' % '; '.join(e.problems))
+        before = {}
+    changes = ['%s %s' % ('added  ' if n not in before else 'removed' if n not in hashes else 'changed', n)
+               for n in sorted(before.keys() | hashes.keys()) if before.get(n) != hashes.get(n)]
+    if changes:
+        head = ('# SHA-256 of every third-party file in assets/: pdf.js, jszip, mammoth, xlsx, docx-preview, pptx-preview, libarchive.\n'
+                '# setup-libs.sh downloads them, build.sh copies them, and %s compares each built package with this list.\n'
+                '# After a library was changed on purpose: build, review the change, then write this file again with\n'
+                '#     python3 %s Bitik-sinov.apk --write-asset-lock\n' % (THIS, THIS))
+        path = REPO / ASSET_LOCK
+        half = path.with_name(path.name + '.new')
+        half.write_bytes((head + ''.join('%s  %s\n' % (hashes[n], n) for n in sorted(hashes))).encode('utf-8'))
+        os.replace(half, path)   # never a half-written list
+    return changes
+
+
+def asset_problems(package, folder, p):
+    """Accounts for every file below `folder` of an open APK or AAB."""
+    files = {n[len(folder):]: n for n in package.namelist() if n.startswith(folder) and not n.endswith('/')}
+    fonts = {path[len('assets/'):]: blob for path, blob in p.fonts.items()}
+    problems, stale = [], []
+    for name in OWN_ASSETS:
+        expected = own_asset(name, p.manifest.attrs.get('android:versionName', ''))
+        why = difference(name, package.read(files[name]), expected) if name in files else 'not in the package'
+        if why:
+            stale.append('%s is not what build.sh makes of %s: %s' % (name, ' + '.join(OWN_ASSETS[name]), why))
+    for name, blob in fonts.items():
+        if name not in files:
+            stale.append('%s is not in the package' % name)
+            continue
+        data = package.read(files[name])
+        if hashlib.new('sha1' if len(blob) == 40 else 'sha256', b'blob %d\0' % len(data) + data).hexdigest() != blob:
+            stale.append('%s is not the file that git tracks' % name)
+    problems += [s + '; rebuild: assets are stale or were edited by hand' + (' (if build.sh itself was changed, see editor_page() in %s)' % THIS
+                                                                           if s.startswith('editor.html') else '') for s in stale]
+    lock = p.lock
+    advice = ('a library changed: if that was intended (setup-libs.sh was updated on purpose), review the change and refresh %s with '
+              '--write-asset-lock' % ASSET_LOCK)
+    third = {n for n in files if n not in OWN_ASSETS and n not in fonts}
+    changed = sorted(n for n in third & lock.keys() if hashlib.sha256(package.read(files[n])).hexdigest() != lock[n])
+    for names, what in ((changed, 'not the locked file'), (sorted(lock.keys() - third), 'locked, but not in the package')):
+        if names:
+            problems.append('%s: %s; %s' % (listed(names), what, advice))
+    unknown = sorted(third - lock.keys())
+    if unknown:
+        problems.append('unaccounted for: %s; neither ours (OWN_ASSETS in %s, or a font that git tracks) nor in the lock. If it was left in assets/, '
+                        'rebuild; if it belongs to a library, %s' % (listed(unknown), THIS, advice))
+    return problems, 'every file accounted for: %d of ours and %d fonts are what this repository makes, %d third-party files are the locked ones' % (
+        len(OWN_ASSETS), len(fonts), len(third))
+
+
+# ---------------------------------------------------------------------------------------------------------------
 # The package under test; everything slow is read once
 # ---------------------------------------------------------------------------------------------------------------
 class Package:
@@ -805,7 +965,7 @@ class Package:
         self.apk, self.aab = options.apk, options.aab
         self.expect_cert, self.max_apk_mb, self.no_bundletool = options.expect_cert, options.max_apk_mb, options.no_bundletool
         self.temp = pathlib.Path(temp)
-        self.opened = []
+        self.write_lock, self.opened = options.write_asset_lock, []
 
     def __enter__(self):
         return self
@@ -858,6 +1018,22 @@ class Package:
         return dex
 
     @once
+    def fonts(self):
+        return git_blobs('assets/' + FONTS)
+
+    @once
+    def lock(self):
+        # When the lock is about to be written, it is what this APK holds; all that is ours is checked as always.
+        return self.third_party_hashes() if self.write_lock else read_lock()
+
+    def third_party_hashes(self):
+        names = [n[len('assets/'):] for n in self.apk_zip.namelist() if n.startswith('assets/') and not n.endswith('/')]
+        third = [n for n in names if n not in OWN_ASSETS and not n.startswith(FONTS)]
+        if not third:
+            raise Failed('there is no third-party file in assets/')
+        return {n: hashlib.sha256(self.apk_zip.read('assets/' + n)).hexdigest() for n in third}
+
+    @once
     def apk_signers(self):
         out = run([build_tool('apksigner'), 'verify', '--print-certs', self.apk])
         lines = [l for l in out.splitlines() if not l.startswith('Source Stamp')]   # that is Play's own stamp, not the signer
@@ -899,10 +1075,10 @@ def check_identity(p):
 def check_version(p):
     want = p.version['VERSION_NAME']
     problems, stamps = version_problems(p.manifest, p.version), 0
-    for source, asset in VERSION_STAMPS.items():
+    for source, asset in ((OWN_ASSETS[name][0], 'assets/' + name) for name in STAMPED):
         values = version_stamps((REPO / source).read_text(encoding='utf-8'), p.asset(asset))
         if not values:
-            problems.append('no __VERSION__ placeholder in %s: update VERSION_STAMPS in %s' % (source, THIS))
+            problems.append('no __VERSION__ placeholder in %s: update STAMPED in %s' % (source, THIS))
         stamps += len(values)
         problems += ['%s shows version %s, but version.properties says %s' % (asset, v or '(stamp not found)', want) for v in values if v != want]
     fail_if(problems)
@@ -981,13 +1157,19 @@ def check_web(p):
     problems += ['%s is a page this check does not know: give it a CSP in build.sh and add it to PAGES in %s' % (n, THIS) for n in sorted(pages - expected)]
     assets = {n[len('assets/'):] for n in names}
     # only our own files: that text in somebody else's library would mean nothing
-    own = {'assets/' + a for a in assets if a in PAGES or a in JOINED_SCRIPTS or (REPO / 'web' / a).is_file()}
-    problems += ['%s is not among the files searched for __VERSION__: fix check_web() in %s' % (n, THIS) for n in sorted(set(VERSION_STAMPS.values()) - own)]
+    own = {'assets/' + a for a in assets if a in OWN_ASSETS}
     problems += ['%s still holds the placeholder __VERSION__: see the sed line in build.sh' % n for n in sorted(own) if b'__VERSION__' in p.apk_zip.read(n)]
     for name in sorted(expected & pages):
         problems += ['%s: %s' % (name, problem) for problem in page_problems(p.asset(name), assets)]
     fail_if(problems)
     return '%d pages, each with one strict CSP; no placeholder in our %d pages and scripts' % (len(expected), len(own))
+
+
+def check_sources(p):
+    # Most of the code that runs on the phone is in assets/, so it is compared byte by byte, not by its looks.
+    problems, note = asset_problems(p.apk_zip, 'assets/', p)
+    fail_if(problems)
+    return note
 
 
 def check_storage(p):
@@ -1089,6 +1271,12 @@ def check_aab_contents(p):
     return 'valid, no leftovers; its %d dex and asset files are identical to those in the APK' % len(aab)
 
 
+def check_aab_sources(p):
+    problems, note = asset_problems(p.aab_zip, 'base/assets/', p)
+    fail_if(problems)
+    return note
+
+
 def check_aab_manifest(p):
     m = manifest_from_xml(run(bundletool(p.no_bundletool) + ['dump', 'manifest', '--bundle=' + p.aab]))
     fail_if(identity_problems(m) + version_problems(m, p.version) + permission_problems(m) + component_problems(m) + flag_problems(m))
@@ -1116,6 +1304,7 @@ CHECKS = [
     ('manifest flags', check_flags),
     ('JavaScript bridge', check_bridge),
     ('web assets', check_web),
+    ('asset sources', check_sources),
     ('storage', check_storage),
     ('contents', check_contents),
     ('signature', check_signature),
@@ -1123,6 +1312,7 @@ CHECKS = [
 ]
 AAB_CHECKS = [
     ('AAB contents', check_aab_contents),
+    ('AAB asset sources', check_aab_sources),
     ('AAB manifest', check_aab_manifest),
     ('AAB signature', check_aab_signature),
 ]
@@ -1156,11 +1346,14 @@ def main():
     parser.add_argument('--max-apk-mb', type=float, default=DEFAULT_MAX_APK_MB, metavar='MB', help='default %(default)s')
     parser.add_argument('--release', action='store_true', help='this package will be published: insist on the AAB and on --expect-cert')
     parser.add_argument('--no-bundletool', action='store_true', help='skip the check of the manifest in the AAB')
+    parser.add_argument('--write-asset-lock', action='store_true', help='accept the third-party files of this APK into %s, if every other check passes' % ASSET_LOCK)
     options = parser.parse_args()
     if options.release and not (options.aab and options.expect_cert):
         parser.error('--release needs the .aab and --expect-cert: what is published must be checked, and so must its key')
     if options.release and options.no_bundletool:
         parser.error('--release and --no-bundletool exclude each other: the manifest that is published must be checked')
+    if options.release and options.write_asset_lock:
+        parser.error('--release and --write-asset-lock exclude each other: a release is compared with the lock that was reviewed')
     for path in (options.apk, options.aab):
         if path is not None and not os.path.isfile(path):
             parser.error('no such file: %r' % path)
@@ -1180,6 +1373,14 @@ def main():
                 print('[%s] %s: %s' % (mark, title, lines[0] if len(lines) == 1 else '%d problems' % len(lines)), flush=True)
                 for line in lines if len(lines) > 1 else []:
                     print('       - %s' % line, flush=True)
+            if options.write_asset_lock and failed:
+                print('[NOTE] %s was NOT written: the package must pass every other check first' % ASSET_LOCK)
+            elif options.write_asset_lock:
+                changes = write_lock(package.lock)
+                print('[NOTE] the third-party files were not compared with the lock, they are the lock now: %s %s' % (
+                    ASSET_LOCK, 'written, review these %d changes before you commit it:' % len(changes) if changes else 'was up to date'))
+                for change in changes:   # all of them: this list is what gets reviewed
+                    print('       - ' + change)
     if not options.aab:
         print('[NOTE] AAB: not given, not checked')
     note = ', %d skipped' % skipped if skipped else ''

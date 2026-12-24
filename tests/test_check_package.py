@@ -12,7 +12,7 @@ A tampering that did not take effect would make a test worthless, so every build
 package and stops if its change is not there. No case depends on who signed the good packages: the copies are signed
 with a throwaway key made here. Everything happens in a temporary folder, nothing is written into the repository.
 
-Needs what the guard needs, bundletool, a JDK (javac, jarsigner) and platforms/android-36 (its android.jar).
+Needs what the guard needs (git too), bundletool, a JDK (javac, jarsigner) and platforms/android-36 (its android.jar).
 Exit code: 0 every expectation held, 1 at least one did not, 2 wrong usage.
 """
 import argparse
@@ -171,19 +171,86 @@ def fast_misplaced_component():
     holds(' '.join(guard.flag_problems(guard.manifest_from_xml(xml % '<service android:name="x.y"/>'))), 'unexpected <service> x.y in <manifest>')
 
 
-POLICY = ('<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'wasm-unsafe-eval\'; '
-          'object-src \'none\'; base-uri \'none\'; form-action \'none\'">')
+START = '<!doctype html>\n<html lang="uz">\n<head>\n<meta charset="utf-8">'
+RULES = "default-src 'self'; script-src 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; form-action 'none'"
+POLICY = '<meta http-equiv="Content-Security-Policy" content="%s">' % RULES
+TWICE = 'has the attribute %s twice'
+OTHER_START = 'the page does not begin with'
+
+# Pages with a whole, strict policy in them, for which a browser would nevertheless do something else than it seems. Each
+# follows from the HTML standard (the part of it is named); Python's html.parser, or an earlier version of the guard, took
+# at least some of them for good. (page, a part of what the guard must say)
+NOT_AS_IT_SEEMS = {
+    # "attribute name state": of two attributes with one name the tokenizer drops the second
+    'content twice': (START + POLICY.replace('content="', 'content="default-src * \'unsafe-inline\'" content="'), TWICE % 'content'),
+    'http-equiv twice': (START + POLICY.replace('http-equiv', 'http-equiv="x-nothing" http-equiv'), TWICE % 'http-equiv'),
+    'the same, in capitals': (START + POLICY.replace('http-equiv', 'HTTP-EQUIV="x-nothing" http-equiv'), TWICE % 'http-equiv'),
+    'twice in another tag': (START + POLICY + '<script src="a.js" src="b.js"></script>', '<script> ' + TWICE % 'src'),
+    # "keywords and enumerated attributes": the value has no blanks around it
+    'a blank in the value of http-equiv': (START + POLICY.replace('"Content-S', '" Content-S'), '0 Content-Security-Policy tags'),
+    # insertion mode "in head": only TAB, LF, FF, CR and SPACE are blanks; any other text ends the head
+    'a no-break space before the tag': (START + '\xa0' + POLICY, OTHER_START),
+    'a vertical tab before the tag': (START + '\x0b' + POLICY, OTHER_START),
+    'a NUL before the tag': (START + '\0' + POLICY, OTHER_START),
+    # the same: these end tags count as "anything else" and end the head
+    '</br> before the tag': (START + '</br>' + POLICY, OTHER_START),
+    '</body> before the tag': (START + '</body>' + POLICY, OTHER_START),
+    '</html> before the tag': (START + '</html>' + POLICY, OTHER_START),
+    'an element of the body before the tag': (START + '<div hidden></div>' + POLICY, OTHER_START),
+    '<svg> before the tag': (START + '<svg></svg>' + POLICY, OTHER_START),
+    # "parsing elements that contain only text": these are no void elements, so "/" is ignored and what follows is their text (or inert content)
+    '<style/> before the tag': (START + '<style/>' + POLICY + '</style>', OTHER_START),
+    '<title/> before the tag': (START + '<title/>' + POLICY + '</title>', OTHER_START),
+    '<noscript/> before the tag': (START + '<noscript/>' + POLICY + '</noscript>', OTHER_START),
+    '<template/> before the tag': (START + '<template/>' + POLICY + '</template>', OTHER_START),
+    'a nested <template>': (START + '<template><template></template>' + POLICY + '</template>', OTHER_START),
+    # "markup declaration open state": outside <svg> and <math> a CDATA section is a comment that ends at the first ">"
+    'a script in CDATA, before the tag': (START + '<![CDATA[><script>1</script>]]>' + POLICY, OTHER_START),
+    # "comment start state" and "comment end bang state": "<!-->" and "--!>" end a comment
+    'a script after <!-->': (START + '<!--><script>1</script>-->' + POLICY, OTHER_START),
+    'a script after --!>': (START + '<!-- --!><script>1</script><!-- -->' + POLICY, OTHER_START),
+    # "tag name state" and "attribute value (unquoted) state": a NUL, or a blank that is none, is part of the name or of the value
+    'a NUL in the tag': (START + POLICY.replace('<meta ', '<meta\0 '), OTHER_START),
+    'a no-break space between attributes': (START + POLICY.replace('"Content-Security-Policy" ', 'Content-Security-Policy\xa0'), OTHER_START),
+    # CSP, "parse a serialized CSP": directives are split at ASCII blanks, so this is an unknown directive and script-src is missing
+    'a no-break space in the policy': (START + POLICY.replace('script-src ', 'script-src\xa0'), 'a browser may split it differently'),
+}
 
 
-def fast_head():
+def fast_pages():
     problems = lambda text: ' / '.join(guard.page_problems(text, set()))
-    for good in ('\ufeff<!doctype html>\n<html><head><meta charset="utf-8">%s</head><body><p>x</p></body></html>',
-                 '<!doctype html><title>T</title><!-- c --><style>p{}</style>\n%s<div></div>'):
-        equal(problems(good % POLICY), '')
-    for bad in ('<meta charset="utf-8"><div hidden></div>%s', '<head></head>%s', '<body>%s', 'text%s',
-                '<head><template>%s</template></head>', '<head><noscript>%s</noscript></head>'):
-        holds(problems(bad % POLICY), 'the browser ignores it')
-    holds(problems('<head><!-- %s --></head>' % POLICY), '0 Content-Security-Policy')
+    for good in (START + POLICY + '</head><body><p>x</p></body></html>', START.replace('\n<head>\n', '<head>') + POLICY + '<title>T</title>'):
+        equal(problems(good), '')
+    for name, (text, part) in NOT_AS_IT_SEEMS.items():
+        assert part in problems(text), '%s: expected %r in %r' % (name, part, problems(text))
+    holds(problems(START + '<!-- %s -->' % POLICY), '0 Content-Security-Policy tags')
+    holds(problems(START + POLICY + POLICY), '2 Content-Security-Policy tags')
+
+
+def fast_asset_sources():
+    # the pages are made here a second time, by the Python block of build.sh itself: editor_page() must not drift from it
+    script = (guard.REPO / 'build.sh').read_text(encoding='utf-8')
+    blocks = [b for b in re.findall(r"<<'PY'\n(.*?)\nPY\n", script, re.S) if 'editor-src.html' in b]
+    equal(len(blocks), 1)
+    with tempfile.TemporaryDirectory() as temp:
+        (pathlib.Path(temp) / 'assets').mkdir()
+        shutil.copy(guard.REPO / 'editor-src.html', temp)
+        subprocess.run([sys.executable, '-c', blocks[0]], cwd=temp, check=True)
+        made = (pathlib.Path(temp) / 'assets' / 'editor.html').read_bytes()
+    equal(guard.own_asset('editor.html', '1.2.3') == made, True)
+    assert b'jszip.min.js' in made and b'googleapis' not in made
+    # what is compared, for a page: everything but the one tag, and that tag at its place
+    source = b'<head><meta charset="utf-8"><title>x</title>\n<p>\n'
+    page = source.replace(b'<title>', POLICY.encode() + b'<title>')
+    equal(guard.difference('index.html', page, source), None)
+    holds(guard.difference('index.html', page.replace(b'<p>', b'<b>'), source), 'line 2')
+    holds(guard.difference('index.html', page + b' ', source), 'line 3')
+    holds(guard.difference('index.html', page[:-1], source), 'line 2')
+    holds(guard.difference('index.html', source, source), 'no CSP tag where build.sh inserts it')
+    holds(guard.difference('index.html', page.replace(POLICY.encode(), POLICY.encode() * 2), source), 'line 1')
+    holds(guard.difference('index.html', page, b'<p>'), 'its source has no')
+    equal(guard.difference('safe.js', b'a', b'a'), None)
+    holds(guard.difference('safe.js', b'', b'a'), 'line 1')
 
 
 def fast_names():
@@ -236,7 +303,8 @@ FAST = [
     ('bridge methods of the real sources', fast_repository),
     ('aapt2 text: line breaks in values, unknown lines (review K4)', fast_manifest_text),
     ('a component outside <application>', fast_misplaced_component),
-    ('CSP only counts inside <head> (review W1)', fast_head),
+    ('%d pages that a browser reads differently (review W1)' % len(NOT_AS_IT_SEEMS), fast_pages),
+    ('our pages are made as build.sh makes them', fast_asset_sources),
     ('names that must not be in a package (review C1, C3)', fast_names),
     ('a failure is worked out once; a timeout is not misalignment', fast_once_and_timeouts),
 ]
@@ -503,23 +571,31 @@ class Workshop:
         return (folder / 'classes.dex').read_bytes()
 
     # -- guards and tools
-    def other_guard(self, allow='', sources=None):
-        """A copy of the repository's parts that the guard reads: with more in its allow-lists, or other app sources."""
+    def other_guard(self, allow='', sources=None, files=None):
+        """A copy of the repository's parts that the guard reads: with more in its allow-lists, other app sources, or
+        other files (path: new content, a change, or None to delete it) that git does not know about."""
         root = self.folder()
         (root / 'tests').mkdir()
         text = GUARD.read_text(encoding='utf-8')
         assert text.count('\nTHIS = ') == 1
         (root / 'tests' / GUARD.name).write_text(text.replace('\nTHIS = ', '\n%s\nTHIS = ' % allow), encoding='utf-8')
-        shutil.copy(guard.REPO / 'version.properties', root)
-        shutil.copytree(guard.REPO / 'web', root / 'web')
-        shutil.copytree(guard.REPO / 'app' / 'src' / 'main', root / 'app' / 'src' / 'main')
-        for name, change in (sources or {}).items():
-            path = root / 'app' / 'src' / 'main' / name
-            before = path.read_text(encoding='utf-8') if path.exists() else ''
-            after = change(before) if callable(change) else change
-            assert after != before, 'the sources did not change'
+        for name in ('version.properties', 'editor-src.html', guard.ASSET_LOCK, '.gitattributes'):
+            shutil.copy(guard.REPO / name, root / name)
+        for name in ('web', 'app/src/main', 'assets/fonts'):
+            shutil.copytree(guard.REPO / name, root / name)
+        tool('git', 'init', '-q', root)
+        tool('git', '-C', root, 'add', 'assets/fonts')
+        for name, change in [*(('app/src/main/' + n, c) for n, c in (sources or {}).items()), *(files or {}).items()]:
+            path = root / name
+            if change is None:
+                path.unlink()
+                continue
+            before = path.read_bytes() if path.exists() else b''
+            after = change(before.decode('utf-8')) if callable(change) else change
+            after = after.encode('utf-8') if isinstance(after, str) else after
+            assert after != before or not path.exists(), 'the sources did not change'
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(after, encoding='utf-8')
+            path.write_bytes(after)
         return root / 'tests' / GUARD.name
 
     def sdk(self, **fakes):
@@ -586,7 +662,8 @@ def replaced(old, new):
 # ---------------------------------------------------------------------------------------------------------------
 class Case:
     """expect: {title of a check: a text that its lines must hold}; no other check may fail or be skipped.
-    build(workshop): -> the arguments of the guard, or (arguments, options) with options guard=, env=, cwd=."""
+    build(workshop): -> the arguments of the guard, or (arguments, options) with options guard=, env=, cwd=, and after=:
+    a function that looks at what the run left behind and returns what is wrong with it."""
 
     def __init__(self, name, expect, build, code=None, shows=()):
         titles = {t for t, _ in guard.CHECKS + guard.AAB_CHECKS}
@@ -625,11 +702,12 @@ class Case:
         wrong += ['unexpected: ' + text for t, text in found.items() if t not in self.expect]
         wrong += ['"%s" failed for another reason than %r: %s' % (t, text, found[t]) for t, text in self.expect.items() if t in found and text not in found[t]]
         wrong += ['the output does not show %r' % text for text in self.shows if text not in output]
+        wrong += options['after']() if 'after' in options else []
         return wrong + (['output: ' + output[-3000:]] if wrong and self.code == 2 else [])
 
 
 INTERNET = '<uses-permission android:name="android.permission.INTERNET"/>'
-MANIFEST_CHECKS = ('version', 'permissions', 'components', 'manifest flags')   # that need the manifest, after "identity"
+MANIFEST_CHECKS = ('version', 'permissions', 'components', 'manifest flags', 'asset sources')   # that need the manifest, after "identity"
 INDEX, EDITOR = 'assets/index.html', 'assets/editor.html'
 MAIN_JAVA = 'java/%s/MainActivity.java' % APP
 NEW_KOTLIN = 'kotlin/%s/New.kt' % APP
@@ -702,6 +780,38 @@ def with_extra(files):
     return lambda w: [w.build_apk(add=files)]
 
 
+def one_byte(data):
+    return data[:1000] + bytes([data[1000] ^ 1]) + data[1001:]
+
+
+def with_lock(change):
+    """The good APK, in a repository with another lock file."""
+    return lambda w: ([w.apk], {'guard': w.other_guard(files={guard.ASSET_LOCK: change})})
+
+
+def new_lock(w, apk, accepted, before=None):
+    """Runs --write-asset-lock in a copy of the repository, then looks whether the lock was written, or left alone."""
+    script = w.other_guard(files={guard.ASSET_LOCK: before} if before else {})
+    lock = script.parent.parent / guard.ASSET_LOCK
+    old = lock.read_bytes()
+
+    def after():
+        if not accepted:
+            return [] if lock.read_bytes() == old else ['the lock file was written although it must not be']
+        again = tool(sys.executable, script, apk, ok=False)
+        return ([] if lock.read_bytes() != old else ['the lock file did not change']) + (
+            [] if again.returncode == 0 else ['the package does not pass with its new lock: ' + again.stdout.decode()[-1500:]]) + (
+            [] if len(list(lock.parent.iterdir())) == 2 else ['something else was left in tests/'])
+    return [apk, '--write-asset-lock'], {'guard': script, 'after': after}
+
+
+def dropped_lines(text):
+    lines = text.split('\n')
+    return '\n'.join(l for l in lines if not l.endswith('  jszip.min.js'))
+
+
+REBUILD, REVIEW = 'rebuild: assets are stale or were edited by hand', 'review the change and refresh tests/assets.sha256 with --write-asset-lock'
+PDF = 'assets/pdfjs/pdf.min.js'
 SCRIPT = b'<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>'
 
 CASES = [
@@ -822,7 +932,7 @@ CASES = [
     # -- storage and contents
     Case('one font compressed', {'storage': '1 of '}, lambda w: [w.build_apk(method={w.font: zipfile.ZIP_DEFLATED})], shows='*.woff2 compressed'),
     Case('resources.arsc compressed', {'storage': 'resources.arsc is compressed'}, lambda w: [w.build_apk(method={'resources.arsc': zipfile.ZIP_DEFLATED})]),
-    Case('not aligned', {'storage': 'do not start at a multiple of 4'}, lambda w: [w.build_apk(aligned=False, add={'assets/a.txt': b'x'})]),
+    Case('not aligned', {'storage': 'do not start at a multiple of 4'}, lambda w: [w.build_apk(aligned=False, add={'res/raw/a.txt': b'x'})]),
     Case('kotlin/ left over', {'contents': 'kotlin/kotlin.kotlin_builtins: a Kotlin/AndroidX build leftover'}, with_extra({'kotlin/kotlin.kotlin_builtins': b'x'})),
     Case('kotlin_module, DebugProbesKt, a stray folder', {'contents': 'META-INF/a.kotlin_module, DebugProbesKt.bin'},
          with_extra({'META-INF/a.kotlin_module': b'x', 'DebugProbesKt.bin': b'x', 'okhttp3/x.txt': b'x'}), shows='okhttp3'),
@@ -833,10 +943,11 @@ CASES = [
     Case('G1: next to an allowed library, another one', {'contents': 'native code: lib/arm64-v8a/liby.so;'},
          lambda w: ([w.build_apk(add={'lib/arm64-v8a/libx.so': b'x', 'lib/arm64-v8a/liby.so': b'x'})], {'guard': w.other_guard("NATIVE_LIBRARIES.add('lib/arm64-v8a/libx.so')")})),
     Case('review C1: code in other places', {'contents': 'assets/payload.dex, assets/plugin.apk, META-INF/x.jar: code outside classes*.dex',
+                                             'asset sources': 'unaccounted for', 'AAB asset sources': 'unaccounted for: payload.dex',
                                              'AAB contents': 'assets/payload.dex: code outside classes*.dex'},
          lambda w: [w.build_apk(add={'assets/payload.dex': b'x', 'assets/plugin.apk': b'x', 'META-INF/x.jar': b'x', 'assets/bin/libfoo.so.1': b'x'}),
                     w.build_aab(add={'base/assets/payload.dex': b'x'})], shows='native code: assets/bin/libfoo.so.1'),
-    Case('review C3: key material', {'contents': 'KEY MATERIAL'},
+    Case('review C3: key material', {'contents': 'KEY MATERIAL', 'asset sources': 'unaccounted for'},
          with_extra({n: b'x' for n in ('assets/upload.jks', 'assets/keystore.properties', 'assets/upload.bks', 'assets/key.der', 'assets/parol.txt')}),
          shows='assets/upload.jks, assets/keystore.properties, assets/upload.bks, assets/key.der, assets/parol.txt: KEY MATERIAL'),
     Case('two entries with one name', {'identity': 'Duplicate entries', 'JavaScript bridge': 'more than once: classes.dex', 'signature': 'apksigner failed',
@@ -847,28 +958,73 @@ CASES = [
     Case('CSP loosened in five ways', {'web assets': "CSP script-src has 'unsafe-inline'"},
          cut_csp("'wasm-unsafe-eval'", "'unsafe-inline' 'unsafe-eval' 'self' https://cdn.x.com/a.js *"),
          shows=['script-src has %s:' % s for s in ("'unsafe-eval'", "'self'", 'https://cdn.x.com/a.js', '*')]),
-    Case('no CSP in one page, two in another', {'web assets': 'editor.html: 0 Content-Security-Policy tags'},
+    Case('no CSP in one page, two in another', {'web assets': 'editor.html: 0 Content-Security-Policy tags', 'asset sources': 'editor.html is not what build.sh makes of editor-src.html: no CSP tag where'},
          lambda w: [w.build_apk(change={EDITOR: replaced('Content-Security-Policy', 'X'),
                                         'assets/licenses.html': replaced('<meta http-equiv', '<meta http-equiv="content-security-policy" content="script-src *"><meta http-equiv')})],
          shows='licenses.html: 2 Content-Security-Policy tags'),
-    Case('the CSP in a comment', {'web assets': 'index.html: 0 Content-Security-Policy tags'},
+    Case('the CSP in a comment', {'web assets': 'index.html: 0 Content-Security-Policy tags', 'asset sources': 'no CSP tag where'},
          lambda w: [w.build_apk(change={INDEX: lambda d: re.sub(rb'(<meta http-equiv[^>]*>)', rb'<!--\1-->', d, count=1)})]),
-    Case('review W1: an element before the CSP ends <head>', {'web assets': 'index.html: the CSP tag is not inside <head>'}, cut_csp('<meta http-equiv', '<div hidden></div><meta http-equiv')),
-    Case('review W2: other kinds of pages', {'web assets': 'assets/Extra.HTML is a page this check does not know'},
+    Case('review W1: an element before the CSP ends <head>', {'web assets': 'index.html: the page does not begin with', 'asset sources': 'no CSP tag where'}, cut_csp('<meta http-equiv', '<div hidden></div><meta http-equiv')),
+    Case('review W2: other kinds of pages', {'web assets': 'assets/Extra.HTML is a page this check does not know', 'asset sources': 'unaccounted for: Extra.HTML, x.svg, y.xht'},
          with_extra({'assets/Extra.HTML': b'<p>', 'assets/x.svg': SCRIPT, 'assets/y.xht': b'<p/>'}), shows=['assets/x.svg is a page', 'assets/y.xht is a page']),
     Case("review W3: object-src and base-uri 'self'", {'web assets': "CSP object-src is 'self', expected 'none'"},
          lambda w: [w.build_apk(change={INDEX: lambda d: replaced("base-uri 'none'", "base-uri 'self'")(replaced("object-src 'none'", "object-src 'self'")(d))})],
          shows="CSP base-uri is 'self', expected 'none'"),
     Case('W3: form-action gone', {'web assets': "CSP form-action is missing, expected 'none'"}, cut_csp("; form-action 'none'", '')),
     Case('no default-src', {'web assets': 'CSP has no default-src'}, cut_csp("default-src 'self'; ", '')),
-    Case('an inline script changed after the CSP was made', {'web assets': 'an inline <script> has no hash'}, cut_csp('<script>', '<script> ')),
-    Case('a script of the CSP is not in the package', {'web assets': 'assets/thumbs.js is not in the package'}, lambda w: [w.build_apk(drop=['assets/thumbs.js'])]),
-    Case('placeholder left in one file, wrong version in another', {'web assets': 'assets/theme.js still holds the placeholder', 'version': 'shows version 9.9.9'},
+    Case('an inline script changed after the CSP was made', {'web assets': 'an inline <script> has no hash', 'asset sources': 'index.html is not what'}, cut_csp('<script>', '<script> ')),
+    Case('a script of the CSP is not in the package', {'web assets': 'assets/thumbs.js is not in the package', 'asset sources': 'thumbs.js is not what build.sh makes of web/thumbs.js: not in the package'}, lambda w: [w.build_apk(drop=['assets/thumbs.js'])]),
+    Case('placeholder left in one file, wrong version in another', {'web assets': 'assets/theme.js still holds the placeholder', 'version': 'shows version 9.9.9', 'asset sources': 'errlog.js is not what'},
          lambda w: [w.build_apk(change={'assets/theme.js': lambda d: d + b'//__VERSION__',
                                         'assets/errlog.js': lambda d: re.sub(rb"(const VERSION = ')[^']+", rb'\g<1>9.9.9', d, count=1)})]),
-    Case('that text in the file of a library means nothing', {}, lambda w: [w.build_apk(change={'assets/jszip.min.js': lambda d: d + b'//__VERSION__'})]),
+    Case('that text in the file of a library is only another file than the locked one', {'asset sources': 'jszip.min.js: not the locked file'}, lambda w: [w.build_apk(change={'assets/jszip.min.js': lambda d: d + b'//__VERSION__'})]),
+
+    Case('content written twice in the CSP tag', {'web assets': '<meta> has the attribute content twice', 'asset sources': 'no CSP tag where'},
+         cut_csp('Content-Security-Policy" ', 'Content-Security-Policy" content="default-src * \'unsafe-inline\' \'unsafe-eval\' data: blob:" ')),
+    Case('http-equiv written twice in the CSP tag', {'web assets': '<meta> has the attribute http-equiv twice', 'asset sources': 'no CSP tag where'},
+         cut_csp('<meta http-equiv', '<meta http-equiv="x-nothing" http-equiv')),
+    Case('an attribute written twice somewhere else', {'web assets': 'licenses.html: <script> has the attribute src twice', 'asset sources': 'licenses.html is not what'},
+         cut_csp('<script src="theme.js"', '<script src="theme.js" src="thumbs.js"', 'assets/licenses.html')),
+
+    # -- where each asset comes from
+    Case('safe.js emptied, APK and AAB', {'asset sources': 'safe.js is not what build.sh makes of web/safe.js: first difference in line 1; ' + REBUILD,
+                                          'AAB asset sources': 'safe.js is not what build.sh makes of web/safe.js'},
+         lambda w: [w.build_apk(change={'assets/safe.js': b'/* emptied */'}), w.build_aab(change={'base/assets/safe.js': b'/* emptied */'})]),
+    Case('i18n.js without its second half', {'asset sources': 'i18n.js is not what build.sh makes of web/i18n-dict.js + web/i18n-core.js'},
+         lambda w: [w.build_apk(change={'assets/i18n.js': (guard.REPO / 'web/i18n-dict.js').read_bytes()})]),
+    Case('one byte of index.html, not in the CSP', {'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in line'},
+         cut_csp('<title>Bitik', '<title>Bitjk'), shows=REBUILD),
+    Case('editor.html changed', {'asset sources': 'editor.html is not what build.sh makes of editor-src.html: first difference in line'},
+         cut_csp('initial-scale=1', 'initial-scale=2', EDITOR), shows='see editor_page()'),
+    Case('one byte of pdf.min.js', {'asset sources': 'pdfjs/pdf.min.js: not the locked file; a library changed'}, lambda w: [w.build_apk(change={PDF: one_byte})], shows=REVIEW),
+    Case('a font changed', {'asset sources': 'is not the file that git tracks; ' + REBUILD}, lambda w: [w.build_apk(change={w.font: one_byte})]),
+    Case('a font missing', {'asset sources': '.woff2 is not in the package; ' + REBUILD}, lambda w: [w.build_apk(drop=[w.font])]),
+    Case('an unknown file, APK and AAB', {'asset sources': 'unaccounted for: extra.bin', 'AAB asset sources': 'unaccounted for: extra.bin'},
+         lambda w: [w.build_apk(add={'assets/extra.bin': b'x'}), w.build_aab(add={'base/assets/extra.bin': b'x'})]),
+    Case('a file next to the fonts that git does not track', {'asset sources': 'unaccounted for: fonts/new.txt'},
+         lambda w: ([w.build_apk(add={'assets/fonts/new.txt': b'x'})], {'guard': w.other_guard(files={'assets/fonts/new.txt': b'x'})})),
+    Case('our source is newer than the package', {'asset sources': 'theme.js is not what'}, lambda w: ([w.apk], {'guard': w.other_guard(files={'web/theme.js': lambda t: t + '//'})})),
+    Case('our source is missing', {'asset sources': 'FileNotFoundError'}, lambda w: ([w.apk], {'guard': w.other_guard(files={'web/safe.js': None})})),
+    Case('source and asset both empty', {'asset sources': 'web/safe.js is empty: nothing to compare'},
+         lambda w: ([w.build_apk(change={'assets/safe.js': b''})], {'guard': w.other_guard(files={'web/safe.js': b''})})),
+    Case('lock with a stale entry', {'asset sources': 'zzz.js: locked, but not in the package; a library changed'}, with_lock(lambda t: t + '0' * 64 + '  zzz.js\n')),
+    Case('lock without an entry', {'asset sources': 'unaccounted for: jszip.min.js'}, with_lock(dropped_lines)),
+    Case('lock with a comment and nothing else', {'asset sources': 'lists no file at all'}, with_lock('# nothing\n')),
+    Case('lock empty', {'asset sources': 'lists no file at all'}, with_lock(b'')),
+    Case('lock missing', {'asset sources': 'tests/assets.sha256 is missing'}, with_lock(None)),
+    Case('lock with a damaged line', {'asset sources': 'is not "sha256  path"'}, with_lock(lambda t: t + 'abc  zzz.js\n')),
+    Case('lock that answers for a file of our own', {'asset sources': 'lists files of our own'}, with_lock(
+        lambda t: re.sub(r'(?m)^(.{64}  xlsx)', '0' * 64 + r'  safe.js\n\1', t))),
+    Case('--write-asset-lock accepts a changed library', {}, lambda w: new_lock(w, w.build_apk(change={PDF: one_byte}, drop=['assets/pdfjs/cmaps/LICENSE']), True),
+         shows=['changed pdfjs/pdf.min.js', 'removed pdfjs/cmaps/LICENSE', 'review these 2 changes']),
+    Case('--write-asset-lock makes a lock where there is none', {}, lambda w: new_lock(w, w.apk, True, before='# nothing\n'), shows=['added   jszip.min.js', 'lists no file at all']),
+    Case('--write-asset-lock refuses: a file of our own is wrong', {'asset sources': 'safe.js is not what'},
+         lambda w: new_lock(w, w.build_apk(change={'assets/safe.js': b'x', PDF: one_byte}), False), shows='was NOT written'),
+    Case('--write-asset-lock refuses: another check failed', {'size': 'over the limit'},
+         lambda w: (lambda built: ([*built[0], '--max-apk-mb', '0.1'], built[1]))(new_lock(w, w.build_apk(change={PDF: one_byte}), False)), shows='was NOT written'),
 
     # -- signatures and releases
+    Case('--release with --write-asset-lock', {}, lambda w: [w.apk, w.aab, '--release', '--expect-cert', w.keys['first'][1][:16], '--write-asset-lock'], code=2, shows='exclude each other'),
     Case('--release with everything it needs, 16 digits', {}, lambda w: [w.apk, w.aab, '--release', '--expect-cert', w.keys['first'][1][:16]], shows='starts with --expect-cert'),
     Case('--expect-cert in capitals with colons', {}, lambda w: [w.apk, w.aab, '--expect-cert', ':'.join(re.findall('..', w.keys['first'][1][:16].upper()))]),
     Case('--expect-cert of another key', {'signature': 'NOT the expected key', 'AAB signature': 'NOT the expected key'}, lambda w: [w.apk, w.aab, '--expect-cert', w.keys['second'][1][:16]]),
@@ -881,15 +1037,15 @@ CASES = [
     Case('--release without --expect-cert', {}, lambda w: [w.apk, w.aab, '--release'], code=2, shows='--release needs'),
     Case('--release with --no-bundletool', {}, lambda w: [w.apk, w.aab, '--release', '--expect-cert', w.keys['first'][1][:16], '--no-bundletool'], code=2, shows='exclude each other'),
     Case('neither is signed', {'signature': 'apksigner failed', 'AAB signature': 'the AAB is not signed'}, lambda w: [w.build_apk(key=None), w.build_aab(key=None)]),
-    Case('one bit changed after signing', {'signature': 'apksigner failed'}, lambda w: [w.flipped()]),
+    Case('one bit changed after signing', {'signature': 'apksigner failed', 'asset sources': 'Bad CRC-32'}, lambda w: [w.flipped()]),
     Case('AAB: a file changed after signing', {'AAB signature': 'keytool failed'}, lambda w: [w.apk, w.after_signing(w.aab, change={'base/resources.pb': lambda d: d + b'\0'})]),
     Case('AAB: a file added after signing', {'AAB signature': 'added to the bundle after it was signed'}, lambda w: [w.apk, w.after_signing(w.aab, add={'base/res/raw/x.txt': b'x'})]),
 
     # -- the bundle
-    Case('AAB from another build, with a second module', {'AAB contents': 'differ between the APK and the AAB'},
+    Case('AAB from another build, with a second module', {'AAB contents': 'differ between the APK and the AAB', 'AAB asset sources': 'theme.js is not what build.sh makes of web/theme.js'},
          lambda w: [w.apk, w.build_aab(change={'base/assets/theme.js': lambda d: d + b' '}, add={'feature1/x': b'x'})], shows='another module?'),
     Case('AAB without code', {'AAB contents': 'base/dex/classes.dex is not in the bundle'}, lambda w: [w.apk, w.build_aab(drop=['base/dex/classes.dex'])]),
-    Case('AAB that is no zip', {'AAB contents': 'BadZipFile', 'AAB manifest': 'java failed', 'AAB signature': 'keytool failed'}, not_a_zip),
+    Case('AAB that is no zip', {'AAB contents': 'BadZipFile', 'AAB asset sources': LATER, 'AAB manifest': 'java failed', 'AAB signature': 'keytool failed'}, not_a_zip),
 
     # -- tools that are missing or broken: never a pass
     Case('review K6b: bad bundle manifest, no bundletool', {'AAB manifest': 'bundletool not found'},
@@ -899,13 +1055,13 @@ CASES = [
     Case('--no-bundletool: skipped and said so', {'AAB manifest': 'SKIPPED, not checked: switched off'}, lambda w: ([w.apk, w.aab, '--no-bundletool'], without_bundletool(w)),
          code=0, shows='1 skipped'),
     Case('no Android SDK', {'identity': 'aapt2 not found', 'JavaScript bridge': 'dexdump not found', 'components': LATER, 'version': LATER, 'permissions': LATER,
-                            'manifest flags': LATER, 'storage': 'zipalign not found', 'signature': 'apksigner not found'}, lambda w: ([w.apk], {'env': {'ANDROID_HOME': '/nonexistent'}})),
+                            'manifest flags': LATER, 'asset sources': LATER, 'storage': 'zipalign not found', 'signature': 'apksigner not found'}, lambda w: ([w.apk], {'env': {'ANDROID_HOME': '/nonexistent'}})),
     Case('aapt2 prints nothing (SDK found by ANDROID_SDK_ROOT)', {'identity': 'could not be read', **{t: LATER for t in MANIFEST_CHECKS}},
          lambda w: ([w.apk], {'env': {'ANDROID_HOME': '', 'ANDROID_SDK_ROOT': w.sdk(aapt2='exit 0')}})),
     Case('dexdump prints nothing', {'components': 'its header says', 'JavaScript bridge': LATER}, lambda w: ([w.apk], {'env': {'ANDROID_HOME': w.sdk(dexdump='exit 0')}})),
     Case('dexdump fails', {'components': 'boom', 'JavaScript bridge': LATER}, lambda w: ([w.apk], {'env': {'ANDROID_HOME': w.sdk(dexdump='echo boom >&2; exit 3')}})),
     Case('apksigner prints nothing', {'signature': 'the APK is not signed'}, lambda w: ([w.apk], {'env': {'ANDROID_HOME': w.sdk(apksigner='exit 0')}})),
-    Case('no Java', {'signature': 'apksigner failed', 'AAB manifest': 'java not found', 'AAB signature': 'keytool not found'},
+    Case('no Java and no git', {'asset sources': 'git not found', 'AAB asset sources': LATER, 'signature': 'apksigner failed', 'AAB manifest': 'java not found', 'AAB signature': 'keytool not found'},
          lambda w: ([w.apk, w.aab], {'env': {'PATH': '/nonexistent', 'JAVA_HOME': ''}})),
 ]
 
