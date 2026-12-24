@@ -104,7 +104,14 @@ public class PlayerActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
-        box.setPadding(dp(28), dp(28), dp(28), dp(28));
+        // The message lies over the title bar (its scroll view is added after the bar), so it starts below the bar, however
+        // high a large font or a cutout makes that. The same room at the bottom: a message that fits stays in the middle.
+        final int edge = dp(28);
+        box.setPadding(edge, Math.max(edge, title.getHeight()), edge, Math.max(edge, title.getHeight()));
+        title.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            final int room = Math.max(edge, b - t);
+            if (box.getPaddingTop() != room) box.post(() -> box.setPadding(edge, room, edge, room));          // not in the middle of a layout
+        });
         TextView msg = new TextView(this);
         msg.setText(I18n.t(this, "player_error"));
         msg.setTextColor(Color.WHITE);
