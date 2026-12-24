@@ -1,7 +1,39 @@
 # `:core:design` — Bitik koʻrinishi Composeʼda
 
 Veb qismidagi CSS (`web/index.html`) qiymatlarining Kotlin nusxasi: ranglar, matn uslublari, oʻlchamlar, burchaklar, soyalar,
-harakat va mavzu. Material ishlatilmaydi. Tugma, qator, dialog kabi komponentlar bu yerda hali yoʻq.
+harakat va mavzu, ikonkalar (`icons/`) hamda shu qiymatlardan yigʻilgan komponentlar (`components/`). Material ishlatilmaydi.
+
+## Komponentlar
+
+Har biri veb ilovadagi aslining nusxasi va u bilan `tests/parity` da piksel darajasida solishtirilgan (ikki ekran eni, yorugʻ va
+tungi mavzu, kerakli joyda besh til, klaviatura fokusi). Hali birorta ekranda ishlatilmagan: ilovaga 2-bosqichda kiradi.
+
+| Guruh | Komponentlar |
+|---|---|
+| Tugmalar | `PrimaryButton`, `SecondaryButton`, `IconButton` (olti xil), `OpenFileButton`, `NewDocumentButton` |
+| Bosh sahifa | `SectionTitle`, `ShelfCaption`, `FavouriteCover`, `FileTile`, `RecentCard`, `RecentRow`, `SearchField` |
+| Koʻrish oynasi | `ViewerTopBar`, `ViewerPhotoBar`, `PagePill`, `MenuSheet` / `MenuPanel`, `MenuRow` |
+| Pastki oyna va dialog | `ActionSheet` / `ActionSheetPanel`, `SheetRow`, `TitledDialog` / `DialogPanel`, `DialogButtons`, `NameDialog`, `NameField` |
+| Sozlamalar | `SettingsCard`, `SettingsRow`, `SwitchRow`, `SettingsSwitch` |
+| Bildirishnoma | `BitikToast`, `ToastHost` |
+
+Ekran yoki yangi komponent yozuvchi bilishi kerak boʻlganlar (`WrappingText`, `focusRing` va `PixelRows` — modulning ichki
+yordamchilari: yangi komponent shu modulda yoziladi va ulardan foydalanadi):
+
+- **Matn tayyor holda beriladi.** Bu modul tarjimani bilmaydi (`:core:i18n` ga bogʻliq emas): komponentga tayyor satr uzatiladi.
+- **Faqat ikonkali tugmada nom shart** (`label`): ikonkaning oʻzi ekran oʻquvchi uchun jim.
+- **Bir necha qatorga boʻlinadigan matn — `WrappingText`.** Brauzer qatorni defisdan keyin boʻladi («2026-» / «yil»), Android esa
+  boʻlmaydi; `WrappingText` brauzer qoidasini takrorlaydi.
+- **Klaviatura fokusi — `Modifier.focusRing(shape, offset)`**, CSSʼdagi `:focus-visible` halqasi (2 dp, butun pikselga kesilgan).
+- **52 dp li qatorlar — `PixelRows`.** 52 dp 2,625 zichlikda 136,5 piksel: brauzer avval qoʻshib, keyin yaxlitlaydi, shuning uchun
+  qatorlar navbat bilan 136 va 137 piksel chiqadi. Har bir qatorni alohida yaxlitlash roʻyxatni vebdagidan uzunroq qiladi.
+- **Toast har bir oynada oʻz joyiga ega.** Dialog va menyu alohida oyna: ekran `LocalToasts` ni taʼminlashi kerak, aks holda
+  bildirishnoma oyna ostida qoladi (`ToastHost` izohida batafsil).
+- **Tuzatishlarning sababi kodda yozilgan.** Piksel tuzatishlarining deyarli hammasi bitta sababdan: brauzer uzunliklarni qoʻshib
+  bir marta yaxlitlaydi, Compose har birini alohida. Sababsiz «sozlangan» son qoʻshmang: `tests/parity` REVIEW yoki FAIL bersa,
+  avval sababini toping.
+- **Qurilmada hali sinalmagan:** `MenuSheet` va dialoglarning oynasi, bosishga javob, uzoq bosish, klaviatura va TalkBack.
+  Birinchi native ekran bilan birga tekshiriladi (`docs/native-migration.md`).
 
 ## Komponent yozuvchiga
 
