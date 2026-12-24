@@ -30,6 +30,32 @@ BitikTheme(dark = isDark) {
 - **Qator balandligi.** CSSʼda `line-height` yoʻq uslublarda balandlik veb bilan bir xil. Bor boʻlganlarida Compose har qatorni butun pikselga
   yuqoriga yaxlitlaydi: n qatorli matn vebdagidan koʻpi bilan n piksel baland boʻladi. Bu maʼlum va qabul qilingan farq.
 
+## Ikonkalar
+
+```kotlin
+BitikIcon(BitikIcons.Search, tint = BitikTheme.colors.accent, size = BitikTheme.dimens.icon.menu)
+BitikFlag(BitikFlags.Uz, size = BitikFlags.menu)
+```
+
+- **Nomlar vebniki.** `IC` va `MI` kalitlari oʻz nomi bilan (`Down`, `Rotl`), HTML ichida yozilganlari joyi bilan (`HomeSettings`,
+  `FindNext`). Har birining izohida vebda qayerda, qanday oʻlcham va rangda turgani yozilgan. Bir xil shakl vebda turli joyda turli
+  qalinlikda chizilgan (papka: 1,9 va 2), shuning uchun ular alohida ikonka: oʻxshashini emas, joyiga mosini oling.
+- **Rang** — `tint` (vebdagi `currentColor`), berilmasa `ink`. Logotip va bayroqlarning rangi oʻzida. Oʻlchamni faqat `size` belgilaydi,
+  chiziq qalinligi u bilan birga oʻzgaradi. Ekran oʻqigich uchun ikonka jim: nomni tugmaning oʻzi aytadi.
+- **Nega `ImageVector` emas.** Unda aylana va burchagi yumaloq toʻrtburchak yoʻq, yoy esa egri chiziq bilan taxminan almashtiriladi;
+  chizganda butun ikonka avval bitmapga tushadi. `BitikSvg` SVG shakllarini oʻzidek, brauzer tartibida chizadi.
+
+`BitikIcons.kt` qoʻlda yozilmaydi: u `web/index.html` va `web/i18n-core.js` dagi SVGʼdan yasaladi va repozitoriyda turadi.
+`IconDriftTest` uni har safar qaytadan yasab solishtiradi, shuning uchun vebda ikonka oʻzgarsa, qoʻshilsa yoki oʻchirilsa, sinov yiqiladi:
+
+1. ikonka yangi yoki oʻchirilgan boʻlsa, `WebIconNames.kt` dagi roʻyxatni toʻgʻrilang va sinovni qayta ishga tushiring;
+2. sinov yangi faylni `core/design/build/icons/` ga yozadi va uni koʻchiradigan buyruqni aytadi;
+3. rasmlarni qayta chizing (pastga qarang) va `tests/icons.test.js` ni ishga tushiring: u har bir ikonkani ikkala mavzuda haqiqiy brauzer
+   bilan piksel boʻyicha solishtiradi. Yangi ikonkani galereyadagi `IconSheet.kt` ga va shu sinovga ham qoʻshing.
+
+Tushunilmagan SVG (`transform`, `opacity`, `<g>` …) taxmin qilinmaydi, sinov xato beradi. Muharrirning (`editor-src.html`) ikonkalari bu
+yerda yoʻq: u veb dvigatelda qoladi.
+
 ## CSS bilan mosligi
 
 `CssDriftTest` CSSʼni oʻqiydi va ikki tomonga solishtiradi: bir tomonda qiymat oʻzgarsa yoki CSSʼga yangi rang, shrift, uzunlik, burchak, soya,
