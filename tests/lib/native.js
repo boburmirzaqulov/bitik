@@ -3,7 +3,8 @@
    way the phone does (a token, served at /__file/<token>, with a content:// address, so they enter the recent list
    and can become favourites), favAdd answers like a lasting reference, and the home page pictures (thumbPut / Drop /
    Clear / List, /__thumb/<id>) are kept here in Node with the same checks MainActivity makes, so a test can see
-   every call and the bytes the page sent. */
+   every call and the bytes the page sent. So is the native copy of localStorage (mirrorSnapshot / Set / Remove / State):
+   a plain model of :core:data's MirrorStore, whose own tests are in core/data/src/test. */
 const fs = require('fs');
 const path = require('path');
 const app = require('./app');
@@ -21,24 +22,64 @@ const BRIDGE = `(() => {
     thumbPut(id, b64, cbId) { nat('put', id, b64).then(r => cb(cbId, r)); },
     thumbDrop(ids) { nat('drop', ids); },
     thumbClear() { nat('clear'); },
-    thumbList(cbId) { nat('list').then(r => cb(cbId, r)); }
+    thumbList(cbId) { nat('list').then(r => cb(cbId, r)); },
+    // the real ones take strings and return at once; what the queue behind them does, the page never sees
+    mirrorSnapshot(values, later) { nat('mirror', 'snapshot', values, later); },
+    mirrorSet(key, text) { nat('mirror', 'set', key, text); },
+    mirrorRemove(key) { nat('mirror', 'remove', key); },
+    mirrorState(cbId) { nat('mirror', 'state').then(r => { if (r) cb(cbId, r); }); }
   };
   window.__natFiles = files;
   window.BitikAndroid = new Proxy(own, { get: (t, k) => k in t ? t[k] : () => {} });
 })();`;
 
+/* the fingerprint as :core:data computes it (Digest.kt), written once more on purpose: the page's own is under test */
+function digest(text) {
+  let a = 0x811C9DC5, b = 0x1B873593;
+  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5BD1E995); b ^= b >>> 15; }
+  return [a, b].map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
+}
+const LISTS = ['bitik.recent.v1', 'bitik.fav.v1'], MAPS = ['bitik.pos.v1', 'bitik.thumbs.v1'], KEY = /^bitik\.[A-Za-z0-9._-]{1,60}$/;
+function recordsOf(key, text) {
+  if (!LISTS.includes(key) && !MAPS.includes(key)) return 1;
+  try { const v = JSON.parse(text); return v && typeof v === 'object' && Array.isArray(v) === LISTS.includes(key) ? Object.keys(v).length : 0; } catch { return 0; }
+}
+/** What MirrorStore keeps: data (Map key -> text), calls (in order, with their arguments), lastSnapshot, failures.
+ *  drop(call) -> true loses a call on its way, as a process killed at that moment does; silent: mirrorState never answers. */
+class Mirror {
+  constructor() { this.data = new Map(); this.calls = []; this.lastSnapshot = 0; this.failures = 0; this.drop = () => false; this.silent = false; }
+  handle(op, a, b) {
+    const call = [op, a, b].filter(x => x !== undefined);
+    if (op !== 'state') this.calls.push(call);
+    if (op !== 'state' && this.drop(call)) return null;
+    if (![a, b].every(x => x === undefined || typeof x === 'string')) throw new Error('the bridge takes strings: ' + op);
+    if (op === 'set' && KEY.test(a)) this.data.set(a, b);
+    if (op === 'remove') this.data.delete(a);
+    if (op === 'snapshot') {
+      const now = JSON.parse(a), later = JSON.parse(b);
+      for (const k of [...this.data.keys()]) if (!(k in now) && !later.includes(k)) this.data.delete(k);
+      for (const [k, v] of Object.entries(now)) if (KEY.test(k)) this.data.set(k, v);
+      this.lastSnapshot = Date.now();
+    }
+    if (op !== 'state' || this.silent) return null;
+    return { stores: Object.fromEntries([...this.data].map(([k, v]) => [k, [recordsOf(k, v), digest(v)]])), snapshot: this.lastSnapshot, failures: this.failures };
+  }
+}
+
 /**
  * Opens index.html with the stand-in (opts as app.open, plus quiet: true to leave thumbPut unanswered).
- * Returns { page, calls, store, open(file), put(id, bytes, ageS) }:
+ * Returns { page, calls, store, mirror, open(file), put(id, bytes, ageS) }:
  *   calls  every thumb call in order: ['put', id, b64Length, answer] / ['drop', ids] / ['clear'] / ['list']
  *   store  Map id -> { bytes, t } (what is "on disk")
+ *   mirror the native copy of localStorage (class Mirror)
  *   open   hands a sample file to the page as the phone would (opts: name, uri, wait); resolves with its key
  *          (name|size) once the viewer has drawn it
  */
 async function openNative(browser, opts = {}) {
-  const calls = [], store = new Map(), files = new Map();
+  const calls = [], store = new Map(), files = new Map(), mirror = new Mirror();
   const page = await app.open(browser, 'index.html', { ...opts, seed: BRIDGE + (opts.seed || '') });
-  await page.exposeBinding('__nat', (src, op, a, b) => {
+  await page.exposeBinding('__nat', (src, op, a, b, c) => {
+    if (op === 'mirror') return mirror.handle(a, b, c);
     if (op === 'put') {
       let r;
       if (typeof a !== 'string' || !ID.test(a) || typeof b !== 'string' || !b || b.length > B64_MAX) r = { error: 'bad' };
@@ -77,7 +118,7 @@ async function openNative(browser, opts = {}) {
   }
   /** a file "on disk" without the page having made it (index/file mismatch tests) */
   const put = (id, bytes, ageS = 0) => store.set(id, { bytes, t: Date.now() - ageS * 1000 });
-  return { page, calls, store, open, put };
+  return { page, calls, store, mirror, open, put };
 }
 
-module.exports = { openNative, MIME };
+module.exports = { openNative, MIME, digest };

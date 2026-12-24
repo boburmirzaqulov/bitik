@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Bitik</title>
 <script src="safe.js"></script>
+<script src="mirror.js"></script>
 <script src="errlog.js"></script>
 <script src="theme.js"></script>
 <script src="thumbs.js"></script>
@@ -3169,16 +3170,27 @@ function diagText(){
   if (NATIVE) block('Android errors', an);
   return { text: lines.join('\n'), count: js.length + an.length };
 }
+/* the native copy of the stored data, in counts only: what is here, or "in the copy / here" where they differ */
+function syncText(r){
+  if (!r) return T('Maʼlumotlar nusxasini tekşirib bölmadi');
+  const n = ([here, copy]) => r.same ? here : copy + ' / ' + here;
+  const v = { f: n(r.favs), r: n(r.recents), p: n(r.places), o: n(r.other), d: r.differ, e: r.failures };
+  return r.same ? T('Maʼlumotlar nusxasi mos: tanlanganlar {f}, sönggi fayllar {r}, öqiş joylari {p}, boşqalar {o}', v)
+    : T('Maʼlumotlar nusxasi farq qiladi ({d}): tanlanganlar {f}, sönggi fayllar {r}, öqiş joylari {p}, boşqalar {o}; xatolar {e}', v);
+}
 function openDiag(){
   closeDlg();
   dlgEl = document.createElement('div'); dlgEl.className = 'dlg-back';
   dlgEl.innerHTML = `<div class="dlg diag" role="dialog" aria-modal="true" aria-labelledby="diagTitle" tabindex="-1"><h2 id="diagTitle">Diagnostika</h2>`
     + `<p class="diag-note">Bu matn heç qayerga özi yuborilmaydi va unda fayl nomlari yoki hujjat matni yöq.</p>`
+    + `<p class="diag-note" data-sync data-noi18n hidden></p>`
     + `<p class="diag-empty" hidden>Hozirça heç qanday xato yozilmagan.</p><pre class="diag-text" data-noi18n tabindex="0"></pre>`
     + `<div class="diag-acts"><button class="btn small primary" data-a="copy">${svgI(IC.copy)}Nusxalaş</button><button class="btn small" data-a="clear">Tozalaş</button><button class="btn small" data-a="close">Yopiş</button></div></div>`;
   const me = dlgEl, box = me.querySelector('.dlg');
-  let text = '';
-  const render = () => { const d = diagText(); text = d.text; me.querySelector('.diag-text').textContent = text; me.querySelector('.diag-empty').hidden = d.count > 0; };
+  let text = '', sync;          // sync: what mirror.js found; undefined until the phone has answered
+  const paintSync = () => { const p = me.querySelector('[data-sync]'); p.hidden = sync === undefined; p.textContent = p.hidden ? '' : syncText(sync); };
+  const render = () => { const d = diagText(); text = d.text; me.querySelector('.diag-text').textContent = text; me.querySelector('.diag-empty').hidden = d.count > 0; paintSync(); };
+  if (window.BitikMirror) BitikMirror.check(nativeCall).catch(e => { logErr('mirror.check', e); return null; }).then(r => { sync = r; paintSync(); });
   me.addEventListener('click', e => {
     if (e.target === me) { closeDlg(); return; }
     const a = e.target.closest('[data-a]'); if (!a) return;
@@ -3188,9 +3200,10 @@ function openDiag(){
       try { NATIVE && NATIVE.diagClear && NATIVE.diagClear(); } catch (err) { logErr('bridge.diagClear', err); }
       render(); toast(T('Jurnal tozalandi'));
     } else if (a.dataset.a === 'copy') {
+      const all = sync === undefined ? text : text + '\n\n' + syncText(sync);          // all that the sheet says
       const ok = () => toast(T('Nusxa olindi')), fail = () => toast(T('Nusxa olib bölmadi'));
-      if (NATIVE && NATIVE.copy) { try { NATIVE.copy(text); ok(); return; } catch (err) { logErr('bridge.copy', err); } }
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, err => { logErr('diag.clipboard', err); fail(); });
+      if (NATIVE && NATIVE.copy) { try { NATIVE.copy(all); ok(); return; } catch (err) { logErr('bridge.copy', err); } }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(all).then(ok, err => { logErr('diag.clipboard', err); fail(); });
       else fail();
     }
   });

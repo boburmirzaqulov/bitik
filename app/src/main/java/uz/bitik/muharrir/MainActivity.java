@@ -1257,6 +1257,32 @@ public class MainActivity extends Activity {
             });
         }
 
+        /* The native copy of the page's localStorage (web/mirror.js, MirrorHost.kt, :core:data). Each call only puts its
+           work into a queue and returns; what fails there is in the journal and never reaches the page. */
+
+        /** At every page start: all bitik.* values {key: text}, and [key, ...] whose long values follow by mirrorSet. */
+        @JavascriptInterface
+        public void mirrorSnapshot(String values, String later) {
+            MirrorHost.snapshot(MainActivity.this, values, later);
+        }
+
+        @JavascriptInterface
+        public void mirrorSet(String key, String text) {
+            MirrorHost.set(MainActivity.this, key, text);
+        }
+
+        @JavascriptInterface
+        public void mirrorRemove(String key) {
+            MirrorHost.remove(MainActivity.this, key);
+        }
+
+        /** Diagnostika: what the copy holds, in counts and fingerprints, once all calls before this one are written.
+         *  Answers through window.bitikCb: {stores: {key: [records, fingerprint]}, snapshot: ms, failures: n} or {error}. */
+        @JavascriptInterface
+        public void mirrorState(String cb) {
+            MirrorHost.state(MainActivity.this, json -> callback(cb, json));
+        }
+
         @JavascriptInterface
         public void copy(String text) {
             runOnUiThread(() -> {

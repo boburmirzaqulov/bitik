@@ -280,3 +280,60 @@ scenario('starring a PDF and a Word file keeps a cover for each; unstarring dele
   }
   assert.ok(!d.appNotes().some(l => /qidiruv/.test(l)), 'no file name in the app\'s log lines');
 });
+
+/* The native copy of what the page stores (web/mirror.js -> the bridge -> the Room database of :core:data), on a real
+   device: Diagnostika compares the page's localStorage with what is read back from the database, count by count and by
+   fingerprint, and says "in step" only if all of it agrees. After the process was killed the counts can come from
+   nowhere but the disk; the log line about the snapshot says how many keys the database holds. */
+scenario('the native copy of the lists is in step: after starring and renaming, and again in a new process', async () => {
+  const KEYS = /^mirror: (\d+) keys$/;
+  const plain = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const line = new RegExp(ui('Maʼlumotlar nusxasi mos: tanlanganlar {f}, sönggi fayllar {r}, öqiş joylari {p}, boşqalar {o}').split(/\{\w\}/).map(plain).join('(\\d+)'));
+  const tapOn = async (what, label, ready = () => true) => {
+    const s = await d.waitScreen(what, s => s.onScreen(s.find(ui(label))) && ready(s));
+    d.tap(s, s.find(ui(label)));
+  };
+  /** Settings › Diagnostika from the home page and back: the counts of the "in step" line. */
+  const counts = async () => {
+    await tapOn('the home page', 'Sozlamalar', isHome);
+    await tapOn('Settings', 'Diagnostika', isSettings);
+    const t = await d.waitScreen('the line that the copy is in step', s => s.has(line));          // on a difference the timeout shows the line that was there
+    const n = t.find(line), [favs, recents, places, other] = (n.text || n.desc).match(line).slice(1).map(Number);
+    d.back();
+    await d.waitScreen('Settings without the sheet', s => isSettings(s) && !s.has(line));
+    d.back();
+    await d.waitScreen('the home page again', isHome);
+    return { favs, recents, places, other };
+  };
+  const pid = await openInMain('qidiruv.pdf', PDF);
+  await tapOn('the ⋮ button', 'Boşqa amallar');
+  await tapOn('the document menu', 'Tanlanganlarga qöşiş');
+  await tapOn('the name dialog', 'Saqlaş', s => s.has(ui('Nomi')));
+  await d.waitScreen('the name dialog closed', s => !s.has(ui('Saqlaş')));
+  await tapOn('the ⋮ button again', 'Boşqa amallar');
+  await tapOn('the document menu of a favourite', 'Nomini özgartiriş');
+  // the field has the focus with everything selected, so typing replaces the name
+  await d.waitScreen('the rename dialog', s => s.has(ui('Nomi')) && s.has(ui('Saqlaş')));
+  d.sh('input text Shartnoma7');
+  await tapOn('the new name typed, the button in reach', 'Saqlaş', s => s.has({ contains: 'Shartnoma7' }));
+  await d.waitScreen('the new name in the top bar', s => s.has('Shartnoma7') && !s.has(ui('Saqlaş')));
+  d.back();
+  await d.waitScreen('the favourite on the shelf', s => isHome(s) && s.has({ contains: 'Shartnoma7' }));
+  const first = await counts();
+  assert.deepEqual([first.favs, first.recents], [1, 1], JSON.stringify(first));
+
+  const snapshots = () => d.appNotes().filter(l => KEYS.test(l));
+  const starts = snapshots().length;
+  assert.ok(starts >= 1, 'the database took the snapshot of the first start: ' + JSON.stringify(d.appNotes()));
+  await d.killInBackground(PKG);
+  d.launch(MAIN);
+  await d.waitScreen('the favourite after the restart', s => isHome(s) && s.has({ contains: 'Shartnoma7' }));
+  assert.notEqual(d.pidof(PKG), pid, 'a new process');
+  await d.waitFor('the snapshot of the new process', () => snapshots().length > starts || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
+  assert.ok(+snapshots().pop().match(KEYS)[1] >= 2, 'at least the favourites and the recent files: ' + JSON.stringify(snapshots()));
+  const second = await counts();
+  assert.deepEqual([second.favs, second.recents, second.places], [first.favs, first.recents, first.places], 'the same after the restart');
+  const notes = d.appNotes();
+  assert.ok(!notes.some(l => /^mirror: failed/.test(l)), 'the native side reported a failure: ' + JSON.stringify(notes));
+  assert.ok(!notes.some(l => /Shartnoma7|qidiruv/.test(l)), 'no name in the app\'s log lines');
+});

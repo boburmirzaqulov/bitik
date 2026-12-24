@@ -127,7 +127,13 @@ TOP_LEVEL = {'AndroidManifest.xml', 'META-INF', 'assets', 'res', 'resources.arsc
 AAB_TOP_LEVEL = {'BUNDLE-METADATA', 'BundleConfig.pb', 'META-INF', 'base'}   # another name is another module
 AAB_BASE_LEVEL = {'assets', 'assets.pb', 'dex', 'manifest', 'res', 'resources.pb', 'root'}   # and lib, native.pb if allowed above
 # bundletool copies base/root/X to X in the APK, and there it wins over base/assets/... of the same name
-AAB_ROOT_FILES = {'base/root/META-INF/com/android/build/gradle/app-metadata.properties'}
+AAB_ROOT_FILES = {
+    'base/root/META-INF/com/android/build/gradle/app-metadata.properties',
+    # kotlinx-coroutines-android (it comes with :core:data): one line each, the name of its own class for Dispatchers.Main and
+    # of the one that hands an uncaught exception to Android 8's handler. Java's ServiceLoader looks them up under these names.
+    'base/root/META-INF/services/kotlinx.coroutines.CoroutineExceptionHandler',
+    'base/root/META-INF/services/kotlinx.coroutines.internal.MainDispatcherFactory',
+}
 
 # Must never be in a package (searched in the path, upper and lower case alike). The first group is what "packaging"
 # in app/build.gradle.kts excludes.
@@ -161,6 +167,7 @@ OWN_ASSETS = {
     'errlog.js': [SOURCE_ROOT + 'web/errlog.js'],
     'i18n.js': [SOURCE_ROOT + 'web/i18n-dict.js', SOURCE_ROOT + 'web/i18n-core.js'],
     'imgworker.js': [SOURCE_ROOT + 'web/imgworker.js'],
+    'mirror.js': [SOURCE_ROOT + 'web/mirror.js'],
     'safe.js': [SOURCE_ROOT + 'web/safe.js'],
     'theme.js': [SOURCE_ROOT + 'web/theme.js'],
     'thumbs.js': [SOURCE_ROOT + 'web/thumbs.js'],
@@ -888,7 +895,7 @@ def editor_page(source):
     return ('<!doctype html>\n<html lang="uz"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">'
             '<style>:root{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}body{margin:0}img{max-width:100%}</style>'
-            '<script src="safe.js"></script><script src="errlog.js"></script><script src="theme.js"></script>'
+            '<script src="safe.js"></script><script src="mirror.js"></script><script src="errlog.js"></script><script src="theme.js"></script>'
             '</head><body>\n' + s + '\n</body></html>\n')
 
 
