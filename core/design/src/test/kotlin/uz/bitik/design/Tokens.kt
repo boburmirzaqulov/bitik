@@ -22,6 +22,7 @@ class Tokens(dark: Boolean) {
             f.isAccessible = true
             val v = f.get(if (Modifier.isStatic(f.modifiers)) null else holder)!!
             when {
+                v is FloatArray -> {}          // the colour matrices of BitikNightReading: NightReadingTest
                 v is BitikFileColors || v is FileTypeColors -> read("$path.${f.name}", v)
                 // an inline Color is a long, a Dp is a float
                 v is Long -> put("$path.${f.name}", androidx.compose.ui.graphics.Color(v.toULong()).let { argb(it) })

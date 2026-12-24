@@ -22,8 +22,7 @@ dependencies {
     api(platform(libs.compose.bom))
     api(libs.compose.ui)
     api(libs.compose.foundation)
-    api(libs.compose.animation)
-    implementation(libs.compose.ui.tooling.preview)
+    api("androidx.compose.animation:animation-core")    // the easing curves; its version comes from the BOM
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
 }
@@ -31,7 +30,7 @@ dependencies {
 // CssDriftTest reads the web side's CSS. Gradle has to know: otherwise it would take the test's old result from its cache
 // after a change of the CSS, which is exactly when the test must run.
 tasks.withType<Test>().configureEach {
-    inputs.files(rootProject.files("web/index.html", "web/i18n-core.js", "editor-src.html"))
+    inputs.files(rootProject.files("web/index.html", "editor-src.html"), rootProject.fileTree("web") { include("*.js") })
         .withPropertyName("webCss").withPathSensitivity(PathSensitivity.RELATIVE)
     testLogging { events("passed", "failed"); showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

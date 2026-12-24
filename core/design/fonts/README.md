@@ -16,7 +16,8 @@ Fayllar statik: Android 8.0 dan eski tizim oʻzgaruvchan (variable) shriftni qo�
 `assets/fonts/` yoki lugʻat (`web/i18n-dict.js`) oʻzgarganda, repozitoriy ildizida:
 
 ```sh
-pip install fonttools brotli uharfbuzz      # node ham kerak: lugʻat veb kodning oʻzi orqali oʻqiladi
+# node ham kerak: lugʻat veb kodning oʻzi orqali oʻqiladi
+pip install --break-system-packages fonttools brotli uharfbuzz
 python3 core/design/fonts/build_fonts.py           # yigʻadi va tekshiradi
 python3 core/design/fonts/build_fonts.py --check   # faqat tekshiradi, hech narsa yozmaydi
 ```

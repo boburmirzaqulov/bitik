@@ -23,9 +23,9 @@ private val SAMPLES = listOf(
     "Ózgertiw, jańa fayl, ashıw, súwret, qosıń, aqırǵı 0123",
 )
 
-@PreviewTest @Preview(device = PHONE, heightDp = 2160) @Composable fun Type1() = TypePage(0)
-@PreviewTest @Preview(device = PHONE, heightDp = 2620) @Composable fun Type2() = TypePage(1)
-@PreviewTest @Preview(device = PHONE, heightDp = 1944) @Composable fun Type3() = TypePage(2)
+@PreviewTest @Preview(device = PHONE, heightDp = 2268) @Composable fun Type1() = TypePage(0)
+@PreviewTest @Preview(device = PHONE, heightDp = 2756) @Composable fun Type2() = TypePage(1)
+@PreviewTest @Preview(device = PHONE, heightDp = 2110) @Composable fun Type3() = TypePage(2)
 @PreviewTest @Preview(device = PHONE, heightDp = 2112) @Composable fun Type4() = TypePage(3)
 
 private const val PAGES = 4
@@ -35,7 +35,7 @@ private fun TypePage(page: Int) = Sheet(dark = false, "Text styles ${page + 1} /
     val all = tokensOf<TextStyle>(BitikType)
     val perPage = (all.size + PAGES - 1) / PAGES
     for ((name, style) in all.drop(page * perPage).take(perPage)) {
-        val line = if (style.lineHeight.isEm) "line %.4g".format(style.lineHeight.value) else ""
+        val line = if (style.lineHeight.isEm) "line ${style.lineHeight.value}" else "line normal"
         val spacing = style.letterSpacing.let { if (it.value == 0f) "" else ", spacing $it" }
         Label("$name: ${style.fontSize.value} / ${style.fontWeight?.weight}, $line$spacing${if (style.fontFeatureSettings != null) ", tabular" else ""}", BitikTheme.type.viewerMeta, muted = true)
         Column(Modifier.fillMaxWidth().background(BitikTheme.colors.chrome, BitikTheme.shapes.input).padding(10.dp)) {

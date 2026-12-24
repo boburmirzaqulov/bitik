@@ -7,6 +7,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
@@ -38,7 +39,14 @@ object BitikFonts {
  * [BitikTheme] therefore fixes the font scale at 1 by default: with the system's scale an sp would grow and native
  * screens would differ from the web ones on every phone with large text.
  *
- * Line height: where the CSS has none, "normal" is written out as what it means for this font (980 + 220 of 1000 = 1.2).
+ * Line height: where the CSS has none ("normal"), none is set here. Both sides then make the line as high as the font's
+ * ascent and descent, each rounded to whole device pixels (16 px at density 2.625: 41 + 9 = 50). Where the CSS has one,
+ * Compose rounds every line up to a whole pixel and the browser does not: a paragraph of n lines is up to n device
+ * pixels higher than on the web. Known and accepted; tests/design.test.js holds it to that. All of this is measured
+ * against desktop Chromium with a real scale factor and Android's renderer on the build machine: the WebView of a real
+ * phone still has to confirm it.
+ *
+ * To draw a style in a colour use [BitikText]: `style.copy(color = ...)` in a composable makes a new style every time.
  */
 @Immutable
 object BitikType {
@@ -75,8 +83,8 @@ object BitikType {
     val buttonSmall = ui(14.0, 500)
     /** `.fab-open` */
     val fab = ui(16.0, 600)
-    /** `.toast .tact`; also the title of the actions sheet, `.act-sheet h2` */
-    val action = ui(14.0, 600)
+    /** `.toast .tact`: the action in a toast, underlined */
+    val toastAction = ui(14.0, 600).copy(textDecoration = TextDecoration.Underline)
     /** `.sh-all` ("Hammasi · N") */
     val captionAction = ui(13.0, 600, tabular = true)
     /** `.s-seg button` */
@@ -95,6 +103,8 @@ object BitikType {
     val firstRunText = ui(16.0, line = 1.45)
     /** `.h-first p+p` */
     val firstRunHint = ui(14.0, line = 1.45)
+    /** `.act-sheet h2`: the file's name over its actions */
+    val actionTitle = ui(14.0, 600)
     /** `.vdlg h2`, `.dlg.diag h2` */
     val dialogTitle = ui(17.0, 600)
     /** `.h-cap`: captions on the home page */
@@ -175,8 +185,8 @@ object BitikType {
     val diagnostics = style(BitikFonts.mono, 12.0, 400, 1.5)
 }
 
-/** `line-height: normal` of Golos Text. */
-private const val NORMAL = 1.2
+/** Ascent and descent of Golos Text: 980 + 220 of 1000. */
+private const val FONT_HEIGHT = 1.2
 
 /** CSS gives half of the extra line height to each side of every line, the first and the last included. */
 private val LINE = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
@@ -187,18 +197,18 @@ private val LINE = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightS
  */
 private val SHRUNK_LINE = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both, LineHeightStyle.Mode.Tight)
 
-private fun ui(size: Double, weight: Int = 400, line: Double = NORMAL, spacing: TextUnit = 0.sp, tabular: Boolean = false) =
+private fun ui(size: Double, weight: Int = 400, line: Double? = null, spacing: TextUnit = 0.sp, tabular: Boolean = false) =
     style(BitikFonts.ui, size, weight, line, spacing, tabular)
 
-private fun style(family: FontFamily, size: Double, weight: Int, line: Double, spacing: TextUnit = 0.sp, tabular: Boolean = false) = TextStyle(
+private fun style(family: FontFamily, size: Double, weight: Int, line: Double?, spacing: TextUnit = 0.sp, tabular: Boolean = false) = TextStyle(
     fontFamily = family,
     fontWeight = FontWeight(weight),
     fontSize = size.sp,
-    lineHeight = line.em,
+    lineHeight = line?.em ?: TextUnit.Unspecified,
     letterSpacing = spacing,
     // font-variant-numeric: tabular-nums
     fontFeatureSettings = if (tabular) "tnum" else null,
-    lineHeightStyle = if (line < NORMAL) SHRUNK_LINE else LINE,
+    lineHeightStyle = if (line == null) null else if (line < FONT_HEIGHT) SHRUNK_LINE else LINE,
     platformStyle = PlatformTextStyle(includeFontPadding = false),
     // Chromium places glyphs at fractions of a pixel on phone screens. Compose's default ("Static") hints the font and
     // rounds every letter's width to whole pixels: a line comes out several pixels longer or shorter than on the web.

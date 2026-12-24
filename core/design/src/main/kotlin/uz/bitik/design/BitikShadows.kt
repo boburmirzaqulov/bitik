@@ -2,16 +2,29 @@ package uz.bitik.design
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.DropShadowScope
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /** One CSS `box-shadow: x y blur color` (the CSS uses no x and no spread). Draw it with [bitikShadow]. */
 @Immutable
-data class BitikShadow(val y: Dp, val blur: Dp, val color: Color)
+data class BitikShadow(val y: Dp, val blur: Dp, val color: Color) {
+    // One function per shadow, not one per call: `dropShadow` compares it by identity, and a new one at every recomposition
+    // would throw the blurred picture away each time.
+    internal val draw: DropShadowScope.() -> Unit = {
+        // A CSS blur of B px is a Gaussian with sigma = B / 2. Android's blur takes a radius and makes sigma = 0.57735 r + 0.5.
+        // Whole pixels, because Compose blurs into a bitmap and places it at minus the radius: a fraction there moves the
+        // whole shadow to one side (the thumb of the menu switch: 7 of 255 colour steps off, now 4).
+        radius = ((blur.toPx() / 2 - .5f) / .57735f).coerceAtLeast(0f).roundToInt().toFloat()
+        offset = Offset(0f, y.toPx())
+        color = this@BitikShadow.color
+    }
+}
 
 /** The shadows of the CSS, the same in both themes. They are not Android elevations: the phone's light would look different. */
 @Immutable
@@ -44,10 +57,9 @@ object BitikShadows {
     val languageMenu = BitikShadow(12.dp, 36.dp, Color(0x38000000))
 }
 
-/** Draws [shadow] behind the element as a browser does. Put it before `clip` and `background`. */
-fun Modifier.bitikShadow(shadow: BitikShadow, shape: Shape): Modifier = dropShadow(shape) {
-    // A CSS blur of B px is a Gaussian with sigma = B / 2. Android's blur takes a radius and makes sigma = 0.57735 r + 0.5.
-    radius = ((shadow.blur.toPx() / 2 - .5f) / .57735f).coerceAtLeast(0f)
-    offset = Offset(0f, shadow.y.toPx())
-    color = shadow.color
-}
+/**
+ * Draws [shadow] behind the element as a browser does: at most 4 of 255 colour steps apart (tests/design.test.js). Compose's
+ * plain `dropShadow` with the CSS blur number as its radius was measured within 2.2 steps on other samples, so that is no
+ * mistake either. Put it before `clip` and `background`.
+ */
+fun Modifier.bitikShadow(shadow: BitikShadow, shape: Shape): Modifier = dropShadow(shape, shadow.draw)

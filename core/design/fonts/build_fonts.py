@@ -9,7 +9,7 @@ features, and the four parts become one static file per weight (Android 7 cannot
   build_fonts.py            build, then verify
   build_fonts.py --check    only verify the committed files (writes nothing)
 
-Needs: pip install fonttools brotli uharfbuzz ; node (to read the dictionary through the web's own code). See README.md.
+Needs: pip install --break-system-packages fonttools brotli uharfbuzz ; node (to read the dictionary through the web's own code). See README.md.
 """
 import argparse, io, json, re, subprocess, sys
 from pathlib import Path

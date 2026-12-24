@@ -6,13 +6,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import java.lang.reflect.Modifier as JavaModifier
+import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
 
 /** A phone 411 dp wide at 420 dpi: the density (2.625) at which the browser side is measured too. */
@@ -43,5 +44,5 @@ private fun Modifier.wholeSheet() = layout { measurable, constraints ->
 }
 
 @Composable
-fun Label(text: String, style: androidx.compose.ui.text.TextStyle = BitikTheme.type.fine, muted: Boolean = false, modifier: Modifier = Modifier) =
-    BasicText(text, modifier, style.copy(color = if (muted) BitikTheme.colors.muted else BitikTheme.colors.ink))
+fun Label(text: String, style: TextStyle = BitikTheme.type.fine, muted: Boolean = false, modifier: Modifier = Modifier) =
+    BitikText(text, style, modifier, if (muted) BitikTheme.colors.muted else BitikTheme.colors.ink)

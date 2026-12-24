@@ -15,10 +15,10 @@ object BitikNightReading {
     const val pictureInvert = 1f
     const val hueRotateDegrees = 180f
 
-    /** For a page. */
-    val page: ColorMatrix get() = filter(pageInvert)
+    /** For a page. (One matrix for all: a ColorMatrix can be written to, do not.) */
+    val page: ColorMatrix = filter(pageInvert)
     /** For a picture inside an already filtered page: `invert(1) hue-rotate(180deg)` turns it back. */
-    val picture: ColorMatrix get() = filter(pictureInvert)
+    val picture: ColorMatrix = filter(pictureInvert)
 
     // The matrices of the CSS filter functions (Filter Effects, "feColorMatrix"), in Android's 0..255 scale.
     private fun filter(invert: Float): ColorMatrix {

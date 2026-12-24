@@ -6,11 +6,11 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.runtime.Immutable
 
 /**
- * Durations (milliseconds) and curves of the CSS transitions.
+ * Durations (milliseconds) and curves of the CSS transitions, and the scales of pressed elements ([BitikPress]).
  *
- * With "remove animations" in the phone's settings the CSS (`prefers-reduced-motion`) drops the transitions and the press
- * scale, and only slows the spinner down. Compose ends its animations at once by itself then; the spinner must not stop:
- * that is what [spinnerReducedMs] is for.
+ * "Reduced" is what happens with "remove animations" in the phone's settings (`prefers-reduced-motion`). Compose then ends
+ * its animations at once by itself, which is the same to the eye as the CSS's "none" and "10 ms". Two things it does not do:
+ * the spinner has to go on turning (slowly), and press scales are not animations.
  */
 @Immutable
 object BitikMotion {
@@ -21,30 +21,32 @@ object BitikMotion {
     /** `.spin` */
     val spinnerEasing: Easing = LinearEasing
 
-    /** `.s-tog`, `.vs-sw`, `.rdpill button`: a switch or a segment changes; with [ease]. */
+    /** `.s-tog`, `.vs-sw`, `.rdpill button`: a switch or a segment changes; with [ease]. Reduced: none. */
     const val toggleMs = 150
-    /** `.vsheet`; with [sheetEasing]. */
+    /** `.vsheet`; with [sheetEasing]. Reduced: none. */
     const val sheetMs = 220
-    /** `.vsheet-back`; with [ease]. */
+    /** `.vsheet-back`; with [ease]. Reduced: none. */
     const val scrimMs = 200
-    /** `.pgpill.show`; with [ease]. */
+    /** `.pgpill.show`; with [ease]. Reduced: [reducedFadeMs]. */
     const val pageCounterInMs = 150
-    /** `.pgpill`; with [ease]. */
+    /** `.pgpill`; with [ease]. Reduced: [reducedFadeMs]. */
     const val pageCounterOutMs = 350
-    /** `.zhud.show`; with [ease]. */
+    /** `.zhud.show`; with [ease]. Reduced: [reducedFadeMs]. */
     const val zoomHudInMs = 80
-    /** `.zhud`; with [ease]. */
+    /** `.zhud`; with [ease]. Reduced: [reducedFadeMs]. */
     const val zoomHudOutMs = 300
-    /** `.spin`: one turn; with [spinnerEasing]. */
+    /** `@media (prefers-reduced-motion:reduce) .pgpill, .zhud` */
+    const val reducedFadeMs = 10
+    /** `.spin`: one turn; with [spinnerEasing]. Reduced: [spinnerReducedMs]. */
     const val spinnerMs = 800
-    /** One turn of the spinner when animations are switched off. */
+    /** `@media (prefers-reduced-motion:reduce) .spin` */
     const val spinnerReducedMs = 3000
 
-    /** `.btn:active` */
+    /** `.btn:active`. Reduced: the same. */
     const val pressedButtonScale = .99f
-    /** `.cov:active .cov-pg` */
+    /** `.cov:active .cov-pg`. Reduced: none. */
     const val pressedCoverScale = .97f
-    /** `.h-fab>button:active` */
+    /** `.h-fab>button:active`. Reduced: none. */
     const val pressedFabScale = .97f
 }
 

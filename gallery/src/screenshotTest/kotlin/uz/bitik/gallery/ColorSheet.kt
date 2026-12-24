@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +23,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
+import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.FileTypeColors
 
@@ -51,7 +51,7 @@ private fun Colors(dark: Boolean) = Sheet(dark, if (dark) "Colours, dark" else "
 private fun Swatch(name: String, color: Color, modifier: Modifier) = Row(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
     // a chequered ground, so that a transparent colour looks transparent
     Box(
-        Modifier.size(44.dp, 36.dp).border(BitikTheme.dimens.hairline, BitikTheme.colors.muted, BitikTheme.shapes.tag).padding(BitikTheme.dimens.hairline).clip(BitikTheme.shapes.firstRunTag).drawBehind {
+        Modifier.size(44.dp, 36.dp).border(BitikTheme.hairline, BitikTheme.colors.muted, BitikTheme.shapes.tag).padding(BitikTheme.hairline).clip(BitikTheme.shapes.firstRunTag).drawBehind {
             drawRect(Color.White)
             val s = 6.dp.toPx()
             for (x in 0..(size.width / s).toInt()) for (y in 0..(size.height / s).toInt()) if ((x + y) % 2 == 0) drawRect(Color(0xFFBBBBBB), Offset(x * s, y * s), Size(s, s))
@@ -71,14 +71,14 @@ private fun FileRow(name: String, f: FileTypeColors) = Row(Modifier.fillMaxWidth
     val d = BitikTheme.dimens
     Label(name, modifier = Modifier.width(60.dp))
     Box(Modifier.size(d.viewer.tagMinWidth, d.viewer.tagHeight).background(f.accent, BitikTheme.shapes.tag), Alignment.Center) {
-        BasicText("DOCX", style = type.tag.copy(color = BitikTheme.colors.tagInk))
+        BitikText("DOCX", type.tag, color = BitikTheme.colors.tagInk)
     }
     Box(Modifier.size(d.home.fileTile).background(f.tile, BitikTheme.shapes.fileTile), Alignment.Center) {
-        BasicText("DOCX", style = type.fileTile.copy(color = f.tileInk))
+        BitikText("DOCX", type.fileTile, color = f.tileInk)
     }
     Box(Modifier.background(BitikTheme.colors.sheet, BitikTheme.shapes.coverPage).height(d.home.fileTile).padding(horizontal = 6.dp), Alignment.Center) {
         Box(Modifier.background(f.coverTag, BitikTheme.shapes.coverTag).padding(d.home.coverTagPaddingH, d.home.coverTagPaddingV)) {
-            BasicText("DOCX", style = type.coverTag.copy(color = f.coverTagInk))
+            BitikText("DOCX", type.coverTag, color = f.coverTagInk)
         }
     }
     Label("#%06X".format(f.accent.toArgb() and 0xFFFFFF), type.archiveMeta, muted = true)

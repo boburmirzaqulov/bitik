@@ -32,7 +32,7 @@ import uz.bitik.design.bitikShadow
 fun RadiiAndSpacing() = Sheet(dark = false, "Radii") {
     for (row in tokensOf<RoundedCornerShape>(BitikShapes).chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         for ((name, shape) in row) Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(64.dp, 44.dp).background(BitikTheme.colors.accentSoft, shape).border(BitikTheme.dimens.hairline, BitikTheme.colors.accent, shape))
+            Box(Modifier.size(64.dp, 44.dp).background(BitikTheme.colors.accentSoft, shape).border(BitikTheme.hairline, BitikTheme.colors.accent, shape))
             Label(name, BitikTheme.type.viewerMeta)
         }
         repeat(3 - row.size) { Box(Modifier.weight(1f)) }
@@ -47,14 +47,14 @@ fun RadiiAndSpacing() = Sheet(dark = false, "Radii") {
     }
 }
 
-/** White boxes of 100 x 40 on white, 120 dp apart, at a fixed place: tests/design.test.js draws the same with CSS. */
+/** White boxes of 96 x 40 on white, 120 dp apart: tests/design.test.js draws the same with CSS. (8 dp are 21 whole pixels here.) */
 @PreviewTest
 @Preview(device = PHONE, heightDp = 1580)
 @Composable
 fun Shadows() = BitikTheme(dark = false) {
     Box(Modifier.fillMaxWidth().height(1580.dp).background(Color.White)) {
         tokensOf<BitikShadow>(BitikShadows).forEachIndexed { i, (name, shadow) ->
-            Box(Modifier.offset(60.dp, (40 + 120 * i).dp).size(100.dp, 40.dp).bitikShadow(shadow, BitikTheme.shapes.button).background(Color.White, BitikTheme.shapes.button))
+            Box(Modifier.offset(64.dp, (40 + 120 * i).dp).size(96.dp, 40.dp).bitikShadow(shadow, BitikTheme.shapes.button).background(Color.White, BitikTheme.shapes.button))
             Label(name, modifier = Modifier.offset(240.dp, (50 + 120 * i).dp))
         }
     }

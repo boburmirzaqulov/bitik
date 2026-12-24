@@ -129,6 +129,17 @@ class BitikColors internal constructor(
     /** `.pdfhl i.cur`, with [BitikOpacity.pdfCurrent]. */
     val pdfCurrent: Color = Color(0xFFFF7A00),
 ) {
+    // The CSS has no rule for these three: they are what the browser does without one (CssDriftTest fails if it gets one).
+
+    /** The cursor of a text field: a browser draws it in the field's text colour. Pass `SolidColor(caret)` as `cursorBrush`:
+     *  Compose's own default is black, which cannot be seen on the dark [field]. */
+    val caret: Color get() = ink
+    /** The cursor of the fields that stay white in both themes ([paperFieldInk]). */
+    val paperFieldCaret: Color get() = paperFieldInk
+    /** Behind selected text. The page has no `::selection`, so the WebView uses Chromium's colour for Android,
+     *  0x6633B5E5 (Blink's `LayoutThemeAndroid`; read in its source, not measured on a phone); the handles are the activity's `colorAccent`, which is [accent]. */
+    val selection: Color get() = Color(0x6633B5E5)
+
     companion object {
         val Light = BitikColors(
             isDark = false,
