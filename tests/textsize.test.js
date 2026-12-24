@@ -313,8 +313,9 @@ test('a length can follow a text, and a rule can be for larger text only: none o
   assert.equal(await got(2), '72px 126px 2 7', '30 letters of 14 sp are 780 px now: 600 are too few');
   assert.equal(await got(1.3, 13), '46.7969px 96.5938px 2 auto', 'to the 64th of a px in which a browser lays out');
   assert.equal(await got(.85), '30.5938px 84px 1 auto');
+  assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-text')), 'smaller', 'the mark for rules that keep a control from shrinking with its letters');
   assert.equal(await got(1), '36px 84px 1 auto');
-  assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-text')), null);
+  assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-text')), null, 'and at 100 % no mark at all');
   await page.context().close();
 });
 

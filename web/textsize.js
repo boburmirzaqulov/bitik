@@ -3,6 +3,7 @@
      font-size:var(--sp15,15px)      "15 sp": 15 px at 100 %, what THIS phone makes of 15 sp at any other setting
      width:calc(36px * var(--x10,1)) a length that grows as a text of 10 sp does: 36 px at 100 %
      :root[data-text="larger"] ...   a rule for text larger than at 100 % only
+     :root[data-text="smaller"] ...  a rule for text smaller than at 100 % only (a thing to tap that must not shrink with its letters)
    The phone does the sum (TextSizes.kt: Android's own conversion, a table since Android 14, a plain factor before), so
    there is no curve here to be wrong. This script asks it for every half size from 8 to 40 and puts the ones that are
    not what they are at 100 % on <html> as --sp8 ... --sp15-5 ... --sp40 (and --x8 ...); without one the value behind the comma counts, so
@@ -46,7 +47,7 @@ function read(){
     const same = a.px[i] === n;
     for (const [name, v] of [[NAME('sp', n), a.px[i] + 'px'], [NAME('x', n), a.px[i] / n]]) if (same) root.style.removeProperty(name); else root.style.setProperty(name, v);
   });
-  if (a.scale > 1) root.dataset.text = 'larger'; else delete root.dataset.text;
+  if (a.scale > 1) root.dataset.text = 'larger'; else if (a.scale < 1) root.dataset.text = 'smaller'; else delete root.dataset.text;
   return true;
 }
 read();
