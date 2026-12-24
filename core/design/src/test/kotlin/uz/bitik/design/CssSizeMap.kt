@@ -8,6 +8,9 @@ package uz.bitik.design
  */
 class Size(val properties: String, val value: String, vararg val selectors: String)
 
+/** Before the selector of a rule that holds only while the phone's text is larger than at 100 % (docs/large-text.md). */
+private const val LARGER = ":root[data-text=\"larger\"] "
+
 val SIZES = listOf(
     Size("outline", "{dimens.focusRing} solid var(--accent)", ":focus-visible"),
     Size("outline-offset", "{dimens.focusRingOffset}", ":focus-visible"),
@@ -116,6 +119,15 @@ val SIZES = listOf(
         ".s-row"),
     Size("width, height", "{dimens.Icon.settings}", ".s-ic svg"),
     Size("width, height", "{dimens.Icon.chevron}", ".s-chev svg"),
+    // larger text: the value of a row under its text (ValueRow.kt does the same with its own measuring). The icon stands in the left
+    // padding and the arrow in the right one, so both paddings are sums of the row's lengths
+    Size("row-gap", "{space.gap2}", LARGER + ".s-row"),
+    Size("padding-left", "calc({dimens.Settings.rowPaddingStart} + {dimens.Icon.settings} + {space.gap12})", LARGER + ".s-row"),
+    Size("padding-right", "calc({dimens.Settings.rowPaddingEnd} + {dimens.Icon.chevron} + {space.gap12})", LARGER + ".s-row"),
+    Size("margin-left", "calc(-{dimens.Icon.settings} - {space.gap12})", LARGER + ".s-ic"),
+    Size("max-width", "calc(100% + {dimens.Icon.chevron} + {space.gap12})", LARGER + ".s-v"),
+    Size("margin-left", "-{space.gap12}", LARGER + ".s-chev"),
+    Size("right", "{dimens.Settings.rowPaddingEnd}", LARGER + ".s-chev svg"),
     Size("margin-bottom", "{dimens.Settings.segmentsMarginBottom}", ".s-seg"),
     Size("padding", "{dimens.Settings.segmentsPadding}", ".s-seg"),
     Size("min-height", "{dimens.Settings.segmentMinHeight}", ".s-seg button"),
@@ -307,7 +319,7 @@ val NOT_A_TOKEN = listOf(
         ".media video", ".audio-card audio", ".info-card .acts", ".vsheet", ".vs-row"),
     Fixed("min-height", "100%", "fills its parent", ".h-first", ".zwrap.rdw", ".code"),
     Fixed("min-width", "100%", "fills its parent", ".zwrap"),
-    Fixed("max-width", "100%", "never wider than its parent", ".crumbs button", ".pptxhost > div", ".imgstage img", ".media video"),
+    Fixed("max-width", "100%", "never wider than its parent", ".crumbs button", ".pptxhost > div", ".imgstage img", ".media video", LARGER + ".s-l"),
     Fixed("max-height", "100%", "never taller than its parent", ".imgstage img", ".media video"),
     Fixed("width", "1px", "only for screen readers: contentDescription", ".vh", ".sr-only", "#viewer.photo .v-top .tt", "@narrow #editBtn #editLbl",
         "@narrow-text #editBtn #editLbl"),
@@ -324,6 +336,13 @@ val NOT_A_TOKEN = listOf(
     Fixed("transform", "none", "reduced motion: see BitikMotion.pressedCoverScale, pressedFabScale",
         "@reduced .cov:active .cov-pg,.h-fab>button:active"),
     Fixed("grid-template-columns", "repeat(3,minmax(0,1fr))", "three equal segments", ".s-seg"),
+    Fixed("flex", "1 1 calc((15em + 44px - 100%) * 999)",
+        "larger text: three equal segments, or three lines when a segment would be narrower than the longest word of its labels (5 em) with its paddings (44 px for the three and their gaps); no native piece yet",
+        LARGER + ".s-seg button"),
+    Fixed("min-height", "35px", "a small button with words at 100 %: not lower when the text is smaller; no native piece yet", ".diag-acts .btn"),
+    Fixed("max-width", "calc(100vw - 16px)", "larger text: the language menu stays 8 px from the edges of the screen, as placeMenu puts it", LARGER + ".bk-langmenu"),
+    Fixed("max-height", "calc(100vh - 16px)", "larger text: the language menu stays on the screen and scrolls", LARGER + ".bk-langmenu"),
+    Fixed("max-height", "calc(100dvh - 16px)", "larger text: the language menu stays on the screen and scrolls", LARGER + ".bk-langmenu"),
     Fixed("grid-template-columns", "auto minmax(0,1fr)", "names as wide as the longest, values take the rest", ".vd-facts"),
 
     // ---- the viewer at other font sizes (docs/large-text.md). The tokens are the sizes at 100 %; these are what a rule does beside them ----

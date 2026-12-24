@@ -182,12 +182,15 @@ function flag(code, w = 22, h = 15){
   return box('<rect width="30" height="20" fill="#0099B5"/><rect y="6.4" width="30" height="7.2" fill="#CE1126"/><rect y="6.8" width="30" height="6.4" fill="#fff"/><rect y="13.6" width="30" height="6.4" fill="#1EB53A"/><circle cx="4.6" cy="3.3" r="2.3" fill="#fff"/><circle cx="5.5" cy="3.3" r="2" fill="#0099B5"/>' + stars([[9.6,1.5],[11.2,1.5],[12.8,1.5],[8,3.1],[9.6,3.1],[11.2,3.1],[12.8,3.1],[8,4.7],[9.6,4.7],[11.2,4.7],[12.8,4.7]]));
 }
 
-/* ---- language picker ---- */
+/* ---- language picker ----
+   With larger text (docs/large-text.md) the menu never leaves the screen: it scrolls, and a name too long for it wraps. */
 const css = document.createElement('style');
 css.textContent = `.bk-flag{display:inline-block;flex:none;border-radius:2px;vertical-align:middle}
 .bk-langbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--chrome);color:var(--ink);border-radius:9px;padding:6px 9px;font:500 var(--sp13,13px)/1 var(--ui,system-ui);cursor:pointer;white-space:nowrap;flex:none}
 .bk-langmenu{position:fixed;z-index:70;background:var(--chrome);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.22);padding:6px;min-width:220px;display:flex;flex-direction:column}
+:root[data-text="larger"] .bk-langmenu{max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto}
 .bk-langmenu button{border:0;background:none;text-align:left;padding:11px 12px;border-radius:8px;cursor:pointer;display:flex;gap:12px;align-items:center;font:var(--sp15,15px) var(--ui,system-ui);color:inherit}
+:root[data-text="larger"] .bk-langmenu button span{min-width:0;overflow-wrap:break-word}
 .bk-langmenu button:hover,.bk-langmenu button:focus-visible{background:var(--chrome-2)}
 .bk-langmenu button[aria-checked="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}`;
 document.head.appendChild(css);
