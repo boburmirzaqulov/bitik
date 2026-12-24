@@ -670,12 +670,15 @@ class Workshop:
 
     def other_guard(self, allow='', sources=None, files=None, then=()):
         """The guard in a clean copy of the repository: with more in its allow-lists, other app sources, or other files (path:
-        new content, a change, or None to delete it). Nothing of that is committed; `then` is a git command to end with."""
+        new content, a change, or None to delete it). Only the guard's own copy is committed; `then` is a git command to end with."""
         root = self.folder() / 'repository'
         shutil.copytree(self.repository, root)
         text = GUARD.read_text(encoding='utf-8')
         assert text.count('\nTHIS = ') == 1
         (root / 'tests' / GUARD.name).write_text(text.replace('\nTHIS = ', '\n%s\nTHIS = ' % allow), encoding='utf-8')
+        # the guard counts itself among the sources of a release: its changed copy is committed, the rest below is not
+        self.git(root, 'add', 'tests/' + GUARD.name)
+        self.git(root, 'commit', '-q', '--allow-empty', '-m', 'the guard under test')
         for name, change in [*(('app/src/main/' + n, c) for n, c in (sources or {}).items()), *(files or {}).items()]:
             path = root / source_place(name)
             if change is None:
