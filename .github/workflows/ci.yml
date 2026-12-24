@@ -93,6 +93,11 @@ jobs:
       - name: The tool agrees with itself on this machine
         run: node tests/parity/run.js --demo
 
+      # Then the real ones: every piece of tests/parity/targets.js that has a Compose version (native: true), at two
+      # screen widths, light and dark, and in the other languages where the length of the text matters.
+      - name: Every native piece looks like its web piece
+        run: node tests/parity/run.js
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
