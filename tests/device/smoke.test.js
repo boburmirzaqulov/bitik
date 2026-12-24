@@ -255,12 +255,19 @@ scenario('starring a PDF and a Word file keeps a cover for each; unstarring dele
     d.tap(m, m.find(ui(label)));
     if (next) await d.waitScreen('the menu closed', s => !s.has(ui(label)));
   };
+  /* starring asks what to call the favourite, the file's own name filled in: the button keeps it */
+  const starNew = async () => {
+    await star('Tanlanganlarga qöşiş', false);
+    const q = await d.waitScreen('the name dialog', s => s.has(ui('Nomi')) && s.onScreen(s.find(ui('Saqlaş'))));
+    d.tap(q, q.find(ui('Saqlaş')));
+    await d.waitScreen('the name dialog closed', s => !s.has(ui('Saqlaş')));
+  };
   for (const [file, shown] of [['qidiruv.pdf', PDF], ['qidiruv.docx', DOCX]]) {
     const before = notes(SAVED).length;
     d.sendFromCaller(file, { persist: true });
     await d.waitScreen(`${file} in the viewer`, shown);
     await d.waitResumed(OPEN);
-    await star('Tanlanganlarga qöşiş', true);
+    await starNew();
     await d.waitFor(`the cover of ${file} to be saved`, () => notes(SAVED).length > before || new d.Miss(JSON.stringify(d.appNotes().slice(-6))), { timeout: 30000, interval: 1000 });
     const size = +notes(SAVED).pop().match(/\d+/)[0];
     assert.ok(size > 500 && size <= 80 * 1024, `a real picture, within the cap: ${size} B`);

@@ -102,7 +102,8 @@ test('each row does its job: find, share, another app, favourites, edit, file in
   // favourites: the star row adds, says so, and next time offers to remove
   await openMenu(page);
   assert.equal(await rowText(page, 'fav'), 'Tanlanganlarga qöşiş');
-  await page.click('.vs-row[data-row="fav"]'); await closedMenu(page); await page.waitForTimeout(300);
+  await page.click('.vs-row[data-row="fav"]'); await closedMenu(page);
+  await page.click('.vdlg [data-a="ok"]'); await page.waitForTimeout(300);          // the name it asks for: the file's own (favname.test.js)
   assert.equal((await calls(page, 'favAdd')).length, 1);
   assert.match(await app.text(page, '.toast'), /Tanlanganlarga qöşildi/);
   await openMenu(page);

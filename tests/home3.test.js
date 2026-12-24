@@ -57,7 +57,7 @@ test('keyboard: the focus goes header → search → shelf → list → floating
   }
   assert.deepEqual(seen, ['setBtn', 'hq', 'favMore', 'cov', 'cov', 'cov', 'cov', 'cov', ...RECENT.map(() => 'row'), 'newBtn', 'openBtn']);
   // every control has a name; the covers are named by the file
-  assert.equal(await page.locator('#favList').getByRole('button', { name: 'Ijara.pdf', exact: true }).count(), 1);
+  assert.equal(await page.locator('#favList').getByRole('button', { name: 'Ijara', exact: true }).count(), 1);
   assert.equal(await page.locator('#recent').getByRole('button', { name: 'Ariza.docx', exact: true }).count(), 1);
   assert.equal(await page.getAttribute('#newBtn', 'aria-label'), 'Yangi hujjat yoziş');
   assert.equal(await page.textContent('#openBtn'), 'Fayl oçiş');
@@ -158,7 +158,7 @@ test('pictures: a cover shows BitikThumbs.src(name|size) or a generic sheet; ima
   const page = await open({ thumbs: true, fav: 4, extra: `window.__thumbs = { 'Ijara.pdf|4000': ${JSON.stringify(PIC('#c33'))}, 'Surat.jpg|3000': ${JSON.stringify(PIC('#3c3'))}, 'Hisobot.xlsx|5000': '' };` });
   await page.waitForTimeout(200);
   const covers = () => page.$$eval('#favList .cov', bs => bs.map(b => { const pg = b.querySelector('.cov-pg'), img = pg.querySelector('img'); return [b.querySelector('.cov-n').textContent, img ? 'img' : 'generic', getComputedStyle(pg.querySelector('.cov-chip')).display]; }));
-  assert.deepEqual(await covers(), [['Ijara.pdf', 'img', 'block'], ['Hisobot.xlsx', 'generic', 'none'], ['Surat.jpg', 'img', 'block'], ['Tanlangan 4.pdf', 'generic', 'none']]);
+  assert.deepEqual(await covers(), [['Ijara', 'img', 'block'], ['Hisobot', 'generic', 'none'], ['Surat', 'img', 'block'], ['Tanlangan 4', 'generic', 'none']]);
   const img = await page.$eval('#favList .cov-pg img', i => ({ alt: i.getAttribute('alt'), loading: i.loading, decoding: i.decoding, fit: getComputedStyle(i).objectFit, at: getComputedStyle(i).objectPosition, w: i.getBoundingClientRect().width }));
   assert.deepEqual({ ...img, w: img.w > 80 }, { alt: '', loading: 'lazy', decoding: 'async', fit: 'cover', at: '50% 0%', w: true });
   // the generic cover: the type in a big soft tag
@@ -178,7 +178,7 @@ test('pictures: a cover shows BitikThumbs.src(name|size) or a generic sheet; ima
   // a picture that cannot be loaded: the generic cover comes back
   await page.evaluate(() => { window.__thumbs['Ijara.pdf|4000'] = '/__thumb/missing.jpg'; document.dispatchEvent(new CustomEvent('bitik:thumb', { detail: { key: 'Ijara.pdf|4000' } })); });
   await page.waitForTimeout(500);
-  assert.deepEqual((await covers())[0], ['Ijara.pdf', 'generic', 'none']);
+  assert.deepEqual((await covers())[0], ['Ijara', 'generic', 'none']);
   // nothing at all for unknown keys or bad events
   await page.evaluate(() => { document.dispatchEvent(new CustomEvent('bitik:thumb', { detail: { key: 'nope|1' } })); document.dispatchEvent(new CustomEvent('bitik:thumb')); });
   assert.deepEqual(page.errors.filter(e => !/missing\.jpg|404/.test(e)), []);
@@ -275,7 +275,7 @@ test('language: the home page is built again in place, pictures and all', { time
     assert.equal(await page.getAttribute('#recent .rs', 'aria-label'), star, l);
     assert.equal(await page.getAttribute('#hq', 'placeholder'), ph, l);
     assert.equal(await page.locator('#favList .cov-pg img').count(), 1, l + ': the picture is gone');
-    assert.deepEqual(await page.$$eval('#favList .cov-n', x => x.slice(0, 2).map(e => e.textContent)), ['Ijara.pdf', 'Hisobot.xlsx'], l + ': file names were translated');
+    assert.deepEqual(await page.$$eval('#favList .cov-n', x => x.slice(0, 2).map(e => e.textContent)), ['Ijara', 'Hisobot'], l + ': file names were translated');
   }
   assert.deepEqual(page.errors, []);
   await page.context().close();

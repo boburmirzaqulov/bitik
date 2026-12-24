@@ -93,7 +93,7 @@ test('favourites: a shelf only when there are some; more than 4: "Hammasi · N" 
   page = await open({ fav: 6 });
   const covers = () => page.$$eval('#favList .cov-n', x => x.map(e => e.textContent));
   const rows = () => page.$$eval('#favList>li', ls => new Set(ls.map(l => Math.round(l.getBoundingClientRect().top))).size);
-  assert.deepEqual(await covers(), ['Tanlangan 1.pdf', 'Tanlangan 2.pdf', 'Tanlangan 3.pdf', 'Tanlangan 4.pdf', 'Tanlangan 5.pdf', 'Tanlangan 6.pdf']);
+  assert.deepEqual(await covers(), ['Tanlangan 1', 'Tanlangan 2', 'Tanlangan 3', 'Tanlangan 4', 'Tanlangan 5', 'Tanlangan 6']);
   assert.equal(await rows(), 1, 'the strip is not one row');
   const more = page.locator('#favMore');
   assert.equal(await more.textContent(), 'Hammasi · 6');
@@ -118,10 +118,13 @@ test('the hold sheet of a recent row adds the file to favourites through the pho
   assert.equal(await row.locator('.rs').count(), 0);
   await row.locator('.rmain').dispatchEvent('contextmenu');
   await page.locator('.act-sheet button', { hasText: 'Tanlanganlarga qöşiş' }).click();
+  // it asks what to call the favourite, the file's name filled in: one tap keeps it
+  assert.equal(await page.inputValue('#fnIn'), 'Surat');
+  await page.click('.vdlg [data-a="ok"]');
   await page.waitForTimeout(300);
   assert.deepEqual((await calls(page, 'openUri')).map(c => c[0]), [U(3)]);
   assert.deepEqual((await calls(page, 'favAdd')).map(c => c[0]), ['tk/3']);
-  assert.deepEqual(await page.$$eval('#favList .cov-n', x => x.map(e => e.textContent)), ['Surat.jpg']);
+  assert.deepEqual(await page.$$eval('#favList .cov-n', x => x.map(e => e.textContent)), ['Surat']);
   assert.equal(await row.locator('.rs').count(), 1, 'no star on the row of a favourite');
   assert.equal(await row.locator('.rs').getAttribute('aria-label'), 'Tanlangan');
   assert.match(await row.locator('.rmain').getAttribute('aria-describedby'), /rr\d+/, 'the star and time do not describe the row');
