@@ -125,15 +125,17 @@ jobs:
         id: lint
         run: ./gradlew --console=plain :app:lintRelease
 
-      # After a failure: the full report, or the short one of the fatal checks that the build step runs by itself
-      # (lintVital). The warnings of a passing run can be seen with the same command on any computer.
+      # After a failure, what Gradle wrote about it: the full lint report or the short one of the fatal checks
+      # that the build step runs by itself (lintVital), and which download did not match its checksum.
+      # The warnings of a passing run can be seen with the same commands on any computer.
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: lint-report
+          name: build-reports
           path: |
             app/build/reports/lint-results-*
             app/build/intermediates/lint_vital_intermediate_text_report/
+            build/reports/dependency-verification/
           retention-days: 7
           if-no-files-found: ignore
 

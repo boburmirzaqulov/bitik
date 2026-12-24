@@ -95,9 +95,13 @@ mumkin (qaysi `bash` ishlatilishini `-Pbitik.bash=<yoʻl>` bilan koʻrsatsa boʻ
 roʻyxatda yoʻq yoki mos kelmagan faylni Gradle rad etadi. `gradle/libs.versions.toml` da versiya oʻzgargach:
 
 ```bash
-./gradlew --write-verification-metadata sha256 help :app:bundleRelease :app:lintRelease :app:assembleDebug :app:lintDebug
+./gradlew --gradle-user-home "$(mktemp -d)" --no-daemon --no-build-cache --rerun-tasks --write-verification-metadata sha256 \
+  help :app:bundleRelease :app:lintRelease :app:assembleDebug :app:lintDebug
 git diff gradle/verification-metadata.xml     # har bir yangi yozuvni koʻrib chiqing
 ```
+
+Boʻsh Gradle keshi (`--gradle-user-home`) va `--rerun-tasks` shart: kesh toʻla boʻlsa, Gradle ayrim yordamchi fayllarni
+(ota POM va BOM) roʻyxatga yozmaydi va toza kompyuterda (CI) yigʻish «Dependency verification failed» bilan toʻxtaydi.
 
 Buyruq vazifalarni haqiqatan bajaradi, shuning uchun Android SDK va `./setup-libs.sh` kerak. U yangi yozuvlarni qoʻshadi,
 eski versiyalarnikini oʻchirmaydi: ularni qoʻlda olib tashlang. `aapt2` uchun faqat buyruq ishlagan operatsion tizimning
