@@ -25,6 +25,10 @@ let env;
    log lines, sometimes without killing the process (a caught Throwable, a listener that is never called again). */
 const LINKAGE = /java\.lang\.(VerifyError|NoSuchMethodError|NoSuchFieldError|NoClassDefFoundError|ClassNotFoundException|IncompatibleClassChangeError|AbstractMethodError|IllegalAccessError|UnsatisfiedLinkError|ExceptionInInitializerError)/;
 
+/* The WebView runs inside the app's process and logs under tags of its own; what it misses in itself (the old one
+   looks for an optional class of its own at every start) is not the app's. */
+const WEBVIEW_OWN = /^\S+ \S+\s+\d+\s+\d+ \w (cr_\w+|chromium|WebViewFactory)\s*:/;
+
 function scenario(name, fn) {
   test(name, { timeout: 240000 }, async t => {
     let log;
@@ -33,7 +37,7 @@ function scenario(name, fn) {
       await fn(t);
       log = d.readLog();
       assert.deepEqual(d.problems(log), [], 'crash or ANR in the log');
-      assert.deepEqual(d.appLog(log).split('\n').filter(l => LINKAGE.test(l)).slice(0, 5), [], 'a class or method of the app did not load on this Android');
+      assert.deepEqual(d.appLog(log).split('\n').filter(l => LINKAGE.test(l) && !WEBVIEW_OWN.test(l)).slice(0, 5), [], 'a class or method of the app did not load on this Android');
       assert.ok(d.pidof(PKG), 'Bitik\'s process is gone at the end of the scenario');
       if (process.env.BITIK_DEVICE_EVIDENCE) d.capture('passed/' + name, log);
     } catch (e) {
