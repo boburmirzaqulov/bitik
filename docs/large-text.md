@@ -44,6 +44,7 @@ Below 80 % the smallest letters (10 sp) would fall under 8 px, the least a WebVi
 | a length that follows a text | in the same element `em`; elsewhere `calc(36px * var(--x10,1))`: 36 px, times what 10 sp grow by |
 | … by half of it, and never less than at 100 % | `max(84px, calc(84px * (1 + (var(--x12,1) - 1) / 2)))`: 84 px, 126 px at 200 % |
 | a rule for larger text only | `:root[data-text="larger"] .x{…}`: there above 100 %, not at 100 % or below |
+| a rule for smaller text only | `:root[data-text="smaller"] .x{…}`: there below 100 % only. This is where a control is kept from shrinking with its letters (`min-height`, a larger padding). Never write such a number ungated: a `min-height` read off a rendered text is right for one font on one machine and makes the control 1 px taller at 100 % on a phone whose font has other line metrics; and a `padding:max(…)` that an old WebView cannot compute leaves the control with no padding at all |
 | other layout when the text needs more room | `flex-wrap` with a sensible `flex-basis`; or `@container` in `em`, below |
 | a word that is broken only if it must be | `overflow-wrap:break-word`. `anywhere` also lets a flex item shrink to one letter |
 
