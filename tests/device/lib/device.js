@@ -275,7 +275,11 @@ async function prepareDevice({ bitikApk, callerApk }) {
     home();
     homeComponent = (await waitFor('the launcher after Home', () => { const r = resumed(); return r && !r.component.startsWith(PKG + '/') && r; }, { timeout: 20000 })).component;
   }
-  const wv = (sh('dumpsys webviewupdate').match(/Current WebView package \(name, version\): \((.*)\)/) || [])[1];
+  let wv = (sh('dumpsys webviewupdate', { allowFail: true }).match(/Current WebView package \(name, version\): \((.*)\)/) || [])[1];
+  for (const p of wv ? [] : ['com.google.android.webview', 'com.android.webview']) {      // an old system does not say: ask the package
+    const v = (sh(`dumpsys package ${p}`, { allowFail: true }).match(/versionName=(\S+)/) || [])[1];
+    if (v) { wv = `${p}, ${v}`; break; }
+  }
   const locale = sh('getprop persist.sys.locale').trim() || sh('getprop ro.product.locale').trim();
   return { sdk: sh('getprop ro.build.version.sdk').trim(), webview: wv || '?', locale, launcher: homeComponent };
 }
