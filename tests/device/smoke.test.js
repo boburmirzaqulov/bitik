@@ -313,9 +313,17 @@ scenario('the native copy of the lists is in step: after starring and renaming, 
   await d.waitScreen('the name dialog closed', s => !s.has(ui('Saqlaş')));
   await tapOn('the ⋮ button again', 'Boşqa amallar');
   await tapOn('the document menu of a favourite', 'Nomini özgartiriş');
-  // the field comes with the old name in it: its own clear button empties it and gives it the focus, then goes away
-  await tapOn('the rename dialog', 'Tozalaş', s => s.has(ui('Nomi')) && s.has(ui('Saqlaş')));
-  await d.waitScreen('the emptied field', s => s.has(ui('Nomi')) && s.has(ui('Saqlaş')) && !s.has(ui('Tozalaş')));
+  // The field comes with the old name in it: its own clear button empties it and gives it the focus, then goes away.
+  // The dialog is still moving when it first shows (it slides in, then the keyboard pushes it up), and a tap aimed at
+  // where the button was a moment ago lands beside it: aim again, at the button's present place, until it is gone.
+  await d.waitFor('the emptied field', () => {
+    const s = d.screen();
+    if (!s || !(s.has(ui('Nomi')) && s.has(ui('Saqlaş')))) return new d.Miss(s ? s.toString() : '(no dump)');
+    const clear = s.find(ui('Tozalaş'));
+    if (!clear) return s;
+    if (s.onScreen(clear)) d.tap(s, clear);
+    return new d.Miss(s.toString());
+  }, { interval: 1200 });
   d.sh('input text Shartnoma7');
   await tapOn('the new name alone in the field, the button in reach', 'Saqlaş', s => s.has(/^Shartnoma7\b/));
   await d.waitScreen('the new name in the top bar', s => s.has('Shartnoma7') && !s.has(ui('Saqlaş')));

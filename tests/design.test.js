@@ -98,10 +98,10 @@ test('a line of text is as wide in Compose as in the browser', { timeout: 60000 
   assert.equal(web.length, strings.length * styles.length);
   const rows = web.map((w, k) => ({ style: styles[Math.floor(k / strings.length)], text: strings[k % strings.length], web: +(w * DPR).toFixed(1), compose: +native[k].toFixed(1), diff: +(native[k] - w * DPR).toFixed(1) }));
   if (process.env.BITIK_TABLE) console.table(rows);
-  for (const r of rows) {
-    assert.ok(r.web > 200, `the browser measured nothing: ${JSON.stringify(r)}`);
-    assert.ok(Math.abs(r.diff) <= 2, `differs by more than 2 device pixels: ${JSON.stringify(r)}`);
-  }
+  for (const r of rows) assert.ok(r.web > 200, `the browser measured nothing: ${JSON.stringify(r)}`);
+  /* all of them at once: one line says little about whether a font, a script or this machine's browser is the cause */
+  const off = rows.filter(r => Math.abs(r.diff) > 2);
+  assert.equal(off.length, 0, `differ by more than 2 device pixels (${off.length} of ${rows.length}):\n` + off.map(r => JSON.stringify(r)).join('\n'));
 });
 
 test('lines are as tall in Compose as in the browser', { timeout: 60000 }, async () => {
