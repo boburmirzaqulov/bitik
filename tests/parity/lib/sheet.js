@@ -1,25 +1,32 @@
 'use strict';
 /* The two functions that run INSIDE the page (sent there by capture.js, so they may use nothing from outside themselves). */
 
-/** Text as large as Compose makes it when the phone's font size is `percent` % (100 or 130): only font sizes change, boxes
- *  given in px stay. Large text grows less than small text there: the table is the one of Compose (and Android 14) for 1.3,
- *  sp -> dp, with straight lines between the points. A plain × 1.3 would make every size above 14 sp differ from the native one.
- *  Note: the shipped app pins its WebView to 100 %, so this shows what the layout does with larger text, not what users see
- *  today. The tests' own `body.style.zoom` enlarges everything, boxes too, which is a different thing. */
+/** Text as large as Compose would make it at the phone's font size of 130 % (only for the optional large-text variants).
+ *  The shipped app pins its WebView to 100 %: nobody can see the web app like this. The table is Compose's own for 1.3,
+ *  sp -> dp, with straight lines between the points, so these pictures follow the native side's rules, not the web's. They
+ *  show what a layout does with larger text; they are no evidence of what the web app looks like. */
 function setTextSize(percent) {
   const SP = [0, 8, 10, 12, 14, 18, 20, 24, 30, 100], DP = [0, 10.4, 13, 15.6, 18.8, 21.6, 23.6, 26.4, 30, 100];
   if (percent !== 100 && percent !== 130) throw new Error('no text size table for ' + percent + ' %');
   const grown = v => { const i = Math.max(1, SP.findIndex(s => s >= v)); return DP[i - 1] + (v - SP[i - 1]) / (SP[i] - SP[i - 1]) * (DP[i] - DP[i - 1]); };
   const all = [...document.body.querySelectorAll('*')].filter(e => !e.closest('svg') || e.tagName === 'svg');
-  for (const e of all) if (e.__fs !== undefined) { e.style.fontSize = e.__fs; delete e.__fs; }
+  for (const e of all) if (e.__fs !== undefined) { if (e.__fs === null) e.removeAttribute('style'); else e.setAttribute('style', e.__fs); delete e.__fs; }
   if (percent === 100) return;
   const sizes = all.map(e => parseFloat(getComputedStyle(e).fontSize));          // read everything before the first change: sizes inherit
-  all.forEach((e, i) => { e.__fs = e.style.fontSize; e.style.setProperty('font-size', grown(sizes[i]) + 'px', 'important'); });
+  all.forEach((e, i) => { e.__fs = e.getAttribute('style'); e.style.setProperty('font-size', grown(sizes[i]) + 'px', 'important'); });
 }
 
-/** The spec sheet of one element: geometry in CSS px (= dp) relative to the element, and the styles that differ from "nothing". */
-function specSheet(sel) {
-  const root = document.querySelector(sel), R = root.getBoundingClientRect();
+/** Moves something away from the edge of the screen, so that all of a shadow is on the picture; the piece itself must not change. */
+function moveAside(root, move) {
+  const e = document.querySelector(move.sel); if (!e) throw new Error('nothing to move at ' + move.sel);
+  const r = root.getBoundingClientRect(), was = e.getAttribute('style'); Object.assign(e.style, move.style);
+  const q = root.getBoundingClientRect(); if (Math.abs(q.width - r.width) > .02 || Math.abs(q.height - r.height) > .02) throw new Error('moving ' + move.sel + ' changed the size of the piece');
+  window.__moved = [e, was];
+}
+
+/** The spec sheet of one element (a DOM node): geometry in CSS px (= dp) relative to the element, and the styles that differ from "nothing". */
+function specSheet(root) {
+  const R = root.getBoundingClientRect();
   const r2 = v => Math.round(v * 100) / 100;
   const px = s => r2(parseFloat(s) || 0);
   const hex = n => Math.round(n).toString(16).padStart(2, '0').toUpperCase();
@@ -76,9 +83,17 @@ function specSheet(sel) {
     const m = cv.measureText(s), o = {}; for (const k of ['width', 'fontBoundingBoxAscent', 'fontBoundingBoxDescent', 'actualBoundingBoxLeft', 'actualBoundingBoxRight', 'actualBoundingBoxAscent', 'actualBoundingBoxDescent']) o[k] = m[k] / D;
     return o;
   }
+  /* The letters of a line one by one, [letter, left, width], for judging each by itself. Where the line ends in "…", the
+     letters behind it are not on the screen; what is (the dots and a letter cut off, if any) becomes one last cell. */
+  function cells(chars, clip, more, c) {
+    const dots = more || chars[chars.length - 1].right > clip.right + .05 ? ink('…', c).width : 0, shown = dots ? chars.filter(k => k.right <= clip.right - dots + .05) : chars;
+    const g = shown.map(k => [k.ch, r2(k.left - R.left), r2(k.right - k.left)]);
+    if (dots) { const from = shown.length ? shown[shown.length - 1].right : chars[0].left; g.push(['…', r2(from - R.left), r2(Math.min(clip.right, from + dots + 3) - from)]); }
+    return g;
+  }
   const textEls = [];
   function texts(el, c) {
-    const out = [], clip = clipOf(el);
+    const out = [], clip = clipOf(el), clamp = c.webkitLineClamp !== 'none', dotted = c.textOverflow === 'ellipsis' || clamp;
     for (const t of el.childNodes) {
       if (t.nodeType !== 3 || !t.data.trim()) continue;
       const lines = [], rg = document.createRange();
@@ -86,27 +101,37 @@ function specSheet(sel) {
         rg.setStart(t, i); rg.setEnd(t, i + 1);
         const r = [...rg.getClientRects()].find(q => q.width) || null; if (!r) continue;          // collapsed white space has no box
         const L = lines[lines.length - 1];
-        if (L && Math.abs(L.top - r.top) < r.height / 2) { L.text += t.data[i]; L.left = Math.min(L.left, r.left); L.right = Math.max(L.right, r.right); }
-        else lines.push({ text: t.data[i], left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+        const ch = { ch: t.data[i], left: r.left, right: r.right };
+        if (L && Math.abs(L.top - r.top) < r.height / 2) { L.chars.push(ch); L.text += t.data[i]; L.left = Math.min(L.left, r.left); L.right = Math.max(L.right, r.right); }
+        else lines.push({ chars: [ch], text: t.data[i], left: r.left, right: r.right, top: r.top, bottom: r.bottom });
       }
-      for (const L of lines) {
+      const seen = lines.filter(L => L.top < clip.bottom - 1 && L.bottom > clip.top + 1 && L.left < clip.right);          // lines behind "…" have boxes too, below the visible part
+      for (const L of seen) {
         const m = ink(L.text.trimEnd(), c), base = L.top + ((L.bottom - L.top) - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent;
         out.push({ text: L.text, box: box({ left: L.left, top: L.top, width: L.right - L.left, height: L.bottom - L.top }), baseline: r2(base - R.top),
           ink: { x: r2(L.left - m.actualBoundingBoxLeft - R.left), y: r2(base - m.actualBoundingBoxAscent - R.top), w: r2(m.actualBoundingBoxLeft + m.actualBoundingBoxRight), h: r2(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) },
-          visible: box(cut(L, clip)) });
+          visible: box(cut(L, clip)), glyphs: cells(L.chars, dotted ? clip : { right: 1e9 }, clamp && L === seen[seen.length - 1] && seen.length < lines.length, c) });
       }
     }
     return out;
   }
   function pseudo(el, which) {
     const c = getComputedStyle(el, which); if (c.content === 'none' || c.content === 'normal') return null;
-    return { el: which, size: { w: px(c.width), h: px(c.height) }, ...(c.position === 'absolute' ? { at: { left: px(c.left), top: px(c.top) } } : {}), ...style(c) };
+    const o = { el: which, size: { w: px(c.width), h: px(c.height) }, ...style(c) };
+    if (c.position === 'absolute') {          // its place: from the parent's padding box, then the transform (only a move is expected)
+      const b = el.getBoundingClientRect(), pc = getComputedStyle(el), m = new DOMMatrix(c.transform === 'none' ? '' : c.transform); o.at = { left: px(c.left), top: px(c.top) };
+      if (m.a === 1 && m.b === 0 && m.c === 0 && m.d === 1) o.box = box({ left: b.left + parseFloat(pc.borderLeftWidth) + parseFloat(c.left) + m.e, top: b.top + parseFloat(pc.borderTopWidth) + parseFloat(c.top) + m.f, width: parseFloat(c.width), height: parseFloat(c.height) });
+    }
+    return o;
   }
   function node(el, isRoot) {
     const c = getComputedStyle(el), b = el.getBoundingClientRect();
     if (c.display === 'none' || c.visibility === 'hidden' || (!isRoot && (b.width <= 1 || b.height <= 1))) return null;          // 1 px: text for screen readers only
     const o = { el: el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + [...el.classList].map(x => '.' + x).join(''), box: box(b), ...style(c) };
-    if (el.tagName.toLowerCase() === 'svg') { o.color = color(c.color); o.svg = el.outerHTML.replace(/\s(class|aria-hidden|id)="[^"]*"/g, ''); return o; }          // the drawing itself: the icon is rebuilt from it
+    if (el.tagName.toLowerCase() === 'svg') {
+      o.color = color(c.color); o.svg = el.outerHTML.replace(/\s(class|aria-hidden|id|style)="[^"]*"/g, '');
+      if ([...el.querySelectorAll('*'), el].some(e => ['fill', 'stroke'].some(k => { const v = e.getAttribute(k); return v && !/^(none|currentColor)$/.test(v); }))) o.manyColours = true;          // a flag, a logo: no single ink
+      return o; }          // the drawing itself: the icon is rebuilt from it
     if (el.tagName === 'IMG') { o.image = { fit: c.objectFit, position: c.objectPosition }; return o; }
     const tx = texts(el, c);
     if (tx.length) { o.font = font(c, true); o.text = tx; if (c.textAlign !== 'start') o.textAlign = c.textAlign; if (c.whiteSpace !== 'normal') o.whiteSpace = c.whiteSpace; if (c.textOverflow === 'ellipsis') o.ellipsis = true;
@@ -117,7 +142,11 @@ function specSheet(sel) {
       // the letters are in the browser's own shadow tree, out of reach of a Range: the line is centred in the field
       const s = el.value || el.placeholder, m = ink(s, c), h = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent, l = b.left + parseFloat(c.borderLeftWidth) + parseFloat(c.paddingLeft), room = b.right - parseFloat(c.borderRightWidth) - parseFloat(c.paddingRight) - l;
       const top = b.top + (b.height - h) / 2, w = Math.min(m.width, room);
-      if (s) { o.text = [{ text: s, box: box({ left: l, top, width: m.width, height: h }), baseline: r2(top + m.fontBoundingBoxAscent - R.top), visible: box({ left: l, top, width: w, height: h }), color: empty ? color(ph.color) : color(c.color) }]; textEls.push(el); }
+      if (s) {
+        const base = top + m.fontBoundingBoxAscent, chars = [...s].map((ch, i) => ({ ch, left: l + ink(s.slice(0, i), c).width, right: l + ink(s.slice(0, i + 1), c).width }));
+        o.text = [{ text: s, box: box({ left: l, top, width: m.width, height: h }), baseline: r2(base - R.top), ink: { x: r2(l - m.actualBoundingBoxLeft - R.left), y: r2(base - m.actualBoundingBoxAscent - R.top), w: r2(m.actualBoundingBoxLeft + m.actualBoundingBoxRight), h: r2(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) },
+          visible: box({ left: l, top, width: w, height: h }), color: empty ? color(ph.color) : color(c.color), glyphs: cells(chars, { right: c.textOverflow === 'ellipsis' ? l + room : 1e9 }, false, c) }]; textEls.push(el);
+      }
     }
     const kids = [pseudo(el, '::before'), ...[...el.children].map(k => node(k, false)), pseudo(el, '::after')].filter(Boolean);
     if (kids.length) o.children = kids;
@@ -125,8 +154,13 @@ function specSheet(sel) {
   }
   const tree = node(root, true);
   window.__parityText = textEls;          // capture.js asks the browser which font files really drew these
-  let bg = null; for (let e = root.parentElement; e && !bg; e = e.parentElement) { const c = color(getComputedStyle(e).backgroundColor); if (c !== 'transparent') bg = c; }
-  return { behind: bg, rect: { x: R.left, y: R.top, w: R.width, h: R.height }, root: tree };
+  // the colour behind the piece: the backgrounds of its ancestors laid over each other, down to the first opaque one (a dialog's scrim is not)
+  const stack = []; for (let e = root.parentElement; e; e = e.parentElement) { const m = getComputedStyle(e).backgroundColor.match(/[\d.]+/g).map(Number), al = m.length > 3 ? m[3] : 1; if (al) stack.push([m, al]); if (al === 1) break; }
+  let under = [255, 255, 255]; for (const [m, al] of stack.reverse()) under = under.map((v, i) => v + (m[i] - v) * al);
+  // how far the shadows reach: a CSS blur of B is a Gaussian with sigma B / 2, gone after three sigmas
+  const reach = { left: 0, top: 0, right: 0, bottom: 0 };
+  for (const s of tree.shadow || []) if (!s.inset) { const e = 1.5 * s.blur + s.spread; for (const [k, v] of [['left', e - s.x], ['right', e + s.x], ['top', e - s.y], ['bottom', e + s.y]]) reach[k] = Math.max(reach[k], Math.ceil(v)); }
+  return { behind: '#' + under.map(hex).join(''), reach, rect: { x: R.left, y: R.top, w: R.width, h: R.height }, root: tree };
 }
 
-module.exports = { setTextSize, specSheet };
+module.exports = { setTextSize, moveAside, specSheet };

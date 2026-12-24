@@ -1,0 +1,67 @@
+package uz.bitik.gallery.parity
+
+import android.content.res.Configuration.UI_MODE_NIGHT_NO
+import android.content.res.Configuration.UI_MODE_NIGHT_YES
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+// What a preview needs to be compared with the web app by tests/parity (its README has the whole workflow).
+//
+// The preview of a target is a function named after it (btn-primary -> BtnPrimary) in this package, with @PreviewTest and
+// the annotations below. A preview's name is the variant id of tests/parity/targets.js, which is how the pictures are
+// found: no dots in it, the render tool cuts file names there. The screen comes from `device`, not from widthDp: the
+// picture is then as large as the piece, while the piece is given the width it has on such a phone.
+
+private const val W360 = "spec:width=360dp,height=800dp,dpi=420"
+private const val W412 = "spec:width=412dp,height=892dp,dpi=420"
+
+/** Uzbek, a 360 dp phone, light and dark. */
+@Preview(name = "w360-light-t100-uz", device = W360, locale = "uz", uiMode = UI_MODE_NIGHT_NO)
+@Preview(name = "w360-dark-t100-uz", device = W360, locale = "uz", uiMode = UI_MODE_NIGHT_YES)
+annotation class Parity360
+
+/** The same on a 412 dp phone. Every target is expected at both widths. */
+@Preview(name = "w412-light-t100-uz", device = W412, locale = "uz", uiMode = UI_MODE_NIGHT_NO)
+@Preview(name = "w412-dark-t100-uz", device = W412, locale = "uz", uiMode = UI_MODE_NIGHT_YES)
+annotation class Parity412
+
+/** The other languages: for the targets that list them (`langs`). In the preview [parityLang] says which one it is. */
+@Preview(name = "w360-light-t100-uzc", device = W360, locale = "b+uz+Cyrl", uiMode = UI_MODE_NIGHT_NO)
+@Preview(name = "w360-light-t100-kaa", device = W360, locale = "kaa", uiMode = UI_MODE_NIGHT_NO)
+@Preview(name = "w360-light-t100-ru", device = W360, locale = "ru", uiMode = UI_MODE_NIGHT_NO)
+@Preview(name = "w360-light-t100-en", device = W360, locale = "en", uiMode = UI_MODE_NIGHT_NO)
+annotation class ParityLanguages
+
+/** Text at 130 %: the optional group of `--large-text`, not part of the comparison today (README, "Large text"). */
+@Preview(name = "w360-light-t130-uz", device = W360, locale = "uz", uiMode = UI_MODE_NIGHT_NO, fontScale = 1.3f)
+@Preview(name = "w360-dark-t130-uz", device = W360, locale = "uz", uiMode = UI_MODE_NIGHT_YES, fontScale = 1.3f)
+annotation class ParityLargeText
+
+/** The app's language code for the preview's locale: uz, uzc (Uzbek in Cyrillic letters), kaa, ru, en. */
+@Composable
+fun parityLang(): String {
+    val l = LocalConfiguration.current.locales[0]
+    return if (l.language == "uz" && l.script == "Cyrl") "uzc" else l.language
+}
+
+/**
+ * Puts a piece where the web capture has it: on the colour [behind] it, no wider than the screen without its two
+ * [gutter]s, with [room] around it for its shadow (`behind` and `bleedDp` in the spec sheet).
+ */
+@Composable
+fun ParityStage(behind: Color, gutter: Dp = 0.dp, room: PaddingValues = PaddingValues(), content: @Composable () -> Unit) {
+    // from the configuration, not from the constraints: the renderer lays a preview out twice, and the second time the
+    // constraints are the size it found the first time
+    val widest = LocalConfiguration.current.screenWidthDp.dp - gutter * 2
+    Box(Modifier.background(behind).padding(room)) { Box(Modifier.widthIn(max = widest)) { content() } }
+}

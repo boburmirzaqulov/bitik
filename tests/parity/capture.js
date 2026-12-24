@@ -4,6 +4,7 @@
      node capture.js                       everything in targets.js
      node capture.js btn-primary toast     only these targets
      node capture.js --variant w360-light-t100-uz   only this variant (may be repeated)
+     node capture.js --large-text          also the optional 130 % variants
    For each target and variant: out/web/<target>/<variant>.png (the element at the preview renderer's 2.625 px per dp) and
    <variant>.json (the spec sheet). See README.md. */
 const fs = require('fs');
@@ -12,11 +13,12 @@ const { chromium } = require('playwright');
 const app = require('../lib/app');
 const { openNative } = require('../lib/native');
 const png = require('./lib/png');
-const { setTextSize, specSheet } = require('./lib/sheet');
+const { setTextSize, moveAside, specSheet } = require('./lib/sheet');
+const { webHash, assetsMatchWeb } = require('./lib/fresh');
 const T = require('./targets');
 
 const DPR = 2.625;          // 420 dpi, what the Compose previews are rendered at
-const OUT = path.join(__dirname, 'out', 'web');
+const OUT = process.env.PARITY_WEB || path.join(__dirname, 'out', 'web');
 
 const STEPS = {
   open: (n, file) => n.open(file, { uri: 'content://test.files/document/' + file }),
@@ -42,6 +44,17 @@ const withDevice = browser => ({
   }
 });
 
+/** Waits until the page has stopped changing: the same DOM, the same places and nothing animated or loading for 300 ms
+ *  (longer than the app's own short delays), after which what the last step started is done. */
+async function atRest(page) {
+  await page.evaluate(async () => {
+    const look = () => document.body.outerHTML.length + '|' + [...document.querySelectorAll('body *')].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height, getComputedStyle(e).opacity].join(); }).join(';')
+      + '|' + document.getAnimations().length + '|' + document.fonts.status + '|' + [...document.images].filter(i => !i.complete).length;
+    const now = () => performance.now(), t0 = now(); let was = look(), since = now();
+    while (now() - since < 300) { if (now() - t0 > 15000) throw new Error('the page does not come to rest'); await new Promise(r => setTimeout(r, 50)); const is = look(); if (is !== was) { was = is; since = now(); } }
+  });
+}
+
 /** Opens the app in a state. The returned page is at rest: no animation, no pending timer, fonts loaded. */
 async function reach(browser, stateName, { width, lang }) {
   const st = T.STATES[stateName];
@@ -55,7 +68,7 @@ async function reach(browser, stateName, { width, lang }) {
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
   });
   for (const [verb, ...args] of st.steps) await STEPS[verb](n, ...args);
-  await page.waitForTimeout(400);          // what the last step started (a list drawn again, a sheet's first frame)
+  await atRest(page);
   await page.evaluate(keep => {
     for (let i = setTimeout(() => {}); i >= window.__firstTimer; i--) clearTimeout(i);          // a toast and the page pill would leave by themselves: they stay
     if (!keep && document.activeElement) document.activeElement.blur();
@@ -63,66 +76,93 @@ async function reach(browser, stateName, { width, lang }) {
   return n;
 }
 
-/** Which font files the browser used for each text of the last spec sheet (a fallback font is a finding, not a detail). */
+/** Which font files the browser used for each text of the last spec sheet. */
 async function usedFonts(cdp) {
   const { result } = await cdp.send('Runtime.evaluate', { expression: '__parityText.length', returnByValue: true }), out = [];
   await cdp.send('DOM.getDocument', { depth: 0 });
   for (let i = 0; i < result.value; i++) {
-    const o = await cdp.send('Runtime.evaluate', { expression: `__parityText[${i}]` });
-    const { nodeId } = await cdp.send('DOM.requestNode', { objectId: o.result.objectId });
-    const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
-    for (const f of fonts) { const s = `${f.postScriptName || f.familyName}${f.isCustomFont ? '' : ' (system)'}`; if (!out.includes(s)) out.push(s); }
+    const { result: { objectId } } = await cdp.send('Runtime.evaluate', { expression: `__parityText[${i}]` });
+    const { nodeId } = await cdp.send('DOM.requestNode', { objectId }), ids = [nodeId];
+    // the text of a field is in the browser's own tree under the <input>
+    const { node } = await cdp.send('DOM.describeNode', { objectId, depth: -1, pierce: true }), deep = []; (function walk(n) { for (const k of [...(n.shadowRoots || []), ...(n.children || [])]) { deep.push(k.backendNodeId); walk(k); } })(node.nodeName === 'INPUT' ? node : {});
+    if (deep.length) ids.push(...(await cdp.send('DOM.pushNodesByBackendIdsToFrontend', { backendNodeIds: deep })).nodeIds);
+    let n = 0;
+    for (const id of ids) for (const f of (await cdp.send('CSS.getPlatformFontsForNode', { nodeId: id }).catch(() => ({ fonts: [] }))).fonts) { n++; const s = `${f.postScriptName || f.familyName}${f.isCustomFont ? '' : ' (system)'}`; if (!out.includes(s)) out.push(s); }
+    if (!n) throw new Error('the browser does not say which font drew text ' + i);
   }
   return out;
 }
 
-async function shoot(page, cdp, id, target, v, version) {
-  const what = `${id} ${T.variantId(v)}`;
-  const count = await page.locator(target.sel).filter({ visible: true }).count();
+const SIDES = ['left', 'top', 'right', 'bottom'];
+async function shoot(page, cdp, id, target, v) {
+  const what = `${id} ${T.variantId(v)}`, all = page.locator(target.sel).filter({ visible: true }), count = await all.count();
   if (count !== 1) throw new Error(`${what}: "${target.sel}" matches ${count} visible elements, not one`);
-  await page.evaluate(([sel, hide]) => {
+  const el = await all.elementHandle();          // from here on this element, not whatever the selector finds first
+  const missing = await el.evaluate((e, expect) => {
+    const flat = s => s.replace(/\s+/g, ' ').trim(), T = window.I18N.T, text = flat(e.textContent);
+    if (Array.isArray(expect)) return expect.filter(t => !text.includes(flat(t)) && !text.includes(flat(T(t))));
+    return [e, ...e.querySelectorAll('*')].some(x => [expect.label, T(expect.label)].includes(x.getAttribute('aria-label'))) ? [] : [expect.label];
+  }, target.expect);
+  if (missing.length) throw new Error(`${what}: this is not the expected element, it lacks "${missing.join('", "')}"`);
+  await page.evaluate(([root, hide, move]) => {
     window.__hidden = hide.flatMap(s => { const l = [...document.querySelectorAll(s)]; if (!l.length) throw new Error('nothing to hide at ' + s); return l; }); window.__hidden.forEach(e => { e.style.visibility = 'hidden'; });
-    document.querySelector(sel).scrollIntoView({ block: 'nearest' });
-  }, [target.sel, target.hide || []]);
+  }, [el, target.hide || []]);
+  if (target.move) await el.evaluate(moveAside, target.move);
+  await el.evaluate(e => e.scrollIntoView({ block: 'nearest' }));
   await page.evaluate(async () => { await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); if (document.fonts.status !== 'loaded') throw new Error('fonts are still loading'); });
-  const s = await page.evaluate(specSheet, target.sel), fonts = await usedFonts(cdp);
+  const s = await el.evaluate(specSheet), fonts = await usedFonts(cdp);
   // something lying over the element would be photographed as part of it
-  const over = await page.evaluate(sel => {
-    const el = document.querySelector(sel), r = el.getBoundingClientRect(), bad = [];
+  const over = await el.evaluate(el => {
+    const r = el.getBoundingClientRect(), bad = [];
     for (const fx of [.02, .25, .5, .75, .98]) for (const fy of [.1, .5, .9]) { const t = document.elementsFromPoint(r.left + r.width * fx, r.top + r.height * fy).find(e => getComputedStyle(e).pointerEvents !== 'none'); if (t && !el.contains(t) && !t.contains(el)) bad.push(t.id || t.className); }
     return bad;
-  }, target.sel);
+  });
   if (over.length) throw new Error(`${what}: covered by ${[...new Set(over)].join(', ')}`);
   const shot = png.decode(await page.screenshot({ animations: 'disabled', caret: 'hide' }));
   // the browser paints a box on whole device pixels: from the rounded left edge to the rounded right edge
-  const { rect } = s, bleed = Math.round((target.bleed || 0) * DPR), x0 = Math.round(rect.x * DPR), y0 = Math.round(rect.y * DPR), w = Math.round((rect.x + rect.w) * DPR) - x0, h = Math.round((rect.y + rect.h) * DPR) - y0;
-  let img; try { img = png.crop(shot, x0 - bleed, y0 - bleed, w + 2 * bleed, h + 2 * bleed); } catch (e) { throw new Error(`${what}: not wholly on the screen (${e.message})`); }
-  await page.evaluate(() => window.__hidden.forEach(e => { e.style.visibility = ''; }));
+  const { rect } = s, x0 = Math.round(rect.x * DPR), y0 = Math.round(rect.y * DPR), w = Math.round((rect.x + rect.w) * DPR) - x0, h = Math.round((rect.y + rect.h) * DPR) - y0;
+  const room = { left: x0, top: y0, right: shot.w - x0 - w, bottom: shot.h - y0 - h }, bleed = {}, cutAt = [];
+  for (const k of SIDES) { bleed[k] = Math.round(s.reach[k] * DPR); if (bleed[k] > room[k]) { if (!target.atEdge) throw new Error(`${what}: the shadow reaches past the ${k} edge of the screen: give the target a "move"`); bleed[k] = room[k]; cutAt.push(k); } }
+  if (room.left < 0 || room.top < 0 || room.right < 0 || room.bottom < 0) throw new Error(`${what}: not wholly on the screen`);
+  const img = png.crop(shot, x0 - bleed.left, y0 - bleed.top, w + bleed.left + bleed.right, h + bleed.top + bleed.bottom);
+  // around a piece with a shadow the picture must end in the plain background; otherwise the shadow is cut off or a neighbour is in it
+  const behind = [1, 3, 5].map(i => parseInt(s.behind.slice(i, i + 2), 16));
+  for (const k of SIDES) if (bleed[k] && !cutAt.includes(k)) for (let i = 0, n = k === 'left' || k === 'right' ? img.h : img.w; i < n; i++) {
+    const p = k === 'left' ? png.at(img, 0, i) : k === 'right' ? png.at(img, img.w - 1, i) : png.at(img, i, k === 'top' ? 0 : img.h - 1);
+    if (cutAt.length && (k === 'top' || k === 'bottom' ? i < 2 || i > n - 3 : false)) continue;
+    if (Math.max(...behind.map((v, c) => Math.abs(v - p[c]))) > 1) throw new Error(`${what}: the ${k} edge of the picture is ${png.hex(p)}, not the background ${s.behind}`);
+  }
+  await page.evaluate(() => { window.__hidden.forEach(e => { e.style.visibility = ''; }); if (window.__moved) { const [e, was] = window.__moved; if (was === null) e.removeAttribute('style'); else e.setAttribute('style', was); window.__moved = null; } });
+  const system = fonts.filter(f => f.endsWith('(system)')), known = target.systemFont && target.systemFont[v.lang];
+  if (system.length && !known) throw new Error(`${what}: drawn with a font of this machine, ${system.join(', ')}: not what a phone shows. Is assets/fonts complete? If the app's font really lacks these letters, say so in systemFont`);
+  if (known && !system.length) throw new Error(`${what}: the app's own font draws all of it now: remove its systemFont`);
   const dir = path.join(OUT, id); fs.mkdirSync(dir, { recursive: true });
-  const base = path.join(dir, T.variantId(v));
+  const base = path.join(dir, T.variantId(v)), dp = o => Object.fromEntries(SIDES.map(k => [k, +(o[k] / DPR).toFixed(2)]));
   fs.writeFileSync(base + '.png', png.encode(img));
-  fs.writeFileSync(base + '.json', JSON.stringify({
-    target: id, variant: { id: T.variantId(v), ...v }, selector: target.sel, state: target.state, app: version,
+  const sheet = JSON.stringify({
+    target: id, variant: { id: T.variantId(v), ...v }, selector: target.sel, state: target.state, made: webHash(id),
+    ...(known ? { notComparable: `${known}; drawn with ${system.join(', ')}` } : {}),
     units: 'dp (= CSS px); boxes are relative to the element; colours "#RRGGBB @alpha"',
-    picture: { px: [img.w, img.h], perDp: DPR, bleedDp: target.bleed || 0, elementPx: [w, h] },
+    picture: { px: [img.w, img.h], perDp: DPR, elementPx: [w, h], bleedPx: bleed, bleedDp: dp(bleed), ...(cutAt.length ? { cutAtScreenEdge: cutAt } : {}) },
     // where the element starts inside its first pixel, for turning the boxes below into pixels of the picture
-    origin: { x: +(rect.x * DPR - x0 + bleed).toFixed(3), y: +(rect.y * DPR - y0 + bleed).toFixed(3) },
-    // behind: the first ancestor with a background; corners: what the picture really has at the element's four corners
-    size: s.root.box.w + ' × ' + s.root.box.h, behind: s.behind, corners: [[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]].map(([x, y]) => png.hexAt(img, x + bleed, y + bleed)), fontsUsed: fonts, spec: s.root
-  }, null, 1) + '\n');
+    origin: { x: +(rect.x * DPR - x0 + bleed.left).toFixed(3), y: +(rect.y * DPR - y0 + bleed.top).toFixed(3) },
+    size: s.root.box.w + ' × ' + s.root.box.h, behind: s.behind, fontsUsed: fonts, spec: s.root
+  }, null, 1).replace(/\[[^[\]{}]*\]/g, m => m.replace(/\n\s*/g, ' ')).replace(/\{[^[\]{}]*\}/g, m => m.length < 160 ? m.replace(/\n\s*/g, ' ') : m);          // short lists and boxes on one line
+  fs.writeFileSync(base + '.json', sheet + '\n');
+  return known ? `${what}: ${known}` : null;
 }
 
 async function main(argv) {
-  const ids = [], only = [];
-  for (let i = 0; i < argv.length; i++) if (argv[i] === '--variant') only.push(argv[++i]); else ids.push(argv[i]);
+  const ids = [], only = []; let largeText = false;
+  for (let i = 0; i < argv.length; i++) if (argv[i] === '--variant') only.push(argv[++i]); else if (argv[i] === '--large-text') largeText = true; else ids.push(argv[i]);
   for (const id of ids) if (!T.TARGETS[id]) throw new Error(`no target "${id}" in targets.js`);
   app.requireBuild();
-  const version = /VERSION_NAME=(\S+)/.exec(fs.readFileSync(path.join(__dirname, '..', '..', 'version.properties'), 'utf8'))[1];
+  if (!assetsMatchWeb(app.ASSETS)) throw new Error('assets/ was not built from the present web/: run bash build.sh --assets');
   // one page per state, width and language; colour scheme and text size are switched in place
   const jobs = new Map();
   for (const [id, target] of Object.entries(T.TARGETS)) {
     if (ids.length && !ids.includes(id)) continue;
-    for (const v of T.variantsOf(target)) {
+    for (const v of T.variantsOf(target, { largeText })) {
       if (only.length && !only.includes(T.variantId(v))) continue;
       const key = [target.state, v.width, v.lang].join(' ');
       if (!jobs.has(key)) jobs.set(key, []);
@@ -130,7 +170,7 @@ async function main(argv) {
     }
   }
   if (!jobs.size) throw new Error('nothing to capture: no target has the variant ' + only.join(', '));
-  const t0 = Date.now(), browsers = {}; let done = 0;
+  const t0 = Date.now(), browsers = {}, odd = []; let done = 0;
   try {
     for (const list of jobs.values()) {
       const { width } = list[0][2], browser = browsers[width] || (browsers[width] = await launch(width));
@@ -141,13 +181,15 @@ async function main(argv) {
         const [scheme, text] = look.split(' ');
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
         await page.evaluate(setTextSize, +text);
-        for (const [id, target, v] of list) if (v.scheme + ' ' + v.text === look) { await shoot(page, cdp, id, target, v, version); done++; }
+        await atRest(page);
+        for (const [id, target, v] of list) if (v.scheme + ' ' + v.text === look) { const o = await shoot(page, cdp, id, target, v); if (o) odd.push(o); done++; }
       }
       if (page.errors.length) throw new Error(`${list[0][1].state}: errors on the page: ${page.errors.join('; ')}`);
       await page.context().close();
     }
   } finally { for (const b of Object.values(browsers)) await b.close(); }
   console.log(`${done} pictures and spec sheets in ${((Date.now() - t0) / 1000).toFixed(0)} s: ${path.relative(process.cwd(), OUT)}`);
+  if (odd.length) console.log(`NOT COMPARABLE (${odd.length}), drawn with a font of this machine:\n  ${odd.join('\n  ')}`);
 }
 
 if (require.main === module) main(process.argv.slice(2)).catch(e => { console.error('capture: ' + e.message); process.exit(1); });

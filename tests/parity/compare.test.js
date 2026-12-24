@@ -1,6 +1,7 @@
 'use strict';
 /* The comparison's mathematics on drawn pictures: no browser, no Gradle, no captures needed. Every kind of mistake the
-   tool promises to see is made here on purpose, next to the differences it promises to forgive. */
+   tool promises to see is made here on purpose, next to the differences it promises to forgive. The limits themselves are
+   set on real pairs (thresholds.js, run.js --demo); this file shows that each check runs, sees and forgives. */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -9,89 +10,133 @@ const path = require('path');
 const zlib = require('zlib');
 const png = require('./lib/png');
 const { compare } = require('./lib/measure');
-const { run } = require('./compare');
+const fresh = require('./lib/fresh');
+const { run, pictureHash, PACKAGE } = require('./compare');
 const T = require('./targets');
 
-const DPR = 2.625, BEHIND = [228, 232, 230], FILL = [15, 110, 122], INK = [255, 255, 255], LINE = [210, 217, 214];
-/* A button drawn by sampling each pixel 4 × 4: a rounded box with a border and three "letters" (bars), all in dp. */
-function draw(o = {}) {
-  const { w = 88, h = 53.4, bleed = 0, radius = 12, dx = 0, dy = 0, text = 0, fill = FILL, ink = INK, behind = BEHIND, line = LINE, linePx = 2, bars = 3, shadow = 0, wide = 3 } = o;
-  const B = Math.round(bleed * DPR), W = Math.round(w * DPR), H = Math.round(h * DPR), img = { w: W + 2 * B, h: H + 2 * B, data: Buffer.alloc((W + 2 * B) * (H + 2 * B) * 4, 255) }, S = 4;
-  const inBox = (x, y, inset, r) => { const l = inset, t = inset, R = W - inset, D = H - inset; if (x < l || y < t || x >= R || y >= D) return false; const cx = Math.max(l + r - x, x - (R - r), 0), cy = Math.max(t + r - y, y - (D - r), 0); return cx * cx + cy * cy <= r * r; };
-  const inBar = (x, y) => { for (let k = 0; k < bars; k++) { const l = (24 + k * 14 + text) * DPR; if (x >= l && x < l + wide * DPR && y >= 18 * DPR && y < 34 * DPR) return true; } return false; };
-  for (let py = 0; py < img.h; py++) for (let px = 0; px < img.w; px++) {
-    const sum = [0, 0, 0];
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-      const x = px - B - dx + (i + .5) / S, y = py - B - dy + (j + .5) / S, r = radius * DPR;
-      const out = Math.hypot(Math.max(0, -x, x - W), Math.max(0, -y, y - H)), dim = shadow * Math.max(0, 1 - out / (bleed * DPR || 1));
-      const c = inBox(x, y, linePx, r - linePx) ? (inBar(x, y) ? ink : fill) : inBox(x, y, 0, r) ? line : behind.map(v => v - dim);
-      for (let k = 0; k < 3; k++) sum[k] += c[k];
-    }
-    for (let k = 0; k < 3; k++) img.data[(py * img.w + px) * 4 + k] = Math.round(sum[k] / S / S);
+const DPR = 2.625, BEHIND = [228, 232, 230], FILL = [15, 110, 122], INK = [255, 255, 255], LINE = [210, 217, 214], MUTED = [130, 180, 190];
+const hex = c => png.hex(c), round = Math.round;
+/* A picture of shapes laid over each other, each pixel sampled 4 × 4. A shape is a rounded box in dp: [x, y, w, h, radius, colour]. */
+function paint(w, h, ground, shapes, { dx = 0, dy = 0 } = {}) {
+  const img = { w, h, data: Buffer.alloc(w * h * 4, 255) }, S = 4, list = shapes.map(([x, y, bw, bh, r, c]) => ({ l: x * DPR + dx, t: y * DPR + dy, r: (x + bw) * DPR + dx, b: (y + bh) * DPR + dy, rad: Math.min(r, bw / 2, bh / 2) * DPR, c }));
+  const hit = (q, x, y) => { if (x < q.l || x >= q.r || y < q.t || y >= q.b) return false; const cx = Math.max(q.l + q.rad - x, x - (q.r - q.rad), 0), cy = Math.max(q.t + q.rad - y, y - (q.b - q.rad), 0); return cx * cx + cy * cy <= q.rad * q.rad; };
+  for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+    const near = list.filter(q => px + 1 > q.l && px < q.r && py + 1 > q.t && py < q.b), s = [0, 0, 0];
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const x = px + (i + .5) / S, y = py + (j + .5) / S; let c = typeof ground === 'function' ? ground(x, y) : ground; for (const q of near) if (hit(q, x, y)) c = typeof q.c === 'function' ? q.c(c) : q.c; for (let k = 0; k < 3; k++) s[k] += c[k]; }
+    for (let k = 0; k < 3; k++) img.data[(py * w + px) * 4 + k] = round(s[k] / S / S);
   }
   return img;
 }
-const sheet = (bleed = 0) => ({
-  picture: { perDp: DPR, bleedDp: bleed }, origin: { x: Math.round(bleed * DPR), y: Math.round(bleed * DPR) },
-  spec: { el: 'button', box: { x: 0, y: 0, w: 88, h: 53.4 }, radius: 12, background: '#0F6E7A', border: { width: .76, color: '#D2D9D6' }, text: [{ text: 'III', visible: { x: 22, y: 16, w: 36, h: 20 } }] }
-});
-const WEB = draw(), judge = o => compare(WEB, draw(o), sheet());
+/* Letters of 5 × 8 dp and strokes of 1.2 dp, about a 15 px font, from the top of the ascenders (y) */
+const ring = (x, y, w, h, t, c, on) => [[x, y, w, h, 9, c], [x + t, y + t, w - 2 * t, h - 2 * t, 9, on]];
+const LETTERS = {
+  l: (x, y, c) => [[x + 1.8, y, 1.4, 8, 0, c]], ı: (x, y, c) => [[x + 1.8, y + 2.6, 1.4, 5.4, 0, c]], i: (x, y, c) => [[x + 1.8, y, 1.4, 1.4, 0, c], [x + 1.8, y + 2.6, 1.4, 5.4, 0, c]],
+  o: (x, y, c, on) => ring(x, y + 2.6, 5, 5.4, 1.2, c, on), ö: (x, y, c, on) => [...ring(x, y + 2.6, 5, 5.4, 1.2, c, on), [x + .8, y, 1.2, 1.2, 0, c], [x + 3, y, 1.2, 1.2, 0, c]], ':': (x, y, c) => [[x + 1.8, y + 2.8, 1.4, 1.4, 0, c], [x + 1.8, y + 6.6, 1.4, 1.4, 0, c]],
+  p: (x, y, c, on) => [...ring(x, y + 2.6, 5, 5.4, 1.2, c, on), [x, y + 2.6, 1.2, 7.8, 0, c]]
+};
+const write = (text, x, y, c, on, step = 6) => [...text].flatMap((ch, i) => ch === ' ' ? [] : LETTERS[ch](x + i * step, y, c, on));
+const line = (text, x, y) => ({ text, visible: { x, y: y - 3, w: text.length * 6, h: 14 }, ink: { x, y, w: text.length * 6 - 1, h: /p/.test(text) ? 10.4 : 8 }, glyphs: [...text].map((ch, i) => [ch, x + i * 6, 6]) });
+const plain = bleed => ({ perDp: DPR, bleedPx: { left: bleed, top: bleed, right: bleed, bottom: bleed } });
+
+/* a button: rounded box, 2 px border, an icon (a ring with a handle) and a word */
+const W = round(100 * DPR), H = round(53.4 * DPR), PX2 = 2 / DPR;
+function button(o = {}) {
+  const { w = 100, h = 53.4, r = 12, fill = FILL, ink = INK, behind = BEHIND, edge = LINE, px = PX2, word = 'löoi', at = 40, step = 6, icon = ink, size = 1, ix = 0, dy = 0, noIcon } = o;
+  const I = (x, y, a, b, rad, c) => [23 + ix + (x - 8) * size, 26 + (y - 8) * size, a * size, b * size, rad * size, c];
+  return paint(round(w * DPR), round(h * DPR), behind, [[0, 0, w, h, r, edge], [px, px, w - 2 * px, h - 2 * px, r - px, fill], ...(noIcon ? [] : [I(0, 0, 12, 12, 6, icon), I(2, 2, 8, 8, 4, fill), I(11, 11, 5, 2, 0, icon)]), ...write(word, at, 22 + dy, ink, fill, step)]);
+}
+const BUTTON = { picture: plain(0), origin: { x: 0, y: 0 }, behind: hex(BEHIND), spec: { el: 'button', box: { x: 0, y: 0, w: 100, h: 53.4 }, radius: 12, background: hex(FILL), border: { width: .76, color: hex(LINE) }, font: { color: hex(INK) }, text: [line('löoi', 40, 22)], children: [{ el: 'svg', svg: '<svg>', color: hex(INK), box: { x: 15, y: 18, w: 16, h: 16 } }] } };
+const WEB = button(), judge = o => compare(WEB, button(o), BUTTON);
 const find = (r, re) => { const c = r.checks.filter(c => re.test(c.name)); assert.ok(c.length, 'no such check: ' + re + ' in ' + r.checks.map(c => c.name)); return c; };
-const verdict = (r, re) => find(r, re).map(c => c.verdict);
+const verdict = (r, re) => find(r, re).map(c => c.verdict).reduce((a, b) => a === 'FAIL' || b === 'FAIL' ? 'FAIL' : a === 'REVIEW' || b === 'REVIEW' ? 'REVIEW' : 'PASS');
+const say = r => JSON.stringify(r.checks.filter(c => c.verdict !== 'PASS').map(c => [c.name, c.verdict, c.delta]));
 
 test('the same picture passes, and every kind of check has really run', () => {
   const r = judge();
-  assert.equal(r.verdict, 'PASS'); assert.equal(r.score, 100);
-  for (const re of [/^size/, /^fill/, /edges$/, /border left$/, /radius$/, /colour$/, /position$/, /weight$/, /^structure/, /^largest lump/]) find(r, re);
-  assert.deepEqual(find(r, /^fill/).map(c => c.web).sort(), ['#0F6E7A', '#E4E8E6', '#FFFFFF'].sort());
+  assert.equal(r.verdict, 'PASS', say(r)); assert.equal(r.score, 100);
+  for (const re of [/^size/, /^fill/, /edges$/, /border left$/, /button fill$/, /radius$/, /^behind/, /^text .*colour$/, /^text .*position$/, /length$/, /weight$/, /letters$/, /^icon colour/, /^icon position/, /^icon size/, /^icon ink/, /^icon drawing/, /^structure/, /^largest lump/]) find(r, re);
+  assert.equal(find(r, /letters$/)[0].glyphs.length, 4); assert.ok(find(r, /letters$/)[0].glyphs.every(g => g.ink > 10), 'every cell has ink in it');
   assert.ok(r.structure.busy > 500, 'the picture has edges to compare');
-  for (const [web, native] of find(r, /radius$/)[0].radii) { assert.ok(Math.abs(web - 12) < 0.3, 'the radius is measured as ' + web); assert.equal(web, native); }
+  for (const [web, native] of find(r, /radius$/)[0].radii) { assert.ok(Math.abs(web - 12) < 0.4, 'the radius is measured as ' + web); assert.equal(web, native); }
 });
 
-test('a shift of 1 px is forgiven and still reported; 1 dp is not forgiven', () => {
-  const one = judge({ text: 1 / DPR });
-  assert.equal(one.verdict, 'PASS', JSON.stringify(one.checks.filter(c => c.verdict !== 'PASS')));
-  assert.ok(Math.abs(find(one, /position$/)[0].worst - 1) < 0.1, 'the shift is measured: ' + find(one, /position$/)[0].worst);
-  for (const text of [1, -1]) { const dp = judge({ text }); assert.equal(dp.verdict, 'FAIL'); assert.deepEqual(verdict(dp, /position$/), ['FAIL']); assert.deepEqual(verdict(dp, /^structure/), ['FAIL']); }
-  const whole = compare(draw({ bleed: 8 }), draw({ bleed: 8, dx: 3 }), sheet(8));
-  assert.deepEqual(verdict(whole, /edges$/), ['FAIL'], 'the whole box 3 px to the right');
-});
-
-test('a colour one step off fails: background, fill, text and border, in any channel', () => {
-  for (const [what, re] of [['behind', /^fill/], ['fill', /^fill/], ['ink', /colour$/], ['line', /border/]]) for (let ch = 0; ch < 3; ch++) {
-    const c = { behind: BEHIND, fill: FILL, ink: INK, line: LINE }[what].slice(); c[ch] += c[ch] === 255 ? -1 : 1;
-    const r = judge({ [what]: c });
-    assert.equal(r.verdict, 'FAIL', what + ' channel ' + ch); assert.ok(verdict(r, re).includes('FAIL'), what + ' is caught by its own check'); assert.match(find(r, re).find(x => x.verdict === 'FAIL').delta, /^1 steps/);
+test('letters: every wrong, missing or altered one fails by its own check, however small', () => {
+  for (const [word, what] of [['löol', 'i → l'], ['löoı', 'i without its dot'], ['looi', 'ö without its dots'], ['lööi', 'o with dots'], ['iöoi', 'l → i'], ['löo:', 'i → :'], ['löo ', 'missing']]) {
+    const r = judge({ word }), c = find(r, /letters$/)[0];
+    assert.equal(c.verdict, 'FAIL', what); assert.equal(c.glyphs.filter(g => g.rest > .3).length, 1, what + ': only this letter is named: ' + c.native);
   }
 });
 
-test('size: 1 px is rounding, more is a mistake and nothing else is judged then', () => {
-  assert.deepEqual(verdict(judge({ w: 88.4 }), /^size/), ['PASS']);
-  for (const o of [{ w: 89 }, { h: 54.4 }, { w: 87 }, { w: 40 }]) { const r = judge(o); assert.equal(r.verdict, 'FAIL'); assert.equal(r.score, 0); assert.deepEqual(r.checks.map(c => c.name), ['size']); }
+test('position: 1 px is forgiven and still reported; 1 dp is not; a line that is longer is not a line that moved', () => {
+  for (const at of [40 + 1 / DPR, 40 - 1 / DPR]) { const r = judge({ at }); assert.equal(r.verdict, 'PASS', say(r)); assert.ok(Math.abs(find(r, /^text .*position$/)[0].worst - 1) < 0.15); }
+  for (const o of [{ at: 41 }, { at: 39 }, { dy: 1 }]) { const r = judge(o); assert.equal(verdict(r, /^text .*position$/), 'FAIL'); assert.equal(verdict(r, /length$/), 'PASS', say(r)); assert.equal(verdict(r, /letters$/), 'PASS', 'the letters are right, only elsewhere'); }
+  assert.equal(verdict(judge({ step: 6 + .4 / DPR }), /length$/), 'REVIEW', '0.4 px between the letters, 1.2 px in all');
+  assert.equal(verdict(judge({ step: 6.3 }), /length$/), 'FAIL');
 });
 
-test('radius, border thickness, a missing letter, a bolder letter, a missing shadow, no background', () => {
-  for (const radius of [14, 10, 13, 11]) assert.deepEqual(verdict(judge({ radius }), /radius$/), ['FAIL'], 'radius ' + radius);
-  assert.ok(verdict(judge({ linePx: 3 }), /border/).every(v => v === 'FAIL'));
-  const gone = judge({ bars: 2 }); assert.equal(gone.verdict, 'FAIL'); assert.deepEqual(verdict(gone, /^largest lump/), ['FAIL']);
-  assert.deepEqual(verdict(judge({ wide: 3.6 }), /weight$/), ['FAIL']);
-  const flat = o => compare(draw({ bleed: 10, shadow: 30 }), draw({ bleed: 10, ...o }), sheet(10));
-  assert.deepEqual(verdict(flat({ shadow: 31 }), /^shadow/), ['PASS']); assert.deepEqual(verdict(flat({ shadow: 0 }), /^shadow/), ['FAIL']);
-  const clear = draw(); for (let i = 0; i < 40; i++) clear.data[i * 4 + 3] = 0;
-  assert.deepEqual(verdict(compare(WEB, clear, sheet()), /^background/), ['FAIL']);
+test('several lines: each is judged alone, also when all of them are 1 px lower and a tail of the line above comes near', () => {
+  const words = ['poi', 'löp', 'oli'], page = (dy, w = words) => paint(120, 130, FILL, w.flatMap((t, i) => write(t, 6, 6 + i * 13, INK, FILL)), { dy });
+  const sheet = { picture: plain(0), origin: { x: 0, y: 0 }, behind: hex(FILL), spec: { el: 'p', box: { x: 0, y: 0, w: 45, h: 49 }, font: { color: hex(INK) }, text: words.map((t, i) => line(t, 6, 6 + i * 13)) } };
+  for (const dy of [0, 1, -1]) { const r = compare(page(0), page(dy), sheet); assert.equal(find(r, /position$/).length, 3); assert.equal(r.verdict, 'PASS', dy + ' ' + say(r)); }
+  assert.equal(verdict(compare(page(0), page(3), sheet), /position$/), 'FAIL');
+  const r = compare(page(0), page(1, ['poi', 'lop', 'oli']), sheet); assert.deepEqual(find(r, /letters$/).map(c => c.verdict), ['PASS', 'FAIL', 'PASS'], 'only the line with the mistake');
+});
+
+test('icons: colour, place, size, a mirrored and a missing one', () => {
+  assert.equal(verdict(judge({ icon: [254, 255, 255] }), /^icon colour/), 'FAIL', 'one step');
+  assert.equal(verdict(judge({ ix: 1 / DPR }), /^icon/), 'PASS'); assert.equal(verdict(judge({ ix: 2 / DPR }), /^icon position/), 'FAIL', '2 px');
+  for (const size of [.9, 1.1]) { const r = judge({ size }); assert.equal(verdict(r, /^icon size/), 'FAIL'); assert.equal(verdict(r, /^icon ink/), 'FAIL'); }
+  assert.equal(verdict(judge({ noIcon: true }), /^icon/), 'FAIL');
+  const flip = button(); for (let y = 45; y < 92; y++) for (let x = 39; x < 60; x++) for (let k = 0; k < 4; k++) { const a = (y * W + x) * 4 + k, b = (y * W + 120 - x) * 4 + k, v = flip.data[a]; flip.data[a] = flip.data[b]; flip.data[b] = v; }
+  assert.equal(verdict(compare(WEB, flip, BUTTON), /^icon drawing/), 'FAIL', 'mirrored');
+});
+
+test('a colour one step off fails in any channel; where something half transparent is mixed in, one step is rounding', () => {
+  for (const [what, re] of [['behind', /^(fill|behind)/], ['fill', /button fill$/], ['ink', /^text .*colour$/], ['edge', /border/]]) for (let ch = 0; ch < 3; ch++) {
+    const c = { behind: BEHIND, fill: FILL, ink: INK, edge: LINE }[what].slice(); c[ch] += c[ch] === 255 ? -1 : 1;
+    assert.equal(verdict(judge({ [what]: c }), re), 'FAIL', `${what} channel ${ch}`);
+  }
+  const mixed = JSON.parse(JSON.stringify(BUTTON)); mixed.spec.opacity = .94; mixed.spec.background = '#000000';
+  const off = n => compare(WEB, button({ fill: FILL.map(v => v + n) }), mixed); assert.equal(verdict(off(1), /fill$/), 'PASS'); assert.equal(verdict(off(2), /fill$/), 'FAIL');
+});
+
+test('size: 1 px is rounding, more is a mistake and nothing else is judged then', () => {
+  assert.equal(verdict(judge({ w: 100.4 }), /^size/), 'PASS');
+  for (const o of [{ w: 101 }, { h: 54.4 }, { w: 99 }, { w: 40 }]) { const r = judge(o); assert.equal(r.verdict, 'FAIL'); assert.equal(r.score, 0); assert.deepEqual(r.checks.map(c => c.name), ['size']); }
+});
+
+test('radius and border thickness', () => {
+  for (const r of [14, 10, 13, 11]) assert.equal(verdict(judge({ r }), /radius$/), 'FAIL', 'radius ' + r);
+  assert.equal(verdict(judge({ px: 3 / DPR }), /border/), 'FAIL'); assert.equal(verdict(judge({ px: 1 / DPR }), /border/), 'FAIL');
 });
 
 test('a hairline on the very edge of the picture: its presence, colour and thickness', () => {
-  const row = (px, color) => { const img = { w: 200, h: 60, data: Buffer.alloc(200 * 60 * 4, 255) }; for (let y = 0; y < 60; y++) for (let x = 0; x < 200; x++) (y < px ? color : y > 20 && y < 40 && x > 20 && x < 60 ? INK : [248, 249, 248]).forEach((v, k) => { img.data[(y * 200 + x) * 4 + k] = v; }); return img; };
-  const sh = { picture: { perDp: DPR, bleedDp: 0 }, origin: { x: 0, y: 0 }, spec: { el: 'li', box: { x: 0, y: 0, w: 200 / DPR, h: 60 / DPR }, border: { width: { top: .76, right: 0, bottom: 0, left: 0 }, color: { top: '#E4E8E6', right: 'none', bottom: 'none', left: 'none' } } } };
-  const web = row(2, BEHIND), v = o => verdict(compare(web, o, sh), /border top$/);
-  assert.deepEqual(v(web), ['PASS']); for (const o of [row(0, BEHIND), row(3, BEHIND), row(1, BEHIND), row(2, [228, 232, 231])]) assert.deepEqual(v(o), ['FAIL']);
+  const row = (px, c) => paint(200, 60, [248, 249, 248], [[0, 0, 77, px / DPR, 0, c], ...write('loi', 8, 9, FILL, [248, 249, 248])]);
+  const sheet = { picture: plain(0), origin: { x: 0, y: 0 }, behind: '#F8F9F8', spec: { el: 'li', box: { x: 0, y: 0, w: 200 / DPR, h: 60 / DPR }, border: { width: { top: .76, right: 0, bottom: 0, left: 0 }, color: { top: '#E4E8E6', right: 'none', bottom: 'none', left: 'none' } }, font: { color: hex(FILL) }, text: [line('loi', 8, 9)] } };
+  const web = row(2, BEHIND), v = o => verdict(compare(web, o, sheet), /border top$/);
+  assert.equal(compare(web, web, sheet).verdict, 'PASS'); for (const o of [row(0, BEHIND), row(3, BEHIND), row(1, BEHIND), row(2, [228, 232, 231])]) assert.equal(v(o), 'FAIL');
 });
 
-test('an empty picture or one without the text cannot pass', () => {
-  const blank = draw({ bars: 0 });
-  assert.equal(compare(WEB, blank, sheet()).verdict, 'FAIL'); assert.equal(compare(blank, WEB, sheet()).verdict, 'FAIL');
-  assert.equal(compare(blank, blank, sheet()).verdict, 'FAIL', 'the spec sheet promises text that neither picture has');
+test('shadows: around a piece, and under a knob inside it; a knob that moved on its switch', () => {
+  const B = 60, w = 120 + 2 * B, h = 80 + 2 * B, box = { x: 0, y: 0, w: 120 / DPR, h: 80 / DPR };
+  const card = (dark, y = 0) => paint(w, h, (x, Y) => { const d = Math.hypot(Math.max(0, B - x, x - B - 120), Math.max(0, B + y - Y, Y - y - B - 80)); return BEHIND.map(v => v - dark * Math.exp(-d * d / 500)); }, [[B / DPR, B / DPR, box.w, box.h, 8, FILL], ...write('loi', B / DPR + 9, B / DPR + 9, INK, FILL)]);
+  const sheet = { picture: plain(B), origin: { x: B, y: B }, behind: hex(BEHIND), spec: { el: 'div', box, radius: 8, background: hex(FILL), shadow: [{ x: 0, y: 0, blur: 14, spread: 0, color: '#000000 @0.2' }], font: { color: hex(INK) }, text: [line('loi', 9, 9)] } };
+  const web = card(40), v = o => compare(web, o, sheet); assert.equal(v(card(41)).verdict, 'PASS', say(v(card(41))));
+  for (const o of [card(0), card(30), card(40, 6)]) { assert.equal(verdict(v(o), /shadow$/), 'FAIL'); assert.equal(verdict(v(o), /^surroundings/), 'FAIL'); }
+  const sw = (dark, dx = 0) => paint(200, 110, [248, 249, 248], [[8, 5, 52, 32, 16, FILL], ...[2.4, 1.8, 1.2, .6].map(e => [10 + dx - e, 7 - e, 28 + 2 * e, 28 + 2 * e, 20, c => c.map(q => Math.max(0, q - dark))]), [10 + dx, 7, 28, 28, 14, INK]]);
+  const knob = { picture: plain(0), origin: { x: 0, y: 0 }, behind: '#F8F9F8', spec: { el: 'span', box: { x: 0, y: 0, w: 200 / DPR, h: 110 / DPR }, children: [{ el: 'i', box: { x: 8, y: 5, w: 52, h: 32 }, radius: 16, background: hex(FILL), children: [{ el: '::after', box: { x: 10, y: 7, w: 28, h: 28 }, radius: 14, background: '#FFFFFF', shadow: [{ x: 0, y: 0, blur: 2, spread: 0, color: '#000000 @0.25' }] }] }] } };
+  const k = o => compare(sw(5), o, knob); assert.equal(k(sw(5)).verdict, 'PASS', say(k(sw(5))));
+  assert.equal(verdict(k(sw(0)), /::after shadow$/), 'FAIL'); assert.equal(verdict(k(sw(5, 1 / DPR)), /::after edges$/), 'REVIEW', '1 px'); assert.equal(verdict(k(sw(5, 1)), /::after edges$/), 'FAIL', '1 dp');
+});
+
+test('what cannot be measured is never a PASS; nor is an empty picture, a missing background or an empty sheet', () => {
+  const faint = JSON.parse(JSON.stringify(BUTTON)); faint.spec.children.push({ el: '::before', background: '#FFFFFF', size: { w: 4, h: 4 } });
+  const r = compare(WEB, WEB, faint); assert.equal(r.verdict, 'REVIEW'); assert.ok(r.checks.some(c => c.blind && c.verdict === 'REVIEW'));
+  const blank = button({ word: '    ' }); for (const [a, b] of [[WEB, blank], [blank, WEB], [blank, blank]]) assert.equal(compare(a, b, BUTTON).verdict, 'FAIL');
+  const clear = button(); for (let i = 0; i < 40; i++) clear.data[i * 4 + 3] = 0; assert.equal(verdict(compare(WEB, clear, BUTTON), /^background/), 'FAIL');
+  assert.equal(verdict(judge({ behind: [250, 250, 250] }), /^behind/), 'FAIL', 'what the render tool paints under a preview without a background');
+  assert.equal(compare(WEB, WEB, { ...BUTTON, spec: { el: 'div', box: BUTTON.spec.box } }).verdict, 'FAIL');
+  const old = JSON.parse(JSON.stringify(BUTTON)); delete old.spec.text[0].glyphs; assert.equal(verdict(compare(WEB, WEB, old), /letters$/), 'FAIL', 'a sheet without letters');
 });
 
 test('PNG: what is written is read back; every row filter; damaged files are refused', () => {
@@ -108,31 +153,57 @@ test('PNG: what is written is read back; every row filter; damaged files are ref
   assert.throws(() => png.crop(WEB, 1, 0, WEB.w, 5), /outside the picture/);
 });
 
-test('the command: a missing, doubled or wrong picture is a failure, an empty list is an error', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'parity-')), v = 'w360-light-t100-uz', put = (f, b) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), b); };
-  const log = console.log; const go = (pairs, ...more) => { put('pairs.json', JSON.stringify(pairs)); console.log = () => {}; try { return run(['--pairs', dir + '/pairs.json', '--web', dir + '/web', '--native', dir + '/native', '--out', dir + '/report.html', ...more]); } finally { console.log = log; } };
-  const one = { 'btn-primary': { shot: 'a/ShotsKt/Btn', variants: [v] } };
+test('the command: expected, missing, doubled, stale and forgotten pictures; accepted reviews', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'parity-')), at = (...p) => path.join(dir, ...p), put = (f, b) => { fs.mkdirSync(path.dirname(at(f)), { recursive: true }); fs.writeFileSync(at(f), b); };
+  const id = 'section-title', V = 'w360-light-t100-uz', shot = (fn, v, more = '') => `native/${PACKAGE}/${more}ShotsKt/${fn}_${v}_0a1b2c3d_0.png`, all = T.variantsOf(T.TARGETS[id]).map(T.variantId), had = Object.entries(T.TARGETS).map(([k, t]) => [k, t.native]);
+  put('gallery/src/main/a.txt', 'x'); put('gallery/src/screenshotTest/a.kt', 'fun a()'); put('accepted.json', '[]');
+  const stamp = () => fresh.writeStamp(at('render.json'), at('native'), dir), said = [], log = console.log;
+  const go = (...args) => { said.length = 0; console.log = s => said.push(String(s)); try { return run([...args, '--web', at('web'), '--native', at('native'), '--out', at('report.html'), '--accepted', at('accepted.json'), '--stamp', at('render.json')], { root: dir, webHash: () => 'now' }); } finally { console.log = log; } };
+  const web = (v, more = {}) => { put(`web/${id}/${v}.png`, png.encode(WEB)); put(`web/${id}/${v}.json`, JSON.stringify({ ...BUTTON, target: id, variant: { id: v }, made: 'now', picture: { ...BUTTON.picture, px: [W, H] }, ...more })); };
   try {
-    put(`web/btn-primary/${v}.png`, png.encode(WEB)); put(`web/btn-primary/${v}.json`, JSON.stringify(sheet()));
-    assert.equal(go(one), 1, 'no native picture');
-    put(`native/a/ShotsKt/Btn_${v}_0a1b2c3d_0.png`, png.encode(WEB)); assert.equal(go(one), 0);
-    const page = fs.readFileSync(path.join(dir, 'report.html'), 'utf8'); assert.equal((page.match(/<img src="data:image\/png/g) || []).length, 4); assert.ok(!/(src|href)="(?!data:)/.test(page), 'the report loads nothing');
-    assert.equal(go({ 'btn-primary': 'a/ShotsKt/Btn' }), 1, 'the other variants are expected, not skipped');
-    put(`native/a/ShotsKt/BtnOther_${v}_0a1b2c3d_0.png`, png.encode(WEB)); assert.equal(go(one), 0, 'a longer function name is another preview');
-    put(`native/a/ShotsKt/Btn_${v}_ffffffff_0.png`, png.encode(WEB)); assert.equal(go(one), 1, 'two pictures of one preview');
-    fs.rmSync(path.join(dir, `native/a/ShotsKt/Btn_${v}_ffffffff_0.png`)); put(`native/a/ShotsKt/Btn_${v}_0a1b2c3d_0.png`, 'rubbish'); assert.equal(go(one), 1, 'a damaged picture');
-    assert.throws(() => go({}), /nothing to compare/); assert.throws(() => go({ nosuch: 'a/B/C' }), /no "nosuch"/); assert.throws(() => go(one, 'toast'), /not in/);
-    assert.throws(() => go(one, '--variant', 'w360-dark-t100-uz'), /no pair fits/); assert.throws(() => go({ 'btn-primary': { shot: 'a/b/c', variants: ['w1'] } }), /does not capture/);
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    for (const t of Object.values(T.TARGETS)) delete t.native;
+    for (const v of all) { web(v); put(shot('SectionTitle', v), png.encode(WEB)); }
+    assert.throws(() => go(), /stale: nobody knows/, 'without the record of a render nothing is judged');
+    stamp(); assert.equal(go(), 1); assert.match(said.join('\n'), /does not say native: true for section-title/, 'a preview nobody expects'); assert.match(said.join('\n'), /NOT COMPARED .*still web only: .*btn-primary/);
+    T.TARGETS[id].native = true; assert.equal(go(), 0, said.join('\n')); assert.equal(said.filter(s => /^PASS/.test(s)).length, all.length);
+    const page = fs.readFileSync(at('report.html'), 'utf8'); assert.ok(!/<img/.test(page), 'clean pairs come without pictures'); assert.ok(!/(src|href)="(?!data:|#)/.test(page), 'the report loads nothing'); assert.equal((page.match(/href="#section-title\./g) || []).length, all.length);
+    // the other way round
+    T.TARGETS['btn-primary'].native = true; assert.equal(go(), 1, 'a target whose preview was deleted'); assert.match(said.join('\n'), /is there a fun BtnPrimary\(\)/); delete T.TARGETS['btn-primary'].native;
+    put(shot('Mystery', V), png.encode(WEB)); stamp(); assert.equal(go(), 1); assert.match(said.join('\n'), /not named after any target/); fs.rmSync(at(shot('Mystery', V)));
+    put(`native/${PACKAGE}/ShotsKt/0-uz_0a1b2c3d_0.png`, png.encode(WEB)); stamp(); assert.equal(go(), 1, 'a preview without a proper name'); fs.rmSync(at(`native/${PACKAGE}/ShotsKt/0-uz_0a1b2c3d_0.png`));
+    fs.rmSync(at(shot('SectionTitle', all[1]))); stamp(); assert.equal(go(), 1, 'one variant missing'); assert.equal(go('--variant', V), 0); assert.match(said.join('\n'), new RegExp('NOT COMPARED .*' + all[1])); put(shot('SectionTitle', all[1]), png.encode(WEB));
+    put(shot('SectionTitle', V).replace('ShotsKt', 'OtherKt'), png.encode(WEB)); stamp(); assert.equal(go(), 1, 'two functions of one name'); fs.rmSync(at(`native/${PACKAGE}/OtherKt`), { recursive: true });
+    // stale: the picture, the sources, the capture
+    stamp(); assert.equal(go(), 0); put(shot('SectionTitle', V), png.encode(button({ fill: [15, 110, 123] }))); assert.equal(go(), 1); assert.match(said.join('\n'), /did not come from the last run/); put(shot('SectionTitle', V), png.encode(WEB));
+    put('gallery/src/screenshotTest/a.kt', 'fun b()'); assert.throws(() => go(), /stale: the previews or the design system have changed/); put('gallery/src/screenshotTest/a.kt', 'fun a()'); assert.equal(go(), 0);
+    web(V, { made: 'before' }); assert.equal(go(), 1); assert.match(said.join('\n'), /stale: web\//); web(V, { target: 'toast' }); assert.equal(go(), 1, 'a sheet in the wrong place'); web(V);
+    // drawn with a font of this machine: shown, never counted as right
+    web(V, { notComparable: 'no such letters' }); assert.equal(go(), 0); assert.match(said.join('\n'), /NOT COMPARABLE .*\n.*no such letters/); assert.throws(() => go('--variant', V), /nothing was judged/); web(V);
+    // REVIEW fails until somebody has accepted exactly these two pictures
+    const off = button({ step: 6 + .4 / DPR }), entry = { target: id, variant: V, reason: 'looked at it', web: pictureHash(WEB), native: pictureHash(off) };
+    put(shot('SectionTitle', V), png.encode(off)); stamp(); assert.equal(go(), 1); assert.match(said.join('\n'), /REVIEW .*section-title/); assert.ok(said.join('\n').includes(`"native":"${entry.native}"`), 'the entry to copy is printed');
+    put('accepted.json', JSON.stringify([entry])); assert.equal(go(), 0, said.join('\n')); assert.match(said.join('\n'), /ACCEPTED .*looked at it/);
+    put('accepted.json', JSON.stringify([{ ...entry, native: 'another' }])); assert.equal(go(), 1); assert.match(said.join('\n'), /is void, the native picture has changed/);
+    put('accepted.json', JSON.stringify([{ ...entry, reason: ' ' }])); assert.throws(() => go(), /needs a known target, variant, reason/);
+    const bad = button({ word: 'löol' }); put(shot('SectionTitle', V), png.encode(bad)); stamp(); put('accepted.json', JSON.stringify([{ ...entry, native: pictureHash(bad) }])); assert.equal(go(), 1, 'a FAIL cannot be accepted');
+    put('accepted.json', '[]'); put(shot('SectionTitle', V), 'rubbish'); stamp(); assert.equal(go(), 1, 'a damaged picture');
+    assert.throws(() => go('nosuch'), /no target/); assert.throws(() => go('--what'), /unknown option/); delete T.TARGETS[id].native; assert.throws(() => go('--variant', V), /no target has native: true/);
+  } finally { console.log = log; for (const [k, n] of had) if (n) T.TARGETS[k].native = n; else delete T.TARGETS[k].native; fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('the lists: every target has a state, every pair a target, variant names are safe for the render tool', () => {
+test('the lists: every target has a state and says what it must contain; names are safe for the render tool', () => {
   const targets = Object.entries(T.TARGETS); assert.ok(targets.length >= 20);
-  const used = new Set();
+  const used = new Set(), names = new Set();
   for (const [id, t] of targets) {
-    assert.match(id, /^[a-z]+(-[a-z]+)*$/); assert.ok(T.STATES[t.state], `${id}: no state ${t.state}`); used.add(t.state);
-    const ids = T.variantsOf(t).map(T.variantId); assert.equal(new Set(ids).size, ids.length); assert.equal(ids.length, 8 + (t.langs || []).length); for (const v of ids) assert.match(v, /^[a-z0-9-]+$/);
+    assert.match(id, /^[a-z]+(-[a-z]+)*$/); assert.ok(T.STATES[t.state], `${id}: no state ${t.state}`); used.add(t.state); names.add(T.previewName(id));
+    assert.ok(Array.isArray(t.expect) ? t.expect.length : t.expect && t.expect.label, id + ' says nothing about what it is');
+    const ids = T.variantsOf(t).map(T.variantId); assert.equal(new Set(ids).size, ids.length); assert.equal(ids.length, 4 + (t.langs || []).length); for (const v of ids) { assert.match(v, /^[a-z0-9-]+$/); assert.match(v, /-t100-/, 'large text is off by default'); }
+    assert.equal(T.variantsOf(t, { largeText: true }).length, ids.length + 2);
   }
+  assert.equal(names.size, targets.length, 'two targets with one preview name'); assert.equal(T.previewName('fav-cover-table'), 'FavCoverTable');
   assert.deepEqual(Object.keys(T.STATES).filter(s => !used.has(s)), [], 'states without a target');
-  for (const f of ['pairs.json', 'demo.pairs.json']) for (const id of Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, f), 'utf8')))) assert.ok(T.TARGETS[id], `${f}: ${id}`);
+  // the annotations of the gallery name exactly the variants that exist
+  const kt = fs.readFileSync(path.join(fresh.ROOT, 'gallery/src/screenshotTest/kotlin/uz/bitik/gallery/parity/Parity.kt'), 'utf8'), named = [...kt.matchAll(/@Preview\(name = "([^"]+)"/g)].map(m => m[1]).sort();
+  assert.deepEqual(named, [...new Set(targets.flatMap(([, t]) => T.variantsOf(t, { largeText: true }).map(T.variantId)))].sort());
+  for (const id of T.DEMO) assert.ok(T.TARGETS[id], id);
 });

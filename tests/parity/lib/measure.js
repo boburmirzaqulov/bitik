@@ -16,97 +16,205 @@ const inside = (img, x, y) => x >= 0 && y >= 0 && x < img.w && y < img.h;
 
 /* ---------- flat colours ---------- */
 /** Colours of areas where a pixel and its eight neighbours are equal: fills, never smoothed edges. Map colour -> pixels. */
-function flats(img, a) {
+function flats(img, a, skip) {
   const m = new Map(), { w, data: d } = img;
   for (let y = a.y + 1; y < a.y + a.h - 1; y++) for (let x = a.x + 1; x < a.x + a.w - 1; x++) {
+    if (skip && skip(x - a.x, y - a.y)) continue;
     const k = key(d, (y * w + x) * 4); let same = true;
     for (let j = -1; j <= 1 && same; j++) for (let i = -1; i <= 1; i++) if (key(d, ((y + j) * w + x + i) * 4) !== k) { same = false; break; }
     if (same) m.set(k, (m.get(k) || 0) + 1);
   }
   return m;
 }
-function checkFills(W, N, area) {
-  const min = Math.max(TH.flatMinPx, TH.flatShare * area.w * area.h), a = flats(W, area), b = flats(N, area), out = [], done = new Set();
+/** declared: the opaque colours the spec sheet names. blended: the sheet has something half transparent, so a colour it does
+ *  not name may be a mix, which each renderer rounds for itself. */
+function checkFills(W, N, area, declared = new Set(), blended = false, skip = null, inks = []) {
+  const min = Math.max(TH.flatMinPx, TH.flatShare * area.w * area.h), a = flats(W, area, skip), b = flats(N, area, skip), out = [], done = new Set();
   const big = m => [...m].filter(([, n]) => n >= min).sort((p, q) => q[1] - p[1]).map(([k]) => k);
   const near = (k, m) => [...m].filter(([, n]) => n >= min / 4).map(([c]) => c).sort((p, q) => steps(unkey(p), unkey(k)) - steps(unkey(q), unkey(k)))[0];
+  const nearest = (l, k) => l.reduce((m, c) => Math.min(m, steps(c, unkey(k))), 999), grounds = [...declared].map(c => unkey(parseInt(c.slice(1), 16)));
+  const letters = k => nearest(inks, k) <= 40 && nearest(inks, k) < nearest(grounds, k) && Math.max(a.get(k) || 0, b.get(k) || 0) < 0.06 * area.w * area.h;          // the inside of letters and icons: they have their own colour check
   if (!big(a).length || !big(b).length) return [{ name: 'fills', verdict: 'FAIL', web: big(a).length + ' flat colours', native: big(b).length + ' flat colours', delta: '', note: 'no flat colour to compare: is this the right picture?' }];
   for (const [from, to, web] of [[a, b, true], [b, a, false]]) for (const k of big(from)) {
-    // the same colour must be there in a comparable amount, not as a crumb
-    if ((to.get(k) || 0) >= from.get(k) / 4) { if (web) out.push({ name: 'fill', verdict: 'PASS', web: hex(unkey(k)), native: hex(unkey(k)), delta: '0' }); continue; }
-    const o = near(k, to), pair = o === undefined ? 'none' : web ? k + '/' + o : o + '/' + k; if (done.has(pair) && o !== undefined) continue; done.add(pair);
-    const dl = o === undefined ? 255 : steps(unkey(k), unkey(o)), mine = hex(unkey(k)), other = o === undefined ? '—' : hex(unkey(o));
-    out.push({ name: 'fill', verdict: grade(Math.max(dl, 1), TH.colorSteps), web: web ? mine : other, native: web ? other : mine, delta: dl + ' steps', note: `${web ? 'web' : 'native'} colour has no equal area in the other picture` });
+    if (letters(k)) continue;
+    const mine = hex(unkey(k)), here = from.get(k), there = to.get(k) || 0;
+    if (there >= here / 4) { if (web) out.push({ name: 'fill', verdict: 'PASS', web: mine, native: mine, delta: 'equal' }); continue; }
+    if (there) { out.push({ name: 'fill', verdict: 'FAIL', web: `${mine} on ${web ? here : there} px`, native: `${mine} on ${web ? there : here} px`, delta: 'area', note: 'the same colour covers far less in one of the pictures' }); continue; }
+    const o = near(k, to), pair = o === undefined ? k + '/none' : web ? k + '/' + o : o + '/' + k; if (done.has(pair)) continue; done.add(pair);
+    const dl = o === undefined ? 255 : steps(unkey(k), unkey(o)), other = o === undefined ? 'nothing like it' : hex(unkey(o)), mix = blended && !declared.has(mine);
+    out.push({ name: 'fill', verdict: grade(dl, mix ? TH.blendSteps : TH.colorSteps), web: web ? mine : other, native: web ? other : mine, delta: dl + (dl === 1 ? ' step' : ' steps'), ...(mix ? { note: 'a mix with something half transparent' } : {}) });
   }
   return out;
 }
 
-/* ---------- text ---------- */
-/** Background, ink colour (exact when enough pixels are fully covered) of a small region with one line of text. */
-function inkOf(img, a) {
+/* ---------- ink: letters and icons ---------- */
+const parse = s => { const m = /^#([0-9A-F]{6})( @([\d.]+))?$/.exec(s || ''); return m ? { rgb: unkey(parseInt(m[1], 16)), alpha: m[3] ? +m[3] : 1 } : null; };
+/** The colours of a small region with one kind of ink: its background, and the ink colour (exact when enough pixels are
+ *  fully covered). want: the ink the spec sheet names; with it a second colour in the region is not taken for the ink. */
+function inkOf(img, a, want) {
   const m = new Map(); let bg = 0, n = 0;
   for (let y = a.y; y < a.y + a.h; y++) for (let x = a.x; x < a.x + a.w; x++) { const k = key(img.data, (y * img.w + x) * 4), c = (m.get(k) || 0) + 1; m.set(k, c); if (c > n) { n = c; bg = k; } }
   const B = unkey(bg); let far = 0; for (const k of m.keys()) far = Math.max(far, steps(unkey(k), B));
-  if (far < 8) return null;          // nothing written here
-  const dark = [...m].filter(([k]) => steps(unkey(k), B) >= far * 0.9).sort((p, q) => q[1] - p[1]);
-  return { bg: B, ink: unkey(dark[0][0]), exact: dark[0][1] >= 8 };
+  if (far < 8) return null;          // nothing is drawn here
+  let dark = [...m].filter(([k]) => steps(unkey(k), B) >= far * 0.9);
+  if (want) { const like = [...m].filter(([k, c]) => c >= 8 && steps(unkey(k), want) <= 40 && steps(unkey(k), B) >= 8); if (like.length) dark = like; }
+  dark.sort((p, q) => q[1] - p[1]);
+  const pure = want ? m.get(want[0] << 16 | want[1] << 8 | want[2]) || 0 : 0;          // a few pixels of exactly the wanted colour settle it, however many shades of smoothing lie around
+  return pure >= 3 && steps(want, B) >= 8 ? { bg: B, ink: want.slice(), count: Math.max(pure, dark[0][1]), exact: true } : { bg: B, ink: unkey(dark[0][0]), count: dark[0][1], exact: dark[0][1] >= 8 };
 }
 const cover = (p, c) => { let s = 0, n = 0; for (let i = 0; i < 3; i++) { const v = c.ink[i] - c.bg[i]; s += (p[i] - c.bg[i]) * v; n += v * v; } return Math.max(0, Math.min(1, s / n)); };
-/** Where the ink begins and ends in region a, to a fraction of a pixel, and how much of it there is. */
-function inkBox(img, a, c) {
-  const cols = new Float64Array(a.w), rows = new Float64Array(a.h); let mass = 0;
-  for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) { const v = cover(at(img, a.x + x, a.y + y), c); mass += v; if (v > cols[x]) cols[x] = v; if (v > rows[y]) rows[y] = v; }
-  const first = v => { const i = v.findIndex(q => q >= 0.5); return i < 0 ? NaN : i + 1 - v[i] - (i ? v[i - 1] : 0); };
-  return { l: a.x + first(cols), t: a.y + first(rows), r: a.x + a.w - first(cols.slice().reverse()), b: a.y + a.h - first(rows.slice().reverse()), mass };
+/** How much of each pixel of region a is covered with ink, 0–1. Outside the picture: nothing. */
+function coverage(img, a, c) {
+  const v = new Float32Array(a.w * a.h), n = [0, 1, 2].reduce((s, i) => s + (c.ink[i] - c.bg[i]) ** 2, 0), k = [0, 1, 2].map(i => (c.ink[i] - c.bg[i]) / n);
+  for (let y = 0; y < a.h; y++) { const Y = a.y + y; if (Y < 0 || Y >= img.h) continue; for (let x = 0; x < a.w; x++) { const X = a.x + x; if (X < 0 || X >= img.w) continue; const o = (Y * img.w + X) * 4, d = img.data; const s = (d[o] - c.bg[0]) * k[0] + (d[o + 1] - c.bg[1]) * k[1] + (d[o + 2] - c.bg[2]) * k[2]; v[y * a.w + x] = s < 0 ? 0 : s > 1 ? 1 : s; } }
+  return { v, w: a.w, h: a.h, x: a.x, y: a.y };
 }
-/** The region of a line of text, wider by up to 6 px on each side as long as the web picture has no other ink there: text that moved is still found. */
+/** Where the ink begins and ends, to a fraction of a pixel, and how much of it there is. */
+function extent(m) {
+  const cols = new Float64Array(m.w), rows = new Float64Array(m.h); let mass = 0;
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const v = m.v[y * m.w + x]; mass += v; if (v > cols[x]) cols[x] = v; if (v > rows[y]) rows[y] = v; }
+  const first = v => { const i = v.findIndex(q => q >= 0.5); return i < 0 ? NaN : i + 1 - v[i] - (i ? v[i - 1] : 0); };
+  return { l: m.x + first(cols), t: m.y + first(rows), r: m.x + m.w - first(cols.slice().reverse()), b: m.y + m.h - first(rows.slice().reverse()), mass };
+}
+/** Region a, wider on each side so that ink that moved is still found, but never into what belongs to a neighbour: half of
+ *  the free space in the web picture, 6 px at most. (Taking all of it would let a neighbour that moved by 1 px in.) */
 function roomAround(W, a, c) {
-  const clean = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (!inside(W, i, j) || cover(at(W, i, j), c) >= 0.3 || steps(at(W, i, j), c.bg) > 0.5 * steps(c.ink, c.bg)) return false; return true; };
-  const grow = strip => { let m = 0; while (m < 6 && (strip(m + 1, false))) m++; return m; };
-  const L = grow(m => clean(a.x - m, a.y, 1, a.h)), R = grow(m => clean(a.x + a.w - 1 + m, a.y, 1, a.h)), T = grow(m => clean(a.x, a.y - m, a.w, 1)), B = grow(m => clean(a.x, a.y + a.h - 1 + m, a.w, 1));
+  const free = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (!inside(W, i, j) || steps(at(W, i, j), c.bg) > 0.3 * steps(c.ink, c.bg)) return false; return true; };
+  const grow = strip => { let m = 0; while (m < 12 && free(...strip(m + 1))) m++; return Math.min(6, m >> 1); };
+  const L = grow(m => [a.x - m, a.y, 1, a.h]), R = grow(m => [a.x + a.w - 1 + m, a.y, 1, a.h]), T = grow(m => [a.x, a.y - m, a.w, 1]), B = grow(m => [a.x, a.y + a.h - 1 + m, a.w, 1]);
   return { x: a.x - L, y: a.y - T, w: a.w + L + R, h: a.h + T + B };
 }
-function checkText(W, N, line, px) {
-  const name = `text "${line.text.trim().slice(0, 24)}"`, a = px(line.visible), out = [];
-  a.x = Math.max(0, a.x); a.y = Math.max(0, a.y); a.w = Math.min(a.w, W.w - a.x, N.w - a.x); a.h = Math.min(a.h, W.h - a.y, N.h - a.y);
-  if (a.w < 3 || a.h < 3) return [];
-  const w = inkOf(W, a);
-  if (!w) return [{ name, verdict: 'FAIL', web: 'no ink', native: '', delta: '', note: 'the spec sheet has text here, the web picture does not: capture again' }];
-  const room = roomAround(W, a, w); room.w = Math.min(room.w, N.w - room.x); room.h = Math.min(room.h, N.h - room.y);
-  const n = inkOf(N, room);
-  if (!n) return [{ name, verdict: 'FAIL', web: hex(w.ink), native: 'no ink', delta: '', note: 'nothing is written here' }];
-  const ds = steps(w.ink, n.ink), exact = w.exact && n.exact;
-  out.push({ name: name + ' colour', verdict: grade(ds, exact ? TH.colorSteps : TH.thinTextSteps), web: hex(w.ink), native: hex(n.ink), delta: ds + ' steps', ...(exact ? {} : { note: 'thin letters: compared roughly' }) });
-  const p = inkBox(W, room, w), q = inkBox(N, room, n), d = ['l', 't', 'r', 'b'].map(k => q[k] - p[k]), m = Math.max(...d.map(Math.abs));
-  out.push({ name: name + ' position', verdict: grade(m, TH.textPx), web: '', native: `left ${f1(d[0])} top ${f1(d[1])} right ${f1(d[2])} bottom ${f1(d[3])} px`, delta: f1(m) + ' px', worst: m });
-  const r = q.mass / p.mass;
-  out.push({ name: name + ' weight', verdict: grade(Math.abs(r - 1), TH.inkMass), web: '100 %', native: Math.round(r * 100) + ' % of the ink', delta: Math.round(Math.abs(r - 1) * 100) + ' %' });
+/** Two coverage maps of the same region with b moved by (dx, dy): the sum of the squared differences, and the largest mean
+ *  difference of any 3 × 3 pixels. Two renderers smooth an edge differently, but one pixel's too much stands next to
+ *  another's too little and the mean stays small; a missing dot, tail or bar is one-sided over 3 × 3 pixels and more.
+ *  Each map is moved by half the way, so that both are softened alike. win: only this part ({ x, y, w, h } in the maps). */
+function differ(a, b, dx, dy, win, full) {
+  const { x: X, y: Y, w, h } = win, D = new Float32Array(w * h); let sum = 0;
+  const sample = (m, sx, sy) => { const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0; const g = (x, y) => x < 0 || y < 0 || x >= m.w || y >= m.h ? 0 : m.v[y * m.w + x]; return (g(x0, y0) * (1 - fx) + (fx ? g(x0 + 1, y0) * fx : 0)) * (1 - fy) + (fy ? (g(x0, y0 + 1) * (1 - fx) + (fx ? g(x0 + 1, y0 + 1) * fx : 0)) * fy : 0); };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const d = sample(b, X + x + dx / 2, Y + y + dy / 2) - sample(a, X + x - dx / 2, Y + y - dy / 2); D[y * w + x] = d; sum += d * d; }
+  if (!full) return { sum };
+  let max = 0, where = [0, 0];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let j = Math.max(0, y - 1); j <= Math.min(h - 1, y + 1); j++) for (let i = Math.max(0, x - 1); i <= Math.min(w - 1, x + 1); i++) s += D[j * w + i]; s = Math.abs(s) / 9; if (s > max) { max = s; where = [x, y]; } }
+  return { sum, max, where };
+}
+/** The place where b fits a best, near (dx, dy), in quarters of a pixel, and what is left of the difference there. */
+function fit(a, b, dx, dy, win, reach = 0.75) {
+  let best = null; const near = (cx, cy, r, step) => { for (let j = -r; j <= r + 1e-9; j += step) for (let i = -r; i <= r + 1e-9; i += step) { const { sum } = differ(a, b, cx + i, cy + j, win); if (!best || sum < best.sum - 1e-9) best = { sum, dx: cx + i, dy: cy + j }; } };
+  near(dx, dy, reach, 0.75); const c = best; near(c.dx, c.dy, 0.5, 0.25);
+  return { ...best, ...differ(a, b, best.dx, best.dy, win, true) };
+}
+/* the ink of a line by the spec sheet, on the visible part. The letters' own places count too: a canvas, which measured the
+   ink, cannot be told about digits of equal width */
+const inkRegion = (t, px) => {
+  const g = t.glyphs || [], i = t.ink || t.visible, l = Math.max(t.visible.x, Math.min(i.x, ...g.map(k => k[1]))), r = Math.min(t.visible.x + t.visible.w, Math.max(i.x + i.w, ...g.map(k => k[1] + k[2]))), a = px({ x: l, y: i.y, w: r - l, h: i.h });
+  return { x: a.x - 1, y: a.y - 1, w: a.w + 2, h: a.h + 2 };
+};
+const clamp = (a, img) => { const x = Math.max(0, a.x), y = Math.max(0, a.y); return { x, y, w: Math.min(a.x + a.w, img.w) - x, h: Math.min(a.y + a.h, img.h) - y }; };
+/** What the two pictures say about one line of text; the numbers, not yet judged. */
+function measureText(W, N, t, px, dpr, color) {
+  const a = clamp(inkRegion(t, px), W); if (a.w < 3 || a.h < 3) return null;
+  const want = parse(t.color || color), w = inkOf(W, a, want && want.rgb); if (!w) return { missing: 'web' };
+  const room = roomAround(W, a, w), n = inkOf(N, clamp(room, N), w.ink); if (!n) return { missing: 'native', w };
+  const A = coverage(W, room, w), B = coverage(N, room, n), p = extent(A), q = extent(B), d = { l: q.l - p.l, t: q.t - p.t, r: q.r - p.r, b: q.b - p.b };
+  const mid = (u, v) => { const m = (u + v) / 2; return Number.isFinite(m) ? Math.max(-3, Math.min(3, m)) : 0; }, glyphs = [];
+  for (const [ch, x, gw] of t.glyphs || []) {
+    if (!ch.trim() && ch !== '…') continue;
+    const c = px({ x, y: t.visible.y, w: gw, h: 1 }), x0 = Math.max(0, c.x - 1 - room.x), x1 = Math.min(room.w, c.x + c.w + 1 - room.x); if (x1 - x0 < 2) continue;
+    const win = { x: x0, y: 0, w: x1 - x0, h: room.h }, along = p.r > p.l ? (c.x + c.w / 2 - p.l) / (p.r - p.l) : 0;
+    let own = 0; for (let y = 0; y < win.h; y++) for (let i = x0 + 1; i < x1 - 1; i++) own += A.v[y * A.w + i];
+    // where to look for it: along a line that is a little longer everything has moved in proportion; where a letter is missing or
+    // another one is wider, what stands before it has moved with the beginning of the line and what follows with its end
+    const lim = v => Number.isFinite(v) ? Math.max(-3, Math.min(3, v)) : 0, tries = [lim(d.l + (d.r - d.l) * along)]; if (!(Math.abs(d.r - d.l) <= 1.5)) tries.push(lim(d.l), lim(d.r));
+    const f = tries.map(x => fit(A, B, x, mid(d.t, d.b), win)).sort((p, q) => p.sum - q.sum)[0];
+    glyphs.push({ ch, ink: own, dx: f.dx, dy: f.dy, rest: f.max, at: [room.x + x0 + f.where[0], f.where[1] + room.y] });
+  }
+  return { w, n, d, mass: q.mass / p.mass, length: (d.r - d.l), glyphs, size: q.b - q.t - (p.b - p.t) };
+}
+
+/** What the two pictures say about an icon: like a line of text whose only letter is the whole drawing. */
+function measureIcon(W, N, node, px) {
+  const b = px(node.box), a = clamp({ x: b.x - 1, y: b.y - 1, w: b.w + 2, h: b.h + 2 }, W), want = parse(node.color), w = inkOf(W, a, want && want.rgb); if (!w) return { missing: 'web' };
+  const room = roomAround(W, a, w), n = inkOf(N, clamp(room, N), w.ink); if (!n) return { missing: 'native', w };
+  const A = coverage(W, room, w), B = coverage(N, room, n), p = extent(A), q = extent(B), d = { l: q.l - p.l, t: q.t - p.t, r: q.r - p.r, b: q.b - p.b }, mid = (u, v) => Number.isFinite(u + v) ? Math.max(-3, Math.min(3, (u + v) / 2)) : 0;
+  const f = fit(A, B, mid(d.l, d.r), mid(d.t, d.b), { x: 0, y: 0, w: room.w, h: room.h });
+  return { w, n, d, mass: q.mass / p.mass, rest: f.max, dx: f.dx, dy: f.dy, wide: d.r - d.l, high: d.b - d.t, at: [room.x + f.where[0], room.y + f.where[1]] };
+}
+/** Region a of the web picture laid over region b (of the same size) of the native one, colour channel by colour channel,
+ *  1 = the greatest contrast in it: for a drawing of several colours, or a corner. */
+function lay(W, N, a, b, reach) {
+  if (![[W, a], [N, b]].every(([i, r]) => r.x >= 0 && r.y >= 0 && r.x + r.w <= i.w && r.y + r.h <= i.h)) { const c = [a, b].map(r => ({ ...r })); const L = Math.max(0, -a.x, -b.x), T = Math.max(0, -a.y, -b.y), R = Math.max(0, a.x + a.w - W.w, b.x + b.w - N.w), D = Math.max(0, a.y + a.h - W.h, b.y + b.h - N.h); for (const r of c) { r.x += L; r.y += T; r.w -= L + R; r.h -= T + D; } if (c[0].w < 6 || c[0].h < 6) return { missing: 'native' }; [a, b] = c; }
+  const map = (img, r, c) => { const v = new Float32Array(r.w * r.h); for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) v[y * r.w + x] = img.data[((r.y + y) * img.w + r.x + x) * 4 + c]; return { v, w: r.w, h: r.h }; };
+  let span = 0; const maps = [0, 1, 2].map(c => { const m = map(W, a, c), lo = m.v.reduce((s, v) => Math.min(s, v), 255), hi = m.v.reduce((s, v) => Math.max(s, v), 0); span = Math.max(span, hi - lo); return [m, map(N, b, c), lo]; });
+  if (span < 6) return { missing: 'web' };
+  for (const [m, n, lo] of maps) for (const k of [m, n]) for (let i = 0; i < k.v.length; i++) k.v[i] = (k.v[i] - lo) / span;
+  let best = null; const e = Math.ceil(reach), win = { x: e, y: e, w: a.w - 2 * e, h: a.h - 2 * e };
+  const near = (cx, cy, r, step) => { for (let dy = cy - r; dy <= cy + r + 1e-9; dy += step) for (let dx = cx - r; dx <= cx + r + 1e-9; dx += step) { if (Math.max(Math.abs(dx), Math.abs(dy)) > reach) continue; let sum = 0; for (const [m, n] of maps) sum += differ(m, n, dx, dy, win).sum; if (!best || sum < best.sum) best = { sum, dx, dy }; } };
+  near(0, 0, reach, reach > 1 ? 1 : 0.5); near(best.dx, best.dy, 0.5, 0.25);
+  return { dx: best.dx, dy: best.dy, rest: Math.max(...maps.map(([m, n]) => differ(m, n, best.dx, best.dy, win, true).max)) };
+}
+const measurePicture = (W, N, node, px) => lay(W, N, px(node.box), px(node.box), 2);
+
+const pxs = d => `left ${f1(d.l)} top ${f1(d.t)} right ${f1(d.r)} bottom ${f1(d.b)} px`, most = d => Math.max(...Object.values(d).map(Math.abs));
+const st = n => n + (n === 1 ? ' step' : ' steps'), st0 = st;
+function colorCheck(name, w, n, want, blend) {
+  // a pure colour covers as many pixels in both pictures; a shade that only happens to be frequent does not
+  const d = steps(w.ink, n.ink), exact = w.exact && n.exact && (d === 0 || n.count >= 0.4 * w.count), mix = blend || (want && want.alpha < 1);
+  return { name: name + ' colour', verdict: grade(d, !exact ? TH.thinSteps : mix ? TH.blendSteps : TH.colorSteps), web: hex(w.ink), native: hex(n.ink), delta: st(d), ...(exact ? {} : { note: 'too thin to show its pure colour: compared roughly' }) };
+}
+const gone = (name, m) => ({ name, verdict: 'FAIL', web: m.missing === 'web' ? 'nothing there' : 'there', native: m.missing === 'web' ? '' : 'nothing there', delta: '', note: m.missing === 'web' ? 'the spec sheet has it, the web picture does not: capture again' : '' });
+function checkText(W, N, line, px, dpr, color, blend, where) {
+  const name = `text "${line.text.trim().slice(0, 24)}"`, m = measureText(W, N, line, px, dpr, color); if (!m) return []; if (m.missing) return [gone(name, m)];
+  const out = [colorCheck(name, m.w, m.n, parse(line.color || color), blend)], move = most(m.d), far = m.glyphs.reduce((a, g) => Math.max(a, Math.abs(g.dx), Math.abs(g.dy)), 0), stretch = Math.max(Math.abs(m.length), Math.abs(m.size));
+  out.push({ name: name + ' position', verdict: grade(Math.max(move, far), TH.textPx), web: '', native: pxs(m.d), delta: f1(Math.max(move, far)) + ' px', worst: move });
+  out.push({ name: name + ' length', verdict: grade(stretch, TH.textStretchPx), web: '', native: `${f1(m.length)} px longer, ${f1(m.size)} px higher`, delta: f1(stretch) + ' px', note: stretch > TH.textStretchPx.pass ? 'another font size, letter spacing or rounded letter widths (TextMotion.Animated)' : '' });
+  out.push({ name: name + ' weight', verdict: grade(Math.abs(m.mass - 1), TH.inkMass), web: '100 %', native: Math.round(m.mass * 100) + ' % of the ink', delta: Math.round(Math.abs(m.mass - 1) * 100) + ' %' });
+  if (!m.glyphs.length) out.push({ name: name + ' letters', verdict: 'FAIL', web: '', native: '', delta: '', note: 'the spec sheet does not say where the letters are: capture again' });
+  else {
+    const bad = m.glyphs.filter(g => g.rest > TH.glyphRest.pass).sort((a, b) => b.rest - a.rest), max = m.glyphs.reduce((a, g) => Math.max(a, g.rest), 0);
+    out.push({ name: name + ' letters', verdict: grade(max, TH.glyphRest), web: m.glyphs.length + ' letters', native: bad.length ? 'differs at ' + bad.slice(0, 6).map(g => `"${g.ch}"`).join(' ') : 'the same', delta: f2(max), note: bad.length ? `the largest at ${where(bad[0].at)}` : '', glyphs: m.glyphs });
+  }
   return out;
+}
+function checkIcon(W, N, node, px, blend, name, where) {
+  if (node.manyColours || node.backgroundImage || node.image) { const m = measurePicture(W, N, node, px); if (m.missing) return [gone(name, m)]; const mv = Math.max(Math.abs(m.dx), Math.abs(m.dy));
+    return [{ name: name + ' position', verdict: grade(mv, TH.iconPx), web: '', native: `${f1(m.dx)} ${f1(m.dy)} px`, delta: f1(mv) + ' px' }, { name: name + ' drawing', verdict: grade(m.rest, TH.iconRest), web: '', native: '', delta: f2(m.rest), note: 'several colours: compared as a picture' }]; }
+  const m = measureIcon(W, N, node, px); if (m.missing) return [gone(name, m)];
+  const move = most(m.d), stretch = Math.max(Math.abs(m.wide), Math.abs(m.high));
+  return [colorCheck(name, m.w, m.n, parse(node.color), blend),
+    { name: name + ' position', verdict: grade(move, TH.iconPx), web: '', native: pxs(m.d), delta: f1(move) + ' px' },
+    { name: name + ' size', verdict: grade(stretch, TH.iconStretchPx), web: '', native: `${f1(m.wide)} px wider, ${f1(m.high)} px higher`, delta: f1(stretch) + ' px' },
+    { name: name + ' ink', verdict: grade(Math.abs(m.mass - 1), TH.iconMass), web: '100 %', native: Math.round(m.mass * 100) + ' %', delta: Math.round(Math.abs(m.mass - 1) * 100) + ' %' },
+    { name: name + ' drawing', verdict: grade(m.rest, TH.iconRest), web: '', native: '', delta: f2(m.rest), note: m.rest > TH.iconRest.pass ? 'the largest at ' + where(m.at) : '' }];
 }
 
 /* ---------- boxes: edges, borders, corners ---------- */
 /** One side of a box: where it starts (distance inwards from the expected place, px) and the colour it starts with.
  *  want: the border's colour, when the side has one. The border may be far fainter than the fill behind it, so it is looked
- *  for by its colour (the nearest there is within the first pixels), and `color` says what was really found. */
-function side(img, b, which, outsideAt, want, r) {
+ *  for by its colour (the nearest there is within the first pixels), and `color` says what was really found.
+ *  out: how many pixels outwards still belong to the ground the box lies on (a switch's knob has five). */
+function side(img, b, which, outsideAt, want, r, out = 5) {
   const horiz = which === 'left' || which === 'right', sx = which === 'left' ? 1 : which === 'right' ? -1 : 0, sy = which === 'top' ? 1 : which === 'bottom' ? -1 : 0;
   const len = horiz ? b.h : b.w, found = [];
   // several places along the side, the middle value counts: spread out, so that letters near the edge meet only a few of
   // them; close to the middle where the corners are so round that the rest of the side is curved
-  for (const f of r > 0.25 * len ? [0.42, 0.46, 0.5, 0.54, 0.58] : [0.28, 0.32, 0.36, 0.5, 0.64, 0.68, 0.72]) {
+  for (const f of r > 0.25 * len ? (r > 0.4 * len ? [0.47, 0.485, 0.5, 0.515, 0.53] : [0.42, 0.46, 0.5, 0.54, 0.58]) : [0.28, 0.32, 0.36, 0.5, 0.64, 0.68, 0.72]) {
     const along = Math.floor(len * f), ox = horiz ? (sx > 0 ? b.x : b.x + b.w - 1) : b.x + along, oy = horiz ? b.y + along : (sy > 0 ? b.y : b.y + b.h - 1);
-    let from = -5; while (from < 0 && !inside(img, ox + sx * from, oy + sy * from)) from++;
+    let from = -out; while (from < 0 && !inside(img, ox + sx * from, oy + sy * from)) from++;
     const o = from <= -2 ? at(img, ox + sx * from, oy + sy * from) : outsideAt; if (!o && !want) continue;
     const line = []; for (let i = from; i <= 8 && inside(img, ox + sx * i, oy + sy * i); i++) line.push(at(img, ox + sx * i, oy + sy * i));
     const runAt = k => { let n = 1; while (k + n < line.length && steps(line[k + n], line[k]) <= 1) n++; return n; };
-    if (!o) { const k = [0, 1, 2].sort((p, q) => steps(line[p], want) - steps(line[q], want) || p - q)[0]; found.push({ pos: k, color: line[k], run: runAt(k) }); continue; }          // a hairline on the very edge of the picture
+    // thickness to a fraction: how much of the pixels around k has the border's colour rather than that of either side of it
+    const thickAt = k => { if (!want) return NaN; const far = Math.max(6, Math.min(steps(line[Math.max(0, k - 4)], want) || 99, steps(line[Math.min(line.length - 1, k + 5)], want) || 99)); let t = 0; for (let i = Math.max(0, k - 2); i < Math.min(line.length, k + 5); i++) t += Math.max(0, 1 - steps(line[i], want) / far); return t; };
+    if (!o) { const k = [0, 1, 2].sort((p, q) => steps(line[p], want) - steps(line[q], want) || p - q)[0]; found.push({ pos: k, color: line[k], run: runAt(k), thick: thickAt(k) }); continue; }          // a hairline on the very edge of the picture
     const ds = line.map(p => steps(p, o)), max = Math.max(...ds); if (max < 8) continue;          // the same colour in and out: there is no edge to see
     // the box's own colour: the first that lasts two pixels and clearly is not the outside (letters farther in may differ more, a shadow outside less)
     let k = want ? line.map((p, i) => [steps(p, want), i]).filter(([, i]) => i + from >= -2 && i + from <= 3 && ds[i] >= 4).sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(([, i]) => i)[0] ?? -1 : ds.findIndex((v, i) => v >= Math.max(8, 0.15 * max) && i + 1 < line.length && steps(line[i], line[i + 1]) <= 2); if (k < 0) k = ds.indexOf(max);
     const C = ds[k], i = ds.findIndex(v => v >= C / 2);
-    found.push({ pos: from + i + (i ? 1 - Math.min(1, ds[i] / C) - Math.min(1, ds[i - 1] / C) : 0), color: line[k], run: runAt(k) });
+    found.push({ pos: from + i + (i ? 1 - Math.min(1, ds[i] / C) - Math.min(1, ds[i - 1] / C) : 0), color: line[k], run: runAt(k), thick: thickAt(k) });
   }
   if (found.length < 3) return null;
-  return found.sort((p, q) => p.pos - q.pos)[found.length >> 1];
+  const mid = found.sort((p, q) => p.pos - q.pos)[found.length >> 1]; if (!want) return mid;
+  return { ...mid, color: found.map(f => f.color).sort((p, q) => steps(p, want) - steps(q, want))[0], thick: found.map(f => f.thick).sort((p, q) => p - q)[found.length >> 1] };
 }
 /** The radius of a corner, dp, from the area it leaves empty: (1 − π/4) r². cx, cy: the box's corner; dx, dy: the way inwards. */
 function corner(img, cx, cy, dx, dy, size, dpr) {
@@ -114,60 +222,95 @@ function corner(img, cx, cy, dx, dy, size, dpr) {
   const o = at(img, cx, cy), edge = at(img, cx + dx * size, cy), C = steps(edge, o); if (C < 8) return NaN;
   let empty = 0;
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) { const c = Math.min(1, steps(at(img, cx + dx * i, cy + dy * j), o) / C); empty += 1 - c; if (c >= 0.5) break; }
-  return Math.sqrt(empty / (1 - Math.PI / 4)) / dpr;
+  // an edge on a fraction of a pixel leaves that fraction empty in every line: not the corner's doing
+  const part = (x, y) => { const c = Math.min(1, steps(at(img, x, y), o) / C); return c >= 0.5 ? 1 - c : 0; }, last = size - 1;
+  empty -= part(cx, cy + dy * last) * size + part(cx + dx * last, cy) * (size - 7);
+  return Math.sqrt(Math.max(0, empty) / (1 - Math.PI / 4)) / dpr;
 }
-function checkBox(W, N, node, px, dpr) {
-  const b = px(node.box), out = [], name = 'box ' + node.el, radii = node.radius ? [].concat(node.radius) : [0];
-  if (b.x < 0 || b.y < 0 || b.x + b.w > W.w || b.y + b.h > W.h || b.w < 8 || b.h < 8) return out;
+/** How far outwards from box b its own ground reaches on each side, for a box inside another that has a colour of its own. */
+const ground = (b, g) => g ? { left: b.x - g.x - 1, top: b.y - g.y - 1, right: g.x + g.w - b.x - b.w - 1, bottom: g.y + g.h - b.y - b.h - 1 } : null;
+const outward = (free, k) => free && free[k] >= 1 ? Math.min(5, free[k]) : 5;
+function checkBox(W, N, node, px, dpr, blend, name, room, on, centres) {
+  const b = px(node.box), out = [], radii = node.radius ? [].concat(node.radius) : [0];
+  if (b.x < 0 || b.y < 0 || b.x + b.w > W.w || b.y + b.h > W.h || b.w < 8 || b.h < 8) return [{ name, verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'too small, or partly outside the picture', blind: true }];
   const r = Math.min(Math.max(...radii.map(v => typeof v === 'number' ? v : 1e3)), node.box.w / 2, node.box.h / 2);
-  const outsideAt = img => r >= 3 && inside(img, b.x, b.y) ? at(img, b.x, b.y) : null;
-  const S = {}, moved = [], bd = node.border;
+  const outsideAt = img => r >= 3 && inside(img, b.x, b.y) ? at(img, b.x, b.y) : null, free = ground(b, on && px(on.box)), lines = [];
+  // a sharp inset shadow (the ring of a focused field) is a border by another name
+  const ring = (node.shadow || []).find(s => s.inset && !s.blur && s.spread > 0 && !s.x && !s.y), S = {}, moved = [], bd = node.border || (ring && { width: ring.spread, color: ring.color }), bn = { ...b }, root = b.x === room.left && b.y === room.top && W.w - b.x - b.w === room.right && W.h - b.y - b.h === room.bottom;
+  if (root) { bn.w += N.w - W.w; bn.h += N.h - W.h; }          // the piece itself: the native picture may be a pixel longer, and its box with it
+  const seeThrough = blend || / @/.test(node.background || '');
   for (const k of ['left', 'top', 'right', 'bottom']) {
-    // at the far sides the native picture may be a pixel longer: its box ends with it
-    const bn = { ...b }; if (b.x + b.w === W.w) bn.w += N.w - W.w; if (b.y + b.h === W.h) bn.h += N.h - W.h;
-    const wide = bd && (typeof bd.width === 'number' ? bd.width : bd.width[k]), col = bd && (typeof bd.color === 'string' ? bd.color : bd.color[k]), line = wide && col !== node.background && /^#[0-9A-F]{6}$/.test(col) ? unkey(parseInt(col.slice(1), 16)) : null;
-    const p = side(W, b, k, outsideAt(W), line, r * dpr), q = side(N, bn, k, outsideAt(N), line, r * dpr); S[k] = [p, q, bn];
-    if (line && !(p && steps(p.color, line) <= 1)) out.push({ name: `${name} border ${k}`, verdict: 'PASS', web: col + ' by the spec', native: 'not measured', delta: '', note: 'the web picture does not show this border clearly: look at it yourself', blind: true });
+    const wide = bd && (typeof bd.width === 'number' ? bd.width : bd.width[k]), col = bd && (typeof bd.color === 'string' ? bd.color : bd.color[k]), want = wide && col !== node.background && parse(col), line = want ? want.rgb : null;
+    const p = side(W, b, k, outsideAt(W), line, r * dpr, outward(free, k)), q = side(N, bn, k, outsideAt(N), line, r * dpr, outward(free, k)); S[k] = [p, q];
+    if (line) lines.push([k, p, q, want, col]);
     if (p && !q) { moved.push([k, NaN]); continue; } if (!p) continue;
     moved.push([k, q.pos - p.pos]);
-    if (line && steps(p.color, line) <= 1) {
-      const ds = steps(p.color, q.color), dt = Math.abs(p.run - q.run);
-      out.push({ name: `${name} border ${k}`, verdict: worst([grade(ds, TH.colorSteps), grade(dt, TH.borderPx)]), web: `${hex(p.color)} ${p.run} px`, native: `${hex(q.color)} ${q.run} px`, delta: `${ds} steps, ${dt} px` });
-    }
   }
-  if (moved.length) { const m = Math.max(...moved.map(([, v]) => Math.abs(v))); out.unshift({ name: name + ' edges', verdict: grade(m, TH.boxPx), web: '', native: moved.map(([k, v]) => `${k} ${f1(v)}`).join(' ') + ' px', delta: f1(m) + ' px' }); }
+  // the border: its colour and thickness. On a round box no line of sight meets it squarely, so its four sides are one thing there
+  const round = r * dpr > 0.4 * Math.min(b.w, b.h), sidesOf = round && lines.length ? [['', ...lines.filter(l => l[1] && l[2]).reduce((a, l) => { const best = (u, v) => !u || steps(v.color, l[3].rgb) < steps(u.color, l[3].rgb) ? v : u; return [best(a[0], l[1]), best(a[1], l[2]), l[3], l[4], a[4].concat([[l[1].thick, l[2].thick]])]; }, [null, null, lines[0][3], lines[0][4], []])]] : lines.map(l => [...l, l[1] && l[2] ? [[l[1].thick, l[2].thick]] : []]);
+  for (const [k, p, q, want, col, thick] of sidesOf) {
+    const what = `${name} border${k && ' ' + k}`, mix = seeThrough || want.alpha < 1;
+    if (!p || steps(p.color, want.rgb) > (mix ? 24 : 1)) { out.push({ name: what, verdict: 'REVIEW', web: col + ' by the spec', native: 'not measured', delta: '', note: 'the web picture does not show this border clearly: look at it yourself', blind: true }); continue; }
+    if (!q || !thick.length) { out.push({ name: what, verdict: 'FAIL', web: hex(p.color), native: 'no border', delta: '' }); continue; }
+    const ds = steps(p.color, q.color), mean = i => thick.reduce((s, t) => s + t[i], 0) / thick.length, a = mean(0), c = mean(1);
+    out.push({ name: what, verdict: worst([grade(ds, mix ? TH.blendSteps : TH.colorSteps), grade(Math.abs(a - c), TH.borderPx)]), web: `${hex(p.color)} ${f1(a)} px`, native: `${hex(q.color)} ${f1(c)} px`, delta: `${st(ds)}, ${f1(Math.abs(a - c))} px` });
+  }
+  if (moved.length) { const m = Math.max(...moved.map(([, v]) => Math.abs(v))); // where its centre went, against the box it lies on: rounding moves the two together, a mistake moves one on the other
+    const by = Object.fromEntries(moved), mid = (u, v) => by[u] !== undefined && by[v] !== undefined ? (by[u] - by[v]) / 2 : 0, own = [mid('left', 'right'), mid('top', 'bottom')], base = on ? centres.get(on) || [0, 0] : own, off = Math.max(Math.abs(own[0] - base[0]), Math.abs(own[1] - base[1]));
+    centres.set(node, own);
+    out.unshift({ name: name + ' edges', verdict: worst([grade(m, TH.boxPx), Number.isNaN(m) ? 'FAIL' : grade(off, TH.boxCentrePx)]), web: '', native: moved.map(([k, v]) => Number.isNaN(v) ? k + ' no edge' : `${k} ${f1(v)}`).join(' ') + ' px', delta: Number.isNaN(m) ? 'missing' : f1(m) + ' px', off, note: off > TH.boxCentrePx.pass ? `moved by ${f1(off)} px on the box it lies on` : '' }); }
+  if (node.background) {          // its own fill, however small the box is in the picture: the most frequent colour well inside
+    const fillOf = (img, q) => { const m = new Map(); for (let y = q.y + 4; y < q.y + q.h - 4; y++) for (let x = q.x + 4; x < q.x + q.w - 4; x++) if (inside(img, x, y)) { const k = key(img.data, (y * img.w + x) * 4); m.set(k, (m.get(k) || 0) + 1); } const l = [...m].sort((u, v) => v[1] - u[1]); return l.length ? unkey(l[0][0]) : null; };
+    const p = fillOf(W, b), q = fillOf(N, bn), want = parse(node.background);
+    if (p && q && (seeThrough || node.filter || steps(p, want.rgb) <= 1)) { const d = steps(p, q); out.push({ name: name + ' fill', verdict: grade(d, seeThrough || node.filter ? TH.blendSteps : TH.colorSteps), web: hex(p), native: hex(q), delta: st(d) }); }
+  }
   if (r >= 3) {
     const size = Math.min(Math.ceil(r * dpr) + 7, Math.floor(b.w / 2) - 1, Math.floor(b.h / 2) - 1), off = (k, i) => S[k][i] ? Math.round(S[k][i].pos) : 0;
-    const four = (img, i) => { const B = i ? { ...b, w: S.right[2].w, h: S.bottom[2].h } : b, L = B.x + off('left', i), T = B.y + off('top', i), R = B.x + B.w - 1 - off('right', i), D = B.y + B.h - 1 - off('bottom', i);
-      return [corner(img, L, T, 1, 1, size, dpr), corner(img, R, T, -1, 1, size, dpr), corner(img, R, D, -1, -1, size, dpr), corner(img, L, D, 1, -1, size, dpr)]; };
-    const p = four(W, 0), q = four(N, 1), seen = p.map((v, i) => [v, q[i]]).filter(([v]) => Math.abs(v - r) <= 0.3 + r * 0.07);
-    // the method is trusted only where it finds, in the web picture, the radius the CSS says; a faint edge inside a shadow is left to `structure`
-    if (!seen.length) out.push({ name: name + ' radius', verdict: 'PASS', web: r + ' dp by the spec', native: 'not measured', delta: '', note: 'too little contrast here to measure it: look at the corners yourself', blind: true });
-    else { const m = Math.max(...seen.map(([v, u]) => Math.abs(v - u))); out.push({ name: name + ' radius', verdict: grade(m, TH.radiusDp), web: seen.map(([v]) => f1(v)).join(' ') + ' dp', native: seen.map(([, u]) => f1(u)).join(' ') + ' dp', delta: f2(m) + ' dp', radii: seen }); }
+    const places = i => { const B = i ? bn : b, L = B.x + off('left', i), T = B.y + off('top', i), R = B.x + B.w - 1 - off('right', i), D = B.y + B.h - 1 - off('bottom', i); return [[L, T, 1, 1], [R, T, -1, 1], [R, D, -1, -1], [L, D, 1, -1]]; };
+    const P = places(0), Q = places(1), ways = ['top left', 'top right', 'bottom right', 'bottom left'], p = P.map(k => corner(W, ...k, size, dpr)), q = Q.map(k => corner(N, ...k, size, dpr));
+    // the method is trusted only where it finds, in the web picture, the radius the CSS says
+    const each = i => Math.min(typeof radii[i % radii.length] === 'number' ? radii[i % radii.length] : 1e3, r), seen = [0, 1, 2, 3].filter(i => Math.abs(p[i] - each(i)) <= 0.3 + each(i) * 0.07);
+    if (seen.length) { const m = Math.max(...seen.map(i => Math.abs(p[i] - q[i]))); out.push({ name: name + ' radius', verdict: grade(m, TH.radiusDp), web: seen.map(i => f1(p[i])).join(' ') + ' dp', native: seen.map(i => f1(q[i])).join(' ') + ' dp', delta: f2(m) + ' dp', radii: seen.map(i => [p[i], q[i]]) }); }
+    // the others (faint, inside a shadow, or letters close by): the corner of one picture laid over that of the other
+    for (const i of [0, 1, 2, 3].filter(i => !seen.includes(i))) {
+      const n = Math.ceil(r * dpr * 0.6) + 5, at0 = ([x, y, dx, dy]) => ({ x: dx > 0 ? x - 2 : x - n + 3, y: dy > 0 ? y - 2 : y - n + 3, w: n, h: n }), m = lay(W, N, at0(P[i]), at0(Q[i]), 0.5);
+      out.push(m.missing ? { name: `${name} corner ${ways[i]}`, verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'too little contrast: look at it yourself', blind: true } : { name: `${name} corner ${ways[i]}`, verdict: grade(m.rest, TH.cornerRest), web: '', native: '', delta: f2(m.rest), note: 'its radius cannot be measured here: compared as a picture' });
+    }
   }
   return out;
 }
+/** The shadow of a box. around: the box of the parent, whose ground the shadow falls on (null: the picture). */
+function checkShadow(W, N, node, px, dpr, name, room, around) {
+  const outer = (node.shadow || []).filter(s => !s.inset); if (!outer.length) return [];
+  const b = px(node.box), g = around ? px(around) : { x: 0, y: 0, w: W.w, h: W.h }, bn = { ...b }, root = !around; if (root) { bn.w += N.w - W.w; bn.h += N.h - W.h; }
+  const reach = { left: 0, top: 0, right: 0, bottom: 0 }; for (const s of outer) { const e = 1.5 * s.blur + s.spread; for (const [k, v] of [['left', e - s.x], ['right', e + s.x], ['top', e - s.y], ['bottom', e + s.y]]) reach[k] = Math.max(reach[k], Math.floor(v * dpr)); }
+  const limit = ground(b, g), r = Math.min(node.box.h, node.box.w) / 2 * dpr, moved = root ? {} : null;
+  if (root) for (const k of ['left', 'top', 'right', 'bottom']) { const p = side(W, b, k, null, null, r), q = side(N, bn, k, null, null, r); moved[k] = p && q ? Math.max(-2, Math.min(2, q.pos - p.pos)) : 0; }
+  const m = measureShadow(W, N, b, bn, reach, limit, moved), l = Object.entries(m); if (!l.length) return [{ name: name + ' shadow', verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'no room around it: look at it yourself', blind: true }];
+  const dark = Math.max(...l.map(([, v]) => v.dark)), d = Math.max(...l.map(([, v]) => Math.abs(v.max)));
+  return [{ name: name + ' shadow', verdict: grade(d, { pass: TH.shadowSteps.pass, review: TH.shadowSteps.pass + TH.shadowSteps.reviewShare * dark }), web: `${f1(dark)} steps at its darkest`, native: l.map(([k, v]) => `${k} ${f1(v.max)}`).join(' ') + ' steps', delta: f1(d) + ' steps' }];
+}
 
 /* ---------- structure ---------- */
-/** A channel after a small (1-2-1) blur, with the least and greatest value among each pixel's neighbours within r px. */
+/** A channel after a small (1-2-1) blur, and the least and greatest value among each pixel and its eight neighbours. */
 function channel(img, c, w, h) {
-  const v = new Float32Array(w * h), t = new Float32Array(w * h), cl = (i, n) => i < 0 ? 0 : i >= n ? n - 1 : i;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const g = i => img.data[(y * img.w + cl(i, w)) * 4 + c]; t[y * w + x] = (g(x - 1) + 2 * g(x) + g(x + 1)) / 4; }
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) v[y * w + x] = (t[cl(y - 1, h) * w + x] + 2 * t[y * w + x] + t[cl(y + 1, h) * w + x]) / 4;
+  const v = new Float32Array(w * h), t = new Float32Array(w * h), d = img.data;
+  for (let y = 0; y < h; y++) { const o = y * img.w * 4 + c, r = y * w; for (let x = 0; x < w; x++) t[r + x] = (d[o + (x ? x - 1 : 0) * 4] + 2 * d[o + x * 4] + d[o + (x < w - 1 ? x + 1 : x) * 4]) / 4; }
+  for (let y = 0; y < h; y++) { const r = y * w, u = y ? r - w : r, l = y < h - 1 ? r + w : r; for (let x = 0; x < w; x++) v[r + x] = (t[u + x] + 2 * t[r + x] + t[l + x]) / 4; }
   return v;
 }
-function range(v, w, h, r, op) {
-  const t = new Float32Array(w * h), o = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = v[y * w + x]; for (let i = Math.max(0, x - r); i <= Math.min(w - 1, x + r); i++) m = op(m, v[y * w + i]); t[y * w + x] = m; }
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = t[y * w + x]; for (let j = Math.max(0, y - r); j <= Math.min(h - 1, y + r); j++) m = op(m, t[j * w + x]); o[y * w + x] = m; }
+function range(v, w, h, top) {
+  const t = new Float32Array(w * h), o = new Float32Array(w * h), s = top ? 1 : -1;          // the least is the greatest of the negated
+  for (let y = 0; y < h; y++) { const r = y * w; for (let x = 0; x < w; x++) { let m = v[r + x] * s; if (x && v[r + x - 1] * s > m) m = v[r + x - 1] * s; if (x < w - 1 && v[r + x + 1] * s > m) m = v[r + x + 1] * s; t[r + x] = m; } }
+  for (let y = 0; y < h; y++) { const r = y * w; for (let x = 0; x < w; x++) { let m = t[r + x]; if (y && t[r + x - w] > m) m = t[r + x - w]; if (y < h - 1 && t[r + x + w] > m) m = t[r + x + w]; o[r + x] = m * s; } }
   return o;
 }
 /** Marks the pixels of either picture whose value lies outside what the other has within 1 px. */
 function structure(W, N) {
   const w = Math.min(W.w, N.w), h = Math.min(W.h, N.h), bad = new Uint8Array(w * h), busy = new Uint8Array(w * h);
   for (let c = 0; c < 3; c++) {
-    const a = channel(W, c, w, h), b = channel(N, c, w, h), al = range(a, w, h, 1, Math.min), ah = range(a, w, h, 1, Math.max), bl = range(b, w, h, 1, Math.min), bh = range(b, w, h, 1, Math.max);
-    const al2 = range(al, w, h, 1, Math.min), ah2 = range(ah, w, h, 1, Math.max), bl2 = range(bl, w, h, 1, Math.min), bh2 = range(bh, w, h, 1, Math.max);
+    const a = channel(W, c, w, h), b = channel(N, c, w, h), al = range(a, w, h, false), ah = range(a, w, h, true), bl = range(b, w, h, false), bh = range(b, w, h, true);
+    const al2 = range(al, w, h, false), ah2 = range(ah, w, h, true), bl2 = range(bl, w, h, false), bh2 = range(bh, w, h, true);
     for (let i = 0; i < w * h; i++) {
       const local = Math.max(ah2[i] - al2[i], bh2[i] - bl2[i]), out = Math.max(bl[i] - a[i], a[i] - bh[i], al[i] - b[i], b[i] - ah[i]);
       if (local > 12) busy[i] = 1; if (out > TH.structureTol.base + TH.structureTol.share * local) bad[i] = 1;
@@ -183,6 +326,27 @@ function structure(W, N) {
     if (q.length > lump.n) lump = { n: q.length, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
   }
   return { w, h, bad, share: ne ? nb / ne * 100 : 0, busy: ne, lump };
+}
+/** The shadow of a box along the four normals: on each side the mean colour at every distance from the edge, over the middle
+ *  of the side, in both pictures; the largest difference of a channel in steps. limit: how far the ground around it reaches. */
+function measureShadow(W, N, b, bn, reach, limit, moved) {
+  const out = {};
+  for (const [k, sx, sy] of [['left', -1, 0], ['top', 0, -1], ['right', 1, 0], ['bottom', 0, 1]]) {
+    const n = Math.min(reach[k], limit[k]); if (n < 3) continue;
+    const prof = (img, q) => { const len = sx ? q.h : q.w, from = Math.floor(len * .4), to = Math.ceil(len * .6), v = [];
+      for (let i = 1; i < n; i++) { const s = [0, 0, 0]; for (let j = from; j < to; j++) { const p = at(img, sx ? (sx < 0 ? q.x - 1 - i : q.x + q.w + i) : q.x + j, sx ? q.y + j : (sy < 0 ? q.y - 1 - i : q.y + q.h + i)); for (let c = 0; c < 3; c++) s[c] += p[c] / (to - from); } v.push(s); }
+      return v; };
+    // the native profile is read from where its own edge is: measured on a piece that lies free (moved); inside a small ground,
+    // like a switch's, there is no room to measure it, and the best fit within a pixel is taken
+    const p = prof(W, b), raw = prof(N, bn), from = t => p.map((_, i) => { const x = Math.max(0, Math.min(raw.length - 1, i + t)), i0 = Math.floor(x), f = x - i0, i1 = Math.min(raw.length - 1, i0 + 1); return raw[i0].map((v, c) => v * (1 - f) + raw[i1][c] * f); });
+    const off = q => p.reduce((s, v, i) => i ? s + steps(v, q[i]) ** 2 : s, 0), q = moved ? from(-(moved[k] || 0)) : [-1, -.75, -.5, -.25, 0, .25, .5, .75, 1].map(from).sort((u, v) => off(u) - off(v))[0];
+    const dark = Math.max(...p.map(v => steps(v, p[p.length - 1])));
+    // a mean over a few pixels: single steps are the rounding of a slow gradient
+    const wide = Math.max(1, Math.min(5, p.length >> 1)), D = p.map((v, i) => [0, 1, 2].map(c => q[i][c] - v[c])), mean = i => [0, 1, 2].map(c => { let s = 0; for (let j = 0; j < wide; j++) s += D[i + j][c]; return s / wide; });
+    let m = 0, sum = 0; for (let i = 1; i + wide <= p.length; i++) { const d = mean(i).sort((x, y) => Math.abs(y) - Math.abs(x))[0]; if (Math.abs(d) > Math.abs(m)) m = d; sum += d; }
+    out[k] = { max: m, mean: sum / p.length, dark, n };
+  }
+  return out;
 }
 /** The largest difference around the element (its shadow), after a 5 × 5 mean; 3 px next to the element are its own edge. */
 function around(W, N, el) {
@@ -200,19 +364,45 @@ function compare(W, N, sheet) {
   if (clear) add({ name: 'background', verdict: 'FAIL', web: 'opaque', native: clear + ' px see-through', delta: '', note: 'the preview must paint the colour that lies behind the piece' });
   const st = structure(W, N);
   if (dm <= TH.sizePx.review) {          // of different size: the places in the two pictures do not correspond, more numbers would only mislead
-    const bleed = sheet ? Math.round(sheet.picture.bleedDp * dpr) : 0, el = { x: bleed, y: bleed, w: Math.min(W.w, N.w) - 2 * bleed, h: Math.min(W.h, N.h) - 2 * bleed };
-    add(checkFills(W, N, el));
-    if (sheet) {
+    const room = (sheet && sheet.picture.bleedPx) || { left: 0, top: 0, right: 0, bottom: 0 }, el = { x: room.left, y: room.top, w: Math.min(W.w, N.w) - room.left - room.right, h: Math.min(W.h, N.h) - room.top - room.bottom };
+    const where = ([x, y]) => `${f1((x - room.left) / dpr)}, ${f1((y - room.top) / dpr)} dp`, around0 = Object.values(room).some(Boolean);
+    if (!sheet) add(checkFills(W, N, el));
+    else {
       const o = sheet.origin, px = b => { const x = Math.round(o.x + b.x * dpr), y = Math.round(o.y + b.y * dpr); return { x, y, w: Math.round(o.x + (b.x + b.w) * dpr) - x, h: Math.round(o.y + (b.y + b.h) * dpr) - y }; };
-      (function walk(n) {
-        if (n.background || n.border) if (n.box) add(checkBox(W, N, n, px, dpr));
-        for (const t of n.text || []) add(checkText(W, N, t, px));
-        for (const k of n.children || []) walk(k);
-      })(sheet.spec);
+      const declared = new Set([sheet.behind]), inks = [], names = new Map(); const centres = new Map(); let blended = false, found = 0;
+      const named = s => { const n = (names.get(s) || 0) + 1; names.set(s, n); return n > 1 ? `${s} (${n})` : s; };          // three tiles in a card are three names in the report
+      const nodes = []; (function walk(n, parent, blend) {
+        const b = blend || (n.opacity !== undefined && n.opacity < 1); nodes.push([n, parent, b]); if (b || n.filter) blended = true;
+        for (const c of [n.svg && !n.manyColours && n.color, n.font && n.text && n.font.color, ...(n.text || []).map(t => t.color)]) { const v = parse(c); if (v) inks.push(v.rgb); }
+        for (const c of [n.background, ...(n.border ? [].concat(typeof n.border.color === 'string' ? n.border.color : Object.values(n.border.color)) : [])]) if (c && c !== 'none') { if (/ @/.test(c)) blended = true; else if (!b && !n.filter && parse(c)) declared.add(c); }
+        for (const c of [n.color, n.font && n.font.color]) if (/ @/.test(c || '')) blended = true;
+        for (const k of n.children || []) walk(k, n, b);
+      })(sheet.spec, null, false);
+      // outside the rounded corners of a piece with a shadow there is shadow, not fill
+      const R = around0 && typeof sheet.spec.radius === 'number' ? Math.min(sheet.spec.radius * dpr, el.w / 2, el.h / 2) : 0, corner = R ? (x, y) => { const cx = Math.max(R - x, x - (el.w - R), 0), cy = Math.max(R - y, y - (el.h - R), 0); return cx * cx + cy * cy > (R - 2) ** 2; } : null;
+      add(checkFills(W, N, el, declared, blended, corner, inks));
+      for (const [n, parent, blend] of nodes) {
+        if (n.svg) { add(checkIcon(W, N, n, px, blend, named('icon'), where)); found++; continue; }
+        if ((n.backgroundImage || n.image) && n.box) { add(checkIcon(W, N, n, px, blend, named('picture ' + n.el), where)); found++; }          // lines drawn by a CSS gradient, a thumbnail
+        if (n.outline) add({ name: named('outline ' + n.el), verdict: 'REVIEW', web: n.outline.color, native: 'not measured', delta: '', note: 'look at it yourself', blind: true });
+        const drawn = n.background || n.border || n.shadow;
+        if (drawn && !n.box) { add({ name: named('box ' + n.el), verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'the spec sheet cannot say where it is: look at it yourself', blind: true }); continue; }
+        if (drawn) { const name = named('box ' + n.el); if (n.background || n.border) add(checkBox(W, N, n, px, dpr, blend, name, room, parent && (parent.background || parent.border) ? parent : null, centres)); if (n === sheet.spec ? around0 : true) add(checkShadow(W, N, n, px, dpr, name, room, parent && parent.box)); found++; }
+        for (const t of n.text || []) { const l = checkText(W, N, t, px, dpr, n.font.color, blend, where), base = l.length ? l[0].name.replace(/ colour$/, '') : '', u = named(base); add(u === base ? l : l.map(c => ({ ...c, name: c.name.replace(base, u) }))); found++; }
+      }
+      if (!found) add({ name: 'spec sheet', verdict: 'FAIL', web: 'nothing to compare in it', native: '', delta: '', note: 'capture again' });
     }
-    if (bleed) { const a = around(W, N, el); add({ name: 'shadow around', verdict: grade(a.m, TH.shadowSteps), web: '', native: '', delta: f1(a.m) + ' steps', note: a.where ? `largest at ${f1((a.where[0] - bleed) / dpr)}, ${f1((a.where[1] - bleed) / dpr)} dp` : '' }); }
+    if (sheet && !around0 && sheet.spec.radius && sheet.spec.background) {          // the four corners show what lies behind it
+      const p = at(W, 0, 0), q = [at(N, 0, 0), at(N, N.w - 1, 0), at(N, N.w - 1, N.h - 1), at(N, 0, N.h - 1)].sort((u, v) => steps(v, p) - steps(u, p))[0], d = steps(p, q);
+      if (hex(p) === sheet.behind) add({ name: 'behind', verdict: grade(d, TH.colorSteps), web: hex(p), native: hex(q), delta: st0(d), note: d && hex(q) === '#FAFAFA' ? 'the render tool paints this where the preview paints nothing' : '' });
+    }
+    if (around0) {
+      const ring = img => { const m = new Map(); for (let x = 0; x < img.w; x++) for (const y of [0, img.h - 1]) { const k = key(img.data, (y * img.w + x) * 4); m.set(k, (m.get(k) || 0) + 1); } return unkey([...m].sort((p, q) => q[1] - p[1])[0][0]); }, p = ring(W), q = ring(N), d = steps(p, q);
+      add({ name: 'behind', verdict: grade(d, TH.colorSteps), web: hex(p), native: hex(q), delta: st0(d), note: d && hex(q) === '#FAFAFA' ? 'the render tool paints this where the preview paints nothing' : '' });
+      const a = around(W, N, el); add({ name: 'surroundings', verdict: grade(a.m, TH.aroundSteps), web: '', native: '', delta: f1(a.m) + ' steps', note: a.where ? 'the largest at ' + where(a.where) : '' });
+    }
     add({ name: 'structure', verdict: grade(st.share, TH.structurePct), web: '', native: '', delta: f1(st.share) + ' % unmatched' });
-    add({ name: 'largest lump', verdict: grade(st.lump.n, TH.lumpPx), web: '', native: '', delta: st.lump.n + ' px', note: st.lump.n ? `at ${f1((st.lump.x - bleed) / dpr)}, ${f1((st.lump.y - bleed) / dpr)} dp, ${f1(st.lump.w / dpr)} × ${f1(st.lump.h / dpr)} dp` : '' });
+    add({ name: 'largest lump', verdict: grade(st.lump.n, TH.lumpPx), web: '', native: '', delta: st.lump.n + ' px', note: st.lump.n ? `at ${where([st.lump.x, st.lump.y])}, ${f1(st.lump.w / dpr)} × ${f1(st.lump.h / dpr)} dp` : '' });
   }
   const verdict = worst(checks.map(c => c.verdict));
   // one number for sorting and for progress ("how close"), never for the verdict
@@ -220,4 +410,4 @@ function compare(W, N, sheet) {
   return { verdict, score, checks, structure: st };
 }
 
-module.exports = { compare, worst, grade, flats, structure, corner, RANK };
+module.exports = { compare, worst, grade, flats, structure, corner, RANK, measureText, measureIcon, measureShadow, inkOf, steps };

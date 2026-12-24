@@ -14,10 +14,17 @@
    keepFocus   leave the focus where the steps put it. Otherwise it is dropped, so pieces are measured at rest.
 
    A target:
-     state, sel   the element. The selector must match exactly one visible element, or the capture stops with an error.
-     bleed        dp of surroundings kept on every side of the picture, for a piece whose shadow falls outside its box.
+     state, sel   the element. The selector must match exactly one visible element.
+     expect       what it must contain, so that a changed seed or page cannot quietly put another element in its place:
+                  a list of texts (Uzbek ones are translated for the other languages), or { label } for one without text.
      hide         selectors made invisible (they keep their place) so that only the plain background is behind the piece.
-     langs        the languages it is captured in besides uz: only where the length of the text matters. */
+     move         { sel, style }: moved away from the edge of the screen, so that the whole shadow is on the picture. How much
+                  is kept around a piece follows from its shadow; the picture is cut at the screen's edge only with atEdge.
+     langs        the languages it is captured in besides uz: only where the length of the text matters.
+     systemFont   { language: why }: this text has letters the app's font lacks, so the browser took one of THIS machine. A
+                  phone takes its own: such a picture is evidence of nothing and is reported as "not comparable".
+     native       true: the Compose version exists. Then a preview is expected for every variant, and a missing one fails.
+                  A preview without this line fails too, so neither side can be forgotten. */
 
 const LANGS = ['uzc', 'kaa', 'ru', 'en'];
 
@@ -48,59 +55,71 @@ const STATES = {
   'home-toast-action': { seed: 'lists', steps: [['hold', '#favList>li:nth-child(3) .cov'], ['click', '.act-sheet [data-a="unfav"]'], ['wait', '.toast .tact']] },
   'settings': { seed: 'lists', steps: [['click', '#setBtn'], ['wait', '#awakeSw']] },
   'settings-on': { seed: 'lists', steps: [['click', '#setBtn'], ['click', '#awakeSw'], ['wait', '#awakeSw[aria-checked="true"]']] },
-  'viewer-pdf': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['wait', '#pgPill']] },
+  'viewer-pdf': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['wait', '#pgPill.show']] },
   'viewer-txt': { seed: 'empty', steps: [['open', 'qidiruv.txt'], ['wait', '#editBtn']] },
   'viewer-menu': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['wait', '.vsheet-back.open .vs-row']] },
   'name-dialog': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="fav"]'], ['wait', '.vdlg #fnIn']] },
   'name-dialog-focus': { seed: 'empty', keepFocus: true, steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="fav"]'], ['wait', '.vdlg #fnIn'], ['focus', '#fnIn'], ['press', '#fnIn', 'End']] }          // End: the first focus selects the text
 };
 
+const KAA = { kaa: "ǵ is not in the app's font" };
+const FAB_ROOM = { sel: '#hFab', style: { right: '40px', bottom: '60px' } }, TOAST_ROOM = { sel: '.toast', style: { bottom: '80px' } };
+const LONG = 'Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).pptx', HINT = 'Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi.';
 const TARGETS = {
   // home
-  'icon-btn':         { state: 'home', sel: '#setBtn' },
-  'search-field':     { state: 'home', sel: '#hSearch .h-field', langs: LANGS },
-  'section-title':    { state: 'home', sel: '#recent .rgrp:nth-child(1) .h-cap', langs: LANGS },
-  'fav-cover':        { state: 'home', sel: '#favList>li:nth-child(2) .cov' },                       // two-line caption, a page of text
-  'fav-cover-table':  { state: 'home', sel: '#favList>li:nth-child(3) .cov' },                       // one-line caption, a grid
-  'recent-row':       { state: 'home', sel: '#recent .rrow[data-i="1"]', hide: ['#hFab'], langs: LANGS },          // a middle row: hairline above, the favourite's star
-  'recent-row-long':  { state: 'home', sel: '#recent .rrow[data-i="2"]', hide: ['#hFab'] },          // a name that ends in …
-  'recent-card':      { state: 'home', sel: '#recent .rgrp:nth-child(1) .rlist', hide: ['#hFab'] },
-  'fab-open':         { state: 'home', sel: '#openBtn', bleed: 16, hide: ['#hMain', '#newBtn'], langs: LANGS },
-  'fab-new':          { state: 'home', sel: '#newBtn', bleed: 12, hide: ['#hMain', '#openBtn'] },
-  'search-field-on':  { state: 'home-search', sel: '#hSearch .h-field' },
-  'sheet-row':        { state: 'home-sheet', sel: '.act-sheet [data-a="ren"]', langs: LANGS },
-  'sheet-row-danger': { state: 'home-sheet', sel: '.act-sheet [data-a="del"]' },
-  'toast':            { state: 'home-toast', sel: '.toast', bleed: 16, hide: ['#hMain', '#hFab'], langs: LANGS },
-  'toast-action':     { state: 'home-toast-action', sel: '.toast', bleed: 16, hide: ['#hMain', '#hFab'], langs: LANGS },
+  'icon-btn':         { state: 'home', sel: '#setBtn', expect: { label: 'Sozlamalar' } },
+  'search-field':     { state: 'home', sel: '#hSearch .h-field', expect: { label: 'Fayl nomi böyiça qidiriş' }, langs: LANGS },
+  'section-title':    { state: 'home', sel: '#recent .rgrp:nth-child(1) .h-cap', expect: ['Bugun'], langs: LANGS },
+  'fav-cover':        { state: 'home', sel: '#favList>li:nth-child(2) .cov', expect: ['PDF', 'Pasport nusxasi va boşqa hujjatlar'] },          // two-line caption, a page of text
+  'fav-cover-table':  { state: 'home', sel: '#favList>li:nth-child(3) .cov', expect: ['XLSX', 'Jadval'] },          // one-line caption, a grid
+  'recent-row':       { state: 'home', sel: '#recent .rrow[data-i="1"]', expect: ['DOCX', 'Shartnoma.docx', '81 KB', '12:48'], hide: ['#hFab'], langs: LANGS },          // a middle row: hairline above, the favourite's star
+  'recent-row-long':  { state: 'home', sel: '#recent .rrow[data-i="2"]', expect: ['PPTX', LONG, '09:30'], hide: ['#hFab'] },          // a name that ends in …
+  'recent-card':      { state: 'home', sel: '#recent .rgrp:nth-child(1) .rlist', expect: ['Hisobot.xlsx', 'Shartnoma.docx', LONG, 'Buyruq.pdf'], hide: ['#hFab'] },
+  'fab-open':         { state: 'home', sel: '#openBtn', expect: ['Fayl oçiş'], hide: ['#hMain', '#newBtn'], move: FAB_ROOM, langs: LANGS },
+  'fab-new':          { state: 'home', sel: '#newBtn', expect: { label: 'Yangi hujjat yoziş' }, hide: ['#hMain', '#openBtn'], move: FAB_ROOM },
+  'search-field-on':  { state: 'home-search', sel: '#hSearch .h-field', expect: { label: 'Fayl nomi böyiça qidiriş' } },
+  'sheet-row':        { state: 'home-sheet', sel: '.act-sheet [data-a="ren"]', expect: ['Nomini özgartiriş'], langs: LANGS },
+  'sheet-row-danger': { state: 'home-sheet', sel: '.act-sheet [data-a="del"]', expect: ['Röyxatdan öçiriş'] },
+  'toast':            { state: 'home-toast', sel: '.toast', expect: ['Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.'], hide: ['#hMain', '#hFab'], move: TOAST_ROOM, langs: LANGS, systemFont: KAA },
+  'toast-action':     { state: 'home-toast-action', sel: '.toast', expect: ['Tanlanganlardan olib taşlandi', 'Qaytariş'], hide: ['#hMain', '#hFab'], move: TOAST_ROOM, langs: LANGS, systemFont: KAA },
   // settings
-  'settings-card':    { state: 'settings', sel: '#setMain>.s-card:nth-child(1)' },                   // a card with one row: icon, label, value, chevron
-  'switch-row-off':   { state: 'settings', sel: '#awakeSw', langs: LANGS },                          // a middle row, so no corner of the card is in it
-  'switch-row-on':    { state: 'settings-on', sel: '#awakeSw' },
+  'settings-card':    { state: 'settings', sel: '#setMain>.s-card:nth-child(1)', expect: ['Ilova tili', 'Özbekça'] },          // a card with one row: icon, label, value, chevron
+  'switch-row-off':   { state: 'settings', sel: '#awakeSw[aria-checked="false"]', expect: ['Ekran öçmasin', 'Hujjat oçiq turganda'], langs: LANGS, systemFont: KAA },          // a middle row, so no corner of the card is in it
+  'switch-row-on':    { state: 'settings-on', sel: '#awakeSw[aria-checked="true"]', expect: ['Ekran öçmasin', 'Hujjat oçiq turganda'] },
   // viewer
-  'viewer-top':       { state: 'viewer-pdf', sel: '#viewer .v-top' },
-  'page-pill':        { state: 'viewer-pdf', sel: '#pgPill', bleed: 16, hide: ['#vbody'] },          // its opacity is .94: the plain desk colour behind it
-  'viewer-top-edit':  { state: 'viewer-txt', sel: '#viewer .v-top' },
-  'menu-row':         { state: 'viewer-menu', sel: '.vs-row[data-row="fav"]', langs: LANGS },
-  'menu-row-value':   { state: 'viewer-menu', sel: '.vs-row[data-row="page"]' },
+  'viewer-top':       { state: 'viewer-pdf', sel: '#viewer .v-top', expect: ['PDF', 'qidiruv.pdf'] },
+  'page-pill':        { state: 'viewer-pdf', sel: '#pgPill', expect: ['1 / 3'], hide: ['#vbody'], move: { sel: '.pgwrap', style: { bottom: '80px' } } },          // its opacity is .94: the plain desk colour behind it
+  'viewer-top-edit':  { state: 'viewer-txt', sel: '#viewer .v-top', expect: ['TXT', 'qidiruv.txt', 'Tahrirlaş'] },
+  'menu-row':         { state: 'viewer-menu', sel: '.vs-row[data-row="fav"]', expect: ['Tanlanganlarga qöşiş'], langs: LANGS, systemFont: KAA },
+  'menu-row-value':   { state: 'viewer-menu', sel: '.vs-row[data-row="page"]', expect: ['Sahifaga ötiş', '1 / 3'] },
   // the naming dialog, whole and in pieces
-  'btn-primary':      { state: 'name-dialog', sel: '.vdlg [data-a="ok"]', langs: LANGS },
-  'btn-secondary':    { state: 'name-dialog', sel: '.vdlg [data-a="no"]', langs: LANGS },
-  'name-field':       { state: 'name-dialog', sel: '.vdlg .vd-in' },
-  'name-field-focus': { state: 'name-dialog-focus', sel: '.vdlg .vd-in' },
-  'name-hint':        { state: 'name-dialog', sel: '.vdlg .vd-hint', langs: LANGS },
-  'name-dialog':      { state: 'name-dialog', sel: '.vdlg', hide: ['#viewer'], langs: LANGS }          // the scrim over the plain desk colour in its corners, not over the document
+  'btn-primary':      { state: 'name-dialog', sel: '.vdlg [data-a="ok"]', expect: ['Saqlaş'], langs: LANGS },
+  'btn-secondary':    { state: 'name-dialog', sel: '.vdlg [data-a="no"]', expect: ['Bekor qiliş'], langs: LANGS },
+  'name-field':       { state: 'name-dialog', sel: '.vdlg .vd-in', expect: { label: 'Tozalaş' } },
+  'name-field-focus': { state: 'name-dialog-focus', sel: '.vdlg .vd-in', expect: { label: 'Tozalaş' } },
+  'name-hint':        { state: 'name-dialog', sel: '.vdlg .vd-hint', expect: [HINT], langs: LANGS },
+  'name-dialog':      { state: 'name-dialog', sel: '.vdlg', expect: ['Tanlanganlarga qöşiş', 'Nomi', HINT, 'Bekor qiliş', 'Saqlaş'], hide: ['#viewer'], atEdge: true, langs: LANGS, systemFont: KAA }          // over the plain scrim, not the document
 };
 
-/* Every target in uz at each width × scheme × text size; its other languages at 360 dp, light, 100 %. */
-const WIDTHS = [360, 412], SCHEMES = ['light', 'dark'], TEXT = [100, 130];
+/* Every target in uz at both widths and in both colour schemes; its other languages at 360 dp, light. */
+const WIDTHS = [360, 412], SCHEMES = ['light', 'dark'];
 const HEIGHT = { 360: 800, 412: 892 };
-/* A variant's name is also the name of its @Preview. No dots in it: the render tool cuts the picture's file name at the last one. */
+/* A variant's name is also the name of its @Preview. No dots in it: the render tool cuts the picture's file name at the last one.
+   t100: text at 100 %, the only size the shipped app has (it calls setTextZoom(100)). */
 const variantId = v => `w${v.width}-${v.scheme}-t${v.text}-${v.lang}`;
-function variantsOf(target) {
+/* OFF by default, on with --large-text: text at 130 %, for the day Bitik follows the phone's font size. Read the comment at
+   setTextSize in lib/sheet.js first: until the web app itself has that size, these pictures prove nothing about parity. */
+const LARGE_TEXT = SCHEMES.map(scheme => ({ width: 360, scheme, text: 130, lang: 'uz' }));
+function variantsOf(target, { largeText = false } = {}) {
   const out = [];
-  for (const width of WIDTHS) for (const scheme of SCHEMES) for (const text of TEXT) out.push({ width, scheme, text, lang: 'uz' });
+  for (const width of WIDTHS) for (const scheme of SCHEMES) out.push({ width, scheme, text: 100, lang: 'uz' });
   for (const lang of target.langs || []) out.push({ width: 360, scheme: 'light', text: 100, lang });
-  return out;
+  return largeText ? out.concat(LARGE_TEXT) : out;
 }
+/* The preview of a target is named after it: btn-primary -> fun BtnPrimary(), anywhere in the package uz.bitik.gallery.parity */
+const previewName = id => id.replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase());
 
-module.exports = { NOW, LISTS, STATES, TARGETS, HEIGHT, variantId, variantsOf };
+/* The pieces rebuilt by hand in parity/demo/Demo.kt, to try the tool itself (run.js --demo) */
+const DEMO = ['btn-primary', 'btn-secondary', 'section-title', 'name-hint', 'recent-row', 'switch-row-off', 'switch-row-on', 'toast', 'fab-open', 'fab-new', 'icon-btn', 'search-field', 'page-pill', 'sheet-row'];
+
+module.exports = { DEMO, NOW, LISTS, STATES, TARGETS, HEIGHT, variantId, variantsOf, previewName };
