@@ -113,7 +113,7 @@ Every check gives PASS, REVIEW or FAIL, and a pair is as good as its worst check
 | text … letters | each letter laid over its counterpart: the largest one-sided difference in 3 × 3 px | ≤ 0.22 | ≤ 0.35 | 0.14 | 0.75 |
 | text … position | where the ink begins and ends | ≤ 1.25 px | ≤ 1.9 | 1.1 | 2.0 |
 | text … length | longer or higher: size, letter spacing, rounded widths | ≤ 0.65 px | ≤ 1.2 | 0.4 | 1.0 (0.1 px spacing) |
-| text … weight | amount of ink | ± 6.5 % | ± 10 % | 5 % | 14 % |
+| text … weight | amount of ink | ± 8 % | ± 10 % | 5 % (7 % with the browser of CI) | 14 % |
 | text, icon … colour | of fully covered pixels | equal | – | 0 | 1 step |
 | icon … drawing | as for a letter; also covers and drawings of several colours | ≤ 0.22 | ≤ 0.35 | 0.13 | 0.29 (thinner stroke) |
 | icon … position / size | | ≤ 1.4 / 0.8 px | ≤ 1.9 / 1.3 | 1.3 / 0.5 | 2.0 / 2.7 |
