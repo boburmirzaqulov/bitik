@@ -193,8 +193,8 @@ jobs:
 
       # The Kotlin modules' own tests: the words equal the web side's, the design tokens equal the CSS, the
       # native store maps every record the page writes.
-      - name: Unit tests (i18n, design, data)
-        run: ./gradlew --console=plain :core:i18n:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest
+      - name: Unit tests (i18n, design, data, the app's text sizes)
+        run: ./gradlew --console=plain :core:i18n:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest
 
       # The pictures of the design system in the repository are what the code draws today: all of them are deleted and
       # drawn again here (no device). Afterwards git must see no difference: no picture changed, none missing (a
