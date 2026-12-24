@@ -1,6 +1,9 @@
 package uz.bitik.design
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -9,7 +12,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextMotion
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
@@ -35,7 +40,8 @@ object BitikFonts {
  * a document (Word, Excel, PowerPoint pages) is not here: that content stays in the web engine.
  *
  * Units: 1 CSS px = 1 sp, and an sp is as large as the phone's font size setting makes it ([BitikTheme]). The web screens get the same
- * sizes from the phone; `setTextZoom(100)` in `MainActivity` only keeps the WebView from enlarging the documents, too.
+ * sizes from the phone; `setTextZoom(100)` in `MainActivity` only keeps the WebView from enlarging the documents, too. What is drawn on
+ * a document's page does not go along: [onPage].
  *
  * Line height: where the CSS has none ("normal"), none is set here. Both sides then make the line as high as the font's
  * ascent and descent, each rounded to whole device pixels (16 px at density 2.625: 41 + 9 = 50). Where the CSS has one,
@@ -161,7 +167,12 @@ object BitikType {
     val pageCounter = ui(15.0, 600, tabular = true)
     /** `.zhud` */
     val zoomHud = ui(17.0, 600, tabular = true)
-    /** `.pdfpage .pn` */
+    /**
+     * `.pdfpage .pn`: the number in the corner of a PDF page. It is drawn ON the page and belongs to the document, like a slide's number,
+     * the letters over a table's columns and the mark of a page break: none of them follows the phone's font size (plain `px` on the web,
+     * `FIXED` in tests/textsize.test.js); they grow with the page's own zoom. So this style is never given to a text as it is:
+     * `BitikType.pdfPageNumber.onPage()`. The counter over the pages, [pageCounter], is interface and does follow.
+     */
     val pdfPageNumber = ui(10.0, 500)
     /** `.rdpill button` */
     val readerButton = ui(14.5, 600, line = 1.0)
@@ -182,6 +193,19 @@ object BitikType {
     /** `.diag-text` */
     val diagnostics = style(BitikFonts.mono, 12.0, 400, 1.5)
 }
+
+/**
+ * This style for a label that lies ON a document's page ([BitikType.pdfPageNumber]): as large as at the normal font size, whatever the
+ * phone is set to, as the web has it. The document has its own zoom; a text of the interface never gets this.
+ */
+@Composable
+fun TextStyle.onPage(): TextStyle {
+    val density = LocalDensity.current
+    return remember(this, density) { density.atNormalSize(this) }
+}
+
+/** A font size has no unit that stands still, so it is said in the sp that come to so many dp on this phone. At the normal size nothing is changed. */
+internal fun Density.atNormalSize(style: TextStyle): TextStyle = if (fontScale == 1f) style else style.copy(fontSize = style.fontSize.value.dp.toSp())
 
 /** Ascent and descent of Golos Text: 980 + 220 of 1000. */
 private const val FONT_HEIGHT = 1.2

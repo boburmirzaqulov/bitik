@@ -83,7 +83,7 @@ data class MenuItem(
 
 /**
  * A row of the viewer's menu (`.vs-row`): icon, words, and at the end a value or a switch. Words that do not fit go on in
- * the next line and the row grows; with larger text the value makes room for them ([ValueRow]). The filled star of "remove from favourites" is another icon, `BitikIcons.StarFilled`.
+ * the next line and the row grows; with larger text a value beside which they do not fit into one line goes under them ([ValueRow]). The filled star of "remove from favourites" is another icon, `BitikIcons.StarFilled`.
  *
  * @param value quiet text at the end, "1 / 3"; it is never cut, and only with larger text can it get a second line. Empty is the same as none
  * @param checked not null makes the row a switch (`role="switch"`), and a tap on it asks for the other state

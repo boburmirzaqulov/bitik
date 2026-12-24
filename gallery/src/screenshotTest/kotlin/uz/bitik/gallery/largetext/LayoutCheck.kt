@@ -31,7 +31,9 @@ import kotlin.math.min
  *
  * It walks Compose's own tree of the preview's view. Semantics alone do not do: buttons, tags and wrapped texts hide their parts
  * from a screen reader. The tree is not public, so its three ways in are looked up by name ([ask]); a Compose version that renames
- * them stops the check with an error, not with a pass.
+ * them stops the check with an error, not with a pass. Three kinds of node are known by the name of their class only ([KINDS]); a
+ * renamed one would simply not be found any more and the check would see less without saying so. So it tells which of them it met
+ * ([kinds]), and the caller that lays out every component fails when one was never met.
  */
 
 /** One piece at one text size. [key] is the same for a piece at all sizes; [scale] 100 is what the others are compared with. */
@@ -56,10 +58,12 @@ internal class LayoutCheck(view: View, private val density: Float, private val a
         val leaves = ArrayList<Leaf>()
         val targets = ArrayList<Rect>()
         val problems = ArrayList<Pair<String, String>>()
+        val firstLines = ArrayList<Pair<String, Float>>()
         var texts = 0
     }
 
     private val all = ArrayList<Found>()
+    private val met = HashSet<String>()
     private val top: LayoutCoordinates
 
     init {
@@ -70,6 +74,13 @@ internal class LayoutCheck(view: View, private val density: Float, private val a
 
     val pieces: Int get() = all.size
     val texts: Int get() = all.sumOf { it.texts }
+    /** Every text of a piece with the height of its first line in pixels, as it was laid out: what the letters' real size shows in. */
+    fun firstLines(piece: Piece): List<Pair<String, Float>> = all.filter { it.piece == piece }.flatMap { it.firstLines }
+
+    /** Which of [KINDS] were met anywhere in the view, marked pieces or not. */
+    val kinds: Set<String> get() = met
+
+    private fun Modifier.Node.isA(kind: String): Boolean = javaClass.simpleName.let { if (kind.endsWith("…")) it.startsWith(kind.dropLast(1)) else it == kind }.also { if (it) met += kind }
 
     /** Every broken rule, one line each. */
     fun problems(): List<String> {
@@ -86,6 +97,7 @@ internal class LayoutCheck(view: View, private val density: Float, private val a
         val outer = (ask(node, "getOuterCoordinator") as LayoutCoordinates).rect()
         val inner = node.coordinates.rect()
         val chain = generateSequence(ask(checkNotNull(ask(node, "getNodes")), "getHead") as Modifier.Node?) { ask(it, "getChild") as Modifier.Node? }.toList()
+        for (part in chain) for (kind in KINDS) part.isA(kind)          // also outside the pieces: which kinds there are at all
         val mark = chain.firstNotNullOfOrNull { it as? PieceMarkNode }
         val found = mark?.let { Found(it.piece).also(all::add) } ?: inside
         val children = ask(node, "getChildren") as List<*>
@@ -103,7 +115,7 @@ internal class LayoutCheck(view: View, private val density: Float, private val a
             }
             if (mark == null && parent != null) outside(outer, parent)?.let { found.problems += "sticks out" to "${name(children, chain)} $it" }
             // the letters of a text field are drawn by a part that does not say so; its decoration shows the same text again
-            val field = chain.any { it.javaClass.simpleName.startsWith("TextField") }
+            val field = chain.any { it.isA(TEXT_FIELD) }
             if (children.isEmpty() && !text && !field && outer.width > 3 && outer.height > 3) found.leaves += Leaf("a thing of ${outer.dp()}", null, outer)
         }
         for (child in children) visit(checkNotNull(child), inner, found)
@@ -115,11 +127,11 @@ internal class LayoutCheck(view: View, private val density: Float, private val a
 
     /** What this one modifier says, also under one that silences it. (An old kind of modifier is wrapped in a node that claims to be everything.) */
     private fun Modifier.Node.semantics(): SemanticsConfiguration? =
-        if (this !is SemanticsModifierNode || javaClass.simpleName == "BackwardsCompatNode") null else SemanticsConfiguration().also { it.applySemantics() }
+        if (this !is SemanticsModifierNode || isA(OLD_MODIFIER)) null else SemanticsConfiguration().also { it.applySemantics() }
 
     /** The text of a [BasicText], or of the design system's WrappingText, which draws its lines itself. */
     private fun Modifier.Node.textLayout(config: SemanticsConfiguration?): TextLayoutResult? {
-        if (javaClass.simpleName == "WebLinesNode") return ask(checkNotNull(ask(this, "getLines")), "getShown") as TextLayoutResult?
+        if (isA(WEB_LINES)) return ask(checkNotNull(ask(this, "getLines")), "getShown") as TextLayoutResult?
         val get = config?.getOrNull(SemanticsActions.GetTextLayoutResult)?.action ?: return null
         return ArrayList<TextLayoutResult>().apply { if (!get(this)) return null }.firstOrNull()
     }
@@ -127,6 +139,7 @@ internal class LayoutCheck(view: View, private val density: Float, private val a
     private fun text(found: Found, r: TextLayoutResult, box: Rect, parent: Rect?) {
         found.texts++
         val said = r.layoutInput.text.text
+        found.firstLines += said to r.getLineBottom(0) - r.getLineTop(0)
         val dots = r.layoutInput.overflow == TextOverflow.Ellipsis
         if (r.didOverflowHeight && !dots) found.problems += "cut" to "«$said»: more lines than it may have"
         val font = with(r.layoutInput.density) { r.layoutInput.style.fontSize.toPx() }
@@ -187,18 +200,27 @@ internal class LayoutCheck(view: View, private val density: Float, private val a
     private fun LayoutCoordinates.rect(): Rect = top.localBoundingBoxOf(this, clipBounds = false)
     private fun Rect.dp() = "${(width / density).toInt()}×${(height / density).toInt()} dp"
 
-    private companion object {
-        /** Everything is rounded to whole pixels, some of it twice. */
-        const val SLACK = 1.5f
-        /** The largest `line-height` in the components: `.dlg p`. */
-        const val LINE = 1.45f
-        /** `ViewConfiguration.minimumTouchTargetSize` */
-        const val TOUCH = 48f
+    companion object {
+        /** Compose's wrapper around a modifier of the old kind, which claims to be every kind of node. */
+        private const val OLD_MODIFIER = "BackwardsCompatNode"
+        /** Compose's nodes of a text field ("…": the name begins like this). */
+        private const val TEXT_FIELD = "TextField…"
+        /** The node of the design system's WrappingText (`WebText.kt`). */
+        private const val WEB_LINES = "WebLinesNode"
+        /** The classes this check knows by their name alone. */
+        val KINDS = listOf(OLD_MODIFIER, TEXT_FIELD, WEB_LINES)
 
-        val ways = ConcurrentHashMap<Pair<Class<*>, String>, Method>()
+        /** Everything is rounded to whole pixels, some of it twice. */
+        private const val SLACK = 1.5f
+        /** The largest `line-height` in the components: `.dlg p`. */
+        private const val LINE = 1.45f
+        /** `ViewConfiguration.minimumTouchTargetSize` */
+        private const val TOUCH = 48f
+
+        private val ways = ConcurrentHashMap<Pair<Class<*>, String>, Method>()
 
         /** Calls a function that is `internal` in Compose: in the class file its name goes on with the module's. */
-        fun ask(on: Any, name: String): Any? = ways.getOrPut(on.javaClass to name) {
+        private fun ask(on: Any, name: String): Any? = ways.getOrPut(on.javaClass to name) {
             generateSequence<Class<*>>(on.javaClass) { it.superclass }.flatMap { it.declaredMethods.asSequence() }
                 .firstOrNull { it.parameterCount == 0 && (it.name == name || it.name.startsWith("$name$")) }?.apply { isAccessible = true }
                 ?: error("${on.javaClass.name} has no $name any more: LayoutCheck.kt has to learn the new Compose version")

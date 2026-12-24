@@ -69,17 +69,33 @@ BitikTheme(dark = isDark) {
 
 ## Katta shrift
 
-N sp matn telefonda qanday kattalikda boʻlsa, bu yerda ham aynan shunday (`TypedValue.applyDimension`). Androidʼning oʻzi versiyaga qarab
-turlicha hisoblaydi: 13 gacha oddiy koʻpaytma, 14 dan boshlab jadval (mayda matn yirigidan koʻproq kattalashadi; 14 da 115 % gacha hali
-koʻpaytma). Compose 1.13 esa jadvalni hamma versiyada ishlatadi, shuning uchun mavzu eski telefonlarda uning jadvalini almashtiradi:
-`phoneDensity` (`BitikFontScale.kt`). Mavzu telefonga 80 % dan 200 % gacha ergashadi, vebdagi kabi (`TextSizes.kt`); undan tashqarida eng yaqin
-chegara olinadi.
+N sp matn telefonda qanday kattalikda boʻlsa, bu yerda ham aynan shunday (`TypedValue.applyDimension`). Android buni versiyaga, hatto bitta
+versiyaning yigʻilishiga qarab turlicha hisoblaydi: 13 gacha oddiy koʻpaytma; 14 ning dastlabki yigʻilishlarida jadval 115 % dan, keyingilarida
+110 % dan boshlanadi, oxirgilari esa 15 bilan bir xil (jadvalda mayda matn yirigidan koʻproq kattalashadi). Yaʼni «Android 14» — uch xil telefon.
+Compose 1.13 oʻz jadvalini (Android 15 sonlari) hamma telefonda ishlatadi. Shuning uchun mavzu versiyaga qaramaydi, **telefonning oʻzidan
+soʻraydi**: toʻqqizta oʻlchamni `TypedValue` orqali oladi (`phoneSizes`) va javob Composeʼnikidan farq qilsa, uni Compose jadvali oʻrniga
+qoʻyadi (`PhoneText`, `BitikFontScale.kt`). Veb tomoni sonlarni xuddi shu yoʻl bilan oladi (`TextSizes.kt`), shu sabab ikkalasi har qanday
+telefonda teng. Versiyaga qarab hisoblash faqat telefon javob bermagan holat uchun qolgan. Mavzu telefonga 80 % dan 200 % gacha ergashadi,
+vebdagi kabi; undan tashqarida eng yaqin chegara olinadi va telefondan aynan oʻsha chegaradagi oʻlchamlar soʻraladi.
+
+Oldindan koʻrish (preview) telefon emas: unda mavzu hech narsani soʻramaydi va rasmlar Composeʼning oʻz jadvali bilan, yaʼni Android 15 va
+undan keyingilarning oʻlchamida chiqadi. `tests/parity` veb tomoniga ham shu jadvalni beradi.
+
+Compose roʻyxatiga yozish ochiq API emas (`@RestrictTo`, `@VisibleForTesting`). **Compose BOM yangilanganda** `FontScaling.android.kt` va
+`FontScaleConverterFactory.android.kt` ni qayta oʻqing va galereyani chizing: undagi `TextFollowsTheTable` chizilgan matn hali ham shu
+roʻyxatga qarashini oʻlchaydi (birlik sinovlari buni koʻrmaydi), `PreviewsHaveTheNewestSizes` esa rasmlardagi oʻlchamlar Android 15 niki
+ekanini tekshiradi.
 
 Oʻz `Density` ingizni yozish yordam bermaydi: matnni joylashtirish tuguni oʻlchaydi va undan faqat ikki sonni (`density`, `fontScale`)
 oladi. Yana bir tuzoq: piksel bilan topilgan qator balandligini `sp` ga aylantirmang, `em` bering (`wholePixelLines`) — katta shriftda
-Compose `sp` dagi qator balandligini shrift oʻlchamiga nisbat deb tushunadi.
+Compose `sp` dagi qator balandligini shrift oʻlchamiga nisbat deb tushunadi. Muqova enlarini (`shelfCoverWidth`, `allCoversColumns`,
+`allCoversWidth`) `BitikTheme` ichidagi `LocalDensity` bilan chaqiring: tashqaridagisi 200 % da toʻxtamaydi.
 
 **Oʻsmaydi (dp):** ikonkalar, almashtirgichlar, oraliqlar, chegaralar, burchaklar, faqat ikonkali tugmalar.
+
+**Hujjat ustidagi yozuvlar ham oʻsmaydi.** PDF sahifasi burchagidagi raqam (`BitikType.pdfPageNumber`), slayd raqami, jadval ustunlarining
+harflari, sahifa uzilishi belgisi hujjatga tegishli: vebda ular oddiy `px` va hujjatning oʻz masshtabi bilan kattalashadi. Bunday uslub matnga
+hech qachon oʻzicha berilmaydi: `BitikType.pdfPageNumber.onPage()`.
 
 **Matn bilan oʻsadi:**
 
@@ -92,20 +108,36 @@ Compose `sp` dagi qator balandligini shrift oʻlchamiga nisbat deb tushunadi.
 
 | Qism | Joy yetmaganda |
 |---|---|
-| `RecentRow` | nomga qator enining 40 % idan kam joy qolsa, yulduzcha va vaqt uchinchi qatorga tushadi |
+| `RecentRow` | nom va maʼlumotga qator enining yarmidan (50 %) kam joy qolsa, yulduzcha va vaqt uchinchi qatorga tushadi |
 | `ShelfCaption` | sarlavhaning eng uzun soʻzi sigʻmasa, tugma uning ostiga, oʻng chetga tushadi |
-| `SettingsRow`, `MenuRow` | matnning eng uzun soʻzi sigʻmasa, qiymat (bayroq bilan) matn ostiga tushadi (`ValueRow`) |
+| `SettingsRow`, `MenuRow` | matn qiymat yonida BIR qatorga sigʻmasa, qiymat (bayroq bilan) matn ostiga tushadi (`ValueRow`); almashtirgich joyidan qoʻzgʻalmaydi |
 | `DialogButtons` | ikki tugma bir qatorga sigʻmasa, ustma-ust turadi, ikkalasi oʻng chetda va bir xil balandlikda |
 | `ViewerTopBar` | «Tahrirlaş» soʻzi 420 dp × shu soʻz necha baravar oʻsgani boʻlgan ekrandan boshlab koʻrinadi, undan torida faqat ikonka |
+| `ViewerTopBar` | nomga oʻz harflaridan sakkiztasicha (8 em) joy qolmasa, fayl turi belgisi koʻrsatilmaydi: turni nom ostidagi qator ham aytadi |
 | `FavouriteCover` | ogohlantirishdagi uzun soʻz boʻlinadi (100 % da vebdagidek chetga chiqadi) |
 
 Soʻz faqat butun qatorga sigʻmasa boʻlinadi. «…» faqat 100 % da ham bor joyda; bitta istisno — qidiruv maydonining boʻsh turgandagi yozuvi.
-Dialog, amallar oynasi va menyu ekrandan baland boʻlsa, ichi suriladi.
+Dialog, amallar oynasi va menyu ekrandan baland boʻlsa, ichi suriladi. Qoidalarning yagona matni: `docs/large-text.md` («Layout rules»).
 
-**Sinov.** `gallery/…/largetext/LargeTextCheck.kt` har bir komponentni 85, 100, 130 va 200 % da (va eski Androiddagi oddiy 200 % da), 320 va
-360 dp enlikda, besh tilda joylashtiradi va kesilgan matn, chetga chiqqan, ustma-ust tushgan, 100 % dagidan kichik bosiladigan joyni topsa, rasm
-chizish vazifasini roʻyxat bilan toʻxtatadi. Yangi komponent yozsangiz, uni `Pieces.kt` ga eng uzun matnlari bilan qoʻshing. `LargeText.kt` —
-odam koʻrishi uchun toʻrt varaq.
+**Sinov.** `gallery/…/largetext/LargeTextCheck.kt` har bir komponentni 85, 100, 130 va 200 % da (hamda eski Androiddagi oddiy koʻpaytma bilan
+130 va 200 % da), 320 va 360 dp enlikda, besh tilda joylashtiradi. Kesilgan matn, chetga chiqqan, ustma-ust tushgan narsa, 100 % dagidan kichik
+bosiladigan joy yoki olti harfdan kam qolgan «…» topilsa, rasm chizish vazifasi toʻxtaydi; roʻyxat konsolga ham chiqadi
+(`LargeTextCheck, uz: …`). Yangi komponent yozsangiz, uni `Pieces.kt` ga eng uzun matnlari bilan qoʻshing. `LargeText.kt` — odam koʻrishi uchun
+toʻrt varaq. Faqat shu tekshiruvlarni (bir daqiqadan kam) ishga tushirish:
+
+```sh
+./gradlew :gallery:updateDebugScreenshotTestDefaultTestSuite --rerun --tests 'uz.bitik.gallery.largetext.LargeTextCheckKt'
+```
+
+Bu sinov **koʻrmaydigan** narsalar:
+
+- haqiqiy oynalar: `MenuSheet`, `ActionSheet`, `TitledDialog`, `NameDialog`, `ToastHost`. Faqat ularning ichi qoʻyiladi (`MenuPanel`,
+  `ActionSheetPanel`, `DialogPanel`, `NameDialogContent`, `BitikToast`); `TitledDialog` ning past ekrandagi zichroq koʻrinishi ham koʻrilmaydi;
+- matn maydoni ichidagi matn (maydonning oʻzi va boʻsh turgandagi yozuvi koʻriladi);
+- bosilgan, fokusdagi va oʻchirilgan holatlar;
+- tungi mavzu: joylashuv rangga bogʻliq emas (komponentlarda mavzuga qarab oʻzgaradigan uzunlik yoʻq), shuning uchun u alohida
+  oʻtkazilmaydi; koʻrinishi `LargeText.kt` varaqlarining oʻng yarmida;
+- haqiqiy telefon: `phoneSizes` ning javobi, oynalar, klaviatura. Bular birinchi native ekran bilan qurilmada tekshiriladi.
 
 ## Ikonkalar
 

@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.junit.Test
 import uz.bitik.design.BitikColors
 import java.io.File
@@ -11,6 +12,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -108,6 +110,29 @@ class HomeComponentsTest {
         assertEquals(RowColumns(tile = 32, text = 158, textRoom = 489, star = 679, clock = 731), recentRowColumns(861, star = true, clock = 94))
         assertEquals(RowColumns(tile = 32, text = 158, textRoom = 625, star = 815, clock = 867), recentRowColumns(997, star = true, clock = 94))
         assertEquals(RowLines(147, 28, 78), recentRowLines(name = 48, meta = 41, clock = 41))
+    }
+
+    /**
+     * The rule of docs/large-text.md: with larger text, star and time go to a line of their own when the texts would have less than
+     * half of the row. The clock is "12:48" in 13 sp, 94 px at the normal size (the spec sheet of recent-row), and grows as 13 sp do.
+     */
+    @Test fun `with larger text a row whose texts would have less than half of it gives star and time a line of their own`() {
+        fun crowded(scale: Float, screen: Int, star: Boolean, time: Boolean = true) = with(Density(2.625f, scale)) {
+            val row = ((screen - 32) * density).toInt()
+            val clock = if (time) ceil(94 * 13.sp.toPx() / (13 * density)).toInt() else null
+            recentRowIsCrowded(row, recentRowColumns(row, star, clock).textRoom)
+        }
+        // at the normal size and below nothing moves, however narrow
+        for (scale in listOf(.85f, 1f)) for (screen in listOf(240, 320, 360)) assertFalse(crowded(scale, screen, star = true), "$screen dp at $scale")
+        // the case that moved the limit from 40 % to 50 %: 200 % on a 360 dp phone, a time and no star: 41.8 % of the row
+        with(Density(2.625f, 2f)) { val row = 861; val room = recentRowColumns(row, false, ceil(94 * 25f / 13).toInt()).textRoom; assertTrue(room > .4f * row && room < .5f * row, "$room of $row") }
+        assertTrue(crowded(2f, 360, star = false)); assertTrue(crowded(2f, 360, star = true)); assertTrue(crowded(2f, 320, star = false))
+        // a row without star and time has nothing to move
+        with(Density(2.625f, 2f)) { assertTrue(recentRowColumns(861, false, null).textRoom > .5f * 861) }
+        // 320 dp: a row with star and time has 50.8 % at the normal size, so the first step of larger text moves them; a time alone waits longer
+        assertTrue(crowded(1.15f, 320, star = true)); assertFalse(crowded(1.15f, 320, star = false))
+        // 412 dp at 130 %: room enough
+        assertFalse(crowded(1.3f, 412, star = true))
     }
 
     /** At every width and density: nothing overlaps, and nothing is more than a pixel from where the CSS has it. */

@@ -19,7 +19,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
+import uz.bitik.design.BitikType
 import uz.bitik.design.components.ActionSheetPanel
 import uz.bitik.design.components.BitikToast
 import uz.bitik.design.components.DialogButtons
@@ -70,6 +72,8 @@ internal class Say(val lang: Lang) {
 internal class Sample(val name: String, val spoken: Boolean = true, val wide: Boolean = false, val content: @Composable (Say) -> Unit)
 
 internal const val LONG_NAME = "Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).xhtml"
+/** A text that only a browser breaks after its hyphen: the design system lays such a one out by itself (`WrappingText`). The app has none in its own words. */
+internal const val HYPHEN_TEXT = "Hisobotlarning 2026-yil uçun nusxasi topilmadi. Uni qaytadan oçing."
 
 @Composable internal fun screenWidth(): Dp = LocalConfiguration.current.screenWidthDp.dp
 
@@ -173,6 +177,16 @@ internal val SAMPLES: List<Sample> = listOf(
     Sample("ActionSheetPanel on a low screen") { say -> Low(320.dp - 16.dp) { ActionsPanel(say) } },
     Sample("NameDialog, DialogPanel, NameField") { say -> NameDialogPanel(say, LONG_NAME) },
     Sample("NameDialog on a low screen") { say -> Low(320.dp - 32.dp) { NameDialogPanel(say, "") } },
+    // a TitledDialog that is not the naming dialog: the panel of "go to a page" with the texts it has on the web (`askPage`), without its field
+    Sample("DialogPanel of a TitledDialog") { say ->
+        Box(Modifier.padding(horizontal = 16.dp)) {
+            DialogPanel(say("Sahifaga ötiş"), screen = screenWidth()) {
+                BitikText(say("Sahifa raqami") + " (1–2048)", BitikType.secondary, color = BitikTheme.colors.muted)
+                BitikText(say("1 dan {n} gaça raqam yozing.", "n" to 2048), BitikType.small)
+                DialogButtons(say("Bekor qiliş"), {}, say("Ötiş"), {})
+            }
+        }
+    },
     Sample("DialogButtons") { say ->
         Box(Modifier.padding(horizontal = 34.dp).widthIn(max = 324.dp)) {
             Column {
@@ -210,5 +224,6 @@ internal val SAMPLES: List<Sample> = listOf(
             )) BitikToast(say(t))
         }
     },
+    Sample("BitikToast with a hyphen", spoken = false) { Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { BitikToast(HYPHEN_TEXT) } },
     Sample("BitikToast with an action") { say -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { BitikToast(say("Tanlanganlardan olib taşlandi"), action = say("Qaytariş")) } },
 )
