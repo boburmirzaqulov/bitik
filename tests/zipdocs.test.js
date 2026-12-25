@@ -21,7 +21,7 @@ const OLD = COUNT + 'delete window.DecompressionStream;', SLOW = COUNT + 'window
 const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', S = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', O = 'urn:oasis:names:tc:opendocument:xmlns:', TYPE = 'application/vnd.openxmlformats-officedocument.';
 const types = list => X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' + list.map(([p, t]) => `<Override PartName="${p}" ContentType="${TYPE}${t}+xml"/>`).join('') + '</Types>';
 const rels = (type, target) => X + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/${type}" Target="${target}"/></Relationships>`;
-/* A small document of each kind. fill: goes into its main part, between two elements; main: how that part is packed; more: other parts. */
+/* A small document of each kind. fill: goes into its main part, between two elements, as so many blanks or as it is; main: how that part is packed; more: other parts. */
 const DOC = {
   docx: { part: 'word/document.xml', xml: () => X + `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>salom</w:t></w:r></w:p>`, end: '</w:body></w:document>', rest: [{ name: '[Content_Types].xml', data: types([['/word/document.xml', 'wordprocessingml.document.main']]) }, { name: '_rels/.rels', data: rels('officeDocument', 'word/document.xml') }] },
   odt: { part: 'content.xml', xml: () => X + `<office:document-content xmlns:office="${O}office:1.0" xmlns:text="${O}text:1.0"><office:body><office:text><text:p>salom</text:p>`, end: '</office:text></office:body></office:document-content>', rest: [{ name: 'mimetype', data: 'application/vnd.oasis.opendocument.text' }] },
@@ -30,7 +30,7 @@ const DOC = {
   xlsx: { part: 'xl/worksheets/sheet1.xml', xml: () => X + `<worksheet xmlns="${S}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>salom</t></is></c></row>`, end: '</sheetData></worksheet>', rest: [{ name: '[Content_Types].xml', data: types([['/xl/workbook.xml', 'spreadsheetml.sheet.main'], ['/xl/worksheets/sheet1.xml', 'spreadsheetml.worksheet']]) }, { name: '_rels/.rels', data: rels('officeDocument', 'xl/workbook.xml') }, { name: 'xl/workbook.xml', data: X + `<workbook xmlns="${S}" xmlns:r="${R}"><sheets><sheet name="A" sheetId="1" r:id="rId1"/></sheets></workbook>` }, { name: 'xl/_rels/workbook.xml.rels', data: rels('worksheet', 'worksheets/sheet1.xml') }] },
   ods: { part: 'content.xml', xml: () => X + `<office:document-content xmlns:office="${O}office:1.0" xmlns:text="${O}text:1.0" xmlns:table="${O}table:1.0"><office:body><office:spreadsheet><table:table table:name="A"><table:table-row><table:table-cell office:value-type="string"><text:p>salom</text:p></table:table-cell></table:table-row></table:table>`, end: '</office:spreadsheet></office:body></office:document-content>', rest: [{ name: 'mimetype', data: 'application/vnd.oasis.opendocument.spreadsheet' }, { name: 'styles.xml', data: X + `<office:document-styles xmlns:office="${O}office:1.0"/>` }, { name: 'META-INF/manifest.xml', data: X + `<manifest:manifest xmlns:manifest="${O}manifest:1.0"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.spreadsheet"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>` }] }
 };
-const make = (kind, { fill = 0, main = {}, more = [] } = {}) => { const d = DOC[kind]; return zip([...d.rest.map(e => ({ deflate: true, ...e })), { name: d.part, data: Buffer.concat([Buffer.from(d.xml()), Buffer.alloc(fill, 32), Buffer.from(d.end)]), deflate: true, ...main }, ...more]); };
+const make = (kind, { fill = 0, main = {}, more = [] } = {}) => { const d = DOC[kind]; return zip([...d.rest.map(e => ({ deflate: true, ...e })), { name: d.part, data: Buffer.concat([Buffer.from(d.xml()), Buffer.isBuffer(fill) ? fill : Buffer.alloc(fill, 32), Buffer.from(d.end)]), deflate: true, ...main }, ...more]); };
 
 const idle = async page => { await page.waitForFunction(() => !document.querySelector('#vbody .loading'), null, { timeout: 60000 }); await page.waitForTimeout(100); };
 const give = async (page, name, buffer) => { await page.evaluate(() => { window.__made = 0; window.__max = 0; }); await page.setInputFiles('#fileIn', { name, mimeType: 'application/octet-stream', buffer }); await page.waitForTimeout(80); await idle(page); };
@@ -66,25 +66,51 @@ test('the editor refuses such a .docx too, and keeps what is open', { timeout: 1
   const page = await app.open(browser, 'editor.html', { seed: COUNT }), toast = () => page.evaluate(() => (document.querySelector('.toast') || {}).textContent || '');
   const open = async (buffer, end) => { await page.evaluate(() => { window.__made = 0; }); await page.setInputFiles('#fileIn', { name: 'x.docx', mimeType: 'application/octet-stream', buffer }); await page.waitForFunction(s => new RegExp(s).test((document.querySelector('.toast') || {}).textContent), end, { timeout: 60000 }); };
   await open(make('docx'), 'oçildi'); assert.match(await page.textContent('#doc'), /salom/);
-  for (const [what, o] of [['a lie', { fill: 150 * MB, main: { said: 1000 } }], ['too large', { main: { said: 65 * MB } }]]) {
+  for (const [what, o] of [['a lie', { fill: 150 * MB, main: { said: 1000 } }], ['too large', { main: { said: 401 * MB } }]]) {
     await open(make('docx', o), 'bölmadi'); await page.waitForTimeout(400); const n = await made(page); assert.ok(n <= BOUND, `${what}: ${n / MB} MB were unpacked`); assert.match(await page.textContent('#doc'), /salom/, what);
   }
   assert.match(await toast(), /Bu faylni oçib bölmadi/); quiet(page); await page.context().close();
 });
 
-test('a document that says itself that it is too large is refused at once, and one below the limit is not', { timeout: 240000 }, async () => {
-  const page = await start(), media = said => ({ more: [{ name: 'word/media/1.bmp', data: 'BM', deflate: true, said }] });
-  for (const [kind, o] of [['docx', { main: { said: 65 * MB } }], ['odt', { main: { said: 65 * MB } }], ['vsdx', { main: { said: 65 * MB } }], ['ods', { main: { said: 101 * MB } }], ['xlsx', { main: { said: 401 * MB } }], ['docx', media(401 * MB)], ['xlsx', media(401 * MB)],
-    ['docx', { more: Array.from({ length: 5 }, (_, i) => ({ name: `word/header${i}.xml`, data: '<a/>', said: 13 * MB })) }]]) {
-    await give(page, 'x.' + kind, make(kind, o)); assert.match(await app.text(page), BIG, kind + JSON.stringify(o).slice(0, 60)); assert.ok(await made(page) < MB, kind); assert.match(await app.text(page), /\d MB/, 'the size it unpacks to'); await page.evaluate(() => window.bitikBack());
-  }
-  // a sheet of the other kind under this name; and a "picture" that is the document itself
-  await give(page, 'x.xlsx', make('ods', { main: { said: 101 * MB } })); assert.match(await app.text(page), BIG); await page.evaluate(() => window.bitikBack());
-  const d = DOC.docx, sly = zip([{ name: '[Content_Types].xml', data: types([['/word/a.png', 'wordprocessingml.document.main']]) }, { name: '_rels/.rels', data: rels('officeDocument', 'word/a.png') }, { name: 'word/a.png', data: Buffer.concat([Buffer.from('\ufeff \n' + d.xml()), Buffer.alloc(100 * MB, 32), Buffer.from(d.end)]), deflate: true }]);
-  await give(page, 'x.docx', sly); assert.match(await app.text(page), BIG); assert.ok(await made(page) <= BOUND); await page.evaluate(() => window.bitikBack());
+const markup = n => Buffer.alloc(n, '<a x="1"/>');
+test('a document that says itself that it is too large is refused, and one below the limit is not', { timeout: 240000 }, async () => {
+  const page = await start(), refused = async (name, buf, most, what) => { await give(page, name, buf); assert.match(await app.text(page), BIG, what); assert.match(await app.text(page), /\d MB/, 'the size it unpacks to'); const n = await made(page); assert.ok(n <= most, `${what}: ${n / MB} MB were unpacked`); await page.evaluate(() => window.bitikBack()); };
+  // where the length alone tells, nothing is unpacked
+  for (const [kind, said] of [['docx', 401], ['odt', 401], ['vsdx', 401], ['xps', 401], ['ods', 101], ['xlsx', 401]]) await refused('x.' + kind, make(kind, { main: { said: said * MB } }), MB, kind + ' ' + said);
+  for (const kind of ['docx', 'xlsx']) await refused('x.' + kind, make(kind, { more: [{ name: 'word/media/1.bmp', data: 'BM', deflate: true, said: 401 * MB }] }), MB, kind + ', pictures');
+  await refused('x.xlsx', make('ods', { main: { said: 101 * MB } }), MB, 'a sheet of the other kind under this name');
+  // XML over 64 MB is looked at first: it is the markup that costs
+  for (const kind of ['docx', 'odt', 'vsdx', 'xps']) await refused('x.' + kind, make(kind, { fill: markup(66 * MB) }), 82 * MB, kind + ', markup');
+  await refused('x.docx', make('docx', { more: Array.from({ length: 5 }, (_, i) => ({ name: `word/header${i}.xml`, data: markup(13 * MB), deflate: i > 0 })) }), 82 * MB, 'several parts of a .docx, which are all held');
+  // a "picture" that is the document itself
+  const d = DOC.docx; await refused('x.docx', zip([{ name: '[Content_Types].xml', data: types([['/word/a.png', 'wordprocessingml.document.main']]) }, { name: '_rels/.rels', data: rels('officeDocument', 'word/a.png') }, { name: 'word/a.png', data: Buffer.concat([Buffer.from('\ufeff \n' + d.xml()), Buffer.alloc(100 * MB, 32), Buffer.from(d.end)]), deflate: true }]), BOUND, 'a picture that is none');
   // as large as it may be: SheetJS and docx-preview open it, and pictures that nothing shows do not stand in the way
   for (const [kind, o] of [['xlsx', { fill: 70 * MB }], ['docx', { fill: 30 * MB }], ['docx', { more: [{ name: 'word/media/1.bmp', data: Buffer.alloc(100 * MB), deflate: true }] }]]) { await give(page, 'x.' + kind, make(kind, o)); assert.match(await app.text(page), /salom/, kind); await page.evaluate(() => window.bitikBack()); }
   quiet(page); await page.context().close();
+});
+
+test('what the viewer reads part by part is limited part by part, and what it does not read not at all', { timeout: 240000 }, async () => {
+  const page = await start(), opens = async (kind, buf, what) => { await give(page, 'x.' + kind, buf); assert.match(await app.text(page), /salom/, what); const meta = await page.textContent('#vMeta'); await page.evaluate(() => window.bitikBack()); return meta; };
+  for (const kind of ['xps', 'vsdx']) {
+    const d = DOC[kind], pages = [1, 2, 3].map(i => ({ name: d.part.replace(/1(\.\w+)$/, i + '$1'), data: d.xml() + ' '.repeat(30 * MB) + d.end, deflate: true }));
+    assert.match(await opens(kind, zip([...d.rest, ...pages]), kind + ', 3 pages of 30 MB'), /3 sahifa/);
+  }
+  await opens('odt', make('odt', { more: [1, 2, 3].map(i => ({ name: `Object ${i}/content.xml`, data: markup(30 * MB), deflate: true })) }), 'objects in an .odt, which are not shown');
+  // pictures inside the XML as text: long, and cheap
+  const picture = Buffer.from('<!--' + 'iVBORw0KGgoAAAANSUhEUgAA'.repeat(3e6) + '-->'); assert.ok(picture.length > 68 * MB);
+  for (const kind of ['docx', 'odt']) await opens(kind, make(kind, { fill: picture }), kind + ', a picture as text');
+  quiet(page); await page.context().close();
+});
+
+test('a document with a short or a broken part is left to its library, which does without it', { timeout: 120000 }, async () => {
+  const data = Buffer.from(crypto.createHash('shake256', { outputLength: 3e5 }).update('eski').digest('hex')), broken = () => { const c = require('zlib').deflateRawSync(data, { level: 0 }); c[2 * (c.readUInt16LE(1) + 5) + 3] ^= 0xff; return c; };          // the third block denies its own length
+  for (const seed of [COUNT, OLD]) {
+    const page = await start(seed);
+    for (const [what, e] of [['short', { said: data.length + 5 }], ['broken', { spoil: broken }], ['stored, of another length', { deflate: false, said: 5 }]]) {
+      await give(page, 'x.docx', make('docx', { more: [{ name: 'word/media/eski.bin', data, deflate: true, ...e }] })); assert.match(await app.text(page), /salom/, what); await page.evaluate(() => window.bitikBack());
+    }
+    quiet(page); await page.context().close();
+  }
 });
 
 test('sheets: a length that only follows the part does not let SheetJS take whatever comes', { timeout: 240000 }, async () => {
@@ -94,9 +120,25 @@ test('sheets: a length that only follows the part does not let SheetJS take what
     await give(page, 'x.' + kind, make(kind, { fill: 150 * MB, main: { stream: true, said: 1000 } })); const n = await most(); assert.ok(n < 20 * MB, `${kind}: an array of ${n / MB} MB`); await page.evaluate(() => window.bitikBack());
     await give(page, 'x.' + kind, make(kind, { fill: 150 * MB, main: { stream: true, said: 0 } })); assert.ok(await most() < 20 * MB, kind + ', no length at all'); assert.match(await app.text(page), BROKEN, kind); await page.evaluate(() => window.bitikBack());
   }
-  // an empty part has no length either, and is right
-  await give(page, 'x.xlsx', make('xlsx', { more: [{ name: 'xl/bosh.bin', data: '', deflate: true, stream: true }] })); assert.match(await app.text(page), /salom/);
+  // an empty part has no length either, and is right, however its writer packs nothing: zlib, Go, a flush before the end, an empty block of fixed codes first, not a byte
+  for (const packed of ['0300', '010000ffff', '000000ffff0300', '020c00', '']) {
+    await give(page, 'x.xlsx', make('xlsx', { more: [{ name: 'xl/bosh.bin', data: '', deflate: true, stream: true, spoil: () => Buffer.from(packed, 'hex') }] })); assert.match(await app.text(page), /salom/, packed); await page.evaluate(() => window.bitikBack());
+  }
+  // two ZIP64 fields in front of a part: SheetJS goes by the last one, which has no length
+  const field = n => { const b = Buffer.alloc(20); b.writeUInt16LE(1, 0); b.writeUInt16LE(16, 2); b.writeUInt32LE(n, 4); return b; };
+  for (const kind of ['xlsx', 'ods']) { await give(page, 'x.' + kind, make(kind, { fill: 150 * MB, main: { stream: true, said: 1000, ownExtra: Buffer.concat([field(1000), field(0)]) } })); const n = await most(); assert.ok(n < 20 * MB, `${kind}, two fields: an array of ${n / MB} MB`); await page.evaluate(() => window.bitikBack()); }
   quiet(page); await page.context().close();
+});
+
+test('sheets: a length is never written into another part', { timeout: 60000 }, async () => {
+  const page = await start(), run = b => page.evaluate(a => { const u8 = new Uint8Array(a), was = u8.slice(); let said = ''; try { BitikSafe.checkSheet(u8); } catch (e) { said = e.message; } return [said, u8.reduce((n, x, i) => n + (x !== was[i]), 0)]; }, [...b]);
+  // the first part holds what looks like the header of one without a length; the directory says that the second begins there, or where the first does
+  const fake = zip([{ name: 'b.xml', data: 'matn '.repeat(20), deflate: true, stream: true }]).subarray(0, 60), good = zip([{ name: 'a.xml', data: Buffer.concat([Buffer.alloc(40, 65), fake, Buffer.alloc(40, 65)]) }, { name: 'b.xml', data: 'matn '.repeat(20), deflate: true, stream: true }]);
+  const from = good.readUInt32LE(good.length - 6), second = from + 46 + 5, aim = at => { const b = Buffer.from(good); b.writeUInt32LE(at, second + 42); return b; };
+  assert.deepEqual(await run(good), ['', 1], 'a healthy one: its length, 100, is written in');
+  assert.deepEqual(await run(aim(30 + 5 + 40)), ['zip damaged', 0], 'into the data of the first');
+  const both = zip([{ name: 'a.xml', data: 'matn '.repeat(20), deflate: true, stream: true }, { name: 'b.xml', data: 'matn', deflate: true, stream: true }]), dir = both.readUInt32LE(both.length - 6); both.writeUInt32LE(0, dir + 46 + 5 + 42);
+  assert.deepEqual(await run(both), ['zip damaged', 0], 'two with one header'); await page.context().close();
 });
 
 test('Back while a document is looked through ends it', { timeout: 120000 }, async () => {
