@@ -12,7 +12,7 @@ Interfeysning deyarli hammasi — bosh sahifa, Sozlamalar, koʻrish oynasi, muha
 libarchive.js, JSZip). Android qismi — uning atrofidagi yupqa qobiq; faqat video pleyer allaqachon native (`PlayerActivity`).
 
 - Bosh sahifa ham WebView ichida: u veb sahifa yuklangandan keyingina koʻrinadi. Native ekran tezroq ochilishi kutiladi;
-  bu 2-bosqichda oʻlchanadi.
+  bu 2-bosqichda oʻlchanadi (`tests/device/start-time.js`).
 - Tanlanganlar, soʻnggi fayllar va oʻqish joylari WebViewʼning `localStorage` ida turadi, native omborda emas.
 - Katta rasm, video va PDF uchun Androidʼning oʻz vositalari bor (4- va 5-bosqichlar).
 

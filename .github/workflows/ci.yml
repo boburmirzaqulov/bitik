@@ -306,6 +306,15 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+      # every single start behind the table in the job's summary (tests/device/start-time.js)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: start-time
+          path: tests/device/out/start-time.json
+          retention-days: 30
+          if-no-files-found: ignore
+
   # The same APK on Android 7.0, the oldest Android the app supports. The emulator image there has the WebView of
   # 2016, which cannot run the app's pages (a real Android 7 phone has a newer one from the Play Store), so this
   # job tests the Android part only: installing, class loading on the old runtime, the activities, tasks, Back,
