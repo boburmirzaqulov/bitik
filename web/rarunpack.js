@@ -554,8 +554,8 @@ self.rarUnpacker = saved => {
       try {
         if (!opts.solid || !tables) header(); else model = false;
         for (let done = false; !done;) {
+          if (p - from > max) { if (!known) throw new Error('toobig'); break; }      // before anything is given out
           if (p >= full()) slide();
-          if (p - from > max) { if (!known) throw new Error('toobig'); break; }
           const stop = Math.min(from + max, full() - 1);
           done = model ? ppm(stop) : lz(stop);
         }
