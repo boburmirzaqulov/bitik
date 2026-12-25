@@ -27,7 +27,7 @@ const BRIDGE = `(() => {
     mirrorSnapshot(values) { nat('mirror', 'snapshot', values); },
     mirrorSet(key, text) { nat('mirror', 'set', key, text); },
     mirrorRemove(key) { nat('mirror', 'remove', key); },
-    mirrorState(cbId) { nat('mirror', 'state').then(r => { if (r) cb(cbId, r); }); }
+    mirrorState(cbId) { (window.__asked = window.__asked || []).push(cbId); nat('mirror', 'state').then(r => { if (r) cb(cbId, r); }); }
   };
   window.__natFiles = files;
   window.BitikAndroid = new Proxy(own, { get: (t, k) => k in t ? t[k] : () => {} });

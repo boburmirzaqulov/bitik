@@ -176,7 +176,7 @@ test('an Android side that never answers: Diagnostika opens at once and says so 
   assert.ok(await p.isVisible('.diag-text')); assert.ok(await p.isHidden('[data-sync]'), 'nothing is said before it is known');
   await p.waitForSelector('[data-sync]:not([hidden])', { timeout: 12000 });
   assert.equal(await p.textContent('[data-sync]'), 'Maʼlumotlar nusxasini tekşirib bölmadi');
-  await p.evaluate(() => { for (let i = 0; i < 40; i++) window.bitikCb('cb' + i, '{"stores":{}}'); });          // an answer after all: nobody waits for it any longer
+  await p.evaluate(() => { for (const id of window.__asked) window.bitikCb(id, '{"stores":{}}'); });          // an answer after all: nobody waits for it any longer
   assert.equal(await p.textContent('[data-sync]'), 'Maʼlumotlar nusxasini tekşirib bölmadi');
   await p.context().close();
 });

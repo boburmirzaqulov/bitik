@@ -187,3 +187,23 @@ test('the dialog: fits a small screen, big enough buttons, follows the language 
     await p.context().close();
   }
 });
+
+/* The answers of the Android side come later and by number. The page that asked may be gone by then: another one in its place must not take
+   the answer for its own (an array from favCheck once taken for what favAdd saved would be a favourite without an address). */
+test('an answer to the page before this one, or to a number that others would use, is not taken for this page\'s own', { timeout: 60000 }, async () => {
+  const n = await start({ seed: "Object.defineProperty(window.BitikAndroid, 'favAdd', { value: (token, id) => { window.__favAsked = id; } });" }), p = n.page;
+  const ask = async () => { await n.openAs('qidiruv.pdf'); await starFromMenu(p); await p.click('.vdlg [data-a="ok"]'); return p.evaluate(() => window.__favAsked); };
+  const answer = (id, v) => p.evaluate(([id, v]) => window.bitikCb(id, JSON.stringify(v)), [id, v]);
+  const saved = { uri: uriOf('qidiruv.pdf'), name: 'qidiruv.pdf', mime: 'application/pdf', size: 1, copied: false };
+  const old = await ask();
+  await p.reload(); await p.waitForTimeout(500);
+  const mine = await ask();
+  assert.notEqual(old, mine);
+  for (const id of [old, ...Array.from({ length: 60 }, (_, i) => 'cb' + i)]) await answer(id, [true]);
+  await p.waitForTimeout(200); assert.deepEqual(await favs(p), []);
+  await answer(mine, saved); await p.waitForTimeout(200);
+  assert.deepEqual(await favs(p), [{ name: 'qidiruv.pdf', title: undefined }]);
+  await answer(mine, { ...saved, uri: 'content://docs/x' }); await p.waitForTimeout(200); assert.equal((await favs(p)).length, 1, 'and it is taken once');
+  assert.deepEqual(p.errors, []);
+  await p.context().close();
+});
