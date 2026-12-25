@@ -3439,12 +3439,47 @@ function restArchive(a){
   const w = a.rar || a.sums; if (w) w.rest();
   if (a.lib && !STACK.some(s => s.arc === a)) a.lib.close();
 }
-async function gunzip(blob){
+async function gunzip(blob, gone){
   if (typeof DecompressionStream === 'undefined') throw new Error('nogz');
   // count the output while it is produced: a tiny .gz can expand to gigabytes
   let total = 0;
   const cap = new TransformStream({ transform(chunk, ctl) { total += chunk.byteLength; if (total > ENTRY_LIMIT) ctl.error(new Error('toobig')); else ctl.enqueue(chunk); } });
-  return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip')).pipeThrough(cap)).blob();
+  try { return await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip')).pipeThrough(cap)).blob(); }
+  catch (e) { if (total > ENTRY_LIMIT) throw new Error('toobig'); }          // what was wrong is not told here: perhaps only that something follows
+  return gunzipAll(blob, gone);
+}
+/* Several gzips in a row, or something else after the last one: gzip, and libarchive for a .tar.gz, open these, but the browser's stream takes one
+   gzip and calls whatever follows it an error, without saying where it begins. So each is given to a stream of its own in pieces that end where another could begin
+   (1f 8b 08), with the next byte alone after that: refused as "junk", it is the first after the end. When the end was inside a piece, that gzip
+   is done again, and that piece byte by byte. The stream compares the checksum of each; any other error is damage. null: the file has left the screen. */
+async function gunzipAll(blob, gone){
+  const PIECE = 65536, parts = []; let total = 0, paused = performance.now();
+  const one = async (from, slow) => {          // -> { end, out }, or { slow }: where the piece begins that has to be done byte by byte
+    const s = new DecompressionStream('gzip'), w = s.writable.getWriter(), r = s.readable.getReader(), out = [], had = total; let over = false;
+    w.closed.catch(() => {}); r.closed.catch(() => {});
+    const all = (async () => { for (;;) { const { done, value } = await r.read(); if (done) return; total += value.length; if (total > ENTRY_LIMIT) { over = true; return void r.cancel().catch(() => {}); } out.push(value); } })(); all.catch(() => {});
+    const step = async p => { try { await p; } catch (e) { await all.catch(() => {}); if (over) throw new Error('toobig'); return e; } if (over) throw new Error('toobig'); return null; };
+    for (let at = from; at < blob.size;) {
+      const b = new Uint8Array(await blob.slice(at, at + PIECE).arrayBuffer());
+      const starts = i => b[i] === 0x1f && (i + 1 >= b.length || b[i + 1] === 0x8b) && (i + 2 >= b.length || b[i + 2] === 8);
+      for (let i = 0; i < b.length;) {
+        let n = i + 1;
+        if (at + i < slow && !starts(i)) while (n < b.length && at + n < slow && !starts(n)) n++;
+        const e = await step(w.write(b.subarray(i, n)));
+        if (e) { if (!/junk/i.test(e.message)) throw e; if (n - i === 1) return { end: at + i, out }; total = had; return { slow: at + i }; }
+        i = n;
+        if (performance.now() - paused > 30) { await new Promise(ok => setTimeout(ok)); paused = performance.now(); if (gone()) { w.abort().catch(() => {}); return null; } }          // the page goes on, and Back ends it
+      }
+      at += b.length;
+    }
+    const e = await step(w.close()); if (e) throw e;
+    await all; return { end: blob.size, out };
+  };
+  for (let at = 0;;) {
+    let r = await one(at, Infinity); if (r && r.slow != null) r = await one(at, r.slow); if (!r) return null;
+    parts.push(new Blob(r.out)); at = r.end;
+    const next = new Uint8Array(await blob.slice(at, at + 3).arrayBuffer()); if (next[0] !== 0x1f || next[1] !== 0x8b || next[2] !== 8) return new Blob(parts);
+  }
 }
 /* libarchive ends its list at damage as at the end of the archive, without a word, and does not compare the checksum of a gzip. What the archive
    itself tells of that, before it is listed. bad: a checksum says that it is damaged. cut: its end is missing. empty: there may well be nothing in it. Where
@@ -3510,10 +3545,10 @@ VIEW.archive = async function(){
     if (cur.size > FULL_LIMIT) throw new Error('toobig');
     const blob = cur.blob || await (await fetch(cur.url)).blob();
     if (gone()) return null;
-    /* single compressed file (report.json.gz): unpack it and open what is inside */
-    if (/\.(gz|tgz)$/.test(lower) && !/\.tar\.gz$/.test(lower)) {
-      const inner = await gunzip(blob); if (gone()) return null;
-      const innerName = lower.endsWith('.tgz') ? name.replace(/\.tgz$/i, '.tar') : name.replace(/\.gz$/i, '');
+    /* single compressed file (report.json.gz): unpack it and open what is inside. A .tgz is a .tar.gz, which libarchive reads */
+    if (/\.gz$/.test(lower) && !/\.tar\.gz$/.test(lower)) {
+      const inner = await gunzip(blob, gone); if (gone()) return null;
+      const innerName = name.replace(/\.gz$/i, '');
       return void openFile({ url: URL.createObjectURL(inner), name: innerName, size: inner.size, blob: inner, inArchive: name }, { child: true });
     }
     let r, sums = null;
