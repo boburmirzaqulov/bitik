@@ -3405,16 +3405,18 @@ function libReader(blob, name){
       /* It unpacks a file by its name and finds the first of that name. A later one comes only with all the others, so not out of a large archive:
          then its row says that it could not be unpacked, and the bytes of the first are not shown for it. */
       const get = async (e, nth) => {
+        if (e.size < 0) throw new Error('arc list');          // a size that says so makes the worker hand out its own memory instead of a file
         const again = nth && total <= TWICE_LIMIT ? await wait(arc.client.extractFiles()).catch(err => { if (closed) throw err; }) : null;
         const r = nth ? again && again.filter(x => x.type === 'FILE' && x.path === e.path)[nth] : await wait(arc.client.extractSingleFile(e.path));
-        if (!r || !r.fileData || r.size !== e.size) throw new Error('arc list');
+        if (!r || !r.fileData || r.fileData.length !== e.size) throw new Error('arc list');
         return new File([r.fileData], e.fileName, { type: 'application/octet-stream', lastModified: r.lastModified / 1e6 });
       };
       const files = arr.map(e => {
         const nth = seen.get(e.path) || 0; seen.set(e.path, nth + 1);
-        return { path: e.path, size: e.size, date: e.lastModified ? new Date(e.lastModified) : null, get: () => get(e, nth) };
+        return { path: e.path, size: e.size < 0 ? undefined : e.size, date: e.lastModified ? new Date(e.lastModified) : null, get: () => get(e, nth) };
       }).filter(f => !junk(f.path));
-      return { files, listed: all.length > 0, encrypted: enc === true };
+      const listed = all.some(e => e.type === 'FILE' || e.type === 'DIR');          // odd: there are entries, and nothing that could be shown
+      return { files, listed, odd: all.length > 0 && !listed, encrypted: enc === true };
     }
   };
 }
@@ -3423,12 +3425,47 @@ function restArchive(a){
   const w = a.rar || a.sums; if (w) w.rest();
   if (a.lib && !STACK.some(s => s.arc === a)) a.lib.close();
 }
-async function gunzip(blob){
+async function gunzip(blob, gone){
   if (typeof DecompressionStream === 'undefined') throw new Error('nogz');
   // count the output while it is produced: a tiny .gz can expand to gigabytes
   let total = 0;
   const cap = new TransformStream({ transform(chunk, ctl) { total += chunk.byteLength; if (total > ENTRY_LIMIT) ctl.error(new Error('toobig')); else ctl.enqueue(chunk); } });
-  return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip')).pipeThrough(cap)).blob();
+  try { return await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip')).pipeThrough(cap)).blob(); }
+  catch (e) { if (total > ENTRY_LIMIT) throw new Error('toobig'); }          // what was wrong is not told here: perhaps only that something follows
+  return gunzipAll(blob, gone);
+}
+/* Several gzips in a row, or something else after the last one: gzip, and libarchive for a .tar.gz, open these, but the browser's stream takes one
+   gzip and calls whatever follows it an error, without saying where it begins. So each is given to a stream of its own in pieces that end where another could begin
+   (1f 8b 08), with the next byte alone after that: refused as "junk", it is the first after the end. When the end was inside a piece, that gzip
+   is done again, and that piece byte by byte. The stream compares the checksum of each; any other error is damage. null: the file has left the screen. */
+async function gunzipAll(blob, gone){
+  const PIECE = 65536, parts = []; let total = 0, paused = performance.now();
+  const one = async (from, slow) => {          // -> { end, out }, or { slow }: where the piece begins that has to be done byte by byte
+    const s = new DecompressionStream('gzip'), w = s.writable.getWriter(), r = s.readable.getReader(), out = [], had = total; let over = false;
+    w.closed.catch(() => {}); r.closed.catch(() => {});
+    const all = (async () => { for (;;) { const { done, value } = await r.read(); if (done) return; total += value.length; if (total > ENTRY_LIMIT) { over = true; return void r.cancel().catch(() => {}); } out.push(value); } })(); all.catch(() => {});
+    const step = async p => { try { await p; } catch (e) { await all.catch(() => {}); if (over) throw new Error('toobig'); return e; } if (over) throw new Error('toobig'); return null; };
+    for (let at = from; at < blob.size;) {
+      const b = new Uint8Array(await blob.slice(at, at + PIECE).arrayBuffer());
+      const starts = i => b[i] === 0x1f && (i + 1 >= b.length || b[i + 1] === 0x8b) && (i + 2 >= b.length || b[i + 2] === 8);
+      for (let i = 0; i < b.length;) {
+        let n = i + 1;
+        if (at + i < slow && !starts(i)) while (n < b.length && at + n < slow && !starts(n)) n++;
+        const e = await step(w.write(b.subarray(i, n)));
+        if (e) { if (!/junk/i.test(e.message)) throw e; if (n - i === 1) return { end: at + i, out }; total = had; return { slow: at + i }; }
+        i = n;
+        if (performance.now() - paused > 30) { await new Promise(ok => setTimeout(ok)); paused = performance.now(); if (gone()) { w.abort().catch(() => {}); return null; } }          // the page goes on, and Back ends it
+      }
+      at += b.length;
+    }
+    const e = await step(w.close()); if (e) throw e;
+    await all; return { end: blob.size, out };
+  };
+  for (let at = 0;;) {
+    let r = await one(at, Infinity); if (r && r.slow != null) r = await one(at, r.slow); if (!r) return null;
+    parts.push(new Blob(r.out)); at = r.end;
+    const next = new Uint8Array(await blob.slice(at, at + 3).arrayBuffer()); if (next[0] !== 0x1f || next[1] !== 0x8b || next[2] !== 8) return new Blob(parts);
+  }
 }
 /* libarchive ends its list at damage as at the end of the archive, without a word, and does not compare the checksum of a gzip. What the archive
    itself tells of that, before it is listed. bad: a checksum says that it is damaged. cut: its end is missing. empty: there may well be nothing in it. Where
@@ -3494,10 +3531,10 @@ VIEW.archive = async function(){
     if (cur.size > FULL_LIMIT) throw new Error('toobig');
     const blob = cur.blob || await (await fetch(cur.url)).blob();
     if (gone()) return null;
-    /* single compressed file (report.json.gz): unpack it and open what is inside */
-    if (/\.(gz|tgz)$/.test(lower) && !/\.tar\.gz$/.test(lower)) {
-      const inner = await gunzip(blob); if (gone()) return null;
-      const innerName = lower.endsWith('.tgz') ? name.replace(/\.tgz$/i, '.tar') : name.replace(/\.gz$/i, '');
+    /* single compressed file (report.json.gz): unpack it and open what is inside. A .tgz is a .tar.gz, which libarchive reads */
+    if (/\.gz$/.test(lower) && !/\.tar\.gz$/.test(lower)) {
+      const inner = await gunzip(blob, gone); if (gone()) return null;
+      const innerName = name.replace(/\.gz$/i, '');
       return void openFile({ url: URL.createObjectURL(inner), name: innerName, size: inner.size, blob: inner, inArchive: name }, { child: true });
     }
     let r, sums = null;
@@ -3526,7 +3563,7 @@ VIEW.archive = async function(){
       r.files.forEach(f => { const get = f.get; f.get = sums ? () => sums.whole(get, f.path) : () => get().catch(e => { throw unpackError(e); }); });
       if (locked) r.encrypted = true;
       else if (r.encrypted) { lib.close(); throw new Error('encrypt method'); }          // 7z: libarchive sees that it is locked and cannot open it
-      else if (!r.listed && (pack ? !pack.empty : sums && !isZip)) { lib.close(); throw new Error('arc list'); }          // nothing in what is no empty archive; and an empty RAR has headers that can be read, so it does not come here
+      else if (r.odd || !r.listed && (pack ? !pack.empty : sums && !isZip)) { lib.close(); throw new Error('arc list'); }          // nothing in what is no empty archive; and an empty RAR has headers that can be read, so it does not come here
       if (pack && pack.cut) { r.files.cut = true; sayCut(r.files); }
       arc = { blob, name, files: r.files, tree: buildTree(r.files), folder: [], encrypted: !!r.encrypted, sums, lib };
       if (arc.encrypted && !cur.restore) { lib.close(); cur.arcPending = arc; return askArchivePassword(''); }

@@ -620,6 +620,56 @@ test('an empty archive of any kind is no fault, and a RAR of which nothing can b
   }
 });
 
+test('.gz and .tgz: several gzips in a row, or something after them, open; a damaged or cut one does not', { timeout: 240000 }, async () => {
+  const noise = crypto.createHash('shake256', { outputLength: 300000 }).update('gz').digest('base64'), magic = Buffer.from('1f8b08'.repeat(40) + '1f8b', 'hex'), junk = [Buffer.alloc(1), Buffer.alloc(5000), Buffer.from('axlat '.repeat(30)), Buffer.from([0x1f, 0x8b, 9]), Buffer.from([0x1f])];
+  // what gives the place of the next gzip away stands in the first one too, stored as it is; and pieces that are longer than one step
+  const parts = [Buffer.concat([Buffer.from('boş '), magic]), Buffer.alloc(0), Buffer.from(noise), Buffer.from('oxiri')], many = parts.map((b, i) => gz(b, { level: i ? 6 : 0 })), all = Buffer.concat(parts);
+  const blocks = Array.from({ length: 300 }, (_, i) => 'qator ' + i + '\n'), sum = b => crypto.createHash('sha256').update(b).digest('hex');
+  const page = await app.open(browser, 'index.html');
+  await page.evaluate(() => { const make = URL.createObjectURL; URL.createObjectURL = b => { window.__blob = b; return make.call(URL, b); }; });
+  const opens = async (what, buf, want) => {
+    await page.evaluate(() => { window.__blob = null; }); await give(page, 'x.txt.gz', buf); assert.equal(await page.textContent('#vName'), 'x.txt', what); assert.match(await page.textContent('#vMeta'), /x\.txt\.gz/, what);
+    assert.equal(await page.evaluate(async () => { const h = await crypto.subtle.digest('SHA-256', await window.__blob.arrayBuffer()); return Array.from(new Uint8Array(h), x => x.toString(16).padStart(2, '0')).join(''); }), sum(want), what);
+    await back(page); assert.equal(await page.locator('#home').isVisible(), true, what);
+  };
+  await opens('one', many[2], parts[2]); await opens('several', Buffer.concat(many), all); await opens('300 in a row', Buffer.concat(blocks.map(b => gz(b))), Buffer.from(blocks.join('')));
+  for (const j of junk) { await opens('one and ' + j.length + ' bytes', Buffer.concat([many[2], j]), parts[2]); await opens('several and ' + j.length + ' bytes', Buffer.concat([...many, j]), all); }
+  // a checksum of one of them, and an end that is missing
+  const flip = (b, at) => { const c = Buffer.from(b); c[c.length + at] ^= 1; return c; };
+  for (const [what, buf] of [['the first', [flip(many[0], -8), many[2]]], ['the last', [many[0], flip(many[3], -8)]], ['cut', [many[0], many[2].subarray(0, -9)]], ['one, and zeros', [flip(many[2], -8), Buffer.alloc(600)]]]) {
+    await give(page, 'x.txt.gz', Buffer.concat(buf)); assert.match(await app.text(page), NONE, what); assert.equal(await page.textContent('#vName'), 'x.txt.gz', what); await back(page);
+  }
+  // together they are too large, though no one of them is
+  const big = gz(Buffer.alloc(160 * 2 ** 20)); await give(page, 'x.txt.gz', Buffer.concat([big, big])); assert.match(await app.text(page), /Fayl juda katta/); await back(page);
+  // Back while it is unpacked
+  await page.setInputFiles('#fileIn', { name: 'x.txt.gz', mimeType: 'application/gzip', buffer: Buffer.concat(Array(20000).fill(gz('a'))) }); await page.waitForTimeout(150); assert.equal(await page.locator('#vbody .loading').count(), 1);
+  await page.evaluate(() => { window.bitikBack(); }); await page.waitForTimeout(1500); assert.equal(await page.locator('#home').isVisible(), true); quiet(page); await page.context().close();
+  // .tgz is .tar.gz
+  const t = tar([{ name: 'a.txt', data: 'a matni' }, { name: 'b.txt', data: noise }]);
+  for (const [what, b] of [['one', gz(t)], ['several', Buffer.concat([gz(t.subarray(0, 700)), gz(t.subarray(700))])], ['something after it', Buffer.concat([gz(t), Buffer.from('axlat')])]]) {
+    const p = await start('x.tgz', b); assert.deepEqual(await names(p), ['a.txt', 'b.txt'], what); assert.equal(await p.textContent('#vName'), 'x.tgz', what); assert.equal(await toast(p), '', what); await shows(p, 'a.txt', 'a matni');
+    await back(p); assert.equal(await p.locator('#home').isVisible(), true, what); quiet(p); await p.context().close();
+  }
+  const bad = gz(t, { level: 0 }); bad[bad.indexOf('a matni')] ^= 1; const p = await start('x.tgz', bad); assert.ok((await app.text(p)).includes(BAD)); await p.context().close();
+});
+
+test('.tgz after Android stopped the app: the file in it again, and Back to the list', { timeout: 60000 }, async () => {
+  const page = await app.open(browser, 'index.html', { seed: PHONE.replace('maxfiy.rar', 'x.tgz') }), b = gz(tar([{ name: 'a.txt', data: 'a' }, { name: 'b.txt', data: 'b' }])); await page.route(/\/__file\//, r => r.fulfill({ status: 200, body: b }));
+  assert.equal(await page.evaluate(() => window.bitikRestore(JSON.stringify({ uri: 'content://t/1', path: ['b.txt'] }))), 'opened'); await page.waitForFunction(() => document.querySelector('#vName').textContent === 'b.txt', null, { timeout: 15000 });
+  await back(page); assert.deepEqual(await names(page), ['a.txt', 'b.txt']); await page.context().close();
+});
+
+/* What libarchive's worker may answer about a hostile file, whichever kind it is: its answers are changed on their way, as Comlink sends them. */
+const ANSWER = change => `{ const add = MessagePort.prototype.addEventListener; MessagePort.prototype.addEventListener = function (type, f, ...o) { return add.call(this, type, type !== 'message' ? f : function (e) {
+  const v = e.data && e.data.value; if (v && typeof v === 'object') { const list = Array.isArray(v) ? v : [v]; list.forEach(x => { if (x && typeof x === 'object' && 'path' in x) (${change})(x); }); } return f.call(this, e); }, ...o); }; }`;
+test('libarchive: entries that are neither file nor folder are not an empty archive, and memory of the worker is never a file', { timeout: 120000 }, async () => {
+  const t = tar([{ name: 'a.txt', data: 'a matni' }]);
+  let page = await start('x.tar', t, { seed: ANSWER('x => { x.type = undefined; }') }); assert.match(await app.text(page), NONE); assert.doesNotMatch(await app.text(page), EMPTY); await page.context().close();
+  for (const [what, change] of [['a size below zero', 'x => { x.size = -5; }'], ['more than there is', 'x => { if (x.fileData) x.fileData = new Uint8Array(4096); }']]) {
+    page = await start('x.tar', t, { seed: ANSWER(change) }); assert.deepEqual(await names(page), ['a.txt'], what); await tap(page, 'a.txt'); assert.equal(await page.textContent('#vName'), 'x.tar', what); assert.notEqual(await toast(page), '', what); await page.context().close();
+  }
+});
+
 test('libarchive: two files of one name each open their own content, or say that they cannot; an entry without a name is no error', { timeout: 120000 }, async () => {
   const open = async (page, n) => { await page.locator('.arc-list li').nth(n).click(); await page.waitForTimeout(80); await idle(page); };
   for (const [name, make] of [['x.tar', tar], ['x.7z', sevenZip]]) {
