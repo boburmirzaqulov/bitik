@@ -173,6 +173,7 @@ OWN_ASSETS = {
     'textsize.js': [SOURCE_ROOT + 'web/textsize.js'],
     'theme.js': [SOURCE_ROOT + 'web/theme.js'],
     'thumbs.js': [SOURCE_ROOT + 'web/thumbs.js'],
+    'zipworker.js': [SOURCE_ROOT + 'web/zipworker.js'],
 }
 STAMPED = ('index.html', 'errlog.js')   # where build.sh (its sed line) replaces __VERSION__
 FONTS = 'fonts/'                        # ours too: compared with the last commit, folder FONT_SOURCE

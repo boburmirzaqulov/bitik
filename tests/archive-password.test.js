@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const app = require('./lib/app');
 const L = require('./lib/textsize');
-const { rar5, rar4, lz4, name4, zip, crc32 } = require('./lib/archives');
+const { rar5, rar4, lz4, name4, zip, sevenZip, tar, crc32 } = require('./lib/archives');
 
 let browser;
 before(async () => { app.requireBuild(); browser = await app.launch(); });
@@ -353,6 +353,87 @@ test('ZIP with two passwords: a file under the other one is said not to come out
     assert.equal(await asks(page), 0, enc + ': asked for a password that would be tried on another file');
     assert.equal(await toast(page), 'Bu faylni arxivdan çiqarib bölmadi.', enc); assert.deepEqual(await names(page), ['a.txt', 'g.txt'], enc);
     await shows(page, 'a.txt', 'birinchi'); quiet(page); await page.context().close();
+  }
+});
+
+test('ZIP: a damaged file is not opened, the others are; also without a password', { timeout: 300000 }, async () => {
+  const flip = b => { const c = Buffer.from(b); c[c.length >> 1] ^= 1; return c; }, text = i => ('salom dunyo ' + i + '\n').repeat(60), GENERAL = 'Bu faylni arxivdan çiqarib bölmadi.';
+  const ends = { enc: 'aes', spoil: b => { const c = Buffer.from(b); c[c.length - 1] ^= 1; return c; } };          // the code itself, at the very end
+  for (const [what, enc, bad, opts] of [['stored', {}], ['packed', { deflate: true }], ['checksum after the file', { stream: true }], ['ZIP64, a program in front', { deflate: true }, {}, { big: true, before: Buffer.alloc(5000, 'MZ') }],
+    ['old encryption', { enc: 'zipcrypto' }], ['old encryption, packed', { enc: 'zipcrypto', deflate: true, stream: true }], ['AES, a program in front', { enc: 'aes' }, {}, { before: Buffer.alloc(5000, 'MZ') }], ['AES, packed, ZIP64', { enc: 'aes', deflate: true }, {}, { big: true }], ['AES with a checksum', { enc: 'aes', ae: 1 }], ['AES, only its code', { enc: 'aes' }, ends]]) {
+    const page = await start('d.zip', zip([{ name: 'a.txt', data: 'butun', ...enc, pw: PW }, { name: 'buzuq.txt', data: text(1), spoil: flip, ...enc, ...bad, pw: PW }, { name: 'papka/butun.txt', data: text(2), ...enc, pw: PW }, { name: 'bosh.txt', data: '' }], opts));
+    if (enc.enc) { assert.equal(await asks(page), 1, what); await enter(page, PW); }
+    assert.equal(await asks(page), 0, what); await tap(page, 'buzuq.txt'); assert.match(await toast(page), DAMAGED, what); assert.equal(await page.textContent('#vName'), 'd.zip', what);
+    await shows(page, 'a.txt', 'butun'); await tap(page, 'papka'); await shows(page, 'butun.txt', text(2)); await back(page);
+    await tap(page, 'bosh.txt'); assert.equal(await page.textContent('#vName'), 'bosh.txt', what + ': an empty file is no damaged one'); await back(page);
+    assert.deepEqual(await page.evaluate(() => BitikErr.entries().map(e => e.m)), ['arc damaged'], what); quiet(page); await page.context().close();
+  }
+  // the smallest file is the one a password is tried on: when that is damaged, the password is not called wrong and the others open
+  for (const enc of ['zipcrypto', 'aes']) {
+    let page = await start('k.zip', zip([{ name: 'a.txt', data: 'kichik buzuq', enc, pw: PW, spoil: enc === 'aes' ? ends.spoil : b => { const c = Buffer.from(b); c[c.length - 1] ^= 1; return c; } }, ...files(PW, { enc })]));
+    await enter(page, 'xato'); assert.match(await app.text(page), /Parol notöğri/, enc); await enter(page, PW); assert.equal(await asks(page), 0, enc);
+    await tap(page, 'a.txt'); assert.match(await toast(page), DAMAGED, enc); await shows(page, 'salom.txt', 'salom dunyo'); await page.context().close();
+    // it is all there is: AES knows its password; in the old encryption one wrong password in 256 looks right, so both are named
+    page = await start('y.zip', zip([{ name: 'a.txt', data: text(3), enc, pw: PW, spoil: flip }])); await enter(page, PW);
+    if (enc === 'aes') { await tap(page, 'a.txt'); assert.match(await toast(page), DAMAGED); } else assert.match(await app.text(page), UNSURE);
+    await page.context().close();
+  }
+  // a wrong password that the old encryption takes for right: nothing is shown, and the file is not called damaged
+  for (const deflate of [false, true]) {
+    const one = zip([{ name: 'ochiq.txt', data: 'ochiq' }, { name: 'a.txt', data: text(4), enc: 'zipcrypto', pw: PW, deflate }]), page = await start('w.zip', one); let k = 0;
+    for (; k < 3000 && await asks(page); k++) await page.evaluate(async pw => { document.querySelector('#pwIn').value = pw; document.querySelector('#pwForm button').click(); await new Promise(ok => { const t = setInterval(() => { if (!document.querySelector('#vbody .loading')) { clearInterval(t); ok(); } }, 4); }); }, 'x' + k);
+    assert.equal(await asks(page), 0, 'no such password in ' + k); await tap(page, 'a.txt'); assert.equal(await toast(page), GENERAL); await shows(page, 'ochiq.txt', 'ochiq'); await page.context().close();
+  }
+});
+
+test('ZIP: a file that is whole opens, whatever the program that wrote the archive made of its checksums', { timeout: 240000 }, async () => {
+  const text = 'butun fayl matni\n'.repeat(30), wrong = 0x12345678;
+  for (const [what, e, opts] of [['checksum after the file, as macOS has it', { stream: true, deflate: true }], ['no checksum in the directory', { dirCrc: 0 }], ['a wrong one in the directory, the right one in front of the file', { dirCrc: wrong }], ['a wrong one in front', { localCrc: wrong }],
+    ['AES with nothing but its code', { enc: 'aes' }], ['AES, a checksum where there should be none', { enc: 'aes', dirCrc: wrong }], ['AES with a checksum', { enc: 'aes', ae: 1, deflate: true }], ['AES said to have one, which is empty', { enc: 'aes', ae: 1, dirCrc: 0, localCrc: 0 }], ['old encryption, checksum after the file', { enc: 'zipcrypto', stream: true }], ['ZIP64', { deflate: true, stream: true }, { big: true }], ['a program in front', {}, { before: Buffer.alloc(70000, 'MZ') }]]) {
+    const page = await start('b.zip', zip([{ name: 'bosh.txt', data: '', ...(e.stream ? { stream: true } : {}) }, { name: 'butun.txt', data: text, pw: PW, ...e }, { name: '__MACOSX/._butun.txt', data: 'mac', stream: true }], opts));
+    if (e.enc) await enter(page, PW); await shows(page, 'butun.txt', text); await tap(page, 'bosh.txt'); assert.equal(await page.textContent('#vName'), 'bosh.txt', what); quiet(page); await page.context().close();
+  }
+  // one name twice, and names that are not in UTF-8: the checksum that belongs to the file is found
+  const twice = more => zip([{ name: 'ikki.txt', data: 'birinchisi', ...more }, { name: 'ikki.txt', data: 'ikkinchi!!', ...more }, { name: 'x.txt', data: 'boshqa', ...more }]);
+  for (const more of [{}, { enc: 'aes', pw: PW }, { enc: 'zipcrypto', pw: PW }]) {
+    const page = await start('t.zip', twice(more)); if (more.enc) await enter(page, PW); await tap(page, 'ikki.txt'); assert.match(await app.text(page), /^(birinchisi|ikkinchi!!)$/); await page.context().close();
+  }
+  for (const enc of [undefined, 'zipcrypto', 'aes']) {
+    const page = await start('n.zip', zip([{ name: Buffer.from([0x93, 0xa7, 0xa1, 0x2e, 0x74, 0x78, 0x74]), data: 'nomi eski kodda', enc, pw: PW }, { name: 'x.txt', data: 'x', enc, pw: PW }])); if (enc) await enter(page, PW);
+    await page.locator('.arc-list li').nth(0).click(); await idle(page); const first = await app.text(page); await back(page); await page.locator('.arc-list li').nth(1).click(); await idle(page);
+    assert.deepEqual([first, await app.text(page)].sort(), ['nomi eski kodda', 'x'], enc); await page.context().close();
+  }
+});
+
+test('7z compares its checksums itself: a damaged file is called so; one that a tar ends in the middle of too', { timeout: 120000 }, async () => {
+  const flip = b => { const c = Buffer.from(b); c[c.length >> 1] ^= 1; return c; }, set = ['a', 'b', 'c'].map(n => ({ name: n + '.txt', data: (n + ' fayl matni\n').repeat(50) }));
+  let page = await start('s.7z', sevenZip(set, { spoil: flip }));
+  await tap(page, 'b.txt'); assert.match(await toast(page), DAMAGED); await shows(page, 'a.txt', set[0].data); await shows(page, 'c.txt', set[2].data); await page.context().close();
+  page = await start('s.7z', sevenZip(set)); await shows(page, 'b.txt', set[1].data); await page.context().close();
+  page = await start('kesik.tar', tar(set).subarray(0, 512 * 4 + 200)); await shows(page, 'a.txt', set[0].data); await tap(page, 'b.txt'); assert.match(await toast(page), DAMAGED, 'cut off in the middle of a file'); await page.context().close();
+});
+
+test('ZIP: the comparison does not hold the page up, ends with Back, and leaves no worker behind', { timeout: 240000 }, async () => {
+  const COUNT = `{ const W = window.Worker; window.__made = 0; window.__sums = 0; window.Worker = class extends W { constructor(u, ...o) { super(u, ...o); if (/zipworker/.test(u)) { window.__made++; window.__sums++; this.mine = true; } }
+    terminate() { if (this.mine) { window.__sums--; this.mine = false; } super.terminate(); } }; }`;
+  const data = Buffer.alloc(96 * 2 ** 20 + 3); for (let i = 0; i < data.length - 4; i += 4096) data.writeUInt32LE(i * 2654435761 % 2 ** 32, i);
+  for (const enc of [undefined, 'aes']) {
+    const file = path.join(app.sample('.'), 'katta-sinov.zip'); fs.writeFileSync(file, zip([{ name: 'katta.zzz', data, enc, pw: PW }, { name: 'a.txt', data: 'a', enc, pw: PW }]));
+    const page = await app.open(browser, 'index.html', { seed: COUNT }), on = () => page.evaluate(() => window.__sums);
+    try {
+      await page.setInputFiles('#fileIn', file); await page.waitForSelector(enc ? '#pwIn' : '.arc-list', { timeout: 60000 }); if (enc) await enter(page, PW);
+      assert.equal(await on(), 0); const made = await page.evaluate(() => window.__made); if (!enc) assert.equal(made, 0, 'nothing is compared before a file is opened');
+      // Back while it is compared
+      await page.locator('.arc-list li', { hasText: 'katta' }).click(); await page.waitForFunction(() => window.__sums === 1, null, { timeout: 60000, polling: 5 });
+      await page.evaluate(() => { window.bitikBack(); }); assert.equal(await on(), 0); assert.equal(await page.locator('#home').isVisible(), true);
+      await page.waitForTimeout(1500); assert.equal(await on(), 0); assert.equal(await page.locator('#home').isVisible(), true, 'the file came after all');
+      // the whole way; the page goes on
+      await page.setInputFiles('#fileIn', file); await page.waitForSelector(enc ? '#pwIn' : '.arc-list', { timeout: 60000 }); if (enc) await enter(page, PW);
+      await page.locator('.arc-list li', { hasText: 'katta' }).click(); await page.waitForFunction(() => window.__sums === 1, null, { timeout: 60000, polling: 5 });
+      await page.evaluate(() => { window.__gap = 0; let at = performance.now(); setInterval(() => { const n = performance.now(); if (window.__sums) window.__gap = Math.max(window.__gap, n - at); at = n; }, 10); });
+      await page.waitForFunction(() => document.querySelector('#vName').textContent === 'katta.zzz', null, { timeout: 60000 });
+      const gap = await page.evaluate(() => window.__gap); assert.ok(gap < 500, 'the page stood still for ' + gap + ' ms'); assert.equal(await on(), 0); quiet(page);
+    } finally { await page.context().close(); fs.unlinkSync(file); }
   }
 });
 
