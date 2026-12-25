@@ -4,6 +4,8 @@
    file. This worker reads the headers itself, decrypts one entry when it is asked for, and either has the file (an entry that is only
    stored) or writes a small RAR without encryption with that entry in it, which libarchive then unpacks. What came out goes back here
    to be compared with the checksum in the archive: in RAR5 that one is keyed with the password, so libarchive could not check it.
+   A RAR without a password is listed and unpacked by libarchive alone, but what came out is compared here too: the app reads a file from
+   libarchive up to its last byte, and a wrong checksum would only be reported after that.
 
    In:  { id, op, … }   Out: { id, ok: answer } or { id, error: code }
      look  { blob }      'plain' (nothing in it is locked, or it is no RAR we know), 'names' or 'files' (these are locked), 'mixed' (some files are)
@@ -13,6 +15,7 @@
                          right before (the worker is new), as the file { by } showed. The answer's `sure`: the archive itself has shown that the password is right
      take  { i }         { blob } the file, or { mini } an archive whose LAST entry is the file, packed; then ask:
      check { i, blob }   { blob } the same file, if it is whole. Without a blob: libarchive could not unpack it; { unable }: it says it does not know how
+     whole { blob }      null: this file, which libarchive took out of an archive that is not locked, is in the archive with this checksum, or nothing tells
    Codes: 'password wrong' (known to be wrong), 'password unsure' (wrong, or the archive is damaged), 'password unable' (wrong, or damaged, or packed
    in a way we cannot unpack: nothing tells which), 'password needed', 'password other' (this one file has another), 'encrypt method', 'arc method' (a way of packing), 'arc damaged', 'arc split' (goes on in another part), 'multivol', 'toobig'.
    Nothing else is ever sent out, so no name and no password can get into a log.
@@ -437,35 +440,52 @@ async function take(i) {
   for (const x of chain) { const d = asFile(await open1(x)); data.push(x !== e && x.crypt ? trimmed(d) : d); }
   return { mini: asFile(A.v5 ? mini5(chain, data) : mini4(e, data[0])) };
 }
+function sums(blob, withCrc, withBlake) {
+  let crc = -1; const b2 = withBlake ? blake2sp(blob.size) : null;
+  for (let at = 0; at < blob.size; at += CHUNK) { const b = new Uint8Array(files.readAsArrayBuffer(blob.slice(at, at + CHUNK))); if (b2) b2.step(b); if (withCrc) crc = crcStep(crc, b); }
+  return { crc: ~crc >>> 0, blake: b2 && b2.end() };
+}
+/* Of packed RAR4 files larger than its window of 4 MB libarchive gives out some bytes wrongly: then it is not the archive that is damaged. */
+const spoiled = e => !A.v5 && e.method && e.size > 0x400000;
 /* Is this the file that was packed? No blob: libarchive could not unpack it. */
 async function check(i, blob, unable) {
   const e = target(A.files[i]), pw = e.crypt && await passwordFor(e), k = pw != null && e.crypt ? await keyOf(pw, e.crypt) : null;
   const whole = !!blob && blob.size === e.size; let good = whole;
   if (good) {
-    let crc = -1; const b2 = e.blake ? blake2sp(e.size) : null;
-    for (let at = 0; at < e.size; at += CHUNK) { const b = new Uint8Array(files.readAsArrayBuffer(blob.slice(at, at + CHUNK))); if (b2) b2.step(b); if (e.crc != null) crc = crcStep(crc, b); }
+    const sum = sums(blob, e.crc != null, e.blake);
     const keyed = async b => e.crypt && e.crypt.keyed ? new Uint8Array(await subtle.sign('HMAC', k.mac, b)) : null;
     if (e.crc != null) {
-      const own = Uint8Array.from(le32(~crc >>> 0)), m = await keyed(own);
+      const own = Uint8Array.from(le32(sum.crc)), m = await keyed(own);
       if (m) { own.fill(0); m.forEach((x, n) => { own[n & 3] ^= x; }); }
       good = equal(own, Uint8Array.from(le32(e.crc)));
     }
-    if (b2) { const own = b2.end(); good = good && equal(await keyed(own) || own, e.blake); }
+    if (e.blake) good = good && equal(await keyed(sum.blake) || sum.blake, e.blake);
   }
   if (!good) {
     /* What a wrong password makes of a packed file can look like anything, now and then even like a whole file: it is the file's fault only
-       when the password is known to be right. Of RAR4 files larger than its window of 4 MB libarchive gives out some bytes wrongly (also
-       without a password): then it is not the archive that is damaged. */
+       when the password is known to be right. */
     const right = !e.crypt || e.crypt.check || A.lock || A.fits.has(fit(pw, e));
     if (!right) fail(e.method ? 'password unable' : 'password unsure');
-    fail(unable || whole && !A.v5 && e.method && e.size > 0x400000 ? 'arc method' : 'arc damaged');
+    fail(unable || whole && spoiled(e) ? 'arc method' : 'arc damaged');
   }
   if (pw != null && (e.crc != null || e.blake)) proved(pw, e);
   return { blob };
 }
 
+/* The same for an archive that is not locked. libarchive lists it, in an order and with names of its own, so the file is looked for by its size:
+   it is whole when any file of that size in the archive has its checksum. */
+async function whole(blob) {
+  if (!blob.size) return null;
+  if (!A.files.length) { try { await open(); } catch (e) { /* what was read until then is there */ } }
+  const same = A.files.filter(e => e.size === blob.size && e.link == null && !e.crypt);
+  if (!same.length || same.some(e => e.crc == null && !e.blake)) return null;          // nothing to compare it with
+  const sum = sums(blob, same.some(e => e.crc != null), same.some(e => e.blake));
+  if (same.some(e => !e.split && (e.crc == null || e.crc === sum.crc) && (!e.blake || equal(e.blake, sum.blake)))) return null;
+  return fail(same.some(e => e.split) ? 'arc split' : same.some(spoiled) ? 'arc method' : 'arc damaged');
+}
+
 const CODES = /^(password (wrong|unsure|unable|needed|other)|encrypt method|arc (method|damaged|split)|multivol|toobig)$/;
-const OPS = { look: m => look(m.blob), open: m => open(m.password, m.i, m.sure, m.by), take: m => take(m.i), check: m => check(m.i, m.blob, m.unable) };
+const OPS = { look: m => look(m.blob), open: m => open(m.password, m.i, m.sure, m.by), take: m => take(m.i), check: m => check(m.i, m.blob, m.unable), whole: m => whole(m.blob) };
 let line = Promise.resolve();                         // one question at a time, in the order they came
 self.onmessage = ev => { line = line.then(() => answer(ev.data)); };
 async function answer(m) {

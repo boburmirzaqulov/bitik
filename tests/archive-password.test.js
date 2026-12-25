@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const app = require('./lib/app');
-const { rar5, rar4, name4, zip, crc32 } = require('./lib/archives');
+const { rar5, rar4, lz4, name4, zip, crc32 } = require('./lib/archives');
 
 let browser;
 before(async () => { app.requireBuild(); browser = await app.launch(); });
@@ -85,6 +85,36 @@ test('packed files, also "solid" ones, come out as they went in', { timeout: 180
   await enter(page, 'xato'); assert.match(await app.text(page), UNABLE);
   await enter(page, PW); await shows(page, 'son.txt', NUMBERS);
   await page.context().close();
+});
+
+test('without a password: a file that did not come out as it was packed is not opened', { timeout: 240000 }, async () => {
+  const flip = b => { const c = Buffer.from(b); c[c.length >> 1] ^= 1; return c; }, text = 'salom dunyo\n'.repeat(40);
+  // damaged: libarchive gives these out without a word. The others open, and the list stays
+  const BLAKE = 'f8d5013bf498223235c65ffed46e1e35c70345d33fb57121426654d8d8afdbb4';          // BLAKE2sp of the text, by Python's hashlib
+  for (const [make, more] of [[rar5, {}], [rar5, { blake: BLAKE }], [rar4, {}]]) {
+    const page = await start('d.rar', make([{ name: 'buzuq.txt', data: text, spoil: flip, ...more }, { name: 'papka/butun.txt', data: text, ...more }, { name: '1.txt', data: 'bir' }, { name: 'bosh.txt', data: '' }]));
+    assert.equal(await asks(page), 0);
+    await tap(page, 'buzuq.txt'); assert.match(await toast(page), DAMAGED, make.name); assert.equal(await page.textContent('#vName'), 'd.rar');
+    await shows(page, '1.txt', 'bir'); await tap(page, 'papka'); await shows(page, 'butun.txt', text); await back(page);
+    if (make === rar4) { await tap(page, 'bosh.txt'); assert.equal(await page.textContent('#vName'), 'bosh.txt', 'an empty file is no damaged one'); }          // of RAR5 libarchive does not list it
+    quiet(page); await page.context().close();
+  }
+  // packed, RAR4: whole up to the window of 4 MB; of a larger one libarchive gives out some bytes wrongly, and the archive is not to blame
+  const M = 2 ** 20, small = lz4(4 * M, 4 * M), large = lz4(5 * M, 4 * M);
+  const entry = (name, z, more) => ({ name, data: z.data, packed: z.packed, method: 3, dict: 6, ...more });
+  const page = await start('k.rar', rar4([entry('butun.zzz', small), entry('katta.zzz', large), entry('buzuq.zzz', lz4(50000, 4000), { spoil: flip }), { name: 'saqlangan.zzz', data: large.data.subarray(1) }]));
+  await page.evaluate(() => { const make = URL.createObjectURL; URL.createObjectURL = b => { window.__blob = b; return make.call(URL, b); }; });
+  const sum = async () => page.evaluate(async () => { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', await window.__blob.arrayBuffer())); return Array.from(h, x => x.toString(16).padStart(2, '0')).join(''); });
+  const sha = b => crypto.createHash('sha256').update(b).digest('hex');
+  await tap(page, 'butun.zzz'); assert.equal(await page.textContent('#vName'), 'butun.zzz'); assert.equal(await sum(), sha(small.data)); await back(page);
+  await tap(page, 'saqlangan.zzz'); assert.equal(await sum(), sha(large.data.subarray(1)), 'only stored: its size does not matter'); await back(page);
+  await tap(page, 'katta.zzz'); assert.match(await toast(page), METHOD);
+  await tap(page, 'buzuq.zzz'); assert.match(await toast(page), DAMAGED);
+  quiet(page); await page.context().close();
+  // the end of the file is in another part
+  const part = await start('v.rar', rar4([{ name: 'salom.txt', data: 'salom' }, { name: 'davomi.txt', data: 'boshi', splitAfter: true, size: 9 }], { volume: true }));
+  await shows(part, 'salom.txt', 'salom'); await tap(part, 'davomi.txt'); assert.notEqual(await toast(part), ''); assert.equal(await part.textContent('#vName'), 'v.rar');
+  await part.context().close();
 });
 
 test('some files locked, some not: the list first, the password with the first locked file; names in Cyrillic; links to a file', { timeout: 180000 }, async () => {

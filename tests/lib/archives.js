@@ -57,11 +57,12 @@ function rar5(entries, opts = {}) {
       const check = Buffer.from(k.check); if (e.check === 'broken') check[9] ^= 1;
       records.push(record5(1, Buffer.concat([vint(0), vint((e.check === false ? 0 : 1) | (e.mac === false ? 0 : 2)), Buffer.from([e.claim || l]), salt, iv, ...(e.check === false ? [] : [check])])));
     }
+    if (e.blake) records.push(record5(2, Buffer.concat([vint(0), Buffer.from(e.blake, 'hex')])));          // instead of the CRC, as WinRAR does it
     if (e.link) records.push(record5(5, Buffer.concat([vint(e.link[0]), vint(0), vint(Buffer.byteLength(e.link[1])), Buffer.from(e.link[1])])));
     packed = (e.spoil || same)(packed);
     const name = Buffer.from(e.name, 'utf8');
     put(block5(e.service ? 3 : 2, (e.splitBefore ? 8 : 0) | (e.splitAfter ? 16 : 0), Buffer.concat([
-      vint((e.dir ? 1 : 0) | 2 | 4), vint(size), vint(0o100644), u32(1767225600), u32(crc),
+      vint((e.dir ? 1 : 0) | 2 | (e.blake ? 0 : 4)), vint(size), vint(0o100644), u32(1767225600), ...(e.blake ? [] : [u32(crc)]),
       vint((e.version || 0) | (e.solid ? 64 : 0) | ((e.method || 0) << 7) | ((e.dict || 0) << 10)), vint(1), vint(name.length), name]), Buffer.concat(records), e.packSize || packed.length));
     out.push(packed);
   });
@@ -108,6 +109,36 @@ function rar4(entries, opts = {}) {
   put(block4(0x7b, 0x4000, Buffer.alloc(0)));
   return Buffer.concat(out);
 }
+/* What RAR 3 and 4 pack a file into ("LZ", no filters), as far as a test needs it: seeded literals first, then copies from up to `far` bytes
+   back, `size` bytes in all. It is not a compressor: it makes up the packed stream and what has to come out of it side by side.
+   The codes of a table differ by one bit at most, and none is left unused: libarchive refuses a table with a gap. */
+function lz4(size, far, tag = 'lz') {
+  const LEN = [], DIST = [];                              // [first value, extra bits]
+  for (let i = 0, base = 0; i < 28; i++) { const bits = i < 8 ? 0 : (i >> 2) - 1; LEN.push([base, bits]); base += 1 << bits; }
+  for (let i = 0, base = 0; i < 60; i++) { const bits = i < 4 ? 0 : i < 36 ? (i >> 1) - 1 : i < 48 ? 16 : 18; DIST.push([base, bits]); base += 1 << bits; }
+  const out = []; let acc = 0, held = 0;
+  const put = (value, bits) => { for (let k = bits - 1; k >= 0; k--) { acc = acc << 1 | value >>> k & 1; if (++held === 8) { out.push(acc); acc = held = 0; } } };
+  const spare = n => 2 ** Math.ceil(Math.log2(n)) - n, sym = (n, i) => i < spare(n) ? put(i, Math.ceil(Math.log2(n)) - 1) : put(i + spare(n), Math.ceil(Math.log2(n)));          // symbol i of n
+  const code = (table, value) => { let i = table.length - 1; while (table[i][0] > value) i--; return i; };
+  put(0, 2);                                              // LZ, with tables of its own
+  const used = [4, 5, 6, 8, 9];                           // the lengths of the codes below, which are written in a code of their own
+  for (let i = 0; i < 20; i++) put(used.includes(i) ? i < 8 ? 2 : 3 : 0, 4);
+  for (const n of [299, 60, 17, 28]) for (let i = 0; i < n; i++) sym(5, used.indexOf(Math.ceil(Math.log2(n)) - (i < spare(n) ? 1 : 0)));
+  const data = Buffer.alloc(size), noise = crypto.createHash('shake256', { outputLength: 1024 + Math.ceil(size / 200) * 8 }).update('bitik ' + tag).digest();
+  let at = 0, from = 1024;
+  for (; at < 1024; at++) { data[at] = noise[at]; sym(299, noise[at]); }
+  while (at < size) {
+    const back = 1 + noise.readUInt32LE(from) % Math.min(at, far), more = (back >= 0x2000) + (back >= 0x40000); from += 4;
+    const n = Math.min(200, size - at), l = n - 3 - more, d = back - 1;
+    if (l < 0) { data[at] = 65; sym(299, 65); at++; continue; }
+    const i = code(LEN, l), k = code(DIST, d), [base, bits] = DIST[k], rest = d - base;
+    sym(299, 271 + i); put(l - LEN[i][0], LEN[i][1]); sym(60, k);
+    if (k > 9) { put(rest >>> 4, bits - 4); sym(17, rest & 15); } else put(rest, bits);
+    for (let j = 0; j < n; j++, at++) data[at] = data[at - back];
+  }
+  sym(299, 256); put(0, 2); put(0, 7);                      // the end of the file, and what fills the last byte
+  return { data, packed: Buffer.from(out) };
+}
 /* A name in the packed UTF-16 of RAR 3 beside its form in a code page. Only the opcode that spells out both bytes is used. */
 function name4(name, plain) {
   const w = Buffer.from(name, 'utf16le'), out = [0];
@@ -146,7 +177,7 @@ function zip(entries) {
   return Buffer.concat([...files, d, u32(0x06054b50), Buffer.alloc(4), u16(entries.length), u16(entries.length), u32(d.length), u32(at), u16(0)]);
 }
 
-module.exports = { rar5, rar4, name4, zip, keys4, crc32 };
+module.exports = { rar5, rar4, lz4, name4, zip, keys4, crc32 };
 
 if (require.main === module) {
   const fs = require('fs'), path = require('path'), dir = process.argv[2], pw = 'password';

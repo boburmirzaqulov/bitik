@@ -3280,7 +3280,8 @@ async function libarchive(){
 const decodeName = bytes => { try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { try { return new TextDecoder('ibm866').decode(bytes); } catch { return new TextDecoder('windows-1251').decode(bytes); } } };
 /* A RAR that is locked with a password goes through rarworker.js (libarchive cannot decrypt it, nor does it say that it cannot). The worker is
    started when it is asked something and stopped by rest() when the archive leaves the screen, which also ends a long derivation or
-   unpacking; the next question starts it again with the passwords that were right. They are kept in this closure and nowhere else. */
+   unpacking; the next question starts it again with the passwords that were right. They are kept in this closure and nowhere else.
+   Of a RAR that is not locked it only compares what libarchive unpacked with the checksums: libarchive hands out a damaged file without a word. */
 function rarReader(blob){
   let known = [], w = null, lib = null, n = 0, turn = 0, wait = new Map();
   const send = (op, more) => new Promise((ok, no) => { const id = ++n; wait.set(id, { ok, no }); w.postMessage({ id, op, ...more }); });
@@ -3310,6 +3311,8 @@ function rarReader(blob){
   return {
     rest,
     look: () => ask('look', { blob }),
+    /* for an archive that is not locked: the file that libarchive took out of it, or an error when it is not the one that was packed */
+    async whole(file){ try { await ask('whole', { blob: file }); return file; } finally { rest(); } },
     /* i: a password for that one file. No password: the list alone. Answers the list of files (null with i); throws when the password is not
        right. Where the archive does not tell, only a file that came out whole is a proof: any other end of the trial proves nothing. */
     async open(password, i){
@@ -3409,7 +3412,7 @@ VIEW.archive = async function(){
       const innerName = lower.endsWith('.tgz') ? name.replace(/\.tgz$/i, '.tar') : name.replace(/\.gz$/i, '');
       return void openFile({ url: URL.createObjectURL(inner), name: innerName, size: inner.size, blob: inner, inArchive: name }, { child: true });
     }
-    let r;
+    let r, sums = null;
     const head = String.fromCharCode(...new Uint8Array(await blob.slice(0, 6).arrayBuffer()));
     if (gone()) return null;
     if (head === 'Rar!\x1a\x07') {
@@ -3420,7 +3423,7 @@ VIEW.archive = async function(){
       if (kind === 'names' || kind === 'files') { me.arcPending = { blob, name, folder: [], rar }; return askArchivePassword(''); }
       /* some of the files are open to everybody: the list is shown, and the password is asked for with the first that is not */
       if (files) { arc = { blob, name, files, tree: buildTree(files), folder: [], encrypted: false, rar }; sayCut(files); }
-      else rar.rest();
+      else { rar.rest(); sums = rar; }
     }
     if (!arc) {
       const isZip = /\.(zip|zipx)$/.test(lower) || head.startsWith('PK');
@@ -3429,15 +3432,16 @@ VIEW.archive = async function(){
       const locked = isZip && !r;
       if (!r) r = await readLib(blob, name);
       if (gone()) return null;
+      if (sums) r.files.forEach(f => { const get = f.get; f.get = async () => sums.whole(await get()); });
       if (locked) r.encrypted = true;
       else if (r.encrypted) throw new Error('encrypt method');          // 7z: libarchive sees that it is locked and cannot open it
-      arc = { blob, name, files: r.files, tree: buildTree(r.files), folder: [], encrypted: !!r.encrypted };
+      arc = { blob, name, files: r.files, tree: buildTree(r.files), folder: [], encrypted: !!r.encrypted, sums };
       if (arc.encrypted && !cur.restore) { cur.arcPending = arc; return askArchivePassword(''); }
     }
   }
   cur.arc = arc;
   renderArchive();
-  return () => { if (arc.rar) arc.rar.rest(); };
+  return () => { const w = arc.rar || arc.sums; if (w) w.rest(); };
 };
 function stripCur(){ const { d, buf, restore, arc, ...f } = cur; return f; }
 const sayCut = files => { if (files.cut) toast(T('Arxiv töliq emas: ayrim fayllar yöq yoki oçilmasligi mumkin.'), null, null, 6000); };
