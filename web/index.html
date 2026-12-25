@@ -2730,6 +2730,8 @@ function rtfToHtml(s){
 async function zipDoc(slides){ const me = cur; await needZip(); await BitikSafe.checkZip(await getBuf(), () => cur !== me, slides); }
 async function openZip(){ const me = cur; await needZip(); const z = await JSZip.loadAsync(await getBuf()); z.gone = () => cur !== me; return z; }
 const zipText = (z, name) => BitikSafe.partText(z.file(name), z.gone);
+/* The text of all pages is held at once. How much of a page is text only the page tells, so this cannot be known earlier. */
+const zipHeld = (h, z, files) => { if (h.length > BitikSafe.XML_MAX) throw BitikSafe.tooBig(files.reduce((n, f) => n + (z.file(f)._data.uncompressedSize || 0), 0)); };
 async function odfDoc(){ const z = await openZip(); const xml = await zipText(z, 'content.xml'); return { z, dom: new DOMParser().parseFromString(xml, 'application/xml') }; }
 const T_NS = 'urn:oasis:names:tc:opendocument:xmlns:text:1.0';
 async function odfInline(node, z, urls){
@@ -2741,7 +2743,7 @@ async function odfInline(node, z, urls){
     if (ln === 's') h += ' '.repeat(+(n.getAttributeNS(T_NS, 'c') || 1));
     else if (ln === 'tab') h += '\t';
     else if (ln === 'line-break') h += '<br>';
-    else if (ln === 'image') { const href = n.getAttribute('xlink:href'); const f = href && z.file(href); if (f) { const u = URL.createObjectURL(await BitikSafe.unzip(f, ENTRY_LIMIT, z.gone)); urls.push(u); h += `<img src="${u}" alt="">`; } }
+    else if (ln === 'image') { const href = n.getAttribute('xlink:href'); const f = href && z.file(href); if (f) { const u = URL.createObjectURL(await BitikSafe.partBlob(f, ENTRY_LIMIT, z.gone)); urls.push(u); h += `<img src="${u}" alt="">`; } }
     else if (ln === 'note') continue;
     else h += await odfInline(n, z, urls);
   }
@@ -3252,7 +3254,7 @@ VIEW.vsdx = async function(){
     const dom = new DOMParser().parseFromString(await zipText(z, files[k]), 'application/xml');
     const ts = [...dom.getElementsByTagNameNS('*', 'Text')].map(t => t.textContent.trim()).filter(Boolean);
     h += `<div class="slide-card"><div class="sn">${k + 1}-sahifa</div>${ts.map(t => `<p>${esc(t)}</p>`).join('') || '<p style="font-weight:400;color:#888;font-size:14px">Matn yöq</p>'}</div>`;
-    if (h.length > BitikSafe.XML_MAX) throw BitikSafe.tooBig(h.length);          // the text of all pages is held
+    zipHeld(h, z, files);
   }
   vbody.innerHTML = `<div class="note" style="margin:10px 8px">Visio çizmasi: şakllardagi matnlar körsatilmoqda.</div>${ZW(`<div class="slides">${h}</div>`)}`;
   setMeta(`${files.length} sahifa`); zoomFluid();
@@ -3265,7 +3267,7 @@ VIEW.xps = async function(){
     const dom = new DOMParser().parseFromString(await zipText(z, files[k]), 'application/xml');
     const ts = [...dom.getElementsByTagNameNS('*', 'Glyphs')].map(g => g.getAttribute('UnicodeString') || '').filter(t => t.trim());
     h += `<div class="slide-card"><div class="sn">${k + 1}-sahifa</div>${ts.map(t => `<p style="font-size:15px;font-weight:400">${esc(t)}</p>`).join('')}</div>`;
-    if (h.length > BitikSafe.XML_MAX) throw BitikSafe.tooBig(h.length);
+    zipHeld(h, z, files);
   }
   vbody.innerHTML = `<div class="note" style="margin:10px 8px">XPS hujjati: sahifalar matni körsatilmoqda.</div>${ZW(`<div class="slides">${h}</div>`)}`;
   setMeta(`${files.length} sahifa`); zoomFluid();

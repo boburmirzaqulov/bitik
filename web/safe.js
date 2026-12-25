@@ -132,8 +132,8 @@ const MB = 1024 * 1024;
      pptx  60 photos, 200 MB: 2.0 GB; 110, 370 MB: 3.8 GB.      40 slides with maps drawn as outlines, 54 MB of XML: 0.8 GB
    Each limit is where even a PC needs 2.5 to 4 GB, well above the 1.5 GB that a good phone may still have: none of these is refused before there is
    no chance. Pictures: as much as a file may have at all, and not looked at whether anything shows them.
-   What costs that much is the markup. Pictures and fonts that stand inside the XML as text take a tenth of it, so where the XML is over the limit, long runs
-   without a "<" count for a quarter. */
+   What costs that much is the markup. Pictures and fonts that stand inside the XML as text take a tenth of it, so where the XML is over the limit, long
+   runs that nobody draws count for a quarter: inside a tag (CDATA is text), or in an element for binary data. Text that is drawn costs more than markup. */
 const XML_MAX = 64 * MB, SLIDES_MAX = 200 * MB, SHEET_MAX = 400 * MB, ODS_MAX = 100 * MB, MEDIA_MAX = 400 * MB, TEXT_MAX = 400 * MB, RUN = 4096;          // TEXT_MAX: a string of JavaScript ends at 512 MB
 const RATIO = 1032, FREE = 64 * MB;          // deflate makes at most 1032 bytes of one; what cannot come to more than FREE in all is not unpacked to be measured
 const tooBig = size => Object.assign(new Error('toobig'), { size });          // what it unpacks to: the file itself may be small
@@ -178,11 +178,19 @@ async function look(f, stopped, see){
   try { if (!deflated(f)) mine(f._data.compressedContent); else if (!await countFast(f, stopped, mine)) await unzip(f, TEXT_MAX, stopped, mine); }
   catch (e) { if (own || /^(toobig|encrypt closed)$/.test(e.message)) throw own || e; if (e.message === 'arc damaged') throw new Error('zip damaged'); }
 }
-/* What XML costs: its length, but a long run without markup for a quarter. add: a piece of a part; end: the part is over. */
+/* What XML costs: its length, but a long run that is not drawn for a quarter. add: a piece of a part; end: a tag or the text between two is over. */
 function scale(size, most){
-  let sum = 0, run = 0;
-  const end = () => { sum += run < RUN ? run : run / 4; run = 0; if (sum > most) throw tooBig(size); };
-  return { end, add(b){ for (let i = 0; ;) { const k = b.indexOf(60, i); if (k < 0) { run += b.length - i; if (sum + run / 4 > most) end(); return; } run += k + 1 - i; end(); i = k + 1; } } };
+  const name = new Uint8Array(24); let sum = 0, run = 0, tag = false, n = 0;          // name: how the last tag starts
+  const hidden = () => { const s = String.fromCharCode(...name.subarray(0, n)); return tag ? !s.startsWith('![') : /^\w+:bin(Data|aryData|ary-data)\b/.test(s); };
+  const end = () => { sum += run >= RUN && hidden() ? run / 4 : run; run = 0; if (sum > most) throw tooBig(size); };
+  return { end, add(b){
+    for (let i = 0; ;) {
+      const k = b.indexOf(tag ? 62 : 60, i), to = k < 0 ? b.length : k + 1;
+      if (tag) for (let q = i; q < to && n < 24;) name[n++] = b[q++];
+      run += to - i; if (k < 0) return;
+      end(); tag = !tag; if (tag) n = 0; i = to;
+    }
+  } };
 }
 /* A .docx or .pptx before its library has it, which holds all of its XML at once: throws 'toobig', or 'zip damaged' when a part is larger than it says.
    Whatever else is wrong with it, the library says. */
@@ -206,8 +214,9 @@ async function partText(f, stopped){
   const said = f._data && f._data.uncompressedSize;
   if (said > TEXT_MAX) throw tooBig(said);
   if (said > XML_MAX) { const cost = scale(said, XML_MAX); await look(f, stopped, cost.add); cost.end(); }
-  try { return await new Response(await unzip(f, TEXT_MAX, stopped)).text(); } catch (e) { throw e.message === 'arc damaged' ? new Error('zip damaged') : e; }
+  return new Response(await partBlob(f, TEXT_MAX, stopped)).text();          // without a byte order mark: with it, as JSZip gives it, an .odt was an empty page up to 3.12.3
 }
+async function partBlob(f, most, stopped){ try { return await unzip(f, most, stopped); } catch (e) { throw e.message === 'arc damaged' ? new Error('zip damaged') : e; } }          // a document is no archive
 
 /* Is there nothing in what is packed at u8[at]? Writers end an empty part each in their way: 03 00, or 01 00 00 ff ff (Go), or empty blocks before those. */
 function packsNothing(u8, at){
@@ -227,7 +236,7 @@ function packsNothing(u8, at){
 function checkSheet(u8){
   if (u8[0] !== 0x50 || u8[1] !== 0x4b) return;          // not a ZIP: .xls, .csv...
   const u16 = p => (u8[p] | u8[p + 1] << 8) >>> 0, u32 = p => (u8[p] | u8[p + 1] << 8 | u8[p + 2] << 16 | u8[p + 3] << 24) >>> 0;          // past the end: 0
-  const long = (from, n) => { let size = 0; for (let q = from; q <= from + n - 4; q += 4 + u16(q + 2)) if (u16(q) === 1) size = u32(q + 4) + u32(q + 8) * 4294967296; return size; };          // ZIP64: the last such field counts
+  const long = (from, n) => { let size = 0; for (let q = from; q <= from + n - 4; q += 4 + u16(q + 2)) if (u16(q) === 1) size = q + 12 <= from + n ? u32(q + 4) + u32(q + 8) * 4294967296 : 0; return size; };          // ZIP64: the last such field counts, and one that is cut off is none
   let end = u8.length - 4, xml = 0, media = 0, ods = false, odd = false; while (end >= 0 && u32(end) !== 0x06054b50) end--;
   if (end < 0) return;
   const all = [];
@@ -253,5 +262,5 @@ function checkSheet(u8){
   for (const e of all) if (e.lacks) { if (e.said) v.setUint32(e.at + 22, e.said, true); else v.setUint16(e.at + 8, 0, true); }          // 0: stored, so nothing
 }
 
-window.BitikSafe = { classify, clean, cleanHtml, openExternal, unzip, checkZip, partText, checkSheet, tooBig, XML_MAX };
+window.BitikSafe = { classify, clean, cleanHtml, openExternal, unzip, checkZip, partText, partBlob, checkSheet, tooBig, XML_MAX };
 })();
