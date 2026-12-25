@@ -1380,7 +1380,7 @@ function errorText(err){
   if (cur && cur.d && cur.d.kind === 'archive' && /^(password|encrypt) /.test(m)) return arcErrorText(err);
   if (/^arc damaged/.test(m)) return 'Arxiv buzilgan: uni oçib bölmaydi.';
   if (/password|encrypt/i.test(m)) return 'Fayl parol bilan himoyalangan.';
-  if (/toobig/.test(m)) return T('Fayl juda katta ({s}): uni içida oçiş uçun telefon xotirasi yetmaydi. «Boşqa ilovada oçiş»ni tanlang.', { s: fmtSize(cur && cur.size) });
+  if (/toobig/.test(m)) return T('Fayl juda katta ({s}): uni içida oçiş uçun telefon xotirasi yetmaydi. «Boşqa ilovada oçiş»ni tanlang.', { s: fmtSize(err && err.size || cur && cur.size) });
   if (/multivol/.test(m)) return 'Köp qismli RAR arxivni (part1, part2…) oçib bölmaydi. Birinçi qismini (.part1.rar) oçing yoki arxivni bitta fayl qilib yuboring.';
   if (/nogz/.test(m)) return 'Bu telefonda .gz faylni oçib bölmaydi.';
   if (cur && cur.d && cur.d.kind === 'archive') return 'Arxivni oçib bölmadi: fayl buzilgan yoki bu arxiv turi qöllab-quvvatlanmaydi.';
@@ -2378,8 +2378,8 @@ function readPinch(o){
 VIEW.docx = async function(){
   const head = new Uint8Array(await getHead(4));
   if (head.length >= 2 && !(head[0] === 0x50 && head[1] === 0x4B)) return VIEW.doc();
-  await needZip(); await need('docx-preview.min.js');
-  const buf = await getBuf(), me = cur;
+  const me = cur; await zipDoc(); await need('docx-preview.min.js');
+  const buf = await getBuf();
   /* drawn behind the spinner and shown once the chosen mode is laid out, so the reader never sees the other one */
   vbody.insertAdjacentHTML('beforeend', '<div class="zwrap" style="visibility:hidden"><div class="zin docxhost" id="docxHost"></div></div>');
   const host = $('#docxHost'), zwrap = host.parentElement;
@@ -2726,7 +2726,9 @@ function rtfToHtml(s){
 }
 
 /* ---------- OpenDocument text & slides ---------- */
-async function odfDoc(){ await needZip(); const z = await JSZip.loadAsync(await getBuf()); const xml = await z.file('content.xml').async('string'); return { z, dom: new DOMParser().parseFromString(xml, 'application/xml') }; }
+/* A document that is a ZIP, before a library gets it: see safe.js. Answers what JSZip made of it. */
+async function zipDoc(){ const me = cur; await needZip(); return BitikSafe.checkZip(await getBuf(), () => cur !== me); }
+async function odfDoc(){ const z = await zipDoc(); const xml = await z.file('content.xml').async('string'); return { z, dom: new DOMParser().parseFromString(xml, 'application/xml') }; }
 const T_NS = 'urn:oasis:names:tc:opendocument:xmlns:text:1.0';
 async function odfInline(node, z, urls){
   let h = '';
@@ -2777,7 +2779,7 @@ VIEW.odp = async function(){
 
 /* ---------- PowerPoint (.pptx) ---------- */
 VIEW.pptx = async function(){
-  await need('pptx-preview.umd.js');
+  await zipDoc(); await need('pptx-preview.umd.js');
   const buf = await getBuf();
   vbody.innerHTML = '<div class="zwrap"><div class="zin pptxhost" id="pptxHost"></div></div>';
   const host = $('#pptxHost');
@@ -2830,7 +2832,7 @@ VIEW.ppt = async function(){
 VIEW.csv = async function(){ const { text, enc } = decodeText(await getBuf()); await needXlsx(); return showWorkbook(Object.assign(XLSX.read(text, { type: 'string', raw: true }), { __preferW: true }), enc); };
 VIEW.sheet = async function(){
   await needXlsx();
-  const u8 = new Uint8Array(await getBuf());
+  const u8 = new Uint8Array(await getBuf()); BitikSafe.checkSheet(u8);
   let wb;
   try { wb = /^(ods|ots|fods)$/.test(cur.d.ext) ? Object.assign(XLSX.read(u8, { type: 'array', cellDates: true }), { __preferW: true }) : XLSX.read(u8, { type: 'array', cellNF: true, cellText: false, sheetStubs: true }); }
   catch (e) { if (/password|encrypt/i.test(e.message)) throw new Error('password'); throw e; }
@@ -3241,7 +3243,7 @@ VIEW.audio = async function(){
 
 /* ---------- Visio (.vsdx) and XPS: text ---------- */
 VIEW.vsdx = async function(){
-  await needZip(); const z = await JSZip.loadAsync(await getBuf());
+  const z = await zipDoc();
   const files = Object.keys(z.files).filter(n => /^visio\/pages\/page\d+\.xml$/.test(n)).sort((a, b) => parseInt(a.match(/\d+/)) - parseInt(b.match(/\d+/)));
   let h = '';
   for (let k = 0; k < files.length; k++) {
@@ -3253,7 +3255,7 @@ VIEW.vsdx = async function(){
   setMeta(`${files.length} sahifa`); zoomFluid();
 };
 VIEW.xps = async function(){
-  await needZip(); const z = await JSZip.loadAsync(await getBuf());
+  const z = await zipDoc();
   const files = Object.keys(z.files).filter(n => /\.fpage$/i.test(n)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   let h = '';
   for (let k = 0; k < files.length; k++) {
@@ -3347,7 +3349,7 @@ function zipReader(blob){
     trust(){ sure = true; },
     /* get: takes the file out. Answers that file, or throws when it is not the one that was packed. When nothing tells, it is taken as it is. */
     async whole(get, path, password){
-      const now = turn; let file = null; try { file = await get(); } catch (e) { if (now === turn && unpackError(e) === e) throw e; }          // packed bytes that make no sense may come of a wrong password too
+      const now = turn; let file = null; try { file = await get(() => now !== turn); } catch (e) { if (now === turn && unpackError(e) === e) throw e; }          // packed bytes that make no sense may come of a wrong password too
       if (now !== turn) throw closed();
       const r = await ask('check', { path, file, password }); if (!r && file) return file;
       if (r && r.whole && r.locked) sure = true;
@@ -3383,7 +3385,7 @@ async function readZip(blob){
   await needZip();
   const zip = await JSZip.loadAsync(blob, { decodeFileName: decodeName });
   const files = [];
-  zip.forEach((path, f) => { if (f.dir || junk(path)) return; files.push({ path, size: f._data && f._data.uncompressedSize, date: f.date, get: () => f.async('blob') }); });
+  zip.forEach((path, f) => { if (f.dir || junk(path)) return; files.push({ path, size: f._data && f._data.uncompressedSize, date: f.date, get: stopped => BitikSafe.unzip(f, ENTRY_LIMIT, stopped) }); });
   return { files };
 }
 /* An archive in libarchive's worker, which holds a copy of the whole archive and unpacks a file of the list when it is tapped. So it lives as long

@@ -863,6 +863,49 @@ test('libarchive keeps an archive no longer than its list can come back to the s
   }
 });
 
+test('ZIP: a file that is larger than the directory says is stopped where it passes that, and Back stops any', { timeout: 240000 }, async () => {
+  /* What comes out is counted where it is made: each 16 KB is an array of its own in JSZip's inflate. */
+  const COUNT = `window.__made = 0; window.Uint8Array = new Proxy(window.Uint8Array, { construct(T, a) { if (a[0] === 16384) window.__made += 16384; return Reflect.construct(T, a); } });`, MB = 2 ** 20, made = page => page.evaluate(() => window.__made);
+  const zeros = Buffer.alloc(200 * MB), page = await app.open(browser, 'index.html', { seed: COUNT });
+  for (const said of [1000, 60 * MB]) {
+    await give(page, 'x.zip', zip([{ name: 'katta.txt', data: zeros, deflate: true, said }, { name: 'a.txt', data: 'a matni', deflate: true }])); await page.evaluate(() => { window.__made = 0; });
+    await tap(page, 'katta.txt'); assert.match(await toast(page), DAMAGED); assert.equal(await page.textContent('#vName'), 'x.zip'); await page.waitForTimeout(500);
+    const n = await made(page); assert.ok(n > said * .9, 'the counter saw ' + n); assert.ok(n <= said + 17 * MB, n / MB + ' MB were unpacked of a file that says ' + said); await shows(page, 'a.txt', 'a matni'); await back(page);
+  }
+  // one that says less than it is, stored; and more, both ways: refused as before
+  await give(page, 'x.zip', zip([{ name: 'kam.txt', data: 'matn', said: 3 }, { name: 'kop.txt', data: 'matn', said: 5 }, { name: 'siqiq.txt', data: 'matn', said: 5, deflate: true }]));
+  for (const n of ['kam', 'kop', 'siqiq']) { await tap(page, n + '.txt'); assert.match(await toast(page), DAMAGED, n); assert.equal(await page.textContent('#vName'), 'x.zip', n); } await back(page);
+  // Back while a healthy one is unpacked
+  const slow = Buffer.from(crypto.createHash('shake256', { outputLength: 20 * MB }).update('zip').digest('hex')); await give(page, 'x.zip', zip([{ name: 'katta.zzz', data: slow, deflate: true }])); await page.evaluate(() => { window.__made = 0; });
+  await page.locator('.arc-list li').first().click(); await page.waitForFunction(() => window.__made > 0, null, { polling: 5 }); await page.evaluate(() => { window.bitikBack(); }); await page.waitForTimeout(100);
+  const at = await made(page); assert.ok(at < slow.length, 'it was over before Back'); await page.waitForTimeout(700); assert.equal(await made(page), at, 'it went on after Back'); assert.equal(await page.locator('#home').isVisible(), true); quiet(page); await page.context().close();
+});
+
+test('ZIP: whatever its length is written like, a healthy file opens as it went in', { timeout: 240000 }, async () => {
+  const sum = b => crypto.createHash('sha256').update(b).digest('hex'), text = Buffer.from('qator matni\n'.repeat(1.5e6)), noise = crypto.createHash('shake256', { outputLength: 3e5 }).update('z').digest();
+  const set = [text, noise, Buffer.alloc(0)].flatMap((data, i) => [{}, { deflate: true }, { stream: true }, { stream: true, deflate: true }].map((o, k) => ({ name: i + '-' + k + '.zzz', data, ...o })));
+  const page = await app.open(browser, 'index.html'); await page.evaluate(() => { const make = URL.createObjectURL; URL.createObjectURL = b => { window.__blob = b; return make.call(URL, b); }; });
+  for (const opts of [{}, { big: true }]) {
+    await give(page, 'x.zip', zip(set, opts)); assert.equal((await names(page)).length, set.length);
+    for (const e of set) {
+      await tap(page, e.name); assert.equal(await page.textContent('#vName'), e.name);
+      assert.equal(await page.evaluate(async () => { const h = await crypto.subtle.digest('SHA-256', await window.__blob.arrayBuffer()); return Array.from(new Uint8Array(h), x => x.toString(16).padStart(2, '0')).join(''); }), sum(e.data), e.name); await back(page);
+    }
+    await back(page);
+  }
+  quiet(page); await page.context().close();
+});
+
+test('ZIP with a password: a file that is larger than the directory says takes no more memory than it says', { timeout: 120000 }, async () => {
+  const MB = 2 ** 20, data = Buffer.alloc(200 * MB);
+  for (const enc of ['zc', 'aes']) {
+    const page = await start('x.zip', zip([{ name: 'katta.txt', data, deflate: true, said: 1000, enc, pw: PW }, { name: 'a.txt', data: 'a matni', enc, pw: PW }]), { seed: ANSWER('x => { if (x.fileData) window.__out = Math.max(window.__out || 0, x.fileData.length); }') });
+    await enter(page, PW); await page.evaluate(() => { window.__out = 0; }); await tap(page, 'katta.txt');
+    if (enc === 'zc') { assert.notEqual(await toast(page), ''); assert.equal(await page.textContent('#vName'), 'x.zip'); } else await back(page);          // AES vouches for the packed bytes alone: there its beginning is shown
+    const n = await page.evaluate(() => window.__out); assert.equal(n, 1000, enc + ': ' + n + ' bytes came out'); await shows(page, 'a.txt', 'a matni'); quiet(page); await page.context().close();
+  }
+});
+
 test('two files being unpacked at once: the end of one does not cut off the other, and leaving ends both', { timeout: 120000 }, async () => {
   // libarchive answers through a port of its own, which LATE does not reach
   const SLOW = `{ const add = MessagePort.prototype.addEventListener; MessagePort.prototype.addEventListener = function(t, f, ...o) { add.call(this, t, t === 'message' ? e => setTimeout(() => f(e), 400) : f, ...o); }; }`;

@@ -1558,8 +1558,9 @@ async function openFileObj(f){
     let html;
     if (/\.docx$/i.test(f.name)) {
       toast('Fayl oçilmoqda…');
+      const buf = await f.arrayBuffer(); await loadLib('JSZip'); await BitikSafe.checkZip(buf);
       const mammoth = await loadLib('mammoth');
-      const res = await mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() }, { styleMap: ['u => u', 'strike => s', "p[style-name='Quote'] => blockquote:fresh", "p[style-name='Title'] => h1:fresh"] });
+      const res = await mammoth.convertToHtml({ arrayBuffer: buf }, { styleMap: ['u => u', 'strike => s', "p[style-name='Quote'] => blockquote:fresh", "p[style-name='Title'] => h1:fresh"] });
       html = res.value;
     } else if (/\.html?$/i.test(f.name)) {
       const t = await f.text(); const m = /<body[^>]*>([\s\S]*)<\/body>/i.exec(t); html = m ? m[1] : t;
