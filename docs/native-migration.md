@@ -64,8 +64,8 @@ Muddatlar bitta tajribali (senior) dasturchi uchun taxmin, sana emas. Jami 23 ha
 | № | Bosqich | Nima qilinadi | Muddat | Holati |
 |---|---|---|---|---|
 | 0 | Poydevor | Gradle va Kotlin, ilovaning oʻzi oʻzgarmaydi; CI va imzolash yangi yigʻishda | 1 hafta | bajarildi |
-| 1 | Dizayn tizimi va maʼlumotlar | Composeʼda ranglar, shriftlar, ikonkalar va komponentlar; tarjimalar bitta manbadan; native ombor (hozircha `localStorage` ning nusxasi); veb bilan solishtirish vositasi | 3 hafta | kod tayyor (3.11.0); loyiha egasi telefonda sinagach — bajarildi |
-| 1a | Katta shrift | Ilova telefon sozlamasidagi shrift oʻlchamiga ergashadi (hozir matn 100 % ga qotirilgan); hamma ekran 130 % va 200 % da tekshiriladi. Alohida versiya boʻlib chiqadi | 1 hafta | rejada |
+| 1 | Dizayn tizimi va maʼlumotlar | Composeʼda ranglar, shriftlar, ikonkalar va komponentlar; tarjimalar bitta manbadan; native ombor (hozircha `localStorage` ning nusxasi); veb bilan solishtirish vositasi | 3 hafta | bajarildi (3.11.0; telefonda sinalgan) |
+| 1a | Katta shrift | Ilovaning oʻz interfeysi telefon sozlamasidagi shrift oʻlchamiga ergashadi (80–200 %); hujjatning oʻzi ergashmaydi; hamma ekran 85, 130 va 200 % da tekshirilgan; 100 % da hech narsa oʻzgarmaydi | 1 hafta | kod tayyor (3.12.0); loyiha egasi telefonda sinagach — bajarildi |
 | 2 | Bosh sahifa, Sozlamalar, Diagnostika | Tokcha, roʻyxat, qidiruv, nom berish oynasi; ochilish vaqti shu bosqichdan oldin va keyin oʻlchanadi | 4 hafta | rejada |
 | 3 | Koʻrish oynasining panellari | Yuqori panel, ⋮ menyusi, qidiruv, toʻliq ekran, burish | 3 hafta | rejada |
 | 4 | Rasm, matn, JSON, video, arxivlar | Katta rasmlar boʻlaklab chiziladi; video pleyer `VideoView` dan Media3ʼga oʻtadi; arxiv roʻyxati native, ochish hozirgi dvigatelda | 3 hafta | rejada |
@@ -94,17 +94,30 @@ Ikkinchi qadamdan oldin hal qilinishi shart: ombor fayli buzilgan holatda nima b
 toʻldiriladi, chunki manba sahifada); 1 MB dan katta yozuv (hozir u koʻprikdan oʻtmaydi va nusxada boʻlmaydi); tanlangan
 tilning qayerda saqlanishi (Android tomondagi `lang` sozlamasi har ishga tushishda qayta yoziladi, uni «tanlov» deb oʻqib boʻlmaydi).
 
-### 1a-bosqich: katta shrift
+### 1a-bosqich: katta shrift (3.12.0)
 
-Hozir ilova matnni 100 % ga qotiradi (`setTextZoom(100)`): telefon sozlamasida shriftni kattalashtirgan odam Bitikda buni
-koʻrmaydi. Bu alohida ish sifatida 1-bosqichdan keyin, 2-bosqichdan oldin qilinadi va alohida versiya boʻlib chiqadi:
+3.11.0 gacha ilova matnni 100 % ga qotirar edi: telefon sozlamasida shriftni kattalashtirgan odam Bitikda buni koʻrmasdi.
+Endi:
 
-- veb ekranlar ham, native komponentlar ham tizimdagi shrift oʻlchamiga ergashadi;
-- hamma ekran 130 % va 200 % da tekshiriladi: matn kesilmaydi, ustma-ust tushmaydi, tugmalar bosiladigan boʻlib qoladi;
-- buning sinovlari yoziladi (`tests/parity` da 130 % uchun tayyor, hozircha oʻchirilgan guruh bor: `--large-text`).
+- **Interfeys ergashadi, hujjat ergashmaydi.** Yozuvlar, tugmalar, menyu, dialoglar telefon sozlamasiga qarab kattalashadi
+  yoki kichrayadi (80 % dan 200 % gacha). PDF, Word, Excel sahifasi va boshqa hujjatlarning ichi oʻz oʻlchamida qoladi
+  (chimdish va + − bilan kattalashadi); Word oʻqish rejimining oʻz A− / A+ sozlamasi ham.
+- **Oʻlchamlar — Androidʼning oʻziniki.** Sahifa har bir matn oʻlchamini telefonning oʻzidan soʻraydi (`TextSizes.kt`,
+  `web/textsize.js`): Android 7–13 da oddiy koʻpaytma, 14 da qurilmaga qarab, 15 va undan keyingisida mayda matn koʻproq,
+  yirik sarlavha kamroq kattalashadigan jadval. Native komponentlar ham telefondan soʻraydi, shuning uchun veb ekran va
+  uning oʻrniga keladigan native qism har qanday sozlamada bir xil oʻlchamda chiqadi.
+- **Shrift oʻzgarsa, ochiq hujjat yopilmaydi.** Sahifa qayta yuklanmaydi, oʻqilayotgan joy saqlanadi.
+- **100 % da hech narsa oʻzgarmagan.** Bu ikki yoʻl bilan ushlab turiladi: 100 % da amal qiladigan CSS — 3.11.0 matnining oʻzi
+  (sinov manbani solishtiradi), va har bir ekranning har bir elementi telefon zichliklarida (2,625 va 3) 3.11.0 bilan
+  solishtirilgan.
+- **Joylashuv qoidalari bitta.** Matn sigʻmaganda nima qayerga tushishi (roʻyxat qatoridagi vaqt, sozlama qiymati, dialog
+  tugmalari, «Fayl oçiş» tugmasi va hokazo) veb va native uchun bitta roʻyxatda yozilgan: [large-text.md](large-text.md).
+- **Diagnostika** ishlatilayotgan shrift oʻlchamini koʻrsatadi.
 
-Native komponentlar shuni hisobga olib yozilgan: matnli qismlarning balandligi qotirilmagan. Maʼlum istisno: roʻyxatdagi
-fayl turi belgisi (36 dp kvadrat) vebdagidek oʻzgarmas, 130 % da «DOCX» yozuvi unga sigʻmaydi — bu shu ishda hal qilinadi.
+Qurilmada hali sinalmagani: haqiqiy telefonlardagi koʻrinish (emulyatorda Android 15 va Android 7 da ssenariylar oʻtadi),
+ishlab chiqaruvchilarning oʻz shrift sozlamalari, TalkBack. Native komponentlarning katta shriftdagi solishtiruvi
+(`node tests/parity/run.js --large-text`) va 3,25 zichlikdagi (loyiha egasining telefoni) mayda farqlar 2-bosqich boshida
+yopiladi — ular hali ilovaga kirmagan.
 
 ### 5-bosqich: PDF boʻyicha qaror
 

@@ -42,7 +42,8 @@ Below 80 % the smallest letters (10 sp) would fall under 8 px, the least a WebVi
 | a line height, letter spacing | a number, `em`. Never px |
 | a box that holds text | `min-height:44px` and a padding, not `height:44px` |
 | a length that follows a text | in the same element `em`; elsewhere `calc(36px * var(--x10,1))`: 36 px, times what 10 sp grow by |
-| … by half of it, and never less than at 100 % | `max(84px, calc(84px * (1 + (var(--x12,1) - 1) / 2)))`: 84 px, 126 px at 200 % |
+| … by half of it, and never less than at 100 % | `:root[data-text="larger"] .x{width:calc(84px * (.5 + var(--x12,1) / 2))}`: 84 px, 126 px at 200 %. Behind the mark it can only be more than at 100 %, so it needs no `max()`. Write the factor as `(.5 + x / 2)`, not `(1 + (x - 1) / 2)`: in the second form a wrong `/ 3` is invisible at 100 %, and the guard that compares the CSS as it is at 100 % cannot see it |
+| a control's own width that follows its text | behind `:root[data-text="larger"]` as well: below 100 % it keeps its width |
 | a rule for larger text only | `:root[data-text="larger"] .x{…}`: there above 100 %, not at 100 % or below |
 | a rule for smaller text only | `:root[data-text="smaller"] .x{…}`: there below 100 % only. This is where a control is kept from shrinking with its letters (`min-height`, a larger padding). Never write such a number ungated: a `min-height` read off a rendered text is right for one font on one machine and makes the control 1 px taller at 100 % on a phone whose font has other line metrics; and a `padding:max(…)` that an old WebView cannot compute leaves the control with no padding at all |
 | other layout when the text needs more room | `flex-wrap` with a sensible `flex-basis`; or `@container` in `em`, below |
@@ -57,6 +58,13 @@ Below 80 % the smallest letters (10 sp) would fall under 8 px, the least a WebVi
 - A plain px font size is an error unless it is in `FIXED` in `tests/textsize.test.js`, with its reason: a document's content. The test
   reads the sources and also refuses `initial`, a px line height (also inside `font:… /20px`), px `letter-spacing` and `word-spacing`,
   `rem`, `text-size-adjust`, `<font>`, a `font-size` attribute, and a size that a script sets or puts together in any way.
+- **At 100 % the CSS is the text of 3.11.0.** Everything that is not behind a `data-text` mark, a container query in `em` that cannot
+  match at 100 %, or a factor that is exactly 1 there, is what it was before large text, apart from the notation
+  `var(--spN,Npx)` and a `height` that became a `min-height` with the same number. `tests/lib/css-at-100.js` holds the editor, the
+  licences page, the language menu and Settings/Diagnostika to that, rule by rule, against `tests/fixtures/css-at-100/`; the home page
+  and the shared pieces are laid over `tests/fixtures/index-3.11.0.css` in `tests/largetext-home.test.js`. Why so strict: a
+  `min-height:33px` read off a render at the test machine's pixel ratio of 1 made a tab 32.67 → 33 px on every real phone (their
+  line boxes are fractions of a px), and `padding:max(…)` took every button's padding away on a WebView that cannot compute it.
 - **Older WebViews.** `@container` needs WebView 105: an older one drops the rule, so there the layout for large text rests on the
   `@media` rule beside it alone. A declaration with `var()` in it that the browser cannot compute (`max()` below WebView 79) does not
   fall back to an earlier declaration of the same property: it becomes `unset`. Version 3.11.0 already needs `:has()` (105) and
@@ -77,8 +85,17 @@ Below 80 % the smallest letters (10 sp) would fall under 8 px, the least a WebVi
 - `BitikText.scale` is for showing (Diagnostika), not for sums: since Android 14 sizes do not grow alike.
 - A hook that a page looks for on `window` must be asked for as a function (`typeof window.x === 'function'`), never as `window.x &&`:
   a document in the page can have an element with that id, and the window answers the name with the element.
+- **A script that follows the text writes nothing at 100 %, and never an inherited custom property on an ancestor of a document.**
+  One such property on the viewer's body restyled every element of an open Word file each time it was written: five taps on full
+  screen took 2.2 s instead of 70 ms on a long file, at 100 % too. Set the one length on the one element that needs it, only above
+  100 %, only when it changes; a test counts the style writes (`tests/largetext-viewer.test.js`).
 
 ## Testing a screen
+
+**At 100 %, compare at a phone's pixel ratio, and with a second font.** A comparison of the boxes before and after at the test
+machine's ratio of 1 proves nothing about phones: 0 of 521 states differed there while 374 differed at 2.625 and 3
+(`--force-device-scale-factor`, `app.phoneArgs` in `tests/lib/app.js`), and as many with `--ui` forced to Roboto. `tests/lib/at-100.js`
+walks the states of a page and compares every box with another build's; each large-text test file keeps one such check.
 
 ```js
 const L = require('./lib/textsize');
@@ -130,7 +147,8 @@ Test 360 and 320 px, the five languages, and Android 13 as well as 15: on Androi
 Sizes in the tests come from `tests/fixtures/font-scale.json`, made by Android's own classes (`node tests/lib/font-scale-fixture.js`) for
 three behaviours: 13 (7-13), 14, 15 (15 and 16). `FontScaleFixtureTest` holds Compose against the same file, `TextSizesTest` (`:app`) the
 answer that the Android side gives the page.
-Parity at 130 %: `node tests/parity/run.js --large-text`.
+Parity at 130 % and 200 %: `node tests/parity/run.js --large-text` (both sides with the sizes of Android 15 and later; the run says
+so). `--phone` adds the owner's phone, 394 dp at density 3.25, for a dozen targets.
 
 On a device (`tests/device`, CI: API 35 and API 24): the name in the viewer's bar grows and the document under it does not; a change in
 front and in the background; 250 % on the phone is 200 % in the app. The accessibility tree gives boxes in whole CSS px, so a line of
@@ -172,10 +190,14 @@ file) instead of quietly doing something else. At 100 % none of these rules chan
 - The app honours a phone setting from 0.8 to 2.0 and clamps outside it (web and `BitikTheme` alike).
 
 ### What wraps
-- Recent row: when the texts would get less than 50 % of the row's width (was 40 %: at 200 % on a 360 dp phone a row
-  with a time kept two lines and showed "Taqdim…"), the star and the time go to a line of their own under the facts.
-- Shelf caption and settings row: when the longest word of the text does not fit beside the button / value, that
-  button / value goes to the next line (flex-wrap).
+- Recent row: when the texts would get less than 50 % of the row's full width, the star and the time go to a line of
+  their own under the facts (at the texts' left edge, 1 dp below). Every row is judged alike, as if it had a star
+  (14 dp and its 6 dp gap) and a time 3 em wide, em being the size of the time's own 13 sp text (the widest real time,
+  "00:00", is 2.78 em; with 3 em no common screen width — 320, 360, 384, 393, 411, 432, 480 dp — is within 4 dp of the
+  limit at any text size). So: under, when rowWidth − 12 − tile − 12 − 12 − (20 + 3 × sp13) − 14 < rowWidth / 2, that
+  is when rowWidth < 140 dp + 2 × tile + 6 × sp13 (tile = 36 dp × the growth of 10 sp). Beside the texts, star and time
+  take their real width and the texts all the rest. (Before: decided per row — a starred row wrapped alone across a
+  40 dp band of widths, and plain rows flipped with the digits of their time.)
 - Shelf caption: its button stays at the RIGHT edge when it is on a line of its own.
 - Settings row AND menu row with a value ("1024 / 2048", a language with its flag), above 100 % only: when the text
   does not fit on ONE line beside the value (was: "when its longest word does not fit" — that flipped between two
@@ -190,11 +212,45 @@ file) instead of quietly doing something else. At 100 % none of these rules chan
   size), the file-type tag is not shown — the facts line under the title already names the type ("PDF · 2,4 KB").
   (At 200 % on 320 dp the bar showed "Taq…".)
 - A word is broken only when it is wider than a whole line.
-- The toast keeps its present rule (it already wraps).
+- The toast, above 100 % only: it may be as wide as the screen less 16 dp on each side (at 100 % it is at most half the
+  screen wide — an accident of how it is centred, kept at 100 %; at 200 % that made a two-sentence toast 8 lines high).
+  The editor's toast already does this.
+- The main floating button ("Fayl oçiş"), above 100 % only: when its label does not fit on one line beside the
+  new-document button it wraps to two lines (left-aligned, 8 dp above and below, the corner radius stays 26 dp, the
+  icon centred on the whole label); "…" only if a single word is wider than the button. (At 200 % it read "Открыть …".)
 - "…" only where there is one at 100 %, with ONE exception: the search field's placeholder, which cannot wrap, ends in
   "…" when it does not fit (web: text-overflow:ellipsis with :placeholder-shown).
+
+### Below 100 %
+- A control must not get smaller than at 100 % when its letters shrink. Every rule that sees to that is gated by
+  `:root[data-text="smaller"]` (the page sets it below 100 %; `"larger"` above). Never ungated: a `min-height` read off a
+  rendered text is right for one font on one machine (it made two controls 1 px taller at 100 % with Roboto), and a
+  `padding:max(…)` that an old WebView cannot compute leaves a button with no padding at all. At 100 % the CSS of the
+  controls is what it was in 3.11.0.
 
 ### Always
 - Dialogs, sheets and menus that become taller than the screen scroll inside; their buttons stay reachable.
 - Touch targets are never smaller than at 100 %.
 - The floating buttons stay in reach and do not cover the last row for good (the list can be scrolled past them).
+
+### Screens with rules of their own (decided by their engineers, judged sound in review)
+- Find bar of the viewer: when the field would have room for fewer than five letters it takes a line of its own, with
+  the counter and the buttons under it at the right (tab order unchanged). Its placeholder ends in "…" when it does
+  not fit.
+- Reading switch (Word): it wraps to more lines; its side paddings give way first (16 → 8 dp) so that Russian at 200 %
+  takes two lines, not three; the document gets a bottom margin as high as the switch, so its last line can be read.
+- Footer of a text/JSON view: wraps, with the copy button at the right end.
+- File facts: a value goes under its name when the dialog is narrower than 17 em.
+- Bar over a table being edited: the button goes under the words when the longest word has no room beside it; in a
+  window up to 430 px high the words get one and a half lines (they scroll), and none while a cell is typed in — the
+  table keeps some rows in sight.
+- Theme buttons in Settings: three equal columns while each has room for 4.2 em (5.2 em in Karakalpak, whose word is
+  longer), otherwise three full-width lines, never two and one.
+- Diagnostika: the dialog scrolls at every size; its journal box keeps 96 dp as its least height (it does not grow
+  with the text: grown, it pushed the buttons out).
+- Editor: the ribbon scrolls and is at most 30 % of the screen's height above 100 %; the page keeps 120 dp or a quarter
+  of a low screen. Find and replace takes the place of the tabs and the ribbon while it is open above 100 % (from
+  115 % on squeezing left the page 171 → 120 dp, and nothing with the keyboard up); in a window up to 430 px high the
+  top bar goes too; Esc, Back and ✕ bring everything back as it was. The document's name takes a line of its own when
+  it would get fewer than 8 letters. The status line's zoom buttons go under the counts when the counts would get less
+  than half the line.
