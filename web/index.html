@@ -3283,7 +3283,7 @@ const decodeName = bytes => { try { return new TextDecoder('utf-8', { fatal: tru
    unpacking; the next question starts it again with the passwords that were right. They are kept in this closure and nowhere else.
    Of a RAR that is not locked it only compares what libarchive unpacked with the checksums: libarchive hands out a damaged file without a word. */
 function rarReader(blob){
-  let known = [], w = null, n = 0, turn = 0, wait = new Map(); const libs = new Set();          // libs: one for each file that is being unpacked
+  let known = [], fits = [], w = null, n = 0, turn = 0, wait = new Map(); const libs = new Set();          // libs: one for each file that is being unpacked
   const send = (op, more) => new Promise((ok, no) => { const id = ++n; wait.set(id, { ok, no }); w.postMessage({ id, op, ...more }); });
   const rest = () => { turn++; stop(); };
   const stop = () => { if (w) w.terminate(); libs.forEach(l => l.close()); w = null; const left = wait; wait = new Map(); left.forEach(p => p.no(new Error('encrypt closed'))); };
@@ -3292,20 +3292,27 @@ function rarReader(blob){
       w = new Worker('rarworker.js'); const own = w;
       w.onmessage = e => { const p = wait.get(e.data.id); wait.delete(e.data.id); if (p) { if (e.data.error) p.no(new Error(e.data.error)); else p.ok(e.data.ok); } };
       w.onerror = () => { if (own === w) { const left = wait; rest(); left.forEach(p => p.no(new Error('lib rarworker'))); } };
-      if (op !== 'look') { await Promise.all([send('look', { blob }), ...known.map(k => send('open', k))]); if (own !== w) throw new Error('encrypt closed'); }
+      if (op !== 'look') { await Promise.all([send('look', { blob, fits }), ...known.map(k => send('open', k))]); if (own !== w) throw new Error('encrypt closed'); }
     }
     return send(op, more);
   }
-  async function get(i){
-    const r = await ask('take', { i }), now = turn;
-    if (r.blob) return r.blob;
-    let out = null, unable = false;
+  /* trial: with the password that was just entered, and no other */
+  async function get(i, trial){
+    const came = r => { fits = r.fits || fits; return r.blob; };          // fits: which password opened what, for the next worker
+    for (const not = [];;) {
+      const r = await ask('take', { i, not, trial });
+      if (r.blob) return came(r);
+      try { return came(await unpack(i, r)); } catch (e) { if (!r.more || !/^password/.test(e.message)) throw e; not.push(r.pw); }          // the next one that is known
+    }
+  }
+  async function unpack(i, r){
+    const now = turn; let out = null, unable = false;
     const lib = libReader(r.mini, 'a.rar'); libs.add(lib);
     try { const all = (await lib.open()).files; out = await all[all.length - 1].get(); }
     catch (e) { unable = /not supported|unsupported|unavailable/i.test(String(e && e.message)); }
     finally { lib.close(); libs.delete(lib); }
     if (now !== turn) throw new Error('encrypt closed');          // or the question below would start the worker again
-    return (await ask('check', { i, blob: out, unable })).blob;
+    return ask('check', { i, blob: out, unable, pw: r.pw });
   }
   return {
     rest,
@@ -3322,7 +3329,7 @@ function rarReader(blob){
     async open(password, i){
       const r = await ask('open', { password, i });
       let bad = null, by;
-      for (const k of r.check) { try { await get(k); by = k; bad = null; break; } catch (e) { bad = e; } }
+      for (const k of r.check) { try { await get(k, true); by = k; bad = null; break; } catch (e) { bad = e; } }
       if (bad) throw bad;
       known = (i == null ? [] : known).concat({ password, i, sure: r.sure || by != null, by });
       const list = r.files && r.files.map(f => ({ path: f.path, size: f.size, date: f.date ? new Date(f.date) : null, rar: f.i, get: () => get(f.i) })).filter(f => !junk(f.path));

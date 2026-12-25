@@ -8,17 +8,20 @@
    libarchive up to its last byte, and a wrong checksum would only be reported after that.
 
    In:  { id, op, … }   Out: { id, ok: answer } or { id, error: code }
-     look  { blob }      'plain' (nothing in it is locked, or it is no RAR we know), 'names' or 'files' (these are locked), 'mixed' (some files are, the others open without a password)
+     look  { blob, fits }  'plain' (nothing in it is locked, or it is no RAR we know), 'names' or 'files' (these are locked), 'mixed' (some files are, the others open without a password)
      open  { password }  { files: [{ path, size, date, i }], cut, check }   cut: the archive stops before its end; check: an entry that has to come out right before the password can
                          be believed (the archive holds nothing to check it against), or -1
                          without a password: the list, where the names are open. With { i }: the password for that one file. With { sure }: it was
                          right before (the worker is new), as the file { by } showed. The answer's `sure`: the archive itself has shown that the password is right
-     take  { i }         { blob } the file, or { mini } an archive whose LAST entry is the file, packed; then ask:
-     check { i, blob }   { blob } the same file, if it is whole. Without a blob: libarchive could not unpack it; { unable }: it says it does not know how
+     take  { i, not }    { blob } the file, or { mini, pw, more } an archive whose LAST entry is the file, packed, decrypted with pw; then ask:
+     check { i, blob, pw }  { blob } the same file, if it is whole. Without a blob: libarchive could not unpack it; { unable }: it says it does not know how
+                         Where the archive does not say which of its passwords a file has, those that are known are tried one by one. `more`: there
+                         are others, so if this one was not right ask take again with it in `not`. { trial }: only the one that was entered last.
+                         Both answer `fits`, which password opened what: the page gives that to the next worker with `look` and has no other use for it
      whole { blob }      null: this file, which libarchive took out of an archive that is not locked, is in the archive with this checksum, or nothing tells
    Codes: 'password wrong' (known to be wrong), 'password unsure' (wrong, or the archive is damaged), 'password unable' (wrong, or damaged, or packed
    in a way we cannot unpack: nothing tells which), 'password needed', 'password other' (this one file has another), 'encrypt method', 'arc method' (a way of packing), 'arc damaged', 'arc split' (goes on in another part), 'multivol', 'toobig'.
-   Nothing else is ever sent out, so no name and no password can get into a log.
+   An error is never anything else, so no name and no password can get into a log.
 
    The archive may be hostile: every length is checked against what is there before it is used, each step through the headers moves
    forward, and the number of entries, the rounds of the key derivation and the size of a file are bound. The page stops this worker when the
@@ -325,8 +328,8 @@ const mini4 = (e, data) => [Uint8Array.of(82, 97, 114, 33, 26, 7, 0), block4(0x7
 
 /* ---------- what the page asks for ---------- */
 const walk = onFile => (A.v5 ? walk5 : walk4)(onFile);
-async function look(blob) {
-  A = { blob, size: blob.size, keys: new Map(), start: 8, v5: true, proven: [], fits: new Set(), guess: null, files: [] };
+async function look(blob, fits) {
+  A = { blob, size: blob.size, keys: new Map(), start: 8, v5: true, proven: [], fits: new Set(fits), guess: null, files: [] };
   const s = peek(0, 8);
   if (s.length < 8 || String.fromCharCode(...s.subarray(0, 6)) !== 'Rar!\x1a\x07' || (s[6] === 1 ? s[7] !== 0 : s[6] !== 0)) return 'plain';
   if (s[6] === 0) { A.v5 = false; A.start = 7; }
@@ -355,7 +358,7 @@ async function open(password, i, sure, by) {
     return { files: null, sure: m, check: m ? [] : [i] };
   }
   let all = false;
-  A.files = []; A.proven = []; A.fits.clear(); A.guess = password;
+  A.files = []; A.proven = []; A.guess = password;
   if (A.lock) {
     const m = await matches(password, A.lock);
     if (m === false) fail('password wrong');
@@ -396,21 +399,31 @@ const shows = e => e.size && e.size <= ENTRY_MAX && !e.split && e.at + e.pack <=
   && (e.method ? !e.solid && e.method <= 5 && e.version <= (A.v5 ? 0 : 36) : e.pack >= e.size);
 /* a hard link or a second copy of the same file: RAR keeps only the name of the first */
 function target(e) { if (!e) fail('arc damaged'); return e.link == null ? e : A.files.find(x => x.link == null && x.path === e.link) || fail('arc damaged'); }
-async function passwordFor(e) {
-  let other = false;
-  const known = [...A.proven].reverse().concat(A.guess == null ? [] : A.guess);
-  if (!known.length && e.own == null) fail('password needed');
-  for (const pw of known) { const m = await matches(pw, e.crypt); if (m) return pw; if (m === false) other = true; }
-  return other ? fail('password other') : e.own || A.proven[0] || A.guess;
+/* The passwords this entry may have, the likeliest first; only one where the archive, or a file that came out, says which. RAR4 never says
+   it: each has to be tried there, or every file under the second password would be asked about again. */
+async function wordsFor(e, trial) {
+  if (trial) return [e.own == null ? A.guess : e.own];
+  const known = [...new Set([e.own, ...[...A.proven].reverse(), A.guess])].filter(pw => pw != null), may = [];
+  if (!known.length) fail('password needed');
+  for (const pw of known) {
+    const m = await matches(pw, e.crypt);
+    if (m || A.fits.has(fit(pw, e))) return [pw];
+    if (m === null) may.push(pw);
+  }
+  return may.length ? may : fail('password other');
 }
-/* the packed bytes of an entry, decrypted, in pieces; as blobs, which the browser can put away on the disk */
-async function open1(e) {
+/* what no password helps against */
+function ready(e) {
   if (e.split) fail('arc split');
   if (e.at + e.pack > A.size) fail('arc damaged');
+  if (e.crypt && !e.crypt.ok) fail('encrypt method');
+  if (e.crypt && e.pack % 16) fail('arc damaged');
+}
+/* the packed bytes of an entry, decrypted, in pieces; as blobs, which the browser can put away on the disk */
+async function open1(e, pw) {
+  ready(e);
   if (!e.crypt) return [A.blob.slice(e.at, e.at + e.pack)];
-  if (!e.crypt.ok) fail('encrypt method');
-  if (e.pack % 16) fail('arc damaged');
-  const k = await keyOf(await passwordFor(e), e.crypt), out = [];
+  const k = await keyOf(pw, e.crypt), out = [];
   let iv = e.crypt.iv || k.iv;
   for (let at = 0; at < e.pack; at += CHUNK) { const b = bytes(e.at + at, e.at + Math.min(at + CHUNK, e.pack)); out.push(new Blob([await decrypt(k.aes, iv, b)])); iv = b.slice(-16); }
   return out;
@@ -427,20 +440,28 @@ function trimmed(data) {
   }
 }
 const asFile = parts => new Blob(parts, { type: 'application/octet-stream' });
-async function take(i) {
+async function take(i, not = [], trial) {
   const e = target(A.files[i]);
   if (e.size > ENTRY_MAX) fail('toobig');
   if (!e.size) return { blob: asFile([]) };
   if (e.crypt && !e.crypt.ok) fail('encrypt method');      // before anything else that is wrong with it: no password helps
-  if (!e.method) { const data = asFile(await open1(e)); if (data.size < e.size) fail('arc damaged'); return check(i, asFile([data.slice(0, e.size)])); }
+  const words = async () => { ready(e); return e.crypt ? (await wordsFor(e, trial)).filter(pw => !not.includes(pw)) : [null]; };
+  if (!e.method) {
+    const all = await words();
+    for (let k = 0; ; k++) {
+      const data = asFile(await open1(e, all[k])); if (data.size < e.size) fail('arc damaged');
+      try { return await check(i, asFile([data.slice(0, e.size)]), false, all[k]); } catch (err) { if (k + 1 >= all.length || !/^password/.test(err.message)) throw err; }
+    }
+  }
   if (e.method > 5 || e.version > (A.v5 ? 0 : 36) || (!A.v5 && e.solid)) fail('arc method');
   /* "solid": packed as one stream, so what goes before the file has to be unpacked first. An entry that is only stored is no part of it,
      so the first that is packed can have the mark too. */
   const chain = [e];
   if (A.v5) for (let k = A.files.indexOf(e); chain[0].solid;) { do k--; while (k >= 0 && (!A.files[k].method || !A.files[k].pack)); if (k < 0) break; chain.unshift(A.files[k]); }
-  const data = [];
-  for (const x of chain) { const d = asFile(await open1(x)); data.push(x !== e && x.crypt ? trimmed(d) : d); }
-  return { mini: asFile(A.v5 ? mini5(chain, data) : mini4(e, data[0])) };
+  const [pw, ...more] = await words(), data = [];
+  if (pw === undefined) fail('password unsure');          // another file was opened meanwhile, and nothing is left to try
+  for (const x of chain) { const all = x === e || !x.crypt ? [pw] : await wordsFor(x), d = asFile(await open1(x, all.includes(pw) ? pw : all[0])); data.push(x !== e && x.crypt ? trimmed(d) : d); }
+  return { mini: asFile(A.v5 ? mini5(chain, data) : mini4(e, data[0])), pw, more: !!more.length };
 }
 function sums(blob, withCrc, withBlake) {
   let crc = -1; const b2 = withBlake ? blake2sp(blob.size) : null;
@@ -452,8 +473,8 @@ const old = e => !A.v5 && e.method && e.version < 29;
 /* Of packed RAR4 files larger than its window of 4 MB libarchive gives out some bytes wrongly: then it is not the archive that is damaged. */
 const spoiled = e => old(e) || !A.v5 && e.method && e.size > 0x400000;
 /* Is this the file that was packed? No blob: libarchive could not unpack it. */
-async function check(i, blob, unable) {
-  const e = target(A.files[i]), pw = e.crypt && await passwordFor(e), k = pw != null && e.crypt ? await keyOf(pw, e.crypt) : null;
+async function check(i, blob, unable, pw) {
+  const e = target(A.files[i]), k = e.crypt ? await keyOf(pw, e.crypt) : null;
   const whole = !!blob && blob.size === e.size; let good = whole;
   if (good) {
     const sum = sums(blob, e.crc != null, e.blake);
@@ -472,8 +493,8 @@ async function check(i, blob, unable) {
     if (!right) fail(e.method ? 'password unable' : 'password unsure');
     fail(unable || old(e) || whole && spoiled(e) ? 'arc method' : 'arc damaged');
   }
-  if (pw != null && (e.crc != null || e.blake)) proved(pw, e);
-  return { blob };
+  if (e.crypt && (e.crc != null || e.blake)) proved(pw, e);
+  return { blob, fits: [...A.fits] };
 }
 
 /* The same for an archive that is not locked. libarchive lists it, in an order and with names of its own, so the file is looked for by its size:
@@ -489,7 +510,7 @@ async function whole(blob) {
 }
 
 const CODES = /^(password (wrong|unsure|unable|needed|other)|encrypt method|arc (method|damaged|split)|multivol|toobig)$/;
-const OPS = { look: m => look(m.blob), open: m => open(m.password, m.i, m.sure, m.by), take: m => take(m.i), check: m => check(m.i, m.blob, m.unable), whole: m => whole(m.blob) };
+const OPS = { look: m => look(m.blob, m.fits), open: m => open(m.password, m.i, m.sure, m.by), take: m => take(m.i, m.not, m.trial), check: m => check(m.i, m.blob, m.unable, m.pw), whole: m => whole(m.blob) };
 let line = Promise.resolve();                         // one question at a time, in the order they came
 self.onmessage = ev => { line = line.then(() => answer(ev.data)); };
 async function answer(m) {

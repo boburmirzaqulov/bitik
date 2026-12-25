@@ -303,6 +303,37 @@ test('files under two passwords: the second is asked for when its file is opened
   await page.context().close();
 });
 
+test('two passwords where the archive does not say which file has which: the second is asked for once, and no file comes out of a wrong one', { timeout: 300000 }, async () => {
+  const flip = b => { const c = Buffer.from(b); c[c.length >> 1] ^= 1; return c; }, TWO = 'ikkinchi';
+  const text = Buffer.from(NUMBERS), four = fixture('rar3-seektest.rar'), five = fixture('rar5-solid.rar');
+  const packed4 = { data: text, packed: four.subarray(64, 154), method: 5, dict: 1 }, packed5 = { size: 4096, packed: five.subarray(68, 445), method: 5, dict: 3, crc: 2115220166 };
+  /* Every file with a salt of its own, so nothing but trying tells; "teng" shares one with "b2" */
+  const set = (packed, more) => [{ name: 'a1.txt', data: 'a1', pw: PW, salt: 'a1' }, { name: 'a2.txt', data: 'birinchi parol ostida', pw: PW, salt: 'a2' },
+    { name: 'b1.txt', data: 'ikkinchi parol ostida, bir', pw: TWO, salt: 'b1' }, { name: 'b2.txt', data: 'ikkinchi parol ostida, ikki', pw: TWO, salt: 'b2' }, { name: 'b3.zzz', ...packed, pw: TWO, salt: 'b3' }, { name: 'a3.zzz', ...packed, pw: PW, salt: 'a3' },
+    { name: 'teng.txt', data: 'b2 bilan birga yopilgan, buzilgan', pw: TWO, salt: 'b2', spoil: flip }, { name: 'buzuq.txt', data: 'alohida yopilgan va buzilgan', pw: TWO, salt: 'x', spoil: flip }, { name: 'uch.txt', data: 'uchinchi', pw: 'uchinchi', salt: 'c' }].map(e => ({ ...e, ...more }));
+  for (const [what, buf] of [['RAR4', rar4(set(packed4))], ['RAR4, some files open', rar4([{ name: 'ochiq.txt', data: 'ochiq' }, ...set(packed4)])], ['RAR5, no check value', rar5(set(packed5, { check: false, lg2: 4 }))]]) {
+    const page = await start('2.rar', buf), mixed = /open/.test(what);
+    if (mixed) await tap(page, 'a1.txt'); await enter(page, PW); if (mixed) { assert.equal(await app.text(page), 'a1', what); await back(page); }
+    const opens = async (name, body) => {
+      await tap(page, name); assert.equal(await asks(page), 0, what + ': asked again for ' + name); assert.equal(await toast(page), '', what + ': ' + name);
+      assert.equal(await page.textContent('#vName'), name, what); if (body) assert.equal(await app.text(page), body, what); await back(page);
+    };
+    await opens('a2.txt', 'birinchi parol ostida'); await opens('a3.zzz');
+    await tap(page, 'b1.txt'); assert.match(await app.text(page), UNSURE, what); assert.equal(await asks(page), 1);
+    await enter(page, 'xato'); assert.match(await app.text(page), UNSURE, what);
+    await enter(page, TWO); assert.equal(await app.text(page), 'ikkinchi parol ostida, bir', what); await back(page);          // each Back starts the worker anew
+    await opens('b2.txt', 'ikkinchi parol ostida, ikki'); await opens('b3.zzz'); await opens('a2.txt', 'birinchi parol ostida'); await opens('a3.zzz'); await opens('b1.txt', 'ikkinchi parol ostida, bir');
+    // damaged: when a file that was locked together with it came out, the password is known to be right, also to the next worker
+    await tap(page, 'teng.txt'); assert.match(await toast(page), DAMAGED, what); assert.equal(await asks(page), 0, what);
+    // when nothing tells, both are named and the right password is not called wrong; the rest opens as before
+    await tap(page, 'buzuq.txt'); assert.match(await app.text(page), UNSURE, what); await enter(page, TWO); assert.match(await app.text(page), UNSURE, what); await back(page);
+    await page.evaluate(() => { document.querySelector('.toast').hidden = true; });
+    await tap(page, 'uch.txt'); assert.match(await app.text(page), UNSURE, what); await enter(page, TWO); assert.match(await app.text(page), UNSURE, what); await enter(page, 'uchinchi'); assert.equal(await app.text(page), 'uchinchi', what); await back(page);
+    await opens('b3.zzz'); await opens('a2.txt', 'birinchi parol ostida'); await opens('uch.txt', 'uchinchi'); if (mixed) await opens('ochiq.txt', 'ochiq');
+    quiet(page); await page.context().close();
+  }
+});
+
 test('ZIP: ZipCrypto and AES as before; the password is tried on a file that is locked', { timeout: 180000 }, async () => {
   for (const enc of ['zipcrypto', 'aes']) for (const first of [[], [{ name: 'ochiq.txt', data: 'ochiq' }], [{ name: 'bosh.txt', data: '' }]]) {
     const page = await start('z.zip', zip([...first, ...files(PW, { enc })])), what = enc + ' ' + (first[0] || {}).name;
