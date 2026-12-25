@@ -50,3 +50,6 @@ tests/device/out/
 
 # Python
 __pycache__/
+
+# notes of one machine, not for the repository
+CLAUDE.local.md
