@@ -271,7 +271,7 @@ Ombor ochilganda tartib shunday: avval eski versiya belgisi (`lastSnapshot` bosh
   oʻchiriladi; ungacha ular nomlagan shaxsiy nusxalar joyida qoladi.
 
 **1 MB dan katta yozuv.** Chegara texnik emas, oʻzimizniki: shu koʻprikdan `favSaveBlob` 50 MB li faylni oʻtkazadi. Unga yetish uchun mingdan
-ortiq tanlangan kerak, lekin boshqa ilova bergan juda uzun fayl nomi ham (`register`, `MainActivity.java:469`) soʻnggi fayllar roʻyxatini butunlay
+ortiq tanlangan kerak, lekin boshqa ilova bergan juda uzun fayl nomi ham (`register`, `AppFiles.java`) soʻnggi fayllar roʻyxatini butunlay
 nusxadan tushirib qoldiradi (`mirror.js:38`). Qaror: kalit `localStorage` sigʻdiradigan hajmgacha (5 million belgi) qabul qilinadi va qatorlarga
 boʻlinadi (sinovda 4900 ta tanlangan, 3,5 million belgi, aynan qaytdi); fayl nomi koʻchirishda ham, yangi yozuvda ham oxirgi 1000 belgigacha
 qisqaradi, kengaytma qoladi (`limitedName`). Shunda ham qatorga sigʻmagan matn faqat zaxira nusxada turadi.
@@ -356,7 +356,7 @@ koʻrinishda ham bor. Native bosh sahifa ketma-ket ikki marta ochilishda xato bi
 | `:core:rules` (oddiy Kotlin) | Fayl turlari, roʻyxat tartibi va kunlar, qidiruv, «betda qolgansiz» qatori, hajm, nomlar, chegaralar (40, 150, 80), qaysi rasm turishi mumkin, birlashtirish qoidalari | Sahifaning oʻzi hosil qilgan `tests/fixtures/rules.tsv` (`tests/rules.test.js` sahifani, `FixtureTest` Kotlinʼni ushlaydi); birlashtirish — tasodifiy ketma-ketliklar bilan |
 | `:core:data` | Xotiradagi holat, ombor, zaxira nusxa, tuzatish, koʻchirish | JVMʼda haqiqiy SQLite; Androidʼning oʻz SQLiteʼi — emulyatorda (`PhoneDatabaseTest`, API 24 va 35) |
 | `:feature:home` (yangi, Compose) | `HomeScreen`, `SettingsScreen`, `DiagnosticsDialog`; `HomeViewModel` bitta `StateFlow<HomeState>` beradi, ekran undan boshqa narsani bilmaydi | Birlik sinovlari; butun ekran `tests/parity` da |
-| `:app` | `MainActivity` (qaysi ekran koʻrinadi), `WebHost`, `Bridge`, fayl tokenlari — bitta 1400 qatorli sinfdan ajratiladi | Qurilma ssenariylari |
+| `:app` | `MainActivity` (qaysi ekran koʻrinadi), `WebHost`, `Bridge`, `AppFiles` (fayl tokenlari) — bitta 1400 qatorli sinfdan ajratildi | Qurilma ssenariylari |
 
 **Diagnostika.** Sahifaning xatolar jurnali `localStorage` da, sahifasiz uni oʻqib boʻlmaydi: `errlog.js` har yozganda nusxasini native tomonga
 beradi, u hajmini cheklab va qaytadan tozalab (`Journal.scrub`) saqlaydi. «Maʼlumotlar nusxasi mos» qatori endi ombor bilan zaxira nusxani solishtiradi.
@@ -390,7 +390,7 @@ Har bir qadam ishlaydigan ilova qoldiradi va alohida koʻrib chiqiladi.
 | 2.1 | Oʻlchov: ochilish vaqti va xotira CIʼda (`tests/device/start-time.js`); 3.12.4 ustiga yangilash sinovi (ikkalasi bitta vaqtinchalik kalit bilan yigʻiladi); `favPrune` tuzatiladi | — | Brauzer va qurilma sinovlari |
 | 2.2 | `:core:rules` (tayyor) | — | Sahifa bilan umumiy javoblar, birlashtirishning tasodifiy sinovlari |
 | 2.3 | Ombor manba boʻla oladi (tayyor, `LibraryStore`): xotiradagi holat, har bir kalitning raqami va yigʻindisi, zaxira nusxa, tuzatish, koʻchirish, `favRemove` tekshiruvi (`removeCopy`). Hali yoqilmagan: ilova uni 2.5 da chaqira boshlaydi | 2.2 | Har bir yozish bosqichida uzilish; buzilgan bitlar; disk toʻla: katta yozuv oʻtmay, kichigi oʻtgan; ombor vaqtincha ochilmagan; uchala faylni chetga olish; API 24 va 35 |
-| 2.5a | `MainActivity` dan `WebHost` va `Bridge` ajratiladi, javoblar oʻz sahifasiga bogʻlanadi; koʻrinish va kutubxonalar oʻzgarmaydi | 2.1 | Hamma mavjud sinov |
+| 2.5a | `MainActivity` dan `WebHost` (WebView va sahifa navbati, `PageQueue`), `Bridge` va `AppFiles` (fayl tokenlari) ajratildi (tayyor); javob faqat soʻragan sahifaga boradi; koʻrinish va kutubxonalar oʻzgarmadi | 2.1 | Hamma mavjud sinov, `PageQueueTest`; qurilmada: sahifa tayyor boʻlmasdan Back, bosh sahifada va faylda |
 | 2.5 | `store.js`: manba almashadi, bosh sahifa hali veb, Compose va R8 oʻzgarishi hali yoʻq → **3.13.0** | 2.3, 2.5a | `mirror.test.js` oʻrniga `store.test.js`: `localStorage` toʻla, ikki sahifa baravar ochilgan, eskirgan sahifa birini olib tashlaydi, native boshqasini qayta nomlaydi, soat oldinga va orqaga. Qurilmada: 3.12.4 dan va 3.11.0 dan eskisidan maʼlumot bilan yangilash, yozish paytida oʻldirish |
 | 2.4 | `ComponentActivity`, Compose (`:app` ham `compileSdk` 37.1 ga oʻtadi), R8 va manifest; koʻrinish oʻzgarmaydi | 2.5 | Hamma mavjud sinov, `check_package.py` |
 | 2.6 | Bosh sahifa ekrani, nom berish va amallar oynasi (sinov holati bilan) | 2.2 | Butun ekran parity, `LargeTextCheck` |

@@ -137,6 +137,29 @@ scenario('Back from a file opened from the shell leaves Bitik (no home page left
   await d.waitFor('no Bitik activity left', () => d.activities(PKG).length === 0 || new d.Miss(JSON.stringify(d.activities(PKG))));
 });
 
+scenario('Back before the page is ready: from the icon Bitik goes to the background and comes back with its home page', async () => {
+  await d.backBeforeReady(d.launchCmd(MAIN));
+  await d.waitResumed(d.launcher());
+  const pid = d.pidof(PKG);
+  assert.ok(pid, 'left, not closed');
+  d.launch(MAIN);
+  await d.waitScreen('the home page', isHome);
+  assert.equal(d.pidof(PKG), pid, 'the same process');
+  assert.equal(d.creations('MainActivity'), 1, 'and the same screen');
+});
+
+scenario('Back before the page is ready: a file just tapped is closed, and nothing of it comes later; tapped again it is shown', async () => {
+  const uri = await d.mediaUri('qidiruv.pdf');
+  await d.backBeforeReady(d.viewCmd(uri, 'application/pdf'));
+  await d.waitResumed(d.launcher());
+  await d.waitFor('no Bitik activity left', () => d.activities(PKG).length === 0 || new d.Miss(JSON.stringify(d.activities(PKG))));
+  await d.sleep(3000);                    // the page's own answers, if any are still on their way
+  await d.waitResumed(d.launcher());
+  d.viewFromShell(uri, 'application/pdf');
+  await d.waitScreen('the PDF in the viewer', PDF);
+  await d.waitResumed(OPEN);
+});
+
 scenario('recent list: a file manager\'s file is listed and reopens, a Telegram temp file is not listed', async () => {
   d.sendFromCaller('qidiruv.txt', { source: 'telegram' });
   await d.waitScreen('the Telegram text file', TXT);

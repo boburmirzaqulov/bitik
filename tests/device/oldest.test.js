@@ -84,6 +84,7 @@ scenario('starts from the launcher and stays up; Back leaves it running in the b
   d.back();                                           // the launcher task goes to the back, it is not finished
   await d.waitResumed(d.launcher());
   assert.equal(d.pidof(PKG), pid, 'Back from the home screen keeps the process');
+  assert.ok(d.appNotes().includes('back: the home page is not ready'), 'this WebView\'s page never is: Back works without it');
   assert.match(d.launch(MAIN), /Status: ok/);
   const again = await d.waitResumed(MAIN);
   assert.equal(again.task, r.task, 'the launcher icon brings the same task back');

@@ -40,7 +40,7 @@ object BitikFonts {
  * a document (Word, Excel, PowerPoint pages) is not here: that content stays in the web engine.
  *
  * Units: 1 CSS px = 1 sp, and an sp is as large as the phone's font size setting makes it ([BitikTheme]). The web screens get the same
- * sizes from the phone; `setTextZoom(100)` in `MainActivity` only keeps the WebView from enlarging the documents, too. What is drawn on
+ * sizes from the phone; `setTextZoom(100)` in `WebHost` only keeps the WebView from enlarging the documents, too. What is drawn on
  * a document's page does not go along: [onPage].
  *
  * Line height: where the CSS has none ("normal"), none is set here. Both sides then make the line as high as the font's

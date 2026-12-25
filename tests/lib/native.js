@@ -2,7 +2,7 @@
 /* A stand-in for the Android side, closer to the phone than app.js's FAKE_BRIDGE: files are handed to the page the
    way the phone does (a token, served at /__file/<token>, with a content:// address, so they enter the recent list
    and can become favourites), favAdd answers like a lasting reference, and the home page pictures (thumbPut / Drop /
-   Clear / List, /__thumb/<id>) are kept here in Node with the same checks MainActivity makes, so a test can see
+   Clear / List, /__thumb/<id>) are kept here in Node with the same checks AppFiles makes, so a test can see
    every call and the bytes the page sent. So is the native copy of localStorage (mirrorSnapshot / Set / Remove / State):
    a plain model of :core:data's MirrorStore, whose own tests are in core/data/src/test. */
 const fs = require('fs');

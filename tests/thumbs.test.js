@@ -2,7 +2,7 @@
 /* Home page pictures (web/thumbs.js): covers of favourite documents, small pictures of photos in the recent list.
    What is made (and what never is), what it looks like (decoded from the bytes the page handed to the Android side),
    the storage protocol with that side, deletion, the setting, failure paths and main-thread cost.
-   The Android side is the stand-in of lib/native.js, which applies MainActivity's checks to every picture. */
+   The Android side is the stand-in of lib/native.js, which applies AppFiles' checks to every picture. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');

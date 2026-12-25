@@ -137,7 +137,8 @@ function pidof(pkg) {
 const home = () => sh('input keyevent KEYCODE_HOME');
 const back = () => sh('input keyevent KEYCODE_BACK');
 /** Starts an app exactly as the launcher icon does (brings its task to the front if it exists). */
-const launch = component => sh(`am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n ${component}`);
+const launchCmd = component => `am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n ${component}`;
+const launch = component => sh(launchCmd(component));
 const forceStop = pkg => sh(`am force-stop ${pkg}`);
 /** What the system does to an app in the background under memory pressure: the process dies, its tasks and
  *  their saved state stay. `am kill` only takes a process the system already ranks as background, which an app
@@ -213,7 +214,22 @@ async function mediaUri(file) {
   return `content://media/external/file/${id}`;
 }
 /** Opens a URI in Bitik from the shell, like "Open with" from a file manager; the shell grants the read permission. */
-const viewFromShell = (uri, mime) => sh(`am start -W -a android.intent.action.VIEW -d '${uri}' -t ${mime} -n ${OPEN} --grant-read-uri-permission`);
+const viewCmd = (uri, mime) => `am start -W -a android.intent.action.VIEW -d '${uri}' -t ${mime} -n ${OPEN} --grant-read-uri-permission`;
+const viewFromShell = (uri, mime) => sh(viewCmd(uri, mime));
+
+/** Starts Bitik in a new process with `cmd` and presses Back as soon as its window is there, before the page in it can answer: both
+ *  in one command, so that no round trip to the phone lies between them. The app says in its log if Back came that early; if
+ *  the page was quicker, or the key met no window yet, once more. */
+async function backBeforeReady(cmd) {
+  for (let i = 0; i < 5; i++) {
+    forceStop(PKG);
+    clearLog();
+    sh(`${cmd}; input keyevent KEYCODE_BACK`);
+    await sleep(1500);
+    if (appNotes().includes('back: the home page is not ready')) return;
+  }
+  throw new Error('Back never came before the page was ready, in 5 starts: this scenario has shown nothing');
+}
 
 /* ---------------- logs, health, artifacts ---------------- */
 
@@ -342,6 +358,6 @@ function ui(uz, locale) {
 
 module.exports = {
   Screen, ci, PKG, MAIN, OPEN, CALLER_PKG, CALLER, OUT, sleep, adb, sh, waitFor, Miss, screen, waitScreen, tap, resumed, waitResumed, activities, pidof,
-  home, back, launch, forceStop, killInBackground, launcher, rotate, setFontScale, density, sendFromCaller, mediaUri, viewFromShell,
+  home, back, launch, launchCmd, viewCmd, backBeforeReady, forceStop, killInBackground, launcher, rotate, setFontScale, density, sendFromCaller, mediaUri, viewFromShell,
   clearLog, readLog, creations, problems, appLog, appNotes, capture, isEmulator, prepareDevice, reset, ui
 };
