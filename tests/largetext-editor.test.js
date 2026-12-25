@@ -182,6 +182,7 @@ test('letters, signs and style cards have buttons that hold them; icons and thei
     out.letters = all('.rb.ch').map(size); out.chips = all('.chip').map(size); out.cards = all('.sty').map(size); out.icons = all('.rb:not(.ch):not(.wide)').map(size);
     out.selects = all('.sel').map(e => { const cv = document.createElement('canvas').getContext('2d'), c = getComputedStyle(e); cv.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
       return [e.getBoundingClientRect().width, Math.max(...[...e.options].map(o => cv.measureText(o.text).width)), e.getBoundingClientRect().height, parseFloat(c.fontSize)]; });
+    out.words = all('.rb.wide').map(e => { const g = document.createRange(); g.selectNodeContents(e); return [e.getBoundingClientRect().height, g.getBoundingClientRect().height]; });
     out.signs = all('.big .t').map(e => { const r = e.getBoundingClientRect(); return [r.height, parseFloat(getComputedStyle(e).fontSize), r.bottom, e.parentElement.lastChild.nodeType === 3 ? (() => { const g = document.createRange(); g.selectNode(e.parentElement.lastChild); return g.getBoundingClientRect().top; })() : 0]; });
     return out;
   });
@@ -204,6 +205,10 @@ test('letters, signs and style cards have buttons that hold them; icons and thei
       now.cards.forEach(([w, h], i) => assert.ok(h >= 56 - .1 && (scale < 1 || w >= 84 - .1), `${what}: a style card of ${w} x ${h}`));
       // the widest choice of a list is whole in it (14 px are the list's paddings and border), and the list is as high as its letters need
       now.selects.forEach(([w, text, h, font]) => assert.ok(text + 14 <= w + .6 && h >= Math.max(list, font * 1.2 + 6) - .6, `${what}: a list of ${w} x ${h} px for ${text} px of ${font} px letters`));
+      // ... and is as wide as at 100 % times what its own letters grew by (a finger's are 15 sp, a mouse's 13); below 100 % it keeps its width
+      now.selects.forEach(([w, , , font], i) => { const [w0, , , font0] = was.selects[i]; assert.ok(near(w, scale < 1 ? w0 : w0 * font / font0, .1), `${what}: a list of ${w} px, ${w0} px at 100 %, letters of ${font} px for ${font0}`); });
+      // a button with words is as high as their line (31 px under a mouse at 200 % on Android 13, in a button of 30 px)
+      now.words.forEach(([h, line]) => assert.ok(h >= line - .1 && h >= list - .1, `${what}: a button of ${h} px for a line of ${line} px`));
       now.signs.forEach(([h, font, bottom, label]) => assert.ok(h >= font * 1.15 && h >= 24 - .1 && label >= bottom - .6, `${what}: a sign of ${font} px in ${h} px, its words begin at ${label}, it ends at ${bottom}`));
     }
   }
@@ -222,8 +227,12 @@ test('find and replace: the fields hold their text and their placeholder, the bu
     await page.fill('#replIn', 'Qp');
     for (const [scale, android] of [[1.3, 15], [2, 15], [2, 13]]) {
       await L.setPhone(page, scale, { android });
-      const m = await page.evaluate(() => [...document.querySelectorAll('#findbar input[type=text]')].map(e => { const r = e.getBoundingClientRect(); return [r.height, parseFloat(getComputedStyle(e).fontSize), r.left, r.right]; }));
-      for (const [h, font, l, r] of m) assert.ok(h >= font * 1.2 + 6 && h >= 38 && l >= 16 - .6 && r <= page.viewportSize().width - 16 + .6, `${name} at ${scale}, Android ${android}: a field ${JSON.stringify([h, font, l, r])}`);
+      const m = await page.evaluate(() => [...document.querySelectorAll('#findbar input[type=text]')].map(e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return [r.height, parseFloat(c.fontSize), r.left, r.right, parseFloat(c.flexBasis)]; }));
+      for (const [h, font, l, r, basis] of m) {
+        assert.ok(h >= font * 1.2 + 6 && h >= 38 && l >= 16 - .6 && r <= page.viewportSize().width - 16 + .6, `${name} at ${scale}, Android ${android}: a field ${JSON.stringify([h, font, l, r])}`);
+        // it asks for the room of as many letters as at 100 % (190 px of its own 16 px letters), not more: what it takes decides in which line the buttons are
+        assert.ok(near(basis, 190 * font / 16, .1), `${name} at ${scale}, Android ${android}: a field that asks for ${basis} px with letters of ${font} px`);
+      }
       // while it is open with larger text, tabs and ribbon make room: the page in which the words are looked for keeps a third of the screen
       const m2 = await page.evaluate(() => ({ desk: document.querySelector('#desk').getBoundingClientRect().height, tabs: document.querySelector('#tabs').checkVisibility(), ribbon: document.querySelector('#ribbon').checkVisibility() }));
       assert.deepEqual([m2.tabs, m2.ribbon, m2.desk >= (scale === 2 ? 120 : HIGH / 3)], [false, false, true], `${name} at ${scale}: ${JSON.stringify(m2)}`);
@@ -442,6 +451,12 @@ test('Android 7-13 (everything twice as large at 200 %), a mouse instead of a fi
     const scales = [1.3, 2];
     await judge(page, '.top', { scales, android, shot: shot(`top-${what}`) });
     await judge(page, '.status', { scales, android, dots: [/in span#info/] });
+    if (what === 'mouse') {          // "−" and "+" grow from a mouse's 26 x 24 px as they do from a finger's 34 x 32
+      const zoom = async scale => { await L.setPhone(page, scale); return page.evaluate(() => [...document.querySelectorAll('.zoom button:not(.txt)')].map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height]; })); };
+      assert.deepEqual(await zoom(1), [[26, 24], [26, 24]]);
+      for (const [w, h] of await zoom(2)) assert.ok(w > 26 * 1.3 && h > 24 * 1.3 && w < 26 * 1.5, `a mouse's zoom button of ${w} x ${h} px at 200 %`);
+      await L.setPhone(page, 1);
+    }
     for (const tab of TABS) { await page.click(`[data-tab="${tab}"]`); await judge(page, '#ribbon', { scales, android, sideways: STRIPS, shot: shot(`${tab}-${what}`) }); }
     await page.click('[data-tab="home"]'); await page.click('[data-act="find"]');
     await judge(page, '#findbar', { scales, android, shot: shot(`find-${what}`) });

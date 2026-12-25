@@ -47,13 +47,14 @@ button,input,select{font:inherit;color:inherit}
    every phone: a least height read off a text is right for one font at one pixel ratio (a tab is 33 px here and 32.67 px on a
    phone with three device px to one), and the paddings need a sum that an old WebView cannot do.
    Heights: what the control has at 100 %, rounded up. Widths: each side gets what half of a label loses that makes the control
-   48 px wide. So one that was narrower than 48 px is not narrower now (and wider by less than 2 px), and one that was wider
-   stays above 48 px: ".tab" has 24 px of paddings, so its words may lose "(1 - var(--x13,1)) * 24px", 12 px a side. */
+   48 px wide. So one that was narrower than 48 px is not narrower now (and wider by 3 px at most), and one that was wider
+   stays above 48 px: ".tab" has 24 px of paddings, so its words may lose "(1 - var(--x13,1)) * 24px", 12 px a side.
+   What has a width of its own (a list, a field, a style card) simply keeps it: its growth is behind the other mark. */
 :root[data-text="smaller"] .title-in{min-height:29px}
 :root[data-text="smaller"] .find .btn,:root[data-text="smaller"] .pop .btn{min-height:30px;padding-inline:calc(11px + (1 - var(--x13,1)) * 12px)}
 :root[data-text="smaller"] .tab{min-height:33px;padding-inline:calc(12px + (1 - var(--x13,1)) * 12px)}
 :root[data-text="smaller"] .rb.wide{padding-inline:calc(8px + (1 - var(--x12-5,1)) * 16px)}
-:root[data-text="smaller"] .find label{padding-inline:calc((1 - var(--x12-5,1)) * 15px)}          /* the box to tick and its gap are 17 px */
+:root[data-text="smaller"] .find label{padding-inline:calc((1 - var(--x12-5,1)) * 11px)}          /* its words are "Aa" in every language, 22 px wide */
 :root[data-text="smaller"] .imgbar button{min-height:23px;padding-inline:calc(7px + (1 - var(--x12,1)) * 17px)}
 :root[data-text="smaller"] .zoom button.txt{padding-inline:calc(6px + (1 - var(--x12,1)) * 18px)}
 :root[data-text="smaller"] .menu button{min-height:31px}
@@ -91,12 +92,13 @@ button,input,select{font:inherit;color:inherit}
    written: that holds the buttons of every tab at 200 % (180 px of a 640 px screen); what is taller (a long hint beside them, on a
    phone lying on its side everything) scrolls up and down as well. (Two fifths were a band of 256 px for the hint of "Fayl".) */
 :root[data-text="larger"] .ribbon{max-height:30vh;max-height:30dvh;overflow-y:auto}
-/* ... and where even that is too much (a phone lying on its side, the keyboard open), the ribbon gives way first, and find and
-   replace, which scrolls: the page keeps 120 px, or a quarter of a low screen. The tabs do not give way ("max-content": a strip
-   that scrolls is squeezed like the ribbon in a row that is "auto"). A ribbon that has given way altogether is not there: its
-   line under it is drawn inside it, where a border would stay behind as a band 1 px high. */
+/* ... and where even that is too much (a phone lying on its side, the keyboard open), the ribbon gives way first: the page keeps
+   120 px, or a quarter of a low screen. The tabs do not give way ("max-content": a strip that scrolls is squeezed like the ribbon
+   in a row that is "auto"; find and replace, which scrolls with larger text, gives way in its "auto" row for the same reason).
+   A ribbon that has given way altogether is not there: its line under it is drawn inside it, where a border would stay behind
+   as a band 1 px high. */
 :root[data-text="larger"] .ribbon{border-bottom:0;box-shadow:inset 0 -1px var(--line)}
-:root[data-text="larger"] .app{grid-template-rows:auto max-content minmax(0,auto) minmax(0,auto) minmax(min(120px,25vh),1fr) auto}
+:root[data-text="larger"] .app{grid-template-rows:auto max-content minmax(0,auto) auto minmax(min(120px,25vh),1fr) auto}
 .panel{display:flex;align-items:stretch;padding-block:6px 4px;min-height:94px;width:max-content}
 .grp{display:flex;flex-direction:column;justify-content:space-between;gap:4px;padding:0 12px;border-right:1px solid var(--line)}
 .grp:first-child{padding-left:0}
@@ -111,21 +113,25 @@ button,input,select{font:inherit;color:inherit}
 .rb svg{width:18px;height:18px}
 .rb .t{font-family:Georgia,'PT Serif',serif;font-size:var(--sp16,16px);line-height:1}
 .rb.wide{width:auto;padding:0 8px;gap:6px;display:inline-flex;align-items:center;font-size:var(--sp12-5,12.5px)}
-/* larger text. A button with words is as high as they need. A button that is a letter (B, I, x²; class "ch"): the letter grows with
-   the text, the button by half of that, as a cover does. Behind the mark: at 100 % and below they are the 32 x 30 px of every button */
+/* larger text. A button with words is as high as they need (under a mouse at 200 % on Android 7-13 their line is 31 px). A button
+   that is a letter (B, I, x²; class "ch"): the letter grows with the text, the button by half of that, as a cover does. Behind
+   the mark: at 100 % and below they are the 32 x 30 px of every button */
 :root[data-text="larger"] .rb.wide{height:auto;min-height:30px}
 :root[data-text="larger"] .rb.ch{width:calc(32px * (1 + (var(--x16,1) - 1) / 2));height:calc(30px * (1 + (var(--x16,1) - 1) / 2))}
-.big{display:flex;flex-direction:column;align-items:center;gap:4px;max-width:calc(104px * var(--x12,1));border:0;background:none;border-radius:8px;cursor:pointer;padding:6px 8px;min-width:62px;font-size:var(--sp12,12px);line-height:1.2;text-align:center}
+.big{display:flex;flex-direction:column;align-items:center;gap:4px;max-width:104px;border:0;background:none;border-radius:8px;cursor:pointer;padding:6px 8px;min-width:62px;font-size:var(--sp12,12px);line-height:1.2;text-align:center}
+:root[data-text="larger"] .big{max-width:calc(104px * var(--x12,1))}          /* the words break where they do at 100 % */
 .big:hover:not(:disabled){background:var(--chrome-2)}
 .big svg{width:24px;height:24px;color:var(--accent)}
 .big[aria-pressed="true"]{background:var(--accent-soft)}
 .big:disabled{opacity:.35;cursor:default}
 .sel{min-height:30px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:#000;padding:0 6px;font-size:var(--sp13,13px)}
 :root[data-text="larger"] .sel,:root[data-text="larger"] .find input[type=text],:root[data-text="larger"] .form input{padding-block:3px}          /* a list or a field that grows with its letters keeps 3 px above and below them */
-.sel.font{width:calc(150px * var(--x13,1))}.sel.size{width:calc(64px * var(--x13,1))}          /* as wide as "Times New Roman" and "10,5" at the text's size */
+.sel.font{width:150px}.sel.size{width:64px}
+:root[data-text="larger"] .sel.font{width:calc(150px * var(--x13,1))}:root[data-text="larger"] .sel.size{width:calc(64px * var(--x13,1))}          /* as wide as "Times New Roman" and "10,5" at the text's size */
 .swatchbar{position:absolute;left:7px;right:7px;bottom:4px;height:3px;border-radius:1px}
 .styles{display:flex;gap:4px}
-.sty{border:1px solid var(--line);background:var(--paper);color:#000;border-radius:6px;cursor:pointer;width:calc(84px * var(--x10-5,1));min-height:56px;padding:6px 8px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;font-family:var(--doc-font)}
+.sty{border:1px solid var(--line);background:var(--paper);color:#000;border-radius:6px;cursor:pointer;width:84px;min-height:56px;padding:6px 8px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;font-family:var(--doc-font)}
+:root[data-text="larger"] .sty{width:calc(84px * var(--x10-5,1))}          /* as wide as its name ("Sarlavha 1") at the text's size */
 .sty small{font-family:var(--ui);font-size:var(--sp10-5,10.5px);color:#5C6966;white-space:nowrap}
 .sty[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .sty .p{font-size:var(--sp13,13px)}.sty .h1{font-size:var(--sp17,17px);font-weight:700}.sty .h2{font-size:var(--sp15,15px);font-weight:700}.sty .h3{font-size:var(--sp13,13px);font-weight:700}.sty .q{font-size:var(--sp13,13px);font-style:italic;color:#444}
@@ -144,7 +150,8 @@ button,input,select{font:inherit;color:inherit}
 
 /* find bar */
 .find{background:var(--chrome);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-block:7px}
-.find input[type=text]{min-height:30px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:#000;padding:0 8px;width:calc(190px * var(--x14,1));min-width:0;flex:0 1 calc(190px * var(--x14,1))}
+.find input[type=text]{min-height:30px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:#000;padding:0 8px;width:190px;min-width:0;flex:0 1 190px}
+:root[data-text="larger"] .find input[type=text]{width:calc(190px * var(--x14,1));flex-basis:calc(190px * var(--x14,1))}          /* as many letters as at 100 % */
 .find .cnt{font-size:var(--sp12,12px);color:var(--muted);min-width:64px;font-variant-numeric:tabular-nums}
 /* larger text: its fields and buttons take four or five lines of a phone, and with tabs and ribbon above them nothing would be left of
    the page in which the words are looked for. So while it is open it stands in their place; closing it (✕, Back, Esc) brings them
@@ -152,7 +159,8 @@ button,input,select{font:inherit;color:inherit}
    in a long document that made writing three times slower above 100 %. */
 :root[data-text="larger"] .app.finding .tabs,:root[data-text="larger"] .app.finding .ribbon{display:none}
 /* a low window (a phone lying on its side, or upright with the keyboard open, which is how one searches): the top bar and the status
-   line make room too, and if the page still has less than its quarter, find and replace scrolls (its row in .app above) */
+   line make room too, and if the page still has less than its quarter, find and replace scrolls (a box that scrolls gives way in
+   its row of .app; one that does not would push the page out of the window) */
 @media (max-height:430px){:root[data-text="larger"] .app.finding .top,:root[data-text="larger"] .app.finding .status{display:none}}
 :root[data-text="larger"] .find{overflow-y:auto}
 .find label{display:inline-flex;align-items:center;gap:4px;font-size:var(--sp12-5,12.5px);color:var(--muted)}
@@ -252,7 +260,8 @@ button,input,select{font:inherit;color:inherit}
 .form .acts{display:flex;gap:6px;justify-content:flex-end}
 :root[data-text="larger"] .form .acts{flex-wrap:wrap}          /* as the buttons of a dialog: what has no room goes under, at the right */
 .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.confirm p{margin:0 0 10px;max-width:calc(260px * var(--x14,1));line-height:1.45}
+.confirm p{margin:0 0 10px;max-width:260px;line-height:1.45}
+:root[data-text="larger"] .confirm p{max-width:calc(260px * var(--x14,1))}
 .toast{position:fixed;left:50%;bottom:calc(48px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--chrome);padding:9px 14px;border-radius:8px;font-size:var(--sp13,13px);z-index:60;max-width:calc(100vw - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25)}
 /* larger text: from "left:50%" a message has half of the screen to wrap in; in the middle between both edges it has all of it */
 :root[data-text="larger"] .toast{left:16px;right:16px;width:fit-content;margin:0 auto;transform:none;max-width:none;bottom:calc(48px + 50px * (var(--x12,1) - 1) + env(safe-area-inset-bottom,0px))}          /* bottom: over the status line, which is higher now */
@@ -266,14 +275,16 @@ button,input,select{font:inherit;color:inherit}
   .zoom button{width:34px;height:32px}.zoom button.txt{width:auto}
   .find input[type=text]{min-height:38px;font-size:var(--sp16,16px)}
   .form input{min-height:40px;font-size:var(--sp16,16px)}
-  /* larger text, under a finger: what grows above grows from a finger's sizes, and lists and fields follow their larger letters */
+  /* larger text, under a finger: what grows above grows from a finger's sizes, and lists and fields follow their larger letters
+     (15 and 16 sp grow less than 13 and 14 sp on Android 14 and later: a field that followed the smaller ones would be 20 px wider
+     at 150 % and push a button of find and replace into another line) */
   :root[data-text="larger"] .rb.wide{min-height:38px}
-  :root[data-text="larger"] .rb.ch{width:calc(40px * (1 + (var(--x16,1) - 1) / 2));height:calc(38px * (1 + (var(--x16,1) - 1) / 2))}
   :root[data-text="larger"] .sel.font{width:calc(150px * var(--x15,1))}:root[data-text="larger"] .sel.size{width:calc(64px * var(--x15,1))}
+  :root[data-text="larger"] .find input[type=text]{width:calc(190px * var(--x16,1));flex-basis:calc(190px * var(--x16,1))}
+  :root[data-text="larger"] .rb.ch{width:calc(40px * (1 + (var(--x16,1) - 1) / 2));height:calc(38px * (1 + (var(--x16,1) - 1) / 2))}
   :root[data-text="larger"] .chip{height:calc(36px * (1 + (var(--x15,1) - 1) / 2));min-width:calc(38px * (1 + (var(--x15,1) - 1) / 2))}
   :root[data-text="larger"] .zoom button{height:calc(32px * (1 + (var(--x15,1) - 1) / 2))}
   :root[data-text="larger"] .zoom button:not(.txt){width:calc(34px * (1 + (var(--x15,1) - 1) / 2))}
-  :root[data-text="larger"] .find input[type=text]{width:calc(190px * var(--x16,1));flex-basis:calc(190px * var(--x16,1))}
 }
 @media (max-width:640px){
   .top .bk-langbtn span{display:none}

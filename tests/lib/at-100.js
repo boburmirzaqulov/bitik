@@ -19,6 +19,7 @@
      BITIK_ASSETS=/tmp/base/assets node tests/lib/at-100.js --dpr 3 --font roboto --out /tmp/base-3-roboto.json
      node tests/lib/at-100.js --dpr 3 --font roboto --out /tmp/head-3-roboto.json
      node tests/lib/at-100.js --diff /tmp/base-3-roboto.json /tmp/head-3-roboto.json
+   (--scale 1.3 [--android 13] walks the same states at another font size of the phone: to see what a change did there.)
    Two things are meant to differ between 8db2da0 and now, and the walk sets them aside: the three texts of the licences page
    that were written in the old alphabet are measured with their old words (words: 'old'), and Diagnostika in a window too low for
    it has a name that ends in "(scrolls now)". */
@@ -54,11 +55,14 @@ const POPS = {
   linked: ['insert', '.big[data-act="link"]', () => { const a = document.querySelector('#doc a') || (() => { const p = document.querySelector('#doc p'); p.insertAdjacentHTML('beforeend', ' <a href="https://example.uz">havola</a>'); return p.querySelector('a'); })(); const r = document.createRange(); r.selectNodeContents(a); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.dispatchEvent(new Event('selectionchange')); }],
   newDoc: ['file', '.big[data-act="newDoc"]'], margins: ['page', '[data-act="marginCustom"]'],
 };
-async function openPop(page, name) {
+/** Opens a popover as a finger does. quiet: without the tap itself (see walk: a tap may push the ribbon aside on its way). */
+async function openPop(page, name, { quiet = false } = {}) {
   const [tab, sel, first] = POPS[name];
   await page.click(`[data-tab="${tab}"]`);
   if (first) { await page.evaluate(first); await page.waitForTimeout(50); }
-  await page.locator(sel).scrollIntoViewIfNeeded(); await page.click(sel); await page.waitForSelector('.pop');
+  await page.locator(sel).scrollIntoViewIfNeeded();
+  if (quiet) await page.locator(sel).dispatchEvent('click'); else await page.click(sel);
+  await page.waitForSelector('.pop');
 }
 const PICTURE = '<p><img src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22120%22%3E%3Crect width=%22200%22 height=%22120%22 fill=%22%230F6E7A%22/%3E%3C/svg%3E" style="width:50%"></p>';
 const TABS = ['file', 'home', 'insert', 'page', 'lang'];
@@ -74,19 +78,28 @@ const JOURNAL = Array.from({ length: 14 }, (_, i) => `2026-12-25 10:${10 + i}  v
  *   dark     also the dark theme, where the texts are longest (default true)
  *   variant  file -> html: the page to serve in the place of the built one (baseVariant of lib/css-at-100.js)
  *   words    'old': the licences page with the three texts as 8db2da0 has them
+ *   scale    the phone's font size, where it is not 100 %: to compare two builds at another size (what a change that is meant
+ *            for 100 % only, or for one size only, did to the others); android: whose sizes (13, 14, 15)
  */
-async function walk(see, { dpr = 1, width = 360, height = HIGH, font = 'golos', langs = ['uz', 'ru', 'kaa'], part, pointer = ['finger', 'mouse'], dark = true, variant, words } = {}) {
+async function walk(see, { dpr = 1, width = 360, height = HIGH, font = 'golos', langs = ['uz', 'ru', 'kaa'], part, pointer = ['finger', 'mouse'], dark = true, variant, words, scale = 1, android } = {}) {
   const browser = await launch(dpr, width, height);
   try {
     const open = async (name, opts) => {
-      const page = await app.open(windowed(browser), name, { ...opts, seed: L.seed(1) });
+      const page = await app.open(windowed(browser), name, { ...opts, seed: L.seed(scale, { android }) });
       if (variant && variant[name]) { await page.route(u => u.pathname === '/' + name, r => r.fulfill({ status: 200, body: variant[name], headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } })); await page.reload(); await page.waitForTimeout(700); }
       const got = await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]);
       if (got.join() !== [width, height, dpr].join()) throw new Error(`the page is ${got.join(' x ')}, not ${width} x ${height} x ${dpr}`);
       if (font === 'roboto') await page.evaluate(() => document.documentElement.style.setProperty('--ui', 'Roboto, sans-serif'));
       return page;
     };
-    const rest = page => page.evaluate(async () => { const frame = () => new Promise(r => requestAnimationFrame(r)); for (let i = 0; i < 2; i++) { document.body.getBoundingClientRect(); await document.fonts.ready; await frame(); } });
+    /* What a walk leaves behind and no build decides is set back before a state is looked at: how far the tabs and the list of
+       Settings were pushed. A tap scrolls what it taps into view, and when the first try finds the page busy the next one puts it
+       elsewhere: two walks of one build differed by that (the first tab at 0 px or at 16 px), and a popover is opened without
+       the tap for the same reason. */
+    const rest = page => page.evaluate(async () => {
+      for (const [sel, side] of [['#tabs', 'scrollLeft'], ['#setMain', 'scrollTop']]) { const e = document.querySelector(sel); if (e) e[side] = 0; }
+      const frame = () => new Promise(r => requestAnimationFrame(r)); for (let i = 0; i < 2; i++) { document.body.getBoundingClientRect(); await document.fonts.ready; await frame(); }
+    });
     const look = async (page, name) => { await rest(page); see(`${name} ${width}x${height} @${dpr} ${font}`, await page.evaluate(boxes)); };
     const themes = dark ? ['light', 'dark'] : ['light'];
     const each = async (page, f) => { for (const theme of themes) { await page.emulateMedia({ colorScheme: theme }); for (const lang of theme === 'dark' ? langs.slice(0, 1) : langs) { await page.evaluate(l => I18N.setLang(l), lang); await f(`${lang}${theme === 'dark' ? ' dark' : ''}`); } } };
@@ -127,7 +140,7 @@ async function walk(see, { dpr = 1, width = 360, height = HIGH, font = 'golos', 
         for (const tab of TABS) { await page.click(`[data-tab="${tab}"]`); await look(page, `tab ${tab} ${at}`); }
         await page.click('[data-tab="home"]'); await page.click('[data-act="find"]'); await page.fill('#findIn', 'a'); await page.waitForTimeout(350);
         await look(page, `find ${at}`); await page.click('[data-act="findClose"]');
-        for (const pop of Object.keys(POPS)) { await openPop(page, pop); await look(page, `popover ${pop} ${at}`); await page.keyboard.press('Escape'); }
+        for (const pop of Object.keys(POPS)) { await openPop(page, pop, { quiet: true }); await look(page, `popover ${pop} ${at}`); await page.keyboard.press('Escape'); }
         await page.click('.top .bk-langbtn'); await page.waitForSelector('.bk-langmenu'); await look(page, `language menu of the editor ${at}`); await page.keyboard.press('Escape');
         await page.click('[data-tab="lang"]'); await page.click('[data-act="fixApos"]'); await page.waitForSelector('.toast:not([hidden])');
         await page.evaluate(() => { const t = document.querySelector('.toast'); t.textContent = window.T('Rasmni oçib bölmadi. PNG yoki JPG faylni tanlang.'); });
@@ -175,7 +188,7 @@ if (require.main === module) (async () => {
   const only = arg('only');          // --only 360x640: one window, to try something
   for (const [width, height] of [[320, HIGH], [360, HIGH], [412, HIGH], [640, 320], [320, 360]].filter(([w, h]) => !only || only === `${w}x${h}`)) {
     const low = height < HIGH;
-    await walk((name, b) => { if (out[name]) throw new Error('two states are called ' + name); out[name] = b; }, { dpr, width, height, font, words: 'old', langs: low ? ['ru'] : undefined, dark: !low, pointer: low ? ['finger'] : undefined });
+    await walk((name, b) => { if (out[name]) throw new Error('two states are called ' + name); out[name] = b; }, { dpr, width, height, font, words: 'old', langs: low ? ['ru'] : undefined, dark: !low, pointer: low ? ['finger'] : undefined, scale: +arg('scale', 1), android: +arg('android', 0) || undefined });
     console.error(`${width} x ${height}: ${Object.keys(out).length} states so far`);
   }
   fs.writeFileSync(arg('out'), JSON.stringify(out));
