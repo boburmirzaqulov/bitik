@@ -1,0 +1,159 @@
+'use strict';
+/* Writes the archives that tests/archive-password.test.js opens: RAR5, RAR4 (the format of RAR 3 and 4) and ZIP, with and without a
+   password, whole and broken on purpose. There is no free program that writes RAR, so the containers are put together here. The
+   cryptography is node's own (OpenSSL), not the browser's, and what this file writes was opened with UnRAR and 7-Zip when it was made
+   (npm: node-unrar-js, 7z-wasm; `node tests/lib/archives.js <folder>` writes a set to try, password "password"). Files made by the real WinRAR are in tests/fixtures/rar/.
+
+   An entry: { name, data, pw, … }. A compressed one brings its packed bytes (`packed`) and its RAR method; `data` is then what
+   comes out (or `size` and `crc`, where that is not at hand). `spoil(bytes)` changes the stored bytes after they were encrypted. */
+const crypto = require('crypto');
+const zlib = require('zlib');
+
+const crc32 = b => zlib.crc32 ? zlib.crc32(b) >>> 0 : (() => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; } return ~c >>> 0; })();
+const u16 = n => { const b = Buffer.alloc(2); b.writeUInt16LE(n); return b; };
+const u32 = n => { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0); return b; };
+const vint = n => { const out = []; do { const low = n % 128; n = Math.floor(n / 128); out.push(n ? low | 128 : low); } while (n); return Buffer.from(out); };
+const pad16 = b => Buffer.concat([b, Buffer.alloc((16 - b.length % 16) % 16)]);
+const aes = (name, key, iv, data) => { const c = crypto.createCipheriv(name, key, iv); c.setAutoPadding(false); return Buffer.concat([c.update(pad16(data)), c.final()]); };
+const same = b => b;
+/* the "random" bytes of a sample are the same in every run */
+const seeded = (tag, n) => crypto.createHash('sha256').update('bitik ' + tag).digest().subarray(0, n);
+
+/* ---------- RAR5: https://www.rarlab.com/technote.htm ---------- */
+const cache5 = new Map();
+function keys5(pw, salt, lg2) {
+  const id = [pw, salt.toString('hex'), lg2].join();
+  if (!cache5.has(id)) {
+    const n = 2 ** lg2, d = add => crypto.pbkdf2Sync(Buffer.from(pw, 'utf8'), salt, n + add, 32, 'sha256');
+    const long = d(32), check = Buffer.alloc(8); long.forEach((x, i) => { check[i % 8] ^= x; });
+    cache5.set(id, { key: d(0), mac: d(16), check: Buffer.concat([check, crypto.createHash('sha256').update(check).digest().subarray(0, 4)]) });
+  }
+  return cache5.get(id);
+}
+const mac5 = (mac, crc) => { let r = 0; crypto.createHmac('sha256', mac).update(u32(crc)).digest().forEach((x, i) => { r ^= x << (i % 4 * 8); }); return r >>> 0; };
+function block5(type, flags, body, extra = Buffer.alloc(0), size = 0) {
+  const inner = Buffer.concat([vint(type), vint(flags | (extra.length ? 1 : 0) | (size ? 2 : 0)), ...(extra.length ? [vint(extra.length)] : []), ...(size ? [vint(size)] : []), body, extra]);
+  const h = Buffer.concat([vint(inner.length), inner]);
+  return Buffer.concat([u32(crc32(h)), h]);
+}
+const record5 = (type, body) => { const b = Buffer.concat([vint(type), body]); return Buffer.concat([vint(b.length), b]); };
+/* opts: headerPw, lg2, volume, volumeNo, solid, claim (another KDF count in the header than the one used), check: false */
+function rar5(entries, opts = {}) {
+  const out = [Buffer.from('526172211a070100', 'hex')], lg2 = opts.lg2 || 15;
+  let hk = null, n = 0;
+  if (opts.headerPw != null) {
+    const salt = seeded('header salt', 16); hk = keys5(opts.headerPw, salt, lg2);
+    out.push(block5(4, 0, Buffer.concat([vint(0), vint(opts.check === false ? 0 : 1), Buffer.from([opts.claim || lg2]), salt, ...(opts.check === false ? [] : [hk.check])])));
+  }
+  const put = h => { if (!hk) return out.push(h); const iv = seeded('header iv ' + n++, 16); out.push(iv, aes('aes-256-cbc', hk.key, iv, h)); };
+  put(block5(1, 0, Buffer.concat([vint((opts.volume ? 1 : 0) | (opts.volumeNo ? 2 : 0) | (opts.solid ? 4 : 0)), ...(opts.volumeNo ? [vint(opts.volumeNo)] : [])])));
+  entries.forEach((e, i) => {
+    const data = Buffer.from(e.data || ''), size = e.size == null ? data.length : e.size, records = [];
+    let packed = Buffer.from(e.packed || data), crc = e.crc == null ? crc32(data) : e.crc;
+    if (e.pw != null) {
+      const salt = seeded('salt ' + (e.salt || ''), 16), iv = seeded('iv ' + i, 16), l = e.lg2 || lg2, k = keys5(e.pw, salt, l);
+      packed = aes('aes-256-cbc', k.key, iv, packed);
+      if (e.mac !== false) crc = mac5(k.mac, crc);
+      const check = Buffer.from(k.check); if (e.check === 'broken') check[9] ^= 1;
+      records.push(record5(1, Buffer.concat([vint(0), vint((e.check === false ? 0 : 1) | (e.mac === false ? 0 : 2)), Buffer.from([e.claim || l]), salt, iv, ...(e.check === false ? [] : [check])])));
+    }
+    if (e.link) records.push(record5(5, Buffer.concat([vint(e.link[0]), vint(0), vint(Buffer.byteLength(e.link[1])), Buffer.from(e.link[1])])));
+    packed = (e.spoil || same)(packed);
+    const name = Buffer.from(e.name, 'utf8');
+    put(block5(e.service ? 3 : 2, (e.splitBefore ? 8 : 0) | (e.splitAfter ? 16 : 0), Buffer.concat([
+      vint((e.dir ? 1 : 0) | 2 | 4), vint(size), vint(0o100644), u32(1767225600), u32(crc),
+      vint((e.version || 0) | (e.solid ? 64 : 0) | ((e.method || 0) << 7) | ((e.dict || 0) << 10)), vint(1), vint(name.length), name]), Buffer.concat(records), e.packSize || packed.length));
+    out.push(packed);
+  });
+  if (!opts.noEnd) put(block5(5, 0, vint(0)));
+  return Buffer.concat(out);
+}
+
+/* ---------- RAR4 (RAR 2.9 to 4.x) ---------- */
+const cache4 = new Map();
+function keys4(pw, salt) {
+  if (pw.length > 28) throw new Error('RAR 3 derives the key of a longer password in a way of its own, which this writer does not know');
+  const id = pw + salt.toString('hex');
+  if (!cache4.has(id)) {
+    const seed = Buffer.concat([Buffer.from(pw, 'utf16le'), salt]), h = crypto.createHash('sha1'), iv = Buffer.alloc(16);
+    for (let i = 0; i < 0x40000; i++) { h.update(seed); h.update(Buffer.from([i & 255, i >> 8 & 255, i >> 16])); if (i % 0x4000 === 0) iv[i / 0x4000] = h.copy().digest()[19]; }
+    cache4.set(id, { key: h.digest().subarray(0, 16).swap32(), iv });
+  }
+  return cache4.get(id);
+}
+function block4(type, flags, body, size) {
+  const h = Buffer.concat([Buffer.from([type]), u16(flags | (size != null ? 0x8000 : 0)), u16(7 + body.length), body]);
+  return Buffer.concat([u16(crc32(h) & 0xffff), h]);
+}
+/* opts: headerPw, volume, solid */
+function rar4(entries, opts = {}) {
+  const out = [Buffer.from('526172211a0700', 'hex')];
+  let n = 0;
+  const put = h => {
+    if (opts.headerPw == null) return out.push(h);
+    const salt = seeded('header salt ' + (opts.salts ? n++ : ''), 8), k = keys4(opts.headerPw, salt); out.push(salt, aes('aes-128-cbc', k.key, k.iv, h));
+  };
+  out.push(block4(0x73, (opts.volume ? 0x101 : 0) | (opts.solid ? 8 : 0) | (opts.headerPw != null ? 0x80 : 0), Buffer.alloc(6)));
+  entries.forEach((e, i) => {
+    const data = Buffer.from(e.data || ''), size = e.size == null ? data.length : e.size, salt = seeded('salt ' + (e.salt || ''), 8);
+    let packed = Buffer.from(e.packed || data);
+    if (e.pw != null) { const k = keys4(e.pw, salt); packed = aes('aes-128-cbc', k.key, k.iv, packed); }
+    packed = (e.spoil || same)(packed);
+    const name = Buffer.isBuffer(e.name) ? e.name : Buffer.from(e.name, 'latin1'), pack = e.packSize || packed.length;
+    put(block4(0x74, (e.splitBefore ? 1 : 0) | (e.splitAfter ? 2 : 0) | (e.pw != null ? 0x404 : 0) | (e.solid ? 0x10 : 0) | (e.dir ? 0xe0 : (e.dict || 0) << 5) | (e.unicode ? 0x200 : 0), Buffer.concat([
+      u32(pack), u32(size), Buffer.from([3]), u32(crc32(data)), u32((2026 - 1980) << 25 | 1 << 21 | 1 << 16 | 12 << 11), Buffer.from([e.version || 29, 0x30 + (e.method || 0)]), u16(name.length), u32(0o100644), name,
+      ...(e.pw != null ? [salt] : [])]), pack));
+    out.push(packed);
+  });
+  put(block4(0x7b, 0x4000, Buffer.alloc(0)));
+  return Buffer.concat(out);
+}
+/* A name in the packed UTF-16 of RAR 3 beside its form in a code page. Only the opcode that spells out both bytes is used. */
+function name4(name, plain) {
+  const w = Buffer.from(name, 'utf16le'), out = [0];
+  for (let i = 0; i < name.length; i += 4) { const part = [...w.subarray(i * 2, i * 2 + 8)], n = part.length / 2; let f = 0; for (let k = 0; k < n; k++) f |= 2 << (6 - 2 * k); out.push(f, ...part); }
+  return Buffer.concat([plain, Buffer.from([0]), Buffer.from(out)]);
+}
+
+/* ---------- ZIP: ZipCrypto (PKWARE's own) and AES-256 (WinZip's AE-2), stored entries ---------- */
+function zipCrypto(data, pw, crc) {
+  const T = new Uint32Array(256).map((_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? (n >>> 1) ^ 0xEDB88320 : n >>> 1; return n >>> 0; });
+  const k = [0x12345678, 0x23456789, 0x34567890], step = (c, b) => (c >>> 8) ^ T[(c ^ b) & 255];
+  const feed = b => { k[0] = step(k[0], b); k[1] = (Math.imul((k[1] + (k[0] & 255)) >>> 0, 134775813) + 1) >>> 0; k[2] = step(k[2], k[1] >>> 24); };
+  for (const b of Buffer.from(pw)) feed(b);
+  const head = Buffer.from(seeded('zip', 12)); head[11] = crc >>> 24;
+  return Buffer.from([...head, ...data].map(b => { const t = (k[2] | 2) & 0xffff, x = b ^ (Math.imul(t, t ^ 1) >>> 8 & 255); feed(b); return x; }));
+}
+function zipAes(data, pw) {
+  const salt = seeded('zip', 16), d = crypto.pbkdf2Sync(pw, salt, 1000, 66, 'sha1'), n = Math.ceil(data.length / 16), ctr = Buffer.alloc(n * 16);
+  for (let i = 0; i < n; i++) ctr.writeUInt32LE(i + 1, i * 16);
+  const stream = n ? aes('aes-256-ecb', d.subarray(0, 32), null, ctr) : ctr, enc = Buffer.from(data.map((x, i) => x ^ stream[i]));
+  return Buffer.concat([salt, d.subarray(64), enc, crypto.createHmac('sha1', d.subarray(32, 64)).update(enc).digest().subarray(0, 10)]);
+}
+/* an entry's enc: 'zipcrypto', 'aes' or nothing */
+function zip(entries) {
+  const files = [], dir = []; let at = 0;
+  for (const e of entries) {
+    const data = Buffer.from(e.data || ''), name = Buffer.from(e.name), crc = crc32(data), isAes = e.enc === 'aes';
+    const body = (e.spoil || same)(isAes ? zipAes(data, e.pw) : e.enc ? zipCrypto(data, e.pw, crc) : data);
+    const extra = isAes ? Buffer.from('0199070002004145030000', 'hex') : Buffer.alloc(0);
+    const head = Buffer.concat([u16(isAes ? 51 : 20), u16((e.enc ? 1 : 0) | 0x800), u16(isAes ? 99 : 0), u16(12 << 11), u16((2026 - 1980) << 9 | 1 << 5 | 1), u32(isAes ? 0 : crc), u32(body.length), u32(data.length), u16(name.length), u16(extra.length)]);
+    files.push(u32(0x04034b50), head, name, extra, body);
+    dir.push(u32(0x02014b50), u16(0x314), head, Buffer.alloc(6), u32(0), u32(at), name, extra);
+    at += 4 + head.length + name.length + extra.length + body.length;
+  }
+  const d = Buffer.concat(dir);
+  return Buffer.concat([...files, d, u32(0x06054b50), Buffer.alloc(4), u16(entries.length), u16(entries.length), u32(d.length), u32(at), u16(0)]);
+}
+
+module.exports = { rar5, rar4, name4, zip, keys4, crc32 };
+
+if (require.main === module) {
+  const fs = require('fs'), path = require('path'), dir = process.argv[2], pw = 'password';
+  if (!dir) { console.error('usage: node tests/lib/archives.js <folder>'); process.exit(1); }
+  const set = [{ name: 'salom.txt', data: 'salom dunyo', pw }, { name: 'papka/ikki.txt', data: 'ikkinçi fayl\n'.repeat(400), pw }];
+  const write = (n, b) => fs.writeFileSync(path.join(dir, n), b);
+  fs.mkdirSync(dir, { recursive: true });
+  for (const [n, f] of [['rar5', rar5], ['rar4', rar4]]) { write(n + '-files.rar', f(set)); write(n + '-names.rar', f(set, { headerPw: pw })); }
+  for (const enc of ['zipcrypto', 'aes']) write(enc + '.zip', zip(set.map(e => ({ ...e, enc }))));
+}
