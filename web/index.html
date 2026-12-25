@@ -3283,10 +3283,10 @@ const decodeName = bytes => { try { return new TextDecoder('utf-8', { fatal: tru
    unpacking; the next question starts it again with the passwords that were right. They are kept in this closure and nowhere else.
    Of a RAR that is not locked it only compares what libarchive unpacked with the checksums: libarchive hands out a damaged file without a word. */
 function rarReader(blob){
-  let known = [], w = null, lib = null, n = 0, turn = 0, wait = new Map();
+  let known = [], w = null, n = 0, turn = 0, wait = new Map(); const libs = new Set();          // libs: one for each file that is being unpacked
   const send = (op, more) => new Promise((ok, no) => { const id = ++n; wait.set(id, { ok, no }); w.postMessage({ id, op, ...more }); });
   const rest = () => { turn++; stop(); };
-  const stop = () => { if (w) w.terminate(); if (lib) lib.close(); w = lib = null; const left = wait; wait = new Map(); left.forEach(p => p.no(new Error('encrypt closed'))); };
+  const stop = () => { if (w) w.terminate(); libs.forEach(l => l.close()); w = null; const left = wait; wait = new Map(); left.forEach(p => p.no(new Error('encrypt closed'))); };
   async function ask(op, more){
     if (!w) {
       w = new Worker('rarworker.js'); const own = w;
@@ -3300,10 +3300,10 @@ function rarReader(blob){
     const r = await ask('take', { i }), now = turn;
     if (r.blob) return r.blob;
     let out = null, unable = false;
-    const own = lib = libReader(r.mini, 'a.rar');
-    try { const all = (await own.open()).files; out = await all[all.length - 1].get(); }
+    const lib = libReader(r.mini, 'a.rar'); libs.add(lib);
+    try { const all = (await lib.open()).files; out = await all[all.length - 1].get(); }
     catch (e) { unable = /not supported|unsupported|unavailable/i.test(String(e && e.message)); }
-    finally { own.close(); if (lib === own) lib = null; }
+    finally { lib.close(); libs.delete(lib); }
     if (now !== turn) throw new Error('encrypt closed');          // or the question below would start the worker again
     return (await ask('check', { i, blob: out, unable })).blob;
   }

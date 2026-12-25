@@ -434,6 +434,27 @@ test('libarchive keeps an archive no longer than its list can come back to the s
   }
 });
 
+test('two files being unpacked at once: the end of one does not cut off the other, and leaving ends both', { timeout: 120000 }, async () => {
+  // libarchive answers through a port of its own, which LATE does not reach
+  const SLOW = `{ const add = MessagePort.prototype.addEventListener; MessagePort.prototype.addEventListener = function(t, f, ...o) { add.call(this, t, t === 'message' ? e => setTimeout(() => f(e), 400) : f, ...o); }; }`;
+  const solid = fixture('rar5-solid.rar'), flip = b => { const c = Buffer.from(b); c[0] ^= 1; return c; }, open = p => p.evaluate(() => window.__libs);
+  const packed = (name, pw) => ({ name, size: 4096, packed: solid.subarray(68, 445), method: 5, dict: 3, crc: 2115220166, pw });
+  const click = (p, name) => p.locator('.arc-list li', { hasText: name }).first().click(), up = p => p.evaluate(() => { window.bitikBack(); });
+  for (const pw of [PW, undefined]) {
+    const page = await start('i.rar', rar5([{ name: 'papka/buzuq.txt', data: 'x'.repeat(40), pw, spoil: flip }, packed('papka/katta.zzz', pw), packed('boshqa.zzz', pw)]), { seed: SLOW + LIBS }), list = pw ? 0 : 1;
+    if (pw) await enter(page, pw);
+    await click(page, 'papka'); await click(page, 'buzuq.txt'); await up(page); await click(page, 'boshqa.zzz');
+    await page.waitForFunction(() => /buzilgan/.test((document.querySelector('.toast') || {}).textContent), null, { timeout: 20000 });
+    assert.equal(await page.textContent('#vName'), 'i.rar', 'the other one was there first: the test proves nothing');
+    await page.waitForFunction(() => document.querySelector('#vName').textContent === 'boshqa.zzz', null, { timeout: 20000 });
+    await back(page); assert.equal(await open(page), list);          // of an archive that is not locked libarchive has the list too
+    await click(page, 'papka'); await click(page, 'katta.zzz'); if (pw) await page.waitForFunction(() => window.__libs === 1); await up(page);
+    await click(page, 'boshqa.zzz'); if (pw) await page.waitForFunction(() => window.__libs === 2);
+    await up(page); assert.equal(await page.locator('#home').isVisible(), true); assert.equal(await open(page), 0, 'left while they were unpacked');
+    await page.waitForTimeout(1500); assert.equal(await open(page), 0); quiet(page); await page.context().close();
+  }
+});
+
 /* Android's side of a return: it lifts its guard against a file that brings the app down when the page says that it is done (restoreDone). */
 test('Back while an archive is read on the way back into it: the page still says that it is done', { timeout: 120000 }, async () => {
   const page = await app.open(browser, 'index.html', { seed: PHONE + LATE.replaceAll('500', '60000') });
