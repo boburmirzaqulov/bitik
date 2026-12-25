@@ -26,10 +26,9 @@ import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
+import uz.bitik.design.browserAscent
 import uz.bitik.design.icons.BitikIcon
 import uz.bitik.design.icons.BitikIcons
 
@@ -73,7 +72,7 @@ fun SearchField(
             keyboardOptions = SearchKeyboard,
             onKeyboardAction = { focusManager.clearFocus(); onSearch() },
             lineLimits = TextFieldLineLimits.SingleLine,
-            textStyle = remember(colors) { BitikTheme.type.large.copy(color = colors.ink) },
+            textStyle = remember(colors) { BitikTheme.type.large.copy(color = colors.ink) }.browserAscent(),
             interactionSource = source,
             cursorBrush = remember(colors) { SolidColor(colors.caret) },
             decorator = { input ->
@@ -85,7 +84,7 @@ fun SearchField(
                     BitikIcon(BitikIcons.HomeSearch, tint = colors.fieldInk, size = dimens.icon.small)
                     Box(Modifier.weight(1f).padding(start = BitikTheme.space.gap8), Alignment.CenterStart) {
                         // silent: the field's hint already says it
-                        if (empty) BitikText(placeholder, BitikTheme.type.large, Modifier.clearAndSetSemantics {}, colors.fieldInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (empty) CutText(placeholder, BitikTheme.type.large, Modifier.clearAndSetSemantics {}, colors.fieldInk)
                         input()
                     }
                 }

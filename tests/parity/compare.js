@@ -5,8 +5,8 @@
      node compare.js btn-primary           only these targets
      node compare.js --variant w360-light-t100-uz
      node compare.js --demo                the tool's own test pieces instead
-     node compare.js --large-text          also the optional variants at 130 % and 200 %
-     node compare.js --phone               also the optional variant of the owner's phone
+     node compare.js --large-text          also the optional variants at 200 % (130 % is always compared)
+     node compare.js --phone               also the optional variants at other densities: the owner's phone and the commonest one; with both, also 130 and 200 % on those two
    Nothing maps a target to its preview: the preview of btn-primary is fun BtnPrimary() in the package uz.bitik.gallery.parity.
    Exit code: 0 all PASS (or accepted), 1 a FAIL or a REVIEW nobody has accepted, 2 nothing was judged. */
 const fs = require('fs');
@@ -45,7 +45,7 @@ function judge(target, variant, files, o, stamp) {
     else if (stale) fail('web capture', 'stale: web/ or the capture tool has changed since: node capture.js ' + target);
     else if (sheet.picture.px[0] !== r.web.w || sheet.picture.px[1] !== r.web.h) fail('web capture', 'picture and sheet do not belong together: capture again');
     // large text: Android's versions enlarge differently, and the previews have the sizes of one of them
-    else if (T.optionOf(variant) === '--large-text' && !(sheet.textSizes && sheet.textSizes.android === T.ANDROID && sheet.textSizes.sp14)) fail('web capture', `the page had ${sheet.textSizes ? 'the text sizes of Android ' + sheet.textSizes.android + (sheet.textSizes.sp14 ? '' : ', and did not take them') : 'no text sizes of a phone'}; the previews have those of Android ${T.ANDROID}`);
+    else if (T.isLargeText(variant) && !(sheet.textSizes && sheet.textSizes.android === T.ANDROID && sheet.textSizes.sp14)) fail('web capture', `the page had ${sheet.textSizes ? 'the text sizes of Android ' + sheet.textSizes.android + (sheet.textSizes.sp14 ? '' : ', and did not take them') : 'no text sizes of a phone'}; the previews have those of Android ${T.ANDROID}`);
   } catch (e) { fail('web capture', e.code === 'ENOENT' ? 'not captured: node capture.js ' + target : e.message); }
   if (sheet) r.browser = sheet.browser;
   if (sheet && sheet.notComparable) { r.verdict = 'NOT COMPARABLE'; r.checks = [{ name: 'web capture', verdict: 'LOOK', note: sheet.notComparable }]; return r; }
@@ -75,14 +75,15 @@ function run(argv, roots = {}) {
   const list = o.demo ? T.DEMO : Object.keys(T.TARGETS).filter(id => T.TARGETS[id].native), { shots, odd } = nativePictures(o.native, o.demo), results = [], left = [];
   for (const id of list) {
     if (ids.length && !ids.includes(id)) { left.push(`${id}: left out on the command line`); continue; }
-    const mine = shots[T.previewName(id)] || {}, all = T.variantsOf(T.TARGETS[id], o).map(T.variantId), out = [], on = { '--large-text': o.largeText, '--phone': o.phone };
-    if (o.largeText && T.TARGETS[id].oneSize) left.push(`${id}: at 100 % only (${T.TARGETS[id].oneSize})`);
-    for (const v of all) if (!only.length || only.includes(v)) { if (o.demo && !mine[v] && !/-uz$/.test(v)) { out.push(v); continue; } results.push(judge(id, v, mine[v], o, stamp)); } else out.push(v);
+    const mine = shots[T.previewName(id)] || {}, all = T.variantsOf(T.TARGETS[id], o).map(T.variantId), out = [], on = option => option.split(' ').every(k => k === '--phone' ? o.phone : o.largeText);
+    if (T.TARGETS[id].oneSize) left.push(`${id}: at 100 % only (${T.TARGETS[id].oneSize})`);
+    // (the demo's pieces are copied by hand, most of them only in Uzbek, all at 100 %: a variant in another language or at another text size that has no picture is left out there)
+    for (const v of all) if (!only.length || only.includes(v)) { if (o.demo && !mine[v] && (!/-uz$/.test(v) || T.isLargeText(v))) { out.push(v); continue; } results.push(judge(id, v, mine[v], o, stamp)); } else out.push(v);
     if (out.length) left.push(`${id}: ${out.join(', ')}`);
     // a picture of an optional variant waits for its option; with the option on, the target must have the variant
-    const order = T.variantsOf(T.TARGETS[id], { largeText: true, phone: true }).map(T.variantId), waits = Object.keys(mine).filter(v => !all.includes(v) && T.optionOf(v) && !on[T.optionOf(v)]).sort((a, b) => order.indexOf(a) - order.indexOf(b));
-    for (const option of Object.keys(on)) { const l = waits.filter(v => T.optionOf(v) === option); if (l.length) left.push(`${id}: ${l.join(', ')} (only with ${option})`); }
-    for (const v of Object.keys(mine).filter(v => !all.includes(v) && !waits.includes(v))) results.push({ id: id + '.' + v, target: id, variant: v, verdict: 'FAIL', score: 0, checks: [{ name: 'native render', verdict: 'FAIL', note: T.optionOf(v) ? `targets.js does not have this variant for the target (${T.optionOf(v) === '--phone' ? 'is it missing phone: true' : 'it says oneSize'}?)` : 'targets.js does not have this variant for the target (is it missing in langs?)' }] });
+    const order = T.variantsOf(T.TARGETS[id], { largeText: true, phone: true }).map(T.variantId), waits = Object.keys(mine).filter(v => !all.includes(v) && T.optionOf(v) && !on(T.optionOf(v))).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    for (const option of ['--large-text', '--phone', '--large-text --phone']) { const l = waits.filter(v => T.optionOf(v) === option); if (l.length) left.push(`${id}: ${l.join(', ')} (only with ${option})`); }
+    for (const v of Object.keys(mine).filter(v => !all.includes(v) && !waits.includes(v))) results.push({ id: id + '.' + v, target: id, variant: v, verdict: 'FAIL', score: 0, checks: [{ name: 'native render', verdict: 'FAIL', note: `targets.js does not have this variant for the target (${T.isLargeText(v) ? 'it says oneSize' : 'is it missing in langs'}?)` }] });
   }
   // the other way round: a preview that stands for nothing would never be looked at
   const known = new Map(Object.keys(T.TARGETS).map(id => [T.previewName(id), id]));
@@ -110,7 +111,7 @@ function run(argv, roots = {}) {
   console.log(`${results.length} pairs: ${ORDER.slice().reverse().map(v => `${n(v)} ${v}`).join(', ')}. ${path.relative(process.cwd(), o.out)}`);
   console.log('web pictures by ' + browsers);
   // which Android the pairs at another font size stand for: on the web side the sheets say it (judge refuses others), the previews have Compose's own table
-  if (results.some(r => T.optionOf(r.variant) === '--large-text')) console.log(`large text: both sides with the text sizes of Android ${T.ANDROID} and later (web: tests/fixtures/font-scale.json; native: Compose's own table, the same numbers)`);
+  if (results.some(r => T.isLargeText(r.variant))) console.log(`large text: both sides with the text sizes of Android ${T.ANDROID} and later (web: tests/fixtures/font-scale.json; native: Compose's own table, the same numbers)`);
   if (n('NOT COMPARABLE') === results.length) throw new Error('nothing was judged');
   return n('FAIL') || n('REVIEW') ? 1 : 0;
 }

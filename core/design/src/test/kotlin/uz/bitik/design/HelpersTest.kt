@@ -7,14 +7,55 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.fontscaling.FontScaleConverterFactory
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.TextStyle
+import java.io.File
+import java.io.RandomAccessFile
 import kotlin.math.ceil
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import org.junit.Test
 
 class HelpersTest {
     /** Whole device pixels as Chromium gives them for `border: 1px / 3px solid` at these scale factors. */
+    /** `browserAscent`: at 15 sp and 200 % letters are 75 px on a screen of 3 px per dp, and their ascent is 73.5. */
+    @Test fun `letters whose ascent ends in half a pixel are known, and the ascent is the font's`() {
+        for ((px, ascent) in listOf(25f to 25, 75f to 74, 125f to 123)) {
+            assertTrue(ascentIsHalf(px), "$px px")
+            assertEquals(-ascent, Math.round(-ASCENT * (px * HAIR_LARGER)), "as Android rounds it, above the baseline")
+        }
+        for (px in listOf(24f, 26f, 47.25f, 74.9f, 75.1f, 50f, 100f)) assertFalse(ascentIsHalf(px), "$px px")
+        val fonts = File("src/main/res/font").listFiles { f -> f.name.startsWith("golos_text") }!!
+        assertEquals(3, fonts.size)
+        for (f in fonts) RandomAccessFile(f, "r").use { r ->
+            r.seek(4); val tables = r.readUnsignedShort(); r.seek(12)
+            val at = List(tables) { val tag = ByteArray(4).also(r::readFully).decodeToString(); r.readInt(); tag to r.readInt().also { r.readInt() } }.toMap()
+            r.seek(at.getValue("head") + 18L); val em = r.readUnsignedShort()
+            r.seek(at.getValue("hhea") + 4L); assertEquals(ASCENT, r.readShort() / em.toFloat(), .0001f, f.name)
+        }
+    }
+
+    /**
+     * Every size of letters this app has, on every phone: enlarged by each of Android's three tables, at 200 to 660 dpi. The exact numbers say
+     * where the ascent is a half; nothing just under one may be taken for it, that would make a line a pixel higher than the web's.
+     */
+    @Test fun `no size of letters that only comes close to half a pixel is taken for one, on any phone`() {
+        val used = BitikType::class.java.methods.filter { it.returnType == TextStyle::class.java && it.parameterCount == 0 }.map { (it.invoke(BitikType) as TextStyle).fontSize.value.toBigDecimal().stripTrailingZeros() }.toSet()
+        assertEquals(19, used.size, "$used")
+        var halves = 0; var close = 0
+        for (android in listOf("13", "14", "15")) for ((scale, dp) in FontScale.table(android)) for ((i, sp) in FontScale.sizes.withIndex()) if (sp.toBigDecimal().stripTrailingZeros() in used) for (dpi in 200..660) {
+            val ascent = dp[i].toBigDecimal() * dpi.toBigDecimal() * "0.006125".toBigDecimal()          // .98 / 160, and nothing rounded
+            val behind = ascent.remainder(1.toBigDecimal()).toDouble() - .5
+            val found = ascentIsHalf(dp[i].toFloat() * (dpi / 160f))
+            val where = "$sp sp at $scale on Android $android, $dpi dpi: $ascent px"
+            if (behind == 0.0) { halves++; assertTrue(found, where) } else if (behind < 0) assertFalse(found, where)
+            if (behind < 0 && behind > -.001) close++
+        }
+        assertTrue(halves > 50 && close > 50, "$halves halves, $close close to one")
+    }
+
     @Test fun `a border is rounded down like in a browser`() {
         for ((density, one, three) in listOf(Triple(.75f, 1, 2), Triple(1f, 1, 3), Triple(1.5f, 1, 4), Triple(2f, 2, 6), Triple(2.625f, 2, 7), Triple(3f, 3, 9), Triple(3.5f, 3, 10)))
             with(Density(density)) {

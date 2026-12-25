@@ -112,7 +112,9 @@ class ViewerComponentsTest {
 
     /** The web's sheet of seven rows is 1039 pixels high (396 dp), that of eight 1176 (448 dp). */
     @Test fun `the handle takes the pixel that is left`() = with(Density(2.625f)) {
-        assertEquals(1039, 982 + handleHeight(7))
-        assertEquals(1176, 1118 + handleHeight(8))
+        assertEquals(1039, 982 + handleHeight(7 * 136.5f))
+        assertEquals(1176, 1118 + handleHeight(8 * 136.5f))
+        // with larger text one of seven rows is higher, 200 px: the rows end at 1045.25 above the bottom, and the strip takes them to 1103
+        assertEquals(1103 - 1045, handleHeight(6 * 136.5f + 200)); assertEquals(57, handleHeight(7 * 136.5f))
     }
 }

@@ -4,6 +4,7 @@
    1) cleans every element that is added to the page (whatever library rendered it),
    2) checks every link tap: the app's own links work; links inside a document may only scroll (#...)
       or go to http(s)/mailto/tel through the native side, which asks the user before leaving the app.
+   3) looks at a document that is a ZIP (docx, pptx, odt, xlsx...) before a library unpacks it into memory.
    The page's Content-Security-Policy is the outer wall; this is the inner one.
    Keep this file plain ASCII. */
 (function(){
@@ -121,5 +122,145 @@ addEventListener('click', e => {
   openExternal(new URL(squash(raw), location.href).href);
 }, true);
 
-window.BitikSafe = { classify, clean, cleanHtml, openExternal };
+/* 3) A few KB of ZIP can become gigabytes, and the page dies of it. The libraries set no limit: JSZip keeps all that comes out and compares
+   the length with the directory at the end. So the lengths in the directory are limited, and it is found out whether they are true. */
+const MB = 1024 * 1024;
+/* Memory of the page (measured on a PC, peak) while documents of real shape are drawn:
+     docx  1000 pages, 20 MB of XML: 1.8 GB; with verbose markup 28 MB: 1.2 GB; 3000 pages, 60 MB: 3.9 GB. The editor takes about half
+     odt   18 MB of XML: 1.4 GB; 73 MB: 4.6 GB.      ods  50,000 rows, 82 MB: 2.5 GB; 150,000 rows: the page dies
+     xlsx  10 columns, 300,000 rows, 134 MB: 1.3 GB; 500,000 rows, 224 MB: 1.6 GB; 800,000 rows, 360 MB: 2.3 GB
+     pptx  60 photos, 200 MB: 2.0 GB; 110, 370 MB: 3.8 GB.      40 slides with maps drawn as outlines, 54 MB of XML: 0.8 GB
+   Each limit is where even a PC needs 2.5 to 4 GB, well above the 1.5 GB that a good phone may still have: none of these is refused before there is
+   no chance. Pictures: as much as a file may have at all, and not looked at whether anything shows them.
+   What costs that much is the markup. Pictures and fonts that stand inside the XML as text take a tenth of it, so where the XML is over the limit, long
+   runs that nobody draws count for a quarter: inside a tag (CDATA is text), or in an element for binary data. Text that is drawn costs more than markup. */
+const XML_MAX = 64 * MB, SLIDES_MAX = 200 * MB, SHEET_MAX = 400 * MB, ODS_MAX = 100 * MB, MEDIA_MAX = 400 * MB, TEXT_MAX = 400 * MB, RUN = 4096;          // TEXT_MAX: a string of JavaScript ends at 512 MB
+const RATIO = 1032, FREE = 64 * MB;          // deflate makes at most 1032 bytes of one; what cannot come to more than FREE in all is not unpacked to be measured
+const tooBig = size => Object.assign(new Error('toobig'), { size });          // what it unpacks to: the file itself may be small
+const isXml = name => /\.(xml|rels|vml|fpage|xaml|rdf)$/i.test(name);
+
+/* Unpacks f, a file of JSZip, and counts what comes where it comes: past the length in the directory, or past most, nothing is kept and the
+   source stops. JSZip gives 16 KB of the ZIP at a time, which are 16 MB at most, and those cannot be stopped half way. A length that is not reached
+   is JSZip's to refuse. stopped: asked with each piece, the file has left the screen. see: gets each piece, and then nothing is kept. */
+function unzip(f, most, stopped, see){
+  const said = f._data && f._data.uncompressedSize;
+  if (said == null) return f.async('blob');          // no packed bytes at all: an empty file
+  return new Promise((ok, no) => {
+    const s = f.internalStream('uint8array'); let total = 0, held = 0, parts = [], blobs = [], over = false;
+    const end = e => { over = true; parts = blobs = []; s.pause(); no(e); };
+    s.on('data', b => {
+      if (over) return;
+      if (stopped && stopped()) return end(new Error('encrypt closed'));
+      total += b.length; if (total > Math.min(said, most)) return end(new Error(total > most ? 'toobig' : 'arc damaged'));
+      if (see) { try { see(b); } catch (e) { end(e); } return; }
+      parts.push(b); held += b.length; if (held > 8 * MB) { blobs.push(new Blob(parts)); parts = []; held = 0; }          // out of the page's own memory
+    }).on('error', e => { if (!over) { over = true; parts = blobs = []; no(e); } }).on('end', () => { if (!over) ok(see ? null : new Blob(blobs.concat(parts))); }).resume();
+  });
+}
+/* The same count by the browser's own inflate, which is several times faster than JSZip: a deck of photos is unpacked twice, here and by its library.
+   false: this WebView has none, or it stopped at something, so that JSZip has to tell. The pieces are as small as JSZip's, for the same reason. */
+async function countFast(f, stopped, see){
+  let d; try { d = new DecompressionStream('deflate-raw'); } catch { return false; }          // WebView 102 and older
+  const w = d.writable.getWriter(), r = d.readable.getReader(), b = f._data.compressedContent, said = f._data.uncompressedSize; let total = 0, why = null, whole = false;
+  w.closed.catch(() => {}); r.closed.catch(() => {});
+  const read = (async () => { for (;;) { const { done, value } = await r.read(); if (done) return;
+    total += value.length; if (total > said) why = new Error('arc damaged'); else if (stopped && stopped()) why = new Error('encrypt closed'); else try { see(value); } catch (e) { why = e; }
+    if (why) return void r.cancel().catch(() => {}); } })(); read.catch(() => {});
+  try { for (let i = 0; i < b.length && !why; i += 16384) await w.write(b.subarray(i, i + 16384)); if (!why) await w.close(); await read; whole = true; } catch { /* why, or JSZip tells */ }
+  if (why) throw why;
+  return whole;
+}
+const packedLength = f => f._data.compressedContent.length, deflated = f => f._data.compression.magic === '\x08\x00';
+/* Goes through f and keeps nothing: see gets each piece. Throws 'zip damaged' when it is larger than it says. One that is shorter or broken is none of
+   our business: a library may do without it, or refuses the document itself. */
+async function look(f, stopped, see){
+  let own = null; const mine = b => { try { see(b); } catch (e) { own = e; throw e; } };
+  try { if (!deflated(f)) mine(f._data.compressedContent); else if (!await countFast(f, stopped, mine)) await unzip(f, TEXT_MAX, stopped, mine); }
+  catch (e) { if (own || /^(toobig|encrypt closed)$/.test(e.message)) throw own || e; if (e.message === 'arc damaged') throw new Error('zip damaged'); }
+}
+/* What XML costs: its length, but a long run that is not drawn for a quarter. add: a piece of a part; end: a tag or the text between two is over. */
+function scale(size, most){
+  const name = new Uint8Array(24); let sum = 0, run = 0, tag = false, n = 0;          // name: how the last tag starts
+  const hidden = () => { const s = String.fromCharCode(...name.subarray(0, n)); return tag ? !s.startsWith('![') : /^\w+:bin(Data|aryData|ary-data)\b/.test(s); };
+  const end = () => { sum += run >= RUN && hidden() ? run / 4 : run; run = 0; if (sum > most) throw tooBig(size); };
+  return { end, add(b){
+    for (let i = 0; ;) {
+      const k = b.indexOf(tag ? 62 : 60, i), to = k < 0 ? b.length : k + 1;
+      if (tag) for (let q = i; q < to && n < 24;) name[n++] = b[q++];
+      run += to - i; if (k < 0) return;
+      end(); tag = !tag; if (tag) n = 0; i = to;
+    }
+  } };
+}
+/* A .docx or .pptx before its library has it, which holds all of its XML at once: throws 'toobig', or 'zip damaged' when a part is larger than it says.
+   Whatever else is wrong with it, the library says. */
+async function checkZip(buf, stopped, slides){
+  let z; try { z = await window.JSZip.loadAsync(buf); } catch { return; }          // the libraries have the same JSZip
+  const parts = Object.values(z.files).filter(f => !f.dir && f._data && f._data.compressedContent), said = f => f._data.uncompressedSize;
+  const most = slides ? SLIDES_MAX : XML_MAX; let xml = 0, media = 0, free = FREE;
+  for (const f of parts) if (isXml(f.name)) xml += said(f); else media += said(f);
+  if (xml > TEXT_MAX || media > MEDIA_MAX) throw tooBig(xml + media);
+  const cost = xml > most ? scale(xml, most) : null;
+  for (const f of parts.sort((a, b) => packedLength(a) - packedLength(b))) {
+    if (cost && isXml(f.name)) { await look(f, stopped, cost.add); cost.end(); continue; }
+    if (!deflated(f)) continue;
+    if (packedLength(f) * RATIO <= free) { free -= packedLength(f) * RATIO; continue; }
+    let begun = isXml(f.name);          // the name is the file's own word: a "picture" that begins as XML does is counted as XML
+    await look(f, stopped, b => { if (begun) return; const c = b.find(x => x > 32 && x !== 0xef && x !== 0xbb && x !== 0xbf && x < 0xfe); if (c === undefined) return; begun = true; if (c === 60 && (xml += said(f)) > most) throw tooBig(xml); });
+  }
+}
+/* The XML of one part, for the kinds that the viewer reads itself and part by part (odt, vsdx, xps): only that one is held, so only that one is limited. */
+async function partText(f, stopped){
+  const said = f._data && f._data.uncompressedSize;
+  if (said > TEXT_MAX) throw tooBig(said);
+  if (said > XML_MAX) { const cost = scale(said, XML_MAX); await look(f, stopped, cost.add); cost.end(); }
+  return new Response(await partBlob(f, TEXT_MAX, stopped)).text();          // without a byte order mark: with it, as JSZip gives it, an .odt was an empty page up to 3.12.3
+}
+async function partBlob(f, most, stopped){ try { return await unzip(f, most, stopped); } catch (e) { throw e.message === 'arc damaged' ? new Error('zip damaged') : e; } }          // a document is no archive
+
+/* Is there nothing in what is packed at u8[at]? Writers end an empty part each in their way: 03 00, or 01 00 00 ff ff (Go), or empty blocks before those. */
+function packsNothing(u8, at){
+  let bit = at * 8; const take = n => { let x = 0; for (let i = 0; i < n; i++, bit++) x |= (u8[bit >> 3] >> (bit & 7) & 1) << i; return x; };
+  for (const to = bit + 8 * 4096; bit < to;) {
+    const last = take(1), type = take(2);
+    if (type === 0) { bit = Math.ceil(bit / 8) * 8; if (take(16) !== 0 || take(16) !== 0xffff) return false; }
+    else if (type !== 1 || take(7) !== 0) return false;          // 1: the fixed codes, where seven zeros are the end of the block
+    if (last) return true;
+  }
+  return false;
+}
+/* A sheet that SheetJS reads. It goes by the length in front of each part and never past that, true or not; only where there is none (0: it follows
+   the part, as Google, Go and Java write it) it takes whatever comes. There the length from the directory is written in, so nothing has to be unpacked
+   to be measured. Everything is read as SheetJS reads it, and not with JSZip, which refuses files that SheetJS opens. .ods is one XML that takes far
+   more memory. Throws 'toobig', or 'zip damaged' for a part that has no length anywhere, or when one to be written would land in another part. */
+function checkSheet(u8){
+  if (u8[0] !== 0x50 || u8[1] !== 0x4b) return;          // not a ZIP: .xls, .csv...
+  const u16 = p => (u8[p] | u8[p + 1] << 8) >>> 0, u32 = p => (u8[p] | u8[p + 1] << 8 | u8[p + 2] << 16 | u8[p + 3] << 24) >>> 0;          // past the end: 0
+  const long = (from, n) => { let size = 0; for (let q = from; q <= from + n - 4; q += 4 + u16(q + 2)) if (u16(q) === 1) size = q + 12 <= from + n ? u32(q + 4) + u32(q + 8) * 4294967296 : 0; return size; };          // ZIP64: the last such field counts, and one that is cut off is none
+  let end = u8.length - 4, xml = 0, media = 0, ods = false, odd = false; while (end >= 0 && u32(end) !== 0x06054b50) end--;
+  if (end < 0) return;
+  const all = [];
+  for (let n = u16(end + 8), p = u32(end + 16); n && p + 46 <= u8.length; n--) {
+    const name = u16(p + 28), extra = u16(p + 30), at = u32(p + 42), ownName = u16(at + 26), ownExtra = u16(at + 28), data = at + 30 + ownName + ownExtra;
+    const far = long(p + 46 + name, extra), said = far || u32(p + 24), own = ownExtra && (far || long(at + 30 + ownName, ownExtra)) || u32(at + 22);
+    const lacks = u16(at + 8) === 8 && (!own || own === 0xffffffff), size = lacks ? said : Math.max(said, own);
+    const none = lacks && !said && !far && !u32(p + 20);          // called packed, and not one byte of it: SheetJS would unpack what follows
+    if (lacks && !said && !none && !packsNothing(u8, data)) throw new Error('zip damaged');
+    all.push({ at, to: data + (far ? 0 : u32(p + 20)), lacks: none || lacks && said > 0, said }); if (u32(p) !== 0x02014b50) odd = true;
+    const last = String.fromCharCode(...u8.subarray(p + 46, p + 46 + name).slice(-11)); if (last === 'content.xml' && name === 11) ods = true;          // whatever the file is called
+    if (isXml(last)) xml += size; else media += size;
+    p += 46 + name + extra + u16(p + 32);
+  }
+  if (xml > (ods ? ODS_MAX : SHEET_MAX) || media > MEDIA_MAX) throw odd ? new Error('zip damaged') : tooBig(xml + media);          // odd: what was read is no directory
+  if (!all.some(e => e.lacks)) return;
+  let before = null;          // the one that reaches furthest so far
+  for (const e of all.sort((a, b) => a.at - b.at)) {
+    if (e.lacks && u32(e.at) !== 0x04034b50 || before && e.at < before.to && (e.lacks || before.lacks)) throw new Error('zip damaged');
+    if (!before || e.to > before.to) before = e;
+  }
+  const v = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  for (const e of all) if (e.lacks) { if (e.said) v.setUint32(e.at + 22, e.said, true); else v.setUint16(e.at + 8, 0, true); }          // 0: stored, so nothing
+}
+
+window.BitikSafe = { classify, clean, cleanHtml, openExternal, unzip, checkZip, partText, partBlob, checkSheet, tooBig, XML_MAX };
 })();

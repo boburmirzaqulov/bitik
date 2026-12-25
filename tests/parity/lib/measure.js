@@ -238,6 +238,11 @@ function corner(img, cx, cy, dx, dy, size, dpr) {
   empty -= part(cx, cy + dy * last) * size + part(cx + dx * last, cy) * (size - 7);
   return Math.sqrt(Math.max(0, empty) / (1 - Math.PI / 4)) / dpr;
 }
+/** The pixels on which a browser paints a box of the spec sheet: every edge rounded from its exact place. It counts in 64ths of a pixel, so
+ *  that is rounded to first (as in capture.js): an edge at exactly half a pixel comes out of the dp of the sheet as 962.4999. */
+const edge = v => Math.round(Math.round(v * 64) / 64);
+const pixelsOf = (b, o, dpr) => { const x = edge(o.x + b.x * dpr), y = edge(o.y + b.y * dpr); return { x, y, w: edge(o.x + (b.x + b.w) * dpr) - x, h: edge(o.y + (b.y + b.h) * dpr) - y }; };
+
 /** How far outwards from box b its own ground reaches on each side, for a box inside another that has a colour of its own. */
 const ground = (b, g) => g ? { left: b.x - g.x - 1, top: b.y - g.y - 1, right: g.x + g.w - b.x - b.w - 1, bottom: g.y + g.h - b.y - b.h - 1 } : null;
 const outward = (free, k) => free && free[k] >= 1 ? Math.min(5, free[k]) : 5;
@@ -456,7 +461,7 @@ function compare(W, N, sheet) {
     const where = ([x, y]) => `${f1((x - room.left) / dpr)}, ${f1((y - room.top) / dpr)} dp`, around0 = Object.values(room).some(Boolean);
     if (!sheet) add(checkFills(W, N, el));
     else {
-      const o = sheet.origin, px = b => { const x = Math.round(o.x + b.x * dpr), y = Math.round(o.y + b.y * dpr); return { x, y, w: Math.round(o.x + (b.x + b.w) * dpr) - x, h: Math.round(o.y + (b.y + b.h) * dpr) - y }; };
+      const px = b => pixelsOf(b, sheet.origin, dpr);
       const declared = new Set([sheet.behind]), inks = [], names = new Map(); const centres = new Map(); let blended = false, found = 0;
       const named = s => { const n = (names.get(s) || 0) + 1; names.set(s, n); return n > 1 ? `${s} (${n})` : s; };          // three tiles in a card are three names in the report
       const nodes = []; (function walk(n, parent, blend) {
@@ -500,4 +505,4 @@ function compare(W, N, sheet) {
   return { verdict, score, checks, structure: st };
 }
 
-module.exports = { compare, worst, grade, flats, structure, corner, RANK, measureText, measureIcon, measureShadow, inkOf, steps };
+module.exports = { compare, worst, grade, flats, structure, corner, RANK, measureText, measureIcon, measureShadow, inkOf, steps, pixelsOf };

@@ -2,12 +2,8 @@ package uz.bitik.design.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
@@ -18,7 +14,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikFileColors
-import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.BitikType
 import uz.bitik.design.FileTypeColors
@@ -68,12 +63,16 @@ private val EXTENSION = Regex("""\.([a-zA-Z0-9]+)\z""")
  * It is 36 dp and as much larger or smaller as the phone's font size makes its letters: they would be cut off otherwise.
  */
 @Composable
-fun FileTile(tag: String, family: FileFamily, modifier: Modifier = Modifier, picture: ImageBitmap? = null) {
+fun FileTile(tag: String, family: FileFamily, modifier: Modifier = Modifier, picture: ImageBitmap? = null) = FileTile(tag, family, modifier, picture, null)
+
+/** [origin]: where the tile really begins, from the layout that puts it there and makes it as large as a browser paints it ([SubPixel]). */
+@Composable
+internal fun FileTile(tag: String, family: FileFamily, modifier: Modifier, picture: ImageBitmap?, origin: SubPixel?) {
     val colors = BitikTheme.colors.files.of(family)
-    Box(modifier.clearAndSetSemantics { }.size(LocalDensity.current.fileTileSize()).clip(BitikTheme.shapes.fileTile).background(colors.tile), Alignment.Center) {
-        if (picture == null) BitikText(tag, BitikTheme.type.fileTile, Modifier.fillMaxWidth().wrapContentWidth(tagLetters(BitikTheme.type.fileTile), unbounded = true), colors.tileInk, maxLines = 1, softWrap = false)
-        else Image(picture, null, Modifier.matchParentSize().background(BitikTheme.colors.chrome2), contentScale = ContentScale.Crop)
-    }
+    val size = LocalDensity.current.fileTileSize()
+    val tile = modifier.clearAndSetSemantics { }.size(size).clip(BitikTheme.shapes.fileTile).background(colors.tile)
+    if (picture == null) TagLetters(tag, BitikTheme.type.fileTile, colors.tileInk, size, size, tile, origin = origin)
+    else Image(picture, null, tile.background(BitikTheme.colors.chrome2), contentScale = ContentScale.Crop)
 }
 
 /** `.ft`: 36 dp for letters of 10 sp. Measured by the letters: Android enlarges text of this size by its own number, not by the font scale. */

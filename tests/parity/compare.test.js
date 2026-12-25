@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
 const png = require('./lib/png');
-const { compare } = require('./lib/measure');
+const { compare, pixelsOf } = require('./lib/measure');
 const fresh = require('./lib/fresh');
 const { entry: entryOf, pieceHash, pictureHash } = require('./lib/accept');
 const { run, PACKAGE } = require('./compare');
@@ -143,6 +143,13 @@ test('the edge of a switch right next to the soft shadow of its knob: found wher
   const moved = edges(page([111, 115, 113, 110, 105], 2)); assert.equal(moved.verdict, 'FAIL'); assert.match(moved.native, /^left (1\.9|2\.[01]) /);
 });
 
+test('an edge at exactly half a pixel is looked for where the browser paints it', () => {
+  // the switch of a settings row on a screen of 394 dp at 3.25: from 962.5 px, 169 px wide, painted from 963 to 1132
+  const at = x => pixelsOf({ x, y: 15.5385, w: 52, h: 32 }, { x: 0, y: 0 }, 3.25);
+  assert.deepEqual(at(296.1538), { x: 963, y: 51, w: 169, h: 104 }, 'four decimals of a dp, which come to 962.49985');
+  assert.equal(at(296.14).x, 962, '962.455 is another place');
+});
+
 test('an outline: colour, thickness, place, corners and sharp edges, outside a box and inside a row', () => {
   const ACCENT = [15, 110, 122], P = v => v / DPR, B = 24, bw = 210, bh = 116, BOX = [180, 200, 190];
   // everything in whole pixels: a ring of `wide` px whose inner edge is `gap` px outside the box (negative: its outer edge is inside)
@@ -242,13 +249,14 @@ test('the command: expected, missing, doubled, stale and forgotten pictures; acc
   put('gallery/src/main/a.txt', 'x'); put('gallery/src/screenshotTest/a.kt', 'fun a()'); put('accepted.json', '[]');
   const stamp = () => fresh.writeStamp(at('render.json'), at('native'), dir), said = [], log = console.log;
   const go = (...args) => { said.length = 0; console.log = s => said.push(String(s)); try { return run([...args, '--web', at('web'), '--native', at('native'), '--out', at('report.html'), '--accepted', at('accepted.json'), '--stamp', at('render.json')], { root: dir, webHash: () => 'now' }); } finally { console.log = log; } };
-  const web = (v, more = {}) => { put(`web/${id}/${v}.png`, png.encode(WEB)); put(`web/${id}/${v}.json`, JSON.stringify({ ...BUTTON, target: id, variant: { id: v }, made: 'now', browser: 'chromium 1.2', picture: { ...BUTTON.picture, px: [W, H] }, ...more })); };
+  // (the usual variants have 130 % among them: such a sheet says whose text sizes the page had)
+  const web = (v, more = {}) => { put(`web/${id}/${v}.png`, png.encode(WEB)); put(`web/${id}/${v}.json`, JSON.stringify({ ...BUTTON, target: id, variant: { id: v }, made: 'now', browser: 'chromium 1.2', picture: { ...BUTTON.picture, px: [W, H] }, ...(T.isLargeText(v) ? { textSizes: { android: T.ANDROID, percent: 130, sp14: '18.8px' } } : {}), ...more })); };
   try {
     for (const t of Object.values(T.TARGETS)) delete t.native;
     for (const v of all) { web(v); put(shot('SectionTitle', v), png.encode(WEB)); }
     assert.throws(() => go(), /stale: nobody knows/, 'without the record of a render nothing is judged');
     stamp(); assert.equal(go(), 1); assert.match(said.join('\n'), /does not say native: true for section-title/, 'a preview nobody expects'); assert.match(said.join('\n'), /NOT COMPARED .*still web only: .*btn-primary/);
-    T.TARGETS[id].native = true; assert.equal(go(), 0, said.join('\n')); assert.equal(said.filter(s => /^PASS/.test(s)).length, all.length); assert.match(said.join('\n'), /web pictures by chromium 1\.2$/);
+    T.TARGETS[id].native = true; assert.equal(go(), 0, said.join('\n')); assert.equal(said.filter(s => /^PASS/.test(s)).length, all.length); assert.match(said.join('\n'), /web pictures by chromium 1\.2$/m);
     const page = fs.readFileSync(at('report.html'), 'utf8'); assert.ok(!/<img/.test(page), 'clean pairs come without pictures'); assert.ok(!/(src|href)="(?!data:|#)/.test(page), 'the report loads nothing'); assert.equal((page.match(/href="#section-title\./g) || []).length, all.length);
     // the other way round
     T.TARGETS['btn-primary'].native = true; assert.equal(go(), 1, 'a target whose preview was deleted'); assert.match(said.join('\n'), /is there a fun BtnPrimary\(\)/); delete T.TARGETS['btn-primary'].native;
@@ -288,10 +296,10 @@ test('the command: expected, missing, doubled, stale and forgotten pictures; acc
   } finally { console.log = log; for (const [k, n] of had) if (n) T.TARGETS[k].native = n; else delete T.TARGETS[k].native; fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('the optional variants: 130 and 200 % wait for --large-text, the phone for --phone, and both sides of a pair stand for one Android', () => {
+test('the variants: 130 % is always compared, 200 % waits for --large-text and the other densities for --phone, and both sides of a pair stand for one Android', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'parity-')), at = (...p) => path.join(dir, ...p), put = (f, b) => { fs.mkdirSync(path.dirname(at(f)), { recursive: true }); fs.writeFileSync(at(f), b); };
-  const id = 'section-title', shot = (fn, v) => `native/${PACKAGE}/ShotsKt/${fn}_${v}_0a1b2c3d_0.png`, had = Object.entries(T.TARGETS).map(([k, t]) => [k, { native: t.native, oneSize: t.oneSize, phone: t.phone }]);
-  const usual = T.variantsOf(T.TARGETS[id]).map(T.variantId), LARGE = ['w360-light-t130-uz', 'w360-dark-t130-uz', 'w360-light-t200-uz', 'w360-dark-t200-uz'], PHONE = 'w394d325-light-t100-uz';
+  const id = 'section-title', shot = (fn, v) => `native/${PACKAGE}/ShotsKt/${fn}_${v}_0a1b2c3d_0.png`, had = Object.entries(T.TARGETS).map(([k, t]) => [k, { native: t.native, oneSize: t.oneSize }]);
+  const usual = T.variantsOf(T.TARGETS[id]).map(T.variantId), AT130 = ['w360-light-t130-uz', 'w360-dark-t130-uz'], AT200 = ['w360-light-t200-uz', 'w360-dark-t200-uz'], PHONE = ['w394d325-light-t100-uz', 'w360d3-light-t100-uz'], BOTH = ['w394d325-light-t130-uz', 'w394d325-light-t200-uz', 'w360d3-light-t130-uz', 'w360d3-light-t200-uz'];
   put('gallery/src/main/a.txt', 'x'); put('gallery/src/screenshotTest/a.kt', 'fun a()'); put('accepted.json', '[]');
   const stamp = () => fresh.writeStamp(at('render.json'), at('native'), dir), said = [], log = console.log, all1 = () => said.join('\n');
   const go = (...args) => { said.length = 0; console.log = s => said.push(String(s)); try { return run([...args, '--web', at('web'), '--native', at('native'), '--out', at('report.html'), '--accepted', at('accepted.json'), '--stamp', at('render.json')], { root: dir, webHash: () => 'now' }); } finally { console.log = log; } };
@@ -299,28 +307,32 @@ test('the optional variants: 130 and 200 % wait for --large-text, the phone for 
   const web = (v, more = sizes(v)) => { put(`web/${id}/${v}.png`, png.encode(WEB)); put(`web/${id}/${v}.json`, JSON.stringify({ ...BUTTON, target: id, variant: { id: v }, made: 'now', browser: 'chromium 1.2', picture: { ...BUTTON.picture, px: [W, H] }, ...more })); };
   const passes = () => said.filter(s => /^PASS/.test(s)).length;
   try {
-    for (const t of Object.values(T.TARGETS)) delete t.native; T.TARGETS[id].native = true; assert.ok(T.TARGETS[id].phone && !T.TARGETS[id].oneSize, 'the target of this test has all the optional variants');
-    for (const v of [...usual, ...LARGE, PHONE]) { web(v); put(shot('SectionTitle', v), png.encode(WEB)); } stamp();
-    // the default run is what it was: the pictures of the optional variants are there (every preview is rendered) and wait
-    assert.equal(go(), 0, all1()); assert.equal(passes(), usual.length); assert.match(all1(), /NOT COMPARED {2}section-title: w360-light-t130-uz, w360-dark-t130-uz, w360-light-t200-uz, w360-dark-t200-uz \(only with --large-text\)/); assert.match(all1(), /NOT COMPARED {2}section-title: w394d325-light-t100-uz \(only with --phone\)/);
-    assert.ok(!/large text:/.test(all1()), 'nothing is said about text sizes when no such pair was judged');
+    for (const t of Object.values(T.TARGETS)) delete t.native; T.TARGETS[id].native = true; assert.ok(!T.TARGETS[id].oneSize, 'the target of this test has all the variants');
+    assert.deepEqual(usual.filter(v => /-t130-/.test(v)), AT130, '130 % is one of the usual variants');
+    for (const v of [...usual, ...AT200, ...PHONE, ...BOTH]) { web(v); put(shot('SectionTitle', v), png.encode(WEB)); } stamp();
+    // the default run has 100 % and 130 %; the pictures of the optional variants are there (every preview is rendered) and wait
+    assert.equal(go(), 0, all1()); assert.equal(passes(), usual.length); assert.match(all1(), /NOT COMPARED {2}section-title: w360-light-t200-uz, w360-dark-t200-uz \(only with --large-text\)/); assert.match(all1(), /NOT COMPARED {2}section-title: w394d325-light-t100-uz, w360d3-light-t100-uz \(only with --phone\)/); assert.match(all1(), /w360d3-light-t200-uz \(only with --large-text --phone\)/);
+    assert.match(all1(), /large text: both sides with the text sizes of Android 15 and later/);
     // with the options they are expected like every other variant
-    assert.equal(go('--large-text'), 0, all1()); assert.equal(passes(), usual.length + 4); assert.match(all1(), /large text: both sides with the text sizes of Android 15 and later/); assert.match(all1(), /only with --phone/); assert.ok(!/only with --large-text/.test(all1()));
-    assert.equal(go('--phone'), 0, all1()); assert.equal(passes(), usual.length + 1); assert.equal(go('--large-text', '--phone'), 0, all1()); assert.equal(passes(), usual.length + 5); assert.ok(!/only with/.test(all1()));
-    fs.rmSync(at(shot('SectionTitle', LARGE[2]))); stamp(); assert.equal(go(), 0, 'not missed by the default run'); assert.equal(go('--large-text'), 1, 'a preview without the 200 %'); assert.match(all1(), /FAIL .*section-title w360-light-t200-uz\n.*no picture/); put(shot('SectionTitle', LARGE[2]), png.encode(WEB)); stamp();
+    assert.equal(go('--large-text'), 0, all1()); assert.equal(passes(), usual.length + 2); assert.match(all1(), /only with --phone/); assert.ok(!/only with --large-text\)/.test(all1())); assert.match(all1(), /w394d325-light-t130-uz, .*\(only with --large-text --phone\)/, 'one of the two options is not enough');
+    assert.equal(go('--phone'), 0, all1()); assert.equal(passes(), usual.length + 2); assert.equal(go('--large-text', '--phone'), 0, all1()); assert.equal(passes(), usual.length + 8); assert.ok(!/only with/.test(all1()));
+    fs.rmSync(at(shot('SectionTitle', AT200[0]))); stamp(); assert.equal(go(), 0, 'not missed by the default run'); assert.equal(go('--large-text'), 1, 'a preview without the 200 %'); assert.match(all1(), /FAIL .*section-title w360-light-t200-uz\n.*no picture/); put(shot('SectionTitle', AT200[0]), png.encode(WEB)); stamp();
+    fs.rmSync(at(shot('SectionTitle', AT130[0]))); stamp(); assert.equal(go(), 1, 'a preview without the 130 % is missed by every run'); assert.match(all1(), /FAIL .*section-title w360-light-t130-uz\n.*no picture/); put(shot('SectionTitle', AT130[0]), png.encode(WEB)); stamp();
+    fs.rmSync(at(shot('SectionTitle', PHONE[1]))); stamp(); assert.equal(go(), 0); assert.equal(go('--phone'), 1, 'a preview without the second density'); assert.match(all1(), /FAIL .*section-title w360d3-light-t100-uz\n.*no picture/); put(shot('SectionTitle', PHONE[1]), png.encode(WEB)); stamp();
+    fs.rmSync(at(shot('SectionTitle', BOTH[3]))); stamp(); assert.equal(go('--phone'), 0); assert.equal(go('--large-text', '--phone'), 1, 'a preview without larger text at the second density'); put(shot('SectionTitle', BOTH[3]), png.encode(WEB)); stamp();
     // the web side must have been given the sizes of the Android that the previews stand for, and must have taken them
-    web(LARGE[0], { textSizes: { android: 13, percent: 130, sp14: '18.2px' } }); assert.equal(go('--large-text'), 1); assert.match(all1(), /the page had the text sizes of Android 13; the previews have those of Android 15/);
-    web(LARGE[0], {}); assert.equal(go('--large-text'), 1); assert.match(all1(), /the page had no text sizes of a phone/);
-    web(LARGE[0], { textSizes: { android: T.ANDROID, percent: 130, sp14: '' } }); assert.equal(go('--large-text'), 1); assert.match(all1(), /and did not take them/); web(LARGE[0]); assert.equal(go('--large-text'), 0);
+    web(AT130[0], { textSizes: { android: 13, percent: 130, sp14: '18.2px' } }); assert.equal(go(), 1); assert.match(all1(), /the page had the text sizes of Android 13; the previews have those of Android 15/);
+    web(AT130[0], {}); assert.equal(go(), 1); assert.match(all1(), /the page had no text sizes of a phone/);
+    web(AT130[0], { textSizes: { android: T.ANDROID, percent: 130, sp14: '' } }); assert.equal(go(), 1); assert.match(all1(), /and did not take them/); web(AT130[0]); assert.equal(go(), 0);
+    web(AT200[0], {}); assert.equal(go(), 0, 'a pair that is not judged is not looked at'); assert.equal(go('--large-text'), 1); assert.match(all1(), /the page had no text sizes of a phone/); web(AT200[0]);
     // a variant that the capture could not photograph left its reason in the place of the sheet: the pair fails with it, the others are judged
-    put(`web/${id}/${LARGE[1]}.json`, JSON.stringify({ target: id, variant: { id: LARGE[1] }, made: 'now', cannotCapture: 'the bottom edge of the picture is #939694, not the background #949796' })); fs.rmSync(at(`web/${id}/${LARGE[1]}.png`));
-    assert.equal(go('--large-text'), 1); assert.match(all1(), /FAIL .*section-title w360-dark-t130-uz\n.*the web piece could not be photographed: the bottom edge of the picture/); assert.equal(passes(), usual.length + 3); web(LARGE[1]); assert.equal(go('--large-text'), 0);
+    put(`web/${id}/${AT130[1]}.json`, JSON.stringify({ target: id, variant: { id: AT130[1] }, made: 'now', cannotCapture: 'the bottom edge of the picture is #939694, not the background #949796' })); fs.rmSync(at(`web/${id}/${AT130[1]}.png`));
+    assert.equal(go('--large-text'), 1); assert.match(all1(), /FAIL .*section-title w360-dark-t130-uz\n.*the web piece could not be photographed: the bottom edge of the picture/); assert.equal(passes(), usual.length + 1); web(AT130[1]); assert.equal(go('--large-text'), 0);
     // a target that says it has one size is not expected at others, and says why in the list of what was not compared; its preview must not have them either
-    T.TARGETS[id].oneSize = 'nothing in it follows the font size'; assert.equal(go(), 0, all1()); assert.match(all1(), /only with --large-text/);
-    assert.equal(go('--large-text'), 1); assert.equal(passes(), usual.length); assert.match(all1(), /NOT COMPARED {2}section-title: at 100 % only \(nothing in it follows the font size\)/); assert.match(all1(), /FAIL .*section-title w360-light-t130-uz\n.*it says oneSize/);
-    for (const v of LARGE) fs.rmSync(at(shot('SectionTitle', v))); stamp(); assert.equal(go('--large-text'), 0, all1()); delete T.TARGETS[id].oneSize;
-    // and the phone only where the target says so
-    delete T.TARGETS[id].phone; assert.equal(go(), 0); assert.equal(go('--phone'), 1); assert.match(all1(), /FAIL .*section-title w394d325-light-t100-uz\n.*is it missing phone: true/);
+    T.TARGETS[id].oneSize = 'nothing in it follows the font size';
+    assert.equal(go(), 1, all1()); assert.equal(passes(), usual.length - 2); assert.match(all1(), /NOT COMPARED {2}section-title: at 100 % only \(nothing in it follows the font size\)/); assert.match(all1(), /FAIL .*section-title w360-light-t130-uz\n.*it says oneSize/); assert.match(all1(), /only with --large-text/);
+    for (const v of AT130) fs.rmSync(at(shot('SectionTitle', v))); stamp(); assert.equal(go(), 0, all1()); assert.equal(go('--large-text'), 1); assert.match(all1(), /FAIL .*section-title w360-light-t200-uz\n.*it says oneSize/);
+    for (const v of [...AT200, ...BOTH]) fs.rmSync(at(shot('SectionTitle', v))); stamp(); assert.equal(go('--large-text'), 0, all1()); assert.equal(go('--large-text', '--phone'), 0, 'the other densities are every target\'s'); delete T.TARGETS[id].oneSize;
   } finally { console.log = log; for (const [k, o] of had) for (const [f, v] of Object.entries(o)) if (v === undefined) delete T.TARGETS[k][f]; else T.TARGETS[k][f] = v; fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -330,14 +342,19 @@ test('the lists: every target has a state and says what it must contain; names a
   for (const [id, t] of targets) {
     assert.match(id, /^[a-z]+(-[a-z]+)*$/); assert.ok(T.STATES[t.state], `${id}: no state ${t.state}`); used.add(t.state); names.add(T.previewName(id));
     assert.ok(Array.isArray(t.expect) ? t.expect.length : t.expect && t.expect.label, id + ' says nothing about what it is');
-    const ids = T.variantsOf(t).map(T.variantId); assert.equal(new Set(ids).size, ids.length); assert.equal(ids.length, 4 + (t.langs || []).length); for (const v of ids) { assert.match(v, /^[a-z0-9-]+$/); assert.match(v, /-t100-/, 'large text is off by default'); }
-    // the optional ones: 130 and 200 % in both colour schemes unless the target says why not, and the owner's phone for those that say so
+    // always: 100 % at two widths in two colour schemes and in the target's languages, and 130 % in both colour schemes unless the target says why not
+    const ids = T.variantsOf(t).map(T.variantId); assert.equal(new Set(ids).size, ids.length); assert.equal(ids.length, 4 + (t.langs || []).length + (t.oneSize ? 0 : 2)); for (const v of ids) { assert.match(v, /^[a-z0-9-]+$/); assert.match(v, /-t1[03]0-/, '200 % is off by default'); }
+    assert.deepEqual(ids.filter(T.isLargeText), t.oneSize ? [] : ['w360-light-t130-uz', 'w360-dark-t130-uz'], id);
+    // the optional ones: 200 % in both colour schemes unless the target says why not, two other densities for every target, and larger text at those with both options
     const large = T.variantsOf(t, { largeText: true }).map(T.variantId).filter(v => !ids.includes(v)), phone = T.variantsOf(t, { phone: true }).map(T.variantId).filter(v => !ids.includes(v));
-    assert.deepEqual(large, t.oneSize ? [] : ['w360-light-t130-uz', 'w360-dark-t130-uz', 'w360-light-t200-uz', 'w360-dark-t200-uz'], id); assert.deepEqual(phone, t.phone ? ['w394d325-light-t100-uz'] : [], id);
-    for (const v of ids) assert.equal(T.optionOf(v), null); for (const v of large) assert.equal(T.optionOf(v), '--large-text'); for (const v of phone) assert.equal(T.optionOf(v), '--phone');
+    assert.deepEqual(large, t.oneSize ? [] : ['w360-light-t200-uz', 'w360-dark-t200-uz'], id); assert.deepEqual(phone, ['w394d325-light-t100-uz', 'w360d3-light-t100-uz'], id);
+    for (const v of ids) assert.equal(T.optionOf(v), null); for (const v of large) { assert.equal(T.optionOf(v), '--large-text'); assert.ok(T.isLargeText(v)); } for (const v of phone) { assert.equal(T.optionOf(v), '--phone'); assert.ok(!T.isLargeText(v)); }
+    const both = T.variantsOf(t, { largeText: true, phone: true }).map(T.variantId).filter(v => ![...ids, ...large, ...phone].includes(v)); assert.deepEqual(both, t.oneSize ? [] : ['w394d325-light-t130-uz', 'w394d325-light-t200-uz', 'w360d3-light-t130-uz', 'w360d3-light-t200-uz'], id);
+    for (const v of both) { assert.equal(T.optionOf(v), '--large-text --phone'); assert.ok(T.isLargeText(v)); }
     if (t.oneSize) { assert.ok(t.native, id + ': oneSize is about a preview'); assert.ok(t.oneSize.length > 10, id + ': oneSize says why'); }
+    assert.ok(!(t.whole && t.wholeTop), id + ': either all of it or its top');
+    if (t.whole) assert.ok(!t.move, id + ': a piece that is put on whole pixels is not moved by a part of one as well');
   }
-  assert.ok(targets.filter(([, t]) => t.phone).length >= 12, 'a representative dozen on the phone');
   assert.equal(names.size, targets.length, 'two targets with one preview name'); assert.equal(T.previewName('fav-cover-table'), 'FavCoverTable');
   assert.deepEqual(Object.keys(T.STATES).filter(s => !used.has(s)), [], 'states without a target');
   // the annotations of the gallery name exactly the variants that exist
