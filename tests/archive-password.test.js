@@ -359,6 +359,57 @@ test('the worker never outlives the archive on the screen, and endless headers d
   await page.context().close();
 });
 
+/* libarchive's workers, counted by what the page asks for (as above). They hold a copy of the archive each: one that is left open stays until the app is closed. */
+const LIBS = `{ const W = window.Worker; window.__libs = 0; window.__most = 0; window.Worker = class extends W { constructor(u, ...o) { super(u, ...o); if (/worker-bundle/.test(u)) { this.mine = true; window.__most = Math.max(window.__most, ++window.__libs); } }
+  terminate() { if (this.mine) { window.__libs--; this.mine = false; } super.terminate(); } }; }`;
+test('libarchive keeps an archive no longer than its list can come back to the screen', { timeout: 240000 }, async () => {
+  const txt = { name: 'yangi.txt', mimeType: 'text/plain', buffer: Buffer.from('yangi fayl matni') };
+  const locked = zip(files(PW, { enc: 'aes' })), tar = fs.readFileSync(app.sample('arxiv.tar'));
+  const flip = b => { const c = Buffer.from(b); c[c.length >> 1] ^= 1; return c; };
+  const libs = async (page, n, what) => { await page.waitForTimeout(100); assert.equal(await page.evaluate(() => window.__libs), n, what); };
+  const home = async page => { while (await page.locator('#viewer').isVisible()) await back(page); };
+  const page = await app.open(browser, 'index.html', { seed: LIBS });
+  await give(page, 'z.zip', locked); await libs(page, 0, 'at the question there is no list yet');
+  for (const pw of ['xato', 'xato 2', 'xato 3']) { await enter(page, pw); assert.match(await app.text(page), WRONG); await libs(page, 0, 'after a wrong password'); }
+  await enter(page, PW); await libs(page, 1, 'the list is there');
+  await tap(page, 'salom.txt'); await libs(page, 1, 'a file out of it is shown'); await back(page);
+  await tap(page, 'papka'); await shows(page, 'ikki.txt', 'ikkinçi fayl\n'.repeat(400));          // the list still unpacks
+  await home(page); await libs(page, 0, 'Back from the list');
+  await give(page, 'z.zip', locked); await enter(page, 'xato'); await home(page); await libs(page, 0, 'Back from the question');
+  // another file: over the list, over a file out of it, and an archive in an archive
+  await give(page, 'z.zip', locked); await enter(page, PW); await page.setInputFiles('#fileIn', txt); await idle(page); await libs(page, 0, 'another file over the list');
+  await give(page, 'z.zip', locked); await enter(page, PW); await tap(page, 'salom.txt'); await page.setInputFiles('#fileIn', txt); await idle(page); await libs(page, 0, 'another file over a file out of it'); await home(page);
+  await give(page, 't.zip', zip([{ name: 'ich.tar', data: tar, enc: 'aes', pw: PW }])); await enter(page, PW); await tap(page, 'ich.tar'); await libs(page, 2, 'an archive in an archive');
+  await back(page); await libs(page, 1, 'Back from the inner one'); await tap(page, 'ich.tar'); await tap(page, 'data.json'); await libs(page, 2, 'a file out of the inner one'); await home(page); await libs(page, 0, 'Back from both');
+  // not locked, damaged, and one that cannot be opened at all
+  await give(page, 'a.tar', tar); await libs(page, 1, 'tar'); await tap(page, 'data.json'); await back(page); await tap(page, 'data.json'); assert.match(await app.text(page), /"a": 1/); await home(page); await libs(page, 0, 'tar, closed');
+  await give(page, 'r.rar', rar5(files())); await shows(page, 'salom.txt', 'salom dunyo'); await home(page); await libs(page, 0, 'RAR without a password');
+  await give(page, 'p.rar', fixture('rar5-psw.rar')); await enter(page, 'password'); await tap(page, 'stest1.txt'); await libs(page, 0, 'a locked RAR: only while a file is unpacked'); await home(page);
+  await give(page, 'b.zip', zip([{ name: 'buzuq.txt', data: 'x'.repeat(100), enc: 'aes', pw: PW, spoil: flip }])); await enter(page, PW); await tap(page, 'buzuq.txt'); await home(page); await libs(page, 0, 'a damaged file');
+  await give(page, 'b.7z', Buffer.concat([fixture('parol.7z').subarray(0, 40), Buffer.alloc(300, 7)])); await home(page); await libs(page, 0, 'a damaged archive');
+  await give(page, 'e.7z', fixture('parol.7z')); assert.match(await app.text(page), CIPHER); await libs(page, 0, 'one that Bitik cannot decrypt');
+  assert.equal(await page.evaluate(() => window.__most), 2); quiet(page); await page.context().close();
+  // Back and another file while libarchive is at work: it ends at once, and does not wait for the answer
+  for (const leave of [p => p.evaluate(() => { window.bitikBack(); }), p => p.setInputFiles('#fileIn', txt)]) for (const [name, buf, pw] of [['s.tar', tar], ['s.zip', locked, PW]]) {
+    const slow = await app.open(browser, 'index.html', { seed: LATE + LIBS });
+    await slow.setInputFiles('#fileIn', { name, mimeType: 'application/octet-stream', buffer: buf });
+    if (pw) { await slow.waitForSelector('#pwIn', { timeout: 20000 }); await slow.fill('#pwIn', pw); await slow.click('#pwForm button'); }
+    await slow.waitForFunction(() => window.__libs === 1); await leave(slow); await libs(slow, 0, name + ': left while it was being read');
+    await slow.waitForTimeout(2500); await libs(slow, 0, name + ': and nothing starts it again'); quiet(slow); await slow.context().close();
+  }
+});
+
+/* Android's side of a return: it lifts its guard against a file that brings the app down when the page says that it is done (restoreDone). */
+test('Back while an archive is read on the way back into it: the page still says that it is done', { timeout: 120000 }, async () => {
+  const page = await app.open(browser, 'index.html', { seed: PHONE + LATE.replaceAll('500', '60000') });
+  const done = () => page.evaluate(() => window.__calls.filter(c => c[0] === 'restoreDone').length);
+  await page.route(/\/__file\//, r => r.fulfill({ status: 200, body: fs.readFileSync(app.sample('arxiv.tar')) }));
+  await page.evaluate(() => { window.bitikRestore(JSON.stringify({ uri: 'content://t/1', path: ['data.json'] })); });
+  await page.waitForTimeout(700); assert.equal(await done(), 0, 'it was done before anybody left: the test proves nothing');
+  await page.evaluate(() => { window.bitikBack(); }); await page.waitForTimeout(700);
+  assert.equal(await done(), 1); await page.context().close();
+});
+
 test('a large file: right to the last byte, and the page stays responsive', { timeout: 240000 }, async () => {
   const data = Buffer.alloc(48 * 2 ** 20 + 5); for (let i = 0; i < data.length; i += 4096) data.writeUInt32LE(i * 2654435761 % 2 ** 32, i > data.length - 4 ? data.length - 4 : i);
   const file = path.join(app.sample('.'), 'katta-parol.rar'); fs.writeFileSync(file, rar5([{ name: 'katta.zzz', data, pw: PW }]));

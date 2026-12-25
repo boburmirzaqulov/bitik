@@ -1332,7 +1332,7 @@ function closeViewer(force){
   if (leave) { try { NATIVE.finishView(); } catch (e) { logErr('bridge.finishView', e); } return; }
   if (backTo !== null) { try { NATIVE.pickFileAt(backTo); } catch (e) { logErr('bridge.pickFileAt', e); } }
 }
-function clearStack(){ while (STACK.length) { const p = STACK.pop(); if (p.f.url.startsWith('blob:')) URL.revokeObjectURL(p.f.url); } }
+function clearStack(){ while (STACK.length) { const p = STACK.pop(); if (p.arc && p.arc.lib) p.arc.lib.close(); if (p.f.url.startsWith('blob:')) URL.revokeObjectURL(p.f.url); } }
 async function openFile(f, opts = {}){
   savePos();
   if (!opts.child && !opts.restore) clearStack();
@@ -3272,9 +3272,9 @@ async function saveBlob(blob, name){
   else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
 }
 const MIME_OF = { pdf:'application/pdf', docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc:'application/msword', xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls:'application/vnd.ms-excel', pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation', ppt:'application/vnd.ms-powerpoint', txt:'text/plain', csv:'text/csv', html:'text/html', json:'application/json', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', mp4:'video/mp4', mp3:'audio/mpeg', zip:'application/zip', rar:'application/vnd.rar' };
-let LIBARCHIVE = null;
+let LIBARCHIVE = null, libWorker = null;          // libWorker: the one that Archive.open has just started
 async function libarchive(){
-  if (!LIBARCHIVE) { const m = await import('./libarchive/libarchive.js'); m.Archive.init({ workerUrl: new URL('libarchive/worker-bundle.js', location.href).href }); LIBARCHIVE = m.Archive; }
+  if (!LIBARCHIVE) { const m = await import('./libarchive/libarchive.js'); m.Archive.init({ getWorker: () => libWorker = new Worker(new URL('libarchive/worker-bundle.js', location.href).href, { type: 'module' }) }); LIBARCHIVE = m.Archive; }
   return LIBARCHIVE;
 }
 const decodeName = bytes => { try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { try { return new TextDecoder('ibm866').decode(bytes); } catch { return new TextDecoder('windows-1251').decode(bytes); } } };
@@ -3298,14 +3298,12 @@ function rarReader(blob){
   async function get(i){
     const r = await ask('take', { i }), now = turn;
     if (r.blob) return r.blob;
-    let out = null;
-    const Archive = await libarchive(), arc = await Archive.open(new File([r.mini], 'a.rar'));
-    if (now !== turn) { arc.close(); throw new Error('encrypt closed'); }
-    lib = arc;
-    let unable = false;
-    try { const all = await arc.getFilesArray(); out = await all[all.length - 1].file.extract(); }
+    let out = null, unable = false;
+    const own = lib = libReader(r.mini, 'a.rar');
+    try { const all = (await own.open()).files; out = await all[all.length - 1].get(); }
     catch (e) { unable = /not supported|unsupported|unavailable/i.test(String(e && e.message)); }
-    finally { arc.close(); if (lib === arc) lib = null; }
+    finally { own.close(); if (lib === own) lib = null; }
+    if (now !== turn) throw new Error('encrypt closed');          // or the question below would start the worker again
     return (await ask('check', { i, blob: out, unable })).blob;
   }
   return {
@@ -3365,16 +3363,32 @@ async function readZip(blob){
   const zip = await JSZip.loadAsync(blob, { decodeFileName: decodeName });
   const files = [];
   zip.forEach((path, f) => { if (f.dir || junk(path)) return; files.push({ path, size: f._data && f._data.uncompressedSize, date: f.date, get: () => f.async('blob') }); });
-  return { files, close(){} };
+  return { files };
 }
-async function readLib(blob, name, password){
-  const Archive = await libarchive();
-  const arc = await Archive.open(new File([blob], name));
-  if (password) await arc.usePassword(password);
-  const arr = await arc.getFilesArray();
-  const enc = password ? false : await arc.hasEncryptedData().catch(() => null);
-  const files = arr.map(({ file, path }) => ({ path: (path || '') + file.name, size: file.size, date: file.lastModified ? new Date(file.lastModified) : null, get: () => file.extract() })).filter(f => !junk(f.path));
-  return { files, encrypted: enc === true, close(){ try { arc.close && arc.close(); } catch { /* already closed */ } } };
+/* An archive in libarchive's worker, which holds a copy of the whole archive and unpacks a file of the list when it is tapped. So it lives as long
+   as that list can come back to the screen (restArchive), and whoever starts one closes it when no list came of it. close() ends whatever it
+   is doing; the library would leave the one who waits for an answer waiting for ever, so that wait ends with an error here. */
+function libReader(blob, name){
+  let w = null, closed = false; const left = new Set(), end = () => new Error('encrypt closed');
+  const wait = p => new Promise((ok, no) => { if (closed) return no(end()); left.add(no); p.then(ok, no).finally(() => left.delete(no)); });          // no Promise.race with one that lasts: it would keep every unpacked file
+  return {
+    close(){ closed = true; if (w) w.terminate(); w = null; left.forEach(no => no(end())); left.clear(); },
+    async open(password){
+      const Archive = await wait(libarchive());
+      const opening = Archive.open(new File([blob], name)); w = libWorker; libWorker = null;
+      const arc = await wait(opening);
+      if (password) await wait(arc.usePassword(password));
+      const arr = await wait(arc.getFilesArray());
+      const enc = password ? false : await wait(arc.hasEncryptedData().catch(() => null));
+      const files = arr.map(({ file, path }) => ({ path: (path || '') + file.name, size: file.size, date: file.lastModified ? new Date(file.lastModified) : null, get: () => wait(file.extract()) })).filter(f => !junk(f.path));
+      return { files, encrypted: enc === true };
+    }
+  };
+}
+/* The archive leaves the screen. libarchive's worker stays while a file out of the archive is shown: Back returns to the list. */
+function restArchive(a){
+  const w = a.rar || a.sums; if (w) w.rest();
+  if (a.lib && !STACK.some(s => s.arc === a)) a.lib.close();
 }
 async function gunzip(blob){
   if (typeof DecompressionStream === 'undefined') throw new Error('nogz');
@@ -3430,18 +3444,19 @@ VIEW.archive = async function(){
       if (isZip) { try { r = await readZip(blob); } catch (e) { if (!/encrypt/i.test(String(e && e.message))) throw e; r = null; } }
       if (gone()) return null;
       const locked = isZip && !r;
-      if (!r) r = await readLib(blob, name);
+      let lib = null;
+      if (!r) { lib = libReader(blob, name); cleanup = lib.close; try { r = await lib.open(); } catch (e) { if (gone()) return null; lib.close(); throw e; } }
       if (gone()) return null;
       if (sums) r.files.forEach(f => { const get = f.get; f.get = async () => sums.whole(await get()); });
       if (locked) r.encrypted = true;
-      else if (r.encrypted) throw new Error('encrypt method');          // 7z: libarchive sees that it is locked and cannot open it
-      arc = { blob, name, files: r.files, tree: buildTree(r.files), folder: [], encrypted: !!r.encrypted, sums };
-      if (arc.encrypted && !cur.restore) { cur.arcPending = arc; return askArchivePassword(''); }
+      else if (r.encrypted) { lib.close(); throw new Error('encrypt method'); }          // 7z: libarchive sees that it is locked and cannot open it
+      arc = { blob, name, files: r.files, tree: buildTree(r.files), folder: [], encrypted: !!r.encrypted, sums, lib };
+      if (arc.encrypted && !cur.restore) { lib.close(); cur.arcPending = arc; return askArchivePassword(''); }
     }
   }
   cur.arc = arc;
   renderArchive();
-  return () => { const w = arc.rar || arc.sums; if (w) w.rest(); };
+  return () => restArchive(arc);
 };
 function stripCur(){ const { d, buf, restore, arc, ...f } = cur; return f; }
 const sayCut = files => { if (files.cut) toast(T('Arxiv töliq emas: ayrim fayllar yöq yoki oçilmasligi mumkin.'), null, null, 6000); };
@@ -3457,7 +3472,8 @@ function askArchivePassword(note, f){
       let files = null;
       if (a.rar) files = await a.rar.open(pw, f && f.rar) || a.files;
       else {
-        files = (await readLib(a.blob, a.name, pw)).files; if (gone()) return;
+        a.lib = libReader(a.blob, a.name);          // the one before was closed when its password turned out wrong
+        files = (await a.lib.open(pw)).files; if (gone()) return;
         const names = await zipLocked(a.blob), probe = files.find(x => x.path === names[0]) || files.find(x => names.includes(x.path)) || files.find(x => x.size);
         if (probe) { try { await probe.get(); } catch (err) { if (/passphrase|encrypt/i.test(String(err && err.message))) throw err; } }      // damaged: its own row says so, the others may be whole
       }
@@ -3468,13 +3484,14 @@ function askArchivePassword(note, f){
       renderArchive();
       if (me.arcNote) toast(me.arcNote, null, null, 6000); else if (!f) sayCut(files);
     } catch (err) {
+      if (a.lib) a.lib.close();
       if (gone()) return;
       const m = String(err && (err.message || err));
       if (/^password|passphrase/i.test(m)) return void askArchivePassword(arcErrorText(err), f);
       me.arc = had; logOpenErr('archive.password', err); viewUnknown(errorText(err));
     }
   };
-  return () => { if (a.rar) a.rar.rest(); };
+  return () => restArchive(me.arc || a);
 }
 function renderArchive(){
   const a = cur.arc; let node = a.tree;
