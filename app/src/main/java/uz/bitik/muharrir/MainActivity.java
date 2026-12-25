@@ -5,15 +5,11 @@ import android.annotation.TargetApi;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.ComponentCallbacks;
 import android.content.ComponentName;
-import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
-import android.content.pm.PackageInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
@@ -21,19 +17,15 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcelable;
 import android.os.SystemClock;
-import android.provider.DocumentsContract;
-import android.util.Base64;
 import android.util.Log;
 import android.graphics.Insets;
 import android.view.Gravity;
-import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
-import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -47,29 +39,25 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
-import java.util.ArrayList;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String BASE = "https://" + HOST + "/";
-    private static final int REQ_PICK = 1, REQ_SAVE = 2, REQ_OPEN = 3;
+    static final int REQ_PICK = 1, REQ_SAVE = 2, REQ_OPEN = 3;
 
-    private AppFiles files;
-    private WebView web;
+    AppFiles files;
+    WebView web;
     private ValueCallback<Uri[]> pickCallback;
-    private byte[] pendingBytes;
-    private String pendingName;
-    private String pendingIncoming;
-    private boolean indexReady;
+    byte[] pendingBytes;
+    String pendingName;
+    String pendingIncoming;
+    boolean indexReady;
     /* the file this screen was opened for (OpenActivity); re-shown when returning from the editor */
-    private String lastIncoming;
+    String lastIncoming;
 
     /* Only the main screen reads this (file screens and finished activities return earlier), so it survives recreate(). */
     private static long lastRenderGone;
@@ -80,7 +68,7 @@ public class MainActivity extends Activity {
        textTold: the font size of the phone for which the page was last given its text sizes; 0 while no page has asked.
        Written on the bridge thread. textAsked: the font size for which the page has been told to ask again and has not
        answered yet. textWatch: see syncText. */
-    private volatile float textTold;
+    volatile float textTold;
     private float textAsked;
     private ComponentCallbacks textWatch;
     /* Tells the page to fetch its text sizes again and says what came of it: "none" (no page of ours there, or not yet),
@@ -94,15 +82,15 @@ public class MainActivity extends Activity {
        Android hands it back only when it recreates this screen, not after the user swiped the app away or left it. */
     private static final String ST_URI = "bitik.open.uri", ST_PATH = "bitik.open.path", ST_EDITOR = "bitik.open.editor";
     /** A document to show again: the address of a file this screen registered itself (plus entry paths inside it), or the editor. */
-    private static final class Shown {
+    static final class Shown {
         final String uri, path; final boolean editor;
         Shown(String u, String p, boolean e) { uri = u; path = p; editor = e; }
         String key() { return editor ? "editor" : uri + "\n" + path; }
     }
     private static final Shown EDITOR = new Shown(null, null, true);
-    private volatile Shown shown;          // reported by the page (setOpenDoc), on the bridge thread
+    volatile Shown shown;          // reported by the page (setOpenDoc), on the bridge thread
     private boolean onEditor;              // the editor page is loaded: it keeps its own draft
-    private Shown pendingRestore;          // from the saved state: handed to the page once it is ready
+    Shown pendingRestore;          // from the saved state: handed to the page once it is ready
     private Shown restoring;               // handed over, the page has not answered yet
     private boolean restoringEditor;
     /* Only the main screen reads this; static, so it survives recreate(). */
@@ -165,8 +153,8 @@ public class MainActivity extends Activity {
     /* edge-to-edge (required on Android 15+): the page sits between two painted strips for the system bars */
     private FrameLayout root;
     private View statusBg, navBg;
-    private boolean immersive;          // full screen reading: status and navigation bars hidden
-    private int barTop = Color.parseColor("#E4E8E6"), barBottom = Color.parseColor("#F8F9F8");
+    boolean immersive;          // full screen reading: status and navigation bars hidden
+    int barTop = Color.parseColor("#E4E8E6"), barBottom = Color.parseColor("#F8F9F8");
 
     @Override
     protected void onCreate(Bundle state) {
@@ -195,7 +183,7 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setMediaPlaybackRequiresUserGesture(true);
 
-        web.addJavascriptInterface(new Bridge(), "BitikAndroid");
+        web.addJavascriptInterface(new Bridge(this), "BitikAndroid");
         // the application is told of every change of the phone's settings, this screen not always: see syncText
         textWatch = new ComponentCallbacks() {
             @Override public void onConfigurationChanged(Configuration c) { syncText("application", c); }
@@ -297,7 +285,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void callback(String id, String json) {
+    void callback(String id, String json) {
         // a background answer may come after the screen or its renderer is gone
         runOnUiThread(() -> { if (!webDead && !isDestroyed()) web.evaluateJavascript("window.bitikCb && window.bitikCb(" + JSONObject.quote(id) + "," + JSONObject.quote(json) + ")", null); });
     }
@@ -330,7 +318,7 @@ public class MainActivity extends Activity {
         deliverIncoming();
     }
 
-    private void deliverIncoming() {
+    void deliverIncoming() {
         if (pendingIncoming == null) return;
         String url = web.getUrl();
         if (url != null && !url.contains("/index.html")) { web.loadUrl(BASE + "index.html"); return; }
@@ -372,7 +360,7 @@ public class MainActivity extends Activity {
     }
 
     /** Entry paths inside an archive: at most 8 strings, 4 KB in all (the saved state must stay small). */
-    private static String cleanPath(String json) {
+    static String cleanPath(String json) {
         try {
             JSONArray a = new JSONArray(json == null ? "[]" : json), out = new JSONArray();
             if (a.length() > 8) return "[]";
@@ -385,7 +373,7 @@ public class MainActivity extends Activity {
     }
 
     /** Hands the saved document to the page. The page opens it through openUri, with the same checks as the recent list. */
-    private void deliverRestore() {
+    void deliverRestore() {
         final Shown r = pendingRestore;
         pendingRestore = null;
         if (r == null) return;
@@ -433,7 +421,7 @@ public class MainActivity extends Activity {
         return p.edit().putBoolean("busy", true).commit();
     }
 
-    private void leaveRestore() {
+    void leaveRestore() {
         getSharedPreferences(RESTORE_PREFS, MODE_PRIVATE).edit().remove("busy").apply();
     }
 
@@ -501,7 +489,7 @@ public class MainActivity extends Activity {
 
     /* ---------------- chrome ---------------- */
 
-    private static final String THEME_PREFS = "bitik";          // the same small settings file as the language (I18n)
+    static final String THEME_PREFS = "bitik";          // the same small settings file as the language (I18n)
 
     /** Dark bars and window: the user's choice in Settings (mirrored by the page through setTheme), else the phone's mode. */
     private boolean night() {
@@ -554,7 +542,7 @@ public class MainActivity extends Activity {
     }
 
     @SuppressWarnings("deprecation")
-    private void applyBarColors() {
+    void applyBarColors() {
         statusBg.setBackgroundColor(barTop);
         navBg.setBackgroundColor(barBottom);
         root.setBackgroundColor(barBottom);
@@ -579,7 +567,7 @@ public class MainActivity extends Activity {
     }
 
     /** Hide or show the status and navigation bars; while hidden, a swipe from the edge shows them for a moment. */
-    private void applyImmersive() {
+    void applyImmersive() {
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController c = getWindow().getInsetsController();
             if (c == null) return;
@@ -687,430 +675,9 @@ public class MainActivity extends Activity {
         handleBack();
     }
 
-    private Intent chooser(Intent target, String title) {
+    Intent chooser(Intent target, String title) {
         Intent c = Intent.createChooser(target, title);
         c.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[]{new ComponentName(this, MainActivity.class), new ComponentName(this, OpenActivity.class)});
         return c;
-    }
-
-    /* ---------------- bridge ---------------- */
-
-    private class Bridge {
-        @JavascriptInterface
-        public void setBars(String top, String bottom) {
-            runOnUiThread(() -> {
-                try { barTop = Color.parseColor(top.trim()); barBottom = Color.parseColor(bottom.trim()); applyBarColors(); } catch (Exception e) { Journal.log("setBars", e); }
-            });
-        }
-
-        @JavascriptInterface
-        public void setLang(String code) {
-            I18n.setLang(MainActivity.this, code);
-        }
-
-        /** "system" | "light" | "dark" (web/theme.js): known before the page loads, so a cold start has the right bars. */
-        @JavascriptInterface
-        public void setTheme(String mode) {
-            String m = "light".equals(mode) || "dark".equals(mode) ? mode : "system";
-            SharedPreferences p = getSharedPreferences(THEME_PREFS, MODE_PRIVATE);
-            if (!m.equals(p.getString("theme", "system"))) p.edit().putString("theme", m).apply();
-        }
-
-        /** How large the phone makes these text sizes (web/textsize.js): asked at every page start, before the first paint,
-         *  and again when the phone's font size changes. */
-        @JavascriptInterface
-        public String textSizes(String sp) {
-            TextSizes.Answer a = TextSizes.answer(MainActivity.this, sp);
-            if (!a.json.isEmpty()) textTold = a.phone;          // what syncText compares the phone with from now on
-            return a.json;
-        }
-
-        /** Settings › "Ekran öçmasin": the page turns it on while a document is open and off when it closes. */
-        @JavascriptInterface
-        public void setKeepAwake(boolean on) {
-            runOnUiThread(() -> {
-                if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            });
-        }
-
-        @JavascriptInterface
-        public void ready() {
-            runOnUiThread(() -> {
-                indexReady = true;
-                if (pendingIncoming != null) pendingRestore = null;   // a file handed over is newer than a saved one
-                if (pendingRestore != null) { deliverRestore(); return; }
-                if (pendingIncoming == null && isExternalLaunch() && lastIncoming != null) pendingIncoming = lastIncoming;
-                deliverIncoming();
-            });
-        }
-
-        /** The page tells which document is on screen: the token of a file this screen handed out ("" for none) and,
-         *  for a file inside an archive, the entry paths leading to it. The screen keeps its own address for the token,
-         *  so the page cannot make it remember (and later open) any other file. */
-        @JavascriptInterface
-        public void setOpenDoc(String token, String path) {
-            AppFiles.FileRef f = token == null || token.isEmpty() ? null : files.files.get(token);
-            String u = f == null ? null : f.uri.toString();
-            shown = u == null || u.length() > 4096 ? null : new Shown(u, cleanPath(path), false);
-        }
-
-        /** A restored document has been drawn without a crash: lift the crash-loop guard. */
-        @JavascriptInterface
-        public void restoreDone() {
-            leaveRestore();
-        }
-
-        /** Closing the viewer in OpenActivity: go back to the app that sent the file. */
-        @JavascriptInterface
-        public void finishView() {
-            if (isExternalLaunch()) runOnUiThread(MainActivity.this::finish);
-        }
-
-        /** A short tick, e.g. when a pinched file springs back to the screen width. It follows the phone's
-         *  touch feedback setting, so no VIBRATE permission is needed. */
-        @JavascriptInterface
-        public void haptic() {
-            runOnUiThread(() -> { if (web != null) web.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK); });
-        }
-
-        /** Full screen reading: hide (true) or show (false) the status and navigation bars. */
-        @JavascriptInterface
-        public void setImmersive(boolean on) {
-            runOnUiThread(() -> { immersive = on; applyImmersive(); });
-        }
-
-        /** Word: read with the screen turned sideways, also when auto-rotate is off; false gives the choice back. */
-        @JavascriptInterface
-        public void setLandscape(boolean on) {
-            runOnUiThread(() -> setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
-        }
-
-        @JavascriptInterface
-        public void pickFile() {
-            pickFileAt(null);
-        }
-
-        /** Opens the system file picker, starting in the given folder (Android 8+). */
-        @JavascriptInterface
-        public void pickFileAt(String at) {
-            runOnUiThread(() -> {
-                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("*/*");
-                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-                if (at != null && !at.isEmpty() && Build.VERSION.SDK_INT >= 26) {
-                    try { i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(at)); } catch (Exception ignored) { /* default folder */ }
-                }
-                try { startActivityForResult(i, REQ_OPEN); }
-                catch (ActivityNotFoundException e) { Toast.makeText(MainActivity.this, I18n.t(MainActivity.this, "pick_none"), Toast.LENGTH_LONG).show(); }
-            });
-        }
-
-        @JavascriptInterface
-        public String openUri(String s) {
-            try {
-                Uri uri = Uri.parse(s);
-                // the page may only reopen documents it was given (content:// with a grant), never raw paths
-                if (!"content".equals(uri.getScheme()) || !files.readable(uri)) return "";
-                return files.register(uri);
-            } catch (Exception e) {
-                return "";
-            }
-        }
-
-        @JavascriptInterface
-        public void share(String token) {
-            final AppFiles.FileRef f = files.files.get(token);
-            if (f == null) return;
-            runOnUiThread(() -> {
-                Intent i = new Intent(Intent.ACTION_SEND);
-                i.setType(f.mime);
-                i.putExtra(Intent.EXTRA_STREAM, f.uri);
-                i.setClipData(ClipData.newRawUri(f.name, f.uri));
-                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                try { startActivity(chooser(i, I18n.t(MainActivity.this, "share"))); } catch (Exception e) { Toast.makeText(MainActivity.this, I18n.t(MainActivity.this, "share_fail"), Toast.LENGTH_LONG).show(); }
-            });
-        }
-
-        @JavascriptInterface
-        public void openWith(String token) {
-            final AppFiles.FileRef f = files.files.get(token);
-            if (f == null) return;
-            runOnUiThread(() -> {
-                Intent i = new Intent(Intent.ACTION_VIEW);
-                i.setDataAndType(f.uri, f.mime);
-                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                try { startActivity(chooser(i, I18n.t(MainActivity.this, "open_with"))); }
-                catch (Exception e) { Toast.makeText(MainActivity.this, I18n.t(MainActivity.this, "no_app"), Toast.LENGTH_LONG).show(); }
-            });
-        }
-
-        @JavascriptInterface
-        public boolean playMedia(String token) {
-            final AppFiles.FileRef f = files.files.get(token);
-            if (f == null) return false;
-            runOnUiThread(() -> {
-                Intent i = new Intent(MainActivity.this, PlayerActivity.class);
-                i.setData(f.uri);
-                i.putExtra("title", f.name);
-                i.putExtra("mime", f.mime);
-                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                startActivity(i);
-            });
-            return true;
-        }
-
-        /**
-         * Adds an opened file to favourites. Files we hold a lasting permission for are kept as a
-         * reference; files from temporary sources (Telegram, "open with" grants) are copied into the app.
-         * Answers through window.bitikCb(cb, json): {uri,name,mime,size,copied} or {error}.
-         */
-        @JavascriptInterface
-        public void favAdd(String token, String cb) {
-            final AppFiles.FileRef f = files.files.get(token);
-            if (f == null) { callback(cb, "{\"error\":\"gone\"}"); return; }
-            new Thread(() -> {
-                try {
-                    JSONObject o = new JSONObject();
-                    o.put("name", f.name); o.put("mime", f.mime); o.put("size", f.size);
-                    boolean own = FavProvider.AUTH.equals(f.uri.getAuthority());
-                    if (own || files.isPersisted(f.uri)) {
-                        o.put("uri", f.uri.toString()); o.put("copied", own);
-                    } else {
-                        if (f.size > AppFiles.FAV_MAX) { callback(cb, "{\"error\":\"toobig\"}"); return; }
-                        Uri copy;
-                        try (InputStream in = getContentResolver().openInputStream(f.uri)) {
-                            if (in == null) throw new IOException("no stream");
-                            copy = files.saveCopy(f.name, in);
-                        }
-                        if (copy == null) { callback(cb, "{\"error\":\"toobig\"}"); return; }
-                        o.put("uri", copy.toString()); o.put("copied", true);
-                        o.put("size", FavProvider.fileFor(MainActivity.this, copy).length());
-                    }
-                    callback(cb, o.toString());
-                } catch (Exception e) {
-                    Journal.log("favAdd", e);
-                    callback(cb, "{\"error\":\"fail\"}");
-                }
-            }).start();
-        }
-
-        /** Saves a file that exists only inside the page (extracted from an archive) as a favourite copy. */
-        @JavascriptInterface
-        public void favSaveBlob(String name, String mime, String b64, String cb) {
-            new Thread(() -> {
-                try {
-                    byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
-                    Uri copy = files.saveCopy(name, new ByteArrayInputStream(bytes));
-                    if (copy == null) { callback(cb, "{\"error\":\"toobig\"}"); return; }
-                    JSONObject o = new JSONObject();
-                    o.put("uri", copy.toString()); o.put("name", name); o.put("mime", mime); o.put("size", bytes.length); o.put("copied", true);
-                    callback(cb, o.toString());
-                } catch (Exception e) {
-                    Journal.log("favSaveBlob", e);
-                    callback(cb, "{\"error\":\"fail\"}");
-                }
-            }).start();
-        }
-
-        /** Which favourites can still be opened: answers a JSON array of booleans. */
-        @JavascriptInterface
-        public void favCheck(String urisJson, String cb) {
-            new Thread(() -> {
-                JSONArray out = new JSONArray();
-                try {
-                    JSONArray in = new JSONArray(urisJson);
-                    for (int i = 0; i < in.length(); i++) {
-                        boolean ok;
-                        try { ok = files.available(Uri.parse(in.getString(i))); } catch (Exception e) { ok = false; }
-                        out.put(ok);
-                    }
-                } catch (Exception e) { Journal.log("favCheck", e); }
-                callback(cb, out.toString());
-            }).start();
-        }
-
-        /** Deletes the private copy of a removed favourite (references are left alone). */
-        @JavascriptInterface
-        public void favRemove(String uri) {
-            try {
-                Uri u = Uri.parse(uri);
-                if (!FavProvider.AUTH.equals(u.getAuthority()) || u.getPathSegments().size() != 2) return;
-                File dir = new File(FavProvider.root(MainActivity.this), u.getPathSegments().get(0));
-                if (dir.getCanonicalPath().startsWith(FavProvider.root(MainActivity.this).getCanonicalPath() + File.separator)) AppFiles.deleteTree(dir);
-            } catch (Exception ignored) { /* best-effort cleanup */ }
-        }
-
-        /** Copies that no favourite refers to any more (e.g. after an undo window was cut short): set aside, not deleted (FavCopies.kt). */
-        @JavascriptInterface
-        public void favPrune(String keepJson) {
-            MirrorHost.prune(MainActivity.this, keepJson);
-        }
-
-        /** Keeps a picture the page made (web/thumbs.js) under its id. Answers {ok:true} or {error}. The input is
-         *  checked as if hostile: the id's form, the length before decoding, then the bytes themselves. */
-        @JavascriptInterface
-        public void thumbPut(String id, String b64, String cb) {
-            if (id == null || !AppFiles.THUMB_ID.matcher(id).matches() || b64 == null || b64.isEmpty() || b64.length() > AppFiles.THUMB_B64_MAX) { callback(cb, "{\"error\":\"bad\"}"); return; }
-            final File dir = files.thumbDir();
-            AppFiles.THUMB_IO.execute(() -> {
-                String res;
-                File tmp = new File(dir, id + ".tmp");
-                try {
-                    byte[] b = Base64.decode(b64, Base64.DEFAULT);
-                    if (b.length == 0 || b.length > AppFiles.THUMB_MAX || !AppFiles.isThumbImage(b, b.length)) res = "{\"error\":\"type\"}";
-                    else {
-                        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("mkdir");
-                        try (OutputStream os = new FileOutputStream(tmp)) { os.write(b); }
-                        if (!tmp.renameTo(new File(dir, id))) throw new IOException("rename");
-                        AppFiles.trimThumbs(dir);
-                        Log.i("Bitik", "thumb: saved " + b.length + " B");          // a size only: the emulator tests look for it
-                        res = "{\"ok\":true}";
-                    }
-                } catch (IllegalArgumentException e) {
-                    res = "{\"error\":\"type\"}";                            // not base64
-                } catch (Exception e) {
-                    Journal.log("thumbPut", e);                              // e.g. storage full
-                    res = "{\"error\":\"fail\"}";
-                } finally {
-                    //noinspection ResultOfMethodCallIgnored
-                    tmp.delete();
-                }
-                callback(cb, res);
-            });
-        }
-
-        /** Deletes the pictures with these ids (a JSON array; anything that is not an id is ignored). */
-        @JavascriptInterface
-        public void thumbDrop(String idsJson) {
-            final ArrayList<String> ids = new ArrayList<>();
-            try {
-                JSONArray a = new JSONArray(idsJson);
-                for (int i = 0; i < a.length() && i < 500; i++) { String s = a.optString(i, ""); if (AppFiles.THUMB_ID.matcher(s).matches()) ids.add(s); }
-            } catch (Exception e) { return; }
-            if (ids.isEmpty()) return;
-            final File dir = files.thumbDir();
-            AppFiles.THUMB_IO.execute(() -> {
-                int n = 0;
-                for (String s : ids) if (new File(dir, s).delete()) n++;
-                if (n > 0) Log.i("Bitik", "thumb: dropped " + n);
-            });
-        }
-
-        /** Deletes every picture (the setting was switched off). */
-        @JavascriptInterface
-        public void thumbClear() {
-            final File dir = files.thumbDir();
-            AppFiles.THUMB_IO.execute(() -> {
-                File[] fs = dir.listFiles();
-                AppFiles.deleteTree(dir);
-                Log.i("Bitik", "thumb: cleared " + (fs == null ? 0 : fs.length));
-            });
-        }
-
-        /** The pictures on disk as [[id, age in seconds], ...], so the page can mend its index after a crash or a
-         *  half-done delete. A write that was cut short (.tmp) is removed here once it is a minute old. */
-        @JavascriptInterface
-        public void thumbList(String cb) {
-            final File dir = files.thumbDir();
-            AppFiles.THUMB_IO.execute(() -> {
-                JSONArray out = new JSONArray();
-                File[] fs = dir.listFiles();
-                long now = System.currentTimeMillis();
-                if (fs != null) for (File f : fs) {
-                    long age = Math.max(0, (now - f.lastModified()) / 1000);
-                    if (AppFiles.THUMB_ID.matcher(f.getName()).matches()) { if (out.length() < 1000) out.put(new JSONArray().put(f.getName()).put(age)); }
-                    else if (age > 60) AppFiles.deleteTree(f);
-                }
-                callback(cb, out.toString());
-            });
-        }
-
-        /* The native copy of the page's localStorage (web/mirror.js, MirrorHost.kt, :core:data). Each call only puts its
-           work into a queue and returns; what fails there is in the journal and never reaches the page. */
-
-        /** At every page start: all copied values, {key: text}. Which keys are copied: KEYS in web/mirror.js. */
-        @JavascriptInterface
-        public void mirrorSnapshot(String values) {
-            MirrorHost.snapshot(MainActivity.this, values);
-        }
-
-        @JavascriptInterface
-        public void mirrorSet(String key, String text) {
-            MirrorHost.set(MainActivity.this, key, text);
-        }
-
-        @JavascriptInterface
-        public void mirrorRemove(String key) {
-            MirrorHost.remove(MainActivity.this, key);
-        }
-
-        /** Diagnostika: what the copy holds, in counts and fingerprints, once all calls before this one are written.
-         *  Answers through window.bitikCb: {stores: {key: [records, fingerprint]}, snapshot: ms, failures: n} or {error}. */
-        @JavascriptInterface
-        public void mirrorState(String cb) {
-            MirrorHost.state(MainActivity.this, json -> callback(cb, json));
-        }
-
-        @JavascriptInterface
-        public void copy(String text) {
-            runOnUiThread(() -> {
-                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Bitik", text));
-            });
-        }
-
-        /** Diagnostics sheet: what the page cannot know itself (app, Android, device, WebView, locale) and the
-         *  Android journal, as JSON. Runs on the bridge thread, so reading the journal file is fine here. */
-        @JavascriptInterface
-        @SuppressWarnings("deprecation")
-        public String diagInfo() {
-            JSONObject o = new JSONObject();
-            try {
-                try {
-                    PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0);
-                    o.put("app", p.versionName); o.put("code", Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : p.versionCode);
-                } catch (Exception e) { Journal.log("diagInfo.app", e); }
-                o.put("android", Build.VERSION.RELEASE); o.put("sdk", Build.VERSION.SDK_INT);
-                o.put("maker", Build.MANUFACTURER); o.put("model", Build.MODEL);
-                if (Build.VERSION.SDK_INT >= 26) {
-                    PackageInfo w = WebView.getCurrentWebViewPackage();
-                    if (w != null) { o.put("webview", w.packageName); o.put("webviewVersion", w.versionName); }
-                }
-                o.put("locale", Locale.getDefault().toLanguageTag());
-                o.put("journal", Journal.entries());
-            } catch (Exception e) { Journal.log("diagInfo", e); }
-            return o.toString();
-        }
-
-        @JavascriptInterface
-        public void diagClear() {
-            Journal.clear();
-        }
-
-        /** What the viewer shows now (kind, extension, size bucket), for a renderer crash record. */
-        @JavascriptInterface
-        public void diagNote(String kind, String ext, String size) {
-            Journal.setView(kind, ext, size);
-        }
-
-        @JavascriptInterface
-        public void saveFile(String name, String mime, String b64) {
-            final byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
-            runOnUiThread(() -> {
-                pendingBytes = bytes;
-                pendingName = name;
-                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType(mime);
-                i.putExtra(Intent.EXTRA_TITLE, name);
-                try { startActivityForResult(i, REQ_SAVE); }
-                catch (ActivityNotFoundException e) {
-                    pendingBytes = null;
-                    Toast.makeText(MainActivity.this, I18n.t(MainActivity.this, "save_fail"), Toast.LENGTH_LONG).show();
-                }
-            });
-        }
     }
 }
