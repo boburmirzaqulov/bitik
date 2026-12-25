@@ -3460,7 +3460,8 @@ async function gunzipAll(blob, gone){
       at += b.length;
     }
     const e = await step(w.close()); if (e) throw e;
-    await all; return { end: blob.size, out };
+    await all; if (over) throw new Error('toobig');          // only now is everything counted: the last piece alone can come to 64 MB
+    return { end: blob.size, out };
   };
   for (let at = 0;;) {
     let r = await one(at, Infinity); if (r && r.slow != null) r = await one(at, r.slow); if (!r) return null;

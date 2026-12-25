@@ -653,6 +653,13 @@ test('.gz and .tgz: several gzips in a row, or something after them, open; a dam
   const bad = gz(t, { level: 0 }); bad[bad.indexOf('a matni')] ^= 1; const p = await start('x.tgz', bad); assert.ok((await app.text(p)).includes(BAD)); await p.context().close();
 });
 
+test('.gz: too large is too large also where the unpacked bytes are read more slowly than they come', { timeout: 90000 }, async () => {
+  // as on a slow phone: the last piece is written long before what came out of it has been read and counted
+  const SLOW = `{ const read = ReadableStreamDefaultReader.prototype.read; let n = 0; ReadableStreamDefaultReader.prototype.read = function (...a) { return ++n % 16 ? read.apply(this, a) : new Promise(ok => setTimeout(ok, 8)).then(() => read.apply(this, a)); }; }`;
+  const big = gz(Buffer.alloc(160 * 2 ** 20)), page = await start('x.txt.gz', Buffer.concat([big, big]), { seed: SLOW });
+  assert.match(await app.text(page), /Fayl juda katta/); assert.equal(await page.textContent('#vName'), 'x.txt.gz'); quiet(page); await page.context().close();
+});
+
 test('a tar of links alone is a whole one with no files in it', { timeout: 60000 }, async () => {
   const page = await start('l.tar', tar([{ name: 'havola', link: 'boshqa.txt' }, { name: 'yana', link: 'x' }]));
   assert.match(await app.text(page), /Arxiv böş/); quiet(page); await page.context().close();
