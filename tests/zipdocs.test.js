@@ -71,11 +71,19 @@ test('the editor refuses such a .docx too, and keeps what is open', { timeout: 1
   const open = async (buffer, end) => { await page.evaluate(() => { window.__made = 0; }); await page.setInputFiles('#fileIn', { name: 'x.docx', mimeType: 'application/octet-stream', buffer }); await page.waitForFunction(s => new RegExp(s).test((document.querySelector('.toast') || {}).textContent), end, { timeout: 60000 }); };
   await open(make('docx'), 'oçildi'); assert.match(await page.textContent('#doc'), /salom/);
   // mammoth's older JSZip takes names as they are: a second name for the same part does not hide the first from the look
-  const twice = name => { const d = DOC.docx; return zip([...d.rest, { name: d.part, data: Buffer.concat([Buffer.from(d.xml()), Buffer.alloc(150 * MB, 32), Buffer.from(d.end)]), deflate: true, said: 1000 }, { name, data: d.xml() + d.end }]); };
-  for (const [what, buf] of [['a lie', make('docx', { fill: 150 * MB, main: { said: 1000 } })], ['too large', make('docx', { main: { said: 401 * MB } })], ['hidden', twice('a/../word/document.xml')], ['hidden by a dot', twice('./word/document.xml')]]) {
+  const twice = (lies, good, { count, main = lies } = {}) => {          // count: how many entries the directory says it has
+    const d = DOC.docx, b = zip([d.rest[0], { name: '_rels/.rels', data: rels('officeDocument', main) }, { name: lies, data: Buffer.concat([Buffer.from(d.xml()), Buffer.alloc(150 * MB, 32), Buffer.from(d.end)]), deflate: true, said: 1000 }, { name: good, data: d.xml() + d.end }]);
+    if (count) for (const at of [8, 10]) b.writeUInt16LE(count, b.length - 22 + at);
+    return b;
+  }, W = 'word/document.xml', A = 'a/../' + W;
+  for (const [what, buf] of [['a lie', make('docx', { fill: 150 * MB, main: { said: 1000 } })], ['too large', make('docx', { main: { said: 401 * MB } })], ['hidden', twice(W, A)], ['hidden by a dot', twice(W, './' + W)], ['hidden, the other order', twice(A, W)], ['hidden, 3 entries said', twice(W, A, { count: 3 })], ['hidden, 1 entry said', twice(W, A, { count: 1 })]]) {
     await open(buf, 'bölmadi'); await page.waitForTimeout(400); const n = await made(page); assert.ok(n <= BOUND, `${what}: ${n / MB} MB were unpacked`); assert.match(await page.textContent('#doc'), /salom/, what);
   }
-  assert.match(await toast(), /Bu faylni oçib bölmadi/); quiet(page); await page.context().close();
+  assert.match(await toast(), /Bu faylni oçib bölmadi/);
+  // one name twice, or written with a dot, is no reason
+  const d = DOC.docx, whole = { name: d.part, data: d.xml().replace('salom', 'butun') + d.end };
+  for (const list of [[whole, whole], [{ ...whole, name: './' + W }]]) { await open(make('docx'), 'oçildi'); await open(zip([...d.rest.slice(0, 1), { name: '_rels/.rels', data: rels('officeDocument', list[0].name) }, ...list]), 'oçildi'); assert.match(await page.textContent('#doc'), /butun/); }
+  quiet(page); await page.context().close();
 });
 
 test('a document that says itself that it is too large is refused, and one below the limit is not', { timeout: 240000 }, async () => {
@@ -142,7 +150,7 @@ test('XML over the limit: what is drawn counts in full, and what is not does not
     ['the part of another program as a header', item(rels('header', '../customXml/item1.xml'))],
     ['the same, written otherwise', item(rels('header', '../custom&#10;Xml/item1.xml'))],
     // the bytes C1 98 are an "X" for JSZip and for no one else
-    ['the same, in bytes that are no UTF-8', item(over)], ['the same, in UTF-16', item(Buffer.from('\ufeff' + rels('header', '../customXml/item1.xml'), 'utf16le'))],
+    ['the same, in bytes that are no UTF-8', item(over)], ['the same, in UTF-16', item(Buffer.from('\ufeff' + rels('header', '../customXml/item1.xml'), 'utf16le'))], ['the same, in UTF-16 without a byte order mark', item(Buffer.from(rels('header', '../customXml/item1.xml'), 'utf16le'))],
     ['the same, after a byte order mark and with detours', item('\ufeff' + rels('header', 'x/../../customXml/./item1.xml'))],
     // the library drops everything up to the last ?> of the line, and with it the beginning of this comment
     ['a second <?...?> in a comment that is none', zip([...DOC.docx.rest, { name: 'word/document.xml', data: Buffer.concat([Buffer.from(X + '<!--<?x ?>' + DOC.docx.xml().slice(X.length)), Buffer.alloc(70 * MB, 32), Buffer.from('<!-- -->' + DOC.docx.end)]), deflate: true }])],

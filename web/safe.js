@@ -226,15 +226,20 @@ async function unread(parts, stopped){
     return true;
   } catch { return false; }          // whatever is wrong with it, the look or the library says
 }
-/* How many entries the directory of a ZIP says it has. */
-function entries(u8){ for (let p = u8.length - 22; p >= 0; p--) if (u8[p] === 0x50 && u8[p + 1] === 0x4b && u8[p + 2] === 5 && u8[p + 3] === 6) return u8[p + 10] | u8[p + 11] << 8; return 0; }
+/* The ZIP as JSZip reads it. a/../x and x are one part here, of which the last one counts; mammoth's older JSZip has both, and we would look at the wrong one.
+   JSZip calls file() for every entry it finds, whatever the directory says about their number: that is where a part with a second name is seen. */
+async function loadZip(buf){
+  const z = new window.JSZip(), put = z.file, had = [];
+  z.file = function(name){ if (arguments.length > 1 && this.files[name]) had.push([name, this.files[name].unsafeOriginalName]); return put.apply(this, arguments); };
+  await z.loadAsync(buf); delete z.file;
+  if (had.some(([name, was]) => was !== z.files[name].unsafeOriginalName)) throw new Error('zip damaged');
+  return z;
+}
 /* A .docx or .pptx before its library has it, which holds all of its XML at once: throws 'toobig', or 'zip damaged' when a part is larger than it says.
    Whatever else is wrong with it, the library says. */
 async function checkZip(buf, stopped, slides){
-  let z; try { z = await window.JSZip.loadAsync(buf); } catch { return; }          // the libraries have the same JSZip
-  const files = Object.values(z.files), parts = files.filter(f => !f.dir && f._data && f._data.compressedContent), said = f => f._data.uncompressedSize;
-  // a/../x and x are one part here, and the last one of them counts; mammoth's older JSZip has both, and we would look at the wrong one
-  if (files.some(f => !f.dir && f.unsafeOriginalName !== f.name) && entries(new Uint8Array(buf)) > files.length) throw new Error('zip damaged');
+  let z; try { z = await loadZip(buf); } catch (e) { if (e.message === 'zip damaged') throw e; return; }          // the libraries have the same JSZip
+  const parts = Object.values(z.files).filter(f => !f.dir && f._data && f._data.compressedContent), said = f => f._data.uncompressedSize;
   const most = slides ? SLIDES_MAX : XML_MAX; let xml = 0, media = 0, free = FREE, idle = () => false;
   for (const f of parts) if (isXml(f.name)) xml += said(f); else media += said(f);
   if (!slides && xml > most && await unread(parts, stopped)) { idle = f => CUSTOM.test(f.name); xml = parts.reduce((n, f) => isXml(f.name) && !idle(f) ? n + said(f) : n, 0); }

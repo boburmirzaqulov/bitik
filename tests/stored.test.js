@@ -119,6 +119,13 @@ test('a list that could not be saved: nothing is deleted, and nobody says it is 
   await n.end();
 });
 
+test('a removal that cannot be written down is still finished while the app stays', { timeout: 60000 }, async () => {
+  const n = await start({ [FAV]: GOOD }, REMOVES + FULL(GONE)), p = n.page; await p.evaluate(() => { window.__full = true; });
+  await unstar(p, '00aa'); assert.match(await toastOf(p), /olib taşlandi/); assert.equal(await n.get(GONE), null); await p.click('.toast button');
+  await p.waitForTimeout(6000); assert.deepEqual(await removes(p), [], 'undone');
+  await unstar(p, '00aa'); await p.waitForTimeout(6000); assert.deepEqual((await removes(p)).map(id), ['00aa']); await n.end();
+});
+
 test('a star that cannot be saved does not delete a copy that the list has', { timeout: 60000 }, async () => {
   const own = { ...fav('00ee', 'a.txt'), src: 'x' }, n = await start({ [FAV]: JSON.stringify([own]) }, REMOVES + COPIES + FULL(FAV)), p = n.page;
   await n.open('qidiruv.txt'); await p.evaluate(() => { window.__full = true; }); await star(p); assert.match(await toastOf(p), /bölmadi/); assert.deepEqual(await removes(p), []); await n.end();

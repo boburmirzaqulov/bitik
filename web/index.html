@@ -1086,27 +1086,26 @@ const GKEY = 'bitik.fav.gone', OWN = 'content://uz.bitik.muharrir.fav/', FOLDER 
 const folderOf = uri => { const p = String(uri).startsWith(OWN) ? uri.slice(OWN.length).split('/') : []; return p.length === 2 && FOLDER.test(p[0]) ? p[0] : ''; };
 const goneIds = () => { try { const v = JSON.parse(localStorage.getItem(GKEY)); return Array.isArray(v) ? v.filter(x => typeof x === 'string' && FOLDER.test(x)) : []; } catch { return []; } };
 function setGone(id, on){
-  if (!id) return;
-  try { const l = goneIds().filter(x => x !== id); if (on) l.push(id); if (l.length) localStorage.setItem(GKEY, JSON.stringify(l)); else localStorage.removeItem(GKEY); } catch (e) { logErr('fav.gone', e); }
+  try { const l = goneIds().filter(x => x !== id); if (on) l.push(id); if (l.length) localStorage.setItem(GKEY, JSON.stringify(l)); else localStorage.removeItem(GKEY); return true; } catch (e) { logErr('fav.gone', e); return false; }
 }
-function finishGone(ids){
+function finishGone(ids, unwritten){          // unwritten: only this page knows of them
   try {
     const f = stored(FKEY), now = goneIds(); if (!f.whole) return;          // a list that cannot be read may name it
-    for (const id of ids) if (now.includes(id)) { setGone(id, false); if (NATIVE && NATIVE.favRemove && !f.v.some(x => folderOf(x.uri) === id)) NATIVE.favRemove(OWN + id + '/x'); }
+    for (const id of ids) if (unwritten || now.includes(id)) { setGone(id, false); if (NATIVE && NATIVE.favRemove && !f.v.some(x => folderOf(x.uri) === id)) NATIVE.favRemove(OWN + id + '/x'); }
   } catch (e) { logErr('fav.gone', e); }
 }
 function removeFav(e){
   const list = loadFav(), idx = list.findIndex(x => x.id === e.id); if (idx < 0) return;
   list.splice(idx, 1);
   if (!saveFav(list)) { toast(T('Tanlanganlar röyxatini saqlab bölmadi.')); return; }
-  const folder = e.copied ? folderOf(e.uri) : ''; setGone(folder, true);
+  const folder = e.copied ? folderOf(e.uri) : '', written = !folder || setGone(folder, true);
   syncFavBtn(); renderRecent();
   const row = $('#home').hidden ? null : [...$('#favList').children].find(li => li.dataset.id === e.id);
   animateOut(row, renderFav);
-  const timer = setTimeout(() => { pendingDelete.delete(e.id); if (folder) finishGone([folder]); }, 5500);
+  const timer = setTimeout(() => { pendingDelete.delete(e.id); if (folder) finishGone([folder], !written); }, 5500);
   pendingDelete.set(e.id, timer);
   toast(T('Tanlanganlardan olib taşlandi'), T('Qaytariş'), () => {
-    clearTimeout(pendingDelete.get(e.id)); pendingDelete.delete(e.id); setGone(folder, false);
+    clearTimeout(pendingDelete.get(e.id)); pendingDelete.delete(e.id); if (folder) setGone(folder, false);
     const l = loadFav(); if (!l.some(x => x.id === e.id)) { l.splice(Math.min(idx, l.length), 0, e); if (!saveFav(l)) toast(T('Tanlanganlar röyxatini saqlab bölmadi.')); }
     syncFavBtn(); renderFav(); renderRecent();
   }, 5000);
