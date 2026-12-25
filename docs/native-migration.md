@@ -251,9 +251,11 @@ Chromiumʼda oʻlchandi: ketma-ket ikkinchi oʻzgarish 45 soniyadan keyin ham di
 - **Room hozir buzilgan faylni oʻchiradi** (`BitikDatabase.kt:44`; 2.8.5 kodida tekshirildi). Oʻrniga `openHelperFactory` orqali oʻz
   ishlovchimiz beriladi.
 - **Nomaʼlum «boʻsh» degani emas.** Hech bir nusxa oʻqilmasa, «Birinçi faylni oçing» koʻrsatilmaydi va hech narsa oʻchirilmaydi.
-- **Tanlanganlarning shaxsiy nusxalarini faqat native tomon tozalaydi**, ombor butunligi tekshirilgandan keyin. Hozir sahifa har ochilganda
-  `favPrune` ga oʻzi oʻqigan roʻyxatni beradi (`index.html:3865`), roʻyxat oʻqilmasa esa `loadFav` boʻsh roʻyxat qaytaradi (`:996`): brauzerda
-  tekshirildi, buzilgan roʻyxat bilan `favPrune([])` chaqiriladi, bu hamma nusxani oʻchiradi. Bu xato 2.1-qadamda tuzatiladi.
+- **Tanlanganlarning shaxsiy nusxalarini faqat native tomon tozalaydi**, ombor butunligi tekshirilgandan keyin. 3.12.4 da buzilgan roʻyxat bilan
+  `favPrune([])` chaqirilar va hamma nusxa oʻchar edi. Tuzatildi: sahifa faqat butun roʻyxatni yuboradi, native tomon esa (`FavCopies.kt`) bir
+  haftadan eski ortiqcha nusxani oʻchirmaydi, bir oyga chetga oladi (`no_backup/fav.old`) va roʻyxatda yana chiqsa qaytaradi.
+- **Buzilgan roʻyxatdan ikki narsa qoladi**, 2.5-qadamdagi koʻchirish ikkalasini ham oʻqishi kerak: `localStorage` da uning matni (`<kalit>.bad`, 512
+  ming belgigacha), omborda oxirgi butun nusxasi (`web_value` dagi `<kalit>#kept`, `MirrorStore.kept`). Tiklangach ikkalasi oʻchiriladi.
 - **Bitta xabar koʻpi bilan bitta tanlanganni olib tashlaydi.** Interfeysda ommaviy oʻchirish yoʻq (`removeFav`, `index.html:1060`), demak
   bundan koʻpi — xato: ortiqchasi saqlanadi, jurnalga soni yoziladi.
 

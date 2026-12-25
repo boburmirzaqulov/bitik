@@ -134,6 +134,33 @@ class MirrorStoreTest {
         assertEquals(List(2) { "set java.lang.IllegalArgumentException" }, failed); assertEquals(2, store.state()!!.failures)
     }
 
+    @Test fun `the last good text of a list survives its damage and its loss, beside what the page has now`() {
+        val good = mapOf(WebKeys.FAVOURITES to Samples.FAVOURITES, WebKeys.RECENT to Samples.RECENT, WebKeys.POSITIONS to Samples.POSITIONS)
+        val damage = listOf<(String) -> String?>({ null }, { "" }, { "null" }, { it.dropLast(20) }, { if (it[0] == '[') "{}" else "[]" }, { if (it[0] == '[') """[{"name":"a.pdf"}]""" else """{"a.pdf|1":5}""" })
+        for ((key, text) in good) for (harm in damage) for (whole in listOf(false, true)) {
+            val bad = harm(text)
+            store.set(key, text)
+            assertEquals("", store.kept(key), "nothing happened yet")
+            if (whole) snapshot(*listOfNotNull(bad?.let { key to it }).toTypedArray()) else if (bad == null) store.remove(key) else store.set(key, bad)
+            assertEquals(text, store.kept(key), "$key ${bad?.length}")
+            check(*listOfNotNull(bad?.let { key to it }).toTypedArray())          // the copy itself is what the page has, and says nothing of the other
+            // a list begun anew does not replace it, not even when it is lost too
+            val small = if (text[0] == '[') """[{"uri":"content://d/1"}]""" else """{"a|1":{}}"""
+            store.set(key, small); store.remove(key)
+            snapshot("bitik.lang" to "uz"); restart()
+            assertEquals(text, store.kept(key))
+            db.close(); file.delete(); start()
+        }
+    }
+
+    @Test fun `a healthy change keeps nothing, nor does a key that is no list`() {
+        store.set(WebKeys.FAVOURITES, Samples.FAVOURITES); store.set(WebKeys.FAVOURITES, "[]"); store.set(WebKeys.FAVOURITES, "[")
+        store.set(WebKeys.THUMBNAILS, Samples.THUMBNAILS); store.remove(WebKeys.THUMBNAILS); store.set("bitik.lang", "uz"); store.remove("bitik.lang")
+        for (key in WebKeys.ALL) assertEquals("", store.kept(key), key)
+        assertEquals(emptyList(), failed)
+        db.close(); assertNull(store.kept(WebKeys.FAVOURITES), "unknown is not none"); start()
+    }
+
     @Test fun `only the keys of the list are taken`() {
         val others = listOf("bitik.doc.v1", "bitik.errlog.v1", "bitik.yangi", "boshqa", "")
         for (key in others) store.set(key, "x")
