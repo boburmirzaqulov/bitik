@@ -130,8 +130,12 @@ internal abstract class FillsWidth : MeasurePolicy {
     final override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int = ceil(wide(measurables) { it.maxIntrinsicWidth(height) }).toInt()
 }
 
-/** These constraints, or, where they have no greatest width, the same with [natural] for it. */
-internal inline fun Constraints.bounded(natural: () -> Float): Constraints = if (hasBoundedWidth) this else copy(maxWidth = max(minWidth, ceil(natural()).toInt()))
+/**
+ * These constraints, or, where they have no greatest width, the same with [natural] for it, as far as Constraints can hold it: they have
+ * 31 bits for both sides together, 262,142 px at most, and a name of 10,000 letters in one line is longer. An exception there was an app that closes.
+ */
+internal inline fun Constraints.bounded(natural: () -> Float): Constraints =
+    if (hasBoundedWidth) this else Constraints.fitPrioritizingWidth(minWidth, max(minWidth, ceil(natural()).toInt().coerceAtMost(Constraints.Infinity - 1)), minHeight, maxHeight)
 
 /**
  * By how much of a pixel the exact place of a picture lies behind (positive) or before the whole pixel that its layout put it on:

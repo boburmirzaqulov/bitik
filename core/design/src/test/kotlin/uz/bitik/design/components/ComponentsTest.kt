@@ -2,6 +2,7 @@ package uz.bitik.design.components
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
@@ -84,6 +85,17 @@ class ComponentsTest {
         state.show("a", ms = 60_000)
         Thread.sleep(20)
         assertTrue(assertNotNull(state.shown).left() in 1..59_985)
+    }
+
+    // ---------- a room without an edge ----------
+    @Test fun `a room without an edge gets the width of its things, as far as constraints can hold it`() {
+        assertEquals(Constraints(maxWidth = 300), Constraints(maxWidth = 300).bounded { error("it has an edge") })
+        assertEquals(Constraints(maxWidth = 413, maxHeight = 900), Constraints(maxHeight = 900).bounded { 412.2f })
+        assertEquals(500, Constraints(minWidth = 500).bounded { 412f }.maxWidth)
+        for (high in listOf(900, Constraints.Infinity)) for (wide in listOf(262_143f, 300_000f, 1e12f)) {          // a name of 10,000 letters
+            val room = Constraints(maxHeight = high).bounded { wide }
+            assertTrue(room.hasBoundedWidth && room.maxWidth in 262_000..262_142, "$wide px: $room")
+        }
     }
 
     // ---------- the line under a toast's action ----------

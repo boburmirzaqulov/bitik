@@ -10,6 +10,20 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Test
 
+/** tests/fixtures/font-scale.json, read. */
+internal object FontScale {
+    private val json = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "settings.gradle.kts").isFile }
+        .resolve("tests/fixtures/font-scale.json").readText()
+    private fun numbers(list: String) = list.split(',').map { it.trim().toDouble() }
+    val sizes = numbers(Regex(""""sp": \[([^]]*)]""").find(json)!!.groupValues[1])
+
+    /** The font sizes of one Android version: scale to the dp of every size in [sizes]. */
+    fun table(android: String): Map<Double, List<Double>> {
+        val body = Regex(""""$android": \{([^}]*)}""").findAll(json).last().groupValues[1]          // the first "14" is the version of the tool
+        return Regex(""""([\d.]+)": \[([^]]*)]""").findAll(body).associate { it.groupValues[1].toDouble() to numbers(it.groupValues[2]) }
+    }
+}
+
 /**
  * tests/fixtures/font-scale.json is Android's own answer to "how large are N sp" (made by its FontScaleConverterFactory,
  * see tests/lib/font-scale-fixture.js), and the browser tests give it to the web pages. Here the same numbers are held
@@ -17,16 +31,8 @@ import org.junit.Test
  * the same text sizes, and an update of Compose that brings another table does not pass unnoticed.
  */
 class FontScaleFixtureTest {
-    private val json = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "settings.gradle.kts").isFile }
-        .resolve("tests/fixtures/font-scale.json").readText()
-    private fun numbers(list: String) = list.split(',').map { it.trim().toDouble() }
-    private val sizes = numbers(Regex(""""sp": \[([^]]*)]""").find(json)!!.groupValues[1])
-
-    /** The font sizes of one Android version: scale to the dp of every size in [sizes]. */
-    private fun table(android: String): Map<Double, List<Double>> {
-        val body = Regex(""""$android": \{([^}]*)}""").findAll(json).last().groupValues[1]          // the first "14" is the version of the tool
-        return Regex(""""([\d.]+)": \[([^]]*)]""").findAll(body).associate { it.groupValues[1].toDouble() to numbers(it.groupValues[2]) }
-    }
+    private val sizes = FontScale.sizes
+    private fun table(android: String) = FontScale.table(android)
 
     private fun compose(scale: Double, sp: Double) = with(Density(1f, scale.toFloat())) { sp.sp.toPx().toDouble() }
     private fun furthest(scale: Double, dp: List<Double>) = sizes.indices.maxOf { abs(compose(scale, sizes[it]) - dp[it]) }

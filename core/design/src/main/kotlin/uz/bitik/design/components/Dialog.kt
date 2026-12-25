@@ -122,7 +122,13 @@ private fun DialogPanel(title: String, modifier: Modifier, room: DialogRoom, scr
  */
 internal val LocalExactWidth = compositionLocalOf<ExactRoom?> { null }
 
-/** The room between the paddings of a dialog in the middle of a [screen], for one of its parts that is shown without the dialog (a preview): as wide as the dialog leaves it, to the pixel and before rounding. */
+/** Made for the previews of the gallery, which are another module; a screen of the app has no use for it, and the compiler says so. */
+@RequiresOptIn("Only for the previews of the gallery", RequiresOptIn.Level.ERROR)
+@Retention(AnnotationRetention.BINARY)
+annotation class ForPreviews
+
+/** The room between the paddings of a dialog in the middle of a [screen], for one of its parts that is shown without the dialog: as wide as the dialog leaves it, to the pixel and before rounding. */
+@ForPreviews
 @Composable
 fun DialogContentRoom(screen: Dp, content: @Composable () -> Unit) {
     val exact = remember { ExactRoom() }

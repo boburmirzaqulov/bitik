@@ -110,7 +110,7 @@ internal fun WrappingText(text: String, style: TextStyle, modifier: Modifier = M
     if (marked == text && last == null) return BitikText(text, style, modifier, color)          // nearly every text
     val measurer = rememberTextMeasurer(cacheSize = 4)
     val drawn = style.browserAscent()
-    val lines = remember(measurer, text, marked, drawn, last) { WebLines(measurer, text, marked, drawn, last = last) }
+    val lines = remember(measurer, text, marked, drawn, last) { WebLines(measurer, text, marked, drawn, last = last).also { last?.of(it) } }
     Spacer(modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }.drawBehind { lines.draw(this, color) }.then(WebLinesElement(lines)))
 }
 
@@ -121,21 +121,23 @@ internal fun WrappingText(text: String, style: TextStyle, modifier: Modifier = M
  */
 @Stable
 internal class LastLine {
-    /** The right edge of its last letter, with its fraction. */
-    var right: Float by mutableFloatStateOf(0f)
-        private set
-    /** The top of its box and its baseline, from the top of the text. */
-    var top: Int by mutableIntStateOf(0)
-        private set
-    var baseline: Int by mutableIntStateOf(0)
+    /** The right edge of its last letter, with its fraction; the top of its box and its baseline, from the top of the text; how high the text is. */
+    data class At(val right: Float, val top: Int, val baseline: Int, val height: Int)
+
+    var at: At by mutableStateOf(At(0f, 0, 0, 0))
         private set
     var lower: Int by mutableIntStateOf(0)
+    private var lines: WebLines? = null
 
-    fun measured(text: TextLayoutResult) {
+    fun of(lines: WebLines) { this.lines = lines }
+    fun measured(text: TextLayoutResult) { at = place(text) }
+
+    /** Where it would be in a room [width] pixels wide: for a layout that is only asked how high it would be. Changes nothing. */
+    fun asked(width: Int, density: Density): At = lines?.let { place(it.at(width, 0, density).text) } ?: at
+
+    private fun place(text: TextLayoutResult): At {
         val line = text.lineCount - 1
-        right = text.letters(line).maxOfOrNull { text.getBoundingBox(it).right } ?: 0f
-        top = text.getLineTop(line).roundToInt()
-        baseline = text.getLineBaseline(line).roundToInt()
+        return At(text.letters(line).maxOfOrNull { text.getBoundingBox(it).right } ?: 0f, text.getLineTop(line).roundToInt(), text.getLineBaseline(line).roundToInt(), text.size.height)
     }
 }
 
@@ -164,7 +166,7 @@ private class WebLinesNode(var lines: WebLines) : Modifier.Node(), LayoutModifie
  * (`-webkit-line-clamp`): what does not fit into them is not shown, and the last line ends in "…" ([ClampedText]).
  */
 @Stable
-private class WebLines(private val measurer: TextMeasurer, private val text: String, private val marked: String, private val style: TextStyle, private val most: Int = Int.MAX_VALUE, private val last: LastLine? = null, private val room: ExactRoom? = null) {
+internal class WebLines(private val measurer: TextMeasurer, private val text: String, private val marked: String, private val style: TextStyle, private val most: Int = Int.MAX_VALUE, private val last: LastLine? = null, private val room: ExactRoom? = null) {
     /** A text laid out, and where the "…" after its last line goes, if it has more lines than it may show. */
     class Laid(val text: TextLayoutResult, val dots: TextLayoutResult? = null, val dotsAt: Offset = Offset.Zero)
 
@@ -300,11 +302,12 @@ internal fun ExactRoom?.or(whole: Int): Float = this?.px?.takeIf { abs(it - whol
  */
 @Composable
 internal fun ClampedText(text: String, style: TextStyle, color: Color, lines: Int, modifier: Modifier = Modifier, room: ExactRoom? = null) {
-    val marked = remember(text) { withWebBreaks(text) }
+    val shown = text.take(LINE_MOST * lines)          // see CutText
+    val marked = remember(shown) { withWebBreaks(shown) }
     val drawn = style.browserAscent()
     val leftToRight = remember(drawn) { drawn.copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.Left) }
     val measurer = rememberTextMeasurer(cacheSize = 6)
-    val laid = remember(measurer, text, marked, leftToRight, lines, room) { WebLines(measurer, text, marked, leftToRight, lines, room = room) }
+    val laid = remember(measurer, shown, marked, leftToRight, lines, room) { WebLines(measurer, shown, marked, leftToRight, lines, room = room) }
     Spacer(modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }.drawBehind { laid.draw(this, color) }.then(WebLinesElement(laid)))
 }
 
@@ -321,11 +324,22 @@ internal fun ClampedText(text: String, style: TextStyle, color: Color, lines: In
  * letter ends. Not cut off with a clip: the "j" after a cut reaches back under the letter before it, and its hook stayed in the
  * picture. As in [ClampedText], the page's direction decides where a line starts and where the dots stand, whatever the letters.
  *
+ * Of a text with more than [LINE_MOST] letters only so many are laid out. An app that passes a file may call it what it likes, and asking
+ * Android where each letter ends takes as long as their number squared: a name of ten thousand letters held the renderer of the previews for many seconds.
+ *
  * A screen reader reads the whole text, as on the web. The gallery's layout check cannot ask a drawing where a text was cut: it
  * finds [CutLineNode] by its name and reads [CutLine].
  */
 @Composable
-internal fun CutText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = BitikTheme.colors.ink, room: ExactRoom? = null) {
+internal fun CutText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = BitikTheme.colors.ink, room: ExactRoom? = null) =
+    if (text.length <= LINE_MOST) CutLineOf(text, style, modifier, color, room)
+    else CutLineOf(text.take(LINE_MOST), style, modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }, color, room)
+
+/** Twice as long as the longest name of a file (255), and wider than a phone in the narrowest letters. */
+private const val LINE_MOST = 512
+
+@Composable
+private fun CutLineOf(text: String, style: TextStyle, modifier: Modifier, color: Color, room: ExactRoom?) {
     val drawn = style.browserAscent()
     val leftToRight = remember(drawn) { drawn.copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.Left) }
     val measurer = rememberTextMeasurer(cacheSize = 2)

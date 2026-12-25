@@ -208,7 +208,7 @@ private class RecentRowLayout(private val star: Boolean, private val time: Boole
             name.placeRelative(x.text, y.name)
             meta.placeRelative(x.text, y.meta)
             mark?.placeRelative(x.text, (lastTop + (last - mark.height) / 2f).roundToInt())
-            clock?.placeRelative(x.text + if (mark == null) 0 else mark.width + BitikSpace.gap6.roundToPx(), lastTop.roundToInt())
+            clock?.placeRelative(timeUnder(x.textExact, star), lastTop.roundToInt())
         }
     }
 }
@@ -256,6 +256,12 @@ internal fun Density.recentRowColumns(width: Int, star: Boolean, clock: Int?): R
     if (star || clock != null) end -= BitikSpace.gap12.toPx()
     return RowColumns(home.rowPaddingStart.roundToPx(), text, (end - text).coerceAtLeast(0f), starX, clockX)
 }
+
+/**
+ * Where the time begins that stands under the two texts, which begin at [text]: behind the star, if there is one, and its gap. Added before it
+ * is rounded: with a star of 46 px for 45.5 and a gap of 20 for 19.5 it stood 1.5 px too far right on a phone of 3.25 px per dp.
+ */
+internal fun Density.timeUnder(text: Float, star: Boolean): Int = (text + if (star) (BitikDimens.Icon.rowState + BitikSpace.gap6).toPx() else 0f).roundToInt()
 
 /** The height of a row, at least 56 dp and more when the text is larger ([exact] before rounding), and the tops of its two lines and its tile ([tileExact] before rounding). */
 internal data class RowLines(val height: Int, val name: Int, val meta: Int, val exact: Float, val tileExact: Float) {

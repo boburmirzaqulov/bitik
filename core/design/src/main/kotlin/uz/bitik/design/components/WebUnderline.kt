@@ -64,9 +64,10 @@ internal class WebUnderline(private val top: Float, private val height: Float, p
                 it.transform(Matrix().apply { setScale(fontPx / FONT_UNITS, fontPx / FONT_UNITS) })
             }
             // Which part of a letter counts begins half a pixel under the line's upper edge: measured with a "y", whose slanted stroke tells
-            // it, in Chromium at 54 sizes from 30 to 100 px: this puts every gap of them where it is, and without the half 12 were a pixel off.
-            // One thing is left out: where the band begins between .069 and .075 em under the baseline (letters of 48 or of 60 to 65 px), Chromium
-            // takes the "y" to be up to .2 px wider than it is. That is one column of the line when the gap ends that near to a half.
+            // it, in Chromium at 141 sizes from 30 to 100 px: at 123 of them its gap ends within .03 px of where this puts it, and "ş" at all.
+            // One thing is left out: where the band begins between .070 and .075 em under the baseline (letters of 33.5 to 35, 47 to 49.5 and 60.5
+            // to 64 px), Chromium takes the "y" to be .03 to .15 px wider than it is. That is one column of the line when the gap ends that near to
+            // a half. At any size a gap may end nearer to a half than the places of the letters are known on both sides, some hundredths of a pixel.
             val band = Path().apply { addRect(-fontPx, top + .5f, width + fontPx, top + thick, Path.Direction.CW) }
             letters.op(band, Path.Op.INTERSECT)
             return WebUnderline(top, floor(thick).coerceAtLeast(1f), width, lineAround(contours(letters), width, thick))

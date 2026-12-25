@@ -1,5 +1,5 @@
 [
   { "target": "toast-action", "variant": "w394d325-light-t130-uz", "native": "3245ba0507f96cf3", "piece": "627389c2e5df65fa",
-    "reason": "looked at: one column of the line under \"Qaytariş\", 3 px beside the tail of the y (264 on the web, 263 here), and nothing else. Chromium takes the y to be wider than it is where the line begins .069 to .075 em under the baseline (measured at 40 sizes of text): here by .1 px, and the gap ends at 263.46",
+    "reason": "looked at: one column of the line under \"Qaytariş\", 3 px beside the tail of the y (264 on the web, 263 here), and nothing else. Chromium takes the y to be wider than it is where the line begins .070 to .075 em under the baseline (18 of 141 sizes of text measured, by .03 to .15 px, WebUnderline.kt): here by .13 px, so its gap ends at 263.59 there and at 263.46 here",
     "checks": { "text \"Qaytariş\" letters": 0.35 } }
 ]

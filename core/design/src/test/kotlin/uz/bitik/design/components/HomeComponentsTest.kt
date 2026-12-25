@@ -133,6 +133,11 @@ class HomeComponentsTest {
     }
 
     /** The boxes of the spec sheets of recent-row at 360 and 412 dp: 12, 60, 258.52 and 278.52 dp of 328, the last two 52 dp on. */
+    /** The owner's phone at 180 %: the texts begin at 211.25 px, the star is 45.5 px wide and the gap 19.5. */
+    @Test fun `the time under the texts stands behind the star by exact lengths`() = with(Density(3.25f, 1.8f)) {
+        assertEquals(276, timeUnder(211.25f, star = true)); assertEquals(211, timeUnder(211.25f, star = false))
+    }
+
     @Test fun `a row puts its things where the browser does`() = with(Density(2.625f)) {
         assertEquals(RowColumns(tile = 32, textExact = 157.5f, textRoom = 489.5f, star = 679, clock = 731), recentRowColumns(861, star = true, clock = 94))
         assertEquals(RowColumns(tile = 32, textExact = 157.5f, textRoom = 625.5f, star = 815, clock = 867), recentRowColumns(997, star = true, clock = 94))

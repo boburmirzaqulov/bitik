@@ -33,6 +33,7 @@ import uz.bitik.design.BitikType
 import uz.bitik.design.components.ActionSheetPanel
 import uz.bitik.design.components.BitikToast
 import uz.bitik.design.components.DialogContentRoom
+import uz.bitik.design.components.ForPreviews
 import uz.bitik.design.components.DialogPanel
 import uz.bitik.design.components.NameDialogContent
 import uz.bitik.design.components.NameDialogWords
@@ -146,6 +147,7 @@ private fun panelWidth() = min(BitikDimens.dialog.maxWidth, screenWidth() - Biti
  * in the middle of the screen, and its content 18 dp inside of it. At 412 dp and 2.625 px per dp those edges fall on 116 and 966 px
  * (`contentEdges` of the design system), 850 px apart, where 324 dp are 850.5: the design system's own room, with both of these.
  */
+@OptIn(ForPreviews::class)
 @Composable
 private fun Field(text: String, source: MutableInteractionSource = remember { MutableInteractionSource() }) {
     val screen = screenWidth()

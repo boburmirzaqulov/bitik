@@ -143,16 +143,26 @@ private class TextWithActionLayout(private val last: LastLine, private val label
     override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = max(word, ceil(actionWidth()).toInt())
     override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = measurables[0].maxIntrinsicWidth(height) + ceil(actionWidth()).toInt()
 
+    // Asked how high it would be, it neither counts with the last line it was drawn with nor writes down one for others to draw with.
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int = last.asked(width, this).let { line(it, beside(it, width)) }.height.roundToInt()
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int = minIntrinsicHeight(measurables, width)
+
+    /** Whether the action has room behind the last word, */
+    private fun Density.beside(end: LastLine.At, wide: Int): Boolean = wide == Constraints.Infinity || end.right + actionWidth() <= wide
+    /** and the heights that come of it. */
+    private fun Density.line(end: LastLine.At, beside: Boolean) = ActionLine(
+        above = if (beside) end.top else end.height,
+        lastUp = if (beside) end.baseline - end.top else 0, lastDown = if (beside) end.height - end.baseline else 0,
+        letters, baseline, BitikDimens.viewer.toastActionPaddingV.toPx(),
+    )
+
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val sizes = BitikDimens.viewer
         val text = measurables[0].measure(Constraints(maxWidth = constraints.maxWidth))
         val wide = if (constraints.hasBoundedWidth) constraints.maxWidth else text.width + ceil(actionWidth()).toInt()
-        val beside = last.right + actionWidth() <= wide
-        val line = ActionLine(
-            above = if (beside) last.top else text.height,
-            lastUp = if (beside) last.baseline - last.top else 0, lastDown = if (beside) text.height - last.baseline else 0,
-            letters, baseline, sizes.toastActionPaddingV.toPx(),
-        )
+        val end = last.at
+        val beside = beside(end, wide)
+        val line = line(end, beside)
         // The toast hangs from the bottom of the screen ([toastRoom]): places are counted from there, and a half goes down on the screen.
         val under = sizes.toastPaddingV.toPx()
         val from = line.height + under - fromWholeEnd(under)          // from the content's lower edge, a whole pixel, up to where its first line begins
@@ -160,8 +170,8 @@ private class TextWithActionLayout(private val last: LastLine, private val label
         told.tell(line.height, height)
         fun y(exact: Float) = height - fromWholeEnd(from - exact)
         val top = y(0f)
-        last.lower = if (beside) y(line.lastTop) - top - last.top else 0
-        val left = at.x + (if (beside) last.right else 0f) + sizes.toastActionMarginStart.toPx()
+        last.lower = if (beside) y(line.lastTop) - top - end.top else 0
+        val left = at.x + (if (beside) end.right else 0f) + sizes.toastActionMarginStart.toPx()
         val x = left.roundToInt()
         val boxTop = y(line.boxTop)
         val word = left + sizes.toastActionPaddingH.toPx()
@@ -218,24 +228,43 @@ private class NarrowestNode(var width: Density.() -> Int) : Modifier.Node(), Lay
  * one: half a pixel is lost there, not won ([fromWholeEnd]; 52.5 px at 2.625 are 52). [told]: what the text's height has more than its
  * whole pixels, when there is an action in it. [at]: where the text begins on the screen, by the part of a pixel.
  */
-private fun Modifier.toastRoom(told: ExactHeight, at: SubPixel) = layout { measurable, constraints ->
-    val sizes = BitikDimens.viewer
-    val paddings = sizes.toastPaddingH.toPx() * 2
-    val natural = measurable.maxIntrinsicWidth(Constraints.Infinity)
-    val width = if (!constraints.hasBoundedWidth) natural + paddings
-    else toastWidth(measurable.minIntrinsicWidth(Constraints.Infinity), natural, constraints.maxWidth, paddings, sizes.toastWidthInset.toPx(), isTextLarger)
-    val above = sizes.toastPaddingV.toPx()
-    val below = fromWholeEnd(above)
-    // Its host puts it in the middle of the screen ([ToastHost]): where its text begins there, to the part of a pixel.
-    val textX = (paddings / 2).roundToInt()
-    if (constraints.hasBoundedWidth) ((constraints.maxWidth - width) / 2).let { left -> at.set(left + paddings / 2, left.roundToInt() + textX, 0f, 0) }
+private fun Modifier.toastRoom(told: ExactHeight, at: SubPixel): Modifier = this then ToastRoomElement(told, at)
+private data class ToastRoomElement(val told: ExactHeight, val at: SubPixel) : ModifierNodeElement<ToastRoomNode>() {
+    override fun create() = ToastRoomNode(told, at)
+    override fun update(node: ToastRoomNode) { node.told = told; node.at = at }
+}
+private class ToastRoomNode(var told: ExactHeight, var at: SubPixel) : Modifier.Node(), LayoutModifierNode {
+    private fun Density.paddings() = BitikDimens.viewer.toastPaddingH.toPx() * 2
+    private fun Density.above() = BitikDimens.viewer.toastPaddingV.toPx()
+
+    private fun Density.width(text: IntrinsicMeasurable, screen: Int): Float {
+        val natural = text.maxIntrinsicWidth(Constraints.Infinity)
+        return if (screen == Constraints.Infinity) natural + paddings()
+        else toastWidth(text.minIntrinsicWidth(Constraints.Infinity), natural, screen, paddings(), BitikDimens.viewer.toastWidthInset.toPx(), isTextLarger)
+    }
+
     // The browser breaks the lines at this very width, half a pixel or not. Rounded up with the toast, it would sometimes let
     // one more word into a line. (The hundredth: what was added above may come back a hair smaller.)
-    val room = floor(width - paddings + .01f).toInt().coerceAtLeast(0)
-    val high = if (constraints.hasBoundedHeight) (constraints.maxHeight - ceil(2 * above).toInt()).coerceAtLeast(0) else Constraints.Infinity
-    val text = measurable.measure(Constraints(minWidth = room, maxWidth = room, maxHeight = high))
-    val height = fromWholeEnd(text.height + told.spare + 2 * above)
-    layout(width.roundToInt(), height) { text.place(textX, height - below - text.height) }
+    private fun Density.room(width: Float): Int = floor(width - paddings() + .01f).toInt().coerceAtLeast(0)
+
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val width = width(measurable, constraints.maxWidth)
+        val below = fromWholeEnd(above())
+        // Its host puts it in the middle of the screen ([ToastHost]): where its text begins there, to the part of a pixel.
+        val textX = (paddings() / 2).roundToInt()
+        if (constraints.hasBoundedWidth) ((constraints.maxWidth - width) / 2).let { left -> at.set(left + paddings() / 2, left.roundToInt() + textX, 0f, 0) }
+        val room = room(width)
+        val high = if (constraints.hasBoundedHeight) (constraints.maxHeight - ceil(2 * above()).toInt()).coerceAtLeast(0) else Constraints.Infinity
+        val text = measurable.measure(Constraints(minWidth = room, maxWidth = room, maxHeight = high))
+        val height = fromWholeEnd(text.height + told.spare + 2 * above())
+        return layout(width.roundToInt(), height) { text.place(textX, height - below - text.height) }
+    }
+
+    // Only asked, it writes nothing down: the toast on the screen reads [at] and [told] when it is drawn.
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int = (measurable.minIntrinsicWidth(height) + paddings()).roundToInt()
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int = (measurable.maxIntrinsicWidth(height) + paddings()).roundToInt()
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int = fromWholeEnd(measurable.minIntrinsicHeight(room(width(measurable, width))) + 2 * above())
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int = minIntrinsicHeight(measurable, width)
 }
 
 /**
