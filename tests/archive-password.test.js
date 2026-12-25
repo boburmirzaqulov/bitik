@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const app = require('./lib/app');
-const { rar5, rar4, name4, zip } = require('./lib/archives');
+const { rar5, rar4, name4, zip, crc32 } = require('./lib/archives');
 
 let browser;
 before(async () => { app.requireBuild(); browser = await app.launch(); });
@@ -116,6 +116,9 @@ test('passwords in Cyrillic and in the new Uzbek letters, and one of more than 2
     const page = await start('c.rar', make(files(pw), { headerPw: pw }));
     await enter(page, pw); await shows(page, 'salom.txt', 'salom dunyo'); await page.context().close();
   }
+  // RAR uses the first 127 characters: whoever locked the archive with 140 can open it with 140
+  const long = 'q'.repeat(140), five = await start('q.rar', rar5(files(long.slice(0, 127)), { headerPw: long.slice(0, 127) }));
+  await enter(five, long); await shows(five, 'salom.txt', 'salom dunyo'); await five.context().close();
   const page = await start('u.rar', fixture('rar4-long-password.rar'));
   await enter(page, LONG); await shows(page, 'uzun.txt', 'uzun parol bilan'); await page.context().close();
 });
@@ -151,6 +154,28 @@ test('a right password is never called wrong: damaged files, no check value, a d
   page = await start('n.rar', rar5(files(PW), { headerPw: PW, check: false }));
   await enter(page, 'xato'); assert.match(await app.text(page), UNSURE);
   await enter(page, PW); await shows(page, 'salom.txt', 'salom dunyo'); await page.context().close();
+});
+
+test('many wrong passwords on small packed files: none is taken for right', { timeout: 300000 }, async () => {
+  /* Random bytes for a packed file: that is what a wrong password makes of any. libarchive unpacks some of them to a whole file. The same bytes
+     are also a damaged file, or one packed in an unknown way, whose password is right: what is said has to be true of it too. */
+  const noise = n => crypto.createHash('shake256', { outputLength: n }).update('k' + n).digest();
+  const one = (make, size, n, more) => make([{ name: 'a.txt', data: 'x'.repeat(size), packed: noise(n), method: 3, dict: 1, pw: 'togri', ...more }]);
+  for (const [what, buf] of [['RAR4, 60 bytes', one(rar4, 60, 48)], ['RAR4, 1000 bytes', one(rar4, 1000, 500)], ['RAR5, no check value', one(rar5, 60, 48, { check: false, lg2: 4 })], ['RAR5, a damaged one', one(rar5, 1000, 500, { check: 'broken', lg2: 4 })]]) {
+    const page = await start('w.rar', buf);
+    for (let k = 0; k < 40; k++) { await enter(page, 'xato' + k); assert.match(await app.text(page), UNABLE, what + ': password ' + k); }
+    await enter(page, 'togri'); assert.match(await app.text(page), UNABLE, what);
+    quiet(page); await page.context().close();
+  }
+});
+
+test('more passwords in one archive than can be tried: a wrong one is not taken for right', { timeout: 120000 }, async () => {
+  const many = Array.from({ length: 70 }, (_, i) => ({ name: i + '.txt', data: 'fayl ' + i, pw: i ? 'p' + i : PW, salt: 's' + i }));
+  const page = await start('t.rar', rar5(many));
+  await enter(page, 'xato'); assert.match(await app.text(page), UNSURE);          // not "wrong": not all of them were asked
+  await enter(page, PW); await shows(page, '0.txt', 'fayl 0');
+  await tap(page, '69.txt'); assert.match(await app.text(page), OTHER); await enter(page, 'p69'); assert.equal(await app.text(page), 'fayl 69');
+  await page.context().close();
 });
 
 test('cut off, one part of several, too large, unknown ways: each is called what it is', { timeout: 240000 }, async () => {
@@ -223,6 +248,76 @@ test('ZIP: ZipCrypto and AES as before; the password is tried on a file that is 
   }
 });
 
+test('a "solid" mark on the first packed file, after files that are only stored or empty', { timeout: 120000 }, async () => {
+  const solid = fixture('rar5-solid.rar'), packed = { name: 'birinchi.zzz', size: 4096, packed: solid.subarray(68, 445), method: 5, solid: true, dict: 3, crc: 2115220166, pw: PW };
+  for (const first of [{ name: 'rasm.txt', data: 'saqlangan', pw: PW }, { name: 'bosh.txt', data: '', pw: PW }]) {
+    const page = await start('s.rar', rar5([first, packed], { solid: true }));
+    await enter(page, PW); await tap(page, 'birinchi'); assert.equal(await toast(page), '', first.name); assert.equal(await page.textContent('#vName'), 'birinchi.zzz');
+    await page.context().close();
+  }
+});
+
+test('thousands of folders in one name: the archive opens, locked or not', { timeout: 120000 }, async () => {
+  const deep = 'a/'.repeat(6000) + 'chuqur.txt';
+  for (const opts of [{}, { headerPw: PW }]) {
+    const page = await start('d.rar', rar5([{ name: deep, data: 'tubida', pw: PW }, ...files(PW)], opts));
+    await enter(page, PW); assert.deepEqual(await names(page), ['a', 'papka', 'salom.txt']);
+    for (let i = 0; i < 128; i++) await page.locator('.arc-list li[data-dir]').first().click();
+    await page.locator('.arc-list li[data-file]').click(); await page.waitForTimeout(80); await idle(page);
+    assert.equal(await app.text(page), 'tubida'); quiet(page); await page.context().close();
+  }
+  const page = await start('d.zip', zip([{ name: 'a/'.repeat(6000) + 'chuqur.txt', data: 'tubida' }, { name: 'salom.txt', data: 'salom' }]));
+  assert.deepEqual(await names(page), ['a', 'salom.txt']); await page.context().close();
+});
+
+/* Every answer of a worker comes late, so that another file can be opened in between. */
+const LATE = `{ const W = window.Worker; window.Worker = class extends W { set onmessage(f) { super.onmessage = e => setTimeout(() => f(e), 500); }
+  addEventListener(t, f, ...o) { super.addEventListener(t, t === 'message' ? e => setTimeout(() => f(e), 500) : f, ...o); } }; }`;
+test('another file opened while an archive is being read, or a password tried, stays on the screen', { timeout: 180000 }, async () => {
+  const txt = { name: 'yangi.txt', mimeType: 'text/plain', buffer: Buffer.from('yangi fayl matni') };
+  for (const [what, name, buf, pw] of [['plain RAR', 'eski.rar', rar5(files())], ['mixed RAR', 'eski.rar', rar5([{ name: 'ochiq.txt', data: 'ochiq' }, ...files(PW)])], ['locked RAR', 'eski.rar', rar5(files(PW))],
+    ['tar', 'eski.tar', fs.readFileSync(app.sample('arxiv.tar'))], ['a password for RAR', 'eski.rar', rar5(files(PW)), PW], ['a password for ZIP', 'eski.zip', zip(files(PW, { enc: 'aes' })), PW]]) {
+    const page = await app.open(browser, 'index.html', { seed: LATE });
+    await page.setInputFiles('#fileIn', { name, mimeType: 'application/octet-stream', buffer: buf });
+    if (pw) { await page.waitForSelector('#pwIn', { timeout: 20000 }); await page.fill('#pwIn', pw); await page.click('#pwForm button'); }
+    for (const wait of [200, 700]) {
+      await page.waitForTimeout(wait); await page.setInputFiles('#fileIn', txt);
+      await page.waitForTimeout(3500);
+      assert.equal(await page.textContent('#vName'), 'yangi.txt', what); assert.equal(await app.text(page), 'yangi fayl matni', what);
+      assert.equal(await page.evaluate(() => window.bitikBack()), true); assert.equal(await page.locator('#home').isVisible(), true, what + ': Back leads home, not into the old archive');
+      if (pw) break;
+      await page.setInputFiles('#fileIn', { name, mimeType: 'application/octet-stream', buffer: buf });
+    }
+    quiet(page); await page.context().close();
+  }
+});
+
+test('the worker never outlives the archive on the screen, and endless headers do not keep it busy', { timeout: 180000 }, async () => {
+  /* Counted by what the page asks for: the browser itself gives a busy worker two more seconds before it ends it. */
+  const COUNT = `{ const W = window.Worker; window.__on = 0; window.Worker = class extends W { constructor(u, ...o) { super(u, ...o); if (/rarworker/.test(u)) { window.__on++; this.mine = true; } }
+    terminate() { if (this.mine) { window.__on--; this.mine = false; } super.terminate(); } }; }`;
+  const running = page => page.evaluate(() => window.__on), none = async (page, what) => { await page.waitForTimeout(150); assert.equal(await running(page), 0, what); };
+  // Back while the headers are read: many empty blocks after the main header
+  const base = rar5(files(PW)), at = 8 + 8, block = Buffer.from([0, 0, 0, 0, 2, 6, 4]); block.writeUInt32LE(crc32(block.subarray(4)));
+  const slow = n => Buffer.concat([base.subarray(0, at), Buffer.alloc(7 * n, block), base.subarray(at)]);
+  let page = await app.open(browser, 'index.html', { seed: LATE + COUNT });
+  await page.setInputFiles('#fileIn', { name: 's.rar', mimeType: 'application/octet-stream', buffer: slow(300000) });
+  await page.waitForFunction(() => document.querySelector('#vbody .loading')); await page.waitForTimeout(100);
+  assert.equal(await running(page), 1, 'nothing to stop: the test proves nothing');
+  await page.evaluate(() => window.bitikBack()); await none(page, 'Back while the headers are read'); await page.context().close();
+  // a few of them do no harm; more than any archive has are not read to the end
+  page = await start('n.rar', slow(1000)); await enter(page, PW); await shows(page, 'salom.txt', 'salom dunyo'); await page.context().close();
+  const locked = rar5(files(PW)), end = locked.length - 8; page = await start('n.rar', Buffer.concat([locked.subarray(0, end), Buffer.alloc(7 * 450000, block)]));
+  await enter(page, PW); assert.match(await app.text(page), BIG); await page.context().close();
+  // the list again after a file, a question to the worker, then Back
+  const flip = b => { const c = Buffer.from(b); c[0] ^= 1; return c; };
+  page = await start('b.rar', rar5([{ name: 'buzuq.txt', data: 'x'.repeat(40), pw: PW, spoil: flip }, ...files(PW)]), { seed: COUNT });
+  await enter(page, PW); await tap(page, 'salom.txt'); await none(page, 'while a file is on the screen'); await back(page);
+  await tap(page, 'buzuq.txt'); assert.equal(await running(page), 1);
+  await back(page); assert.equal(await page.locator('#home').isVisible(), true); await none(page, 'after the archive was closed');
+  await page.context().close();
+});
+
 test('a large file: right to the last byte, and the page stays responsive', { timeout: 240000 }, async () => {
   const data = Buffer.alloc(48 * 2 ** 20 + 5); for (let i = 0; i < data.length; i += 4096) data.writeUInt32LE(i * 2654435761 % 2 ** 32, i > data.length - 4 ? data.length - 4 : i);
   const file = path.join(app.sample('.'), 'katta-parol.rar'); fs.writeFileSync(file, rar5([{ name: 'katta.zzz', data, pw: PW }]));
@@ -252,7 +347,7 @@ const PHONE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (
   if (k === 'favCheck') setTimeout(() => window.bitikCb(a[1], JSON.stringify(JSON.parse(a[0]).map(() => true))), 5); } });`;
 
 test('after Android stopped the app: the password again, then the file that was open; the password is kept nowhere', { timeout: 180000 }, async () => {
-  const buf = rar5(files(PW), { headerPw: PW }), page = await app.open(browser, 'index.html', { seed: PHONE }), said = [];
+  let buf = rar5(files(PW), { headerPw: PW }); const page = await app.open(browser, 'index.html', { seed: PHONE }), said = [];
   page.on('console', m => said.push(m.text()));
   await page.route(/\/__file\//, r => r.fulfill({ status: 200, body: buf, headers: { 'content-type': 'application/vnd.rar' } }));
   await page.evaluate(() => window.bitikIncoming(window.BitikAndroid.openUri('content://t/1'))); await page.waitForSelector('#pwIn');
@@ -265,10 +360,18 @@ test('after Android stopped the app: the password again, then the file that was 
   await clean();
   await page.reload(); await page.waitForTimeout(700);
   assert.equal(await page.evaluate(() => window.bitikRestore(JSON.stringify({ uri: 'content://t/1', path: ['papka/ikki.txt'] }))), 'opened');
-  await page.waitForSelector('#pwIn'); await enter(page, 'xato parol 1'); assert.match(await app.text(page), WRONG);
+  const place = () => page.evaluate(() => window.__calls.filter(c => c[0] === 'setOpenDoc').pop()[2]);
+  await page.waitForSelector('#pwIn'); assert.equal(await place(), '["papka/ikki.txt"]', 'stopped again at the question, the phone still knows the place');
+  await enter(page, 'xato parol 1'); assert.match(await app.text(page), WRONG);
   await enter(page, PW); await page.waitForTimeout(300);
   assert.equal(await page.textContent('#vName'), 'ikki.txt'); await back(page);
   assert.deepEqual(await names(page), ['ikki.txt'], 'Back shows the folder it is in'); await clean();
+  // the same in an archive that shows its list without a password: it is asked for on the way
+  buf = rar5([{ name: 'ochiq.txt', data: 'ochiq' }, ...files(PW)]); await page.reload(); await page.waitForTimeout(700);
+  await page.evaluate(() => window.bitikRestore(JSON.stringify({ uri: 'content://t/1', path: ['papka/ikki.txt'] })));
+  await page.waitForSelector('#pwIn'); assert.equal(await place(), '["papka/ikki.txt"]');
+  await enter(page, PW); assert.equal(await page.textContent('#vName'), 'ikki.txt'); await back(page);
+  await back(page); await tap(page, 'salom.txt'); await back(page); await clean();
   quiet(page); await page.context().close();
 });
 
@@ -279,6 +382,8 @@ test('the journal says what kind of trouble it was, without a name; the messages
   const j = await page.evaluate(() => BitikErr.entries());
   assert.deepEqual(j.map(e => [e.w, e.m]), [['archive.extract', 'arc damaged']], 'a wrong password is no fault, a damaged file is');
   assert.ok(!/maxfiy|sirli/i.test(JSON.stringify(j))); await page.context().close();
+  const v = await start('v.rar', rar5([{ name: 'b.txt', data: 'x', pw: PW, splitAfter: true }], { volume: true }), { lang: 'uzc' });
+  await enter(v, PW); await tap(v, 'b.txt'); assert.match(await toast(v), /бошқа қисмида \(part2, part3…\)/, 'the parts have Latin names'); await v.context().close();
   for (const [lang, wrong, damaged] of [['en', /Wrong password\. Try/, /damaged inside the archive/], ['ru', /Неверный пароль\. Поп/, /в архиве повреждён/], ['uzc', /Парол нотўғри\. Қайта/, /архив ичида бузилган/], ['kaa', /Parol qáte\. Qayta/, /arxiv ishinde buzılǵan/]]) {
     const p = await start('a.rar', rar5([{ name: 'b.txt', data: 'x'.repeat(40), pw: PW, spoil: flip }]), { lang });
     await enter(p, 'xato'); assert.match(await app.text(p), wrong, lang);
