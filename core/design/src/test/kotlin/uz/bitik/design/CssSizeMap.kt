@@ -11,6 +11,9 @@ class Size(val properties: String, val value: String, vararg val selectors: Stri
 /** Before the selector of a rule that holds only while the phone's text is larger than at 100 % (docs/large-text.md). */
 private const val LARGER = ":root[data-text=\"larger\"] "
 
+/** Before the selector of a rule that holds only while the phone's text is smaller than at 100 %: what keeps a control from shrinking with its letters. */
+private const val SMALLER = ":root[data-text=\"smaller\"] "
+
 val SIZES = listOf(
     Size("outline", "{dimens.focusRing} solid var(--accent)", ":focus-visible"),
     Size("outline-offset", "{dimens.focusRingOffset}", ":focus-visible"),
@@ -21,11 +24,10 @@ val SIZES = listOf(
     Size("padding-right", "max({dimens.gutter},env(safe-area-inset-right,0px))", ".gut"),
     Size("max-width", "{dimens.contentMaxWidth}", "@wide .h-main>*,.s-main>*"),
     Size("width, height", "{dimens.Icon.standard}", "svg.i"),
-    // above and below: more with smaller text (the second number is the first one at 100 %), so that a button is never lower than at 100 %
-    Size("padding", "max({dimens.buttonPaddingV},{dimens.buttonPaddingV}) {dimens.buttonPaddingH}", ".btn"),
+    Size("padding", "{dimens.buttonPaddingV} {dimens.buttonPaddingH}", ".btn"),
     Size("transform", "scale({#motion.pressedButtonScale})", ".btn:active"),
-    Size("padding", "max({dimens.buttonPrimaryPadding},{dimens.buttonPrimaryPadding}) {dimens.buttonPrimaryPadding}", ".btn.primary"),
-    Size("padding", "max({dimens.buttonSmallPaddingV},{dimens.buttonSmallPaddingV}) {dimens.buttonSmallPaddingH}", ".btn.small"),
+    Size("padding", "{dimens.buttonPrimaryPadding}", ".btn.primary"),
+    Size("padding", "{dimens.buttonSmallPaddingV} {dimens.buttonSmallPaddingH}", ".btn.small"),
     Size("width, height", "{dimens.iconButton}", ".icon-btn"),
     Size("width, height", "{dimens.roundButton}", ".hbtn"),
     Size("min-height", "{dimens.minTouch}", ".sh-all"),
@@ -52,14 +54,13 @@ val SIZES = listOf(
         ".sh-all"),
     Size("padding", "0 {dimens.Home.captionActionPaddingH}", ".sh-all"),
     Size("--cw",
-        // times coverGrowth(): half of itself and half of what the name grows by, never less than 1
-        "calc(clamp({dimens.Home.coverMinWidth},calc((100vw - {dimens.Home.coverWidthInset}) / {#dimens.Home.coverPerScreen}),{dimens.Home.coverMaxWidth}) * max(1,.5 + 1 / 2))",
+        "clamp({dimens.Home.coverMinWidth},calc((100vw - {dimens.Home.coverWidthInset}) / {#dimens.Home.coverPerScreen}),{dimens.Home.coverMaxWidth})",
         ".shelf"),
     Size("padding",
         "{dimens.Home.shelfPaddingV} max({dimens.gutter},env(safe-area-inset-right,0px)) {dimens.Home.shelfPaddingV} max({dimens.gutter},env(safe-area-inset-left,0px))",
         ".shelf"),
     Size("scroll-padding-inline", "{dimens.gutter}", ".shelf"),
-    Size("grid-template-columns", "repeat(auto-fill,minmax(max({dimens.Home.coverMinWidth},{dimens.Home.coverMinWidth}),1fr))", ".shelf.all"),          // the second: times coverGrowth()
+    Size("grid-template-columns", "repeat(auto-fill,minmax({dimens.Home.coverMinWidth},1fr))", ".shelf.all"),
     Size("margin",
         "{dimens.Home.favouriteRowsMarginTop} max({dimens.gutter},env(safe-area-inset-right,0px)) 0 max({dimens.gutter},env(safe-area-inset-left,0px))",
         "#favList.rlist"),
@@ -84,22 +85,11 @@ val SIZES = listOf(
     Size("width, height", "{dimens.Icon.rowState}", ".rr svg"),
     Size("row-gap", "{space.gap1}", ":root[data-text=\"larger\"] .rmain"),
     Size("left", "{dimens.Home.rowPaddingStart}", ":root[data-text=\"larger\"] .rmain .ft"),
-    Size("width, height", "{dimens.Home.fileTile}", ".ft"),
     Size("padding", "{dimens.Home.emptyPaddingV} {dimens.gutter}", ".h-none"),
     Size("padding", "{dimens.Home.firstRunPaddingV} {dimens.gutter}", ".h-first"),
     Size("max-width", "{dimens.Home.firstRunTextMaxWidth}", ".h-first p"),
-    Size("width", "{dimens.Home.firstRunTilesWidth}", ".h-tiles"),
-    Size("height", "{dimens.Home.firstRunTilesHeight}", ".h-tiles"),
-    Size("width", "{dimens.Home.firstRunTileWidth}", ".h-tiles i"),
-    Size("height", "{dimens.Home.firstRunTileHeight}", ".h-tiles i"),
     Size("padding", "{dimens.Home.firstRunTilePadding}", ".h-tiles i"),
-    Size("left", "{dimens.Home.firstRunTile1Left}", ".h-tiles i:nth-child(1)"),
-    Size("top", "{dimens.Home.firstRunTileOuterTop}", ".h-tiles i:nth-child(1)"),
     Size("transform", "rotate(-{#dimens.Home.firstRunTileTilt}deg)", ".h-tiles i:nth-child(1)"),
-    Size("left", "{dimens.Home.firstRunTile2Left}", ".h-tiles i:nth-child(2)"),
-    Size("top", "{dimens.Home.firstRunTileMiddleTop}", ".h-tiles i:nth-child(2)"),
-    Size("left", "{dimens.Home.firstRunTile3Left}", ".h-tiles i:nth-child(3)"),
-    Size("top", "{dimens.Home.firstRunTileOuterTop}", ".h-tiles i:nth-child(3)"),
     Size("transform", "rotate({#dimens.Home.firstRunTileTilt}deg)", ".h-tiles i:nth-child(3)"),
     Size("padding", "{dimens.Home.firstRunTagPaddingV} {dimens.Home.firstRunTagPaddingH}", ".h-tiles b"),
     Size("min-width", "{dimens.Home.firstRunTileWidth}", "@sheetsInARow :root[data-text=\"larger\"] .h-tiles i"),
@@ -223,9 +213,9 @@ val SIZES = listOf(
     Size("bottom", "calc({dimens.Viewer.toastBottom} + env(safe-area-inset-bottom,0px))", ".toast"),
     Size("padding", "{dimens.Viewer.toastPaddingV} {dimens.Viewer.toastPaddingH}", ".toast"),
     Size("max-width", "calc(100vw - {dimens.Viewer.toastWidthInset})", ".toast"),
+    Size("max-width", "calc(100% - {dimens.Viewer.toastWidthInset} - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))", LARGER + ".toast"),          // larger text: the whole screen less the inset, not half of it
     Size("margin-left", "{dimens.Viewer.toastActionMarginStart}", ".toast .tact"),
-    // both more with smaller text, as a button's: never a smaller thing to tap than at 100 %
-    Size("padding", "max({dimens.Viewer.toastActionPaddingV},{dimens.Viewer.toastActionPaddingV}) max({dimens.Viewer.toastActionPaddingH},{dimens.Viewer.toastActionPaddingH})", ".toast .tact"),
+    Size("padding", "{dimens.Viewer.toastActionPaddingV} {dimens.Viewer.toastActionPaddingH}", ".toast .tact"),
     Size("bottom", "calc({dimens.Viewer.pageCounterBottom} + env(safe-area-inset-bottom,0px))", ".pgwrap"),
     Size("min-height", "{dimens.Viewer.pageCounterHeight}", ".pgpill"),
     Size("min-width", "{dimens.Viewer.pageCounterMinWidth}", ".pgpill"),
@@ -303,6 +293,66 @@ val SIZES = listOf(
     Size("gap", "{space.gap9} {space.gap16}", ".vd-facts"),
 )
 
+/**
+ * Lengths that follow a text size, as they are WRITTEN: `calc({dimens.Home.fileTile} * var(--x10,1))`. Compared with the CSS before
+ * it is taken to 100 %, so which size a length follows (`--x10` or `--x12`), and how much of it follows (`24px + 36px * x` or
+ * `20px + 40px * x`, the same at 100 %), cannot change unnoticed either; what it comes to at 100 % is compared like every [Size].
+ * Every declaration of a native rule with a `var(--x…)` in it, or a `var(--sp…)` outside a text size, must be here or in [GROWS_ELSEWHERE].
+ */
+class Grows(val properties: String, val written: String, vararg val selectors: String)
+
+val GROWING = listOf(
+    // a file's tile and the picture of the first run: as large as their letters of 10 sp (fileTileSize())
+    Grows("width, height", "calc({dimens.Home.fileTile} * var(--x10,1))", ".ft"),
+    Grows("width", "calc({dimens.Home.firstRunTilesWidth} * var(--x10,1))", ".h-tiles"),
+    Grows("height", "calc({dimens.Home.firstRunTilesHeight} * var(--x10,1))", ".h-tiles"),
+    Grows("width", "calc({dimens.Home.firstRunTileWidth} * var(--x10,1))", ".h-tiles i"),
+    Grows("height", "calc({dimens.Home.firstRunTileHeight} * var(--x10,1))", ".h-tiles i"),
+    Grows("left", "calc({dimens.Home.firstRunTile1Left} * var(--x10,1))", ".h-tiles i:nth-child(1)"),
+    Grows("top", "calc({dimens.Home.firstRunTileOuterTop} * var(--x10,1))", ".h-tiles i:nth-child(1)", ".h-tiles i:nth-child(3)"),
+    Grows("left", "calc({dimens.Home.firstRunTile2Left} * var(--x10,1))", ".h-tiles i:nth-child(2)"),
+    Grows("top", "calc({dimens.Home.firstRunTileMiddleTop} * var(--x10,1))", ".h-tiles i:nth-child(2)"),
+    Grows("left", "calc({dimens.Home.firstRunTile3Left} * var(--x10,1))", ".h-tiles i:nth-child(3)"),
+    // larger text, a cover: times coverGrowth(), half of itself and half of what its name of 12 sp grows by
+    Grows("--cw",
+        "calc(clamp({dimens.Home.coverMinWidth},calc((100vw - {dimens.Home.coverWidthInset}) / {#dimens.Home.coverPerScreen}),{dimens.Home.coverMaxWidth}) * (.5 + var(--x12,1) / 2))",
+        LARGER + ".shelf"),
+    Grows("grid-template-columns", "repeat(auto-fill,minmax(calc({dimens.Home.coverMinWidth} * (.5 + var(--x12,1) / 2)),1fr))", LARGER + ".shelf.all"),
+    // larger text, a recent row: as high as its tile needs (recentRowLines), the tile outside of its lines (recentRowColumns)
+    Grows("min-height", "calc({dimens.Home.rowPaddingV} + {dimens.Home.fileTile} * var(--x10,1) + {dimens.Home.rowPaddingV})", LARGER + ".rmain"),
+    Grows("padding-left", "calc({dimens.Home.rowPaddingStart} + {dimens.Home.fileTile} * var(--x10,1) + {space.gap12})", LARGER + ".rmain"),
+    // ... and where its star and time stand. EVERY row is counted with a star (Icon.rowState and gap6) and a time of 3 em of its own
+    // 13 sp: they go under the facts when the texts would have less than half of the row (TEXTS_LEAST in RecentFiles.kt), which is when
+    // what is between the row's paddings is less than twice (gap12 + that star and time) + the paddings and the tile. The side is then
+    // "wider than any line" (a line of its own), else "narrower than nothing" (as wide as what it holds).
+    Grows("flex",
+        "0 0 calc((2 * ({space.gap12} + {dimens.Icon.rowState} + {space.gap6} + 3em) + {dimens.Home.rowPaddingStart} + {dimens.Home.fileTile} * var(--x10,1) + {space.gap12} + {dimens.Home.rowPaddingEnd} - 100%) * 99999)",
+        LARGER + ".rr"),
+    // larger text, the end of the list: in place of the main button's fabHeight, a label of two lines with 8 dp above and below (OpenFileButton)
+    Grows("padding-bottom", "calc({dimens.Home.listPaddingBottom} - {dimens.Home.fabHeight} + 16px + 2.5 * var(--sp16,16px))", LARGER + ".h-main"),
+    // larger text: both buttons of a dialog as high as the filled one: twice buttonPrimaryPadding and the border, and a line of type.buttonPrimary (DialogButtons measures them)
+    Grows("min-height", "calc(34px + var(--sp16-5,16.5px) * 1.26)", LARGER + ".vd-acts:has(.primary) .btn"),
+    // smaller text: a button's padding above and below is more by what a line of smaller letters loses, .67 of the difference in size;
+    // at 100 % it comes to the token, and the rule is not there at all
+    Grows("padding-top, padding-bottom", "calc({dimens.buttonPaddingV} + {type.button} * .67 - var(--sp15,15px) * .67)", SMALLER + ".btn"),
+    Grows("padding-top, padding-bottom", "calc({dimens.buttonPrimaryPadding} + {type.buttonPrimary} * .67 - var(--sp16-5,16.5px) * .67)", SMALLER + ".btn.primary"),
+    Grows("padding-top, padding-bottom", "calc({dimens.buttonSmallPaddingV} + {type.buttonSmall} * .67 - var(--sp14,14px) * .67)", SMALLER + ".btn.small"),
+    // ... and the toast's action at its sides too, by half of what a word of eight letters loses
+    Grows("padding",
+        "calc({dimens.Viewer.toastActionPaddingV} + {type.toastAction} * .67 - var(--sp14,14px) * .67) calc({dimens.Viewer.toastActionPaddingH} + {type.toastAction} * 2.1 - var(--sp14,14px) * 2.1)",
+        SMALLER + ".toast .tact"),
+)
+
+/**
+ * Lengths that follow a text size in the rules of other screens, which have their line in [SIZES] or [NOT_A_TOKEN] for what they come to
+ * at 100 %: here only WHICH sizes they follow. (Whoever changes one of these rules may move it to [GROWING], where the whole text counts.)
+ */
+val GROWS_ELSEWHERE: Map<Pair<String, String>, Set<String>> = mapOf(
+    (".findbar .cnt" to "min-width") to setOf("--x13"),
+    (".diag-text" to "min-height") to setOf("--x12"),
+    (".zhud" to "top") to setOf("--x15-5", "--x12"),
+)
+
 /** Lengths that are not tokens, with the reason. The value must stay what it is, or somebody has to look at it again. */
 class Fixed(val properties: String, val value: String, val reason: String, vararg val selectors: String)
 
@@ -325,16 +375,13 @@ val NOT_A_TOKEN = listOf(
         ".media video", ".audio-card audio", ".info-card .acts", ".vsheet", ".vs-row"),
     Fixed("min-height", "100%", "fills its parent", ".h-first", ".zwrap.rdw", ".code"),
     Fixed("min-width", "100%", "fills its parent", ".zwrap"),
-    Fixed("max-width", "100%", "never wider than its parent", ".crumbs button", ".pptxhost > div", ".imgstage img", ".media video", LARGER + ".s-l"),
+    Fixed("max-width", "100%", "never wider than its parent", ".crumbs button", ".pptxhost > div", ".imgstage img", ".media video", LARGER + ".s-l", LARGER + ".rr"),
     Fixed("max-height", "100%", "never taller than its parent", ".imgstage img", ".media video", ":root[data-text=\"larger\"] .dlg"),
     // larger text (docs/large-text.md, "Layout rules"): what the components work out in their own layouts
-    Fixed("min-height", "max(56px, 56px)", "a row is as high as its tile needs: rowMinHeight, or fileTileSize() with twice rowPaddingV (recentRowLines)", ":root[data-text=\"larger\"] .rmain"),
-    Fixed("padding-left", "60px", "the tile stands outside of the row's lines: rowPaddingStart, fileTileSize() and gap12 (recentRowColumns)", ":root[data-text=\"larger\"] .rmain"),
-    Fixed("flex-basis", "calc(50% + 19px + 18px * 1)", "half of the row (TEXTS_LEAST in RecentFiles.kt), counted from between its paddings: 50 % and half of 12 + 36 + 12 + 14",
-        ":root[data-text=\"larger\"] .rtx"),
     Fixed("height", "max(96px, 6em)", "the sheets of the first run side by side: no native screen yet", "@sheetsInARow :root[data-text=\"larger\"] .h-tiles i"),
-    Fixed("min-height", "54.79px", "both buttons of a dialog as high as the filled one: twice buttonPrimaryPadding and the border, and a line of type.buttonPrimary (DialogButtons measures them)",
-        ":root[data-text=\"larger\"] .vd-acts:has(.primary) .btn"),
+    Fixed("padding-top, padding-bottom", "8px", "larger text: a label of two lines has 8 dp above and below it (OpenFileButton)", LARGER + ".fab-open"),
+    Fixed("left", "calc(16px + env(safe-area-inset-left,0px))", "larger text: a toast may reach to half of toastWidthInset from each edge of the screen (toastWidth), and the window insets", LARGER + ".toast"),
+    Fixed("right", "calc(16px + env(safe-area-inset-right,0px))", "larger text: a toast may reach to half of toastWidthInset from each edge of the screen (toastWidth), and the window insets", LARGER + ".toast"),
     Fixed("max-height", "calc(100vh - 48px - env(safe-area-inset-bottom,0px))", "a toast is never higher than the window: twice toastBottom, and the window insets", ":root[data-text=\"larger\"] .toast"),
     Fixed("max-height", "calc(100dvh - 48px - env(safe-area-inset-bottom,0px))", "a toast is never higher than the window: twice toastBottom, and the window insets", ":root[data-text=\"larger\"] .toast"),
     Fixed("width", "1px", "only for screen readers: contentDescription", ".vh", ".sr-only", "#viewer.photo .v-top .tt", "@narrow #editBtn #editLbl",
