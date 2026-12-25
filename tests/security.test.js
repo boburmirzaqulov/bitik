@@ -4,6 +4,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('./lib/app');
+const { tar, sevenZip, zip } = require('./lib/archives');
 
 let browser;
 before(async () => { app.requireBuild(); browser = await app.launch(); });
@@ -76,6 +77,24 @@ test('viewer: a hostile .docx inside an archive is contained too', { timeout: 12
   await app.tapEverything(page);
   await assertContained(page, 'arxiv.zip > evil.docx');
   await page.context().close();
+});
+
+test('viewer: the names in an archive do not reach the objects of the page, and none is lost for its name', { timeout: 120000 }, async () => {
+  const set = ['__proto__/belgi.txt', 'constructor/prototype/toString.txt', '__proto__', 'hasOwnProperty', 'oddiy.txt', 'x.constructor'].map((name, i) => ({ name, data: 'matn ' + i }));
+  for (const [name, make] of [['x.tar', tar], ['x.7z', sevenZip], ['x.zip', zip]]) {
+    // a file and a folder cannot both be called __proto__ in every kind: JSZip, which reads the .zip, keeps them apart
+    const page = await app.open(browser, 'index.html'), own = () => page.evaluate(() => [Object.prototype, Function.prototype, Array.prototype].map(o => Object.getOwnPropertyNames(o).sort().join()).join('|') + typeof Object.prototype.toString);
+    const before = await own(), rows = page.locator('.arc-list li'), wait = () => page.waitForFunction(() => !document.querySelector('#vbody .loading'));
+    const tap = async n => { await page.locator('.arc-list li', { has: page.locator('b', { hasText: new RegExp('^' + n.replace('.', '\\.') + '$') }) }).first().click(); await page.waitForTimeout(80); await wait(); };
+    const back = async () => { await page.evaluate(() => window.bitikBack()); await page.waitForTimeout(80); await wait(); };
+    await page.setInputFiles('#fileIn', { name, mimeType: 'application/octet-stream', buffer: make(set) }); await rows.first().waitFor(); assert.equal(await own(), before, name + ': an object of the page was changed');
+    assert.deepEqual((await page.locator('.arc-list b').allTextContents()).sort(), ['__proto__', '__proto__', 'constructor', 'hasOwnProperty', 'oddiy.txt', 'x.constructor'], name);
+    await tap('oddiy.txt'); assert.equal(await app.text(page), 'matn 4', name); await back();
+    await tap('__proto__'); await tap('belgi.txt'); assert.equal(await app.text(page), 'matn 0', name); await back(); await back();
+    await tap('constructor'); await tap('prototype'); await tap('toString.txt'); assert.equal(await app.text(page), 'matn 1', name); await back(); await back(); await back();
+    await tap('x.constructor'); assert.equal(await page.textContent('#vName'), 'x.constructor', name); assert.match(await app.text(page), /\S/);
+    assert.equal(await own(), before, name); assert.deepEqual(page.errors.filter(e => /^error/.test(e)), []); await page.context().close();
+  }
 });
 
 test('editor: importing hostile files keeps only web links, and a tap on a link does nothing', { timeout: 120000 }, async () => {

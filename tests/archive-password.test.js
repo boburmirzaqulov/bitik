@@ -554,6 +554,19 @@ test('an empty archive of any kind is no fault, and a RAR of which nothing can b
   }
 });
 
+test('libarchive: two files of one name each open their own content, or say that they cannot; an entry without a name is no error', { timeout: 120000 }, async () => {
+  const open = async (page, n) => { await page.locator('.arc-list li').nth(n).click(); await page.waitForTimeout(80); await idle(page); };
+  for (const [name, make] of [['x.tar', tar], ['x.7z', sevenZip]]) {
+    const page = await start(name, make([{ name: 'bir.txt', data: 'eski' }, { name: 'ikki.txt', data: 'boşqa' }, { name: 'bir.txt', data: 'yangi, uzunroq' }])); assert.deepEqual(await names(page), ['bir.txt', 'bir.txt', 'ikki.txt'], name);
+    for (const [n, text] of [[0, 'eski'], [1, 'yangi, uzunroq'], [2, 'boşqa']]) { await open(page, n); assert.equal(await app.text(page), text, name); await back(page); }
+    quiet(page); await page.context().close();
+  }
+  // too much to unpack all of it for one file: its row says so, and what the first holds is not shown for it
+  let page = await start('x.tar.gz', gz(tar([{ name: 'bir.txt', data: 'eski' }, { name: 'katta.bin', data: Buffer.alloc(65 * 2 ** 20) }, { name: 'bir.txt', data: 'yanh' }])));
+  await open(page, 0); assert.equal(await app.text(page), 'eski'); await back(page); await open(page, 1); assert.equal(await page.textContent('#vName'), 'x.tar.gz'); assert.notEqual(await toast(page), ''); await page.context().close();
+  page = await start('x.tar', tar([{ name: '', data: 'nomsiz' }, { name: 'a.txt', data: 'a' }])); assert.ok((await names(page)).includes('a.txt')); await shows(page, 'a.txt', 'a'); quiet(page); await page.context().close();
+});
+
 test('ZIP: a directory that names one file many times does not keep the comparison busy, and what is left out is not refused', { timeout: 120000 }, async () => {
   /* zipworker.js by itself, with a reader that counts what is read. */
   const vm = require('vm'), code = fs.readFileSync(path.join(app.ASSETS || path.join(__dirname, '../assets'), 'zipworker.js'), 'utf8');

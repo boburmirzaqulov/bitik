@@ -768,7 +768,7 @@ const FAM = {
   pdf:   { c:'--f-pdf',   name:'PDF' },  text: { c:'--f-text',  name:'Matn' },  image:{ c:'--f-image', name:'Rasm' },
   video: { c:'--f-video', name:'Video' },audio:{ c:'--f-audio', name:'Audio' }, other:{ c:'--f-other', name:'Fayl' }
 };
-const EXT = {};
+const EXT = Object.create(null);          // no Object.prototype behind it: a file can be called x.constructor
 const reg = (kind, fam, list) => list.split(' ').forEach(e => EXT[e] = { kind, fam });
 reg('docx','word','docx docm dotx dotm'); reg('doc','word','doc dot wbk'); reg('rtf','word','rtf'); reg('odt','word','odt ott fodt');
 reg('sheet','sheet','xlsx xlsm xlsb xls xltx xltm xlt xla ods ots fods numbers slk dif'); reg('csv','sheet','csv tsv');
@@ -3267,13 +3267,14 @@ VIEW.xps = async function(){
 /* ---------- archives: ZIP (JSZip), RAR / 7z / TAR / ISO … (libarchive) ---------- */
 const SAVE_LIMIT = 150 * 1024 * 1024;
 const ENTRY_LIMIT = 300 * 1024 * 1024;
+const TWICE_LIMIT = 64 * 1024 * 1024;          // all files of an archive at once in memory, see libReader
 async function saveBlob(blob, name){
   if (blob.size > SAVE_LIMIT) { toast(T('Fayl juda katta: uni arxivdan saqlab bölmaydi.')); return; }
   const mime = MIME_OF[extOf(name)] || 'application/octet-stream';
   if (NATIVE) { const b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.readAsDataURL(blob); }); NATIVE.saveFile(name, mime, b64); }
   else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
 }
-const MIME_OF = { pdf:'application/pdf', docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc:'application/msword', xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls:'application/vnd.ms-excel', pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation', ppt:'application/vnd.ms-powerpoint', txt:'text/plain', csv:'text/csv', html:'text/html', json:'application/json', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', mp4:'video/mp4', mp3:'audio/mpeg', zip:'application/zip', rar:'application/vnd.rar' };
+const MIME_OF = { __proto__: null, pdf:'application/pdf', docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc:'application/msword', xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls:'application/vnd.ms-excel', pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation', ppt:'application/vnd.ms-powerpoint', txt:'text/plain', csv:'text/csv', html:'text/html', json:'application/json', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', mp4:'video/mp4', mp3:'audio/mpeg', zip:'application/zip', rar:'application/vnd.rar' };
 let LIBARCHIVE = null, libWorker = null;          // libWorker: the one that Archive.open has just started
 async function libarchive(){
   if (!LIBARCHIVE) { const m = await import('./libarchive/libarchive.js'); m.Archive.init({ getWorker: () => libWorker = new Worker(new URL('libarchive/worker-bundle.js', location.href).href, { type: 'module' }) }); LIBARCHIVE = m.Archive; }
@@ -3411,11 +3412,23 @@ function libReader(blob, name){
       const opening = Archive.open(new File([blob], name)); w = libWorker; libWorker = null;
       const arc = await wait(opening);
       if (password) await wait(arc.usePassword(password));
-      const arr = await wait(arc.getFilesArray());
-      const listed = Object.keys(await wait(arc.getFilesObject())).length > 0;          // also a folder, which is no file
+      /* The worker's own list, not getFilesArray(): that one puts the names of the archive into plain objects, where "__proto__/x" changes every
+         object of the page and is lost from the list, two files of one name are one, and an empty name ends in an error. */
+      const all = await wait(arc.client.listFiles()), arr = all.filter(e => e.type === 'FILE'), total = arr.reduce((n, e) => n + Math.abs(e.size), 0), seen = new Map();
       const enc = password ? false : await wait(arc.hasEncryptedData().catch(() => null));
-      const files = arr.map(({ file, path }) => ({ path: (path || '') + file.name, size: file.size, date: file.lastModified ? new Date(file.lastModified) : null, get: () => wait(file.extract()) })).filter(f => !junk(f.path));
-      return { files, listed, encrypted: enc === true };
+      /* It unpacks a file by its name and finds the first of that name. A later one comes only with all the others, so not out of a large archive:
+         then its row says that it could not be unpacked, and the bytes of the first are not shown for it. */
+      const get = async (e, nth) => {
+        const again = nth && total <= TWICE_LIMIT ? await wait(arc.client.extractFiles()).catch(err => { if (closed) throw err; }) : null;
+        const r = nth ? again && again.filter(x => x.type === 'FILE' && x.path === e.path)[nth] : await wait(arc.client.extractSingleFile(e.path));
+        if (!r || !r.fileData || r.size !== e.size) throw new Error('arc list');
+        return new File([r.fileData], e.fileName, { type: 'application/octet-stream', lastModified: r.lastModified / 1e6 });
+      };
+      const files = arr.map(e => {
+        const nth = seen.get(e.path) || 0; seen.set(e.path, nth + 1);
+        return { path: e.path, size: e.size, date: e.lastModified ? new Date(e.lastModified) : null, get: () => get(e, nth) };
+      }).filter(f => !junk(f.path));
+      return { files, listed: all.length > 0, encrypted: enc === true };
     }
   };
 }
@@ -3472,7 +3485,7 @@ function buildTree(files){
   for (const f of files) {
     const [folder, name] = splitPath(f.path); let node = root;
     for (const dir of folder) { if (!node.dirs.has(dir)) node.dirs.set(dir, { dirs: new Map(), files: [], count: 0 }); node = node.dirs.get(dir); node.count++; }
-    node.files.push({ ...f, name: name || f.path });
+    node.files.push({ ...f, name: name || f.path || '?' });          // an entry can have no name at all
   }
   return root;
 }
