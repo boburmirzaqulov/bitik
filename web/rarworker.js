@@ -445,8 +445,9 @@ function sums(blob, withCrc, withBlake) {
   for (let at = 0; at < blob.size; at += CHUNK) { const b = new Uint8Array(files.readAsArrayBuffer(blob.slice(at, at + CHUNK))); if (b2) b2.step(b); if (withCrc) crc = crcStep(crc, b); }
   return { crc: ~crc >>> 0, blake: b2 && b2.end() };
 }
-/* Of packed RAR4 files larger than its window of 4 MB libarchive gives out some bytes wrongly: then it is not the archive that is damaged. */
-const spoiled = e => !A.v5 && e.method && e.size > 0x400000;
+/* Of packed RAR4 files larger than its window of 4 MB libarchive gives out some bytes wrongly: then it is not the archive that is damaged.
+   It also takes what RAR 2 packed for the packing of RAR 3. */
+const spoiled = e => !A.v5 && e.method && (e.size > 0x400000 || e.version < 29);
 /* Is this the file that was packed? No blob: libarchive could not unpack it. */
 async function check(i, blob, unable) {
   const e = target(A.files[i]), pw = e.crypt && await passwordFor(e), k = pw != null && e.crypt ? await keyOf(pw, e.crypt) : null;
@@ -481,7 +482,7 @@ async function whole(blob) {
   if (!same.length || same.some(e => e.crc == null && !e.blake)) return null;          // nothing to compare it with
   const sum = sums(blob, same.some(e => e.crc != null), same.some(e => e.blake));
   if (same.some(e => !e.split && (e.crc == null || e.crc === sum.crc) && (!e.blake || equal(e.blake, sum.blake)))) return null;
-  return fail(same.some(e => e.split) ? 'arc split' : same.some(spoiled) ? 'arc method' : 'arc damaged');
+  return fail(same.every(e => e.split) ? 'arc split' : same.some(spoiled) ? 'arc method' : 'arc damaged');
 }
 
 const CODES = /^(password (wrong|unsure|unable|needed|other)|encrypt method|arc (method|damaged|split)|multivol|toobig)$/;

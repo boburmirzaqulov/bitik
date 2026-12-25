@@ -117,6 +117,17 @@ test('without a password: a file that did not come out as it was packed is not o
   await part.context().close();
 });
 
+test('without a password: Back while a file is unpacked does not start the comparison', { timeout: 60000 }, async () => {
+  const MADE = `{ const W = window.Worker; window.__made = 0; window.Worker = class extends W { constructor(u, ...o) { super(u, ...o); if (/rarworker/.test(u)) window.__made++; } }; }`;
+  const page = await start('k.rar', rar4([{ name: 'katta.zzz', data: Buffer.alloc(24 * 2 ** 20, 'bitik') }]), { seed: MADE });
+  const made = () => page.evaluate(() => window.__made), before = await made();
+  await tap(page, 'katta.zzz'); assert.equal(await made(), before + 1, 'a file that is opened is compared'); await back(page);
+  await page.evaluate(() => { document.querySelector('.arc-list li').click(); return new Promise(ok => setTimeout(() => { window.__busy = !!document.querySelector('#vbody .loading'); window.bitikBack(); ok(); }, 5)); });
+  assert.equal(await page.evaluate(() => window.__busy), true, 'it was unpacked already: the test proves nothing');
+  await page.waitForTimeout(2500); assert.equal(await made(), before + 1); assert.equal(await page.locator('#home').isVisible(), true);
+  quiet(page); await page.context().close();
+});
+
 test('some files locked, some not: the list first, the password with the first locked file; names in Cyrillic; links to a file', { timeout: 180000 }, async () => {
   for (const make of [rar5, rar4]) {
     const page = await start('m.rar', make([{ name: 'bosh.txt', data: '', pw: PW }, { name: 'ochiq.txt', data: 'ochiq fayl' }, ...files(PW)]));
