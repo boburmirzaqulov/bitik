@@ -115,6 +115,34 @@ test('what the viewer reads part by part is limited part by part, and what it do
   quiet(page); await page.context().close();
 });
 
+test('XML over the limit: what is drawn counts in full, and what is not does not stand in the way', { timeout: 240000 }, async () => {
+  // 7 MB in one value: the browser's XML reader refuses 10
+  const page = await start(), picture = 'iVBORw0KGgoAAAANSUhEUgAA'.repeat(3e5), ten = x => Buffer.from(x.repeat(10)), words = 'matn '.repeat(840), p = x => '<w:p><w:r>' + x + '</w:r></w:p>', P = 'xmlns:pkg="urn:x"';
+  const says = async (kind, buf) => { await give(page, 'x.' + kind, buf); const t = await app.text(page); await page.evaluate(() => window.bitikBack()); return t; };
+  const item = rel => make('docx', { more: [{ name: 'word/_rels/document.xml.rels', data: rel }, { name: 'customXml/item1.xml', data: `<d xmlns="urn:x">${`<f>${picture}</f>`.repeat(10)}</d>`, deflate: true }] });
+  const own = rels('customXml', '../customXml/item1.xml');
+  for (const [what, kind, buf] of [
+    ['a ">" in a value', 'docx', make('docx', { fill: ten(p(`<w:pict title="a > b" data="${picture}"/>`)) })],
+    ["a '>' in a value, and the other quote", 'xps', make('xps', { fill: ten(`<Path Name='a">b' Data="${picture}"/>`) })],
+    ['a comment with a tag in it', 'odt', make('odt', { fill: ten(`<!-- <a> it's ${picture} -->`) })],
+    ['the data of a field', 'docx', make('docx', { fill: ten(p(`<w:fldChar w:fldCharType="begin"><w:fldData xml:space="preserve">${picture}</w:fldData></w:fldChar>`)) })],
+    ['data of another program', 'docx', item(own)],
+  ]) assert.match(await says(kind, buf), /salom/, what);
+  const many = x => make('docx', { fill: Buffer.alloc(70 * MB, p(x)) });
+  for (const [what, buf] of [
+    ['CDATA that begins like the end of a tag', many(`<w:t><![CDATA[><${words}]]></w:t>`)],
+    ['CDATA with a quote and an end of a comment', many(`<w:t><![CDATA[">--><${words}]]></w:t>`)],
+    ['an empty element for binary data', many(`<w:t><w:binData/>${words}</w:t>`)],
+    ['a comment that seems to end at once', many(`<w:t><!--><a b=" -->${words}</w:t>`)],
+    ['a <?...?> with an end of a tag in it', many(`<w:t><?a ><b c="?>${words}</w:t>`)],
+    // a library goes where a relationship leads, whatever the folder is called
+    ['the part of another program as a header', item(rels('header', '../customXml/item1.xml'))],
+    ['the same, written otherwise', item(rels('header', '../custom&#10;Xml/item1.xml'))],
+    ['the same, of two types', item(own.replace(' Type=', ` ${P} pkg:Type="${R}/header" Type=`))],
+  ]) assert.match(await says('docx', buf), BIG, what);
+  quiet(page); await page.context().close();
+});
+
 test('a document with a short or a broken part is left to its library, which does without it', { timeout: 120000 }, async () => {
   const data = Buffer.from(crypto.createHash('shake256', { outputLength: 3e5 }).update('eski').digest('hex')), broken = () => { const c = require('zlib').deflateRawSync(data, { level: 0 }); c[2 * (c.readUInt16LE(1) + 5) + 3] ^= 0xff; return c; };          // the third block denies its own length
   for (const seed of [COUNT, OLD]) {
