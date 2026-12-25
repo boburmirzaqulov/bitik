@@ -101,14 +101,14 @@ row gets its third line, the buttons of a dialog stand under each other); 200 % 
 text at the other densities follows from neither: at 200 % and 3 px per dp letters of 75 px have an ascent of 73.5, a half that no other
 variant has, and a card of four rows was 8 px short there while everything at 2.625, and everything at 100 %, was right.
 
-| Run | Pairs | Here | On CI (reckoned) |
+| Run | Pairs | Here | On CI |
 |---|---|---|---|
-| `run.js` | 388 | 9 min | 10 min |
-| `run.js --large-text --phone` | 772 | 16 min | 18 min |
+| `run.js` | 388 | 9 min | 10 min (reckoned) |
+| `run.js --large-text --phone` | 772 | 16 min | 19 min |
 
 Photographing the web takes most of it, about a second a picture, one after the other; the render takes 83 to 100 s here
-however many pairs are compared, because it always draws every preview. CI is reckoned from its run of 300 pairs (329 s for the web, 73 s for
-the render, 39 s for comparing); with the demo (3 min) and the setting up its job comes to about 22 of the 30 minutes it is allowed.
+however many pairs are compared, because it always draws every preview. With the demo
+(6 min on CI, which builds the gallery first) and the setting up its job took 26 of the 45 minutes it is allowed.
 
 Android's versions enlarge text differently (`docs/large-text.md`), so both sides of a pair at another text size must stand for the same
 Android: **15 and later** (`ANDROID` in `targets.js`).
