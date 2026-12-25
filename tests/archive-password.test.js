@@ -209,6 +209,15 @@ test('RAR5, packed: a solid archive opens in any order and goes on where it was;
   await give(page, 'y.rar', rar5(files())); await shows(page, 'salom.txt', 'salom dunyo'); quiet(page); await page.context().close();
 });
 
+test('a later part of an archive under another name: it is said what it is; a damaged header that only looks so is not believed', { timeout: 120000 }, async () => {
+  const x = [{ name: 'davomi.txt', data: 'davomi', splitBefore: true }], five = more => rar5(files(more.pw), { volume: true, volumeNo: 1, ...more });
+  const flip = (b, at) => { const c = Buffer.from(b); c[at] ^= 1; return c; }, four = rar4(files(), { volume: true, later: true }), begun = rar4(x, { volume: true });
+  for (const [what, buf, says] of [['RAR5', five({}), MULTI], ['RAR5, locked files', five({ pw: PW }), MULTI], ['RAR4', four, MULTI], ['RAR4, locked files', rar4(files(PW), { volume: true, later: true }), MULTI],
+    ['RAR4 that begins in the middle of a file', begun, MULTI], ['RAR4, the header of the archive damaged', flip(four, 7), null], ['RAR4, the header of the file damaged', flip(begun, 20), null], ['the first part', rar4(files(), { volume: true }), null], ['RAR5, the first part', rar5(files(), { volume: true }), null]]) {
+    const page = await start('x.rar', buf), text = await app.text(page); if (says) assert.match(text, says, what); else assert.doesNotMatch(text, MULTI, what); quiet(page); await page.context().close();
+  }
+});
+
 test('two files of one name: both are in the list, and each opens its own content', { timeout: 180000 }, async () => {
   const rows = page => page.locator('.arc-list li'), open = async (page, n) => { await rows(page).nth(n).click(); await page.waitForTimeout(80); await idle(page); };
   const two = pw => [{ name: 'papka/bir.txt', data: 'birinchi', pw }, { name: 'papka/bir.txt', data: 'ikkinchisi uzunroq', pw }, { name: 'uch.txt', data: 'uchinchi' }];

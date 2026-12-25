@@ -289,10 +289,11 @@ async function walk4(onFile) {
     try { r = await head4(pos); } catch (e) { fail(bad); }
     if (!r) { if (first) fail(bad); return pos === A.size; }      // an old RAR writes no end mark
     const f = new Fields(r.h), crc = f.u16(), type = f.u8(), flags = f.u16(); f.u16();
-    if (A.names && (crc32(r.h.subarray(2)) & 0xffff) !== crc) fail(bad);
+    const sound = (crc32(r.h.subarray(2)) & 0xffff) === crc, later = () => fail(sound ? 'multivol' : 'arc damaged');      // a damaged header is not believed that much
+    if (A.names && !sound) fail(bad);
     let size = 0;
     if (type === 0x73) {
-      if ((flags & 0x11) === 0x11 && !(flags & 0x100)) fail('multivol');
+      if ((flags & 0x11) === 0x11 && !(flags & 0x100)) later();
       if (flags & 0x80 && !A.names) { A.lock = { ok: true }; A.start = r.end; return; }
     } else if (type === 0x74 || type === 0x7a) {
       const e = { pack: f.u32(), size: f.u32(), crypt: null }, os = f.u8(); e.crc = f.u32();
@@ -303,7 +304,7 @@ async function walk4(onFile) {
       if (flags & 4) e.crypt = { ok: e.version >= 29, salt: flags & 0x400 ? f.take(8).slice() : new Uint8Array(0) };
       size = e.pack;
       if (type === 0x74) {
-        if (!any && flags & 1) fail('multivol');        // it begins in the middle of a file: not the first part
+        if (!any && flags & 1) later();        // it begins in the middle of a file: not the first part
         any = true;
         const dir = e.dict === 7 || e.version < 20 && attr & 16, link = os === 3 && (attr & 0xF000) === 0xA000;
         if (!dir && !link) { e.path = name4(name, flags & 0x200).replace(/\\/g, '/'); if (onFile(e)) return; }
@@ -339,6 +340,7 @@ async function look(blob, heads, fits) {
   if (A.lock) return h.bad ? fail(h.bad) : A.lock.ok ? { kind: 'names' } : fail('encrypt method');      // no use in asking for a password
   const locked = h.files.some(e => e.crypt && e.crypt.ok), unable = h.files.some(e => e.crypt && !e.crypt.ok), free = h.files.some(e => !e.crypt && e.size !== 0 && e.link == null);
   A.heads = h; A.files = h.files;
+  if (h.bad === 'multivol' && !h.files.length) fail(h.bad);             // libarchive would only say that it cannot open it
   // libarchive reads the headers in its own way: what cannot be read here is left to it, unless it is known to be locked
   if (!locked && !unable) return h.bad || !h.all && !h.files.length ? { kind: 'plain' } : { kind: 'open', heads: h };
   if (free) return { kind: 'open', heads: h };                          // there is something to see: a file that cannot be decrypted says so itself
