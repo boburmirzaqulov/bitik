@@ -534,10 +534,10 @@ test('at 100 % the editor is laid out as with the rules before large text: 2.625
     // it also has the real build of 8db2da0 to compare with: these keep the suite short and have both ratios and both fonts.)
     const base = A.baseVariants(), walked = [];
     for (const [dpr, width, font, pointer] of [[3, 360, 'golos', 'finger'], [2.625, 320, 'roboto', 'mouse']]) {
-      const now = {}, was = {}, opts = { dpr, width, font, langs: ['ru'], dark: false, part: 'editor', pointer: [pointer] };
-      await A.walk((n, b) => { now[n] = b; }, opts); await A.walk((n, b) => { was[n] = b; }, { ...opts, variant: base });
+      const opts = { dpr, width, font, langs: ['ru'], dark: false, part: 'editor', pointer: [pointer] };
+      const { now, was, differ } = await A.same(opts, { ...opts, variant: base });
       assert.equal(Object.keys(now).length, 18, Object.keys(now).join());
-      assert.deepEqual(A.diff(was, now), [], `${width} px, ${dpr} device px to the px, ${font}, ${pointer}`);
+      assert.deepEqual(differ, [], `${width} px, ${dpr} device px to the px, ${font}, ${pointer}`);
       assert.ok(Object.values(now).some(b => b.some(l => /\.(33|67|38|62)( |$)/.test(l))), 'no box with a third or an eighth of a px: is the pixel ratio the browser\'s own?');
       walked.push([opts, was]);
     }

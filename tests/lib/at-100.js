@@ -20,6 +20,7 @@
      node tests/lib/at-100.js --dpr 3 --font roboto --out /tmp/head-3-roboto.json
      node tests/lib/at-100.js --diff /tmp/base-3-roboto.json /tmp/head-3-roboto.json
    (--scale 1.3 [--android 13] walks the same states at another font size of the phone: to see what a change did there.)
+   (A difference that is not there in a second run is the browser's choice of a font for a sign the page's font lacks: see `same`.)
    Two things are meant to differ between 8db2da0 and now, and the walk sets them aside: the three texts of the licences page
    that were written in the old alphabet are measured with their old words (words: 'old'), and Diagnostika in a window too low for
    it has a name that ends in "(scrolls now)". */
@@ -89,7 +90,9 @@ async function walk(see, { dpr = 1, width = 360, height = HIGH, font = 'golos', 
       if (variant && variant[name]) { await page.route(u => u.pathname === '/' + name, r => r.fulfill({ status: 200, body: variant[name], headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } })); await page.reload(); await page.waitForTimeout(700); }
       const got = await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]);
       if (got.join() !== [width, height, dpr].join()) throw new Error(`the page is ${got.join(' x ')}, not ${width} x ${height} x ${dpr}`);
-      if (font === 'roboto') await page.evaluate(() => document.documentElement.style.setProperty('--ui', 'Roboto, sans-serif'));
+      // DejaVu Sans after it: a sign that Roboto lacks (the arrows of find and replace) then comes from a font that is named, not
+      // from the one the browser happens to find (see `same`)
+      if (font === 'roboto') await page.evaluate(() => document.documentElement.style.setProperty('--ui', 'Roboto, "DejaVu Sans", sans-serif'));
       return page;
     };
     /* What a walk leaves behind and no build decides is set back before a state is looked at: how far the tabs and the list of
@@ -168,11 +171,26 @@ function diff(a, b, skip = () => false) {
   }
   return out;
 }
+/**
+ * Two walks compared, for a test: { now, was, differ } with what differs between walk(a) and walk(b), and [] where nothing does.
+ * A difference must be seen twice. For a sign that the page's font does not have ("✕" in Golos Text; "ǵ"; with Roboto the
+ * arrows too) the browser looks for a font of the machine, and on a machine with many it does not find the same one in every
+ * run: one walk in twelve had two buttons of find and replace a device px higher and lower than every other walk of the same
+ * build. What the build does differs in every walk; so where the first comparison finds something, both are walked again and
+ * only the states that differ again are reported.
+ */
+async function same(a, b, skip) {
+  const run = async opts => { const out = {}; await walk((n, boxes) => { out[n] = boxes; }, opts); return out; };
+  const now = await run(a), was = await run(b);
+  let differ = diff(was, now, skip);
+  if (differ.length) { const again = new Set(diff(await run(b), await run(a), skip).map(l => l.split(':')[0])); differ = differ.filter(l => again.has(l.split(':')[0])); }
+  return { now, was, differ };
+}
 /** The built pages with the rules of 8db2da0 in the place of their own: { 'editor.html': html, ... } for walk's `variant`. */
 const baseVariants = () => Object.fromEntries([['editor.html', 'editor-src.html'], ['licenses.html', 'web/licenses.html'], ['index.html', 'web/index.html']]
   .map(([built, file]) => [built, C.baseVariant(file, fs.readFileSync(require('path').join(app.ASSETS, built), 'utf8'))]));
 
-module.exports = { walk, diff, boxes, launch, windowed, baseVariants, POPS, openPop, PICTURE, TABS };
+module.exports = { walk, diff, same, boxes, launch, windowed, baseVariants, POPS, openPop, PICTURE, TABS };
 
 if (require.main === module) (async () => {
   const arg = (name, or) => { const i = process.argv.indexOf('--' + name); return i < 0 ? or : process.argv[i + 1]; };
