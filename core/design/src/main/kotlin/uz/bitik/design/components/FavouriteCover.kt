@@ -58,6 +58,9 @@ import kotlin.math.roundToInt
 /**
  * How wide a cover in the strip of favourites is (`.shelf --cw`): three and a half fill the screen, within limits. With larger text
  * it is wider ([coverGrowth]), and fewer are seen at once.
+ *
+ * Call it, [allCoversColumns] and [allCoversWidth] with the density INSIDE [BitikTheme] (`with(LocalDensity.current) { … }` in its
+ * content): the one outside is Compose's, which does not stop at 200 % and has not the phone's sizes on every Android.
  */
 fun Density.shelfCoverWidth(screenWidth: Dp): Dp =
     ((screenWidth - BitikDimens.Home.coverWidthInset) / BitikDimens.Home.coverPerScreen).coerceIn(BitikDimens.Home.coverMinWidth, BitikDimens.Home.coverMaxWidth) * coverGrowth()
@@ -68,10 +71,10 @@ fun Density.shelfCoverWidth(screenWidth: Dp): Dp =
  */
 internal fun Density.coverGrowth(): Float = 1 + (textGrowth(BitikType.coverName) - 1).coerceAtLeast(0f) / 2
 
-/** How many covers stand in a row of "Hammasi" (`.shelf.all`: as many of 84 dp, wider with larger text, as fit) that is [width] wide, without the gutters. */
+/** How many covers stand in a row of "Hammasi" (`.shelf.all`: as many of 84 dp, wider with larger text, as fit) that is [width] wide, without the gutters. With the density inside the theme: [shelfCoverWidth]. */
 fun Density.allCoversColumns(width: Dp): Int = ((width + BitikSpace.gap14) / (BitikDimens.Home.coverMinWidth * coverGrowth() + BitikSpace.gap14)).toInt().coerceAtLeast(1)
 
-/** How wide each of them is then: they share the row, less the gaps of 14 dp. */
+/** How wide each of them is then: they share the row, less the gaps of 14 dp. With the density inside the theme: [shelfCoverWidth]. */
 fun Density.allCoversWidth(width: Dp): Dp = allCoversColumns(width).let { n -> (width - BitikSpace.gap14 * (n - 1)) / n }
 
 /**

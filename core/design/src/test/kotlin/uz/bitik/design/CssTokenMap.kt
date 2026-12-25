@@ -100,6 +100,7 @@ val DECLARED_ELSEWHERE: Map<String, Map<String, String>> = mapOf(
     "@dark :root:not([data-theme=\"light\"])" to mapOf("--L" to "", "--D" to "initial"),
     ":root[data-theme=\"dark\"]" to mapOf("--L" to "", "--D" to "initial"),
     ".shelf" to mapOf("--cw" to "SIZES"),
+    ":root[data-text=\"larger\"] .shelf" to mapOf("--cw" to "SIZES"),          // larger text: a wider cover (GROWING)
 )
 
 /** Custom properties of the editor's :root that differ from web/index.html. The editor stays a web page. */

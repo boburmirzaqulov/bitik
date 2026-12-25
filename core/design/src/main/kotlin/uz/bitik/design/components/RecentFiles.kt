@@ -60,7 +60,7 @@ fun RecentCard(rowCount: Int, modifier: Modifier = Modifier, content: @Composabl
 /**
  * One file in a [RecentCard] (`.rrow` with its `.rmain`). The whole row is one button: a tap opens the file, a hold opens its
  * actions. There is no button for removing it on the row, on the web neither: that is one of those actions. It fills the width it is
- * given, and cannot stand in a parent that scrolls sideways. When large text leaves the name less than [TEXTS_LEAST] of the row, star
+ * given, and cannot stand in a parent that scrolls sideways. When large text leaves the name less than half ([TEXTS_LEAST]) of the row, star
  * and time go to a line of their own under the other two.
  *
  * @param name the file's name, or the one its owner gave the favourite; cut at its end with "…" when it is too long
@@ -142,7 +142,7 @@ private class RecentRowLayout(private val star: Boolean, private val time: Boole
         val clock = if (time) measurables.last().measure(free) else null
         val width = constraints.maxWidth
         val x = recentRowColumns(width, star, clock?.width)
-        if (isTextLarger && (mark != null || clock != null) && x.textRoom < TEXTS_LEAST * width) return threeLines(measurables, width, tile, mark, clock, x)
+        if ((mark != null || clock != null) && recentRowIsCrowded(width, x.textRoom)) return threeLines(measurables, width, tile, mark, clock, x)
         val room = Constraints(maxWidth = x.textRoom)
         val name = measurables[1].measure(room)
         val meta = measurables[2].measure(room)
@@ -176,8 +176,16 @@ private class RecentRowLayout(private val star: Boolean, private val time: Boole
     }
 }
 
-/** How much of a row larger text leaves its two texts at least, before star and time make room for them. (At the normal size they have half of it on the smallest phone.) */
-private const val TEXTS_LEAST = .4f
+/**
+ * How much of a row larger text leaves its two texts at least, before star and time make room for them: half. (With 40 % a row with a
+ * time and no star kept its two lines at 200 % on a 360 dp phone and showed "Taqdim…", beside starred rows that had gone to three.)
+ * At the normal size, where this is not asked, the texts of a row with star and time have 50.8 % of it on a 320 dp phone and 56.8 % on
+ * one of 360 dp: on the narrow one such a row goes to three lines with the first step of larger text.
+ */
+private const val TEXTS_LEAST = .5f
+
+/** With larger text only: star and time leave the two texts less than [TEXTS_LEAST] of the row, [width] pixels wide. */
+internal fun Density.recentRowIsCrowded(width: Int, textRoom: Int): Boolean = isTextLarger && textRoom < TEXTS_LEAST * width
 
 /** Where the things in a row start and how much [textRoom] the name has, in pixels. [star] and [clock] mean nothing in a row without them. */
 internal data class RowColumns(val tile: Int, val text: Int, val textRoom: Int, val star: Int, val clock: Int)

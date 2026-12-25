@@ -53,13 +53,17 @@ button,input,select{font:inherit;color:inherit}
 svg.i{width:22px;height:22px;flex:none}
 
 /* ---------- shared controls ---------- */
-/* A button's padding above and below (12, 16 and 8 px) is more with smaller text, by what a line of smaller letters loses in height
-   (a line is up to 1.33 of the size, by half above and below: .67 of the size at 100 % less .67 of the size now): a button is
-   never lower than at the normal size. */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--line);background:var(--chrome);border-radius:12px;padding:max(12px, calc(12px + 15px * .67 - var(--sp15,15px) * .67)) 16px;cursor:pointer;font-size:var(--sp15,15px);font-weight:500}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--line);background:var(--chrome);border-radius:12px;padding:12px 16px;cursor:pointer;font-size:var(--sp15,15px);font-weight:500}
 .btn:active{transform:scale(.99)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-size:var(--sp16-5,16.5px);padding:max(16px, calc(16px + 16.5px * .67 - var(--sp16-5,16.5px) * .67)) 16px;font-weight:600}
-.btn.small{padding:max(8px, calc(8px + 14px * .67 - var(--sp14,14px) * .67)) 12px;font-size:var(--sp14,14px);border-radius:10px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-size:var(--sp16-5,16.5px);padding:16px;font-weight:600}
+.btn.small{padding:8px 12px;font-size:var(--sp14,14px);border-radius:10px}
+/* Smaller text: a button's padding above and below (12, 16 and 8 px) is more by what a line of smaller letters loses in height
+   (a line is up to 1.33 of the size, by half above and below: .67 of the size at 100 % less .67 of the size now), so that a button
+   is never lower than at the normal size. Only below 100 %, and a plain sum: at 100 % the paddings above are the numbers they
+   always were, whatever the WebView can compute (docs/large-text.md, "Below 100 %"). */
+:root[data-text="smaller"] .btn{padding-top:calc(12px + 15px * .67 - var(--sp15,15px) * .67);padding-bottom:calc(12px + 15px * .67 - var(--sp15,15px) * .67)}
+:root[data-text="smaller"] .btn.primary{padding-top:calc(16px + 16.5px * .67 - var(--sp16-5,16.5px) * .67);padding-bottom:calc(16px + 16.5px * .67 - var(--sp16-5,16.5px) * .67)}
+:root[data-text="smaller"] .btn.small{padding-top:calc(8px + 14px * .67 - var(--sp14,14px) * .67);padding-bottom:calc(8px + 14px * .67 - var(--sp14,14px) * .67)}
 /* larger text: a word that is wider than the whole button's room is broken, not pushed out of the button or the screen */
 :root[data-text="larger"] .btn{overflow-wrap:anywhere}
 .tag{display:inline-grid;place-items:center;min-width:44px;min-height:28px;padding:0 6px;border-radius:7px;font:700 var(--sp11,11px)/1 var(--ui);letter-spacing:.04em;color:#fff;background:var(--fc,var(--f-other))}
@@ -84,18 +88,21 @@ svg.i{width:22px;height:22px;flex:none}
 .h-qi{width:18px;height:18px;flex:none}
 .h-field input{flex:1;min-width:0;align-self:stretch;border:0;padding:0;background:none;outline:none;font-size:var(--sp16,16px);color:var(--ink)}
 .h-field input::placeholder{color:var(--field-ink);opacity:1}
-/* the one text that may end in "…" although it does not at the normal size: a placeholder cannot wrap */
-.h-field input:placeholder-shown{text-overflow:ellipsis}
+/* larger text: the one text that may end in "…" although it does not at the normal size: a placeholder cannot wrap */
+:root[data-text="larger"] .h-field input:placeholder-shown{text-overflow:ellipsis}
 .h-field input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 .h-field .icon-btn{width:44px;height:44px;border-radius:12px;color:var(--ink)}
 /* the bottom padding lets the last row scroll clear of the floating buttons (52 px + 20 px from the edge) */
 .h-main{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;padding-top:2px;padding-bottom:96px;-webkit-overflow-scrolling:touch}
+/* larger text: the main button may have two lines (.fab-open). In place of its 52 px: its paddings of 8 + 8 px and two lines of
+   its 16 sp (a line is up to 1.25 of the size) */
+:root[data-text="larger"] .h-main{padding-bottom:calc(96px - 52px + 16px + 2.5 * var(--sp16,16px))}
 .h-cap{margin:0;padding:12px 4px 6px;font-size:var(--sp13,13px);font-weight:600;line-height:1.3;color:var(--muted)}
 /* favourites: a caption row ("Hammasi · N" when there are more than fit) and a strip of covers that scrolls sideways,
    the next cover always peeking in; "Hammasi" wraps the same covers into a grid.
-   A cover is wider by half of what its name (12 sp) grows by (half of itself and half of that growth), 84 px are 126 at 200 %:
-   whole words in the name and room for the type on the page, and still more than two of them on a small phone. Never narrower
-   than at the normal size. */
+   Larger text: a cover is wider by half of what its name (12 sp) grows by (half of itself and half of that growth), 84 px are
+   126 at 200 %: whole words in the name and room for the type on the page, and still more than two of them on a small phone.
+   Smaller text: as wide as at the normal size. */
 .sh-cap{display:flex;align-items:center;min-height:32px}
 .sh-cap .h-cap{flex:1;min-width:0;padding-top:4px;padding-bottom:4px}
 .sh-all{flex:none;min-height:44px;margin:-4px -12px -4px 0;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--accent);font-size:var(--sp13,13px);font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
@@ -104,12 +111,14 @@ svg.i{width:22px;height:22px;flex:none}
 :root[data-text="larger"] .sh-cap{flex-wrap:wrap}
 :root[data-text="larger"] .sh-cap .h-cap{min-width:min-content}
 :root[data-text="larger"] .sh-all{margin-left:auto}
-.shelf{--cw:calc(clamp(84px,calc((100vw - 58px) / 3.5),100px) * max(1, .5 + var(--x12,1) / 2));list-style:none;margin:0;padding:6px max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px));
+.shelf{--cw:clamp(84px,calc((100vw - 58px) / 3.5),100px);list-style:none;margin:0;padding:6px max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px));
   display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-inline:16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .shelf::-webkit-scrollbar{display:none}
 .shelf>li{flex:none;display:flex;width:var(--cw);scroll-snap-align:start}
-.shelf.all{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(84px, calc(84px * (.5 + var(--x12,1) / 2))),1fr));row-gap:12px;overflow:visible}
+.shelf.all{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));row-gap:12px;overflow:visible}
 .shelf.all>li{width:auto}
+:root[data-text="larger"] .shelf{--cw:calc(clamp(84px,calc((100vw - 58px) / 3.5),100px) * (.5 + var(--x12,1) / 2))}
+:root[data-text="larger"] .shelf.all{grid-template-columns:repeat(auto-fill,minmax(calc(84px * (.5 + var(--x12,1) / 2)),1fr))}
 #favList.rlist{margin:2px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
 .cov,.rmain{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:pointer;color:inherit;text-align:left}
 .cov{width:100%;display:flex;flex-direction:column;gap:6px;padding:0;border:0;border-radius:8px;background:none}
@@ -148,11 +157,19 @@ svg.i{width:22px;height:22px;flex:none}
 .rr svg path{fill:currentColor}
 /* Larger text: when star and time would leave the two texts less than half of the row, they go to a line of their own under
    the facts, at the texts' left edge. The tile stands outside of the lines for that (it is centred on the row all the same,
-   and the row is never lower than the tile with the row's paddings); the texts ask for half of the row
-   (50 % of what is between the paddings, and half of the paddings: 12 + tile + 12 and 14), which is what makes the others wrap. */
-:root[data-text="larger"] .rmain{position:relative;flex-wrap:wrap;align-content:center;row-gap:1px;min-height:max(56px, calc(36px * var(--x10,1) + 20px));padding-left:calc(24px + 36px * var(--x10,1))}
+   and the row is never lower than the tile with the row's paddings: 36 px for letters of 10 sp, and 10 + 10).
+   Every row decides alike, whatever it holds: as if it had a star (14 px and the gap of 6) and a time three letters' sizes wide
+   (3 em of its 13 sp: five signs; the widest real one, "00:00", is 2.78). The texts would have less than half of the row when what
+   is between the row's paddings (100 %) is less than twice (the gap of 12 + that star and time) and the paddings with the tile
+   (12 + tile + 12, and 14). Then the side's width is "more than any line", which takes it to a line of its own, as wide as the
+   line; else "less than nothing", and it is as wide as what it holds. (Counted from the row's real star and time, a row with
+   a star went under alone over 40 px of screen widths, and the others one by one with the digits of their time.) */
+:root[data-text="larger"] .rmain{position:relative;flex-wrap:wrap;align-content:center;row-gap:1px;min-height:calc(10px + 36px * var(--x10,1) + 10px);padding-left:calc(12px + 36px * var(--x10,1) + 12px)}
 :root[data-text="larger"] .rmain .ft{position:absolute;left:12px;top:0;bottom:0;margin:auto 0}
-:root[data-text="larger"] .rtx{flex-basis:calc(50% + 19px + 18px * var(--x10,1))}
+:root[data-text="larger"] .rr{flex:0 0 calc((2 * (12px + 14px + 6px + 3em) + 12px + 36px * var(--x10,1) + 12px + 14px - 100%) * 99999);max-width:100%;white-space:nowrap}
+/* larger text, a favourite whose file is gone, found by the search: "Oçib bölmaydi" is what matters in its facts, so they wrap
+   instead of ending in "…" before it */
+:root[data-text="larger"] .rmain.missing .rm{white-space:normal}
 /* a file's type as a quiet tile: soft tint, coloured letters; a picture shows itself when the thumbnail is there.
    As large as its letters need: 36 px for letters of 10 sp, more and less with them. */
 .ft{position:relative;flex:none;display:grid;place-items:center;width:calc(36px * var(--x10,1));height:calc(36px * var(--x10,1));border-radius:9px;background:var(--tb);color:var(--tf);font:700 var(--sp10,10px)/1 var(--ui);letter-spacing:.03em;overflow:hidden}
@@ -178,7 +195,7 @@ svg.i{width:22px;height:22px;flex:none}
   :root[data-text="larger"] .h-tiles i{position:static;transform:none;width:auto;min-width:76px;height:max(96px, 6em)}
 }
 /* floating actions, bottom right in thumb reach; no bar behind them */
-/* spans the width so a long label at a large text size shrinks (and ends in …) instead of running off the left edge */
+/* spans the width so a long label at a large text size shrinks instead of running off the left edge */
 .h-fab{position:absolute;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:20px;z-index:3;display:flex;align-items:center;justify-content:flex-end;gap:10px;pointer-events:none}
 .h-fab>button{pointer-events:auto;min-height:52px;border-radius:26px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .fab-new{width:52px;flex:none;padding:0;border:1px solid var(--line);background:var(--chrome);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.16)}
@@ -187,6 +204,10 @@ svg.i{width:22px;height:22px;flex:none}
 .fab-open{min-width:0;flex:0 1 auto}
 .fab-open svg{width:20px;height:20px;flex:none}
 .fab-open span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* Larger text: a label that has no room on one line beside the other button wraps to two, from the left, with 8 px above and
+   below; the icon stays in the middle of the whole label, the corners stay round by 26 px. One line whenever it fits (the
+   button is as wide as its label then, as ever). "…" is left for a single word that is wider than the button. */
+:root[data-text="larger"] .fab-open{white-space:normal;padding-top:8px;padding-bottom:8px;text-align:left}
 .h-fab>button:active{transform:scale(.97)}
 /* while searching the keyboard needs the room: no floating buttons (and the matching favourites come as rows: renderFav) */
 #home.searching .h-fab{display:none}
@@ -238,7 +259,7 @@ svg.i{width:22px;height:22px;flex:none}
 .s-ver{margin:0;padding:16px 16px 0;text-align:center;font-size:var(--sp13,13px);color:var(--muted)}
 /* long press on a file: its actions in a sheet at the bottom */
 .dlg-back.sheet-back{place-items:end center;padding:8px}
-.dlg.act-sheet{max-width:480px;gap:4px;padding:14px 8px 8px;border-radius:20px}
+.dlg.act-sheet{max-width:480px;min-width:0;gap:4px;padding:14px 8px 8px;border-radius:20px}          /* min-width: a long name ends in "…", it does not make the sheet wider than the screen */
 .act-sheet h2{margin:0 12px 6px;font-size:var(--sp14,14px);font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .act-sheet .acts{gap:2px}
 .act-sheet .acts button{display:flex;align-items:center;gap:14px;min-height:52px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--ink);text-align:left;font-size:var(--sp16,16px);cursor:pointer}
@@ -259,10 +280,11 @@ svg.i{width:22px;height:22px;flex:none}
 .v-top .tt b{font-weight:600;font-size:var(--sp15-5,15.5px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v-top .tt span{font-size:var(--sp12,12px);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .v-top .icon-btn{color:var(--ink)}
-/* Its paddings are 4 and 2 px. With smaller text they are more, by what smaller letters take from it: above and below as for a
-   button (.btn), and at the sides half of what a word of eight letters loses (a longer one is wide enough): the thing to tap is
-   never smaller than at the normal size. */
-.toast .tact{margin-left:14px;border:0;background:none;color:var(--accent-soft);font:600 var(--sp14,14px) var(--ui);cursor:pointer;padding:max(4px, calc(4px + 14px * .67 - var(--sp14,14px) * .67)) max(2px, calc(2px + 14px * 2.1 - var(--sp14,14px) * 2.1));text-decoration:underline}
+.toast .tact{margin-left:14px;border:0;background:none;color:var(--accent-soft);font:600 var(--sp14,14px) var(--ui);cursor:pointer;padding:4px 2px;text-decoration:underline}
+/* Smaller text: its paddings (4 and 2 px) are more by what smaller letters take from it: above and below as for a button (.btn),
+   and at the sides half of what a word of eight letters loses (a longer one is wide enough): the thing to tap is never smaller
+   than at the normal size. */
+:root[data-text="smaller"] .toast .tact{padding:calc(4px + 14px * .67 - var(--sp14,14px) * .67) calc(2px + 14px * 2.1 - var(--sp14,14px) * 2.1)}
 .vbody{flex:1;min-height:0;overflow:auto;position:relative;-webkit-overflow-scrolling:touch;font-size:var(--sp15,15px)}          /* the body's size again: #viewer has another, to be asked in */
 /* find in document */
 .findbar{flex:none;display:flex;align-items:center;gap:4px;background:var(--chrome);border-bottom:1px solid var(--line);padding-block:6px;min-width:0}
@@ -370,9 +392,13 @@ svg.i{width:22px;height:22px;flex:none}
 .tag.dir{background:var(--accent-soft);color:var(--accent)}
 .tag.dir svg{width:20px;height:20px}
 .arc-sum{font-size:var(--sp13,13px);color:var(--muted);padding:0 0 10px;font-variant-numeric:tabular-nums}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--chrome);padding:10px 16px;border-radius:10px;font-size:var(--sp14,14px);z-index:40;max-width:calc(100vw - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25)}
-/* larger text: a word wider than the widest toast is broken (the toast's own width is found as before), and a toast higher than a low window scrolls */
-:root[data-text="larger"] .toast{overflow-wrap:break-word;overflow-y:auto;max-height:calc(100vh - 48px - env(safe-area-inset-bottom,0px));max-height:calc(100dvh - 48px - env(safe-area-inset-bottom,0px))}
+/* a word wider than the widest toast (a file's name without spaces) is broken, not written on past the toast's edge */
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--chrome);padding:10px 16px;border-radius:10px;font-size:var(--sp14,14px);z-index:40;max-width:calc(100vw - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25);overflow-wrap:break-word}
+/* Larger text: the toast may be as wide as the screen less 16 px on each side. (From "left:50%" a message has only the right
+   half of the screen to grow into, so it is never wider than half of it unless one word is: an accident, kept at the normal
+   size.) Placed from both edges and put in the middle by its margins, as the editor's. And a toast higher than a low window scrolls. */
+:root[data-text="larger"] .toast{left:calc(16px + env(safe-area-inset-left,0px));right:calc(16px + env(safe-area-inset-right,0px));width:fit-content;margin:0 auto;transform:none;max-width:calc(100% - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));
+  overflow-y:auto;max-height:calc(100vh - 48px - env(safe-area-inset-bottom,0px));max-height:calc(100dvh - 48px - env(safe-area-inset-bottom,0px))}
 
 /* paper-based viewers */
 .zwrap{width:max-content;min-width:100%}
@@ -1053,7 +1079,7 @@ function renderFav(){
   ul.className = rows ? 'rlist' : favOpen ? 'shelf all' : 'shelf';
   ul.innerHTML = list.map((r, i) => {
     const d = detect(r.name, r.mime), missing = favAvail.get(r.uri) === false, tag = esc(tagFor(d));
-    if (rows) return `<li class="rrow" data-id="${esc(r.id)}">${rowHtml('f' + i, r, d, missing ? T(FAM[d.fam].name) + ' · ' + T('Oçib bölmaydi') : recentMeta(r, d, pos), '', ' fav-it', r.title)}</li>`;
+    if (rows) return `<li class="rrow" data-id="${esc(r.id)}">${rowHtml('f' + i, r, d, missing ? T(FAM[d.fam].name) + ' · ' + T('Oçib bölmaydi') : recentMeta(r, d, pos), '', ' fav-it' + (missing ? ' missing' : ''), r.title)}</li>`;
     return `<li data-id="${esc(r.id)}"><button class="cov fav-it${missing ? ' missing' : ''}" type="button" aria-describedby="hHold">`
       + `<span class="cov-pg" data-k="${esc(thumbKey(r))}" aria-hidden="true" data-noi18n><span class="cov-gen${d.fam === 'sheet' ? ' grid' : ''}"><b style="${tint(d.fam, 1)}">${tag}</b></span><span class="cov-chip" style="${tint(d.fam, 1)}">${tag}</span></span>`
       + `<span class="cov-n" data-noi18n>${esc(favLabel(r))}</span>${missing ? `<span class="fwarn">${WARN}${esc(T('Oçib bölmaydi'))}</span>` : ''}</button></li>`;

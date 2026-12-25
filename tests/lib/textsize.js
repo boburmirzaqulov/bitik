@@ -32,8 +32,13 @@ function bePhone([key, answer]) {
 const KEY = 'test.phoneText';
 /** The least a WebView draws letters at, in px (WebSettings.getMinimumFontSize): 9 sp at 85 % are 8 px on the phone, not 7.65. */
 const SMALLEST = 8;
-/** A browser that has this limit too; app.launch() has not, and lays such a text out at 7.65 px. For tests of text below 100 %. */
-const launch = () => chromium.launch({ args: [`--blink-settings=minimumFontSize=${SMALLEST},minimumLogicalFontSize=${SMALLEST}`] });
+/** A browser that lays text out as the phone does, for every test that asks whether a text FITS:
+ *  - it has this limit too (app.launch() has not, and lays such a text out at 7.65 px);
+ *  - its letters are not hinted. Android never hints; headless Chromium does unless it is told not to, and what it does when
+ *    it is not told differs from build to build (the one CI downloads hints fully, the one on a developer's machine may
+ *    not): every letter's width moves to whole pixels, a line of 30 letters comes out 3 px shorter or longer, and a hint
+ *    that takes 5 lines here takes 4 there (lib/app.js, phoneArgs, has the story). */
+const launch = () => chromium.launch({ args: [`--blink-settings=minimumFontSize=${SMALLEST},minimumLogicalFontSize=${SMALLEST}`, '--font-render-hinting=none'] });
 const answerFor = (scale, { android, phone } = {}) => ({ scale, phone: phone || scale, px: table(scale, android) });
 
 /** An init script (app.open's `seed`) for a phone set to this font size before the page starts. phone: what the phone says it is
@@ -44,8 +49,11 @@ const seed = (scale, opts) => `(() => { const be = ${bePhone}; let a = ${JSON.st
 const openAt = (browser, pageName, scale, opts = {}) => app.open(browser, pageName, { ...opts, seed: seed(scale, opts) + (opts.seed || '') });
 
 /** The phone's font size changes while the page is open: what MainActivity.syncText does. Comes back when the page has
- *  settled: two frames, and the end of every CSS transition that is under way then (a length that follows the text may be
- *  animated; a spinner that never ends is an animation, not a transition, and is not waited for). */
+ *  settled: two frames, the end of every CSS transition that is under way then (a length that follows the text may be
+ *  animated; a spinner that never ends is an animation, not a transition, and is not waited for), and the fonts.
+ *  The fonts: the interface's own (Golos Text, fonts.css) comes in pieces, one for each alphabet and weight, and a piece is
+ *  fetched only when a text first needs it. Until it is there the text is drawn in the machine's own font, which has
+ *  other widths and line heights on every machine: a test that measures then counts 5 lines here and 4 on CI. */
 const setPhone = (page, scale, opts) => setAnswer(page, answerFor(scale, opts));
 async function setAnswer(page, answer) {
   await page.evaluate(bePhone, [KEY, answer]);
@@ -55,6 +63,8 @@ async function setAnswer(page, answer) {
     await frame(); await frame();
     const moving = document.getAnimations().filter(a => a instanceof CSSTransition && a.playState === 'running');
     if (moving.length) { await Promise.race([Promise.all(moving.map(a => a.finished.catch(() => {}))), new Promise(r => setTimeout(r, 1500))]); await frame(); }
+    // twice: laying the page out with a font that has just come can ask for another piece (a bold word in a line that now wraps)
+    for (let i = 0; i < 2; i++) { document.body.getBoundingClientRect(); await document.fonts.ready; await frame(); }
   });
 }
 /** What the page's phone answers now ({ scale, phone, px }), or null: a page that was opened without one. */

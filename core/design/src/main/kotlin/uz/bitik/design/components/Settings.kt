@@ -54,7 +54,8 @@ private val RowPress = BitikPress.fill()
  * A row that opens something, `.s-row`: icon, [text], what is chosen now, and an arrow. [value] and the [flag] before it
  * are the language row's. The text wraps between words, the value stays in one line and keeps its width. As on the web, a word of the
  * text that is wider than what the value leaves is not broken: it runs on under the flag ("Qosımsha tili" on a 320 dp phone). With
- * larger text that would hide the word: then flag and value go under the text ([ValueRow]).
+ * larger text that would hide the word; there flag and value go under the text as soon as the text does not fit into one line beside
+ * them ([ValueRow]), and the text has the whole line.
  */
 @Composable
 fun SettingsRow(

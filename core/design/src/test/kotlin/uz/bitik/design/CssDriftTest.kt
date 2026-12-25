@@ -84,13 +84,24 @@ class CssDriftTest {
         assertEquals("width:36px;height:84px", at100("width:calc(var(--sp10,10px) * 3.6);height:calc(42px + var(--sp12,12px)*3.5)"))
         assertEquals("a:calc(100% - 15px);b:calc(24px + env(x,0px));c:max(44px, 15px)", at100("a:calc(100% - var(--sp15,15px));b:calc(24px + env(x,0px));c:max(44px, var(--sp15,15px))"))
         assertEquals("width:36px;margin:max(44px, 20px)", at100("width:calc(36px * var(--x10,1));margin:max(44px, calc(20px * (1 + (var(--x12-5,1) - 1) / 2)))"))
+        // at 100 % a tile of plain 36px is the token's size; that it no longer follows its letters is another finding (below)
         val tile = changed(TILE, "width:36px;height:36px")
-        assertEquals(emptySet(), CssDrift(tile, kotlin).problems().toSet() - already)
-        expect("dimens.Home.fileTile", of = changed(TILE, "width:calc(37px * var(--x10,1));height:36px"))
+        assertEquals(emptyList(), (CssDrift(tile, kotlin).problems() - already).filterNot { "follows the text" in it })
+        expect("dimens.Home.fileTile", "follows the text", problems = 3, of = changed(TILE, "width:calc(37px * var(--x10,1));height:36px"))
         for (v in listOf("var(--x10,2)", "var(--x10)", "var(--x10.5,1)"))
             assertTrue(CssDrift(rule(".paper{width:calc(36px * $v)}"), kotlin).problems().any { "must be written like" in it }, v)
     }
-    @Test fun `an underline`() = expect("type.toastAction", "underline", of = changed("* 2.1));text-decoration:underline", "* 2.1))"))
+    @Test fun `a length that follows a text size is compared as it is written too`() {
+        // all of these are what they were at 100 %
+        expect(".ft { width: 36px }", "follows the text", problems = 2, of = changed(TILE, "width:36px;height:36px"))
+        expect("--cw", "follows the text", of = changed("100px) * (.5 + var(--x12,1) / 2))", "100px) * (.5 + var(--x10,1) / 2))"))                       // another size
+        expect("padding-left", "follows the text", of = changed("padding-left:calc(12px + 36px * var(--x10,1) + 12px)", "padding-left:calc(8px + 40px * var(--x10,1) + 12px)"))          // more of it
+        expect(".rr", "follows the text", problems = 2, of = changed("+ 6px + 3em)", "+ 6px + 2.9em)"))          // the width every recent row is counted with (and what it comes to at 100 %)
+        expect(".diag-text", "GROWS_ELSEWHERE has [--x12]", of = changed("min-height:calc(96px * var(--x12,1))", "min-height:calc(96px * var(--x13,1))"))          // a rule of another screen: which size
+        expect(".zz", "add it to GROWING", problems = 2, of = rule(".zz{width:calc(10px * var(--x10,1))}"))                                                  // and a size that Kotlin does not know
+        expect(".zz", "add it to GROWING", problems = 2, of = rule(".zz{margin-top:calc(44px - var(--sp15,15px))}"))                                      // also with a text size itself in a sum
+    }
+    @Test fun `an underline`() = expect("type.toastAction", "underline", of = changed("padding:4px 2px;text-decoration:underline", "padding:4px 2px"))
 
     // shapes, shadows, motion
     @Test fun `a new radius`() = expect(".x", "border-radius", of = rule(".x{border-radius:5px}"))
@@ -109,12 +120,12 @@ class CssDriftTest {
     }
     @Test fun `an override of a mapped size`() = expect("#home .btn", of = rule("#home .btn{padding:20px 30px}"))
     @Test fun `an override in a media query`() = expect(".btn", "20px", of = rule("@media (min-width:700px){.btn{padding:20px}}"))
-    @Test fun `the same rule twice`() = expect(".btn { padding: max(12px,12px) 16px / 20px }", of = rule(".btn{padding:20px}"))
-    @Test fun `a changed size`() = expect("dimens.Home.fileTile", of = changed(TILE, "width:38px;height:36px"))
+    @Test fun `the same rule twice`() = expect(".btn { padding: 12px 16px / 20px }", of = rule(".btn{padding:20px}"))
+    @Test fun `a changed size`() = expect("dimens.Home.fileTile", problems = 3, of = changed(TILE, "width:38px;height:36px"))          // and neither side follows its letters any more
     @Test fun `the height of a square`() = expect("dimens.iconButton", of = changed(".icon-btn{width:42px;height:42px", ".icon-btn{width:42px;height:48px"))
     @Test fun `a touch target`() = expect("dimens.Settings.segmentMinHeight", of = changed(".s-seg button{min-width:0;min-height:44px", ".s-seg button{min-width:0;min-height:50px"))
     @Test fun `one number of several`() = expect("dimens.Viewer.infoCardPaddingV", of = changed("padding:24px 20px;background", "padding:26px 20px;background"))
-    @Test fun `another unit inside a mapped value`() = expect("dimens.Home.coverMinWidth", of = changed("(100vw - 58px)", "(90vw - 58px)"))
+    @Test fun `another unit inside a mapped value`() = expect("dimens.Home.coverMinWidth", of = changed(".shelf{--cw:clamp(84px,calc((100vw - 58px)", ".shelf{--cw:clamp(84px,calc((90vw - 58px)"))
     @Test fun `a px that became an em`() = expect("dimens.Home.rowMinHeight", of = changed("min-height:56px", "min-height:56em"))
     @Test fun `a length that is not a token`() = expect("two lines of type.coverName", of = changed("height:2.5em", "height:3.75em"))
     @Test fun `a removed size`() = expect("dimens.Settings.versionPadding", "any more", of = changed(".s-ver{margin:0;padding:16px 16px 0;", ".s-ver{margin:0;"))

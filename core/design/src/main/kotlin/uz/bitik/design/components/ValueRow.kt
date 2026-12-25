@@ -14,13 +14,16 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import uz.bitik.design.BitikSpace
+import kotlin.math.roundToInt
 
 /**
  * What is in a row that says what something is and what it is set to: [lead] (the icon), [words], [value] and [trail] (an arrow).
  * All stand beside each other in the middle of the height; the words get the width that the others leave.
  *
- * With larger text there may be no room for even the longest word of [words]. Then [value] goes under them, where they begin, and may
- * go on to the end of the row; the others stay in the middle of the words. (`flex-wrap`, but not at the normal size.)
+ * With larger text the [words] may not fit into ONE line beside the value. Then [value] goes under them, where they begin, and may
+ * go on to the end of the row; the others stay in the middle of the words, which have the whole line then. (The web's `flex-wrap`
+ * with the words' natural width as `flex-basis`, not at the normal size. It was "when the longest word does not fit": at neighbouring
+ * widths that gave two forms of the same height, two lines of words with the value beside, or one line with the value under it.)
  *
  * [value] may be several things, each put in the middle by itself, or nothing: then there is no [gap] either. [gap] is between words
  * and value; [lead] and [trail] bring their own. [end] stays free after a value in a line of its own.
@@ -47,7 +50,7 @@ private class ValueRowLayout(private val gap: Dp, private val end: Dp) : MultiCo
         val beside = width - start - trail.sumOf { it.width }
         val between = if (values.isEmpty()) 0 else gap.roundToPx()
         val room = beside - between - values.sumOf { it.maxIntrinsicWidth(Constraints.Infinity) }
-        if (values.isNotEmpty() && isTextLarger && words.single().minIntrinsicWidth(Constraints.Infinity) > room)
+        if (values.isNotEmpty() && isTextLarger && words.single().maxIntrinsicWidth(Constraints.Infinity) > room)
             return under(lead, words.single().measure(Constraints(maxWidth = beside.coerceAtLeast(0))), values, trail, width, start, constraints)
 
         val value = values.map { it.measure(free) }
@@ -65,16 +68,19 @@ private class ValueRowLayout(private val gap: Dp, private val end: Dp) : MultiCo
         val value = values.map { m -> m.measure(Constraints(maxWidth = left.coerceAtLeast(0))).also { left -= it.width } }
         val first = (lead + words + trail).maxOf { it.height }
         val second = value.maxOf { it.height }
-        val apart = BitikSpace.gap2.roundToPx()
-        val height = constraints.constrainHeight(first + apart + second)
-        val top = (height - first - apart - second) / 2
+        // as a browser does it: the two lines and the 2 dp between them (5.25 px) are added first, and each place is rounded once
+        val apart = BitikSpace.gap2.toPx()
+        val both = first + apart + second
+        val height = constraints.constrainHeight(both.roundToInt())
+        val top = (height - both) / 2
+        fun inFirst(p: Placeable) = (top + (first - p.height) / 2f).roundToInt()
         return layout(width, height) {
             var x = 0
-            for (p in lead + words) { p.placeRelative(x, top + middle(p, first)); x += p.width }
+            for (p in lead + words) { p.placeRelative(x, inFirst(p)); x += p.width }
             x = width
-            for (p in trail.asReversed()) { x -= p.width; p.placeRelative(x, top + middle(p, first)) }
+            for (p in trail.asReversed()) { x -= p.width; p.placeRelative(x, inFirst(p)) }
             x = start
-            for (p in value) { p.placeRelative(x, top + first + apart + middle(p, second)); x += p.width }
+            for (p in value) { p.placeRelative(x, (top + first + apart + (second - p.height) / 2f).roundToInt()); x += p.width }
         }
     }
 

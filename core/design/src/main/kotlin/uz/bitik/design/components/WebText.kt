@@ -198,6 +198,16 @@ internal fun ClampedText(text: String, style: TextStyle, color: Color, lines: In
 /** The last line starts at [top] and is cut at [x]. */
 private class Cut(val x: Float, val top: Float)
 
+// ---------- how narrow a text can get ----------
+
+/**
+ * The width of the widest piece of [text] that cannot be broken, in pixels: a browser's `min-content`. Android's own answer
+ * (`minIntrinsicWidth`) counts the space after a word as a part of the word, which is a quarter of a letter's size too much; so
+ * every word is asked alone. (Seen with larger text, where a toast's longest word is wider than half the screen and decides how wide the toast is.)
+ */
+internal fun TextMeasurer.longestWord(text: String, style: TextStyle, density: Density): Int =
+    text.split(' ', '\n', '\t').maxOf { if (it.isEmpty()) 0 else ceil(measure(it, style, density = density).multiParagraph.minIntrinsicWidth).toInt() }
+
 // ---------- how high lines are ----------
 
 /**

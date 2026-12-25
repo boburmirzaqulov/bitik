@@ -52,11 +52,11 @@ private fun Cover(file: String, type: String, family: FileFamily, missing: Boole
     )
 }
 
-@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText @ParityPhone
 @Composable
 fun SectionTitle() = Stage({ desk }, gutter = 16.dp) { SectionTitle(words("Bugun")) }
 
-@PreviewTest @Parity360 @Parity412 @ParityLargeText
+@PreviewTest @Parity360 @Parity412 @ParityLargeText @ParityPhone
 @Composable
 fun FavCover() = Cover("Pasport nusxasi va boşqa hujjatlar.pdf", "PDF", FileFamily.Pdf)
 
@@ -68,7 +68,7 @@ fun FavCoverTable() = Cover("Jadval.xlsx", "Excel", FileFamily.Sheet)
 @Composable
 fun FavCoverMissing() = Cover("Pasport nusxasi va boşqa hujjatlar.pdf", "PDF", FileFamily.Pdf, missing = true)
 
-@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText @ParityPhone
 @Composable
 fun RecentRow() = Stage({ chrome }, gutter = 16.dp) { Row(1) }
 
@@ -76,11 +76,11 @@ fun RecentRow() = Stage({ chrome }, gutter = 16.dp) { Row(1) }
 @Composable
 fun RecentRowLong() = Stage({ chrome }, gutter = 16.dp) { Row(2) }
 
-@PreviewTest @Parity360 @Parity412 @ParityLargeText
+@PreviewTest @Parity360 @Parity412 @ParityLargeText @ParityPhone
 @Composable
 fun RecentCard() = Stage({ desk }, gutter = 16.dp) { RecentCard(TODAY.size) { for (i in TODAY.indices) Row(i) } }
 
-@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText @ParityPhone
 @Composable
 fun FabOpen() = Stage({ desk }, room = PaddingValues(20.95.dp, 17.14.dp, 20.95.dp, 25.14.dp)) { OpenFileButton(words("Fayl oçiş"), onClick = {}) }
 

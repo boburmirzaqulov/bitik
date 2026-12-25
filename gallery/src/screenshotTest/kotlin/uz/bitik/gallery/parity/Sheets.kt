@@ -65,7 +65,7 @@ private val ToastRoom = PaddingValues(30.1.dp, 24.dp, 30.1.dp, 36.19.dp)
 @Composable
 private fun wholeScreen() = Modifier.requiredWidthIn(max = LocalConfiguration.current.screenWidthDp.dp)
 
-@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText @ParityPhone
 @Composable
 fun Toast() = Stage({ desk }, room = ToastRoom) { BitikToast(words("Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing."), wholeScreen()) }
 
@@ -73,7 +73,7 @@ fun Toast() = Stage({ desk }, room = ToastRoom) { BitikToast(words("Fayl topilma
 @Composable
 fun ToastAction() = Stage({ desk }, room = ToastRoom) { BitikToast(words("Tanlanganlardan olib taşlandi"), wholeScreen(), action = words("Qaytariş")) }
 
-@PreviewTest @Parity360 @Parity412 @ParityLargeText
+@PreviewTest @Parity360 @Parity412 @ParityLargeText @ParityPhone
 @Composable
 fun SettingsCard() = Stage({ desk }, gutter = 16.dp) {
     SettingsCard { SettingsRow(BitikIcons.SettingsLanguage, words("Ilova tili"), {}, value = Lang.UZ.label, flag = BitikFlags.Uz, divider = false) }
@@ -93,7 +93,7 @@ fun SettingsCardSwitches() = Stage({ desk }, gutter = 16.dp) {
 @Composable
 private fun Awake(on: Boolean) = Stage({ chrome }, gutter = 16.dp) { SwitchRow(words("Ekran öçmasin"), on, {}, hint = words("Hujjat oçiq turganda")) }
 
-@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText @ParityPhone
 @Composable
 fun SwitchRowOff() = Awake(false)
 
@@ -101,7 +101,7 @@ fun SwitchRowOff() = Awake(false)
 @Composable
 fun SwitchRowOn() = Awake(true)
 
-@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText @ParityPhone
 @Composable
 fun BtnPrimary() = Stage({ chrome }) { PrimaryButton(words("Saqlaş"), {}, Modifier.dialogButton()) }
 
@@ -145,7 +145,7 @@ private fun narrow() = LocalConfiguration.current.screenWidthDp < 392
 private fun BitikColors.dimmed() = if (isDark) Color(0xFF0B0F0E) else Color(0xFF949796)
 
 /** The whole dialog, without its window. */
-@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText @ParityPhone
 @Composable
 fun NameDialog() = Naming()
 
@@ -161,7 +161,7 @@ private fun Naming(field: Modifier = Modifier, cancel: String = words("Bekor qil
 }
 
 /** The whole sheet, without its window. */
-@PreviewTest @Parity360 @Parity412 @ParityLargeText
+@PreviewTest @Parity360 @Parity412 @ParityLargeText @ParityPhone
 @Composable
 fun ActionSheet() = Stage({ dimmed() }, room = PaddingValues(8.dp, 44.19.dp, 8.dp, 76.19.dp)) {
     ActionSheetPanel("Shartnoma.docx", Modifier.requiredWidth(LocalConfiguration.current.screenWidthDp.dp - 16.dp)) {

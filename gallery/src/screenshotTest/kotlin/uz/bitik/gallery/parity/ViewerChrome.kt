@@ -18,11 +18,11 @@ import uz.bitik.design.icons.BitikIcons
 
 // The viewer's bar, page counter and menu rows, the icon button and the search field, with what the web captures show.
 
-@PreviewTest @Parity360 @Parity412
+@PreviewTest @Parity360 @Parity412 @ParityPhone
 @Composable
 fun IconBtn() = Stage({ desk }) { IconButton(BitikIcons.HomeSettings, words("Sozlamalar"), {}, kind = IconButtonKind.Round) }
 
-@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText @ParityPhone
 @Composable
 fun SearchField() = Stage({ desk }, gutter = 16.dp) {
     SearchField(remember { TextFieldState() }, words("Fayl nomi böyiça qidiriş"), words("Tozalaş"))
@@ -40,7 +40,7 @@ fun ViewerTop() = Stage({ desk }) {
     ViewerTopBar("PDF", BitikTheme.colors.files.pdf.accent, "qidiruv.pdf", "PDF · 2,4 KB · 3 sahifa", words("Orqaga"), {}, words("Boşqa amallar"), {})
 }
 
-@PreviewTest @Parity360 @Parity412 @ParityLargeText
+@PreviewTest @Parity360 @Parity412 @ParityLargeText @ParityPhone
 @Composable
 fun ViewerTopEdit() = Stage({ desk }) {
     ViewerTopBar(
@@ -49,7 +49,7 @@ fun ViewerTopEdit() = Stage({ desk }) {
     )
 }
 
-@PreviewTest @Parity360 @Parity412 @ParityLargeText
+@PreviewTest @Parity360 @Parity412 @ParityLargeText @ParityPhone
 @Composable
 fun PagePill() = Stage({ desk }, room = PaddingValues(30.1.dp, 24.dp, 30.1.dp, 36.19.dp)) {
     PagePill("1 / 3", words("{p}-sahifa, jami {n}. Sahifaga ötiş", "p" to 1, "n" to 3), {})
@@ -59,7 +59,7 @@ fun PagePill() = Stage({ desk }, room = PaddingValues(30.1.dp, 24.dp, 30.1.dp, 3
 @Composable
 fun MenuRow() = Stage({ chrome }) { MenuRow(BitikIcons.Star, words("Tanlanganlarga qöşiş"), {}) }
 
-@PreviewTest @Parity360 @Parity412 @ParityLargeText
+@PreviewTest @Parity360 @Parity412 @ParityLargeText @ParityPhone
 @Composable
 fun MenuRowValue() = Stage({ chrome }) { MenuRow(BitikIcons.Page, words("Sahifaga ötiş"), {}, value = "1 / 3") }
 

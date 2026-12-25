@@ -41,6 +41,9 @@ class CssDrift(private val written: WebSources, private val kotlin: (name: Strin
     private lateinit var scopes: List<Pair<Boolean, CssScope>>
     /** (rule key, property) to the values it is declared with, all of them. */
     private lateinit var declared: Map<Pair<String, String>, List<String>>
+    /** The rules as they are WRITTEN, with `var(--sp15,15px)` and `var(--x10,1)` in them: for [GROWING]. */
+    private lateinit var writtenRules: List<CssRule>
+    private lateinit var writtenDeclared: Map<Pair<String, String>, List<String>>
 
     /** How much was compared, to show that nothing was skipped. */
     val counts = linkedMapOf<String, Int>()
@@ -49,12 +52,15 @@ class CssDrift(private val written: WebSources, private val kotlin: (name: Strin
         problems.clear(); usedTokens.clear(); counts.clear()
         fun at100(file: String, text: String) = CssSp.at100(text) { problems += "$file: $it" }
         web = WebSources(at100("web/index.html", written.index), written.scripts.mapValues { (f, s) -> at100("web/$f", s) }, at100("editor-src.html", written.editor))
-        val menu = Regex("""css\.textContent = `([^`]*)`""").find(web.scripts.getValue("i18n-core.js"))?.groupValues?.get(1) ?: error("the language menu's CSS was not found")
+        val menu = MENU.find(web.scripts.getValue("i18n-core.js"))?.groupValues?.get(1) ?: error("the language menu's CSS was not found")
         val css = styleSheets("web/index.html", web.index)
         rules = Css.parse(css) + Css.parse(menu)
         root = rootProperties(rules)
         scopes = listOf(false to CssScope(root, false), true to CssScope(root, true))
         declared = rules.flatMap { r -> r.declarations.map { (p, v) -> (r.key to p) to v } }.groupBy({ it.first }, { it.second })
+        writtenRules = Css.parse(STYLE.findAll(written.index).joinToString("\n") { it.groupValues[2] }) +
+            Css.parse(MENU.find(written.scripts.getValue("i18n-core.js"))?.groupValues?.get(1).orEmpty())
+        writtenDeclared = writtenRules.flatMap { r -> r.declarations.map { (p, v) -> (r.key to p) to v } }.groupBy({ it.first }, { it.second })
         section("custom properties", ::customProperties)
         section("colours in rules", ::ruleColors)
         section("text styles", ::text)
@@ -62,6 +68,7 @@ class CssDrift(private val written: WebSources, private val kotlin: (name: Strin
         section("shadows", ::shadows)
         section("transitions", ::transitions)
         section("lengths", ::sizes)
+        section("lengths that follow the text", ::growing)
         section("gap steps", ::gapSteps)
         section("pressed", ::pressed)
         section("media queries", ::mediaQueries)
@@ -83,7 +90,7 @@ class CssDrift(private val written: WebSources, private val kotlin: (name: Strin
 
     /** All `<style>` blocks of a page. A `media` attribute would change what a block means, so it is not accepted. */
     private fun styleSheets(file: String, html: String): String {
-        val blocks = Regex("""<style\b([^>]*)>(.*?)</style>""", RegexOption.DOT_MATCHES_ALL).findAll(html).toList()
+        val blocks = STYLE.findAll(html).toList()
         check(blocks.isNotEmpty()) { "no <style> in $file" }
         blocks.filter { "media" in it.groupValues[1] }.forEach { problems += "$file: <style${it.groupValues[1]}>: the test does not understand its media" }
         return blocks.joinToString("\n") { it.groupValues[2] }
@@ -339,6 +346,9 @@ class CssDrift(private val written: WebSources, private val kotlin: (name: Strin
         }
         for (s in SIZES) add(s.properties, s.selectors, fill(s.value), Regex("""\{(?:#|%|s:)?([\w.]+)\}""").findAll(s.value).map { it.groupValues[1] }.distinct().joinToString())
         for (f in NOT_A_TOKEN) add(f.properties, f.selectors, Css.normal(f.value), "not a token: ${f.reason}")
+        // what a length that follows the text comes to at 100 %; as it is written, it is compared in growing()
+        for (g in GROWING) add(g.properties, g.selectors, Css.normal(CssSp.at100(fill(g.written)) { problems += "GROWING: $it" }),
+            "GROWING: " + Regex("""\{(?:#|%|s:)?([\w.]+)\}""").findAll(g.written).map { it.groupValues[1] }.distinct().joinToString().ifEmpty { g.written })
         for ((where, want) in expected) {
             val (selector, property) = where
             val from = want.joinToString("; ") { it.from }
@@ -361,6 +371,36 @@ class CssDrift(private val written: WebSources, private val kotlin: (name: Strin
             }
         }
         return expected.size
+    }
+
+    /**
+     * Lengths that follow a text size, as they are written. At 100 % `calc(24px + 36px * var(--x10,1))`, `calc(20px + 40px * var(--x10,1))`
+     * and the same with `--x12` all come to 60px: only the text tells them apart.
+     */
+    private fun growing(): Int {
+        var n = 0
+        val known = mutableSetOf<Pair<String, String>>()
+        for (g in GROWING) for (selector in g.selectors) for (property in g.properties.split(", ")) {
+            n++
+            known += selector to property
+            val want = fill(g.written)
+            val have = writtenDeclared[selector to property]?.map(Css::normal) ?: continue          // gone: sizes() has said so
+            if (have != listOf(want)) problems += "`$selector { $property: ${have.joinToString(" / ")} }` follows the text, and GROWING has it as $want"
+        }
+        val size = Regex("""var\(\s*(--(?:sp|x)[\w-]*)""")
+        for (r in writtenRules) {
+            if (notNative(r) || r.selector.startsWith("@")) continue
+            for ((property, value) in r.declarations) {
+                val follows = size.findAll(value).map { it.groupValues[1] }.toSet()
+                if (follows.isEmpty() || property in TEXT_PROPERTIES || r.key to property in known) continue
+                n++
+                val elsewhere = GROWS_ELSEWHERE[r.key to property]
+                if (elsewhere == null) problems += "`$r { $property: $value }` follows a text size: add it to GROWING, as it is written"
+                else if (elsewhere != follows) problems += "`$r { $property: $value }` follows $follows, and GROWS_ELSEWHERE has $elsewhere"
+            }
+        }
+        for (where in GROWS_ELSEWHERE.keys) if (writtenDeclared[where].orEmpty().none { size.containsMatchIn(it) }) problems += "GROWS_ELSEWHERE $where: no such length follows a text size any more"
+        return n
     }
 
     private fun gapSteps(): Int {
@@ -448,6 +488,11 @@ class CssDrift(private val written: WebSources, private val kotlin: (name: Strin
     }
 
     private companion object {
+        /** A `<style>` block of a page: its attributes and its text. */
+        val STYLE = Regex("""<style\b([^>]*)>(.*?)</style>""", RegexOption.DOT_MATCHES_ALL)
+        /** The language menu's CSS, which a script puts into the page (i18n-core.js). */
+        val MENU = Regex("""css\.textContent = `([^`]*)`""")
+
         val TOKEN_NAMES: Set<String> = Tokens(false).names
         val TEXT_PROPERTIES = setOf("font", "font-size", "font-weight", "font-family", "font-style", "font-variant-numeric", "line-height", "letter-spacing", "text-transform", "text-decoration")
         /** Their units are looked at by the sections above. */
