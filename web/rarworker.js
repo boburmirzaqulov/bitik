@@ -403,25 +403,25 @@ async function open(password, i, sure, by) {
   if (refused && !check.length) fail('password unsure');      // some of them refused it, and not all were asked
   return { files: names, cut: !all, sure: false, check };
 }
-/* The password is right: e showed it. RAR takes one salt for all the files it locks at one time, so it is right for every file with that salt.
-   One that fits another file says nothing about the rest: they may have been added with another password. */
-const fit = (password, e) => e.crypt.salt + ':' + password;
-function proved(password, e) { if (!A.proven.includes(password)) A.proven.push(password); if (e && e.crypt) A.fits.add(fit(password, e)); }
+/* The password is right: e showed it. That proves nothing about any other file, not even about one with the same salt: RAR can use a salt again
+   for files that are added with another password. There it is only the likeliest one. */
+const fit = (password, e) => e.at + ':' + password, likely = (password, e) => 'salt ' + e.crypt.salt + ':' + password;
+function proved(password, e) { if (!A.proven.includes(password)) A.proven.push(password); if (e && e.crypt) A.fits.add(fit(password, e)).add(likely(password, e)); }
 /* Can this file show that a password is right? Not when it cannot be opened with any, nor when it has no checksum. */
 const shows = e => e.size && e.size <= ENTRY_MAX && !e.split && e.at + e.pack <= A.size && !(e.pack % 16) && (e.crc != null || e.blake)
   && (e.method ? !e.solid && e.method <= 5 && e.version <= (A.v5 ? 0 : 36) : e.pack >= e.size);
 /* a hard link or a second copy of the same file: RAR keeps only the name of the first */
 function target(e) { if (!e) fail('arc damaged'); return e.link == null ? e : A.files.find(x => x.link == null && x.path === e.link) || fail('arc damaged'); }
-/* The passwords this entry may have, the likeliest first; only one where the archive, or a file that came out, says which. RAR4 never says
-   it: each has to be tried there, or every file under the second password would be asked about again. */
+/* The passwords this entry may have, the likeliest first; only one where the archive says which, or where this very file came out with it. RAR4
+   never says it: each has to be tried there, or every file under the second password would be asked about again. */
 async function wordsFor(e, trial) {
   if (trial) return [e.own == null ? A.guess : e.own];
-  const known = [...new Set([e.own, ...[...A.proven].reverse(), A.guess])].filter(pw => pw != null), may = [];
+  const all = [...A.proven].reverse(), known = [...new Set([e.own, ...all.filter(pw => A.fits.has(likely(pw, e))), ...all, A.guess])].filter(pw => pw != null), may = [];
   if (!known.length) fail('password needed');
   for (const pw of known) {
-    const m = await matches(pw, e.crypt);
+    const m = await matches(pw, e.crypt); if (m === false) continue;      // the archive's own answer comes before everything else
     if (m || A.fits.has(fit(pw, e))) return [pw];
-    if (m === null) may.push(pw);
+    may.push(pw);
   }
   return may.length ? may : fail('password other');
 }
@@ -481,7 +481,7 @@ async function take(i, mark, not = [], trial) {
     return asFile(await open1(x, all.includes(pw) ? pw : all[0]));
   };
   if (e.method && A.v5) {
-    const data = [];
+    budgetOf(chain); const data = [];
     for (const x of chain) { const d = await open2(x, words[0]); data.push(x !== e && x.crypt ? trimmed(d) : d); }
     return { mini: asFile(mini5(chain, data)), pw: words[0], more: words.length > 1 };
   }
@@ -494,10 +494,19 @@ async function take(i, mark, not = [], trial) {
     } catch (err) { if (k + 1 >= words.length || !/^password/.test(err.message)) throw err; }
   }
 }
+/* How much may come out of these files in all. What goes before a file in a "solid" archive costs time and is not shown, and a few bytes of a hostile
+   archive can declare any number of files of any size. So: what two of the largest files we open would take, or 64 times the packed bytes, whichever
+   is more. Films and photos hardly shrink, programs and texts 2 to 20 times: a real archive goes beyond 64 only with more than 600 MB of almost nothing. */
+function budgetOf(chain) {
+  let packed = 0, size = 0; for (const x of chain) { packed += x.pack; size += x.size || 0; }
+  const budget = Math.max(2 * ENTRY_MAX, 64 * packed); if (size > budget) fail('toobig');
+  return budget - size;                                   // for the files that do not say how large they are
+}
 /* What RAR4 packed. bytesOf: gives the packed bytes of a file of the chain */
 async function unpack(i, e, chain, mark, pw, bytesOf) {
   if (!self.rarUnpacker) importScripts('rarunpack.js');
   const after = mark ? chain.findIndex(x => x.at === mark.at) + 1 : 0, going = after > 0 && after < chain.length, rest = going ? chain.slice(after) : chain;
+  let spare = budgetOf(rest);
   const unpacker = self.rarUnpacker(going ? mark.state : null), parts = [], room = new Uint8Array(Math.min(e.size == null ? CHUNK : e.size, CHUNK)); let used = 0;
   const out = b => {                                      // collected: a filter can give out a few bytes at a time
     if (used + b.length > room.length) { parts.push(new Blob([room.subarray(0, used)])); used = 0; }
@@ -505,7 +514,10 @@ async function unpack(i, e, chain, mark, pw, bytesOf) {
   };
   try {
     let total = 0; for (const x of rest) total += x.size || 0;
-    for (const x of rest) { unpacker.file(await bytesOf(x), x.size, { solid: going || x !== chain[0], max: ENTRY_MAX, total, out: x === e ? out : null }); total -= x.size || 0; }
+    for (const x of rest) {
+      const came = unpacker.file(await bytesOf(x), x.size, { solid: going || x !== chain[0], max: Math.min(ENTRY_MAX, spare), total, out: x === e ? out : null });
+      total -= x.size || 0; if (x.size == null) spare -= came;
+    }
   } catch (err) {
     if (!/^arc (damaged|method)$/.test(err.message)) throw err;
     return check(i, null, err.message === 'arc method', pw);
@@ -536,7 +548,7 @@ async function check(i, blob, unable, pw) {
   }
   if (!good) {
     /* What a wrong password makes of a packed file can look like anything, now and then even like a whole file: it is the file's fault only
-       when the password is known to be right. */
+       when the password is known to be right, and that it opened another file does not make it known, whatever the salt. */
     if (lock && !(lock.crypt.check || A.lock || A.fits.has(fit(pw, lock)))) fail(e.method ? 'password unable' : 'password unsure');
     fail(unable ? 'arc method' : 'arc damaged');
   }

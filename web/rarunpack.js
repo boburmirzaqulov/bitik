@@ -4,7 +4,7 @@
    gives out wrong bytes each time its window of 4 MB begins again, and does not know the filters inside PPMd blocks.
 
      const u = rarUnpacker(state);                            // state: what a finished one gave, or nothing
-     u.file(data, size, { solid, max, out, total });           // the next file of the archive. data: Blob of its packed bytes; size: of what comes out,
+     u.file(data, size, { solid, max, out, total });           // the next file of the archive; answers how many bytes came out. data: Blob of its packed bytes; size: of what comes out,
                                                               // or null when the archive does not say it; max: how much may come out then
                                                               // out(bytes): gets the file in pieces, which are only valid during the call; none: the file
                                                               // is only gone past, for the sake of the one after it
@@ -48,7 +48,7 @@ self.rarUnpacker = saved => {
   /* ---------- the window: what came out, before the filters ---------- */
   let win = new Uint8Array(0), p = 0;       // win[p] is the next byte
   let from = 0, given = 0;                  // where in win the file begins (below 0 once that has moved out), and up to where it was given to out()
-  let out = null, waiting = [], work = 0;
+  let out = null, waiting = [], work = 0, made = 0;      // work: of the filters, made: bytes of the files before this one. Both go on from file to file
   function make(size) {                     // room for all that comes out, but no more than is needed to look back 4 MB
     const n = Math.min(size + 1, WINDOW + ROOM) + SPARE;
     if (win.length < n) { const w = new Uint8Array(n); w.set(win.subarray(0, p)); win = w; }
@@ -167,9 +167,12 @@ self.rarUnpacker = saved => {
       programs.push({ id: k + ':' + crc32(b).toString(16) });
     }
     programs[program].size = len;           // what may follow, data for the program, is not used by any of the known ones
+    /* A filter takes work without a byte coming out, and PPMd can write thousands of them into one byte: they are all counted, also those that do
+       nothing and those of a file that is only gone past. RAR uses one or two for the same bytes, and they stand before their bytes. */
+    work += 32 + n + len; if (work > 4 * (made + p - from) + 64 * FILTER_MAX) damaged();
     if (!len || !out) return;
     const run = KNOWN[programs[program].id]; if (!run || reg[4] !== len) unknown();
-    work += len; if (waiting.length >= FILTERS_MAX || work > 16 * (p - from) + 64 * FILTER_MAX) damaged();      // RAR uses one or two for the same bytes
+    if (waiting.length >= FILTERS_MAX) damaged();
     waiting.push({ at: start, size: len, reg, run });
   }
 
@@ -548,7 +551,7 @@ self.rarUnpacker = saved => {
     file(blob, size, opts) {
       if (!sound && opts.solid) damaged();
       if (!opts.solid) { p = 0; programs = []; program = 0; lens.fill(0); tables = model = alive = false; dists = [0, 0, 0, 0]; lastDist = lastLen = 0; escape = 2; }
-      data = blob; dataAt = ip = end = held = bits = 0; from = given = p; waiting = []; work = 0; out = opts.out || null;
+      data = blob; dataAt = ip = end = held = bits = 0; from = given = p; waiting = []; out = opts.out || null;
       const known = size != null, max = known ? size : opts.max; sound = false;
       make(p + (known ? Math.max(max, opts.total || 0) : max));
       try {
@@ -564,6 +567,7 @@ self.rarUnpacker = saved => {
       if (known && p - from > max) p = from + max;                  // never more than the archive says
       if (known && p - from < max) damaged();
       flush(); if (given < p) damaged();
+      made += p - from; return p - from;
     },
     /* Nothing when it cannot go on, or when that would keep too much memory for it. */
     state() {
