@@ -97,7 +97,7 @@ class CssDriftTest {
         expect("--cw", "follows the text", of = changed("100px) * (.5 + var(--x12,1) / 2))", "100px) * (.5 + var(--x10,1) / 2))"))                       // another size
         expect("padding-left", "follows the text", of = changed("padding-left:calc(12px + 36px * var(--x10,1) + 12px)", "padding-left:calc(8px + 40px * var(--x10,1) + 12px)"))          // more of it
         expect(".rr", "follows the text", problems = 2, of = changed("+ 6px + 3em)", "+ 6px + 2.9em)"))          // the width every recent row is counted with (and what it comes to at 100 %)
-        expect(".diag-text", "GROWS_ELSEWHERE has [--x12]", of = changed("min-height:calc(96px * var(--x12,1))", "min-height:calc(96px * var(--x13,1))"))          // a rule of another screen: which size
+        expect(".findbar .cnt", "GROWS_ELSEWHERE has [--x13]", of = changed("min-width:calc(58px * var(--x13,1))", "min-width:calc(58px * var(--x12,1))"))          // a rule of another screen: which size
         expect(".zz", "add it to GROWING", problems = 2, of = rule(".zz{width:calc(10px * var(--x10,1))}"))                                                  // and a size that Kotlin does not know
         expect(".zz", "add it to GROWING", problems = 2, of = rule(".zz{margin-top:calc(44px - var(--sp15,15px))}"))                                      // also with a text size itself in a sum
     }

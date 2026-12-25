@@ -352,7 +352,6 @@ val GROWING = listOf(
  */
 val GROWS_ELSEWHERE: Map<Pair<String, String>, Set<String>> = mapOf(
     (".findbar .cnt" to "min-width") to setOf("--x13"),
-    (".diag-text" to "min-height") to setOf("--x12"),
     (".zhud" to "top") to setOf("--x15-5", "--x12"),
 )
 
