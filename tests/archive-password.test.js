@@ -141,6 +141,30 @@ test('some files locked, some not: the list first, the password with the first l
   await enter(page, PW); assert.deepEqual(await names(page), ['nusxa.txt', 'Ўзбек.txt']); await shows(page, 'nusxa.txt', 'bir marta'); await page.context().close();
 });
 
+test('some files under an encryption that Bitik cannot open: the others open, and such a file says why it does not', { timeout: 180000 }, async () => {
+  const open = [{ name: 'ochiq.txt', data: 'ochiq fayl' }, { name: 'papka/ochiq2.txt', data: 'ikkinchi ochiq fayl' }];
+  for (const [what, buf] of [['RAR 2', rar4([...files(PW, { version: 20 }), ...open.map(e => ({ ...e, version: 20 }))])], ['2^24 rounds', rar5([open[0], ...files(PW, { claim: 24 }), open[1]])]]) {
+    const page = await start('m.rar', buf);
+    assert.equal(await asks(page), 0, what); assert.deepEqual(await names(page), ['papka', 'ochiq.txt', 'salom.txt'], what);
+    await shows(page, 'ochiq.txt', 'ochiq fayl');
+    await tap(page, 'salom.txt'); assert.match(await toast(page), CIPHER, what); assert.equal(await asks(page), 0, what + ': no password can help'); assert.equal(await page.textContent('#vName'), 'm.rar');
+    await tap(page, 'papka'); await shows(page, 'ochiq2.txt', 'ikkinchi ochiq fayl'); await tap(page, 'ikki.txt'); assert.match(await toast(page), CIPHER, what);
+    assert.deepEqual(await page.evaluate(() => BitikErr.entries()), [], 'no fault of the app'); quiet(page); await page.context().close();
+  }
+  // beside one that a password does open: only that one is asked about
+  let page = await start('u.rar', rar4([...open, { name: 'eski.txt', data: 'eski', version: 20, pw: PW }, { name: 'yangi.txt', data: 'yangi', pw: PW }]));
+  await tap(page, 'eski.txt'); assert.match(await toast(page), CIPHER); await tap(page, 'yangi.txt'); await enter(page, PW); assert.equal(await app.text(page), 'yangi');
+  await back(page); await tap(page, 'eski.txt'); assert.match(await toast(page), CIPHER); await page.context().close();
+  // packed by RAR 2: libarchive takes it for damage, which it need not be. A stored one that is damaged is
+  const flip = b => { const c = Buffer.from(b); c[0] ^= 1; return c; }, four = fixture('rar3-seektest.rar');
+  page = await start('p.rar', rar4([{ name: 'siqilgan.txt', data: 'x'.repeat(2048), packed: crypto.createHash('shake256', { outputLength: 90 }).update('rar 2').digest(), method: 5, version: 20 }, { name: 'buzuq.txt', data: 'buzuq', version: 20, spoil: flip }, { name: 'son.txt', data: NUMBERS, packed: four.subarray(64, 154), method: 5, dict: 1 }, ...files(PW, { version: 20 })]));
+  await tap(page, 'siqilgan.txt'); assert.match(await toast(page), METHOD); await tap(page, 'buzuq.txt'); assert.match(await toast(page), DAMAGED);
+  await shows(page, 'son.txt', NUMBERS); await page.context().close();
+  // nothing in it is open, but for an empty file: as before, the reason and no list
+  page = await start('e.rar', rar4([{ name: 'bosh.txt', data: '' }, ...files(PW, { version: 20 })]));
+  assert.match(await app.text(page), CIPHER); assert.equal(await asks(page), 0); assert.equal((await names(page)).length, 0); await page.context().close();
+});
+
 test('passwords in Cyrillic and in the new Uzbek letters, and one of more than 28 letters in RAR4', { timeout: 120000 }, async () => {
   for (const pw of ['Пароль ўқғҳ', 'öşçğ ʻ 😀']) for (const make of [rar5, rar4]) {
     const page = await start('c.rar', make(files(pw), { headerPw: pw }));

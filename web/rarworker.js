@@ -8,7 +8,7 @@
    libarchive up to its last byte, and a wrong checksum would only be reported after that.
 
    In:  { id, op, … }   Out: { id, ok: answer } or { id, error: code }
-     look  { blob }      'plain' (nothing in it is locked, or it is no RAR we know), 'names' or 'files' (these are locked), 'mixed' (some files are)
+     look  { blob }      'plain' (nothing in it is locked, or it is no RAR we know), 'names' or 'files' (these are locked), 'mixed' (some files are, the others open without a password)
      open  { password }  { files: [{ path, size, date, i }], cut, check }   cut: the archive stops before its end; check: an entry that has to come out right before the password can
                          be believed (the archive holds nothing to check it against), or -1
                          without a password: the list, where the names are open. With { i }: the password for that one file. With { sure }: it was
@@ -332,10 +332,11 @@ async function look(blob) {
   if (s[6] === 0) { A.v5 = false; A.start = 7; }
   let locked = false, unable = false, free = false, seen = 0;
   // libarchive reads the headers in its own way: what cannot be read here is left to it, unless it is known to be locked
-  try { await walk(e => { if (e.crypt) { if (e.crypt.ok) locked = true; else unable = true; } else if (e.size && e.link == null) free = true; return locked && free || ++seen > ENTRIES_MAX; }); }
+  try { await walk(e => { if (e.crypt) { if (e.crypt.ok) locked = true; else unable = true; } else if (e.size && e.link == null) free = true; return (locked || unable) && free || ++seen > ENTRIES_MAX; }); }
   catch (e) { if (!A.lock && !locked && !unable) return 'plain'; if (A.lock) throw e; }
-  if (A.lock ? !A.lock.ok : unable && !locked) fail('encrypt method');      // no use in asking for a password
-  return A.lock ? 'names' : locked ? free ? 'mixed' : 'files' : 'plain';
+  if (A.lock) return A.lock.ok ? 'names' : fail('encrypt method');      // no use in asking for a password
+  if (free) return locked || unable ? 'mixed' : 'plain';                // there is something to see: a file that cannot be decrypted says so itself
+  return locked ? 'files' : unable ? fail('encrypt method') : 'plain';
 }
 /* true or false where the archive says whether the password is right, null where it does not */
 async function matches(password, c) {
@@ -430,6 +431,7 @@ async function take(i) {
   const e = target(A.files[i]);
   if (e.size > ENTRY_MAX) fail('toobig');
   if (!e.size) return { blob: asFile([]) };
+  if (e.crypt && !e.crypt.ok) fail('encrypt method');      // before anything else that is wrong with it: no password helps
   if (!e.method) { const data = asFile(await open1(e)); if (data.size < e.size) fail('arc damaged'); return check(i, asFile([data.slice(0, e.size)])); }
   if (e.method > 5 || e.version > (A.v5 ? 0 : 36) || (!A.v5 && e.solid)) fail('arc method');
   /* "solid": packed as one stream, so what goes before the file has to be unpacked first. An entry that is only stored is no part of it,
@@ -447,6 +449,8 @@ function sums(blob, withCrc, withBlake) {
 }
 /* Of packed RAR4 files larger than its window of 4 MB libarchive gives out some bytes wrongly: then it is not the archive that is damaged. */
 const spoiled = e => !A.v5 && e.method && e.size > 0x400000;
+/* RAR 2 and older packed in another way, which libarchive does not know and takes for damage. */
+const old = e => !A.v5 && e.method && e.version < 29;
 /* Is this the file that was packed? No blob: libarchive could not unpack it. */
 async function check(i, blob, unable) {
   const e = target(A.files[i]), pw = e.crypt && await passwordFor(e), k = pw != null && e.crypt ? await keyOf(pw, e.crypt) : null;
@@ -466,7 +470,7 @@ async function check(i, blob, unable) {
        when the password is known to be right. */
     const right = !e.crypt || e.crypt.check || A.lock || A.fits.has(fit(pw, e));
     if (!right) fail(e.method ? 'password unable' : 'password unsure');
-    fail(unable || whole && spoiled(e) ? 'arc method' : 'arc damaged');
+    fail(unable || old(e) || whole && spoiled(e) ? 'arc method' : 'arc damaged');
   }
   if (pw != null && (e.crc != null || e.blake)) proved(pw, e);
   return { blob };
