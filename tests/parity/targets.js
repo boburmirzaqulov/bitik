@@ -27,7 +27,11 @@
      systemFont   { language: why }: this text has letters the app's font lacks, so the browser took one of THIS machine. A
                   phone takes its own: such a picture is evidence of nothing and is reported as "not comparable".
      native       true: the Compose version exists. Then a preview is expected for every variant, and a missing one fails.
-                  A preview without this line fails too, so neither side can be forgotten. */
+                  A preview without this line fails too, so neither side can be forgotten.
+     oneSize      why this target has no large-text variants (--large-text): nothing in it follows the font size, or it is there
+                  for the keyboard's focus ring and its text is another target's. Its preview has no @ParityLargeText then; every
+                  other target with native: true is expected at 130 % and 200 %.
+     phone        true: one of the pieces that are also compared on the owner's phone (--phone). */
 
 const LANGS = ['uzc', 'kaa', 'ru', 'en'];
 
@@ -105,57 +109,60 @@ const STATES = {
 };
 
 const KAA = { kaa: "ǵ is not in the app's font" };
+const NO_TEXT = 'nothing in it follows the font size', RING = other => `the focus ring; its text is in ${other}`;
 const FAB_ROOM = { sel: '#hFab', style: { right: '40px', bottom: '60px' } }, TOAST_ROOM = { sel: '.toast', style: { bottom: '80px' } };
 /* with the button beside the caption the strip starts half a device pixel lower, and the browser rounds everything in it the other way: put on a whole one, as in the other states */
 const SHELF_WHOLE = { sel: '#favList', style: { marginTop: '.2px' } };
+/* the page counter makes itself visible inside the hidden viewer; at 100 % it lies below the picture of a dialog, under a dialog made taller by larger text in the middle of its shadow */
+const DIALOG_ALONE = ['#viewer', '#pgPill'];
 const LONG = 'Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).pptx', HINT = 'Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi.';
 const TARGETS = {
   // home
-  'icon-btn':         { native: true, state: 'home', sel: '#setBtn', expect: { label: 'Sozlamalar' } },
-  'search-field':     { native: true, state: 'home', sel: '#hSearch .h-field', expect: { label: 'Fayl nomi böyiça qidiriş' }, langs: LANGS },
-  'section-title':    { native: true, state: 'home', sel: '#recent .rgrp:nth-child(1) .h-cap', expect: ['Bugun'], langs: LANGS },
-  'fav-cover':        { native: true, state: 'home', sel: '#favList>li:nth-child(2) .cov', expect: ['PDF', 'Pasport nusxasi va boşqa hujjatlar'] },          // two-line caption, a page of text
+  'icon-btn':         { native: true, phone: true, oneSize: NO_TEXT, state: 'home', sel: '#setBtn', expect: { label: 'Sozlamalar' } },
+  'search-field':     { native: true, phone: true, state: 'home', sel: '#hSearch .h-field', expect: { label: 'Fayl nomi böyiça qidiriş' }, langs: LANGS },
+  'section-title':    { native: true, phone: true, state: 'home', sel: '#recent .rgrp:nth-child(1) .h-cap', expect: ['Bugun'], langs: LANGS },
+  'fav-cover':        { native: true, phone: true, state: 'home', sel: '#favList>li:nth-child(2) .cov', expect: ['PDF', 'Pasport nusxasi va boşqa hujjatlar'] },          // two-line caption, a page of text
   'fav-cover-table':  { native: true, state: 'home', sel: '#favList>li:nth-child(3) .cov', expect: ['XLSX', 'Jadval'], move: { sel: '#favList>li:nth-child(3)', style: { marginLeft: '.29px' } } },          // one-line caption, a grid. A cover is 226.5 px wide; the browser paints it 226 or 227 by the part of a pixel it starts at: here the same part as the second one
-  'recent-row':       { native: true, state: 'home', sel: '#recent .rrow[data-i="1"]', expect: ['DOCX', 'Shartnoma.docx', '81 KB', '12:48'], hide: ['#hFab'], langs: LANGS },          // a middle row: hairline above, the favourite's star
+  'recent-row':       { native: true, phone: true, state: 'home', sel: '#recent .rrow[data-i="1"]', expect: ['DOCX', 'Shartnoma.docx', '81 KB', '12:48'], hide: ['#hFab'], langs: LANGS },          // a middle row: hairline above, the favourite's star
   'recent-row-long':  { native: true, state: 'home', sel: '#recent .rrow[data-i="2"]', expect: ['PPTX', LONG, '09:30'], hide: ['#hFab'] },          // a name that ends in …
-  'recent-card':      { native: true, state: 'home', sel: '#recent .rgrp:nth-child(1) .rlist', expect: ['Hisobot.xlsx', 'Shartnoma.docx', LONG, 'Buyruq.pdf'], hide: ['#hFab'] },
-  'fab-open':         { native: true, state: 'home', sel: '#openBtn', expect: ['Fayl oçiş'], hide: ['#hMain', '#newBtn'], move: FAB_ROOM, langs: LANGS },
-  'fab-new':          { native: true, state: 'home', sel: '#newBtn', expect: { label: 'Yangi hujjat yoziş' }, hide: ['#hMain', '#openBtn'], move: FAB_ROOM },
+  'recent-card':      { native: true, phone: true, state: 'home', sel: '#recent .rgrp:nth-child(1) .rlist', expect: ['Hisobot.xlsx', 'Shartnoma.docx', LONG, 'Buyruq.pdf'], hide: ['#hFab'] },
+  'fab-open':         { native: true, phone: true, state: 'home', sel: '#openBtn', expect: ['Fayl oçiş'], hide: ['#hMain', '#newBtn'], move: FAB_ROOM, langs: LANGS },
+  'fab-new':          { native: true, oneSize: NO_TEXT, state: 'home', sel: '#newBtn', expect: { label: 'Yangi hujjat yoziş' }, hide: ['#hMain', '#openBtn'], move: FAB_ROOM },
   'search-field-on':  { native: true, state: 'home-search', sel: '#hSearch .h-field', expect: { label: 'Fayl nomi böyiça qidiriş' } },
   'sheet-row':        { native: true, state: 'home-sheet', sel: '.act-sheet [data-a="ren"]', expect: ['Nomini özgartiriş'], langs: LANGS },
   'sheet-row-danger': { native: true, state: 'home-sheet', sel: '.act-sheet [data-a="del"]', expect: ['Röyxatdan öçiriş'] },
-  'toast':            { native: true, state: 'home-toast', sel: '.toast', expect: ['Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.'], hide: ['#hMain', '#hFab'], move: TOAST_ROOM, langs: LANGS, systemFont: KAA },
+  'toast':            { native: true, phone: true, state: 'home-toast', sel: '.toast', expect: ['Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.'], hide: ['#hMain', '#hFab'], move: TOAST_ROOM, langs: LANGS, systemFont: KAA },
   'toast-action':     { native: true, state: 'home-toast-action', sel: '.toast', expect: ['Tanlanganlardan olib taşlandi', 'Qaytariş'], hide: ['#hMain', '#hFab'], move: TOAST_ROOM, langs: LANGS, systemFont: KAA },
   // settings
-  'settings-card':    { native: true, state: 'settings', sel: '#setMain>.s-card:nth-child(1)', expect: ['Ilova tili', 'Özbekça'] },          // a card with one row: icon, label, value, chevron
-  'switch-row-off':   { native: true, state: 'settings', sel: '#awakeSw[aria-checked="false"]', expect: ['Ekran öçmasin', 'Hujjat oçiq turganda'], langs: LANGS, systemFont: KAA },          // a middle row, so no corner of the card is in it
+  'settings-card':    { native: true, phone: true, state: 'settings', sel: '#setMain>.s-card:nth-child(1)', expect: ['Ilova tili', 'Özbekça'] },          // a card with one row: icon, label, value, chevron
+  'switch-row-off':   { native: true, phone: true, state: 'settings', sel: '#awakeSw[aria-checked="false"]', expect: ['Ekran öçmasin', 'Hujjat oçiq turganda'], langs: LANGS, systemFont: KAA },          // a middle row, so no corner of the card is in it
   'switch-row-on':    { native: true, state: 'settings-on', sel: '#awakeSw[aria-checked="true"]', expect: ['Ekran öçmasin', 'Hujjat oçiq turganda'] },
   // viewer
   'viewer-top':       { native: true, state: 'viewer-pdf', sel: '#viewer .v-top', expect: ['PDF', 'qidiruv.pdf'] },
-  'page-pill':        { native: true, state: 'viewer-pdf', sel: '#pgPill', expect: ['1 / 3'], hide: ['#vbody'], move: { sel: '.pgwrap', style: { bottom: '80px' } } },          // its opacity is .94: the plain desk colour behind it
-  'viewer-top-edit':  { native: true, state: 'viewer-txt', sel: '#viewer .v-top', expect: ['TXT', 'qidiruv.txt', 'Tahrirlaş'] },
+  'page-pill':        { native: true, phone: true, state: 'viewer-pdf', sel: '#pgPill', expect: ['1 / 3'], hide: ['#vbody'], move: { sel: '.pgwrap', style: { bottom: '80px' } } },          // its opacity is .94: the plain desk colour behind it
+  'viewer-top-edit':  { native: true, phone: true, state: 'viewer-txt', sel: '#viewer .v-top', expect: ['TXT', 'qidiruv.txt', 'Tahrirlaş'] },
   'menu-row':         { native: true, state: 'viewer-menu', sel: '.vs-row[data-row="fav"]', expect: ['Tanlanganlarga qöşiş'], langs: LANGS, systemFont: KAA },
-  'menu-row-value':   { native: true, state: 'viewer-menu', sel: '.vs-row[data-row="page"]', expect: ['Sahifaga ötiş', '1 / 3'] },
+  'menu-row-value':   { native: true, phone: true, state: 'viewer-menu', sel: '.vs-row[data-row="page"]', expect: ['Sahifaga ötiş', '1 / 3'] },
   // the naming dialog, whole and in pieces
-  'btn-primary':      { native: true, state: 'name-dialog', sel: '.vdlg [data-a="ok"]', expect: ['Saqlaş'], langs: LANGS },
+  'btn-primary':      { native: true, phone: true, state: 'name-dialog', sel: '.vdlg [data-a="ok"]', expect: ['Saqlaş'], langs: LANGS },
   'btn-secondary':    { native: true, state: 'name-dialog', sel: '.vdlg [data-a="no"]', expect: ['Bekor qiliş'], langs: LANGS },
   'name-field':       { native: true, state: 'name-dialog', sel: '.vdlg .vd-in', expect: { label: 'Tozalaş' } },
   'name-field-focus': { native: true, state: 'name-dialog-focus', sel: '.vdlg .vd-in', expect: { label: 'Tozalaş' } },
   'name-hint':        { state: 'name-dialog', sel: '.vdlg .vd-hint', expect: [HINT], langs: LANGS },
-  'name-dialog':      { native: true, state: 'name-dialog', sel: '.vdlg', expect: ['Tanlanganlarga qöşiş', 'Nomi', HINT, 'Bekor qiliş', 'Saqlaş'], hide: ['#viewer'], atEdge: true, langs: LANGS, systemFont: KAA },          // over the plain scrim, not the document
+  'name-dialog':      { native: true, phone: true, state: 'name-dialog', sel: '.vdlg', expect: ['Tanlanganlarga qöşiş', 'Nomi', HINT, 'Bekor qiliş', 'Saqlaş'], hide: DIALOG_ALONE, atEdge: true, langs: LANGS, systemFont: KAA },          // over the plain scrim, not the document
   // more states of the pieces above
   'settings-card-switches': { native: true, state: 'settings', sel: '#setMain>.s-card:nth-of-type(3)', expect: ['Tungi öqiş', 'Ekran öçmasin', 'Fayl körinişlari'] },          // hairlines between the rows, the last one without
   'name-field-empty': { native: true, state: 'name-dialog-empty', sel: '.vdlg .vd-in', expect: { label: 'Tozalaş' } },          // the placeholder; the button to clear is there but hidden
   'name-field-long':  { native: true, state: 'name-dialog-long', sel: '.vdlg .vd-in', expect: { label: 'Tozalaş' } },          // a name that ends in …
-  'action-sheet':     { native: true, state: 'home-sheet', sel: '.act-sheet', expect: ['Shartnoma.docx', 'Nomini özgartiriş', 'Bekor qiliş'], hide: ['#home'], atEdge: true, move: { sel: '.act-sheet', style: { marginBottom: '90px' } } },          // four rows of 136.5 px
+  'action-sheet':     { native: true, phone: true, state: 'home-sheet', sel: '.act-sheet', expect: ['Shartnoma.docx', 'Nomini özgartiriş', 'Bekor qiliş'], hide: ['#home'], atEdge: true, move: { sel: '.act-sheet', style: { marginBottom: '90px' } } },          // four rows of 136.5 px
   'settings-card-rows': { native: true, state: 'settings', sel: '#setMain>.s-card:nth-of-type(4)', expect: ['Maxfiylik siyosati', 'Litsenziyalar', 'Diagnostika'] },          // three rows of 136.5 px
   // the keyboard's focus ring.
-  'settings-row-focus': { native: true, state: 'settings-keys', sel: '#setMain>.s-card:nth-child(1)', expect: ['Ilova tili'] },          // the card's round corners cut the ring's off
-  'switch-row-focus': { native: true, state: 'settings-keys-switch', sel: '#awakeSw', expect: ['Ekran öçmasin'] },          // the ring covers the row's line
-  'name-dialog-keys': { native: true, state: 'name-dialog-keys', sel: '.vdlg', expect: ['Tanlanganlarga qöşiş', 'Bekor qiliş', 'Saqlaş'], hide: ['#viewer'], atEdge: true },          // the ring around a button
+  'settings-row-focus': { native: true, oneSize: RING('settings-card'), state: 'settings-keys', sel: '#setMain>.s-card:nth-child(1)', expect: ['Ilova tili'] },          // the card's round corners cut the ring's off
+  'switch-row-focus': { native: true, oneSize: RING('switch-row-off'), state: 'settings-keys-switch', sel: '#awakeSw', expect: ['Ekran öçmasin'] },          // the ring covers the row's line
+  'name-dialog-keys': { native: true, oneSize: RING('name-dialog'), state: 'name-dialog-keys', sel: '.vdlg', expect: ['Tanlanganlarga qöşiş', 'Bekor qiliş', 'Saqlaş'], hide: DIALOG_ALONE, atEdge: true },          // the ring around a button
   // more states of the viewer's pieces
-  'icon-btn-disabled': { native: true, state: 'viewer-find-none', sel: '#findNext', expect: { label: 'Keyingi' } },
-  'icon-btn-photo':   { native: true, state: 'viewer-photo', sel: '#backBtn', expect: { label: 'Orqaga' }, hide: ['#vbody'] },          // a half-transparent circle on the black behind a photo
+  'icon-btn-disabled': { native: true, oneSize: NO_TEXT, state: 'viewer-find-none', sel: '#findNext', expect: { label: 'Keyingi' } },
+  'icon-btn-photo':   { native: true, oneSize: NO_TEXT, state: 'viewer-photo', sel: '#backBtn', expect: { label: 'Orqaga' }, hide: ['#vbody'] },          // a half-transparent circle on the black behind a photo
   'viewer-top-save':  { native: true, state: 'viewer-cells', sel: '#viewer .v-top', expect: ['XLSX', 'normal.xlsx', 'Saqlaş'] },
   'menu-row-off':     { native: true, state: 'viewer-menu-switch', sel: '.vs-row[data-row="land"][aria-checked="false"]', expect: ['Ekranni yotqiziş'] },
   'menu-row-on':      { native: true, state: 'viewer-menu-switched', sel: '.vs-row[data-row="land"][aria-checked="true"]', expect: ['Ekranni yotqiziş'] },
@@ -164,44 +171,57 @@ const TARGETS = {
   'fav-cover-narrow': { native: true, state: 'home', sel: '#favList>li:nth-child(3) .cov', expect: ['XLSX', 'Jadval'], move: { sel: '#favList>li:nth-child(3)', style: { marginLeft: '.19px' } } },          // fav-cover-table a hair before a whole pixel: painted 226 and 262 px wide instead of 227 and 263. Where the cover stands without a move its grid is 1 px further left as well, which no width of ours gives
   'fav-cover-hyphen': { native: true, state: 'home-many', sel: '#favList>li:nth-child(2) .cov', expect: ['DOCX', 'Ariza — 2026-yil uçun yakuniy nusxa'], move: SHELF_WHOLE },          // the first line ends at the hyphen
   'fav-cover-hyphen-missing': { native: true, state: 'home-many-missing', sel: '#favList>li:nth-child(2) .cov', expect: ['DOCX', 'Bayonnoma-yanvar oyi', 'Oçib bölmaydi'], hide: ['.toast'], move: SHELF_WHOLE },
-  'recent-row-focus': { native: true, state: 'home-focus', sel: '#recent .rrow[data-i="1"]', expect: ['DOCX', 'Shartnoma.docx'], hide: ['#hFab'] },          // the ring lies inside the row
+  'recent-row-focus': { native: true, oneSize: RING('recent-row'), state: 'home-focus', sel: '#recent .rrow[data-i="1"]', expect: ['DOCX', 'Shartnoma.docx'], hide: ['#hFab'] },          // the ring lies inside the row
   'shelf-caption':    { native: true, state: 'home-many', sel: '#favSec .sh-cap', expect: ['Tanlanganlar', '· 5'], langs: LANGS, systemFont: KAA },
   'shelf-caption-open': { native: true, state: 'home-many-open', sel: '#favSec .sh-cap', expect: ['Tanlanganlar', 'Kamroq körsatiş'], langs: LANGS, systemFont: KAA },
   // the keyboard's focus ring round each kind of thing that has one (inside: menu rows). The tool puts such a piece on whole pixels by itself
-  'btn-primary-focus': { native: true, state: 'name-dialog-keys', sel: '.vdlg [data-a="ok"]', expect: ['Saqlaş'] },
-  'icon-btn-focus':   { native: true, state: 'home-focus-settings', sel: '#setBtn', expect: { label: 'Sozlamalar' } },
-  'fav-cover-focus':  { native: true, state: 'home-focus-cover', sel: '#favList>li:nth-child(2) .cov', expect: ['PDF', 'Pasport nusxasi va boşqa hujjatlar'] },
-  'fab-open-focus':   { native: true, state: 'home-focus-open', sel: '#openBtn', expect: ['Fayl oçiş'], hide: ['#hMain', '#newBtn'], move: FAB_ROOM },
-  'page-pill-focus':  { native: true, state: 'viewer-pdf-keys', sel: '#pgPill', expect: ['1 / 3'], hide: ['#vbody'], move: { sel: '.pgwrap', style: { bottom: '80px' } } },
-  'menu-row-focus':   { native: true, state: 'viewer-menu-keys', sel: '.vs-row[data-row="page"]', expect: ['Sahifaga ötiş', '1 / 3'] },
-  'sheet-row-focus':  { native: true, state: 'home-sheet-keys', sel: '.act-sheet [data-a="ren"]', expect: ['Nomini özgartiriş'] },
+  'btn-primary-focus': { native: true, oneSize: RING('btn-primary'), state: 'name-dialog-keys', sel: '.vdlg [data-a="ok"]', expect: ['Saqlaş'] },
+  'icon-btn-focus':   { native: true, oneSize: NO_TEXT, state: 'home-focus-settings', sel: '#setBtn', expect: { label: 'Sozlamalar' } },
+  'fav-cover-focus':  { native: true, oneSize: RING('fav-cover'), state: 'home-focus-cover', sel: '#favList>li:nth-child(2) .cov', expect: ['PDF', 'Pasport nusxasi va boşqa hujjatlar'] },
+  'fab-open-focus':   { native: true, oneSize: RING('fab-open'), state: 'home-focus-open', sel: '#openBtn', expect: ['Fayl oçiş'], hide: ['#hMain', '#newBtn'], move: FAB_ROOM },
+  'page-pill-focus':  { native: true, oneSize: RING('page-pill'), state: 'viewer-pdf-keys', sel: '#pgPill', expect: ['1 / 3'], hide: ['#vbody'], move: { sel: '.pgwrap', style: { bottom: '80px' } } },
+  'menu-row-focus':   { native: true, oneSize: RING('menu-row-value'), state: 'viewer-menu-keys', sel: '.vs-row[data-row="page"]', expect: ['Sahifaga ötiş', '1 / 3'] },
+  'sheet-row-focus':  { native: true, oneSize: RING('sheet-row'), state: 'home-sheet-keys', sel: '.act-sheet [data-a="ren"]', expect: ['Nomini özgartiriş'] },
   // a line that ends at a hyphen
   'toast-hyphen':     { native: true, state: 'home-toast-hyphen', sel: '.toast', expect: [HYPHEN.toast], hide: ['#hMain', '#hFab'], move: TOAST_ROOM },
   'sheet-row-hyphen': { native: true, state: 'home-sheet-hyphen', sel: '.act-sheet [data-a="ren"]', expect: [HYPHEN.row] },
   'switch-row-hyphen': { native: true, state: 'settings-hyphen', sel: '#awakeSw', expect: [HYPHEN.label, HYPHEN.hint] },
-  'name-dialog-hyphen': { native: true, state: 'name-dialog-hyphen', sel: '.vdlg', expect: [HYPHEN.cancel, HYPHEN.save], hide: ['#viewer'], atEdge: true },          // both buttons
+  'name-dialog-hyphen': { native: true, state: 'name-dialog-hyphen', sel: '.vdlg', expect: [HYPHEN.cancel, HYPHEN.save], hide: DIALOG_ALONE, atEdge: true },          // both buttons
   'shelf-caption-few': { native: true, state: 'home', sel: '#favSec .sh-cap', expect: ['Tanlanganlar'] },
 };
 
 /* Every target in uz at both widths and in both colour schemes; its other languages at 360 dp, light. */
 const WIDTHS = [360, 412], SCHEMES = ['light', 'dark'];
-const HEIGHT = { 360: 800, 412: 892 };
+const HEIGHT = { 360: 800, 412: 892, 394: 790 };
+/* Device pixels per dp of the pictures: 420 dpi, what the Compose previews are rendered at. */
+const DPR = 2.625;
 /* A variant's name is also the name of its @Preview. No dots in it: the render tool cuts the picture's file name at the last one.
-   t100: text at 100 %, the only size the shipped app has (it calls setTextZoom(100)). */
-const variantId = v => `w${v.width}-${v.scheme}-t${v.text}-${v.lang}`;
-/* OFF by default, on with --large-text: text at 130 %, for the day Bitik follows the phone's font size. Read the comment at
-   setTextSize in lib/sheet.js first: until the web app itself has that size, these pictures prove nothing about parity. */
-const LARGE_TEXT = SCHEMES.map(scheme => ({ width: 360, scheme, text: 130, lang: 'uz' }));
-function variantsOf(target, { largeText = false } = {}) {
+   t100, t130, t200: the phone's font size in percent. d325: another density than 2.625 (3.25). */
+const variantId = v => `w${v.width}${v.dpr && v.dpr !== DPR ? 'd' + String(v.dpr).replace('.', '') : ''}-${v.scheme}-t${v.text}-${v.lang}`;
+/* OFF by default, on with --large-text: a phone whose font size is set to 130 % and to 200 %, for every target without oneSize. The
+   web page gets the setting as from a phone (web/textsize.js, tests/lib/textsize.js). Since Android 14 the sizes come from a table
+   that differs between versions, so both sides must stand for the same Android: ANDROID, 15 and later. The web side takes that table
+   of tests/fixtures/font-scale.json; the previews have Compose's own, which is the same one (FontScaleFixtureTest holds Compose to the
+   fixture, PreviewsHaveTheNewestSizes in the gallery holds the previews to it). */
+const ANDROID = 15, TEXTS = [130, 200];
+const LARGE_TEXT = TEXTS.flatMap(text => SCHEMES.map(scheme => ({ width: 360, scheme, text, lang: 'uz' })));
+/* OFF by default, on with --phone: the owner's phone, 394 × 790 dp at 3.25 px per dp (520 dpi), for the targets with phone: true.
+   Everything else is tuned and compared at 2.625; another density rounds every length in another way. */
+const PHONE = [{ width: 394, dpr: 3.25, scheme: 'light', text: 100, lang: 'uz' }];
+function variantsOf(target, { largeText = false, phone = false } = {}) {
   const out = [];
   for (const width of WIDTHS) for (const scheme of SCHEMES) out.push({ width, scheme, text: 100, lang: 'uz' });
   for (const lang of target.langs || []) out.push({ width: 360, scheme: 'light', text: 100, lang });
-  return largeText ? out.concat(LARGE_TEXT) : out;
+  if (largeText && !target.oneSize) out.push(...LARGE_TEXT);
+  if (phone && target.phone) out.push(...PHONE);
+  return out;
 }
+/* What a variant's name says it is: null for the usual ones, else the option that turns it on. */
+const optionOf = id => /-t(?!100-)\d+-/.test(id) ? '--large-text' : /^w\d+d\d+-/.test(id) ? '--phone' : null;
 /* The preview of a target is named after it: btn-primary -> fun BtnPrimary(), anywhere in the package uz.bitik.gallery.parity */
 const previewName = id => id.replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase());
 
 /* The pieces rebuilt by hand in parity/demo/Demo.kt, to try the tool itself (run.js --demo) */
 const DEMO = ['btn-primary', 'btn-secondary', 'section-title', 'name-hint', 'recent-row', 'switch-row-off', 'switch-row-on', 'toast', 'fab-open', 'fab-new', 'icon-btn', 'search-field', 'page-pill', 'sheet-row'];
 
-module.exports = { DEMO, NOW, LISTS, STATES, TARGETS, HEIGHT, variantId, variantsOf, previewName };
+module.exports = { DEMO, NOW, LISTS, STATES, TARGETS, HEIGHT, DPR, ANDROID, variantId, variantsOf, optionOf, previewName };

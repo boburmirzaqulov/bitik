@@ -8,8 +8,9 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 
-// Use these and never Compose's own Dialog and Popup: those are windows of their own that start again from the system's
-// font size, while the colours do come through. Without the theme inside, text would silently grow with the system setting.
+// Use these and never Compose's own Dialog and Popup: those are windows of their own that start again from Compose's density of the
+// phone, while the colours do come through. Without the theme inside, text in them would have another size than on the screen below:
+// in a preview with a pinned font scale, and on Android up to 14, where Compose's sp are not the phone's (`phoneDensity`).
 
 /**
  * A dialog in the theme it is opened from. Its window is as wide as the screen, because the CSS decides the width of a

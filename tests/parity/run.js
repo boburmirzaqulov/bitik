@@ -4,7 +4,8 @@
      node tests/parity/run.js                  every target with native: true
      node tests/parity/run.js btn-primary      only these targets
      node tests/parity/run.js --demo           the tool's own test pieces (needs the app's fonts in :core:design)
-     node tests/parity/run.js --large-text     also the optional 130 % variants
+     node tests/parity/run.js --large-text     also the optional variants at 130 % and 200 % (Android 15's text sizes on both sides)
+     node tests/parity/run.js --phone          also the optional variant of the owner's phone (394 dp, 3.25 px per dp)
      … --keep-web                              do not build and capture again (compare.js refuses captures that are too old)
    PARITY_GRADLE is the Gradle command, started in the project's folder; without it ./gradlew.
    The old native pictures are deleted first: a deleted preview must not live on as a picture. */
@@ -28,7 +29,7 @@ function main(argv) {
   if (!list.length) throw new Error('nothing to compare: no target has native: true yet (see README.md; --demo shows how it works)');
   if (!keep) {
     step('web app', 'bash', ['build.sh', '--assets']);
-    step('web pictures', process.execPath, [path.join(__dirname, 'capture.js'), ...list, ...rest.filter((a, i) => a === '--large-text' || a === '--variant' || rest[i - 1] === '--variant')]);
+    step('web pictures', process.execPath, [path.join(__dirname, 'capture.js'), ...list, ...rest.filter((a, i) => a === '--large-text' || a === '--phone' || a === '--variant' || rest[i - 1] === '--variant')]);
   }
   const mine = path.join(DEFAULTS.native, PACKAGE), sources = fresh.nativeHash(), [gradle, ...args] = (process.env.PARITY_GRADLE || './gradlew').split(/\s+/).filter(Boolean);
   fs.rmSync(DEFAULTS.stamp, { force: true }); for (const f of fs.existsSync(mine) ? fs.readdirSync(mine) : []) if (f !== '.gitignore') fs.rmSync(path.join(mine, f), { recursive: true });

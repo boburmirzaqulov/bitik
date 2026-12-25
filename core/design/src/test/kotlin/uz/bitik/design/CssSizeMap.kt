@@ -8,6 +8,12 @@ package uz.bitik.design
  */
 class Size(val properties: String, val value: String, vararg val selectors: String)
 
+/** Before the selector of a rule that holds only while the phone's text is larger than at 100 % (docs/large-text.md). */
+private const val LARGER = ":root[data-text=\"larger\"] "
+
+/** Before the selector of a rule that holds only while the phone's text is smaller than at 100 %: what keeps a control from shrinking with its letters. */
+private const val SMALLER = ":root[data-text=\"smaller\"] "
+
 val SIZES = listOf(
     Size("outline", "{dimens.focusRing} solid var(--accent)", ":focus-visible"),
     Size("outline-offset", "{dimens.focusRingOffset}", ":focus-visible"),
@@ -33,7 +39,7 @@ val SIZES = listOf(
     Size("width, height", "{dimens.Home.logo}", ".h-logo"),
     Size("padding-top", "{dimens.Home.searchPaddingTop}", ".h-search"),
     Size("padding-bottom", "{dimens.Home.searchPaddingBottom}", ".h-search"),
-    Size("height", "{dimens.Home.searchHeight}", ".h-field"),
+    Size("min-height", "{dimens.Home.searchHeight}", ".h-field"),
     Size("padding", "0 0 0 {dimens.Home.searchPaddingStart}", ".h-field"),
     Size("box-shadow", "inset 0 0 0 {dimens.Home.searchFocusRing} var(--accent)", ".h-field:focus-within"),
     Size("width, height", "{dimens.Icon.small}", ".h-qi"),
@@ -77,28 +83,20 @@ val SIZES = listOf(
     Size("min-height", "{dimens.Home.rowMinHeight}", ".rmain"),
     Size("padding", "{dimens.Home.rowPaddingV} {dimens.Home.rowPaddingEnd} {dimens.Home.rowPaddingV} {dimens.Home.rowPaddingStart}", ".rmain"),
     Size("width, height", "{dimens.Icon.rowState}", ".rr svg"),
-    Size("width, height", "{dimens.Home.fileTile}", ".ft"),
+    Size("row-gap", "{space.gap1}", ":root[data-text=\"larger\"] .rmain"),
+    Size("left", "{dimens.Home.rowPaddingStart}", ":root[data-text=\"larger\"] .rmain .ft"),
     Size("padding", "{dimens.Home.emptyPaddingV} {dimens.gutter}", ".h-none"),
     Size("padding", "{dimens.Home.firstRunPaddingV} {dimens.gutter}", ".h-first"),
     Size("max-width", "{dimens.Home.firstRunTextMaxWidth}", ".h-first p"),
-    Size("width", "{dimens.Home.firstRunTilesWidth}", ".h-tiles"),
-    Size("height", "{dimens.Home.firstRunTilesHeight}", ".h-tiles"),
-    Size("width", "{dimens.Home.firstRunTileWidth}", ".h-tiles i"),
-    Size("height", "{dimens.Home.firstRunTileHeight}", ".h-tiles i"),
     Size("padding", "{dimens.Home.firstRunTilePadding}", ".h-tiles i"),
-    Size("left", "{dimens.Home.firstRunTile1Left}", ".h-tiles i:nth-child(1)"),
-    Size("top", "{dimens.Home.firstRunTileOuterTop}", ".h-tiles i:nth-child(1)"),
     Size("transform", "rotate(-{#dimens.Home.firstRunTileTilt}deg)", ".h-tiles i:nth-child(1)"),
-    Size("left", "{dimens.Home.firstRunTile2Left}", ".h-tiles i:nth-child(2)"),
-    Size("top", "{dimens.Home.firstRunTileMiddleTop}", ".h-tiles i:nth-child(2)"),
-    Size("left", "{dimens.Home.firstRunTile3Left}", ".h-tiles i:nth-child(3)"),
-    Size("top", "{dimens.Home.firstRunTileOuterTop}", ".h-tiles i:nth-child(3)"),
     Size("transform", "rotate({#dimens.Home.firstRunTileTilt}deg)", ".h-tiles i:nth-child(3)"),
     Size("padding", "{dimens.Home.firstRunTagPaddingV} {dimens.Home.firstRunTagPaddingH}", ".h-tiles b"),
+    Size("min-width", "{dimens.Home.firstRunTileWidth}", "@sheetsInARow :root[data-text=\"larger\"] .h-tiles i"),
     Size("left", "max({dimens.gutter},env(safe-area-inset-left,0px))", ".h-fab"),
     Size("right", "max({dimens.gutter},env(safe-area-inset-right,0px))", ".h-fab"),
     Size("bottom", "{dimens.Home.fabBottom}", ".h-fab"),
-    Size("height", "{dimens.Home.fabHeight}", ".h-fab>button"),
+    Size("min-height", "{dimens.Home.fabHeight}", ".h-fab>button"),
     Size("transform", "scale({#motion.pressedFabScale})", ".h-fab>button:active"),
     Size("width", "{dimens.Home.fabNewWidth}", ".fab-new"),
     Size("padding", "0 {dimens.Home.fabOpenPaddingEnd} 0 {dimens.Home.fabOpenPaddingStart}", ".fab-open"),
@@ -116,6 +114,15 @@ val SIZES = listOf(
         ".s-row"),
     Size("width, height", "{dimens.Icon.settings}", ".s-ic svg"),
     Size("width, height", "{dimens.Icon.chevron}", ".s-chev svg"),
+    // larger text: the value of a row under its text (ValueRow.kt does the same with its own measuring). The icon stands in the left
+    // padding and the arrow in the right one, so both paddings are sums of the row's lengths
+    Size("row-gap", "{space.gap2}", LARGER + ".s-row"),
+    Size("padding-left", "calc({dimens.Settings.rowPaddingStart} + {dimens.Icon.settings} + {space.gap12})", LARGER + ".s-row"),
+    Size("padding-right", "calc({dimens.Settings.rowPaddingEnd} + {dimens.Icon.chevron} + {space.gap12})", LARGER + ".s-row"),
+    Size("margin-left", "calc(-{dimens.Icon.settings} - {space.gap12})", LARGER + ".s-ic"),
+    Size("max-width", "calc(100% + {dimens.Icon.chevron} + {space.gap12})", LARGER + ".s-v"),
+    Size("margin-left", "-{space.gap12}", LARGER + ".s-chev"),
+    Size("right", "{dimens.Settings.rowPaddingEnd}", LARGER + ".s-chev svg"),
     Size("margin-bottom", "{dimens.Settings.segmentsMarginBottom}", ".s-seg"),
     Size("padding", "{dimens.Settings.segmentsPadding}", ".s-seg"),
     Size("min-height", "{dimens.Settings.segmentMinHeight}", ".s-seg button"),
@@ -141,7 +148,7 @@ val SIZES = listOf(
     Size("max-height", "calc(100dvh - {dimens.Dialog.lowHeightInset})", "@low .vdlg"),
     Size("min-height", "{dimens.Dialog.buttonMinHeight}", ".vd-acts .btn"),
     Size("min-width", "{dimens.Dialog.buttonMinWidth}", ".vd-acts .btn"),
-    Size("height", "{dimens.Dialog.fieldHeight}", ".vd-field input"),
+    Size("min-height", "{dimens.Dialog.fieldHeight}", ".vd-field input"),
     Size("padding", "0 {dimens.Dialog.fieldPaddingH}", ".vd-field input"),
     Size("padding-right", "{dimens.Dialog.fieldPaddingEndWithClear}", ".vd-in input"),
     Size("right, top", "{dimens.Dialog.fieldClearInset}", ".vd-clr"),
@@ -174,21 +181,21 @@ val SIZES = listOf(
     Size("min-width", "{dimens.Dialog.languageMenuMinWidth}", ".bk-langmenu"),
     Size("padding", "{dimens.Dialog.languageRowPaddingV} {dimens.Dialog.languageRowPaddingH}", ".bk-langmenu button"),
     Size("padding-block", "{dimens.Viewer.barPaddingV}", ".v-top", ".findbar", ".vfoot"),
-    Size("padding-left", "{dimens.Viewer.titlePaddingStartNarrow}", "@narrow .v-top .tt"),
+    Size("padding-left", "{dimens.Viewer.titlePaddingStartNarrow}", "@narrow .v-top .tt", "@narrow-text .v-top .tt"),
     Size("min-width", "{dimens.Viewer.tagMinWidth}", ".tag"),
-    Size("height", "{dimens.Viewer.tagHeight}", ".tag"),
+    Size("min-height", "{dimens.Viewer.tagHeight}", ".tag"),
     Size("padding", "0 {dimens.Viewer.tagPaddingH}", ".tag"),
-    Size("min-width", "{dimens.Viewer.tagNarrowMinWidth}", "@narrow #vTag"),
-    Size("height", "{dimens.Viewer.tagNarrowHeight}", "@narrow #vTag"),
-    Size("padding", "0 {dimens.Viewer.tagNarrowPaddingH}", "@narrow #vTag"),
+    Size("min-width", "{dimens.Viewer.tagNarrowMinWidth}", "@narrow #vTag", "@narrow-text #vTag"),
+    Size("min-height", "{dimens.Viewer.tagNarrowHeight}", "@narrow #vTag", "@narrow-text #vTag"),
+    Size("padding", "0 {dimens.Viewer.tagNarrowPaddingH}", "@narrow #vTag", "@narrow-text #vTag"),
     Size("min-width", "{dimens.Viewer.tagLargeMinWidth}", ".info-card .tag"),
-    Size("height", "{dimens.Viewer.tagLargeHeight}", ".info-card .tag"),
+    Size("min-height", "{dimens.Viewer.tagLargeHeight}", ".info-card .tag"),
     Size("width, height", "{dimens.Icon.folder}", ".tag.dir svg"),
     Size("padding", "{dimens.Viewer.pillPaddingV} {dimens.Viewer.pillPaddingH}", ".pill"),
     Size("width, height", "{dimens.Icon.pill}", ".pill svg"),
-    Size("width, height", "{dimens.iconButton}", "@narrow #editBtn"),
-    Size("width, height", "{dimens.Icon.standard}", "@narrow #editBtn svg"),
-    Size("height", "{dimens.Viewer.findFieldHeight}", ".findbar input"),
+    Size("width, height", "{dimens.iconButton}", "@narrow #editBtn", "@narrow-text #editBtn"),
+    Size("width, height", "{dimens.Icon.standard}", "@narrow #editBtn svg", "@narrow-text #editBtn svg"),
+    Size("min-height", "{dimens.Viewer.findFieldHeight}", ".findbar input"),
     Size("padding", "0 {dimens.Viewer.findFieldPaddingH}", ".findbar input"),
     Size("min-width", "{dimens.Viewer.findCountMinWidth}", ".findbar .cnt"),
     Size("opacity", "{#opacity.disabled}", ".findbar .icon-btn:disabled", ".rdpill button:disabled"),
@@ -196,7 +203,7 @@ val SIZES = listOf(
     Size("padding", "{dimens.Viewer.sheetTabPaddingV} {dimens.Viewer.sheetTabPaddingH}", ".tabs button"),
     Size("padding-block", "{dimens.Viewer.editBarPaddingV}", ".editbar"),
     Size("padding-block", "{dimens.Viewer.cellBarPaddingV}", ".cellbar"),
-    Size("height", "{dimens.Viewer.cellFieldHeight}", ".cellbar input", ".cellbar .ok"),
+    Size("min-height", "{dimens.Viewer.cellFieldHeight}", ".cellbar input", ".cellbar .ok"),
     Size("border", "{dimens.hairline} solid var(--accent)", ".cellbar input"),
     Size("padding", "0 {dimens.Viewer.cellFieldPaddingH}", ".cellbar input"),
     Size("padding", "0 {dimens.Viewer.cellOkPaddingH}", ".cellbar .ok"),
@@ -206,10 +213,11 @@ val SIZES = listOf(
     Size("bottom", "calc({dimens.Viewer.toastBottom} + env(safe-area-inset-bottom,0px))", ".toast"),
     Size("padding", "{dimens.Viewer.toastPaddingV} {dimens.Viewer.toastPaddingH}", ".toast"),
     Size("max-width", "calc(100vw - {dimens.Viewer.toastWidthInset})", ".toast"),
+    Size("max-width", "calc(100% - {dimens.Viewer.toastWidthInset} - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))", LARGER + ".toast"),          // larger text: the whole screen less the inset, not half of it
     Size("margin-left", "{dimens.Viewer.toastActionMarginStart}", ".toast .tact"),
     Size("padding", "{dimens.Viewer.toastActionPaddingV} {dimens.Viewer.toastActionPaddingH}", ".toast .tact"),
     Size("bottom", "calc({dimens.Viewer.pageCounterBottom} + env(safe-area-inset-bottom,0px))", ".pgwrap"),
-    Size("height", "{dimens.Viewer.pageCounterHeight}", ".pgpill"),
+    Size("min-height", "{dimens.Viewer.pageCounterHeight}", ".pgpill"),
     Size("min-width", "{dimens.Viewer.pageCounterMinWidth}", ".pgpill"),
     Size("padding", "0 {dimens.Viewer.pageCounterPaddingH}", ".pgpill"),
     Size("opacity", "{#opacity.pageCounter}", ".pgpill.show,.pgpill:focus-visible"),
@@ -218,7 +226,7 @@ val SIZES = listOf(
     Size("bottom", "{dimens.Viewer.readerPillBottom}", ".rdpill"),
     Size("padding", "{dimens.Viewer.readerPillPadding}", ".rdpill"),
     Size("max-width", "calc(100vw - {dimens.Viewer.readerPillWidthInset})", ".rdpill"),
-    Size("min-width, height", "{dimens.Viewer.readerButton}", ".rdpill button"),
+    Size("min-width, min-height", "{dimens.Viewer.readerButton}", ".rdpill button"),
     Size("padding", "0 {dimens.Viewer.readerButtonPaddingH}", ".rdpill button"),
     Size("width", "{dimens.hairline}", ".rdpill .rdsep"),
     Size("height", "{dimens.Viewer.readerSeparatorHeight}", ".rdpill .rdsep"),
@@ -257,7 +265,7 @@ val SIZES = listOf(
     Size("max-width", "{dimens.Viewer.passwordCardMaxWidth}", ".pw"),
     Size("margin", "{dimens.Viewer.passwordCardMarginV} auto", ".pw"),
     Size("padding", "{dimens.Viewer.passwordCardPadding}", ".pw"),
-    Size("height", "{dimens.Viewer.passwordFieldHeight}", ".pw input"),
+    Size("min-height", "{dimens.Viewer.passwordFieldHeight}", ".pw input"),
     Size("padding", "0 {dimens.Viewer.passwordFieldPaddingH}", ".pw input"),
     Size("border", "{dimens.hairline} solid var(--line)", ".btn", ".cov-pg", ".h-tiles i", ".fab-new", ".findbar input", ".seg", ".pill",
         ".diag-text", ".arc-list li", ".rdpill", ".tabs button", ".audio-card", ".info-card", ".pw", ".pw input", ".vd-field input",
@@ -269,20 +277,82 @@ val SIZES = listOf(
     Size("transition", "opacity {s:motion.reducedFadeMs}", "@reduced .pgpill,.pgpill.show,.zhud,.zhud.show"),
     Size("filter", "invert({#night.pictureInvert}) hue-rotate({#night.hueRotateDegrees}deg)",
         "#viewer.night .docxhost section.docx img,#viewer.night .paper img,#viewer.night .night-page img"),
-    Size("gap", "{space.gap10}", ".btn", ".h-fab", ".cellbar", ".pw"),
+    Size("gap", "{space.gap10}", ".btn", ".h-fab", ".cellbar", ".pw", "@sheetsInARow :root[data-text=\"larger\"] .h-tiles"),
     Size("gap", "{space.gap12}", ".h-top", ".rmain", ".s-row,.s-sw", ".loading div", ".dlg", ".arc-list li", ".pages", ".slides",
         ".bk-langmenu button"),
     Size("gap", "{space.gap8}", ".h-field", ".s-v", ".editbar", ".dlg .acts", ".diag-acts", ".info-card .acts", "@low .vdlg", ".vd-acts"),
     Size("gap", "{space.gap14}", ".shelf", ".act-sheet .acts button", ".info-card", ".vs-row"),
     Size("row-gap", "{space.gap12}", ".shelf.all"),
     Size("gap", "{space.gap6}", ".cov", ".rr", ".v-top", ".vfoot", ".pill", ".arc-list", ".vd-field"),
-    Size("gap", "{space.gap4}", ".fwarn", ".s-top", ".s-seg", ".dlg.act-sheet", ".findbar", ".tabs", "@narrow .v-top"),
+    Size("gap", "{space.gap4}", ".fwarn", ".s-top", ".s-seg", ".dlg.act-sheet", ".findbar", ".tabs", "@narrow .v-top", "@narrow-text .v-top"),
     Size("gap", "{space.gap1}", ".rtx"),
     Size("gap", "{space.gap20}", ".h-first"),
     Size("gap", "{space.gap9}", ".fab-open"),
     Size("gap", "{space.gap2}", ".s-t", ".act-sheet .acts", ".crumbs", ".rdpill", ".rdpill .rdseg,.rdpill .rdsize"),
     Size("gap", "{space.gap18}", ".audio-card"),
     Size("gap", "{space.gap9} {space.gap16}", ".vd-facts"),
+)
+
+/**
+ * Lengths that follow a text size, as they are WRITTEN: `calc({dimens.Home.fileTile} * var(--x10,1))`. Compared with the CSS before
+ * it is taken to 100 %, so which size a length follows (`--x10` or `--x12`), and how much of it follows (`24px + 36px * x` or
+ * `20px + 40px * x`, the same at 100 %), cannot change unnoticed either; what it comes to at 100 % is compared like every [Size].
+ * Every declaration of a native rule with a `var(--x…)` in it, or a `var(--sp…)` outside a text size, must be here or in [GROWS_ELSEWHERE].
+ */
+class Grows(val properties: String, val written: String, vararg val selectors: String)
+
+val GROWING = listOf(
+    // a file's tile and the picture of the first run: as large as their letters of 10 sp (fileTileSize())
+    Grows("width, height", "calc({dimens.Home.fileTile} * var(--x10,1))", ".ft"),
+    Grows("width", "calc({dimens.Home.firstRunTilesWidth} * var(--x10,1))", ".h-tiles"),
+    Grows("height", "calc({dimens.Home.firstRunTilesHeight} * var(--x10,1))", ".h-tiles"),
+    Grows("width", "calc({dimens.Home.firstRunTileWidth} * var(--x10,1))", ".h-tiles i"),
+    Grows("height", "calc({dimens.Home.firstRunTileHeight} * var(--x10,1))", ".h-tiles i"),
+    Grows("left", "calc({dimens.Home.firstRunTile1Left} * var(--x10,1))", ".h-tiles i:nth-child(1)"),
+    Grows("top", "calc({dimens.Home.firstRunTileOuterTop} * var(--x10,1))", ".h-tiles i:nth-child(1)", ".h-tiles i:nth-child(3)"),
+    Grows("left", "calc({dimens.Home.firstRunTile2Left} * var(--x10,1))", ".h-tiles i:nth-child(2)"),
+    Grows("top", "calc({dimens.Home.firstRunTileMiddleTop} * var(--x10,1))", ".h-tiles i:nth-child(2)"),
+    Grows("left", "calc({dimens.Home.firstRunTile3Left} * var(--x10,1))", ".h-tiles i:nth-child(3)"),
+    // larger text, a cover: times coverGrowth(), half of itself and half of what its name of 12 sp grows by
+    Grows("--cw",
+        "calc(clamp({dimens.Home.coverMinWidth},calc((100vw - {dimens.Home.coverWidthInset}) / {#dimens.Home.coverPerScreen}),{dimens.Home.coverMaxWidth}) * (.5 + var(--x12,1) / 2))",
+        LARGER + ".shelf"),
+    Grows("grid-template-columns", "repeat(auto-fill,minmax(calc({dimens.Home.coverMinWidth} * (.5 + var(--x12,1) / 2)),1fr))", LARGER + ".shelf.all"),
+    // larger text, a recent row: as high as its tile needs (recentRowLines), the tile outside of its lines (recentRowColumns)
+    Grows("min-height", "calc({dimens.Home.rowPaddingV} + {dimens.Home.fileTile} * var(--x10,1) + {dimens.Home.rowPaddingV})", LARGER + ".rmain"),
+    Grows("padding-left", "calc({dimens.Home.rowPaddingStart} + {dimens.Home.fileTile} * var(--x10,1) + {space.gap12})", LARGER + ".rmain"),
+    // ... and where its star and time stand. EVERY row is counted with a star (Icon.rowState and gap6) and a time of 3 em of its own
+    // 13 sp: they go under the facts when the texts would have less than half of the row (TEXTS_LEAST in RecentFiles.kt), which is when
+    // what is between the row's paddings is less than twice (gap12 + that star and time) + the paddings and the tile. The side is then
+    // "wider than any line" (a line of its own), else "narrower than nothing" (as wide as what it holds).
+    Grows("flex",
+        "0 0 calc((2 * ({space.gap12} + {dimens.Icon.rowState} + {space.gap6} + 3em) + {dimens.Home.rowPaddingStart} + {dimens.Home.fileTile} * var(--x10,1) + {space.gap12} + {dimens.Home.rowPaddingEnd} - 100%) * 99999)",
+        LARGER + ".rr"),
+    // larger text, the end of the list: in place of the main button's fabHeight, a label of two lines with 8 dp above and below (OpenFileButton)
+    Grows("padding-bottom", "calc({dimens.Home.listPaddingBottom} - {dimens.Home.fabHeight} + 16px + 2.5 * var(--sp16,16px))", LARGER + ".h-main"),
+    // larger text: both buttons of a dialog as high as the filled one: twice buttonPrimaryPadding and the border, and a line of type.buttonPrimary (DialogButtons measures them)
+    Grows("min-height", "calc(34px + var(--sp16-5,16.5px) * 1.26)", LARGER + ".vd-acts:has(.primary) .btn"),
+    // smaller text: a button's padding above and below is more by what a line of smaller letters loses, .67 of the difference in size;
+    // at 100 % it comes to the token, and the rule is not there at all
+    Grows("padding-top, padding-bottom", "calc({dimens.buttonPaddingV} + {type.button} * .67 - var(--sp15,15px) * .67)", SMALLER + ".btn"),
+    Grows("padding-top, padding-bottom", "calc({dimens.buttonPrimaryPadding} + {type.buttonPrimary} * .67 - var(--sp16-5,16.5px) * .67)", SMALLER + ".btn.primary"),
+    Grows("padding-top, padding-bottom", "calc({dimens.buttonSmallPaddingV} + {type.buttonSmall} * .67 - var(--sp14,14px) * .67)", SMALLER + ".btn.small"),
+    // ... and the toast's action at its sides too, by half of what a word of eight letters loses
+    Grows("padding",
+        "calc({dimens.Viewer.toastActionPaddingV} + {type.toastAction} * .67 - var(--sp14,14px) * .67) calc({dimens.Viewer.toastActionPaddingH} + {type.toastAction} * 2.1 - var(--sp14,14px) * 2.1)",
+        SMALLER + ".toast .tact"),
+    // larger text, the reading switch: its two views give up to half of readerButtonPaddingH to their words (16 px at 100 %, 8 px at 200 %,
+    // where the text stops growing), which saves the switch a line on a narrow phone
+    Grows("padding", "0 calc(24px - 8px * var(--x14-5,1))", LARGER + ".rdpill .rdseg button"),
+)
+
+/**
+ * Lengths that follow a text size in the rules of other screens, which have their line in [SIZES] or [NOT_A_TOKEN] for what they come to
+ * at 100 %: here only WHICH sizes they follow. (Whoever changes one of these rules may move it to [GROWING], where the whole text counts.)
+ */
+val GROWS_ELSEWHERE: Map<Pair<String, String>, Set<String>> = mapOf(
+    (".findbar .cnt" to "min-width") to setOf("--x13"),
+    (".zhud" to "top") to setOf("--x15-5", "--x12"),
 )
 
 /** Lengths that are not tokens, with the reason. The value must stay what it is, or somebody has to look at it again. */
@@ -301,19 +371,28 @@ val NOT_A_TOKEN = listOf(
     Fixed("transform", "translateX(-50%)", "centred", ".zhud"),
     Fixed("left", "50%", "centred", ".rdpill"),
     Fixed("transform", "translateX(-50%)", "centred", ".rdpill"),
-    Fixed("height", "100%", "fills its parent", "html,body", ".screen", ".h-field input", ".cov-pg img", ".ft img", ".pdfpage canvas",
+    Fixed("height", "100%", "fills its parent", "html,body", ".screen", ".cov-pg img", ".ft img", ".pdfpage canvas",
         ".media video"),
     Fixed("width", "100%", "fills its parent", ".cov", ".cov-pg", ".cov-pg img", ".ft img", ".s-row,.s-sw", ".dlg", ".pdfpage canvas",
         ".media video", ".audio-card audio", ".info-card .acts", ".vsheet", ".vs-row"),
     Fixed("min-height", "100%", "fills its parent", ".h-first", ".zwrap.rdw", ".code"),
     Fixed("min-width", "100%", "fills its parent", ".zwrap"),
-    Fixed("max-width", "100%", "never wider than its parent", ".crumbs button", ".pptxhost > div", ".imgstage img", ".media video"),
-    Fixed("max-height", "100%", "never taller than its parent", ".imgstage img", ".media video"),
-    Fixed("width", "1px", "only for screen readers: contentDescription", ".vh", ".sr-only", "#viewer.photo .v-top .tt", "@narrow #editBtn #editLbl"),
-    Fixed("height", "1px", "only for screen readers: contentDescription", ".vh", ".sr-only", "#viewer.photo .v-top .tt", "@narrow #editBtn #editLbl"),
+    Fixed("max-width", "100%", "never wider than its parent", ".crumbs button", ".pptxhost > div", ".imgstage img", ".media video", LARGER + ".s-l", LARGER + ".rr"),
+    Fixed("max-height", "100%", "never taller than its parent", ".imgstage img", ".media video", ":root[data-text=\"larger\"] .dlg"),
+    // larger text (docs/large-text.md, "Layout rules"): what the components work out in their own layouts
+    Fixed("height", "max(96px, 6em)", "the sheets of the first run side by side: no native screen yet", "@sheetsInARow :root[data-text=\"larger\"] .h-tiles i"),
+    Fixed("padding-top, padding-bottom", "8px", "larger text: a label of two lines has 8 dp above and below it (OpenFileButton)", LARGER + ".fab-open"),
+    Fixed("left", "calc(16px + env(safe-area-inset-left,0px))", "larger text: a toast may reach to half of toastWidthInset from each edge of the screen (toastWidth), and the window insets", LARGER + ".toast"),
+    Fixed("right", "calc(16px + env(safe-area-inset-right,0px))", "larger text: a toast may reach to half of toastWidthInset from each edge of the screen (toastWidth), and the window insets", LARGER + ".toast"),
+    Fixed("max-height", "calc(100vh - 48px - env(safe-area-inset-bottom,0px))", "a toast is never higher than the window: twice toastBottom, and the window insets", ":root[data-text=\"larger\"] .toast"),
+    Fixed("max-height", "calc(100dvh - 48px - env(safe-area-inset-bottom,0px))", "a toast is never higher than the window: twice toastBottom, and the window insets", ":root[data-text=\"larger\"] .toast"),
+    Fixed("width", "1px", "only for screen readers: contentDescription", ".vh", ".sr-only", "#viewer.photo .v-top .tt", "@narrow #editBtn #editLbl",
+        "@narrow-text #editBtn #editLbl"),
+    Fixed("height", "1px", "only for screen readers: contentDescription", ".vh", ".sr-only", "#viewer.photo .v-top .tt", "@narrow #editBtn #editLbl",
+        "@narrow-text #editBtn #editLbl"),
     Fixed("margin", "-1px", "only for screen readers: contentDescription", ".vh", ".sr-only"),
     Fixed("clip-path", "inset(50%)", "only for screen readers: contentDescription", ".sr-only", "#viewer.photo .v-top .tt",
-        "@narrow #editBtn #editLbl"),
+        "@narrow #editBtn #editLbl", "@narrow-text #editBtn #editLbl"),
     Fixed("padding", "12px 8px 28px", "the list of slides: web engine", ".slides"),
     Fixed("max-width", "900px", "the list of slides: web engine", ".slides"),
     Fixed("padding", "10px 8px 28px", "slides: web engine", ".pptxhost"),
@@ -322,5 +401,47 @@ val NOT_A_TOKEN = listOf(
     Fixed("transform", "none", "reduced motion: see BitikMotion.pressedCoverScale, pressedFabScale",
         "@reduced .cov:active .cov-pg,.h-fab>button:active"),
     Fixed("grid-template-columns", "repeat(3,minmax(0,1fr))", "three equal segments", ".s-seg"),
+    Fixed("flex", "1 1 calc((12.6em + 44px - 100%) * 999)",
+        "larger text: three equal segments, or three lines when a segment would be narrower than the longest word of its labels (4.2 em) with its paddings (44 px for the three and their gaps); no native piece yet",
+        LARGER + ".s-seg button"),
+    Fixed("flex-basis", "calc((15.6em + 44px - 100%) * 999)",
+        "larger text, Karakalpak: the longest word of the three labels is 5.2 em there (\"Sistemaǵa\")",
+        ":root[data-text=\"larger\"][lang=\"kaa\"] .s-seg button"),
+    Fixed("max-width", "calc(100vw - 16px)", "larger text: the language menu stays 8 px from the edges of the screen, as placeMenu puts it", LARGER + ".bk-langmenu"),
+    Fixed("max-height", "calc(100vh - 16px)", "larger text: the language menu stays on the screen and scrolls", LARGER + ".bk-langmenu"),
+    Fixed("max-height", "calc(100dvh - 16px)", "larger text: the language menu stays on the screen and scrolls", LARGER + ".bk-langmenu"),
     Fixed("grid-template-columns", "auto minmax(0,1fr)", "names as wide as the longest, values take the rest", ".vd-facts"),
+
+    // ---- the viewer at other font sizes (docs/large-text.md). The tokens are the sizes at 100 %; these are what a rule does beside them ----
+    // smaller text only (docs/large-text.md, "Below 100 %"): things to tap that are as high as their words are not lower than at 100 % with the app's font
+    // (their height there, to the next whole px: on a dense screen a line is a fraction of a px higher). Never ungated: with another font's line, and on
+    // every phone's screen, the number made the button higher at 100 %
+    Fixed("min-height", "31px", "smaller text: as high as at 100 % (7 + 16.4 + 7)", """:root[data-text="smaller"] .seg button"""),
+    Fixed("min-height", "33px", "smaller text: as high as at 100 % (32.3)", """:root[data-text="smaller"] .tabs button"""),
+    Fixed("min-height", "29px", "smaller text: as high as at 100 % (28.9)", """:root[data-text="smaller"] .crumbs button"""),
+    Fixed("min-height", "35px", "smaller text: as high as at 100 % (34.8)", """:root[data-text="smaller"] .editbar .btn"""),
+    // menu row with a value: ValueRow puts the value under the words; here the row's padding takes the icon in (18 + 21 + 14)
+    Fixed("gap", "2px 14px", "larger text: space.gap2 between words and the value under them, space.gap14 beside the icon",
+        """:root[data-text="larger"] .vs-row:has(.vs-val)"""),
+    Fixed("padding-left", "53px", "larger text: menuRowPaddingH + Icon.menu + gap14, so that a second line begins where the words do",
+        """:root[data-text="larger"] .vs-row:has(.vs-val)"""),
+    Fixed("margin-left", "-35px", "larger text: the icon stands in the row's padding (Icon.menu + gap14)", """:root[data-text="larger"] .vs-row:has(.vs-val) .vs-ic"""),
+    Fixed("max-width", "100%", "larger text: never wider than its line", """:root[data-text="larger"] .vs-row:has(.vs-val) .vs-lbl""",
+        """:root[data-text="larger"] .info-card>b,:root[data-text="larger"] .audio-card>b"""),
+    Fixed("flex-basis", "calc(5em + 26px)", "larger text: the find field leaves the line when it has room for fewer than five letters (its paddings and border: 26)",
+        """:root[data-text="larger"] .findbar input"""),
+    Fixed("max-height", "25vh", "larger text: the words over a table being edited scroll after a quarter of the screen", """:root[data-text="larger"] .editbar span"""),
+    Fixed("max-height", "calc(round(down, 25vh - .675em, 1.35em) + .675em)", "larger text: that quarter in whole lines (1.35 em) and half a line, so that a cut line shows there is more",
+        """:root[data-text="larger"] .editbar span"""),
+    Fixed("max-height", "2.025em", "larger text in a low window (keyboard up, landscape): a line and a half, so that the table keeps its rows",
+        """@low :root[data-text="larger"] .editbar span"""),
+    Fixed("left, right", "8px", "larger text: placed from both sides (half of readerPillWidthInset), so that it may be as wide as the screen",
+        """:root[data-text="larger"] .rdpill"""),
+    Fixed("gap", "2px 11px", "larger text: gap2 between two lines; 11 where the separator stood (2 + 3 + 1 + 3 + 2)", """:root[data-text="larger"] .rdpill"""),
+    // not shapes.fab, which happens to be near it: the switch has nothing to do with the floating button, and neither follows the other
+    Fixed("border-radius", "28px", "larger text: the switch may take two or three lines, where shapes.round would be half of all of them: round about its buttons, as one line is " +
+        "(half of readerButton, readerPillPadding and the hairline: 23 + 4 + 1)", """:root[data-text="larger"] .rdpill"""),
+    Fixed("margin-top", "-7px", "larger text, a narrow dialog: a value 2 px under its name (the grid's gap9 less 7)", """@facts-narrow :root[data-text="larger"] .vd-facts dd"""),
+    Fixed("grid-column", "1 / -1", "larger text, a narrow dialog: name and value have a whole line each",
+        """@facts-narrow :root[data-text="larger"] .vd-facts dt,:root[data-text="larger"] .vd-facts dd"""),
 )

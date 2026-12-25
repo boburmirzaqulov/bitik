@@ -7,10 +7,8 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -85,9 +83,9 @@ data class MenuItem(
 
 /**
  * A row of the viewer's menu (`.vs-row`): icon, words, and at the end a value or a switch. Words that do not fit go on in
- * the next line and the row grows. The filled star of "remove from favourites" is another icon, `BitikIcons.StarFilled`.
+ * the next line and the row grows; with larger text a value beside which they do not fit into one line goes under them ([ValueRow]). The filled star of "remove from favourites" is another icon, `BitikIcons.StarFilled`.
  *
- * @param value quiet text at the end, "1 / 3"; it is never cut. Empty is the same as none
+ * @param value quiet text at the end, "1 / 3"; it is never cut, and only with larger text can it get a second line. Empty is the same as none
  * @param checked not null makes the row a switch (`role="switch"`), and a tap on it asks for the other state
  * @param divider the line under it: every row but the last has one
  */
@@ -104,8 +102,21 @@ fun MenuRow(
     val colors = BitikTheme.colors
     val dimens = BitikTheme.dimens.dialog
     val line = if (divider) BitikTheme.hairline else 0.dp
-    Row(
-        modifier
+    val gap = BitikTheme.space.gap14
+    val larger = LocalDensity.current.isTextLarger
+    ValueRow(
+        lead = { Box(Modifier.padding(end = gap)) { BitikIcon(icon, tint = colors.accent, size = BitikTheme.dimens.icon.menu) } },
+        words = { WrappingText(text, BitikTheme.type.large) },
+        value = { if (!value.isNullOrEmpty()) BitikText(value, BitikTheme.type.secondaryNumeric, color = colors.muted, maxLines = if (larger) Int.MAX_VALUE else 1, softWrap = larger) },
+        // smaller than the switch of Settings, and the colours are others
+        trail = {
+            if (checked != null) Box(Modifier.padding(start = gap)) {
+                SwitchPicture(SwitchKind.Menu, checked, off = colors.line, on = colors.accent, thumb = if (checked) colors.onAccent else colors.chrome)
+            }
+        },
+        gap = gap,
+        end = 0.dp,
+        modifier = modifier
             .fillMaxWidth()
             .focusRing(RectangleShape, BitikDimens.focusRingOffsetMenuRow)
             .then(
@@ -117,15 +128,7 @@ fun MenuRow(
             .lineBelow(line, colors.line)
             .padding(bottom = line)
             .padding(dimens.menuRowPaddingH, dimens.menuRowPaddingV),
-        Arrangement.spacedBy(BitikTheme.space.gap14),
-        Alignment.CenterVertically,
-    ) {
-        BitikIcon(icon, tint = colors.accent, size = BitikTheme.dimens.icon.menu)
-        WrappingText(text, BitikTheme.type.large, Modifier.weight(1f))
-        if (!value.isNullOrEmpty()) BitikText(value, BitikTheme.type.secondaryNumeric, color = colors.muted, maxLines = 1, softWrap = false)
-        // smaller than the switch of Settings, and the colours are others
-        if (checked != null) SwitchPicture(SwitchKind.Menu, checked, off = colors.line, on = colors.accent, thumb = if (checked) colors.onAccent else colors.chrome)
-    }
+    )
 }
 
 private val RowPress = BitikPress.fill()

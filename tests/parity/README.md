@@ -10,6 +10,8 @@ version over it and gives a verdict, `run.js` does everything in the right order
 node tests/parity/run.js                  # every piece that has a Compose version
 node tests/parity/run.js btn-primary      # only this one
 node tests/parity/run.js --demo           # the tool's own test pieces
+node tests/parity/run.js --large-text     # also at 130 % and 200 % of the phone's font size ("Variants")
+node tests/parity/run.js --phone          # also on the owner's phone, at another density ("Variants")
 ```
 
 It builds `assets/`, captures the web pieces, deletes the old native pictures, renders the previews and compares. The report is
@@ -77,12 +79,32 @@ as right nor as wrong. Any *other* text drawn with a system font stops the captu
 
 ## Variants
 
-`w360-light-t100-uz` = width, colour scheme, text size, language. Every target: 360 and 412 dp × light and dark in Uzbek; at 360 dp in light
+`w360-light-t100-uz` = width (with `d325` for a density other than 2.625), colour scheme, text size, language. Every target: 360 and 412 dp × light and dark in Uzbek; at 360 dp in light
 also `uzc`, `kaa`, `ru`, `en` where the length of the text matters.
 
-**Large text** is off. The shipped app pins its text to 100 % (`setTextZoom(100)`), so there is no web screen at another size to compare with.
-`--large-text` with `@ParityLargeText` adds two variants at 130 %, in which the web page is given Compose's own table of sizes: they show
-what a layout does with larger text, not that it is right. They wait for the day the app follows the phone's font size.
+**Large text** is off by default. `--large-text` adds four variants, a 360 dp phone set to 130 % and to 200 % in both colour schemes
+(`w360-light-t130-uz` … `w360-dark-t200-uz`), for every target that does not say `oneSize` in `targets.js`; its preview has
+`@ParityLargeText`. A target says `oneSize` with the reason: nothing in it follows the font size, or it is there for the focus ring and
+its text is another target's. With the option, a target without `oneSize` and without these pictures fails, and so does a preview
+that has them for a target with `oneSize`.
+
+Android's versions enlarge text differently (`docs/large-text.md`), so both sides of such a pair must stand for the same Android:
+**15 and later** (`ANDROID` in `targets.js`).
+- The web page gets the setting the way a phone gives it, with that table of `tests/fixtures/font-scale.json`. The sheet says so
+  (`textSizes`: the Android, the percent, and what the page itself made of 14 sp), and `compare.js` refuses a sheet that says otherwise.
+- The preview has `fontScale = 1.3f` or `2f`, and `BitikTheme` asks no phone in a preview: its sizes are Compose's own table, which has
+  the numbers of Android 15 (`FontScaleFixtureTest` in `:core:design`). `PreviewsHaveTheNewestSizes` in the gallery stops the render
+  if a preview has other sizes. (The renderer calls itself Android 13; that is not what its pictures show.)
+
+The comparison ends with a line that says which Android the large-text pairs stand for.
+
+**The owner's phone** is off by default too. `--phone` adds one variant, `w394d325-light-t100-uz` (394 × 790 dp at 3.25 px per dp,
+520 dpi), for the targets with `phone: true`; their previews have `@ParityPhone`. Everything else is drawn at 2.625 px per dp, and the
+pixel corrections in the components were found there: at another density a browser and Compose round in other places. The limits of
+"Verdicts" are in pixels and were measured at 2.625; at 3.25 a pixel is a smaller part of a dp, so a difference of one pixel means less.
+
+Every preview is rendered in every run (the optional pictures too: they wait, listed under NOT COMPARED); the web side captures the
+optional variants only when asked.
 
 ## Reading a spec sheet
 
@@ -150,7 +172,7 @@ Compose previews and altered web renders. The limits are in `thresholds.js`; cha
 - **PASS although it may be meant otherwise**: anything moved by one pixel (0.4 dp) as a whole. Correct pieces do that too. A font size off by 0.2 sp
   on two or three letters. A letter that looks exactly like another (Latin B, Cyrillic В).
 - Motion, touch feedback, scrolling, focus order; TalkBack, contrast, tap targets.
-- A real phone: these are 420 dpi pictures made on a computer. Other densities round differently.
+- A real phone: these are 420 dpi pictures made on a computer. Other densities round differently (`--phone` shows one of them, 520 dpi).
 - What a target leaves out (`hide`), and widths, themes and languages that are not among its variants.
 - Of a photograph or another picture whose content is not part of the piece: nothing.
 

@@ -31,26 +31,36 @@ data class WebSources(
  * counts of the layout (`display`, `-webkit-line-clamp`), what a more specific rule overrides with a known value, and the
  * styles that scripts set while the app runs (see INLINE_STYLES). Pictures of whole screens are for those.
  */
-class CssDrift(private val web: WebSources, private val kotlin: (name: String, dark: Boolean) -> Any?) {
+class CssDrift(private val written: WebSources, private val kotlin: (name: String, dark: Boolean) -> Any?) {
     private val problems = mutableListOf<String>()
+    /** The sources with every text size as it is at 100 % (see [CssSp]): that is what the tokens hold. */
+    private lateinit var web: WebSources
     private val usedTokens = mutableSetOf<String>()
     private lateinit var rules: List<CssRule>
     private lateinit var root: Map<String, String>
     private lateinit var scopes: List<Pair<Boolean, CssScope>>
     /** (rule key, property) to the values it is declared with, all of them. */
     private lateinit var declared: Map<Pair<String, String>, List<String>>
+    /** The rules as they are WRITTEN, with `var(--sp15,15px)` and `var(--x10,1)` in them: for [GROWING]. */
+    private lateinit var writtenRules: List<CssRule>
+    private lateinit var writtenDeclared: Map<Pair<String, String>, List<String>>
 
     /** How much was compared, to show that nothing was skipped. */
     val counts = linkedMapOf<String, Int>()
 
     fun problems(): List<String> {
         problems.clear(); usedTokens.clear(); counts.clear()
-        val menu = Regex("""css\.textContent = `([^`]*)`""").find(web.scripts.getValue("i18n-core.js"))?.groupValues?.get(1) ?: error("the language menu's CSS was not found")
+        fun at100(file: String, text: String) = CssSp.at100(text) { problems += "$file: $it" }
+        web = WebSources(at100("web/index.html", written.index), written.scripts.mapValues { (f, s) -> at100("web/$f", s) }, at100("editor-src.html", written.editor))
+        val menu = MENU.find(web.scripts.getValue("i18n-core.js"))?.groupValues?.get(1) ?: error("the language menu's CSS was not found")
         val css = styleSheets("web/index.html", web.index)
         rules = Css.parse(css) + Css.parse(menu)
         root = rootProperties(rules)
         scopes = listOf(false to CssScope(root, false), true to CssScope(root, true))
         declared = rules.flatMap { r -> r.declarations.map { (p, v) -> (r.key to p) to v } }.groupBy({ it.first }, { it.second })
+        writtenRules = Css.parse(STYLE.findAll(written.index).joinToString("\n") { it.groupValues[2] }) +
+            Css.parse(MENU.find(written.scripts.getValue("i18n-core.js"))?.groupValues?.get(1).orEmpty())
+        writtenDeclared = writtenRules.flatMap { r -> r.declarations.map { (p, v) -> (r.key to p) to v } }.groupBy({ it.first }, { it.second })
         section("custom properties", ::customProperties)
         section("colours in rules", ::ruleColors)
         section("text styles", ::text)
@@ -58,6 +68,7 @@ class CssDrift(private val web: WebSources, private val kotlin: (name: String, d
         section("shadows", ::shadows)
         section("transitions", ::transitions)
         section("lengths", ::sizes)
+        section("lengths that follow the text", ::growing)
         section("gap steps", ::gapSteps)
         section("pressed", ::pressed)
         section("media queries", ::mediaQueries)
@@ -79,7 +90,7 @@ class CssDrift(private val web: WebSources, private val kotlin: (name: String, d
 
     /** All `<style>` blocks of a page. A `media` attribute would change what a block means, so it is not accepted. */
     private fun styleSheets(file: String, html: String): String {
-        val blocks = Regex("""<style\b([^>]*)>(.*?)</style>""", RegexOption.DOT_MATCHES_ALL).findAll(html).toList()
+        val blocks = STYLE.findAll(html).toList()
         check(blocks.isNotEmpty()) { "no <style> in $file" }
         blocks.filter { "media" in it.groupValues[1] }.forEach { problems += "$file: <style${it.groupValues[1]}>: the test does not understand its media" }
         return blocks.joinToString("\n") { it.groupValues[2] }
@@ -199,9 +210,12 @@ class CssDrift(private val web: WebSources, private val kotlin: (name: String, d
             }
         }
         private fun px(v: String) = Css.numbers(v, "px").singleOrNull() ?: error("font-size: $v is not in px")
+        private val CALC_EM = Regex("""calc\((-?[\d.]+)em / ([\d.]+)\)""")
         fun letterSpacingEm() = when {                                                      // in em, whatever the CSS unit
             spacing == "0" || spacing == "normal" -> 0.0
             spacing.endsWith("em") -> spacing.removeSuffix("em").toDouble()
+            // calc(-1em / 60): a sixtieth of the letters' size, exactly (-0.5 px at 30 px; "-.0166667em" came to -0.500001 px)
+            CALC_EM.matches(spacing) -> CALC_EM.find(spacing)!!.let { it.groupValues[1].toDouble() / it.groupValues[2].toDouble() }
             spacing.endsWith("px") -> spacing.removeSuffix("px").toDouble() / size
             else -> error("letter-spacing: $spacing")
         }
@@ -264,7 +278,8 @@ class CssDrift(private val web: WebSources, private val kotlin: (name: String, d
             val k = kotlin(s.token, false) as RoundedCornerShape
             css to listOf(k.topStart, k.topEnd, k.bottomEnd, k.bottomStart).map { it.toPx(size, Density(1f)) }
         }
-        covered("border-radius", RADII.map { it.selector }) { false }
+        // a radius that is no token of the design system (a rule for larger text that has no native piece) is in NOT_A_TOKEN with its reason, and sizes() holds its value
+        covered("border-radius", RADII.map { it.selector } + NOT_A_TOKEN.filter { "border-radius" in it.properties }.flatMap { it.selectors.toList() }) { false }
         for (r in rules) if (!notNative(r)) r.declarations.filter { it.first.endsWith("-radius") && it.first != "border-radius" }.forEach { problems += "`$r { ${it.first} }`: the test knows border-radius only" }
         return RADII.size
     }
@@ -331,6 +346,9 @@ class CssDrift(private val web: WebSources, private val kotlin: (name: String, d
         }
         for (s in SIZES) add(s.properties, s.selectors, fill(s.value), Regex("""\{(?:#|%|s:)?([\w.]+)\}""").findAll(s.value).map { it.groupValues[1] }.distinct().joinToString())
         for (f in NOT_A_TOKEN) add(f.properties, f.selectors, Css.normal(f.value), "not a token: ${f.reason}")
+        // what a length that follows the text comes to at 100 %; as it is written, it is compared in growing()
+        for (g in GROWING) add(g.properties, g.selectors, Css.normal(CssSp.at100(fill(g.written)) { problems += "GROWING: $it" }),
+            "GROWING: " + Regex("""\{(?:#|%|s:)?([\w.]+)\}""").findAll(g.written).map { it.groupValues[1] }.distinct().joinToString().ifEmpty { g.written })
         for ((where, want) in expected) {
             val (selector, property) = where
             val from = want.joinToString("; ") { it.from }
@@ -353,6 +371,36 @@ class CssDrift(private val web: WebSources, private val kotlin: (name: String, d
             }
         }
         return expected.size
+    }
+
+    /**
+     * Lengths that follow a text size, as they are written. At 100 % `calc(24px + 36px * var(--x10,1))`, `calc(20px + 40px * var(--x10,1))`
+     * and the same with `--x12` all come to 60px: only the text tells them apart.
+     */
+    private fun growing(): Int {
+        var n = 0
+        val known = mutableSetOf<Pair<String, String>>()
+        for (g in GROWING) for (selector in g.selectors) for (property in g.properties.split(", ")) {
+            n++
+            known += selector to property
+            val want = fill(g.written)
+            val have = writtenDeclared[selector to property]?.map(Css::normal) ?: continue          // gone: sizes() has said so
+            if (have != listOf(want)) problems += "`$selector { $property: ${have.joinToString(" / ")} }` follows the text, and GROWING has it as $want"
+        }
+        val size = Regex("""var\(\s*(--(?:sp|x)[\w-]*)""")
+        for (r in writtenRules) {
+            if (notNative(r) || r.selector.startsWith("@")) continue
+            for ((property, value) in r.declarations) {
+                val follows = size.findAll(value).map { it.groupValues[1] }.toSet()
+                if (follows.isEmpty() || property in TEXT_PROPERTIES || r.key to property in known) continue
+                n++
+                val elsewhere = GROWS_ELSEWHERE[r.key to property]
+                if (elsewhere == null) problems += "`$r { $property: $value }` follows a text size: add it to GROWING, as it is written"
+                else if (elsewhere != follows) problems += "`$r { $property: $value }` follows $follows, and GROWS_ELSEWHERE has $elsewhere"
+            }
+        }
+        for (where in GROWS_ELSEWHERE.keys) if (writtenDeclared[where].orEmpty().none { size.containsMatchIn(it) }) problems += "GROWS_ELSEWHERE $where: no such length follows a text size any more"
+        return n
     }
 
     private fun gapSteps(): Int {
@@ -391,6 +439,11 @@ class CssDrift(private val web: WebSources, private val kotlin: (name: String, d
             val css = Css.numbers(MEDIA.entries.single { it.value == query }.key.replace(Regex("[():]"), " "), "px").single().let { if (it % 1 == 0.0) it else Math.ceil(it) }.toFloat()
             if (kotlin(token, false) != css) problems += "$token is ${kotlin(token, false)} in Kotlin, $query is at $css"
         }
+        // "narrower than 420" again for larger text, in letters of the edit button's words: 29.99em of type.buttonSmall is "narrower than 30 × 14"
+        val letters = Css.numbers(MEDIA.entries.single { it.value == "@narrow-text" }.key.replace(Regex("[():]"), " "), "em").single()
+        val size = (kotlin("type.buttonSmall", false) as TextStyle).fontSize.value
+        if (Math.ceil(letters) * size != (kotlin("dimens.narrowScreen", false) as Float).toDouble())
+            problems += "@narrow-text is at $letters letters of $size sp: not dimens.narrowScreen (${kotlin("dimens.narrowScreen", false)})"
         return media.size
     }
 
@@ -409,8 +462,9 @@ class CssDrift(private val web: WebSources, private val kotlin: (name: String, d
         val links = Regex("""<link\b[^>]*stylesheet[^>]*>""").findAll(web.index).map { it.value }.toList()
         if (links != listOf("""<link rel="stylesheet" href="fonts/fonts.css">""")) problems += "web/index.html: style sheets that the test does not read: $links"
         val makers = (web.scripts + ("index.html" to web.index)).mapValues { Regex("""createElement\(\s*['"`]style|new CSSStyleSheet|insertRule""").findAll(it.value).count() }.filterValues { it > 0 }
-        // index.html: the styles of an opened HTML document, kept inside it; thumbs.js: the same for its small picture
-        val known = mapOf("i18n-core.js" to 1, "index.html" to 2, "thumbs.js" to 1)
+        // index.html: the styles of an opened HTML document, kept inside it (read twice: once to give the file's class names and
+        // variables names of their own, once to confine its rules to the page; then put into the page); thumbs.js: the same for its small picture
+        val known = mapOf("i18n-core.js" to 1, "index.html" to 3, "thumbs.js" to 1)
         if (makers != known) problems += "scripts that make style sheets: $makers, known: $known; the test reads only the one in i18n-core.js"
     }
 
@@ -434,6 +488,11 @@ class CssDrift(private val web: WebSources, private val kotlin: (name: String, d
     }
 
     private companion object {
+        /** A `<style>` block of a page: its attributes and its text. */
+        val STYLE = Regex("""<style\b([^>]*)>(.*?)</style>""", RegexOption.DOT_MATCHES_ALL)
+        /** The language menu's CSS, which a script puts into the page (i18n-core.js). */
+        val MENU = Regex("""css\.textContent = `([^`]*)`""")
+
         val TOKEN_NAMES: Set<String> = Tokens(false).names
         val TEXT_PROPERTIES = setOf("font", "font-size", "font-weight", "font-family", "font-style", "font-variant-numeric", "line-height", "letter-spacing", "text-transform", "text-decoration")
         /** Their units are looked at by the sections above. */

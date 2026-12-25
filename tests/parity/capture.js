@@ -4,7 +4,8 @@
      node capture.js                       everything in targets.js
      node capture.js btn-primary toast     only these targets
      node capture.js --variant w360-light-t100-uz   only this variant (may be repeated)
-     node capture.js --large-text          also the optional 130 % variants
+     node capture.js --large-text          also the optional variants at 130 % and 200 % (the text sizes of Android 15 and later)
+     node capture.js --phone               also the optional variant of the owner's phone (394 dp, 3.25 px per dp)
    For each target and variant: out/web/<target>/<variant>.png (the element at the preview renderer's 2.625 px per dp) and
    <variant>.json (the spec sheet). See README.md. */
 const fs = require('fs');
@@ -13,11 +14,13 @@ const { chromium } = require('playwright');
 const app = require('../lib/app');
 const { openNative } = require('../lib/native');
 const png = require('./lib/png');
-const { setTextSize, moveAside, settleRings, specSheet } = require('./lib/sheet');
+const { moveAside, settleRings, specSheet } = require('./lib/sheet');
+const { setPhone } = require('../lib/textsize');
 const { webHash, assetsMatchWeb } = require('./lib/fresh');
 const T = require('./targets');
 
-const DPR = 2.625;          // 420 dpi, what the Compose previews are rendered at
+const DPR = T.DPR;          // 420 dpi, what the Compose previews are rendered at; a variant may say another one (dpr)
+const dprOf = v => v.dpr || DPR;
 const OUT = process.env.PARITY_WEB || path.join(__dirname, 'out', 'web');
 
 const STEPS = {
@@ -38,8 +41,8 @@ const STEPS = {
 /* The pixel ratio must be the browser's own (--force-device-scale-factor), as on a phone. The usual way in tests, a
    context's deviceScaleFactor, only enlarges the finished layout: there a 1px border is 3 px wide and line heights are
    rounded to whole CSS px, while a phone lays out in device pixels (border 2 px, a 15 px line 17.5 instead of 18).
-   With its own ratio the page must take its size from the window, so there is one browser per width. */
-const launch = width => chromium.launch({ args: [...app.phoneArgs(DPR), `--window-size=${width},${T.HEIGHT[width]}`] });   // and without hinting: lib/app.js
+   With its own ratio the page must take its size from the window, so there is one browser per width and ratio. */
+const launch = (width, dpr) => chromium.launch({ args: [...app.phoneArgs(dpr), `--window-size=${width},${T.HEIGHT[width]}`] });   // and without hinting: lib/app.js
 /* the tests' harness decides the rest of the page's surroundings; the time and the time zone are added here */
 const withDevice = browser => ({
   newContext: async o => {
@@ -61,13 +64,13 @@ async function atRest(page) {
 }
 
 /** Opens the app in a state. The returned page is at rest: no animation, no pending timer, fonts loaded. */
-async function reach(browser, stateName, { width, lang }) {
+async function reach(browser, stateName, { width, lang, dpr = DPR }) {
   const st = T.STATES[stateName];
   const seed = 'window.__firstTimer = setTimeout(() => {});' + (st.seed === 'lists' ? Object.entries({ ...T.LISTS, ...st.lists }).map(([k, v]) => `if (!localStorage.getItem(${JSON.stringify(k)})) localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(JSON.stringify(v))});`).join('') : '');
   const n = await openNative(withDevice(browser), { lang, seed, reducedMotion: true });
   const page = n.page;
   const got = await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]);
-  if (got.join() !== [width, T.HEIGHT[width], DPR].join()) throw new Error(`the page is ${got.join(' × ')}, not ${width} × ${T.HEIGHT[width]} × ${DPR}`);
+  if (got.join() !== [width, T.HEIGHT[width], dpr].join()) throw new Error(`the page is ${got.join(' × ')}, not ${width} × ${T.HEIGHT[width]} × ${dpr}`);
   await page.evaluate(() => {          // a constructed sheet: the page's security policy has nothing against it
     const s = new CSSStyleSheet(); s.replaceSync('*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}');
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
@@ -112,6 +115,12 @@ async function shoot(page, cdp, id, target, v) {
   await page.evaluate(([root, hide, move]) => {
     window.__hidden = hide.flatMap(s => { const l = [...document.querySelectorAll(s)]; if (!l.length) throw new Error('nothing to hide at ' + s); return l; }); window.__hidden.forEach(e => { e.style.visibility = 'hidden'; });
   }, [el, target.hide || []]);
+  try { return await photograph(page, cdp, id, target, v, el, what); }
+  // also after a failure: the next piece is taken from the same page
+  finally { await page.evaluate(() => { (window.__hidden || []).forEach(e => { e.style.visibility = ''; }); for (const [e, was] of (window.__moved || []).reverse()) if (was === null) e.removeAttribute('style'); else e.setAttribute('style', was); window.__moved = []; }); }
+}
+async function photograph(page, cdp, id, target, v, el, what) {
+  const DPR = dprOf(v);
   if (target.move) await el.evaluate(moveAside, target.move);
   await el.evaluate(e => e.scrollIntoView({ block: 'nearest' }));
   await el.evaluate(settleRings);          // after the scrolling, which decides where the piece lies
@@ -125,20 +134,21 @@ async function shoot(page, cdp, id, target, v) {
   });
   if (over.length) throw new Error(`${what}: covered by ${[...new Set(over)].join(', ')}`);
   const shot = png.decode(await page.screenshot({ animations: 'disabled', caret: 'hide' }));
+  // what the capture saw goes with a complaint about it: a person will want to look
+  const seen = message => Object.assign(new Error(message), { shot });
   // the browser paints a box on whole device pixels: from the rounded left edge to the rounded right edge
   const { rect } = s, x0 = Math.round(rect.x * DPR), y0 = Math.round(rect.y * DPR), w = Math.round((rect.x + rect.w) * DPR) - x0, h = Math.round((rect.y + rect.h) * DPR) - y0;
   const room = { left: x0, top: y0, right: shot.w - x0 - w, bottom: shot.h - y0 - h }, bleed = {}, cutAt = [];
-  for (const k of SIDES) { bleed[k] = Math.round(s.reach[k] * DPR); if (bleed[k] > room[k]) { if (!target.atEdge) throw new Error(`${what}: the shadow or the outline reaches past the ${k} edge of the screen: give the target a "move"`); bleed[k] = room[k]; cutAt.push(k); } }
-  if (room.left < 0 || room.top < 0 || room.right < 0 || room.bottom < 0) throw new Error(`${what}: not wholly on the screen`);
+  for (const k of SIDES) { bleed[k] = Math.round(s.reach[k] * DPR); if (bleed[k] > room[k]) { if (!target.atEdge) throw seen(`${what}: the shadow or the outline reaches past the ${k} edge of the screen: give the target a "move"`); bleed[k] = room[k]; cutAt.push(k); } }
+  if (room.left < 0 || room.top < 0 || room.right < 0 || room.bottom < 0) throw seen(`${what}: not wholly on the screen`);
   const img = png.crop(shot, x0 - bleed.left, y0 - bleed.top, w + bleed.left + bleed.right, h + bleed.top + bleed.bottom);
   // around a piece with a shadow the picture must end in the plain background; otherwise the shadow is cut off or a neighbour is in it
   const behind = [1, 3, 5].map(i => parseInt(s.behind.slice(i, i + 2), 16));
   for (const k of SIDES) if (bleed[k] && !cutAt.includes(k)) for (let i = 0, n = k === 'left' || k === 'right' ? img.h : img.w; i < n; i++) {
     const p = k === 'left' ? png.at(img, 0, i) : k === 'right' ? png.at(img, img.w - 1, i) : png.at(img, i, k === 'top' ? 0 : img.h - 1);
     if (cutAt.length && (k === 'top' || k === 'bottom' ? i < 2 || i > n - 3 : false)) continue;
-    if (Math.max(...behind.map((v, c) => Math.abs(v - p[c]))) > 1) throw new Error(`${what}: the ${k} edge of the picture is ${png.hex(p)}, not the background ${s.behind}`);
+    if (Math.max(...behind.map((v, c) => Math.abs(v - p[c]))) > 1) throw seen(`${what}: the ${k} edge of the picture is ${png.hex(p)}, not the background ${s.behind}`);
   }
-  await page.evaluate(() => { window.__hidden.forEach(e => { e.style.visibility = ''; }); for (const [e, was] of (window.__moved || []).reverse()) if (was === null) e.removeAttribute('style'); else e.setAttribute('style', was); window.__moved = []; });
   const system = fonts.filter(f => f.endsWith('(system)')), known = target.systemFont && target.systemFont[v.lang];
   if (system.length && !known) throw new Error(`${what}: drawn with a font of this machine, ${system.join(', ')}: not what a phone shows. Is assets/fonts complete? If the app's font really lacks these letters, say so in systemFont`);
   if (known && !system.length) throw new Error(`${what}: the app's own font draws all of it now: remove its systemFont`);
@@ -147,6 +157,8 @@ async function shoot(page, cdp, id, target, v) {
   fs.writeFileSync(base + '.png', png.encode(img));
   const sheet = JSON.stringify({
     target: id, variant: { id: T.variantId(v), ...v }, selector: target.sel, state: target.state, made: webHash(id), browser: page.context().browser().browserType().name() + ' ' + page.context().browser().version(),
+    // whose text sizes these are, and what the page itself has made of them: compare.js refuses a pair whose two sides stand for different Androids
+    ...(v.text !== 100 ? { textSizes: { android: T.ANDROID, percent: v.text, sp14: await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--sp14').trim()) } } : {}),
     ...(known ? { notComparable: `${known}; drawn with ${system.join(', ')}` } : {}),
     units: 'dp (= CSS px); boxes are relative to the element; colours "#RRGGBB @alpha"',
     picture: { px: [img.w, img.h], perDp: DPR, elementPx: [w, h], bleedPx: bleed, bleedDp: dp(bleed), ...(cutAt.length ? { cutAtScreenEdge: cutAt } : {}) },
@@ -159,43 +171,59 @@ async function shoot(page, cdp, id, target, v) {
 }
 
 async function main(argv) {
-  const ids = [], only = []; let largeText = false;
-  for (let i = 0; i < argv.length; i++) if (argv[i] === '--variant') only.push(argv[++i]); else if (argv[i] === '--large-text') largeText = true; else ids.push(argv[i]);
+  const ids = [], only = []; let largeText = false, phone = false;
+  for (let i = 0; i < argv.length; i++) if (argv[i] === '--variant') only.push(argv[++i]); else if (argv[i] === '--large-text') largeText = true; else if (argv[i] === '--phone') phone = true; else if (argv[i].startsWith('--')) throw new Error('unknown option ' + argv[i]); else ids.push(argv[i]);
   for (const id of ids) if (!T.TARGETS[id]) throw new Error(`no target "${id}" in targets.js`);
   app.requireBuild();
   if (!assetsMatchWeb(app.ASSETS)) throw new Error('assets/ was not built from the present web/: run bash build.sh --assets');
-  // one page per state, width and language; colour scheme and text size are switched in place
+  // one page per state, width, pixel ratio and language; colour scheme and text size are switched in place
   const jobs = new Map();
   for (const [id, target] of Object.entries(T.TARGETS)) {
     if (ids.length && !ids.includes(id)) continue;
-    for (const v of T.variantsOf(target, { largeText })) {
+    for (const v of T.variantsOf(target, { largeText, phone })) {
       if (only.length && !only.includes(T.variantId(v))) continue;
-      const key = [target.state, v.width, v.lang].join(' ');
+      const key = [target.state, v.width, dprOf(v), v.lang].join(' ');
       if (!jobs.has(key)) jobs.set(key, []);
       jobs.get(key).push([id, target, v]);
     }
   }
   if (!jobs.size) throw new Error('nothing to capture: no target has the variant ' + only.join(', '));
-  const t0 = Date.now(), browsers = {}, odd = []; let done = 0;
+  const t0 = Date.now(), browsers = {}, odd = [], missed = []; let done = 0;
+  /* A piece that cannot be photographed stops the capture, as ever. Not at another font size or on another phone: there "its shadow
+     does not fit on the screen" or "something lies over it" is a finding about the piece, and the pairs after it are wanted too. The
+     variant gets a sheet that says why, without a picture (and the whole screen as <variant>.screen.png), and compare.js fails the
+     pair with that reason. */
+  const miss = async (page, id, v, e) => {
+    const base = path.join(OUT, id, T.variantId(v)); fs.mkdirSync(path.dirname(base), { recursive: true }); fs.rmSync(base + '.png', { force: true });
+    // the whole screen, for a person who asks why: as the capture saw it, or, if it did not get that far, as it is now
+    if (e.shot) fs.writeFileSync(base + '.screen.png', png.encode(e.shot)); else await page.screenshot({ path: base + '.screen.png', animations: 'disabled', caret: 'hide' }).catch(() => {});
+    fs.writeFileSync(base + '.json', JSON.stringify({ target: id, variant: { id: T.variantId(v), ...v }, made: webHash(id), cannotCapture: e.message.replace(`${id} ${T.variantId(v)}: `, '') }, null, 1) + '\n');
+    missed.push(e.message);
+  };
   try {
     for (const list of jobs.values()) {
-      const { width } = list[0][2], browser = browsers[width] || (browsers[width] = await launch(width));
+      const { width } = list[0][2], dpr = dprOf(list[0][2]), browser = browsers[width + ' ' + dpr] || (browsers[width + ' ' + dpr] = await launch(width, dpr));
       const n = await reach(browser, list[0][1].state, list[0][2]), page = n.page, cdp = await page.context().newCDPSession(page);
       await cdp.send('DOM.enable'); await cdp.send('CSS.enable');
       const looks = [...new Set(list.map(([, , v]) => v.scheme + ' ' + v.text))];
       for (const look of looks) {
         const [scheme, text] = look.split(' ');
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-        await page.evaluate(setTextSize, +text);
+        await setPhone(page, +text / 100, { android: T.ANDROID });          // as the phone's own setting does it, with Android's sizes: web/textsize.js
         await atRest(page);
-        for (const [id, target, v] of list) if (v.scheme + ' ' + v.text === look) { const o = await shoot(page, cdp, id, target, v); if (o) odd.push(o); done++; }
+        for (const [id, target, v] of list) if (v.scheme + ' ' + v.text === look) {
+          try { const o = await shoot(page, cdp, id, target, v); if (o) odd.push(o); done++; }
+          catch (e) { if (!T.optionOf(T.variantId(v))) throw e; await miss(page, id, v, e); }
+        }
       }
       if (page.errors.length) throw new Error(`${list[0][1].state}: errors on the page: ${page.errors.join('; ')}`);
       await page.context().close();
     }
   } finally { for (const b of Object.values(browsers)) await b.close(); }
   console.log(`${done} pictures and spec sheets in ${((Date.now() - t0) / 1000).toFixed(0)} s: ${path.relative(process.cwd(), OUT)}`);
+  if (largeText) console.log(`large text: the web side has the text sizes of Android ${T.ANDROID} and later (tests/fixtures/font-scale.json)`);
   if (odd.length) console.log(`NOT COMPARABLE (${odd.length}), drawn with a font of this machine:\n  ${odd.join('\n  ')}`);
+  if (missed.length) console.log(`NOT CAPTURED (${missed.length}), optional variants; the comparison fails them with the reason:\n  ${missed.join('\n  ')}`);
 }
 
 if (require.main === module) main(process.argv.slice(2)).catch(e => { console.error('capture: ' + e.message); process.exit(1); });

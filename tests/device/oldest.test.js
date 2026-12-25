@@ -70,7 +70,7 @@ before(async () => {
   console.log(`# device: API ${env.sdk}, WebView ${env.webview}, locale ${env.locale}, launcher ${env.launcher}`);
 });
 
-after(async () => { try { d.sh('settings put system user_rotation 0'); } catch {} });
+after(async () => { try { d.sh('settings put system user_rotation 0'); } catch {} try { await d.setFontScale(1); } catch {} });
 
 scenario('starts from the launcher and stays up; Back leaves it running in the background', async t => {
   assert.match(d.launch(MAIN), /Status: ok/);
@@ -109,6 +109,109 @@ scenario('the page\'s snapshot reaches the native store, and the database of thi
   }
   assert.deepEqual(said.filter(l => FAILED.test(l)), [], 'THE NATIVE SIDE FAILED (the script ran and called it)');
   assert.ok(said.some(l => DONE.test(l)), 'THE NATIVE SIDE DID NOT FINISH (the script ran and called it): ' + JSON.stringify(said));
+});
+
+/* The phone's font size on Android 7, where it is a plain factor: 14 sp are 18.2 dp at 130 % (from Android 14 on, 18.8).
+   web/textsize.js asks at the start of a page; like mirror.js it is written so that it runs on this old WebView. The log says what
+   the app gave the page ("text: phone 1.3, used 1.3, 14 sp = 18.2 dp"), and what the Android side noticed of a change and did
+   about it ("font: ...", MainActivity.syncText): numbers and fixed words. A page that starts again would send its snapshot
+   again: that is how a recreated screen would show.
+
+   Android 7 does not always tell a screen that the font size changed. Read from its sources: a screen that is started at any
+   font size is noted at 1.0, so a change to exactly 100 % is "no change" and onConfigurationChanged is not called; that is the
+   change the first run of this scenario in CI waited 45 s for. The app therefore also listens to the application's callback,
+   and looks again when it comes to the front. Whichever of them works, these scenarios say so in the run's output; and if none
+   does, verdict() says how far it came. */
+const FONT = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'font-scale.json'), 'utf8'));
+/** The line for a page that was given its sizes on a phone set to `phone`, where the interface has the text of `used`: Android 7's plain factor. */
+const textLine = (phone, used = phone) => `text: phone ${phone.toFixed(1)}, used ${used.toFixed(1)}, 14 sp = ${FONT.dp[13][String(used)][FONT.sp.indexOf(14)].toFixed(1)} dp`;
+const notes = re => d.appNotes().filter(l => re.test(l));
+const fontNotes = () => notes(/^(text|font): /);
+/** How far a change of the font size came, from the app's lines since the change. */
+function verdict(lines) {
+  const font = lines.filter(l => l.startsWith('font: ')), answered = font.filter(l => l.startsWith('font: the page answered ')).pop();
+  if (!font.length) return 'NOT DELIVERED. The app noticed nothing: not the application\'s callback, not onConfigurationChanged, not onResume, not the window focus saw another font size than the page has';
+  if (!font.some(l => l.endsWith(': asking the page'))) return 'DELIVERED, BUT THE SCREEN\'S OWN RESOURCES STILL HAVE THE OLD FONT SIZE (the "screen" number in the lines): the page was not asked';
+  if (!answered) return 'DELIVERED, THE SCRIPT WAS NOT RUN: the page was asked (evaluateJavascript) and nothing came back';
+  if (answered.endsWith(' none')) return 'DELIVERED, THE PAGE HAS NO BitikText: web/textsize.js did not get to its end when the page started';
+  if (!lines.some(l => l.startsWith('text: '))) return 'THE SCRIPT RAN, THE BRIDGE WAS NOT CALLED: BitikText.refresh() came back without a "text:" line from textSizes';
+  return 'THE BRIDGE ANSWERED, but not with the line that was expected';
+}
+/** Waits until the last "text:" line among those written since `mark` is `line`; otherwise fails with how far it came. */
+async function told(what, line, mark = 0) {
+  const since = () => fontNotes().slice(mark);
+  try { await d.waitFor(what, () => since().filter(l => l.startsWith('text: ')).pop() === line || new d.Miss(JSON.stringify(since())), { timeout: 45000, interval: 1000 }); }
+  catch (e) {
+    const page = d.appLog(d.readLog()).split('\n').filter(l => /CONSOLE|textsize\.js/.test(l)).slice(0, 5).map(l => l.slice(0, 240));
+    assert.fail(`${e.message}\n  ${mark ? verdict(since()) : 'AT THE START OF THE PAGE'}\n  expected: ${line}\n  The page said: ${page.join(' | ') || '(nothing)'}`);
+  }
+  return since();
+}
+
+scenario('the phone\'s font size: a plain factor on this Android; a change while the app is in front reaches the page and does not restart it', async t => {
+  try {
+    await d.setFontScale(1.3);
+    assert.match(d.launch(MAIN), /Status: ok/);
+    await d.waitResumed(MAIN);
+    await told('the page to ask for its text sizes at 130 %', textLine(1.3));
+    const pid = d.pidof(PKG);
+    await d.sleep(SETTLE);
+    const starts = notes(/^mirror: snapshot received$/).length;
+    let mark = fontNotes().length;
+    await d.setFontScale(1);                            // the change this Android does not report to the screen
+    t.diagnostic('130 % -> 100 % in front: ' + JSON.stringify(await told('the page to be told that the font size is back at 100 %', textLine(1), mark)));
+    mark = fontNotes().length;
+    await d.setFontScale(1.3);                          // and one that it does report
+    t.diagnostic('100 % -> 130 % in front: ' + JSON.stringify(await told('the page to be told that the font size is 130 % again', textLine(1.3), mark)));
+    await staysUp(MAIN, pid);
+    assert.equal(notes(/^mirror: snapshot received$/).length, starts, 'the page did not start again');
+  } finally {
+    await d.setFontScale(1);
+  }
+});
+
+/* What a user does: Bitik is open, the font size is changed in the phone's settings, the user comes back. */
+scenario('the phone\'s font size is changed while the app is in the background: the page has it when the user comes back', async t => {
+  /** Home, the setting, and back to the app by its icon. */
+  const change = async (to, what) => {
+    d.home();
+    await d.waitResumed(d.launcher());
+    const mark = fontNotes().length;
+    await d.setFontScale(to);
+    d.launch(MAIN);
+    await d.waitResumed(MAIN);
+    t.diagnostic(`${what}: ` + JSON.stringify(await told(`the page to have the sizes of ${to * 100} % after coming back`, textLine(to), mark)));
+  };
+  try {
+    await d.setFontScale(1.3);
+    assert.match(d.launch(MAIN), /Status: ok/);
+    await d.waitResumed(MAIN);
+    await told('the page to ask for its text sizes at 130 %', textLine(1.3));
+    const pid = d.pidof(PKG);
+    await d.sleep(SETTLE);
+    const starts = notes(/^mirror: snapshot received$/).length;
+    await change(1, '130 % -> 100 % in the background');          // again the change that the screen is not told of
+    await change(1.3, '100 % -> 130 % in the background');
+    await staysUp(MAIN, pid);
+    assert.equal(notes(/^mirror: snapshot received$/).length, starts, 'the page did not start again');
+    assert.deepEqual(d.activities(PKG).map(a => a.component), [MAIN], 'one screen, the same one');
+  } finally {
+    await d.setFontScale(1);
+  }
+});
+
+/* Beyond 200 % the interface stays at 200 % (TextSizes.MAX): the sizes then come from a context that the app makes for that
+   font size, another way through Android than above. The phone's own setting is passed on too (Diagnostika shows both). */
+scenario('on a phone set to 250 % the interface has the text of 200 %', async () => {
+  try {
+    await d.setFontScale(2.5);
+    assert.match(d.launch(MAIN), /Status: ok/);
+    await d.waitResumed(MAIN);
+    await told('the page to be given the sizes of 200 % on a phone at 250 %', textLine(2.5, 2));
+    await staysUp(MAIN, d.pidof(PKG));
+  } finally {
+    await d.setFontScale(1);
+  }
 });
 
 scenario('a file another app opens with Bitik (VIEW) comes up on top of that app, and Back returns there', async () => {

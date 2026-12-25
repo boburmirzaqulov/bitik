@@ -60,7 +60,8 @@ fun RecentCard(rowCount: Int, modifier: Modifier = Modifier, content: @Composabl
 /**
  * One file in a [RecentCard] (`.rrow` with its `.rmain`). The whole row is one button: a tap opens the file, a hold opens its
  * actions. There is no button for removing it on the row, on the web neither: that is one of those actions. It fills the width it is
- * given, and cannot stand in a parent that scrolls sideways.
+ * given, and cannot stand in a parent that scrolls sideways. When large text leaves the name less than half ([TEXTS_LEAST]) of the row, star
+ * and time go to a line of their own under the other two.
  *
  * @param name the file's name, or the one its owner gave the favourite; cut at its end with "…" when it is too long
  * @param meta "Word · 81 KB", "PDF · 3 / 12-betda qolgansiz", or only "Word" when the size is unknown; cut in the same way
@@ -141,6 +142,7 @@ private class RecentRowLayout(private val star: Boolean, private val time: Boole
         val clock = if (time) measurables.last().measure(free) else null
         val width = constraints.maxWidth
         val x = recentRowColumns(width, star, clock?.width)
+        if ((mark != null || clock != null) && recentRowIsCrowded(width, x.textRoom)) return threeLines(measurables, width, tile, mark, clock, x)
         val room = Constraints(maxWidth = x.textRoom)
         val name = measurables[1].measure(room)
         val meta = measurables[2].measure(room)
@@ -154,7 +156,36 @@ private class RecentRowLayout(private val star: Boolean, private val time: Boole
             clock?.at(x.clock)
         }
     }
+
+    private fun MeasureScope.threeLines(measurables: List<Measurable>, width: Int, tile: Placeable, mark: Placeable?, clock: Placeable?, x: RowColumns): MeasureResult {
+        val room = Constraints(maxWidth = (width - x.text - BitikDimens.Home.rowPaddingEnd.toPx()).toInt().coerceAtLeast(0))
+        val name = measurables[1].measure(room)
+        val meta = measurables[2].measure(room)
+        val last = maxOf(mark?.height ?: 0, clock?.height ?: 0)
+        val gap = BitikSpace.gap1.toPx()
+        // the last two lines as one block under the name
+        val y = recentRowLines(name.height, (meta.height + gap + last).roundToInt(), 0)
+        val lastTop = y.meta + meta.height + gap
+        return layout(width, y.height) {
+            tile.placeRelative(x.tile, ((y.height - tile.height) / 2f).roundToInt())
+            name.placeRelative(x.text, y.name)
+            meta.placeRelative(x.text, y.meta)
+            mark?.placeRelative(x.text, (lastTop + (last - mark.height) / 2f).roundToInt())
+            clock?.placeRelative(x.text + if (mark == null) 0 else mark.width + BitikSpace.gap6.roundToPx(), lastTop.roundToInt())
+        }
+    }
 }
+
+/**
+ * How much of a row larger text leaves its two texts at least, before star and time make room for them: half. (With 40 % a row with a
+ * time and no star kept its two lines at 200 % on a 360 dp phone and showed "Taqdim…", beside starred rows that had gone to three.)
+ * At the normal size, where this is not asked, the texts of a row with star and time have 50.8 % of it on a 320 dp phone and 56.8 % on
+ * one of 360 dp: on the narrow one such a row goes to three lines with the first step of larger text.
+ */
+private const val TEXTS_LEAST = .5f
+
+/** With larger text only: star and time leave the two texts less than [TEXTS_LEAST] of the row, [width] pixels wide. */
+internal fun Density.recentRowIsCrowded(width: Int, textRoom: Int): Boolean = isTextLarger && textRoom < TEXTS_LEAST * width
 
 /** Where the things in a row start and how much [textRoom] the name has, in pixels. [star] and [clock] mean nothing in a row without them. */
 internal data class RowColumns(val tile: Int, val text: Int, val textRoom: Int, val star: Int, val clock: Int)

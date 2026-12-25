@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.junit.Test
 import uz.bitik.design.BitikColors
 import java.io.File
@@ -11,6 +12,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -58,7 +60,7 @@ class HomeComponentsTest {
     /** `clamp(84px,calc((100vw - 58px) / 3.5),100px)`, the first two as Chromium laid them out. */
     @Test fun `three and a half covers fill the screen, within limits`() {
         for ((screen, width) in listOf(320 to 84f, 352 to 84f, 360 to 86.29f, 393 to 95.71f, 412 to 100f, 800 to 100f))
-            assertEquals(width, shelfCoverWidth(screen.dp).value, .01f, "$screen dp")
+            assertEquals(width, with(Density(2.625f)) { shelfCoverWidth(screen.dp) }.value, .01f, "$screen dp")
     }
 
     /** The first two as Chromium placed them, from the edge of the tile and of the tag's padding: 11.4 and 0.6 px. */
@@ -110,6 +112,29 @@ class HomeComponentsTest {
         assertEquals(RowLines(147, 28, 78), recentRowLines(name = 48, meta = 41, clock = 41))
     }
 
+    /**
+     * The rule of docs/large-text.md: with larger text, star and time go to a line of their own when the texts would have less than
+     * half of the row. The clock is "12:48" in 13 sp, 94 px at the normal size (the spec sheet of recent-row), and grows as 13 sp do.
+     */
+    @Test fun `with larger text a row whose texts would have less than half of it gives star and time a line of their own`() {
+        fun crowded(scale: Float, screen: Int, star: Boolean, time: Boolean = true) = with(Density(2.625f, scale)) {
+            val row = ((screen - 32) * density).toInt()
+            val clock = if (time) ceil(94 * 13.sp.toPx() / (13 * density)).toInt() else null
+            recentRowIsCrowded(row, recentRowColumns(row, star, clock).textRoom)
+        }
+        // at the normal size and below nothing moves, however narrow
+        for (scale in listOf(.85f, 1f)) for (screen in listOf(240, 320, 360)) assertFalse(crowded(scale, screen, star = true), "$screen dp at $scale")
+        // the case that moved the limit from 40 % to 50 %: 200 % on a 360 dp phone, a time and no star: 41.8 % of the row
+        with(Density(2.625f, 2f)) { val row = 861; val room = recentRowColumns(row, false, ceil(94 * 25f / 13).toInt()).textRoom; assertTrue(room > .4f * row && room < .5f * row, "$room of $row") }
+        assertTrue(crowded(2f, 360, star = false)); assertTrue(crowded(2f, 360, star = true)); assertTrue(crowded(2f, 320, star = false))
+        // a row without star and time has nothing to move
+        with(Density(2.625f, 2f)) { assertTrue(recentRowColumns(861, false, null).textRoom > .5f * 861) }
+        // 320 dp: a row with star and time has 50.8 % at the normal size, so the first step of larger text moves them; a time alone waits longer
+        assertTrue(crowded(1.15f, 320, star = true)); assertFalse(crowded(1.15f, 320, star = false))
+        // 412 dp at 130 %: room enough
+        assertFalse(crowded(1.3f, 412, star = true))
+    }
+
     /** At every width and density: nothing overlaps, and nothing is more than a pixel from where the CSS has it. */
     @Test fun `a row adds before it rounds`() {
         for (screen in listOf(320, 360, 412, 600)) for (d in DENSITIES) for (star in listOf(true, false)) for (clock in listOf(null, 35.48f)) with(Density(d)) {
@@ -151,11 +176,20 @@ class HomeComponentsTest {
     }
 
     /** `repeat(auto-fill,minmax(84px,1fr))` with a gap of 14 px. */
-    @Test fun `all covers share the row`() {
+    @Test fun `all covers share the row`() = with(Density(2.625f)) {
         for ((width, columns, each) in listOf(Triple(288, 3, 86.67f), Triple(328, 3, 100f), Triple(380, 4, 84.5f), Triple(378, 4, 84f), Triple(377, 3, 116.33f), Triple(50, 1, 50f))) {
             assertEquals(columns, allCoversColumns(width.dp), "$width dp")
             assertEquals(each, allCoversWidth(width.dp).value, .01f, "$width dp")
         }
+    }
+
+    /** 84 dp are 126 at 200 %: two of them in a row of 288 dp. */
+    @Test fun `covers grow by half of what their name grows by, and never get narrower`() {
+        for ((scale, growth) in listOf(.85f to 1f, 1f to 1f, 1.3f to 1.15f, 2f to 1.5f)) with(Density(2.625f, scale)) {
+            assertEquals(84 * growth, shelfCoverWidth(320.dp).value, .01f, "at $scale")
+            assertEquals(100 * growth, shelfCoverWidth(412.dp).value, .01f, "at $scale")
+        }
+        with(Density(2.625f, 2f)) { assertEquals(2, allCoversColumns(288.dp)); assertEquals(137f, allCoversWidth(288.dp).value, .01f) }
     }
 
     // The pixels that Chromium painted, read off tests/parity's captures: .fav-cover (227 px wide with 2 px borders) and .fav-cover-table (226).

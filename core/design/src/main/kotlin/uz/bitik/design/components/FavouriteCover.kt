@@ -47,6 +47,7 @@ import uz.bitik.design.BitikPress
 import uz.bitik.design.BitikSpace
 import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
+import uz.bitik.design.BitikType
 import uz.bitik.design.icons.BitikIcon
 import uz.bitik.design.icons.BitikIcons
 import kotlin.math.ceil
@@ -54,15 +55,27 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** How wide a cover in the strip of favourites is (`.shelf --cw`): three and a half fill the screen, within limits. */
-fun shelfCoverWidth(screenWidth: Dp): Dp =
-    ((screenWidth - BitikDimens.Home.coverWidthInset) / BitikDimens.Home.coverPerScreen).coerceIn(BitikDimens.Home.coverMinWidth, BitikDimens.Home.coverMaxWidth)
+/**
+ * How wide a cover in the strip of favourites is (`.shelf --cw`): three and a half fill the screen, within limits. With larger text
+ * it is wider ([coverGrowth]), and fewer are seen at once.
+ *
+ * Call it, [allCoversColumns] and [allCoversWidth] with the density INSIDE [BitikTheme] (`with(LocalDensity.current) { … }` in its
+ * content): the one outside is Compose's, which does not stop at 200 % and has not the phone's sizes on every Android.
+ */
+fun Density.shelfCoverWidth(screenWidth: Dp): Dp =
+    ((screenWidth - BitikDimens.Home.coverWidthInset) / BitikDimens.Home.coverPerScreen).coerceIn(BitikDimens.Home.coverMinWidth, BitikDimens.Home.coverMaxWidth) * coverGrowth()
 
-/** How many covers stand in a row of "Hammasi" (`.shelf.all`: as many of 84 dp as fit) that is [width] wide, without the gutters. */
-fun allCoversColumns(width: Dp): Int = ((width + BitikSpace.gap14) / (BitikDimens.Home.coverMinWidth + BitikSpace.gap14)).toInt().coerceAtLeast(1)
+/**
+ * Half of what its name grows by: 84 dp are 126 at 200 %. Enough for whole words in the name and for the type on the page; with all of
+ * it a small phone would show one cover and a half. Never narrower than at the normal size: a cover is also something to tap.
+ */
+internal fun Density.coverGrowth(): Float = 1 + (textGrowth(BitikType.coverName) - 1).coerceAtLeast(0f) / 2
 
-/** How wide each of them is then: they share the row, less the gaps of 14 dp. */
-fun allCoversWidth(width: Dp): Dp = allCoversColumns(width).let { n -> (width - BitikSpace.gap14 * (n - 1)) / n }
+/** How many covers stand in a row of "Hammasi" (`.shelf.all`: as many of 84 dp, wider with larger text, as fit) that is [width] wide, without the gutters. With the density inside the theme: [shelfCoverWidth]. */
+fun Density.allCoversColumns(width: Dp): Int = ((width + BitikSpace.gap14) / (BitikDimens.Home.coverMinWidth * coverGrowth() + BitikSpace.gap14)).toInt().coerceAtLeast(1)
+
+/** How wide each of them is then: they share the row, less the gaps of 14 dp. With the density inside the theme: [shelfCoverWidth]. */
+fun Density.allCoversWidth(width: Dp): Dp = allCoversColumns(width).let { n -> (width - BitikSpace.gap14 * (n - 1)) / n }
 
 /**
  * A favourite on the home page's shelf (`.cov`): its first page and its name. Both together are one button: a tap opens the file,
@@ -128,8 +141,10 @@ private class CoverLayout(private val asked: Dp) : MeasurePolicy {
         val name = measurables[1].measure(Constraints(maxWidth = width))
         val icon = measurables.getOrNull(2)?.measure(Constraints())
         val textX = (BitikDimens.Icon.warning + BitikSpace.gap4).toPx()
-        // A word that is too long is not broken here but sticks out, as on the web (Russian "открывается": into the gap between covers).
-        val warning = measurables.getOrNull(3)?.let { it.measure(Constraints(maxWidth = max((width - textX).toInt(), it.minIntrinsicWidth(Constraints.Infinity)))) }
+        // At the normal text size a word that is too long is not broken here but sticks out, as on the web (Russian "открывается": into
+        // the gap between covers). Larger, it would reach into the next cover, and is broken.
+        val room = (width - textX).toInt()
+        val warning = measurables.getOrNull(3)?.let { it.measure(Constraints(maxWidth = if (isTextLarger) room else max(room, it.minIntrinsicWidth(Constraints.Infinity)))) }
         val y = coverLines(pageHeight, exactLine(BitikTheme.type.coverName), name.height, warning?.height, icon?.height ?: 0)
         return layout(width, y.height) {
             page.placeRelative(0, 0)
@@ -190,10 +205,7 @@ private fun DrawnPage(tag: String, family: FileFamily) {
     val style = BitikTheme.type.coverTag.wholePixelLines()
     // `line-height:1` and the paddings, added before they are rounded: 71 px at 2.625, not 18 + 34 + 18
     // (the letters stay under the upper padding, as on the web: centred, the spare pixel would push them down)
-    val letters = with(LocalDensity.current) { BitikTheme.type.coverTag.fontSize.toDp() }
-    val tagHeight = letters + home.coverTagPaddingV * 2
-    // With larger text the tag grows from its middle, not only upwards into the grid; nothing changes at the normal size.
-    val grown = letters - BitikTheme.type.coverTag.fontSize.value.dp
+    val tagHeight = with(LocalDensity.current) { BitikTheme.type.coverTag.fontSize.toDp() } + home.coverTagPaddingV * 2
     Box(
         Modifier.drawWithCache {
             val drawing = if (family == FileFamily.Sheet) coverGrid(size.width) else coverText(size.width)
@@ -207,7 +219,7 @@ private fun DrawnPage(tag: String, family: FileFamily) {
         BitikText(
             tag, style,
             // five wide letters may be wider than the room between the paddings: then they stick out on both sides
-            Modifier.padding(bottom = (home.coverPaddingBottom - grown / 2).coerceAtLeast(0.dp)).wrapContentWidth(Alignment.CenterHorizontally, unbounded = true)
+            Modifier.padding(bottom = home.coverPaddingBottom).wrapContentWidth(Alignment.CenterHorizontally, unbounded = true)
                 .background(files.coverTag, BitikTheme.shapes.coverTag).defaultMinSize(home.coverTagMinWidth, tagHeight)
                 .padding(home.coverTagPaddingH, home.coverTagPaddingV).wrapContentHeight(Alignment.Top).wrapContentWidth(tagLetters(style)),
             files.coverTagInk, maxLines = 1, softWrap = false,

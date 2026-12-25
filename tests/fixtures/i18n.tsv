@@ -211,6 +211,8 @@ word	Bekor qiliş (Ctrl+Z)	Bekor qiliş (Ctrl+Z)	Бекор қилиш (Ctrl+Z)	
 word	Qaytariş (Ctrl+Y)	Qaytariş (Ctrl+Y)	Қайтариш (Ctrl+Y)	Qaytarıw (Ctrl+Y)	Вернуть (Ctrl+Y)	Redo (Ctrl+Y)
 word	Şrift	Şrift	Шрифт	Shrift	Шрифт	Font
 word	Şrift ölçami	Şrift ölçami	Шрифт ўлчами	Shrift ólshemi	Размер шрифта	Font size
+word	Şrift ölçami: {n}%	Şrift ölçami: {n}%	Шрифт ўлчами: {n}%	Shrift ólshemi: {n}%	Размер шрифта: {n}%	Font size: {n}%
+word	Şrift ölçami: {n}% (telefon sozlamasida {p}%)	Şrift ölçami: {n}% (telefon sozlamasida {p}%)	Шрифт ўлчами: {n}% (телефон созламасида {p}%)	Shrift ólshemi: {n}% (telefon sazlawlarında {p}%)	Размер шрифта: {n}% (в настройках телефона {p}%)	Font size: {n}% (the phone is set to {p}%)
 word	Qalin (Ctrl+B)	Qalin (Ctrl+B)	Қалин (Ctrl+B)	Qalıń (Ctrl+B)	Полужирный (Ctrl+B)	Bold (Ctrl+B)
 word	Kursiv (Ctrl+I)	Kursiv (Ctrl+I)	Курсив (Ctrl+I)	Kursiv (Ctrl+I)	Курсив (Ctrl+I)	Italic (Ctrl+I)
 word	Tagiga çizilgan (Ctrl+U)	Tagiga çizilgan (Ctrl+U)	Тагига чизилган (Ctrl+U)	Astı sızılǵan (Ctrl+U)	Подчёркнутый (Ctrl+U)	Underline (Ctrl+U)
@@ -406,6 +408,10 @@ fill	{n} ta fayl	1 ta fayl	1 та файл	1 fayl	файлов: 1	1 file	n	numbe
 fill	{n} ta fayl	Şe0 ta fayl	Şe0 та файл	Şe0 fayl	файлов: Şe0	Şe0 files	n	string	Şe0
 fill	{s} içida	1 içida	1 ичида	1 ishinde	в 1	in 1	s	number	1
 fill	{s} içida	Şe0 içida	Şe0 ичида	Şe0 ishinde	в Şe0	in Şe0	s	string	Şe0
+fill	Şrift ölçami: {n}%	Şrift ölçami: 1%	Шрифт ўлчами: 1%	Shrift ólshemi: 1%	Размер шрифта: 1%	Font size: 1%	n	number	1
+fill	Şrift ölçami: {n}%	Şrift ölçami: Şe0%	Шрифт ўлчами: Şe0%	Shrift ólshemi: Şe0%	Размер шрифта: Şe0%	Font size: Şe0%	n	string	Şe0
+fill	Şrift ölçami: {n}% (telefon sozlamasida {p}%)	Şrift ölçami: 1% (telefon sozlamasida 1%)	Шрифт ўлчами: 1% (телефон созламасида 1%)	Shrift ólshemi: 1% (telefon sazlawlarında 1%)	Размер шрифта: 1% (в настройках телефона 1%)	Font size: 1% (the phone is set to 1%)	n	number	1	p	number	1
+fill	Şrift ölçami: {n}% (telefon sozlamasida {p}%)	Şrift ölçami: Şe0% (telefon sozlamasida Şe1%)	Шрифт ўлчами: Şe0% (телефон созламасида Şe1%)	Shrift ólshemi: Şe0% (telefon sazlawlarında Şe1%)	Размер шрифта: Şe0% (в настройках телефона Şe1%)	Font size: Şe0% (the phone is set to Şe1%)	n	string	Şe0	p	string	Şe1
 fill	{c} ustun × {r} qator	1 ustun × 1 qator	1 устун × 1 қатор	1 baǵana × 1 qatar	1 столб. × 1 стр.	1 column × 1 row	c	number	1	r	number	1
 fill	{c} ustun × {r} qator	Şe0 ustun × Şe1 qator	Şe0 устун × Şe1 қатор	Şe0 baǵana × Şe1 qatar	Şe0 столб. × Şe1 стр.	Şe0 columns × Şe1 row	c	string	Şe0	r	string	Şe1
 fill	{p}-sahifa, jami {n}. Sahifaga ötiş	1-sahifa, jami 1. Sahifaga ötiş	1-саҳифа, жами 1. Саҳифага ўтиш	1-bet, barlıǵı 1. Betke ótiw	Страница 1 из 1. Перейти к странице	Page 1 of 1. Go to page	p	number	1	n	number	1

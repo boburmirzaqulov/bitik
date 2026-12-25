@@ -74,7 +74,12 @@ fun BitikToast(text: String, modifier: Modifier = Modifier, action: String? = nu
             .pointerInput(Unit) { }          // a tap on it does not go through to what is below
             .semantics { liveRegion = LiveRegionMode.Polite }.toastRoom().padding(vertical = sizes.toastPaddingV),
     ) {
-        if (action == null) WrappingText(text, BitikTheme.type.secondary, color = colors.chrome) else TextWithAction(text, action, onAction)
+        if (action == null) {
+            val measurer = rememberTextMeasurer(cacheSize = 1)
+            val density = LocalDensity.current
+            val word = remember(text, density) { measurer.longestWord(withWebBreaks(text), BitikType.secondary, density) }
+            WrappingText(text, BitikTheme.type.secondary, Modifier.narrowest { word }, colors.chrome)
+        } else TextWithAction(text, action, onAction)
     }
 }
 
@@ -110,11 +115,12 @@ private fun TextWithAction(text: String, action: String, onAction: () -> Unit) {
     // [WrappingText] cannot hold a button. The marks stay in the text here, and one with a hyphen may be a pixel higher than on the web.
     val shown = remember(text) { withWebBreaks(text) }
     val line = remember(shown) { buildAnnotatedString { append(shown); append('\u200B'); appendInlineContent(ACTION) } }
+    val word = remember(shown, density) { measurer.longestWord(shown, BitikType.secondary, density) }
     // a screen reader gets the text without these signs; the action is a button of its own
     BasicText(
         line, Modifier.semantics { this.text = AnnotatedString(text) }.narrowest {
             // Compose counts the last word and the action as one word here, although it does break the line between them
-            maxOf(ceil(measurer.measure(shown, BitikType.secondary, density = density).multiParagraph.minIntrinsicWidth).toInt(), button.getValue(ACTION).placeholder.width.roundToPx())
+            maxOf(word, button.getValue(ACTION).placeholder.width.roundToPx())
         },
         BitikType.secondary, inlineContent = button, color = { colors.chrome },
     )

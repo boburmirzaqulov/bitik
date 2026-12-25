@@ -169,6 +169,7 @@ OWN_ASSETS = {
     'imgworker.js': [SOURCE_ROOT + 'web/imgworker.js'],
     'mirror.js': [SOURCE_ROOT + 'web/mirror.js'],
     'safe.js': [SOURCE_ROOT + 'web/safe.js'],
+    'textsize.js': [SOURCE_ROOT + 'web/textsize.js'],
     'theme.js': [SOURCE_ROOT + 'web/theme.js'],
     'thumbs.js': [SOURCE_ROOT + 'web/thumbs.js'],
 }
@@ -895,7 +896,7 @@ def editor_page(source):
     return ('<!doctype html>\n<html lang="uz"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">'
             '<style>:root{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}body{margin:0}img{max-width:100%}</style>'
-            '<script src="safe.js"></script><script src="mirror.js"></script><script src="errlog.js"></script><script src="theme.js"></script>'
+            '<script src="safe.js"></script><script src="mirror.js"></script><script src="errlog.js"></script><script src="theme.js"></script><script src="textsize.js"></script>'
             '</head><body>\n' + s + '\n</body></html>\n')
 
 

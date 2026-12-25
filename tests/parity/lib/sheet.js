@@ -1,21 +1,6 @@
 'use strict';
 /* The functions that run INSIDE the page (sent there by capture.js, so they may use nothing from outside themselves). */
 
-/** Text as large as Compose would make it at the phone's font size of 130 % (only for the optional large-text variants).
- *  The shipped app pins its WebView to 100 %: nobody can see the web app like this. The table is Compose's own for 1.3,
- *  sp -> dp, with straight lines between the points, so these pictures follow the native side's rules, not the web's. They
- *  show what a layout does with larger text; they are no evidence of what the web app looks like. */
-function setTextSize(percent) {
-  const SP = [0, 8, 10, 12, 14, 18, 20, 24, 30, 100], DP = [0, 10.4, 13, 15.6, 18.8, 21.6, 23.6, 26.4, 30, 100];
-  if (percent !== 100 && percent !== 130) throw new Error('no text size table for ' + percent + ' %');
-  const grown = v => { const i = Math.max(1, SP.findIndex(s => s >= v)); return DP[i - 1] + (v - SP[i - 1]) / (SP[i] - SP[i - 1]) * (DP[i] - DP[i - 1]); };
-  const all = [...document.body.querySelectorAll('*')].filter(e => !e.closest('svg') || e.tagName === 'svg');
-  for (const e of all) if (e.__fs !== undefined) { if (e.__fs === null) e.removeAttribute('style'); else e.setAttribute('style', e.__fs); delete e.__fs; }
-  if (percent === 100) return;
-  const sizes = all.map(e => parseFloat(getComputedStyle(e).fontSize));          // read everything before the first change: sizes inherit
-  all.forEach((e, i) => { e.__fs = e.getAttribute('style'); e.style.setProperty('font-size', grown(sizes[i]) + 'px', 'important'); });
-}
-
 /** Moves something away from the edge of the screen, so that all of a shadow is on the picture; the piece itself must not change. */
 function moveAside(root, move) {
   const e = document.querySelector(move.sel); if (!e) throw new Error('nothing to move at ' + move.sel);
@@ -186,4 +171,4 @@ function specSheet(root) {
   return { behind: '#' + under.map(hex).join(''), reach, rect: { x: R.left, y: R.top, w: R.width, h: R.height }, root: tree };
 }
 
-module.exports = { setTextSize, moveAside, settleRings, specSheet };
+module.exports = { moveAside, settleRings, specSheet };

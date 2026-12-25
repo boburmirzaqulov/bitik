@@ -19,14 +19,14 @@ function hashOf(places, root = ROOT) {
   return h.digest('hex').slice(0, 16);
 }
 /* what a web capture depends on: the page, the fonts and the capture tools themselves */
-const WEB = ['web', 'assets/fonts', 'version.properties', 'tests/lib', 'tests/parity/capture.js', 'tests/parity/lib/sheet.js', 'tests/parity/lib/png.js'];
+const WEB = ['web', 'assets/fonts', 'version.properties', 'tests/lib', 'tests/fixtures/font-scale.json', 'tests/parity/capture.js', 'tests/parity/lib/sheet.js', 'tests/parity/lib/png.js'];
 /* what a native render depends on: the previews and every module a preview may use */
 const nativePlaces = root => ['gallery/src/main', 'gallery/src/screenshotTest', 'gallery/build.gradle.kts', 'gradle/libs.versions.toml',
   ...(fs.existsSync(path.join(root, 'core')) ? fs.readdirSync(path.join(root, 'core')).sort().flatMap(m => [`core/${m}/src/main`, `core/${m}/build.gradle.kts`]) : [])];
 let webFiles = null;
-/** For one target: those files and what targets.js says about it, except that its Compose version exists (that changes no picture). */
+/** For one target: those files and what targets.js says about it, except what changes no picture: that its Compose version exists, and which optional variants it has. */
 function webHash(id) {
-  const T = require('../targets'), { native, ...target } = T.TARGETS[id]; webFiles = webFiles || hashOf(WEB);
+  const T = require('../targets'), { native, oneSize, phone, ...target } = T.TARGETS[id]; webFiles = webFiles || hashOf(WEB);
   return crypto.createHash('sha256').update(webFiles + JSON.stringify([target, T.STATES[target.state], T.LISTS, T.NOW, T.HEIGHT])).digest('hex').slice(0, 16);
 }
 const nativeHash = (root = ROOT) => hashOf(nativePlaces(root), root);
@@ -47,7 +47,7 @@ function staleNative(file, root = ROOT) {
 function assetsMatchWeb(assets, root = ROOT) {
   const read = f => fs.readFileSync(f, 'utf8'), version = /VERSION_NAME=(\S+)/.exec(read(path.join(root, 'version.properties')))[1], bare = s => s.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/__VERSION__/g, version).replace(/\s+/g, '');
   const web = f => read(path.join(root, 'web', f)), built = f => read(path.join(assets, f));
-  return bare(web('index.html')) === bare(built('index.html')) && bare(web('errlog.js')) === bare(built('errlog.js')) && ['theme.js', 'thumbs.js', 'safe.js'].every(f => web(f) === built(f)) && bare(web('i18n-dict.js') + web('i18n-core.js')) === bare(built('i18n.js'));
+  return bare(web('index.html')) === bare(built('index.html')) && bare(web('errlog.js')) === bare(built('errlog.js')) && ['theme.js', 'textsize.js', 'thumbs.js', 'safe.js'].every(f => web(f) === built(f)) && bare(web('i18n-dict.js') + web('i18n-core.js')) === bare(built('i18n.js'));
 }
 
 module.exports = { ROOT, hashOf, webHash, nativeHash, fileHash, writeStamp, staleNative, assetsMatchWeb };

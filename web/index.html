@@ -8,9 +8,12 @@
 <script src="mirror.js"></script>
 <script src="errlog.js"></script>
 <script src="theme.js"></script>
+<script src="textsize.js"></script>
 <script src="thumbs.js"></script>
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
+/* Text sizes: var(--sp15,15px) is "15 sp", the size at 100 % and the name of what the phone makes of it (textsize.js,
+   docs/large-text.md). A plain px size is for the content of documents only, which never follows the phone. */
 /* Layout: two screens — home (search, a shelf of favourite covers, recent files by day, floating open/new buttons; and Settings) and a full-height viewer with a slim top bar and an optional bottom tool strip. */
 :root{
   /* Palette: every themed colour is written once as a pair, light then dark: var(--L,light) var(--D,dark).
@@ -42,7 +45,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
-body{background:var(--desk);color:var(--ink);font-family:var(--ui);font-size:15px;-webkit-tap-highlight-color:transparent;overflow:hidden}
+body{background:var(--desk);color:var(--ink);font-family:var(--ui);font-size:var(--sp15,15px);-webkit-tap-highlight-color:transparent;overflow:hidden}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .screen{height:100%;display:flex;flex-direction:column;min-height:0}
@@ -50,11 +53,20 @@ button,input,select{font:inherit;color:inherit}
 svg.i{width:22px;height:22px;flex:none}
 
 /* ---------- shared controls ---------- */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--line);background:var(--chrome);border-radius:12px;padding:12px 16px;cursor:pointer;font-size:15px;font-weight:500}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--line);background:var(--chrome);border-radius:12px;padding:12px 16px;cursor:pointer;font-size:var(--sp15,15px);font-weight:500}
 .btn:active{transform:scale(.99)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-size:16.5px;padding:16px;font-weight:600}
-.btn.small{padding:8px 12px;font-size:14px;border-radius:10px}
-.tag{display:inline-grid;place-items:center;min-width:44px;height:28px;padding:0 6px;border-radius:7px;font:700 11px/1 var(--ui);letter-spacing:.04em;color:#fff;background:var(--fc,var(--f-other))}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-size:var(--sp16-5,16.5px);padding:16px;font-weight:600}
+.btn.small{padding:8px 12px;font-size:var(--sp14,14px);border-radius:10px}
+/* Smaller text: a button's padding above and below (12, 16 and 8 px) is more by what a line of smaller letters loses in height
+   (a line is up to 1.33 of the size, by half above and below: .67 of the size at 100 % less .67 of the size now), so that a button
+   is never lower than at the normal size. Only below 100 %, and a plain sum: at 100 % the paddings above are the numbers they
+   always were, whatever the WebView can compute (docs/large-text.md, "Below 100 %"). */
+:root[data-text="smaller"] .btn{padding-top:calc(12px + 15px * .67 - var(--sp15,15px) * .67);padding-bottom:calc(12px + 15px * .67 - var(--sp15,15px) * .67)}
+:root[data-text="smaller"] .btn.primary{padding-top:calc(16px + 16.5px * .67 - var(--sp16-5,16.5px) * .67);padding-bottom:calc(16px + 16.5px * .67 - var(--sp16-5,16.5px) * .67)}
+:root[data-text="smaller"] .btn.small{padding-top:calc(8px + 14px * .67 - var(--sp14,14px) * .67);padding-bottom:calc(8px + 14px * .67 - var(--sp14,14px) * .67)}
+/* larger text: a word that is wider than the whole button's room is broken, not pushed out of the button or the screen */
+:root[data-text="larger"] .btn{overflow-wrap:anywhere}
+.tag{display:inline-grid;place-items:center;min-width:44px;min-height:28px;padding:0 6px;border-radius:7px;font:700 var(--sp11,11px)/1 var(--ui);letter-spacing:.04em;color:#fff;background:var(--fc,var(--f-other))}
 .icon-btn{width:42px;height:42px;display:grid;place-items:center;border:0;background:none;border-radius:10px;cursor:pointer;color:var(--muted);flex:none}
 .icon-btn:active{background:var(--chrome-2)}
 
@@ -67,32 +79,46 @@ svg.i{width:22px;height:22px;flex:none}
 .vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .h-top{flex:none;display:flex;align-items:center;gap:12px;padding-top:16px;padding-bottom:2px;padding-right:max(8px,env(safe-area-inset-right,0px))}
 .h-logo{width:40px;height:40px;flex:none}
-.h-top h1{flex:1;min-width:0;margin:0;font-size:30px;font-weight:700;line-height:1.2;letter-spacing:-.5px}
+.h-top h1{flex:1;min-width:0;margin:0;font-size:var(--sp30,30px);font-weight:700;line-height:1.2;letter-spacing:calc(-1em / 60)}
 .hbtn{width:44px;height:44px;border-radius:22px;color:var(--ink)}
 /* the search: a quiet filled field, always there (hidden on first run, when there is nothing to search) */
 .h-search{flex:none;padding-top:8px;padding-bottom:6px}
-.h-field{display:flex;align-items:center;gap:8px;height:44px;padding:0 0 0 12px;border-radius:12px;background:var(--field);color:var(--field-ink);cursor:text}
+.h-field{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 0 0 12px;border-radius:12px;background:var(--field);color:var(--field-ink);cursor:text}
 .h-field:focus-within{box-shadow:inset 0 0 0 2px var(--accent)}
 .h-qi{width:18px;height:18px;flex:none}
-.h-field input{flex:1;min-width:0;height:100%;border:0;padding:0;background:none;outline:none;font-size:16px;color:var(--ink)}
+.h-field input{flex:1;min-width:0;align-self:stretch;border:0;padding:0;background:none;outline:none;font-size:var(--sp16,16px);color:var(--ink)}
 .h-field input::placeholder{color:var(--field-ink);opacity:1}
+/* larger text: the one text that may end in "…" although it does not at the normal size: a placeholder cannot wrap */
+:root[data-text="larger"] .h-field input:placeholder-shown{text-overflow:ellipsis}
 .h-field input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 .h-field .icon-btn{width:44px;height:44px;border-radius:12px;color:var(--ink)}
 /* the bottom padding lets the last row scroll clear of the floating buttons (52 px + 20 px from the edge) */
 .h-main{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;padding-top:2px;padding-bottom:96px;-webkit-overflow-scrolling:touch}
-.h-cap{margin:0;padding:12px 4px 6px;font-size:13px;font-weight:600;line-height:1.3;color:var(--muted)}
+/* larger text: the main button may have two lines (.fab-open). In place of its 52 px: its paddings of 8 + 8 px and two lines of
+   its 16 sp (a line is up to 1.25 of the size) */
+:root[data-text="larger"] .h-main{padding-bottom:calc(96px - 52px + 16px + 2.5 * var(--sp16,16px))}
+.h-cap{margin:0;padding:12px 4px 6px;font-size:var(--sp13,13px);font-weight:600;line-height:1.3;color:var(--muted)}
 /* favourites: a caption row ("Hammasi · N" when there are more than fit) and a strip of covers that scrolls sideways,
-   the next cover always peeking in; "Hammasi" wraps the same covers into a grid */
+   the next cover always peeking in; "Hammasi" wraps the same covers into a grid.
+   Larger text: a cover is wider by half of what its name (12 sp) grows by (half of itself and half of that growth), 84 px are
+   126 at 200 %: whole words in the name and room for the type on the page, and still more than two of them on a small phone.
+   Smaller text: as wide as at the normal size. */
 .sh-cap{display:flex;align-items:center;min-height:32px}
 .sh-cap .h-cap{flex:1;min-width:0;padding-top:4px;padding-bottom:4px}
-.sh-all{flex:none;min-height:44px;margin:-4px -12px -4px 0;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--accent);font-size:13px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
+.sh-all{flex:none;min-height:44px;margin:-4px -12px -4px 0;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--accent);font-size:var(--sp13,13px);font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
 .sh-all:active{background:var(--chrome-2)}
+/* larger text: when the caption's longest word has no room beside the button, the button goes under it, to the right edge */
+:root[data-text="larger"] .sh-cap{flex-wrap:wrap}
+:root[data-text="larger"] .sh-cap .h-cap{min-width:min-content}
+:root[data-text="larger"] .sh-all{margin-left:auto}
 .shelf{--cw:clamp(84px,calc((100vw - 58px) / 3.5),100px);list-style:none;margin:0;padding:6px max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px));
   display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-inline:16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .shelf::-webkit-scrollbar{display:none}
 .shelf>li{flex:none;display:flex;width:var(--cw);scroll-snap-align:start}
 .shelf.all{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));row-gap:12px;overflow:visible}
 .shelf.all>li{width:auto}
+:root[data-text="larger"] .shelf{--cw:calc(clamp(84px,calc((100vw - 58px) / 3.5),100px) * (.5 + var(--x12,1) / 2))}
+:root[data-text="larger"] .shelf.all{grid-template-columns:repeat(auto-fill,minmax(calc(84px * (.5 + var(--x12,1) / 2)),1fr))}
 #favList.rlist{margin:2px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
 .cov,.rmain{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:pointer;color:inherit;text-align:left}
 .cov{width:100%;display:flex;flex-direction:column;gap:6px;padding:0;border:0;border-radius:8px;background:none}
@@ -104,15 +130,17 @@ svg.i{width:22px;height:22px;flex:none}
   background:linear-gradient(#8E9A96,#8E9A96) 9px 10px/55% 2px no-repeat,repeating-linear-gradient(transparent 0 5px,var(--sheet-line) 5px 7px) 9px 17px/calc(100% - 18px) 28px no-repeat}
 .cov-gen.grid{background:linear-gradient(var(--sheet-line),var(--sheet-line)) 9px 9px/calc(100% - 18px) 1px no-repeat,repeating-linear-gradient(transparent 0 11px,var(--sheet-line) 11px 12px) 9px 10px/calc(100% - 18px) 48px no-repeat,
   repeating-linear-gradient(90deg,var(--sheet-line) 0 1px,transparent 1px calc((100% - 1px) / 3)) 9px 9px/calc(100% - 18px) 49px no-repeat}
-.cov-gen b{min-width:44px;padding:7px 8px;border-radius:8px;background:var(--tb);color:var(--tf);font:700 13px/1 var(--ui);letter-spacing:.04em;text-align:center}
+.cov-gen b{min-width:44px;padding:7px 8px;border-radius:8px;background:var(--tb);color:var(--tf);font:700 var(--sp13,13px)/1 var(--ui);letter-spacing:.04em;text-align:center}
 .cov-pg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;background:var(--sheet);filter:var(--L,none) var(--D,brightness(.9))}
-.cov-chip{position:absolute;z-index:1;left:5px;bottom:5px;padding:2px 5px;border-radius:5px;background:var(--tb);color:var(--tf);font:700 9px/1.2 var(--ui);letter-spacing:.02em;display:none}
+.cov-chip{position:absolute;z-index:1;left:5px;bottom:5px;padding:2px 5px;border-radius:5px;background:var(--tb);color:var(--tf);font:700 var(--sp9,9px)/1.2 var(--ui);letter-spacing:.02em;display:none}
 .cov-pg.has-img .cov-chip{display:block}
-.cov-n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;height:2.5em;overflow:hidden;font-size:12px;font-weight:500;line-height:1.25;overflow-wrap:anywhere}
+.cov-n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;height:2.5em;overflow:hidden;font-size:var(--sp12,12px);font-weight:500;line-height:1.25;overflow-wrap:anywhere}
 .cov.missing .cov-pg{opacity:.5}
 .cov.missing .cov-n{-webkit-line-clamp:1;height:1.25em;color:var(--muted)}
-.fwarn{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:500;line-height:1.25;color:var(--danger)}
+.fwarn{display:inline-flex;align-items:center;gap:4px;font-size:var(--sp12,12px);font-weight:500;line-height:1.25;color:var(--danger)}
 .fwarn svg{width:13px;height:13px;flex:none}
+/* at the normal size a word that is too long sticks out into the gap between covers; larger, it would reach into the next cover */
+:root[data-text="larger"] .fwarn{overflow-wrap:anywhere}
 /* recent files: one inset card a day, rows split by hairlines */
 .rgrp+.rgrp .h-cap,#favSec:not([hidden])+#recent .h-cap{padding-top:14px}
 .rlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;background:var(--chrome);border-radius:14px;overflow:hidden}
@@ -123,96 +151,162 @@ svg.i{width:22px;height:22px;flex:none}
 .rmain:focus-visible,.s-row:focus-visible,.s-sw:focus-visible{outline-offset:-2px}
 .rtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .rn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rm{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.rr{flex:none;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.rm{font-size:var(--sp13,13px);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.rr{flex:none;display:flex;align-items:center;gap:6px;font-size:var(--sp13,13px);color:var(--muted);font-variant-numeric:tabular-nums}
 .rr svg{width:14px;height:14px;display:block;color:var(--accent)}
 .rr svg path{fill:currentColor}
-/* a file's type as a quiet tile: soft tint, coloured letters; a picture shows itself when the thumbnail is there */
-.ft{position:relative;flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:var(--tb);color:var(--tf);font:700 10px/1 var(--ui);letter-spacing:.03em;overflow:hidden}
+/* Larger text: when star and time would leave the two texts less than half of the row, they go to a line of their own under
+   the facts, at the texts' left edge. The tile stands outside of the lines for that (it is centred on the row all the same,
+   and the row is never lower than the tile with the row's paddings: 36 px for letters of 10 sp, and 10 + 10).
+   Every row decides alike, whatever it holds: as if it had a star (14 px and the gap of 6) and a time three letters' sizes wide
+   (3 em of its 13 sp: five signs; the widest real one, "00:00", is 2.78). The texts would have less than half of the row when what
+   is between the row's paddings (100 %) is less than twice (the gap of 12 + that star and time) and the paddings with the tile
+   (12 + tile + 12, and 14). Then the side's width is "more than any line", which takes it to a line of its own, as wide as the
+   line; else "less than nothing", and it is as wide as what it holds. (Counted from the row's real star and time, a row with
+   a star went under alone over 40 px of screen widths, and the others one by one with the digits of their time.) */
+:root[data-text="larger"] .rmain{position:relative;flex-wrap:wrap;align-content:center;row-gap:1px;min-height:calc(10px + 36px * var(--x10,1) + 10px);padding-left:calc(12px + 36px * var(--x10,1) + 12px)}
+:root[data-text="larger"] .rmain .ft{position:absolute;left:12px;top:0;bottom:0;margin:auto 0}
+:root[data-text="larger"] .rr{flex:0 0 calc((2 * (12px + 14px + 6px + 3em) + 12px + 36px * var(--x10,1) + 12px + 14px - 100%) * 99999);max-width:100%;white-space:nowrap}
+/* larger text, a favourite whose file is gone, found by the search: "Oçib bölmaydi" is what matters in its facts, so they wrap
+   instead of ending in "…" before it */
+:root[data-text="larger"] .rmain.missing .rm{white-space:normal}
+/* a file's type as a quiet tile: soft tint, coloured letters; a picture shows itself when the thumbnail is there.
+   As large as its letters need: 36 px for letters of 10 sp, more and less with them. */
+.ft{position:relative;flex:none;display:grid;place-items:center;width:calc(36px * var(--x10,1));height:calc(36px * var(--x10,1));border-radius:9px;background:var(--tb);color:var(--tf);font:700 var(--sp10,10px)/1 var(--ui);letter-spacing:.03em;overflow:hidden}
 .ft img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--chrome-2)}
 .h-none{margin:0;padding:48px 16px;text-align:center;color:var(--muted)}
 /* first run: what Bitik opens, and that files can come from other apps */
 .h-first{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px 16px;text-align:center}
-.h-tiles{position:relative;flex:none;width:220px;height:130px}
-.h-tiles i{position:absolute;width:76px;height:96px;display:flex;align-items:flex-end;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--chrome);box-shadow:0 4px 12px rgba(26,36,34,.10)}
-.h-tiles i:nth-child(1){left:14px;top:18px;transform:rotate(-10deg)}
-.h-tiles i:nth-child(2){left:72px;top:4px}
-.h-tiles i:nth-child(3){left:130px;top:18px;transform:rotate(10deg)}
-.h-tiles b{padding:3px 6px;border-radius:6px;background:var(--fc);color:var(--on-tag);font:700 10px/1.2 var(--ui);letter-spacing:.04em;font-style:normal}
-.h-first h2{margin:0;font-size:24px;font-weight:700;line-height:1.2}
-.h-first p{margin:0;max-width:340px;font-size:16px;line-height:1.45;color:color-mix(in srgb,var(--ink) 78%,var(--muted))}
-.h-first p+p{font-size:14px;color:var(--muted)}
+.h-tiles{position:relative;flex:none;width:calc(220px * var(--x10,1));height:calc(130px * var(--x10,1))}
+.h-tiles i{position:absolute;width:calc(76px * var(--x10,1));height:calc(96px * var(--x10,1));display:flex;align-items:flex-end;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--chrome);box-shadow:0 4px 12px rgba(26,36,34,.10)}
+.h-tiles i:nth-child(1){left:calc(14px * var(--x10,1));top:calc(18px * var(--x10,1));transform:rotate(-10deg)}
+.h-tiles i:nth-child(2){left:calc(72px * var(--x10,1));top:calc(4px * var(--x10,1))}
+.h-tiles i:nth-child(3){left:calc(130px * var(--x10,1));top:calc(18px * var(--x10,1));transform:rotate(10deg)}
+.h-tiles b{padding:3px 6px;border-radius:6px;background:var(--fc);color:var(--on-tag);font:700 var(--sp10,10px)/1.2 var(--ui);letter-spacing:.04em;font-style:normal}
+.h-first h2{margin:0;font-size:var(--sp24,24px);font-weight:700;line-height:1.2}
+.h-first p{margin:0;max-width:340px;font-size:var(--sp16,16px);line-height:1.45;color:color-mix(in srgb,var(--ink) 78%,var(--muted))}
+.h-first p+p{font-size:var(--sp14,14px);color:var(--muted)}
+/* The three sheets are a picture that grows with its letters (10 sp), like the tile of a file. Larger text on a screen that has
+   no room for it (22 of those letters' sizes: the query counts in the size the first-run page is given here, and every text in it
+   has a size of its own): the sheets stand side by side, each as wide as its letters, and wrap before one is cut or covered. */
+:root[data-text="larger"] .h-first{container-type:inline-size;font-size:var(--sp10,10px)}
+@container (max-width:21.99em){
+  :root[data-text="larger"] .h-tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:auto;height:auto}
+  :root[data-text="larger"] .h-tiles i{position:static;transform:none;width:auto;min-width:76px;height:max(96px, 6em)}
+}
 /* floating actions, bottom right in thumb reach; no bar behind them */
-/* spans the width so a long label at a large text size shrinks (and ends in …) instead of running off the left edge */
+/* spans the width so a long label at a large text size shrinks instead of running off the left edge */
 .h-fab{position:absolute;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:20px;z-index:3;display:flex;align-items:center;justify-content:flex-end;gap:10px;pointer-events:none}
-.h-fab>button{pointer-events:auto;height:52px;border-radius:26px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.h-fab>button{pointer-events:auto;min-height:52px;border-radius:26px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .fab-new{width:52px;flex:none;padding:0;border:1px solid var(--line);background:var(--chrome);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.16)}
 /* in the dark theme the accent is a pale teal meant for text and icons: as a filled button it glares, so it gets a deeper fill */
-.fab-open{gap:9px;padding:0 22px 0 20px;border:0;background:var(--L,#0F6E7A) var(--D,#17808C);color:#FFFFFF;font-size:16px;font-weight:600;white-space:nowrap;box-shadow:0 4px 14px rgba(15,110,122,.32)}
+.fab-open{gap:9px;padding:0 22px 0 20px;border:0;background:var(--L,#0F6E7A) var(--D,#17808C);color:#FFFFFF;font-size:var(--sp16,16px);font-weight:600;white-space:nowrap;box-shadow:0 4px 14px rgba(15,110,122,.32)}
 .fab-open{min-width:0;flex:0 1 auto}
 .fab-open svg{width:20px;height:20px;flex:none}
 .fab-open span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* Larger text: a label that has no room on one line beside the other button wraps to two, from the left, with 8 px above and
+   below; the icon stays in the middle of the whole label, the corners stay round by 26 px. One line whenever it fits (the
+   button is as wide as its label then, as ever). "…" is left for a single word that is wider than the button. */
+:root[data-text="larger"] .fab-open{white-space:normal;padding-top:8px;padding-bottom:8px;text-align:left}
 .h-fab>button:active{transform:scale(.97)}
 /* while searching the keyboard needs the room: no floating buttons (and the matching favourites come as rows: renderFav) */
 #home.searching .h-fab{display:none}
 /* settings */
 .s-top{flex:none;display:flex;align-items:center;gap:4px;padding-top:10px;padding-bottom:6px;padding-left:max(4px,env(safe-area-inset-left,0px))}
-.s-top h1{min-width:0;margin:0;font-size:22px;font-weight:700}
+.s-top h1{min-width:0;margin:0;font-size:var(--sp22,22px);font-weight:700}
+:root[data-text="larger"] .s-top h1{overflow-wrap:break-word}          /* on Android 7-13 a title of 44 px can be wider than a 320 px screen */
 .s-top h1:focus{outline:none}
 .s-main{flex:1;min-height:0;overflow-y:auto;padding-top:8px;padding-bottom:24px;-webkit-overflow-scrolling:touch}
-.s-cap{margin:0;padding:18px 4px 8px;font-size:13px;font-weight:600;color:var(--muted)}
+.s-cap{margin:0;padding:18px 4px 8px;font-size:var(--sp13,13px);font-weight:600;color:var(--muted)}
 .s-card{background:var(--chrome);border-radius:16px;overflow:hidden}
-.s-row,.s-sw{width:100%;display:flex;align-items:center;gap:12px;border:0;border-bottom:1px solid var(--desk);background:none;color:inherit;text-align:left;text-decoration:none;font-size:15px;cursor:pointer}
+.s-row,.s-sw{width:100%;display:flex;align-items:center;gap:12px;border:0;border-bottom:1px solid var(--desk);background:none;color:inherit;text-align:left;text-decoration:none;font-size:var(--sp15,15px);cursor:pointer}
 .s-card>:last-child{border-bottom:0}
 .s-row{min-height:52px;padding:6px 12px 6px 14px}
 .s-row:active,.s-sw:active{background:var(--chrome-2)}
 .s-ic{flex:none;display:flex;color:var(--accent)}
 .s-ic svg{width:20px;height:20px}
 .s-l{flex:1;min-width:0}
-.s-v{display:inline-flex;align-items:center;gap:8px;min-width:0;font-size:14px;color:var(--muted);white-space:nowrap}
+.s-v{display:inline-flex;align-items:center;gap:8px;min-width:0;font-size:var(--sp14,14px);color:var(--muted);white-space:nowrap}
 .s-chev{flex:none;display:flex;color:var(--muted)}
 .s-chev svg{width:18px;height:18px}
+/* Larger text (docs/large-text.md): when the text has no room on ONE line beside the value, the value goes under it, where the
+   text begins, 2 px below. The row wraps (the value is the last thing in it), and so that icon and arrow stay in the middle of
+   the text's line they take no room of their own there: the icon stands in the row's left padding, the arrow is drawn in the
+   right one. A value alone in its line may go on under the arrow. The lengths are sums of the row's own: 14 px padding, 20 px icon,
+   12 px gap on the left; 12 px padding, 18 px arrow, 12 px gap on the right. */
+:root[data-text="larger"] .s-row{position:relative;flex-wrap:wrap;align-content:center;row-gap:2px;padding-left:calc(14px + 20px + 12px);padding-right:calc(12px + 18px + 12px)}
+:root[data-text="larger"] .s-ic{margin-left:calc(-20px - 12px)}
+:root[data-text="larger"] .s-l{flex-basis:auto;max-width:100%;overflow-wrap:break-word}          /* max-width: a text longer than the line stays beside its icon */
+:root[data-text="larger"] .s-v{order:1;flex:none;max-width:calc(100% + 18px + 12px);white-space:normal}
+:root[data-text="larger"] .s-v span{min-width:0;overflow-wrap:break-word}
+:root[data-text="larger"] .s-chev{align-self:stretch;align-items:center;width:0;margin-left:-12px}
+:root[data-text="larger"] .s-chev svg{position:absolute;right:12px}
 .s-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:10px;padding:4px;border-radius:14px;background:var(--line)}
 .s-seg button{min-width:0;min-height:44px;padding:4px 6px;border:0;border-radius:10px;background:none;color:color-mix(in srgb,var(--ink) 80%,var(--muted));font-weight:500;line-height:1.2;overflow-wrap:anywhere;cursor:pointer}
 .s-seg button[aria-pressed="true"]{background:var(--chrome);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+/* Larger text: three columns as long as each has room for the longest word of the language, chosen and bold, else each button on a
+   line of its own: no word is cut. That word is 4.2 em at most ("Системная" 4.12, "Тизимга" 4.07, "Tizimga" 3.76, "System" 3.63),
+   in Karakalpak 5.2 ("Sistemaǵa" 5.10): one length for all would put the three under each other at 130 % on a 360 px phone
+   in every language, for the sake of one. "(12.6em + 44px - 100%) * 999" is a width of nothing while the group is wider than three
+   such columns with their paddings and gaps, and more than a whole line when it is not. (i18n-core.js sets lang on <html>.) */
+:root[data-text="larger"] .s-seg{display:flex;flex-wrap:wrap}
+:root[data-text="larger"] .s-seg button{flex:1 1 calc((12.6em + 44px - 100%) * 999);overflow-wrap:break-word}
+:root[data-text="larger"][lang="kaa"] .s-seg button{flex-basis:calc((15.6em + 44px - 100%) * 999)}
 .s-sw{min-height:64px;padding:8px 14px}
 .s-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.s-t small{font-size:13px;line-height:1.3;color:var(--muted)}
+.s-t small{font-size:var(--sp13,13px);line-height:1.3;color:var(--muted)}
 .s-tog{flex:none;position:relative;width:52px;height:32px;border-radius:16px;background:color-mix(in srgb,var(--muted) 70%,var(--line));transition:background-color .15s}
 .s-tog::after{content:"";position:absolute;left:2px;top:2px;width:28px;height:28px;border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
 .s-sw[aria-checked="true"] .s-tog{background:var(--accent)}
 .s-sw[aria-checked="true"] .s-tog::after{transform:translateX(20px)}
-.s-ver{margin:0;padding:16px 16px 0;text-align:center;font-size:13px;color:var(--muted)}
+.s-ver{margin:0;padding:16px 16px 0;text-align:center;font-size:var(--sp13,13px);color:var(--muted)}
 /* long press on a file: its actions in a sheet at the bottom */
 .dlg-back.sheet-back{place-items:end center;padding:8px}
-.dlg.act-sheet{max-width:480px;gap:4px;padding:14px 8px 8px;border-radius:20px}
-.act-sheet h2{margin:0 12px 6px;font-size:14px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dlg.act-sheet{max-width:480px;min-width:0;gap:4px;padding:14px 8px 8px;border-radius:20px}          /* min-width: a long name ends in "…", it does not make the sheet wider than the screen */
+.act-sheet h2{margin:0 12px 6px;font-size:var(--sp14,14px);font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .act-sheet .acts{gap:2px}
-.act-sheet .acts button{display:flex;align-items:center;gap:14px;min-height:52px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--ink);text-align:left;font-size:16px;cursor:pointer}
+.act-sheet .acts button{display:flex;align-items:center;gap:14px;min-height:52px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--ink);text-align:left;font-size:var(--sp16,16px);cursor:pointer}
 .act-sheet .acts button:active{background:var(--chrome-2)}
 .act-sheet .acts button.danger{color:var(--danger)}
 .act-sheet .acts svg{width:22px;height:22px;flex:none}
 .act-sheet .acts button[data-a="unfav"] svg path{fill:currentColor}
+/* larger text: a row's words wrap, and one that is wider than the row is broken; in a sheet that has to scroll the name keeps its line
+   (what cuts its end off would let it shrink to nothing) */
+:root[data-text="larger"] .act-sheet .acts span{min-width:0;overflow-wrap:anywhere}
+:root[data-text="larger"] .act-sheet h2{flex:none}
 @media (min-width:700px){.h-main>*,.s-main>*{max-width:720px;margin-left:auto;margin-right:auto}}
 @media (prefers-reduced-motion:reduce){.s-tog,.s-tog::after{transition:none}.cov:active .cov-pg,.h-fab>button:active{transform:none}}
 
 /* ---------- viewer ---------- */
 .v-top{display:flex;align-items:center;gap:6px;background:var(--chrome);border-bottom:1px solid var(--line);padding-block:6px;min-width:0;flex:none}
 .v-top .tt{flex:1;min-width:0;display:flex;flex-direction:column}
-.v-top .tt b{font-weight:600;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.v-top .tt span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.v-top .tt b{font-weight:600;font-size:var(--sp15-5,15.5px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-top .tt span{font-size:var(--sp12,12px);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .v-top .icon-btn{color:var(--ink)}
-.toast .tact{margin-left:14px;border:0;background:none;color:var(--accent-soft);font:600 14px var(--ui);cursor:pointer;padding:4px 2px;text-decoration:underline}
+.toast .tact{margin-left:14px;border:0;background:none;color:var(--accent-soft);font:600 var(--sp14,14px) var(--ui);cursor:pointer;padding:4px 2px;text-decoration:underline}
+/* Smaller text: its paddings (4 and 2 px) are more by what smaller letters take from it: above and below as for a button (.btn),
+   and at the sides half of what a word of eight letters loses (a longer one is wide enough): the thing to tap is never smaller
+   than at the normal size. */
+:root[data-text="smaller"] .toast .tact{padding:calc(4px + 14px * .67 - var(--sp14,14px) * .67) calc(2px + 14px * 2.1 - var(--sp14,14px) * 2.1)}
 .vbody{flex:1;min-height:0;overflow:auto;position:relative;-webkit-overflow-scrolling:touch}
 /* find in document */
 .findbar{flex:none;display:flex;align-items:center;gap:4px;background:var(--chrome);border-bottom:1px solid var(--line);padding-block:6px;min-width:0}
 .findbar[hidden]{display:none}
-.findbar input{flex:1;min-width:0;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg,transparent);color:var(--ink);font:15px var(--ui);padding:0 12px;outline:none}
+.findbar input{flex:1;min-width:0;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg,transparent);color:var(--ink);font:var(--sp15,15px) var(--ui);padding:0 12px;outline:none}
 .findbar input:focus{border-color:var(--accent)}
 .findbar.none input{border-color:var(--danger)}
-.findbar .cnt{flex:none;min-width:58px;text-align:center;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.findbar .cnt{flex:none;min-width:calc(58px * var(--x13,1));text-align:center;font-size:var(--sp13,13px);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .findbar .icon-btn{color:var(--ink)}
 .findbar .icon-btn:disabled{opacity:.35}
+/* larger text: when the field would be left with room for fewer than five of its letters, it gets a line of its own, and the counter
+   and the buttons go under it at the right edge. In a row that runs from the right and wraps upwards the field is the last one, so it
+   is the field that leaves the line; the order on the screen and for the keyboard stays what it is. */
+:root[data-text="larger"] .findbar{flex-flow:row-reverse wrap-reverse}
+:root[data-text="larger"] .findbar input{order:4;flex-basis:calc(5em + 26px)}
+:root[data-text="larger"] .findbar input:placeholder-shown{text-overflow:ellipsis}          /* five letters are fewer than "Қидириш…" has: it cannot wrap, so it ends in "…" */
+:root[data-text="larger"] .findbar .cnt{order:3}
+:root[data-text="larger"] #findPrev{order:2}
+:root[data-text="larger"] #findNext{order:1}
 ::highlight(bk-find){background-color:#FFE066;color:#111}
 ::highlight(bk-find-cur){background-color:#FF8A1F;color:#111}
 .pdfhl{position:absolute;inset:0;pointer-events:none;z-index:1}
@@ -222,35 +316,72 @@ svg.i{width:22px;height:22px;flex:none}
 #viewer.full .v-top,#viewer.full .vfoot,#viewer.full .findbar{display:none}
 .vfoot{flex:none;background:var(--chrome);border-top:1px solid var(--line);display:flex;align-items:center;gap:6px;padding-block:6px;min-width:0}
 .vfoot .sp{flex:1}
-.vfoot .lbl{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* larger text: what has no room in the line goes to the next one, the copy button to its right end */
+:root[data-text="larger"] .vfoot{flex-wrap:wrap}
+:root[data-text="larger"] .vfoot #copyBtn{margin-left:auto}
+.vfoot .lbl{font-size:var(--sp13,13px);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;flex:none}
-.seg button{border:0;background:none;padding:7px 11px;font-size:13.5px;cursor:pointer}
+.seg button{border:0;background:none;padding:7px 11px;font-size:var(--sp13-5,13.5px);cursor:pointer}
+/* Smaller text: a thing to tap that is as high as its words is not lower than at 100 %: its height there with the app's font, to the
+   next whole px (30.4 on a phone's dense screen, where a line is a fraction of a px higher than the 16 of a plain one). Behind
+   data-text="smaller" and nowhere else: from 100 % on a button is its words and its paddings, whatever font draws them and whatever
+   the screen. Written for every size, such a number made buttons higher than they were: by 1 px where a font with a lower line
+   drew the words, by a part of one on every phone. The same below for the button over a table being edited, a step of an archive's
+   path and a sheet's tab. */
+:root[data-text="smaller"] .seg button{min-height:31px}
 .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
-.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:var(--sp14,14px)}
 .loading div{display:flex;flex-direction:column;align-items:center;gap:12px}
 .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp 0.8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
-.note{margin:10px auto;max-width:720px;background:var(--accent-soft);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.45}
-.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--chrome-2);color:var(--ink);border-radius:10px;padding:7px 11px;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;flex:none}
+.note{margin:10px auto;max-width:720px;background:var(--accent-soft);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:var(--sp13-5,13.5px);line-height:1.45}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--chrome-2);color:var(--ink);border-radius:10px;padding:7px 11px;font-size:var(--sp14,14px);font-weight:500;cursor:pointer;white-space:nowrap;flex:none}
 .pill svg{width:17px;height:17px}
 .pill.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-.editbar{flex:none;display:flex;align-items:center;gap:8px;background:var(--accent-soft);border-bottom:1px solid var(--line);padding-block:7px;font-size:13.5px;min-width:0}
+.editbar{flex:none;display:flex;align-items:center;gap:8px;background:var(--accent-soft);border-bottom:1px solid var(--line);padding-block:7px;font-size:var(--sp13-5,13.5px);min-width:0}
 .editbar span{flex:1;min-width:0;line-height:1.35}
-.cellbar input{flex:1;min-width:0;height:38px;border:1px solid var(--accent);border-radius:8px;padding:0 10px;background:var(--paper);color:#000;font-size:16px}
-.cellbar .ok{flex:none;height:38px;border:0;border-radius:8px;padding:0 14px;background:var(--accent);color:var(--on-accent);font-weight:600;cursor:pointer}
+:root[data-text="smaller"] .editbar .btn{min-height:35px}          /* not lower than at 100 % (.seg button) */
+/* larger text: when the longest word has no room beside the button, the button goes under the text, to the right edge. And the text scrolls
+   after a quarter of the screen's height: it would leave a small screen no table, and with the keyboard up no field to type in either.
+   The quarter is taken in whole lines and a half, so that the cut never falls between two lines: half a line shows that there is more
+   (round() is for WebView 125 and later; before it, the plain quarter). */
+:root[data-text="larger"] .editbar{flex-wrap:wrap}
+:root[data-text="larger"] .editbar span{flex-basis:min-content;max-height:25vh;max-height:calc(round(down, 25vh - .675em, 1.35em) + .675em);overflow-y:auto;overflow-wrap:break-word}
+:root[data-text="larger"] .editbar .btn{margin-left:auto}
+/* ... and in a low window (the keyboard is up, or the phone lies on its side) a quarter is too much: the table would be left with its
+   header or with nothing. There the words have a line and a half, and none while a cell is being typed in: they said to tap a cell,
+   which has been done, and the rows are what is needed now. The button stays. (The cell's bar keeps its field when it is put away,
+   so it is the bar that is asked whether it is there.) */
+@media (max-height:430px){
+  :root[data-text="larger"] .editbar span{max-height:2.025em}
+  :root[data-text="larger"] #viewer:has(.cellbar:not([hidden]) #cellIn) .editbar span{display:none}
+}
+.cellbar input{flex:1;min-width:0;min-height:38px;border:1px solid var(--accent);border-radius:8px;padding:0 10px;background:var(--paper);color:#000;font-size:var(--sp16,16px)}
+.cellbar .ok{flex:none;min-height:38px;border:0;border-radius:8px;padding:0 14px;background:var(--accent);color:var(--on-accent);font-weight:600;cursor:pointer}
 .dlg-back{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:35;display:grid;place-items:center;padding:16px}
 .dlg{background:var(--chrome);border-radius:16px;padding:18px;max-width:360px;width:100%;display:flex;flex-direction:column;gap:12px;box-shadow:0 16px 40px rgba(0,0,0,.3)}
 .dlg p{margin:0;line-height:1.45}
 .dlg .acts{display:flex;flex-direction:column;gap:8px}
+/* Larger text, every dialog and the sheet of a file (.act-sheet): never wider or higher than the screen less the scrim's paddings.
+   A long name in it is cut where it is cut at the normal size on a wide screen, a word wider than the dialog is broken, and what is
+   too high scrolls inside, buttons and all. (A box that scrolls no longer makes the scrim's cell as large as its content: that
+   is what gives "100 %" its meaning, and what keeps a long name from widening the sheet.) */
+:root[data-text="larger"] .dlg{max-height:100%;overflow-y:auto;overflow-wrap:break-word}
 /* diagnostics: the journal in a box that scrolls, the buttons always in reach */
-.dlg.diag{max-width:560px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);min-height:0}
-.dlg.diag h2{margin:0;font-size:17px;font-weight:600}
-.dlg.diag .diag-note{font-size:13.5px;color:var(--muted)}
-.diag-text{flex:1 1 auto;min-height:96px;margin:0;overflow:auto;background:var(--code-bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:12px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.dlg.diag{max-width:560px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);min-height:0;overflow-y:auto}          /* at every text size: in a window too low for texts, the least journal box and three buttons (a phone lying on its side) it scrolls, the buttons with it */
+.dlg.diag h2{margin:0;font-size:var(--sp17,17px);font-weight:600}
+.dlg.diag .diag-note{font-size:var(--sp13-5,13.5px);color:var(--muted)}
+.diag-text{flex:1 1 auto;min-height:96px;margin:0;overflow:auto;background:var(--code-bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:var(--sp12,12px)/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
 .diag-acts{display:flex;flex-wrap:wrap;gap:8px}
 .diag-acts .btn{flex:1 1 auto}
-.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:10px 0 6px;font-size:14px;min-width:0}
+/* larger text: the buttons are as those of every dialog: as wide as their words, on the right, and what has no room goes under.
+   The journal's box keeps its 96 px and takes what the dialog has left: a least height that grew with the letters pushed the
+   buttons out of a dialog that had room for them (Russian, 320 px, 200 %). */
+:root[data-text="larger"] .diag-acts{justify-content:flex-end}
+:root[data-text="larger"] .diag-acts .btn{flex:0 1 auto}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:10px 0 6px;font-size:var(--sp14,14px);min-width:0}
 .crumbs button{border:0;background:none;color:var(--accent);font-weight:500;padding:6px 6px;border-radius:7px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root[data-text="smaller"] .crumbs button{min-height:29px}          /* not lower than at 100 % (.seg button) */
 .crumbs button:last-child{color:var(--ink);cursor:default}
 .crumbs .sep{color:var(--muted)}
 .arc-list{list-style:none;margin:0;padding:0 0 28px;display:flex;flex-direction:column;gap:6px}
@@ -258,16 +389,23 @@ svg.i{width:22px;height:22px;flex:none}
 .arc-list li:active{background:var(--chrome-2)}
 .arc-list .nm{flex:1;min-width:0}
 .arc-list .nm b{display:block;font-weight:500;overflow-wrap:anywhere;line-height:1.3}
-.arc-list .nm span{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.arc-list .nm span{font-size:var(--sp12-5,12.5px);color:var(--muted);font-variant-numeric:tabular-nums}
 .arc-list .chev{color:var(--muted);flex:none}
 .tag.dir{background:var(--accent-soft);color:var(--accent)}
 .tag.dir svg{width:20px;height:20px}
-.arc-sum{font-size:13px;color:var(--muted);padding:0 0 10px;font-variant-numeric:tabular-nums}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--chrome);padding:10px 16px;border-radius:10px;font-size:14px;z-index:40;max-width:calc(100vw - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.arc-sum{font-size:var(--sp13,13px);color:var(--muted);padding:0 0 10px;font-variant-numeric:tabular-nums}
+/* a word wider than the widest toast (a file's name without spaces) is broken, not written on past the toast's edge */
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--chrome);padding:10px 16px;border-radius:10px;font-size:var(--sp14,14px);z-index:40;max-width:calc(100vw - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25);overflow-wrap:break-word}
+/* Larger text: the toast may be as wide as the screen less 16 px on each side. (From "left:50%" a message has only the right
+   half of the screen to grow into, so it is never wider than half of it unless one word is: an accident, kept at the normal
+   size.) Placed from both edges and put in the middle by its margins, as the editor's. And a toast higher than a low window scrolls. */
+:root[data-text="larger"] .toast{left:calc(16px + env(safe-area-inset-left,0px));right:calc(16px + env(safe-area-inset-right,0px));width:fit-content;margin:0 auto;transform:none;max-width:calc(100% - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));
+  overflow-y:auto;max-height:calc(100vh - 48px - env(safe-area-inset-bottom,0px));max-height:calc(100dvh - 48px - env(safe-area-inset-bottom,0px))}
 
 /* paper-based viewers */
 .zwrap{width:max-content;min-width:100%}
-.zin{margin:0 auto}
+/* the document itself: from here on nothing inherits a size that follows the phone (15px is what the body has at 100 %) */
+.zin{margin:0 auto;font-size:15px}
 .pages{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 8px 28px}
 .pdfpage{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);position:relative;flex:none}
 .pdfpage canvas{display:block;width:100%;height:100%}
@@ -307,18 +445,31 @@ svg.i{width:22px;height:22px;flex:none}
    holds it, so it sits just above the footer when there is one and above the screen edge when there is not */
 .rdbar{flex:none;height:0;position:relative;z-index:6}
 .rdpill{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:4px;max-width:calc(100vw - 16px);background:var(--chrome);color:var(--ink);border:1px solid var(--line);border-radius:999px;box-shadow:0 6px 22px rgba(0,0,0,.18);white-space:nowrap}
-.rdpill button{min-width:46px;height:46px;border:0;border-radius:999px;background:none;color:var(--ink);font:600 14.5px/1 var(--ui);padding:0 16px;cursor:pointer;flex:none}
+.rdpill button{min-width:46px;min-height:46px;border:0;border-radius:999px;background:none;color:var(--ink);font:600 var(--sp14-5,14.5px)/1 var(--ui);padding:0 16px;cursor:pointer;flex:none}
 .rdpill button:active{background:var(--chrome-2)}
 .rdpill button:disabled{opacity:.35;cursor:default}
 .rdpill .rdseg,.rdpill .rdsize{display:flex;align-items:center;gap:2px}
 .rdpill .rdseg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
 .rdpill .rdsep{flex:none;width:1px;height:24px;background:var(--line);margin:0 3px}
-.rdpill .rdaa{font:700 17px/1 Tinos,'Times New Roman',serif;padding:0 13px}
+.rdpill .rdaa{font:700 var(--sp17,17px)/1 Tinos,'Times New Roman',serif;padding:0 13px}
 .rdpill .rdaa[aria-expanded="true"]{background:var(--accent-soft);color:var(--accent)}
 .rdpill .rdsize button{font-family:Tinos,'Times New Roman',serif;font-weight:700;padding:0 12px}
-.rdpill .rdsize .sm{font-size:14px}
-.rdpill .rdsize .lg{font-size:20px}
-.rdpill .rdval{min-width:50px;text-align:center;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.rdpill .rdsize .sm{font-size:var(--sp14,14px)}
+.rdpill .rdsize .lg{font-size:var(--sp20,20px)}
+.rdpill .rdval{min-width:50px;text-align:center;font-size:var(--sp14,14px);font-weight:600;font-variant-numeric:tabular-nums}
+/* larger text: what has no room in one line takes two (the two views, under them Aa), and each button is as wide as its line. An element
+   placed from the middle of the screen would be told it has half of it, so here it is placed from both sides. The line between the groups would
+   be left alone at the end of a line: the gap stands for it. "As round as it can be" would be half the height of two or three lines: the
+   corners are round about those of the buttons instead (their 23 px, the 4 px around them and the border), as they are on one line. */
+:root[data-text="larger"] .rdpill{left:8px;right:8px;width:fit-content;margin:0 auto;transform:none;flex-wrap:wrap;justify-content:center;gap:2px 11px;border-radius:28px}
+:root[data-text="larger"] .rdpill .rdseg{flex-wrap:wrap;justify-content:center}
+:root[data-text="larger"] .rdpill .rdseg button,:root[data-text="larger"] .rdpill .rdaa{flex:1 0 auto}
+/* ... and the two views give half of their side paddings to their words, by and by (16 px at 100 %, 8 px at 200 %, where the text
+   stops growing): "Чтение | Страница" then has one line on a 320 dp phone, not two, and the switch two, not three. A button is
+   never narrower than it is at 100 %: its words grow by more than the paddings give. */
+:root[data-text="larger"] .rdpill .rdseg button{padding:0 calc(24px - 8px * var(--x14-5,1))}
+:root[data-text="larger"] .rdpill .rdsep{display:none}
+/* ... and what the switch is higher than its 56 px, the page gets as a margin under its end: readPill writes it on .zwrap */
 .rdpill.busy .rdseg button[aria-pressed="true"]{color:transparent;background:var(--accent) radial-gradient(circle,var(--on-accent) 0 3px,transparent 3.5px) center/12px 12px no-repeat}
 #viewer.full .rdbar,#viewer:has(#findIn:focus) .rdbar{display:none}
 @media (prefers-reduced-motion:no-preference){.rdpill button{transition:background-color .15s,color .15s}}
@@ -355,9 +506,10 @@ table.grid td.ed{background:#FFF6CC}
 .sheet-wrap.editing table.grid td{cursor:cell}
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
 .tabs::-webkit-scrollbar{display:none}
-.tabs button{border:1px solid var(--line);background:var(--chrome);border-radius:8px;padding:7px 12px;font-size:13.5px;white-space:nowrap;cursor:pointer}
+.tabs button{border:1px solid var(--line);background:var(--chrome);border-radius:8px;padding:7px 12px;font-size:var(--sp13-5,13.5px);white-space:nowrap;cursor:pointer}
+:root[data-text="smaller"] .tabs button{min-height:33px}          /* not lower than at 100 % (.seg button) */
 .tabs button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
-.cellbar{flex:none;background:var(--chrome);border-top:1px solid var(--line);padding-block:7px;font-size:13.5px;display:flex;gap:10px;min-width:0;align-items:center}
+.cellbar{flex:none;background:var(--chrome);border-top:1px solid var(--line);padding-block:7px;font-size:var(--sp13-5,13.5px);display:flex;gap:10px;min-width:0;align-items:center}
 .cellbar b{color:var(--accent);font-variant-numeric:tabular-nums;flex:none}
 .cellbar span{min-width:0;overflow-wrap:anywhere;max-height:4.5em;overflow:auto}
 
@@ -384,11 +536,14 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 .audio-card .disc{width:120px;height:120px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;color:var(--accent)}
 .audio-card .disc svg{width:52px;height:52px}
 .info-card{max-width:520px;margin:32px auto;padding:24px 20px;background:var(--chrome);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center}
-.info-card .tag{min-width:64px;height:40px;font-size:14px;border-radius:10px}
-.info-card p{margin:0;color:var(--muted);line-height:1.5;font-size:14.5px}
+.info-card .tag{min-width:64px;min-height:40px;font-size:var(--sp14,14px);border-radius:10px}
+.info-card p{margin:0;color:var(--muted);line-height:1.5;font-size:var(--sp14-5,14.5px)}
 .info-card .acts{display:flex;flex-direction:column;gap:8px;width:100%}
+/* larger text: a file name without a space in it is broken rather than let out of the card */
+:root[data-text="larger"] .info-card>b,:root[data-text="larger"] .audio-card>b{max-width:100%;overflow-wrap:anywhere}
+:root[data-text="larger"] .info-card .btn,:root[data-text="larger"] .audio-card .btn{overflow-wrap:anywhere}          /* and a word wider than its button */
 .pw{display:flex;flex-direction:column;gap:10px;max-width:360px;margin:40px auto;padding:20px;background:var(--chrome);border:1px solid var(--line);border-radius:14px}
-.pw input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--paper);color:#000;font-size:16px}
+.pw input{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--paper);color:#000;font-size:var(--sp16,16px)}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
 
 /* ---------- viewer chrome: one menu sheet, floating page counter, zoom HUD, photos on black, night reading ---------- */
@@ -404,8 +559,28 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
   #editBtn #editLbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .v-top{gap:4px}
   .v-top .tt{padding-left:4px}
-  #vTag{min-width:36px;height:30px;padding:0 4px;font-size:10px;letter-spacing:.02em}
+  #vTag{min-width:36px;min-height:30px;padding:0 4px;font-size:var(--sp10,10px);letter-spacing:.02em}
 }
+/* The same on a wider screen while the text is larger: the 420 px grow as the words of the edit button do (14 sp). @media does not know
+   the text size, a container counts in letters of its own: 30 of 14 sp are those 420 px. All of it behind the mark: at 100 % and below
+   the viewer is no container and has no size of its own, the rule above alone decides (smaller text would only make a container give
+   way earlier than the screen does), and every rule that applies is the one of before large text. With larger text nothing takes
+   its size from #viewer: each of its parts has the body's again, or one of its own (.editbar, .cellbar, .zhud). A new part of the
+   viewer goes into this list, or has a size of its own.
+   The two blocks say the same and are changed together: tests/largetext-viewer.test.js holds them equal. */
+:root[data-text="larger"] #viewer{container:viewer/inline-size;font-size:var(--sp14,14px)}
+:root[data-text="larger"] .v-top,:root[data-text="larger"] .findbar,:root[data-text="larger"] .vbody,:root[data-text="larger"] .rdbar,:root[data-text="larger"] .vfoot,:root[data-text="larger"] .pgwrap{font-size:var(--sp15,15px)}
+@container viewer (max-width:29.99em){
+  #editBtn{width:42px;height:42px;padding:0;justify-content:center;border:0;border-radius:21px;background:none;color:var(--ink)}
+  #editBtn svg{width:22px;height:22px}
+  #editBtn.on{background:var(--accent);color:var(--on-accent)}
+  #editBtn #editLbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .v-top{gap:4px}
+  .v-top .tt{padding-left:4px}
+  #vTag{min-width:36px;min-height:30px;padding:0 4px;font-size:var(--sp10,10px);letter-spacing:.02em}
+}
+/* larger text: the name has room for fewer than 8 of its letters, and the facts under it say the type anyway (fitBar) */
+:root[data-text="larger"] #vTag.gone{position:absolute;visibility:hidden}
 .vsheet-back{position:fixed;inset:0;z-index:32;background:rgba(0,0,0,0);transition:background-color .2s ease;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
 .vsheet-back.open{background:rgba(0,0,0,.45)}
 .vsheet{width:100%;max-width:560px;max-height:calc(100% - 24px);display:flex;flex-direction:column;background:var(--chrome);color:var(--ink);border-radius:22px 22px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.3);
@@ -414,7 +589,7 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 .vs-handle{flex:none;height:22px;display:grid;place-items:center;touch-action:none;cursor:grab}
 .vs-handle::before{content:"";width:40px;height:4px;border-radius:2px;background:var(--line)}
 .vs-rows{overflow-y:auto;overscroll-behavior:contain;min-height:0}
-.vs-row{width:100%;min-height:52px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);display:flex;align-items:center;gap:14px;padding:4px 18px;text-align:left;font-size:16px;cursor:pointer}
+.vs-row{width:100%;min-height:52px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);display:flex;align-items:center;gap:14px;padding:4px 18px;text-align:left;font-size:var(--sp16,16px);cursor:pointer}
 .vs-row:last-child{border-bottom:0}
 .vs-row:active{background:var(--chrome-2)}
 .vs-row:focus-visible{outline-offset:-3px}
@@ -422,38 +597,59 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 .vs-row .vs-ic svg{width:21px;height:21px}
 .vs-row .vs-ic.fill svg path{fill:currentColor}
 .vs-row .vs-lbl{flex:1;min-width:0}
-.vs-row .vs-val{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vs-row .vs-val{color:var(--muted);font-size:var(--sp14,14px);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* larger text: a value that has no room beside its text in one line goes under it, where the text begins: the row's own padding takes the
+   icon in, so a second line starts there, and the icon with its gap counts as nothing, so a text as wide as the line stays beside it. The
+   icon stays in the middle of the text. A row with a switch is left alone: the switch never moves. */
+:root[data-text="larger"] .vs-row:has(.vs-val){flex-wrap:wrap;align-content:center;gap:2px 14px;padding-left:53px}
+:root[data-text="larger"] .vs-row:has(.vs-val) .vs-ic{margin-left:-35px}
+:root[data-text="larger"] .vs-row:has(.vs-val) .vs-lbl{flex-basis:auto;max-width:100%}
+:root[data-text="larger"] .vs-row .vs-val{white-space:normal}
+:root[data-text="larger"] .vs-row .vs-lbl{overflow-wrap:break-word}          /* a word wider than the whole line: not into the switch */
 .vs-sw{flex:none;width:46px;height:28px;border-radius:14px;background:var(--line);position:relative;transition:background-color .15s}
 .vs-sw::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:12px;background:var(--chrome);box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
 .vs-row[aria-checked="true"] .vs-sw{background:var(--accent)}
 .vs-row[aria-checked="true"] .vs-sw::after{transform:translateX(18px);background:var(--on-accent)}
 .vdlg{max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto}
-.vdlg h2{margin:0;font-size:17px;font-weight:600}
+.vdlg h2{margin:0;font-size:var(--sp17,17px);font-weight:600}
 /* landscape with the keyboard up: the dialog must still fit, buttons included */
 @media (max-height:430px){.dlg-back:has(.vdlg){padding:8px}.vdlg{gap:8px;padding:12px 16px;max-height:calc(100dvh - 16px)}}
-.vd-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 16px;margin:0;font-size:14.5px}
+.vd-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 16px;margin:0;font-size:var(--sp14-5,14.5px)}
 .vd-facts dt{color:var(--muted)}
 .vd-facts dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.vd-field{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
-.vd-field input{height:48px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--desk);color:var(--ink);font:18px var(--ui);font-variant-numeric:tabular-nums;outline:none}
+/* larger text in a narrow dialog (fewer than 17 letters wide): a value goes under its name, 2 px below it, and has the whole line */
+:root[data-text="larger"] .vd-facts{container-type:inline-size}
+@container (max-width:16.99em){
+  :root[data-text="larger"] .vd-facts dt,:root[data-text="larger"] .vd-facts dd{grid-column:1 / -1}
+  :root[data-text="larger"] .vd-facts dd{margin-top:-7px}
+}
+.vd-field{display:flex;flex-direction:column;gap:6px;font-size:var(--sp14,14px);color:var(--muted)}
+.vd-field input{min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--desk);color:var(--ink);font:var(--sp18,18px) var(--ui);font-variant-numeric:tabular-nums;outline:none}
 .vd-field input:focus{border-color:var(--accent)}
 .vd-field input[aria-invalid="true"]{border-color:var(--danger)}
-.vd-err{color:var(--danger);font-size:13.5px}
+.vd-err{color:var(--danger);font-size:var(--sp13-5,13.5px)}
 /* naming a favourite: a text field with a clear button inside it and a line that says what the name is for */
 .vd-in{position:relative;display:flex}
 .vd-in input{flex:1;min-width:0;padding-right:46px;font-variant-numeric:normal;text-overflow:ellipsis}
 .vd-clr{position:absolute;right:2px;top:2px;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:10px;background:none;color:var(--muted);cursor:pointer}
 .vd-clr svg{width:18px;height:18px}
-.vd-hint{margin:0;font-size:13px;line-height:1.4;color:var(--muted)}
+.vd-hint{margin:0;font-size:var(--sp13,13px);line-height:1.4;color:var(--muted)}
 .vd-acts{display:flex;gap:8px;justify-content:flex-end}
 .vd-acts .btn{min-height:44px;min-width:88px}
+/* Larger text: two buttons that do not fit side by side stand one under the other, both at the right edge and as wide as their
+   words (at the normal size they shrink and their words wrap). Both are as high as the filled one: its paddings and border,
+   34 px, and a line of its 16.5 sp, which a browser makes 1.18 to 1.25 of the size. (Lines of a wrapping row cannot be made
+   equally high otherwise; a button whose words need two lines, which is one wider than the whole dialog, is higher than the other.) */
+:root[data-text="larger"] .vd-acts{flex-wrap:wrap}
+:root[data-text="larger"] .vd-acts:has(.primary) .btn{min-height:calc(34px + var(--sp16-5,16.5px) * 1.26)}
 /* "7 / 12": floats over the pages, shown while scrolling, fades when reading */
 .pgwrap{position:absolute;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;pointer-events:none;z-index:4}
-.pgpill{height:44px;min-width:72px;padding:0 20px;border:0;border-radius:22px;background:var(--ink);color:var(--chrome);font:600 15px var(--ui);font-variant-numeric:tabular-nums;box-shadow:0 6px 20px rgba(0,0,0,.28);cursor:pointer;
+.pgpill{min-height:44px;min-width:72px;padding:0 20px;border:0;border-radius:22px;background:var(--ink);color:var(--chrome);font:600 var(--sp15,15px) var(--ui);font-variant-numeric:tabular-nums;box-shadow:0 6px 20px rgba(0,0,0,.28);cursor:pointer;
   opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s linear .35s}
 .pgpill.show,.pgpill:focus-visible{opacity:.94;visibility:visible;pointer-events:auto;transition:opacity .15s ease}
-/* zoom percentage while zooming: under the top bar, away from the fingers */
-.zhud{position:absolute;left:50%;top:72px;transform:translateX(-50%);z-index:4;pointer-events:none;background:rgba(20,26,24,.82);color:#fff;font:600 17px var(--ui);font-variant-numeric:tabular-nums;padding:9px 16px;border-radius:12px;
+/* zoom percentage while zooming: under the top bar, away from the fingers. 72 px at 100 %, of which 18 and 15 are the bar's two lines of text:
+   they grow, and the bar with them */
+.zhud{position:absolute;left:50%;top:calc(39px + 18px * var(--x15-5,1) + 15px * var(--x12,1));transform:translateX(-50%);z-index:4;pointer-events:none;background:rgba(20,26,24,.82);color:#fff;font:600 var(--sp17,17px) var(--ui);font-variant-numeric:tabular-nums;padding:9px 16px;border-radius:12px;
   opacity:0;transition:opacity .3s ease}
 .zhud.show{opacity:1;transition:opacity .08s}
 /* a photo sits on black, edge to edge; Back and ⋮ float over it */
@@ -888,7 +1084,7 @@ function renderFav(){
   ul.className = rows ? 'rlist' : favOpen ? 'shelf all' : 'shelf';
   ul.innerHTML = list.map((r, i) => {
     const d = detect(r.name, r.mime), missing = favAvail.get(r.uri) === false, tag = esc(tagFor(d));
-    if (rows) return `<li class="rrow" data-id="${esc(r.id)}">${rowHtml('f' + i, r, d, missing ? T(FAM[d.fam].name) + ' · ' + T('Oçib bölmaydi') : recentMeta(r, d, pos), '', ' fav-it', r.title)}</li>`;
+    if (rows) return `<li class="rrow" data-id="${esc(r.id)}">${rowHtml('f' + i, r, d, missing ? T(FAM[d.fam].name) + ' · ' + T('Oçib bölmaydi') : recentMeta(r, d, pos), '', ' fav-it' + (missing ? ' missing' : ''), r.title)}</li>`;
     return `<li data-id="${esc(r.id)}"><button class="cov fav-it${missing ? ' missing' : ''}" type="button" aria-describedby="hHold">`
       + `<span class="cov-pg" data-k="${esc(thumbKey(r))}" aria-hidden="true" data-noi18n><span class="cov-gen${d.fam === 'sheet' ? ' grid' : ''}"><b style="${tint(d.fam, 1)}">${tag}</b></span><span class="cov-chip" style="${tint(d.fam, 1)}">${tag}</span></span>`
       + `<span class="cov-n" data-noi18n>${esc(favLabel(r))}</span>${missing ? `<span class="fwarn">${WARN}${esc(T('Oçib bölmaydi'))}</span>` : ''}</button></li>`;
@@ -1192,6 +1388,24 @@ function errorText(err){
 const EDITABLE = ['docx','doc','rtf','odt','text','html','sheet','csv'];
 $('#backBtn').onclick = () => { if (!(window.bitikBackArchive && window.bitikBackArchive())) closeViewer(); };
 $('#editBtn').onclick = () => { if (!cur) return; if (cur.onEdit) cur.onEdit(); else openInEditor(); };
+/* Larger text: when the name would have room for fewer than 8 of its letters beside the type tag, the tag gives it its place; the line of
+   facts under the name says the type anyway (docs/large-text.md). CSS cannot ask how wide the tag's letters are, so this is measured. What
+   is asked does not depend on whether the tag is there now, so the answer cannot go back and forth; and nothing that is watched changes its
+   size when the tag goes. A bar that is not shown (full screen, a photo, the viewer closed) has nothing to measure: the tag stays as it
+   is and is asked about again when the bar is back. At 100 % and below nothing is measured and nothing is written. */
+function fitBar(){
+  const tag = $('#vTag'), tt = $('.v-top .tt');
+  let gone = false;
+  if (document.documentElement.dataset.text === 'larger') {
+    if (!tt.clientWidth || $('#viewer').classList.contains('photo')) return;
+    const gap = parseFloat(getComputedStyle(tt.parentNode).columnGap) || 0;
+    const room = tt.clientWidth - parseFloat(getComputedStyle(tt).paddingLeft) - (tag.classList.contains('gone') ? tag.offsetWidth + gap : 0);
+    gone = room < 8 * parseFloat(getComputedStyle($('#vName')).fontSize);
+  }
+  tag.classList.toggle('gone', gone);
+}
+if (window.ResizeObserver) { const ro = new ResizeObserver(fitBar); for (const e of [$('.v-top'), $('#vTag'), $('#editBtn')]) ro.observe(e); }
+document.addEventListener('bitik:text', fitBar);
 function openInEditor(){
   if (!cur) return;
   const base = cur.name.replace(/\.[^.]+$/, '');
@@ -1965,7 +2179,7 @@ VIEW.pdf = async function(password){
   return () => { io.disconnect(); vbody.removeEventListener('scroll', onScroll); pages.forEach(release); pdf.destroy(); pill.remove(); };
 };
 function askPassword(wrong){
-  vbody.innerHTML = `<form class="pw" id="pwForm"><b>PDF parol bilan himoyalangan</b><input id="pwIn" type="password" placeholder="Parol" autocomplete="off">${wrong ? '<span style="color:var(--danger);font-size:13.5px">Parol notöğri. Qayta kiriting.</span>' : ''}<button class="btn primary" type="submit">Oçiş</button></form>`;
+  vbody.innerHTML = `<form class="pw" id="pwForm"><b>PDF parol bilan himoyalangan</b><input id="pwIn" type="password" placeholder="Parol" autocomplete="off">${wrong ? '<span style="color:var(--danger);font-size:var(--sp13-5,13.5px)">Parol notöğri. Qayta kiriting.</span>' : ''}<button class="btn primary" type="submit">Oçiş</button></form>`;
   setTimeout(() => { const i = $('#pwIn'); if (i) i.focus(); }, 50);        // the prompt may be gone by then (Back, another file)
   $('#pwForm').onsubmit = async e => { e.preventDefault(); const pw = $('#pwIn').value; loading(); try { cleanup = await VIEW.pdf(pw); restorePos(); } catch (err) { logOpenErr('pdf.password', err); viewUnknown(errorText(err)); } };
   return null;
@@ -2115,9 +2329,22 @@ function readPill(o){
   const relang = () => sync();
   document.addEventListener('bitik:lang', relang);
   sync();
+  /* With larger text the switch can take two or three lines. The page then ends later by what the switch is higher than its one line of
+     56 px, so that the last line of the document can still be read above it: a margin under the page's wrapper, and the document itself is
+     not touched. It is written on that one element and only when it changes: a variable on #vbody, as this was at first, is inherited, so
+     every write had each element of the document styled again (a long one stood still for seconds on every tap that hides the bars). With
+     one line nothing is written at all, and never at 100 % and below, where one line is all there is. A switch that is not shown (full screen, the find field)
+     has no height and says nothing about the page: its margin stays, and the reader at the end of the text stays where they are. */
+  const end = () => vbody.querySelector(':scope > .zwrap');
+  const high = window.ResizeObserver ? new ResizeObserver(() => {
+    const h = pill.offsetHeight, page = end(); if (!h || !page) return;
+    const more = h > 56 && document.documentElement.dataset.text === 'larger' ? h - 56 + 'px' : '';
+    if (page.style.marginBottom !== more) page.style.marginBottom = more;
+  }) : null;
+  if (high) high.observe(pill);
   /* while fingers pinch: the size they have reached, before a long document is laid out again */
   const preview = s => { open(true); size.querySelector('.rdval').textContent = s + '%'; };
-  return { sync, open, preview, busy: on => { pill.classList.toggle('busy', on); pill.setAttribute('aria-busy', String(on)); }, destroy(){ document.removeEventListener('pointerdown', outside, true); document.removeEventListener('bitik:lang', relang); bar.remove(); } };
+  return { sync, open, preview, busy: on => { pill.classList.toggle('busy', on); pill.setAttribute('aria-busy', String(on)); }, destroy(){ document.removeEventListener('pointerdown', outside, true); document.removeEventListener('bitik:lang', relang); if (high) { high.disconnect(); const page = end(); if (page && page.style.marginBottom) page.style.marginBottom = ''; } bar.remove(); } };
 }
 
 /* Pinch in reading mode changes the text size in steps (each ~25% of finger spread is one step, with a tick), and the
@@ -2371,9 +2598,49 @@ async function showWordHtml(kind, u8){
     /* a page declaring windows-1251 that is not valid UTF-8 was already decoded as 1251 by decodeText */
     html = kind === 'wordxml' ? wordXmlToHtml(text) : text; }
   const d = new DOMParser().parseFromString(html, 'text/html');
-  const css = [...d.querySelectorAll('style')].map(x => x.textContent).join('\n');
+  let css = [...d.querySelectorAll('style')].map(x => x.textContent).join('\n');
   d.querySelectorAll('script,noscript,iframe,frame,frameset,object,embed,applet,link,meta,base,form,input,button,select,textarea,style,title,xml,template').forEach(e => e.remove());
   const tw = d.createTreeWalker(d.body, NodeFilter.SHOW_COMMENT); const cm = []; let c; while ((c = tw.nextNode())) cm.push(c); cm.forEach(x => x.remove());
+  /* The file's class names get names of their own, and the app's text sizes end where the document begins.
+     Classes. Left as they are, a class="note" or "btn primary" in the file takes the app's rules for .note and .btn: a look that
+     is not the file's, and text of a document that follows the phone's font size, which no document may (docs/large-text.md).
+     Every class of this page's style sheet is such a name. Those that restyle an element by themselves and that a file may well
+     have: note, btn (with primary, small), tag, pill, toast, dlg, paper, code, tabs, seg, pages, slides, media, loading, spin,
+     screen, pane, vh, sr-only, grid on a table, i on an svg. An element with such a class is the one thing in a file that looks
+     other than it did before large text: it has lost a look that was never the file's own.
+     A rule of the file that asks for a class by attribute ([class^="Mso"], [class~="keep"], p[class="exact"]) is asked of the
+     attribute as the file wrote it, which a file with such a rule keeps beside the new names (data-bd-class): the same elements
+     as before, whatever the rule asks.
+     Ids stay, because links inside the file go to them; only an id that an element of the app has too is renamed (the app's rule
+     for it must not reach the file either).
+     Text sizes. The file's variables are the file's and keep their names. The app's (--sp8 ... --x40: web/textsize.js sets them on
+     <html>, so a document would inherit them) are taken away again on .zin, around the page, where no rule of the file reaches:
+     to a var() in the file that names one of them, however it is spelt, there is no such thing, and the value behind the comma
+     counts, as it did before the app had these names. */
+  const NS = 'bd-', OWN = 'data-bd-class', taken = new Set(), all = [...d.body.querySelectorAll('*')];
+  let byAttr = false;
+  all.forEach(el => { const id = el.getAttribute('id'); if (id && document.getElementById(id)) { taken.add(id); el.setAttribute('id', NS + id); } });
+  if (taken.size) d.body.querySelectorAll('a[href^="#"]').forEach(a => { const to = a.getAttribute('href').slice(1); if (taken.has(to)) a.setAttribute('href', '#' + NS + to); });
+  if (css.trim() && typeof CSSStyleSheet !== 'undefined') try {
+    /* the same names in the file's own rules: every .class, [class...] with a value, and #id where the id was renamed (not in a string) */
+    const own = sel => { let out = '', q = '', deep = 0;
+      for (let i = 0; i < sel.length; i++) { const ch = sel[i]; out += ch;
+        if (q) { if (ch === '\\') out += sel[++i] || ''; else if (ch === q) q = ''; continue; }
+        if (ch === '"' || ch === "'") q = ch; else if (ch === ']') deep--;
+        else if (ch === '[') { const m = /^\[\s*(?:\*?\|)?class(?=\s*[~|^$*]?=)/i.exec(sel.slice(i)); if (m) { out += OWN; i += m[0].length - 1; byAttr = true; } deep++; }
+        else if (ch === '\\') out += sel[++i] || '';
+        else if (!deep && ch === '.' && /[^\s\d.#:>+~,()[\]]/.test(sel[i + 1] || ' ')) out += NS;
+        else if (!deep && ch === '#') { const m = /^(?:[\w-]|[^\x00-\x7f])+/.exec(sel.slice(i + 1)); if (m && taken.has(m[0])) out += NS; } }
+      return out; };
+    const sheet = new CSSStyleSheet(); sheet.replaceSync(css.replace(/@import[^;]+;/g, ''));
+    const walk = rules => { for (const r of rules) { if (r.type === 1) r.selectorText = own(r.selectorText); else if (r.cssRules) walk(r.cssRules); } };
+    walk(sheet.cssRules); css = [...sheet.cssRules].map(r => r.cssText).join('\n');
+  } catch { css = ''; byAttr = false; }
+  all.forEach(el => {
+    const cls = el.getAttribute('class');
+    if (byAttr) { if (cls === null) el.removeAttribute(OWN); else el.setAttribute(OWN, cls); }
+    if (cls) el.setAttribute('class', cls.replace(/[^ \t\n\f\r]+/g, x => NS + x));
+  });
   d.body.querySelectorAll('*').forEach(el => {
     for (const a of [...el.attributes]) if (/^on/i.test(a.name)) el.removeAttribute(a.name);
     if (el.tagName === 'A') { const href = el.getAttribute('href') || ''; if (!/^(https?:|mailto:|tel:|#)/i.test(href.trim())) el.removeAttribute('href'); else el.setAttribute('rel', 'noopener'); }
@@ -2381,7 +2648,8 @@ async function showWordHtml(kind, u8){
   });
   const scoped = scopeCss(css, '.paper.wdoc');
   vbody.innerHTML = ZW('<div class="paper wdoc"></div>');
-  if (scoped) { const st = document.createElement('style'); st.textContent = scoped; vbody.prepend(st); }
+  const sizes = window.BitikText && window.BitikText.names;          // without web/textsize.js there are none to take away
+  const st = document.createElement('style'); st.textContent = `.zin{${(Array.isArray(sizes) ? sizes : []).map(n => n + ':initial').join(';')}}\n${scoped}`; vbody.prepend(st);
   const paper = vbody.querySelector('.wdoc');
   paper.append(...[...d.body.childNodes].map(n => document.adoptNode(n)));
   if (!paper.textContent.trim() && !paper.querySelector('img,table')) throw new Error('empty');
@@ -2946,7 +3214,7 @@ VIEW.image = async function(){
 /* ---------- video & audio ---------- */
 function nativePlayerCard(){
   const play = () => NATIVE.playMedia(cur.token);
-  vbody.innerHTML = `<div class="gut"><div class="audio-card"><button class="disc" id="playDisc" aria-label="Ijro etiş" style="border:0;cursor:pointer">${svgI('<path d="M8 5v14l11-7z" fill="currentColor"/>')}</button><b>${esc(cur.name)}</b><p style="margin:0;color:var(--muted);font-size:14px">${fmtSize(cur.size)} · telefon pleyerida oçiladi</p><button class="btn primary" id="playBtn" style="width:100%">Ijro etiş</button></div></div>`;
+  vbody.innerHTML = `<div class="gut"><div class="audio-card"><button class="disc" id="playDisc" aria-label="Ijro etiş" style="border:0;cursor:pointer">${svgI('<path d="M8 5v14l11-7z" fill="currentColor"/>')}</button><b>${esc(cur.name)}</b><p style="margin:0;color:var(--muted);font-size:var(--sp14,14px)">${fmtSize(cur.size)} · telefon pleyerida oçiladi</p><button class="btn primary" id="playBtn" style="width:100%">Ijro etiş</button></div></div>`;
   $('#playBtn').onclick = play; $('#playDisc').onclick = play;
   return play;
 }
@@ -3070,7 +3338,7 @@ VIEW.archive = async function(){
 };
 function stripCur(){ const { d, buf, restore, arc, ...f } = cur; return f; }
 function askArchivePassword(wrong){
-  vbody.innerHTML = `<form class="pw" id="pwForm"><b>${esc(T('Arxiv parol bilan himoyalangan'))}</b><input id="pwIn" type="password" placeholder="${esc(T('Parol'))}" autocomplete="off">${wrong ? `<span style="color:var(--danger);font-size:13.5px">${esc(T('Parol notöğri yoki bu şifrlaş turi qöllab-quvvatlanmaydi.'))}</span>` : ''}<button class="btn primary" type="submit">${esc(T('Oçiş'))}</button></form>`;
+  vbody.innerHTML = `<form class="pw" id="pwForm"><b>${esc(T('Arxiv parol bilan himoyalangan'))}</b><input id="pwIn" type="password" placeholder="${esc(T('Parol'))}" autocomplete="off">${wrong ? `<span style="color:var(--danger);font-size:var(--sp13-5,13.5px)">${esc(T('Parol notöğri yoki bu şifrlaş turi qöllab-quvvatlanmaydi.'))}</span>` : ''}<button class="btn primary" type="submit">${esc(T('Oçiş'))}</button></form>`;
   setTimeout(() => { const i = $('#pwIn'); if (i) i.focus(); }, 50);        // the prompt may be gone by then (Back, another file)
   $('#pwForm').onsubmit = async e => {
     e.preventDefault(); const pw = $('#pwIn').value; const a = cur.arcPending; loading();
@@ -3157,6 +3425,7 @@ function diagText(){
     nat.sdk ? `Android ${nat.android} (API ${nat.sdk}) · ${nat.maker || ''} ${nat.model || ''}`.trim() : 'Android: -',
     nat.webview ? `WebView ${nat.webview} ${nat.webviewVersion || ''}`.trim() : `WebView: ${chrome ? 'Chrome ' + chrome : '-'}`,
     `Locale ${nat.locale || navigator.language || '-'} · UI ${window.I18N ? I18N.lang : '-'} · ${innerWidth}×${innerHeight} @${+(devicePixelRatio || 1).toFixed(2)}${(window.BitikTheme ? BitikTheme.isDark() : matchMedia('(prefers-color-scheme: dark)').matches) ? ' · dark' : ''}${window.BitikTheme && BitikTheme.mode !== 'system' ? ' (set)' : ''}`,
+    sizeText(),
     `Time ${ts(Date.now()).slice(0, 16)} ${tz()}`
   ];
   const block = (title, list) => {
@@ -3171,6 +3440,11 @@ function diagText(){
   block('Page errors', js);
   if (NATIVE) block('Android errors', an);
   return { text: lines.join('\n'), count: js.length + an.length };
+}
+/* how large the interface's text is; the phone's own setting too where the app does not go along with it (TextSizes.kt) */
+function sizeText(){
+  const s = window.BitikText || { scale: 1, phone: 1 }, n = Math.round(s.scale * 100), p = Math.round(s.phone * 100);
+  return n === p ? T('Şrift ölçami: {n}%', { n }) : T('Şrift ölçami: {n}% (telefon sozlamasida {p}%)', { n, p });
 }
 /* the native copy of the stored data, in counts only: what is here, or "in the copy / here" where they differ */
 function syncText(r){
@@ -3267,6 +3541,7 @@ async function reopenEntry(me, path){
 /* ---------- start ---------- */
 /* the language changed in place: lists built in code (dates, counts) are built again */
 document.addEventListener('bitik:lang', () => { renderRecent(); renderFav(); syncFavBtn(); if (dlgEl && dlgEl.renderDiag) dlgEl.renderDiag(); });
+document.addEventListener('bitik:text', () => { if (dlgEl && dlgEl.renderDiag) dlgEl.renderDiag(); });
 document.addEventListener('bitik:lang', paintSettings);
 document.addEventListener('bitik:theme', () => { syncBars(); paintSettings(); });
 /* Back and Escape on the home screen: the language menu, then the search, then Settings */

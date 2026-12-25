@@ -22,6 +22,13 @@ class ViewerComponentsTest {
         }
     }
 
+    @Test fun `with larger text it keeps its words only in a window as much wider`() {
+        assertEquals(ViewerBarFit.Narrow, ViewerBarFit.of(599.dp, growth = 26f / 14))
+        assertEquals(ViewerBarFit.Wide, ViewerBarFit.of(800.dp, growth = 26f / 14))
+        assertEquals(ViewerBarFit.Narrow, ViewerBarFit.of(419.dp, growth = .85f), "smaller text does not bring the wide bar to a narrow phone")
+        assertEquals(ViewerBarFit.Wide, ViewerBarFit.of(420.dp, growth = .85f))
+    }
+
     /** The bar's width comes in whole pixels: a phone of exactly 420 dp must not fall to the narrow side by a rounding. */
     @Test fun `420 dp in pixels are still 420 dp`() {
         for ((px, density) in listOf(420 to 1f, 840 to 2f, 1155 to 2.75f, 1260 to 3f, 1470 to 3.5f, 1680 to 4f))
@@ -29,6 +36,23 @@ class ViewerComponentsTest {
                 assertEquals(ViewerBarFit.Wide, ViewerBarFit.of(px.toDp()), "$px px at $density")
                 assertEquals(ViewerBarFit.Narrow, ViewerBarFit.of((px - 1).toDp()), "${px - 1} px at $density")
             }
+    }
+
+    /**
+     * The web's `fitBar`: above 100 % only, and by eight letters of the name's own size (15.5 sp). [titleBox] is the name's box with its
+     * paddings while the tag is there: 4 + 4 + 4 dp in the narrow bar, 6 + 6 in the wide one.
+     */
+    @Test fun `with larger text the type makes room for a name that has room for fewer than eight letters`() {
+        fun gone(scale: Float, titleDp: Float, fit: ViewerBarFit = ViewerBarFit.Narrow) = with(Density(2.625f, scale)) { viewerTagGone((titleDp * density).toInt(), fit) }
+        for (dp in listOf(0f, 20f, 100f, 300f)) for (scale in listOf(.85f, 1f)) assertFalse(gone(scale, dp), "$dp dp at $scale: at the normal size and below nothing moves")
+        // 15.5 sp are 27.5 dp at 200 % on Android 15 (tests/fixtures/font-scale.json): 8 letters are 220 dp, and 12 dp of the box are paddings
+        assertTrue(gone(2f, 231.5f)); assertFalse(gone(2f, 232.5f))
+        // at 130 % 19.85 dp: 158.8 dp
+        assertTrue(gone(1.3f, 170f)); assertFalse(gone(1.3f, 171.5f))
+        // 320 dp at 200 % with a tag of five letters: nothing like 232 dp is left beside Back, the tag and ⋮
+        assertTrue(gone(2f, 320f - 16f - 42f - 60f - 42f))
+        // the wide bar has 6 + 6 dp of paddings, the same sum
+        assertTrue(gone(2f, 231.5f, ViewerBarFit.Wide)); assertFalse(gone(2f, 232.5f, ViewerBarFit.Wide))
     }
 
     @Test fun `the narrow bar is packed tighter`() {

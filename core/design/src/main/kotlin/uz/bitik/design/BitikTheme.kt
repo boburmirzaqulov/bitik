@@ -8,7 +8,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import kotlin.math.floor
@@ -21,8 +23,10 @@ val LocalBitikColors = staticCompositionLocalOf<BitikColors> { error("Wrap the c
  *
  * [dark] is only applied here. Who decides it (the phone's mode or the user's choice in Settings) is the app's business.
  *
- * [fontScale] is 1 because the web screens ignore the system font size today (see [BitikType]). To let native text follow
- * it, pass `LocalDensity.current.fontScale`: one place to change, and a visible change of the interface.
+ * [fontScale] is the phone's font size and follows it by itself. Give a number only to pin it, in a preview or a test: text is then
+ * as large as on THIS phone set to that number. A theme inside another one goes on with the outer one's, pinned or not.
+ * The sizes are the phone's own, which Compose's are not on every phone: the theme asks the phone ([phoneSizes]) and makes Compose
+ * convert as it does ([PhoneText]). What grows with the text and what does not is in `core/design/README.md`.
  * Dialogs and popups: [BitikDialog] and [BitikPopup], which carry the theme into their window.
  *
  * It also replaces what Compose does by itself without Material: a pressed `clickable` turns 30 % black (here nothing:
@@ -30,12 +34,21 @@ val LocalBitikColors = staticCompositionLocalOf<BitikColors> { error("Wrap the c
  * see [BitikColors.caret].
  */
 @Composable
-fun BitikTheme(dark: Boolean, fontScale: Float = 1f, content: @Composable () -> Unit) {
+fun BitikTheme(dark: Boolean, fontScale: Float = LocalDensity.current.fontScale, content: @Composable () -> Unit) {
     val density = LocalDensity.current.density
+    val context = LocalContext.current
+    // The renderer of the previews is no phone: it calls itself Android 13 and answers with the table of the Android it was built from
+    // (16 today, seen once). It is not asked, so that its pictures do not change with it: they show Compose's own sizes, which are
+    // those of Android 15 and later (FontScaleFixtureTest; PreviewsHaveTheNewestSizes in the gallery).
+    val preview = LocalInspectionMode.current
     val colors = if (dark) BitikColors.Dark else BitikColors.Light
+    val text = remember(density, fontScale, context, preview) {
+        if (preview) PhoneText(density, fontScale, android = Int.MAX_VALUE) else PhoneText(density, fontScale) { phoneSizes(context, it) }
+    }
+    text.hold()          // every time, not once: see there
     CompositionLocalProvider(
         LocalBitikColors provides colors,
-        LocalDensity provides remember(density, fontScale) { Density(density, fontScale) },
+        LocalDensity provides text.density,
         LocalIndication provides BitikPress.none,
         LocalTextSelectionColors provides remember(colors) { TextSelectionColors(handleColor = colors.accent, backgroundColor = colors.selection) },
         content = content,

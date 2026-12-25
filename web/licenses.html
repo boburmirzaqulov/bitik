@@ -1,25 +1,28 @@
 <!doctype html>
 <html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Litsenziyalar</title><script src="theme.js"></script><link rel="stylesheet" href="fonts/fonts.css">
+<title>Litsenziyalar</title><script src="theme.js"></script><script src="textsize.js"></script><link rel="stylesheet" href="fonts/fonts.css">
 <style>
 :root{--L:initial;--D: ;--bg:var(--L,#E4E8E6) var(--D,#111816);--card:var(--L,#F8F9F8) var(--D,#19211F);--ink:var(--L,#1A2422) var(--D,#E3EAE8);--muted:var(--L,#5C6966) var(--D,#93A19D);--line:var(--L,#D2D9D6) var(--D,#2F3B38);--accent:var(--L,#0F6E7A) var(--D,#52B5BE);--chrome:var(--L,#F8F9F8) var(--D,#19211F);--chrome-2:var(--L,#EDF1EF) var(--D,#232D2A);--accent-soft:var(--L,#D5EBEC) var(--D,#1D3A3D);--ui:"Golos Text",system-ui,sans-serif}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--L: ;--D:initial;color-scheme:dark}}
 :root[data-theme="dark"]{--L: ;--D:initial;color-scheme:dark}
-*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--ui)}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:var(--sp15,15px)/1.5 var(--ui)}
 .top{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:8px 12px}
 .top a{display:grid;place-items:center;width:42px;height:42px;border-radius:10px;color:var(--ink)}
-.top h1{font-size:17px;margin:0;font-weight:600}
+:root[data-text="larger"] .top a{flex:none}          /* a title in two lines does not squeeze the Back button */
+.top h1{font-size:var(--sp17,17px);margin:0;font-weight:600}
 main{max-width:760px;margin:0 auto;padding:12px 16px 40px}
-h2{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:20px 0 8px}
+h2{font-size:var(--sp13,13px);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:20px 0 8px}
 details{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:0 0 8px;padding:0 14px}
-summary{padding:12px 0;cursor:pointer} .lic{color:var(--accent);font-size:13px;margin-left:6px}
-.src{margin:0 0 8px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 ui-monospace,monospace;color:var(--muted);margin:0 0 14px}
+summary{padding:12px 0;cursor:pointer} .lic{color:var(--accent);font-size:var(--sp13,13px);margin-left:6px}
+.src{margin:0 0 8px;color:var(--muted);font-size:var(--sp13,13px);overflow-wrap:anywhere}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:var(--sp12,12px)/1.5 ui-monospace,monospace;color:var(--muted);margin:0 0 14px}
 p.intro{color:var(--muted)}
+/* smaller text: a line is no lower than at 100 % (46.5 px: 12 px above and below a line of 1.5 em); the paddings take what the line gives up */
+:root[data-text="smaller"] summary{padding-block:calc(23.25px - .75em)}
 </style></head><body>
-<div class="top"><a href="index.html" aria-label="Orqaga"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><h1>Ochiq kodli litsenziyalar</h1></div>
+<div class="top"><a href="index.html" aria-label="Orqaga"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><h1>Oçiq kodli litsenziyalar</h1></div>
 <main>
-<p class="intro">Bitik quyidagi ochiq kodli dasturlar va shriftlardan foydalanadi. Ularning mualliflariga rahmat.</p>
+<p class="intro">Bitik quyidagi oçiq kodli dasturlar va şriftlardan foydalanadi. Ularning mualliflariga rahmat.</p>
 <h2>Kutubxonalar</h2>
 <details><summary><b>PDF.js</b> 3.11.174 <span class="lic">Apache-2.0</span></summary><p class="src">https://github.com/mozilla/pdf.js</p><pre>Copyright Mozilla Foundation. Licensed under the Apache License, Version 2.0 (full text below).</pre></details>
 <details><summary><b>SheetJS Community Edition</b> 0.20.3 <span class="lic">Apache-2.0</span></summary><p class="src">https://sheetjs.com</p><pre>Copyright SheetJS LLC. Licensed under the Apache License, Version 2.0 (full text below).</pre></details>
@@ -738,7 +741,7 @@ THE SOFTWARE IS PROVIDED &quot;AS IS&quot; AND THE AUTHOR DISCLAIMS ALL WARRANTI
 <details><summary><b>AndroidX Annotation</b> 1.9.1 <span class="lic">Apache-2.0</span></summary><p class="src">https://developer.android.com/jetpack/androidx/releases/annotation</p><pre>Copyright The Android Open Source Project. Licensed under the Apache License, Version 2.0 (full text below).</pre></details>
 <details><summary><b>AndroidX Architecture Core</b> 2.2.0 <span class="lic">Apache-2.0</span></summary><p class="src">https://developer.android.com/jetpack/androidx/releases/arch-core</p><pre>Copyright The Android Open Source Project. Licensed under the Apache License, Version 2.0 (full text below).</pre></details>
 
-<h2>Shriftlar</h2>
+<h2>Şriftlar</h2>
 <details><summary><b>Golos Text</b> <span class="lic">OFL-1.1</span></summary><pre>Copyright 2019 The Golos Text Project Authors (https://github.com/googlefonts/golos-text)</pre></details>
 <details><summary><b>Tinos</b> <span class="lic">OFL-1.1</span></summary><pre>Copyright 2026 The Tinos Project Authors (https://github.com/googlefonts/tinos) Tinos-Italic.ttf: Copyright 2026 The Tinos Project Authors (https://github.com/googlefonts/tinos) Tinos-Bold.ttf: Copyright 2026 The Tinos Project Authors (https://github.com/googlefonts/tinos) Tinos-BoldItalic.ttf: Copyright 2026 The Tinos Project Authors (https://github.com/googlefonts/tinos)</pre></details>
 <details><summary><b>Arimo</b> <span class="lic">OFL-1.1</span></summary><pre>Copyright 2020 The Arimo Project Authors (https://github.com/googlefonts/arimo) Arimo-Italic[wght].ttf: Copyright 2020 The Arimo Project Authors (https://github.com/googlefonts/arimo)</pre></details>

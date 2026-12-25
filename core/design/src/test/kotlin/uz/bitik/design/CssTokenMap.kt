@@ -100,6 +100,7 @@ val DECLARED_ELSEWHERE: Map<String, Map<String, String>> = mapOf(
     "@dark :root:not([data-theme=\"light\"])" to mapOf("--L" to "", "--D" to "initial"),
     ":root[data-theme=\"dark\"]" to mapOf("--L" to "", "--D" to "initial"),
     ".shelf" to mapOf("--cw" to "SIZES"),
+    ":root[data-text=\"larger\"] .shelf" to mapOf("--cw" to "SIZES"),          // larger text: a wider cover (GROWING)
 )
 
 /** Custom properties of the editor's :root that differ from web/index.html. The editor stays a web page. */
@@ -152,6 +153,9 @@ class TextUse(val token: String, vararg val rules: String)
 
 val TEXT = listOf(
     TextUse("type.body", "body"),
+    // larger text: #viewer is 14 sp only to be asked how many letters of the edit button it is wide; each of its parts has the body's size back
+    TextUse("type.body", "body", ":root[data-text=\"larger\"] #viewer",
+        ":root[data-text=\"larger\"] .v-top,:root[data-text=\"larger\"] .findbar,:root[data-text=\"larger\"] .vbody,:root[data-text=\"larger\"] .rdbar,:root[data-text=\"larger\"] .vfoot,:root[data-text=\"larger\"] .pgwrap"),
     TextUse("type.body", "body", "button,input,select"),
     TextUse("type.body", "body", ".s-row,.s-sw"),
     TextUse("type.body", "body", ".findbar input"),
@@ -208,9 +212,12 @@ val TEXT = listOf(
     TextUse("type.switchHint", "body", ".s-row,.s-sw", ".s-t small"),
     TextUse("type.tag", "body", ".tag"),
     TextUse("type.tagNarrow", "body", ".tag", "@narrow #vTag"),
+    TextUse("type.tagNarrow", "body", ".tag", "@narrow-text #vTag"),
     TextUse("type.tagLarge", "body", ".tag", ".info-card .tag"),
     TextUse("type.fileTile", "body", ".ft"),
     TextUse("type.firstRunTile", "body", ".h-tiles b"),
+    // larger text: the first-run page is given the size of these letters, so that its container query counts in them; nothing else inherits it
+    TextUse("type.firstRunTile", "body", ":root[data-text=\"larger\"] .h-first", ".h-tiles b"),
     TextUse("type.coverTag", "body", ".cov-gen b"),
     TextUse("type.coverChip", "body", ".cov-chip"),
     TextUse("type.coverName", "body", ".cov-n"),
@@ -252,6 +259,7 @@ val RADII = listOf(
     RuleValue("shapes.roundButton", ".hbtn", "border-radius"),
     RuleValue("shapes.roundButton", "#viewer.photo #backBtn,#viewer.photo #moreBtn", "border-radius"),
     RuleValue("shapes.editIconButton", "@narrow #editBtn", "border-radius"),
+    RuleValue("shapes.editIconButton", "@narrow-text #editBtn", "border-radius"),
     RuleValue("shapes.textButton", ".sh-all", "border-radius"),
     RuleValue("shapes.crumb", ".crumbs button", "border-radius"),
     RuleValue("shapes.fab", ".h-fab>button", "border-radius"),
@@ -349,8 +357,12 @@ val PRESSED = mapOf(
 /** The media queries of the CSS and their short names in these maps. */
 val MEDIA: Map<String, String> = mapOf(
     "@media (max-width:419.98px)" to "@narrow",                    // dimens.narrowScreen
+    // the same limit while the text is larger: 30 letters of the edit button's 14 sp (docs/large-text.md); CssDrift.mediaQueries holds the two together
+    "@container viewer (max-width:29.99em)" to "@narrow-text",
+    "@container (max-width:16.99em)" to "@facts-narrow",            // file facts in a dialog narrower than 17 of its letters
     "@media (min-width:700px)" to "@wide",                         // dimens.wideScreen
     "@media (max-height:430px)" to "@low",                         // dimens.lowScreen
+    "@container (max-width:21.99em)" to "@sheetsInARow",           // larger text, first run: no room for the fan of three sheets, 22 times their letters' size
     "@media (prefers-color-scheme: dark)" to "@dark",
     "@media (prefers-reduced-motion:reduce)" to "@reduced",        // see BitikMotion
     "@media (prefers-reduced-motion:no-preference)" to "@motion",
@@ -387,6 +399,7 @@ val NOT_NATIVE: Map<String, String> = mapOf(
     ".slide-card*" to "a slide: web engine",
     "table.grid*" to "a sheet: web engine",
     ".docxhost*" to "Word pages: web engine",
+    ".zin" to "the box around every document that zooms with it: web engine",
     "#viewer.night .docxhost*" to "Word pages: web engine", "#viewer.night .paper*" to "a text document's page: web engine",
     "#viewer.night .night-page*" to "a slide or a sheet: web engine",
     "iframe.htmlview" to "an HTML file: web engine",

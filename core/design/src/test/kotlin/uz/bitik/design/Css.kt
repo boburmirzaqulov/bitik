@@ -12,7 +12,7 @@ class CssRule(val media: String, val selector: String, val declarations: List<Pa
 
 /**
  * As much of a CSS parser as the design tokens need. It must fail loudly rather than skip what it does not understand:
- * at-rules other than `@media` and `@keyframes`, and rules nested in rules, are an error.
+ * at-rules other than `@media`, `@container` (taken like a media query) and `@keyframes`, and rules nested in rules, are an error.
  */
 object Css {
     fun parse(css: String): List<CssRule> = parse(css.replace(Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL), ""), "")
@@ -32,7 +32,7 @@ object Css {
             val head = css.substring(i, open).trim().replace(Regex("""\s+"""), " ")
             val body = css.substring(open + 1, end - 1)
             when {
-                head.startsWith("@media") -> { require(media.isEmpty()) { "a media query in a media query: $head" }; out += parse(body, head) }
+                head.startsWith("@media") || head.startsWith("@container") -> { require(media.isEmpty()) { "a media query in a media query: $head" }; out += parse(body, head) }
                 head.startsWith("@keyframes") -> out += CssRule(media, head, listOf("" to body.trim()))
                 else -> {
                     require('@' !in head) { "the test does not understand `$head`" }
@@ -79,6 +79,67 @@ object Css {
     /** A length, a percentage or an angle: something with a unit. (`0` alone has none.) */
     fun hasLength(value: String) = LENGTH.containsMatchIn(value)
     private val LENGTH = Regex("""(?<![\w#.])(?:\d+\.?\d*|\.\d+)(?:px|r?em|ex|ch|lh|pt|pc|[cm]m|in|Q|[sld]?v(?:w|h|i|b|min|max)|cq\w+|%|deg|turn|rad)(?![\w])""")
+}
+
+/**
+ * The web's notation for a text size that follows the phone: `var(--sp15,15px)` is 15 sp (web/textsize.js,
+ * docs/large-text.md). The tokens are the sizes at 100 %, so the CSS is compared as it is there: the px behind the comma.
+ * A length that follows a text size, `calc(36px * var(--x10,1))`, becomes what it comes to at 100 % too, `36px`.
+ */
+object CssSp {
+    private val SP = Regex("""var\(\s*--(sp|x)(?=[\d,)])([^,()]*?)\s*(?:,\s*([^()]*?)\s*)?\)""")
+
+    /** [text] (a style sheet or a whole page) as it is at 100 %. What is not written as it must be goes to [problem]. */
+    fun at100(text: String, problem: (String) -> Unit): String {
+        // calc() first, while it can still be seen that it follows a text size
+        val out = StringBuilder()
+        var from = 0
+        while (true) {
+            val at = text.indexOf("calc(", from)
+            if (at < 0) break
+            val end = CssScope.closing(text, at + 4)
+            val calc = text.substring(at, end)
+            out.append(text, from, at)
+            out.append(if (SP.containsMatchIn(calc)) evaluate(plain(calc, problem)) else calc)
+            from = end
+        }
+        return plain(out.append(text.substring(from)).toString(), problem)
+    }
+
+    private fun plain(text: String, problem: (String) -> Unit) = SP.replace(text) { m ->
+        val (kind, name, px) = m.destructured
+        if (kind == "x") {
+            if (!Regex("""\d+(?:-5)?""").matches(name) || px != "1") problem("`${m.value}`: how much larger a text of N sp is must be written like var(--x15-5,1)")
+            "1"
+        } else if (Regex("""\d+(?:\.5)?px""").matches(px) && name == px.removeSuffix("px").replace('.', '-')) px
+        else { problem("`${m.value}`: the name and the size at 100 % must be the same number, like var(--sp15-5,15.5px)"); px.ifEmpty { "0px" } }
+    }
+
+    /** A sum of px and plain numbers, worked out; anything else (`100%`, `env()`, `vw`) stays as it is written. */
+    private fun evaluate(calc: String): String {
+        val s = calc.removePrefix("calc")
+        if (!Regex("""(?:[\d.]+(?:px)?|[-+*/()\s])+""").matches(s)) return calc
+        var i = 0
+        fun space() { while (i < s.length && s[i].isWhitespace()) i++ }
+        lateinit var sum: () -> Double
+        fun value(): Double {
+            space()
+            if (s[i] == '-') { i++; return -value() }
+            if (s[i] == '(') { i++; val v = sum(); space(); require(s[i++] == ')') { calc }; return v }
+            val m = requireNotNull(Regex("""([\d.]+)(?:px)?""").matchAt(s, i)) { calc }
+            i = m.range.last + 1
+            return m.groupValues[1].toDouble()
+        }
+        fun product(): Double {
+            var v = value()
+            while (true) { space(); when (s.getOrNull(i)) { '*' -> { i++; v *= value() }; '/' -> { i++; v /= value() }; else -> return v } }
+        }
+        sum = { var v = product(); while (true) { space(); when (s.getOrNull(i)) { '+' -> { i++; v += product() }; '-' -> { i++; v -= product() }; else -> break } }; v }
+        val v = sum()
+        space()
+        require(i == s.length) { "not understood: $calc" }
+        return v.toBigDecimal().setScale(4, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + "px"
+    }
 }
 
 /** Resolves values for one theme: `var(--name)`, and the pairs `var(--L,light) var(--D,dark)`. */

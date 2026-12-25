@@ -24,6 +24,7 @@ lotin ↔ kirill oʻgirish, eski ↔ yangi alifboga oʻtkazish.
 | `core/design/` | Dizayn tizimi Jetpack Composeʼda: ranglar, shriftlar, oʻlchamlar, soyalar, ikonkalar (veb ilovaning oʻz SVGʼlaridan) va komponentlar (`components/`). Qiymatlar veb ilovaning CSSʼi bilan test orqali bogʻlangan. Batafsil: [core/design/README.md](core/design/README.md) |
 | `core/data/` | Native ombor (Room): soʻnggi fayllar, tanlanganlar, oʻqish joylari, sozlamalar. Hozircha `localStorage` ning nusxasi (pastga qarang) |
 | `web/mirror.js` | Sahifadagi `localStorage` oʻzgarishlarini native omborga yuboradi |
+| `web/textsize.js` | Interfeys matni telefon sozlamasidagi shrift oʻlchamiga ergashadi (hujjatning oʻzi emas): oʻlchamlarni telefondan soʻrab oladi. Qoidalar va CSS yozish tartibi: [docs/large-text.md](docs/large-text.md) |
 | `gallery/` | Ilovaga kirmaydigan modul: Compose qismlarining rasmlari qurilmasiz, shu kompyuterda chiziladi (dizayn tizimi varaqlari repozitoriyda, `tests/parity` uchun rasmlar esa har safar yangidan) |
 | `assets/fonts/` | Oflayn shriftlar (Golos Text, Tinos, Arimo, PT Serif, PT Sans — SIL OFL) |
 | `version.properties` | Versiya raqami va nomi — yagona joy; `build.sh` ham, Gradle ham shu yerdan oʻqiydi |
@@ -97,7 +98,7 @@ reliz imzolanmagan holda chiqadi. Debug APK boshqa kalit bilan imzolanadi, shuni
 ```bash
 ./gradlew :app:assembleDebug     # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:lintRelease       # Android lint
-./gradlew :core:i18n:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest    # modullarning oʻz sinovlari (qurilmasiz)
+./gradlew :core:i18n:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest    # modullarning oʻz sinovlari (qurilmasiz)
 ```
 
 Dizayn tizimidagi biror qiymat, ikonka yoki koʻrinish oʻzgarsa, rasmlarni qayta chizib, commit qiling (eski rasmlar avval
@@ -124,7 +125,7 @@ roʻyxatda yoʻq yoki mos kelmagan faylni Gradle rad etadi. `gradle/libs.version
 ```bash
 ./gradlew --gradle-user-home "$(mktemp -d)" --no-daemon --no-build-cache --rerun-tasks --continue --write-verification-metadata sha256 \
   help :app:bundleRelease :app:lintRelease :app:assembleDebug :app:lintDebug \
-  :core:i18n:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest \
+  :core:i18n:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest \
   :gallery:updateDebugScreenshotTestDefaultTestSuite :core:data:connectedDebugAndroidTest
 git diff gradle/verification-metadata.xml     # har bir yangi yozuvni koʻrib chiqing
 ```
@@ -194,6 +195,8 @@ npm test
 | `tests/mirror.test.js` | `web/mirror.js`: qaysi kalitlar native omborga yuboriladi (muharrir qoralamasi va xatolar jurnali yuborilmaydi), 1 MB chegarasi, koʻprik boʻlmasa yoki xato bersa sahifa ishlashda davom etishi |
 | `tests/data-parity.test.js` | Sahifa roʻyxatlarni qanday saralashi va tozalashi native ombor sinovlari kutgan javoblar bilan bir xil ekani (`core/data/src/test/resources/web-parity.json`) |
 | `tests/parity/` | Native komponent veb aslidek koʻrinishi (pastga qarang); `compare.test.js` — solishtirish vositasining oʻz sinovi |
+| `tests/textsize.test.js` | Katta shrift mexanizmi: har bir interfeys matni telefon bergan oʻlchamda, 100 % da hech narsa oʻrnatilmaydi, hujjatlar (PDF, Word, Excel, slayd, matn) 100 va 200 % da aynan bir xil, 200 % da saqlangan .docx, .xlsx, .html va .txt 100 % dagi bilan bir xil; manbada mexanizmni chetlab oʻtuvchi oʻlcham boʻlsa — xato. Android jadvallari: `tests/fixtures/font-scale.json` |
+| `tests/largetext-*.test.js` | Har bir ekran 85, 115–200 % da, 320 va 360 px da, besh tilda: matn kesilmagan, ustma-ust tushmagan, ekrandan chiqmagan, tugmalar kichraymagan (`home` — bosh sahifa, dialog, toast; `viewer` — hujjat ochiq paytdagi hamma narsa; `settings` — Sozlamalar, Diagnostika, litsenziyalar; `editor` — muharrir). 100 % dagi CSS matni 3.11.0 niki bilan, tanlangan holatlardagi elementlar oʻlchami telefon zichligida solishtiriladi |
 | `tests/device/smoke.test.js` | Androidʼda (emulyatorda, pastga qarang): ishga tushish, boshqa ilovadan ochish (VIEW, SEND, MediaStore URI), Ortga chaqirgan ilovaga qaytishi, soʻnggi fayllar (Telegram vaqtinchalik fayli kirmasligi), HOME va qaytish, ekran burilishi, tizim ilovani fonda toʻxtatgandan keyin ochiq hujjatga qaytish (oʻz oynasida va boshqa ilova vazifasida), Sozlamalar va «Diagnostika» oynasi; crash/ANR yoʻqligi |
 | `tests/device/oldest.test.js` | Eng eski Androidʼda (7.0, API 24 emulyatori) ilovaning Android qismi: oʻrnatilishi, sinflarning eski tizimda yuklanishi, launcherdan va boshqa ilovadan (VIEW, SEND) ishga tushishi, toʻgʻri vazifaga (task) tushishi, Ortga, ekran burilishi; crash yoʻqligi. Sahifaning oʻzi bu yerda tekshirilmaydi (pastga qarang) |
 

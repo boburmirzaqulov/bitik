@@ -25,17 +25,16 @@ import uz.bitik.design.components.ViewerPhotoBar
 import uz.bitik.design.components.ViewerTopBar
 import uz.bitik.design.icons.BitikIcons
 
-// What tests/parity has no picture of: the bar from 420 dp of width on, names that do not fit, the menu as a whole, a photo's
-// buttons, and everything at a font scale of 1.3, where nothing may be cut off at the top or the bottom.
+// What tests/parity has no picture of: the bar from 420 dp of width on, names that do not fit, the menu as a whole and a photo's
+// buttons. With larger text: `largetext`.
 
 private const val WIDE = "spec:width=432dp,height=960dp,dpi=420"
 
 @PreviewTest @Preview(device = WIDE, heightDp = 800) @Composable fun ViewerPiecesLight() = Pieces(dark = false)
 @PreviewTest @Preview(device = WIDE, heightDp = 800) @Composable fun ViewerPiecesDark() = Pieces(dark = true)
-@PreviewTest @Preview(device = PHONE, heightDp = 860) @Composable fun ViewerPiecesLargeText() = Pieces(dark = false, fontScale = 1.3f)
 
 @Composable
-private fun Pieces(dark: Boolean, fontScale: Float = 1f) = BitikTheme(dark, fontScale) {
+private fun Pieces(dark: Boolean) = BitikTheme(dark) {
     val long = "Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).xlsx"
     Column(Modifier.fillMaxWidth().background(BitikTheme.colors.desk), Arrangement.spacedBy(12.dp)) {
         for (edit in listOf(null, ViewerEdit("Tahrirlaş") {}, ViewerEdit("Saqlaş", editing = true) {}))

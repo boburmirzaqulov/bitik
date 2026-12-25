@@ -4,7 +4,7 @@
   "description": "Browser tests for the Bitik web app (viewer + editor) as built into assets/",
   "scripts": {
     "samples": "python3 make_samples.py",
-    "test": "node --test --test-concurrency=1 units.test.js security.test.js regression.test.js home.test.js home2.test.js home3.test.js find.test.js position.test.js image.test.js rotate.test.js fullscreen.test.js lang.test.js zoom.test.js reading.test.js errlog.test.js restore.test.js viewmenu.test.js thumbs.test.js favname.test.js i18n.test.js design.test.js mirror.test.js data-parity.test.js icons.test.js parity/compare.test.js"
+    "test": "node --test --test-concurrency=1 units.test.js security.test.js regression.test.js home.test.js home2.test.js home3.test.js find.test.js position.test.js image.test.js rotate.test.js fullscreen.test.js lang.test.js zoom.test.js reading.test.js errlog.test.js restore.test.js viewmenu.test.js thumbs.test.js favname.test.js i18n.test.js design.test.js mirror.test.js data-parity.test.js icons.test.js parity/compare.test.js textsize.test.js largetext-home.test.js largetext-viewer.test.js largetext-settings.test.js largetext-editor.test.js"
   },
   "devDependencies": {
     "playwright": "1.63.0"
