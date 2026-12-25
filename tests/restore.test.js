@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const app = require('./lib/app');
+const { rar4, rar5 } = require('./lib/archives');
 
 let browser;
 before(async () => { app.requireBuild(); browser = await app.launch(); });
@@ -14,6 +15,10 @@ after(async () => { await browser.close(); });
 
 const MIME = { '.txt': 'text/plain', '.pdf': 'application/pdf', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.zip': 'application/zip' };
 const NAMES = ['qidiruv.txt', 'qidiruv.pdf', 'qidiruv.docx', 'arxiv.zip', 'ichma-ich.zip'];
+const flip = b => { const c = Buffer.from(b); c[1] ^= 1; return c; };
+const TWINS = [{ name: 'papka/bir.txt', data: 'birinchi' }, { name: 'papka/bir.txt', data: 'ikkinchi matn' }, { name: 'buzuq/xato.txt', data: 'buzilgan fayl', spoil: flip }];
+const MADE = { 'egizak4.rar': rar4(TWINS), 'egizak5.rar': rar5(TWINS) };          // written here; the others are samples
+const bytesOf = n => MADE[n] || fs.readFileSync(app.sample(n));
 let FILES;
 const uriOf = name => 'content://test.files/' + name;
 
@@ -32,11 +37,11 @@ const bridge = () => `(() => {
 })();`;
 
 async function start() {
-  if (!FILES) FILES = NAMES.map(n => ({ name: n, uri: uriOf(n), mime: MIME[path.extname(n)], size: fs.statSync(app.sample(n)).size }));
+  if (!FILES) FILES = [...NAMES, ...Object.keys(MADE)].map(n => ({ name: n, uri: uriOf(n), mime: MIME[path.extname(n)] || 'application/octet-stream', size: bytesOf(n).length }));
   const page = await app.open(browser, 'index.html', { seed: bridge() });
   await page.route(/^https:\/\/appassets\.androidplatform\.net\/__file\/([0-9a-f]{16})$/, route => {
     const token = new URL(route.request().url()).pathname.slice(8), f = FILES[parseInt(token.slice(0, 4), 16)];
-    route.fulfill({ status: 200, body: fs.readFileSync(app.sample(f.name)), headers: { 'content-type': f.mime, 'content-security-policy': 'sandbox', 'x-content-type-options': 'nosniff' } });
+    route.fulfill({ status: 200, body: bytesOf(f.name), headers: { 'content-type': f.mime, 'content-security-policy': 'sandbox', 'x-content-type-options': 'nosniff' } });
   });
   return page;
 }
@@ -156,6 +161,28 @@ test('a file that can no longer be read: the home page stays, without an error o
   assert.deepEqual(await calls(page, 'restoreDone'), []);
   assert.deepEqual(page.errors, []);
   await page.context().close();
+});
+
+test('a restore inside a RAR: the second of two files of one name', { timeout: 120000 }, async () => {
+  for (const rar of Object.keys(MADE)) {
+    const page = await start(), rows = () => page.locator('.arc-list li');
+    await incoming(page, rar, 1200); await rows().filter({ hasText: 'papka' }).click(); await page.waitForTimeout(300);
+    await rows().nth(1).click(); await page.waitForTimeout(800); assert.match(await app.text(page), /ikkinchi matn/, rar);
+    const place = (await lastReport(page))[1];
+    await relaunch(page); assert.equal(await restore(page, { uri: uriOf(rar), path: JSON.parse(place) }), 'opened');
+    await page.waitForTimeout(1500); assert.equal((await shown(page)).name, 'bir.txt'); assert.match(await app.text(page), /ikkinchi matn/, rar + ': the other file of that name');
+    assert.equal((await lastReport(page))[1], place); assert.equal(await toastShown(page), false); assert.deepEqual(page.errors, []); await page.context().close();
+  }
+});
+
+test('a restore of a file that does not come out of its archive: the archive is shown, and says why', { timeout: 120000 }, async () => {
+  for (const rar of Object.keys(MADE)) {
+    const page = await start();
+    await relaunch(page); assert.equal(await restore(page, { uri: uriOf(rar), path: ['buzuq/xato.txt'] }), 'opened');
+    await page.waitForTimeout(1500); assert.equal((await shown(page)).name, rar);
+    assert.equal(await toastShown(page), true, rar + ': no message'); assert.match(await page.textContent('.toast'), /Bu fayl arxiv içida buzilgan/); assert.match(await app.text(page), /xato\.txt/, 'the folder of the file');
+    assert.equal((await calls(page, 'restoreDone')).length, 1); assert.deepEqual(page.errors, []); await page.context().close();
+  }
 });
 
 test('a file handed over by the phone wins over a restore, also while the restore is still opening', { timeout: 120000 }, async () => {

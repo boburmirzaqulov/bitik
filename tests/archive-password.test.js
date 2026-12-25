@@ -90,17 +90,17 @@ test('packed files, also "solid" ones, come out as they went in', { timeout: 180
 
 test('without a password: a file that did not come out as it was packed is not opened', { timeout: 240000 }, async () => {
   const flip = b => { const c = Buffer.from(b); c[c.length >> 1] ^= 1; return c; }, text = 'salom dunyo\n'.repeat(40);
-  // damaged: libarchive gives these out without a word. The others open, and the list stays
+  // damaged: the others open, and the list stays
   const BLAKE = 'f8d5013bf498223235c65ffed46e1e35c70345d33fb57121426654d8d8afdbb4';          // BLAKE2sp of the text, by Python's hashlib
   for (const [make, more] of [[rar5, {}], [rar5, { blake: BLAKE }], [rar4, {}]]) {
     const page = await start('d.rar', make([{ name: 'buzuq.txt', data: text, spoil: flip, ...more }, { name: 'papka/butun.txt', data: text, ...more }, { name: '1.txt', data: 'bir' }, { name: 'bosh.txt', data: '' }]));
     assert.equal(await asks(page), 0);
     await tap(page, 'buzuq.txt'); assert.match(await toast(page), DAMAGED, make.name); assert.equal(await page.textContent('#vName'), 'd.rar');
     await shows(page, '1.txt', 'bir'); await tap(page, 'papka'); await shows(page, 'butun.txt', text); await back(page);
-    if (make === rar4) { await tap(page, 'bosh.txt'); assert.equal(await page.textContent('#vName'), 'bosh.txt', 'an empty file is no damaged one'); }          // of RAR5 libarchive does not list it
+    await tap(page, 'bosh.txt'); assert.equal(await page.textContent('#vName'), 'bosh.txt', 'an empty file is no damaged one');
     quiet(page); await page.context().close();
   }
-  // packed, RAR4: whole up to the window of 4 MB; of a larger one libarchive gives out some bytes wrongly, and the archive is not to blame
+  // packed, RAR4: up to the window of 4 MB, and a file that goes on after it
   const M = 2 ** 20, small = lz4(4 * M, 4 * M), large = lz4(5 * M, 4 * M);
   const entry = (name, z, more) => ({ name, data: z.data, packed: z.packed, method: 3, dict: 6, ...more });
   const page = await start('k.rar', rar4([entry('butun.zzz', small), entry('katta.zzz', large), entry('buzuq.zzz', lz4(50000, 4000), { spoil: flip }), { name: 'saqlangan.zzz', data: large.data.subarray(1) }]));
@@ -109,24 +109,107 @@ test('without a password: a file that did not come out as it was packed is not o
   const sha = b => crypto.createHash('sha256').update(b).digest('hex');
   await tap(page, 'butun.zzz'); assert.equal(await page.textContent('#vName'), 'butun.zzz'); assert.equal(await sum(), sha(small.data)); await back(page);
   await tap(page, 'saqlangan.zzz'); assert.equal(await sum(), sha(large.data.subarray(1)), 'only stored: its size does not matter'); await back(page);
-  await tap(page, 'katta.zzz'); assert.match(await toast(page), METHOD);
+  await tap(page, 'katta.zzz'); assert.equal(await toast(page), ''); assert.equal(await sum(), sha(large.data)); await back(page);
   await tap(page, 'buzuq.zzz'); assert.match(await toast(page), DAMAGED);
   quiet(page); await page.context().close();
   // the end of the file is in another part
   const part = await start('v.rar', rar4([{ name: 'salom.txt', data: 'salom' }, { name: 'davomi.txt', data: 'boshi', splitAfter: true, size: 9 }], { volume: true }));
-  await shows(part, 'salom.txt', 'salom'); await tap(part, 'davomi.txt'); assert.notEqual(await toast(part), ''); assert.equal(await part.textContent('#vName'), 'v.rar');
+  await shows(part, 'salom.txt', 'salom'); await tap(part, 'davomi.txt'); assert.match(await toast(part), SPLIT); assert.equal(await part.textContent('#vName'), 'v.rar');
   await part.context().close();
 });
 
-test('without a password: Back while a file is unpacked does not start the comparison', { timeout: 60000 }, async () => {
-  const MADE = `{ const W = window.Worker; window.__made = 0; window.Worker = class extends W { constructor(u, ...o) { super(u, ...o); if (/rarworker/.test(u)) window.__made++; } }; }`;
-  const page = await start('k.rar', rar4([{ name: 'katta.zzz', data: Buffer.alloc(24 * 2 ** 20, 'bitik') }]), { seed: MADE });
-  const made = () => page.evaluate(() => window.__made), before = await made();
-  await tap(page, 'katta.zzz'); assert.equal(await made(), before + 1, 'a file that is opened is compared'); await back(page);
-  await page.evaluate(() => { document.querySelector('.arc-list li').click(); return new Promise(ok => setTimeout(() => { window.__busy = !!document.querySelector('#vbody .loading'); window.bitikBack(); ok(); }, 5)); });
-  assert.equal(await page.evaluate(() => window.__busy), true, 'it was unpacked already: the test proves nothing');
-  await page.waitForTimeout(2500); assert.equal(await made(), before + 1); assert.equal(await page.locator('#home').isVisible(), true);
+test('without a password: Back while a file is unpacked ends the work, and nothing starts again', { timeout: 60000 }, async () => {
+  const MADE = `{ const W = window.Worker; window.__made = window.__on = 0; window.Worker = class extends W { constructor(u, ...o) { super(u, ...o); if (/rarworker/.test(u)) { window.__made++; window.__on++; this.mine = true; } } terminate() { if (this.mine) { window.__on--; this.mine = false; } super.terminate(); } }; }`;
+  const data = Buffer.alloc(24 * 2 ** 20, 'bitik'), stored = rar4([{ name: 'katta.zzz', data }]), made = page => page.evaluate(() => [window.__made, window.__on]);
+  // by the worker alone; packed, so that it takes a while; and an archive with something else in place of its end, which is left to libarchive
+  for (const [what, buf, least] of [['stored', stored, 1], ['packed', rar4([{ name: 'katta.zzz', ...lz4(24 * 2 ** 20, 4 * 2 ** 20), method: 3 }]), 1], ['by libarchive', Buffer.concat([stored.subarray(0, -7), Buffer.alloc(40)]), 1]]) {
+    const page = await start('k.rar', buf, { seed: MADE }), before = (await made(page))[0]; assert.ok(before >= least, what);
+    await tap(page, 'katta.zzz'); assert.equal(await page.textContent('#vName'), 'katta.zzz', what); if (/lib/.test(what)) assert.equal((await made(page))[0], before + 1, 'a file that is opened is compared'); await back(page);
+    const [had] = await made(page), started = had + (/lib/.test(what) ? 0 : 1);
+    await page.evaluate(() => { document.querySelector('.arc-list li').click(); return new Promise(ok => setTimeout(() => { window.__busy = !!document.querySelector('#vbody .loading'); window.bitikBack(); ok(); }, 5)); });
+    assert.equal(await page.evaluate(() => window.__busy), true, 'it was unpacked already: the test proves nothing');
+    await page.waitForTimeout(2500); assert.deepEqual(await made(page), [started, 0], what); assert.equal(await page.locator('#home').isVisible(), true);
+    quiet(page); await page.context().close();
+  }
+});
+
+/* What the viewer gets of a file: the page has no other way to show such bytes. */
+const WATCH = `{ const make = URL.createObjectURL; URL.createObjectURL = b => { window.__blob = b; return make.call(URL, b); }; }`;
+const got = page => page.evaluate(async () => { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', await window.__blob.arrayBuffer())); return Array.from(h, x => x.toString(16).padStart(2, '0')).join(''); });
+const sha256 = b => crypto.createHash('sha256').update(b).digest('hex');
+const crcOf = page => page.evaluate(async () => { let c = -1; for (const x of new Uint8Array(await window.__blob.arrayBuffer())) { c ^= x; for (let k = 0; k < 8; k++) c = c & 1 ? c >>> 1 ^ 0xEDB88320 : c >>> 1; } return ~c >>> 0; });
+
+test('"solid" RAR4: every file is in the list and opens, in any order, locked or not', { timeout: 240000 }, async () => {
+  const MARKS = `window.__marks = []; { const P = Worker.prototype.postMessage; Worker.prototype.postMessage = function(m, ...o) { if (m && m.op === 'take') window.__marks.push(!!m.mark); return P.call(this, m, ...o); }; }`;
+  // by RAR itself: LZ, and PPMd with LZ and filters in between
+  let page = await start('s.rar', fixture('rar4-solid-ppmd.rar'), { seed: WATCH + MARKS });
+  assert.deepEqual(await names(page), ['code.bin', 'empty.bin', 'exact64k.txt', 'noise.bin', 'samples.raw', 'text.txt', 'tiny.txt']); assert.equal(await toast(page), '');
+  for (const name of ['samples.raw', 'noise.bin', 'text.txt', 'tiny.txt', 'code.bin']) {
+    await tap(page, name); assert.equal(await toast(page), '', name); assert.equal(await page.textContent('#vName'), name); assert.equal(await crcOf(page), SOLID[name], name); await back(page);
+  }
+  assert.deepEqual(await page.evaluate(() => window.__marks), [false, true, true, true, true], 'it does not go on where it was'); quiet(page); await page.context().close();
+  page = await start('s.rar', fixture('rar4-solid.rar'), { seed: WATCH }); assert.equal((await names(page)).length, 7);
+  for (const name of ['tiny.txt', 'code.bin']) { await tap(page, name); assert.equal(await page.textContent('#vName'), name); assert.equal(await crcOf(page), SOLID[name], name); await back(page); }
+  await page.context().close();
+  for (const f of ['rar4-solid-psw.rar', 'rar4-solid-hpsw.rar']) {
+    page = await start(f, fixture(f)); await enter(page, 'xato'); assert.match(await app.text(page), /Parol notöğri/, f);
+    await enter(page, 'password'); assert.deepEqual(await names(page), ['a.txt', 'b.txt', 'c.txt', 'd.txt'], f);
+    for (const x of ['d', 'b', 'c', 'a']) await shows(page, x + '.txt', `This is from ${x}.txt`);
+    quiet(page); await page.context().close();
+  }
+  // more than the window, and only what goes before the file is locked: its password is asked for, once
+  const M = 2 ** 20; let all = Buffer.alloc(0); const made = [];
+  for (const [name, size, more] of [['1.zzz', 3 * M, { pw: PW, salt: '1' }], ['2.zzz', 5 * M, { pw: PW, salt: '2' }], ['3.zzz', 9000, {}]]) { const z = lz4(size, 4 * M, name, { before: all }); all = Buffer.concat([all, z.data]); made.push({ name, data: z.data, packed: z.packed, method: 3, dict: 6, solid: made.length > 0, ...more }); }
+  page = await start('q.rar', rar4(made, { solid: true }), { seed: WATCH }); assert.equal((await names(page)).length, 3);
+  await tap(page, '3.zzz'); assert.match(await app.text(page), ASK); await enter(page, PW);
+  for (const k of [2, 1, 0, 2]) { if (k !== 2 || await page.textContent('#vName') === 'q.rar') await tap(page, made[k].name); assert.equal(await page.textContent('#vName'), made[k].name); assert.equal(await got(page), sha256(made[k].data)); await back(page); }
   quiet(page); await page.context().close();
+});
+/* the checksums in that archive; the other one holds the same files */
+const SOLID = Object.fromEntries(['rar4-solid-ppmd.rar'].flatMap(f => { const b = fixture(f), out = []; for (let p = 7; b[p + 2] !== 0x7b && p < b.length;) { const file = b[p + 2] === 0x74, n = b.readUInt16LE(p + 5); if (file) out.push([b.toString('latin1', p + 32, p + 32 + b.readUInt16LE(p + 26)).split('\0')[0].split('\\').pop(), b.readUInt32LE(p + 16)]); p += n + (file ? b.readUInt32LE(p + 7) : 0); } return out; }));
+
+test('RAR4, packed: more than 4 MB by RAR itself, locked and not, PPMd and the filters', { timeout: 240000 }, async () => {
+  let page = await start('k.rar', fixture('rar4-lz-20mb.rar'), { seed: WATCH });
+  await page.locator('.arc-list li').first().click(); await page.waitForFunction(() => window.__blob && window.__blob.size === 20131111, null, { timeout: 30000 }); assert.equal(await crcOf(page), fixture('rar4-lz-20mb.rar').readUInt32LE(20 + 16)); await page.context().close();
+  const large = lz4(9 * 2 ** 20 + 3, 4 * 2 ** 20);
+  page = await start('k.rar', rar4([{ name: 'katta.zzz', data: large.data, packed: large.packed, method: 3, dict: 6, pw: PW }]), { seed: WATCH });
+  await enter(page, 'xato'); assert.match(await app.text(page), UNABLE); await enter(page, PW);
+  await tap(page, 'katta.zzz'); assert.equal(await page.textContent('#vName'), 'katta.zzz'); assert.equal(await got(page), sha256(large.data)); quiet(page); await page.context().close();
+  page = await start('f.rar', fixture('rar4-filters.rar')); for (const n of await names(page)) { await tap(page, n); assert.equal(await toast(page), '', n); assert.equal(await page.textContent('#vName'), n); await back(page); }
+  await tap(page, 'ppmd-nusxa.txt'); assert.match(await app.text(page), /PPMd ichidagi nusxalar .*davomi yana$/); await page.context().close();
+});
+
+test('two files of one name: both are in the list, and each opens its own content', { timeout: 180000 }, async () => {
+  const rows = page => page.locator('.arc-list li'), open = async (page, n) => { await rows(page).nth(n).click(); await page.waitForTimeout(80); await idle(page); };
+  const two = pw => [{ name: 'papka/bir.txt', data: 'birinchi', pw }, { name: 'papka/bir.txt', data: 'ikkinchisi uzunroq', pw }, { name: 'uch.txt', data: 'uchinchi' }];
+  for (const make of [rar5, rar4]) for (const pw of [undefined, PW]) {
+    const page = await start('2.rar', make(two(pw))); await tap(page, 'papka'); assert.deepEqual(await names(page), ['bir.txt', 'bir.txt']);
+    if (pw) { await open(page, 1); await enter(page, pw); assert.equal(await app.text(page), 'ikkinchisi uzunroq', 'after the password'); await back(page); }
+    for (const [n, text] of [[0, 'birinchi'], [1, 'ikkinchisi uzunroq'], [0, 'birinchi']]) { await open(page, n); assert.equal(await app.text(page), text, make.name); await back(page); }
+    quiet(page); await page.context().close();
+  }
+});
+
+test('an archive that is left to libarchive: what came out is compared with the entry of its name', { timeout: 120000 }, async () => {
+  // something else in place of the end: the headers cannot be read to it. Of the same size: one without a checksum (RAR5), and one that is damaged
+  const flip = b => { const c = Buffer.from(b); c[1] ^= 1; return c; }, same = n => 'o\'n besh harf' + n, junk = make => b => Buffer.concat([b.subarray(0, make === rar5 ? -8 : -7), make === rar5 ? block5(b) : Buffer.alloc(40)]);
+  const block5 = () => { const h = Buffer.from([3, 9, 0, 0]), b = Buffer.alloc(8); b.writeUInt32LE((crc32(h) ^ 1) >>> 0); h.copy(b, 4); return b; };          // a block with a wrong checksum
+  for (const make of [rar5, rar4]) {
+    const more = make === rar5 ? [{ name: 'belgisiz.txt', data: same(3), noCrc: true }] : [];
+    const page = await start('l.rar', junk(make)(make([{ name: 'butun.txt', data: same(1) }, { name: 'buzuq.txt', data: same(2), spoil: flip }, ...more]))); await page.waitForTimeout(100);
+    assert.equal((await names(page)).length, 2 + more.length, make.name); await shows(page, 'butun.txt', same(1));
+    await tap(page, 'buzuq.txt'); assert.match(await toast(page), DAMAGED, make.name); assert.equal(await page.textContent('#vName'), 'l.rar');
+    if (more.length) await shows(page, 'belgisiz.txt', same(3)); await page.context().close();
+  }
+});
+
+test('RAR5 made from a stream, which does not say how long the file is: it opens when it is stored, else it says why not', { timeout: 60000 }, async () => {
+  const flip = b => { const c = Buffer.from(b); c[3] ^= 1; return c; }, solid = fixture('rar5-solid.rar');
+  const page = await start('u.rar', rar5([{ name: 'oqim.txt', data: 'uzunligi aytilmagan', unsized: true }, { name: 'buzuq.txt', data: 'uzunligi aytilmagan', unsized: true, spoil: flip }, { name: 'oddiy.txt', data: 'oddiy' },
+    { name: 'siqilgan.zzz', size: 4096, packed: solid.subarray(68, 445), method: 5, dict: 3, crc: 2115220166, unsized: true }]));
+  assert.equal((await names(page)).length, 4); await shows(page, 'oqim.txt', 'uzunligi aytilmagan'); await shows(page, 'oddiy.txt', 'oddiy');
+  await tap(page, 'buzuq.txt'); assert.match(await toast(page), DAMAGED);
+  await tap(page, 'siqilgan.zzz'); assert.match(await toast(page), METHOD); quiet(page);          // stored ones open; libarchive cannot unpack without the size await page.context().close();
 });
 
 test('some files locked, some not: the list first, the password with the first locked file; names in Cyrillic; links to a file', { timeout: 180000 }, async () => {
@@ -268,8 +351,8 @@ test('cut off, one part of several, too large, unknown ways: each is called what
 
   page = await start('w.rar', rar5([{ name: 'rar7.txt', data: 'x', version: 1, method: 3, pw: PW }, ...files(PW)]));
   await enter(page, PW); await tap(page, 'rar7.txt'); assert.match(await toast(page), METHOD); await page.context().close();
-  page = await start('w.rar', rar4([{ name: 'solid.txt', data: 'x', solid: true, method: 3, pw: PW }, ...files(PW)]));
-  await enter(page, PW); await tap(page, 'solid.txt'); assert.match(await toast(page), METHOD); await page.context().close();
+  page = await start('w.rar', rar4([{ name: 'model.txt', data: 'x'.repeat(50), packed: Buffer.from([0xA5, 200, 1, 2, 3, 4, 5, 6]), method: 3, pw: PW }, ...files(PW)]));          // PPMd with 201 MB of memory: more than RAR writes
+  await enter(page, PW); await tap(page, 'model.txt'); assert.match(await toast(page), METHOD); await page.context().close();
   // no password can help with these: none is asked for
   for (const [what, name, buf] of [['RAR 2 encryption', 'e.rar', rar4(files(PW, { version: 20 }))], ['7-Zip', 'e.7z', fixture('parol.7z')],
     ['2^24 rounds', 'e.rar', rar5(files(PW, { claim: 24 }))], ['2^255 rounds, names', 'e.rar', rar5(files(PW), { headerPw: PW, claim: 255 })]]) {

@@ -62,7 +62,7 @@ function rar5(entries, opts = {}) {
     packed = (e.spoil || same)(packed);
     const name = Buffer.from(e.name, 'utf8');
     put(block5(e.service ? 3 : 2, (e.splitBefore ? 8 : 0) | (e.splitAfter ? 16 : 0), Buffer.concat([
-      vint((e.dir ? 1 : 0) | 2 | (e.blake ? 0 : 4)), vint(size), vint(0o100644), u32(1767225600), ...(e.blake ? [] : [u32(crc)]),
+      vint((e.dir ? 1 : 0) | 2 | (e.blake || e.noCrc ? 0 : 4) | (e.unsized ? 8 : 0)), vint(e.unsized ? 0 : size), vint(0o100644), u32(1767225600), ...(e.blake || e.noCrc ? [] : [u32(crc)]),
       vint((e.version || 0) | (e.solid ? 64 : 0) | ((e.method || 0) << 7) | ((e.dict || 0) << 10)), vint(1), vint(name.length), name]), Buffer.concat(records), e.packSize || packed.length));
     out.push(packed);
   });
