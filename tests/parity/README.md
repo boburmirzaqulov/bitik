@@ -98,10 +98,14 @@ does a preview that has them for a target with `oneSize`. Every preview has `@Pa
 **130 % is in every run** because it is the common large setting and the first at which pieces are arranged in another way (a recent
 row gets its third line, the buttons of a dialog stand under each other); 200 % and the other densities are the fuller, slower run:
 
-| Run | Pairs | Here (2 cores) |
-|---|---|---|
-| `run.js` | DEFAULT_PAIRS | DEFAULT_TIME |
-| `run.js --large-text --phone` | FULL_PAIRS | FULL_TIME |
+| Run | Pairs | Here | On CI (reckoned) |
+|---|---|---|---|
+| `run.js` | 388 | 9 min | 9½ min |
+| `run.js --large-text --phone` | 596 | 13½ min | 14 min |
+
+Photographing the web takes most of it, about a second a picture, one after the other; the render takes 70 s here and 73 to 87 on CI,
+however many pairs are compared, because it always draws every preview. CI is reckoned from its run of 300 pairs (329 s for the web, 73 s for
+the render, 39 s for comparing).
 
 Android's versions enlarge text differently (`docs/large-text.md`), so both sides of a pair at another text size must stand for the same
 Android: **15 and later** (`ANDROID` in `targets.js`).
@@ -214,11 +218,14 @@ most): a box of 115.5 px is then 116 px, as in Compose. Use `move` only to get a
 **A piece whose size is no whole number of pixels** is painted a pixel wider or narrower by the part of a pixel it begins at: a browser paints
 from the rounded left edge to the rounded right edge. Where the place on the page is one of many (a cover in its strip, 260.48 px wide at
 130 %), the target says `whole: true`, and the capture puts the piece on whole device pixels like a ringed one: there it has its size rounded,
-which is what Compose makes of it at every text size and density. No `move` by a part of a pixel that was found for one size.
+which is what Compose makes of it at every text size and density. No `move` by a part of a pixel that was found for one size. A dialog says
+`wholeTop: true`: it knows where it stands between the sides of the screen, not how far down.
 
 **An edge at exactly half a pixel** comes to JavaScript as 1652.4999999, and the browser, which counts in 64ths of a pixel, paints from 1653.
 The capture rounds to 64ths first; before it did, the picture of such a piece (a toast at 130 %, a dialog at 412 dp) began a row or a column
-before the piece, and the comparison was a pixel off without saying so.
+before the piece, and the comparison was a pixel off without saying so. For the same reason the places in a spec sheet have four decimals of
+a dp, and the comparison rounds to 64ths too (`pixelsOf` in `lib/measure.js`): with two decimals the switch of a settings row, from 962.5 px at
+3.25 px per dp, was looked for at 962, and its edge was taken for the shadow of its knob.
 
 One browser is open at a time (one for each width and density, one after the other): the machine is shared.
 

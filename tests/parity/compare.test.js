@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
 const png = require('./lib/png');
-const { compare } = require('./lib/measure');
+const { compare, pixelsOf } = require('./lib/measure');
 const fresh = require('./lib/fresh');
 const { entry: entryOf, pieceHash, pictureHash } = require('./lib/accept');
 const { run, PACKAGE } = require('./compare');
@@ -141,6 +141,13 @@ test('the edge of a switch right next to the soft shadow of its knob: found wher
   for (const strip of [[111, 115, 113, 110, 105], [110, 115, 113, 111, 107], [110, 113, 110, 107, 104]]) { const c = edges(page(strip)); assert.equal(c.verdict, 'PASS', c.native); assert.match(c.native, /^left -?0\.[01] /); }
   // and it is still an edge that can be in the wrong place
   const moved = edges(page([111, 115, 113, 110, 105], 2)); assert.equal(moved.verdict, 'FAIL'); assert.match(moved.native, /^left (1\.9|2\.[01]) /);
+});
+
+test('an edge at exactly half a pixel is looked for where the browser paints it', () => {
+  // the switch of a settings row on a screen of 394 dp at 3.25: from 962.5 px, 169 px wide, painted from 963 to 1132
+  const at = x => pixelsOf({ x, y: 15.5385, w: 52, h: 32 }, { x: 0, y: 0 }, 3.25);
+  assert.deepEqual(at(296.1538), { x: 963, y: 51, w: 169, h: 104 }, 'four decimals of a dp, which come to 962.49985');
+  assert.equal(at(296.14).x, 962, '962.455 is another place');
 });
 
 test('an outline: colour, thickness, place, corners and sharp edges, outside a box and inside a row', () => {
@@ -342,6 +349,7 @@ test('the lists: every target has a state and says what it must contain; names a
     assert.deepEqual(large, t.oneSize ? [] : ['w360-light-t200-uz', 'w360-dark-t200-uz'], id); assert.deepEqual(phone, ['w394d325-light-t100-uz', 'w360d3-light-t100-uz'], id);
     for (const v of ids) assert.equal(T.optionOf(v), null); for (const v of large) { assert.equal(T.optionOf(v), '--large-text'); assert.ok(T.isLargeText(v)); } for (const v of phone) { assert.equal(T.optionOf(v), '--phone'); assert.ok(!T.isLargeText(v)); }
     if (t.oneSize) { assert.ok(t.native, id + ': oneSize is about a preview'); assert.ok(t.oneSize.length > 10, id + ': oneSize says why'); }
+    assert.ok(!(t.whole && t.wholeTop), id + ': either all of it or its top');
     if (t.whole) assert.ok(!t.move, id + ': a piece that is put on whole pixels is not moved by a part of one as well');
   }
   assert.equal(names.size, targets.length, 'two targets with one preview name'); assert.equal(T.previewName('fav-cover-table'), 'FavCoverTable');

@@ -40,7 +40,10 @@
                   off, by the part of a pixel it begins at. The preview stands alone and begins on a pixel; so must the web piece.
                   Not for what a component places itself, from the screen's edges: a toast, the floating buttons, a dialog.
                   A selector in place of true: what is moved is that element around the piece, where a neighbour would otherwise
-                  come to lie over the piece's edge (the row of a list, whose next row has a line above it). */
+                  come to lie over the piece's edge (the row of a list, whose next row has a line above it).
+     wholeTop     true: only its upper edge is put on a whole pixel. For a dialog: from left to right it places itself in the middle of
+                  the screen (55.5 px at 394 dp and 3.25: `contentEdges`), and must be compared there; but how far down it begins depends
+                  on the height of the screen and its own, and the preview begins on a pixel. */
 
 const LANGS = ['uzc', 'kaa', 'ru', 'en'];
 
@@ -159,7 +162,7 @@ const TARGETS = {
   'name-field':       { native: true, whole: true, state: 'name-dialog', sel: '.vdlg .vd-in', expect: { label: 'Tozalaş' } },
   'name-field-focus': { native: true, whole: true, state: 'name-dialog-focus', sel: '.vdlg .vd-in', expect: { label: 'Tozalaş' } },
   'name-hint':        { state: 'name-dialog', sel: '.vdlg .vd-hint', expect: [HINT], langs: LANGS },
-  'name-dialog':      { native: true, state: 'name-dialog', sel: '.vdlg', expect: ['Tanlanganlarga qöşiş', 'Nomi', HINT, 'Bekor qiliş', 'Saqlaş'], hide: DIALOG_ALONE, atEdge: true, langs: LANGS, systemFont: KAA },          // over the plain scrim, not the document
+  'name-dialog':      { native: true, wholeTop: true, state: 'name-dialog', sel: '.vdlg', expect: ['Tanlanganlarga qöşiş', 'Nomi', HINT, 'Bekor qiliş', 'Saqlaş'], hide: DIALOG_ALONE, atEdge: true, langs: LANGS, systemFont: KAA },          // over the plain scrim, not the document
   // more states of the pieces above
   'settings-card-switches': { native: true, whole: true, state: 'settings', sel: '#setMain>.s-card:nth-of-type(3)', expect: ['Tungi öqiş', 'Ekran öçmasin', 'Fayl körinişlari'] },          // hairlines between the rows, the last one without
   'name-field-empty': { native: true, whole: true, state: 'name-dialog-empty', sel: '.vdlg .vd-in', expect: { label: 'Tozalaş' } },          // the placeholder; the button to clear is there but hidden
@@ -169,7 +172,7 @@ const TARGETS = {
   // the keyboard's focus ring.
   'settings-row-focus': { native: true, oneSize: RING('settings-card'), state: 'settings-keys', sel: '#setMain>.s-card:nth-child(1)', expect: ['Ilova tili'] },          // the card's round corners cut the ring's off
   'switch-row-focus': { native: true, oneSize: RING('switch-row-off'), state: 'settings-keys-switch', sel: '#awakeSw', expect: ['Ekran öçmasin'] },          // the ring covers the row's line
-  'name-dialog-keys': { native: true, oneSize: RING('name-dialog'), state: 'name-dialog-keys', sel: '.vdlg', expect: ['Tanlanganlarga qöşiş', 'Bekor qiliş', 'Saqlaş'], hide: DIALOG_ALONE, atEdge: true },          // the ring around a button
+  'name-dialog-keys': { native: true, wholeTop: true, oneSize: RING('name-dialog'), state: 'name-dialog-keys', sel: '.vdlg', expect: ['Tanlanganlarga qöşiş', 'Bekor qiliş', 'Saqlaş'], hide: DIALOG_ALONE, atEdge: true },          // the ring around a button
   // more states of the viewer's pieces
   'icon-btn-disabled': { native: true, oneSize: NO_TEXT, state: 'viewer-find-none', sel: '#findNext', expect: { label: 'Keyingi' } },
   'icon-btn-photo':   { native: true, oneSize: NO_TEXT, state: 'viewer-photo', sel: '#backBtn', expect: { label: 'Orqaga' }, hide: ['#vbody'] },          // a half-transparent circle on the black behind a photo
@@ -196,7 +199,7 @@ const TARGETS = {
   'toast-hyphen':     { native: true, state: 'home-toast-hyphen', sel: '.toast', expect: [HYPHEN.toast], hide: ['#hMain', '#hFab'], move: TOAST_ROOM, atEdge: true },
   'sheet-row-hyphen': { native: true, whole: true, state: 'home-sheet-hyphen', sel: '.act-sheet [data-a="ren"]', expect: [HYPHEN.row] },
   'switch-row-hyphen': { native: true, whole: true, state: 'settings-hyphen', sel: '#awakeSw', expect: [HYPHEN.label, HYPHEN.hint] },
-  'name-dialog-hyphen': { native: true, whole: true, state: 'name-dialog-hyphen', sel: '.vdlg', expect: [HYPHEN.cancel, HYPHEN.save], hide: DIALOG_ALONE, atEdge: true },          // both buttons
+  'name-dialog-hyphen': { native: true, wholeTop: true, state: 'name-dialog-hyphen', sel: '.vdlg', expect: [HYPHEN.cancel, HYPHEN.save], hide: DIALOG_ALONE, atEdge: true },          // both buttons
   'shelf-caption-few': { native: true, whole: true, state: 'home', sel: '#favSec .sh-cap', expect: ['Tanlanganlar'] },
 };
 

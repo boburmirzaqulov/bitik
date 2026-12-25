@@ -24,8 +24,9 @@ function step(what, cmd, args) {
 }
 function main(argv) {
   const keep = argv.includes('--keep-web'), demo = argv.includes('--demo'), rest = argv.filter(a => a !== '--keep-web'), ids = rest.filter((a, i) => !a.startsWith('--') && rest[i - 1] !== '--variant');
-  // the demo's pieces are copied by hand in Uzbek at 100 %: only those are captured and compared, unless the caller names variants
-  if (demo && !rest.includes('--variant')) for (const v of T.variantsOf({ oneSize: 'demo' }).map(T.variantId)) rest.push('--variant', v);
+  // the demo's pieces are copied by hand at 100 % (two of them in the other languages too): only that size is captured and compared,
+  // unless the caller names variants
+  if (demo && !rest.includes('--variant')) for (const v of T.variantsOf({ oneSize: 'demo', langs: [...new Set(T.DEMO.flatMap(id => T.TARGETS[id].langs || []))] }).map(T.variantId)) rest.push('--variant', v);
   if (demo && !fs.existsSync(path.join(fresh.ROOT, FONT))) throw new Error(`the demo needs the app's fonts, and ${FONT} is not there: every text would differ`);
   const list = (demo ? T.DEMO : Object.keys(T.TARGETS).filter(id => T.TARGETS[id].native)).filter(id => !ids.length || ids.includes(id));
   if (!list.length) throw new Error('nothing to compare: no target has native: true yet (see README.md; --demo shows how it works)');

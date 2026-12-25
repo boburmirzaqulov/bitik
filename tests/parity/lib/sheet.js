@@ -14,11 +14,12 @@ function moveAside(root, move) {
  *  a ring outside its box gets a layer of its own. And a piece that has a ring itself is put on whole device pixels (by less than one),
  *  where the browser paints box and ring as large as Compose does. So is a piece whose target says `whole`: a browser paints a box
  *  from its rounded left edge to its rounded right edge, so a cover of 260.48 px is 260 or 261 px wide by the part of a pixel it
- *  begins at; on a whole pixel it has its width rounded, which is what Compose makes of it. capture.js undoes all of this. */
-function settleRings(root, whole) {
+ *  begins at; on a whole pixel it has its width rounded, which is what Compose makes of it. `top` (`wholeTop`): only its upper edge.
+ *  capture.js undoes all of this. */
+function settleRings(root, { whole, top }) {
   const D = devicePixelRatio, moved = window.__moved = window.__moved || [], ring = e => { const c = getComputedStyle(e); return c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) ? parseFloat(c.outlineOffset) : null; };
   for (const el of [root, ...root.querySelectorAll('*')]) {
-    const offset = ring(el); if ((offset === null || (offset < 0 && el !== root)) && !(whole && el === root)) continue;
+    const offset = ring(el); if ((offset === null || (offset < 0 && el !== root)) && !((whole || top) && el === root)) continue;
     moved.push([el, el.getAttribute('style')]); const r = el.getBoundingClientRect();
     if (offset !== null && offset >= 0) el.style.willChange = 'transform';
     if (el !== root) continue;
@@ -29,12 +30,12 @@ function settleRings(root, whole) {
     /* Half of the browser's own unit (a 64th of a device pixel) behind the pixel, never before it: the length is cut down to that unit,
        and from a hair before the pixel 115.5 px would be painted as 115, where Compose makes 116. No more than that: 260.48 px must
        stay 260 (with three hundredths behind the pixel they were 261). */
-    const c = getComputedStyle(e), free = c.position === 'absolute' || c.position === 'fixed', was = ['left', 'right', 'top', 'bottom'].map(k => parseFloat(c[k]) || 0), to = v => (Math.round(v * D) + .008) / D - v, dx = to(r.left), dy = to(r.top);
+    const c = getComputedStyle(e), free = c.position === 'absolute' || c.position === 'fixed', was = ['left', 'right', 'top', 'bottom'].map(k => parseFloat(c[k]) || 0), to = v => (Math.round(v * D) + .008) / D - v, dx = top ? 0 : to(r.left), dy = to(r.top);
     // both ends of what is placed by its ends: neither may stretch it
     Object.assign(e.style, { left: was[0] + dx + 'px', right: free ? was[1] - dx + 'px' : 'auto', top: was[2] + dy + 'px', bottom: free ? was[3] - dy + 'px' : 'auto' });
     const q = el.getBoundingClientRect(), off = v => Math.abs(v * D - Math.round(v * D));
     if (Math.abs(q.width - r.width) > .02 || Math.abs(q.height - r.height) > .02) throw new Error('putting the piece on whole pixels changed its size');
-    if (off(q.left) > .02 || off(q.top) > .02 || Math.abs(q.left - r.left) * D > .6 || Math.abs(q.top - r.top) * D > .6) throw new Error(`the piece does not go to a whole pixel: ${q.left * D}, ${q.top * D}`);
+    if ((!top && off(q.left) > .02) || off(q.top) > .02 || Math.abs(q.left - r.left) * D > .6 || Math.abs(q.top - r.top) * D > .6) throw new Error(`the piece does not go to a whole pixel: ${q.left * D}, ${q.top * D}`);
   }
 }
 
@@ -42,6 +43,7 @@ function settleRings(root, whole) {
 function specSheet(root) {
   const R = root.getBoundingClientRect();
   const r2 = v => Math.round(v * 100) / 100;
+  const r4 = v => Math.round(v * 1e4) / 1e4;          // places and lengths: with two decimals an edge at 962.5 px is one at 962.49, and is looked for a pixel off
   const px = s => r2(parseFloat(s) || 0);
   const hex = n => Math.round(n).toString(16).padStart(2, '0').toUpperCase();
   const color = s => {
@@ -52,7 +54,7 @@ function specSheet(root) {
     const al = a[3] === undefined ? 1 : a[3];
     return al === 0 ? 'transparent' : '#' + hex(a[0]) + hex(a[1]) + hex(a[2]) + (al < 1 ? ' @' + r2(al) : '');          // "#0F6E7A @0.32": colour and alpha
   };
-  const box = r => ({ x: r2(r.left - R.left), y: r2(r.top - R.top), w: r2(r.width), h: r2(r.height) });
+  const box = r => ({ x: r4(r.left - R.left), y: r4(r.top - R.top), w: r4(r.width), h: r4(r.height) });
   const sides = f => { const v = ['Top', 'Right', 'Bottom', 'Left'].map(f); return v.every(x => x === v[0]) ? v[0] : { top: v[0], right: v[1], bottom: v[2], left: v[3] }; };
   const shadows = s => s === 'none' ? null : s.split(/,(?![^(]*\))/).map(one => {
     const c = /(rgba?\([^)]*\)|color\([^)]*\))/.exec(one), n = one.replace(c ? c[0] : '', '').replace('inset', '').trim().split(/\s+/).map(px);
@@ -101,8 +103,8 @@ function specSheet(root) {
      letters behind it are not on the screen; what is (the dots and a letter cut off, if any) becomes one last cell. */
   function cells(chars, clip, more, c) {
     const dots = more || chars[chars.length - 1].right > clip.right + .05 ? ink('…', c).width : 0, shown = dots ? chars.filter(k => k.right <= clip.right - dots + .05) : chars;
-    const g = shown.map(k => [k.ch, r2(k.left - R.left), r2(k.right - k.left)]);
-    if (dots) { const from = shown.length ? shown[shown.length - 1].right : chars[0].left; g.push(['…', r2(from - R.left), r2(Math.min(clip.right, from + dots + 3) - from)]); }
+    const g = shown.map(k => [k.ch, r4(k.left - R.left), r4(k.right - k.left)]);
+    if (dots) { const from = shown.length ? shown[shown.length - 1].right : chars[0].left; g.push(['…', r4(from - R.left), r4(Math.min(clip.right, from + dots + 3) - from)]); }
     return g;
   }
   const textEls = [];
@@ -122,8 +124,8 @@ function specSheet(root) {
       const seen = lines.filter(L => L.top < clip.bottom - 1 && L.bottom > clip.top + 1 && L.left < clip.right);          // lines behind "…" have boxes too, below the visible part
       for (const L of seen) {
         const m = ink(L.text.trimEnd(), c), base = L.top + ((L.bottom - L.top) - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent;
-        out.push({ text: L.text, box: box({ left: L.left, top: L.top, width: L.right - L.left, height: L.bottom - L.top }), baseline: r2(base - R.top),
-          ink: { x: r2(L.left - m.actualBoundingBoxLeft - R.left), y: r2(base - m.actualBoundingBoxAscent - R.top), w: r2(m.actualBoundingBoxLeft + m.actualBoundingBoxRight), h: r2(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) },
+        out.push({ text: L.text, box: box({ left: L.left, top: L.top, width: L.right - L.left, height: L.bottom - L.top }), baseline: r4(base - R.top),
+          ink: { x: r4(L.left - m.actualBoundingBoxLeft - R.left), y: r4(base - m.actualBoundingBoxAscent - R.top), w: r4(m.actualBoundingBoxLeft + m.actualBoundingBoxRight), h: r4(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) },
           visible: box(cut(L, clip)), glyphs: cells(L.chars, dotted ? clip : { right: 1e9 }, clamp && L === seen[seen.length - 1] && seen.length < lines.length, c) });
       }
     }
@@ -158,7 +160,7 @@ function specSheet(root) {
       const top = b.top + (b.height - h) / 2, w = Math.min(m.width, room);
       if (s) {
         const base = top + m.fontBoundingBoxAscent, chars = [...s].map((ch, i) => ({ ch, left: l + ink(s.slice(0, i), c).width, right: l + ink(s.slice(0, i + 1), c).width }));
-        o.text = [{ text: s, box: box({ left: l, top, width: m.width, height: h }), baseline: r2(base - R.top), ink: { x: r2(l - m.actualBoundingBoxLeft - R.left), y: r2(base - m.actualBoundingBoxAscent - R.top), w: r2(m.actualBoundingBoxLeft + m.actualBoundingBoxRight), h: r2(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) },
+        o.text = [{ text: s, box: box({ left: l, top, width: m.width, height: h }), baseline: r4(base - R.top), ink: { x: r4(l - m.actualBoundingBoxLeft - R.left), y: r4(base - m.actualBoundingBoxAscent - R.top), w: r4(m.actualBoundingBoxLeft + m.actualBoundingBoxRight), h: r4(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) },
           visible: box({ left: l, top, width: w, height: h }), color: empty ? color(ph.color) : color(c.color), glyphs: cells(chars, { right: c.textOverflow === 'ellipsis' ? l + room : 1e9 }, false, c) }]; textEls.push(el);
       }
     }
@@ -174,8 +176,8 @@ function specSheet(root) {
   // how far the shadows reach: a CSS blur of B is a Gaussian with sigma B / 2, gone after three sigmas
   const reach = { left: 0, top: 0, right: 0, bottom: 0 };
   for (const s of tree.shadow || []) if (!s.inset) { const e = 1.5 * s.blur + s.spread; for (const [k, v] of [['left', e - s.x], ['right', e + s.x], ['top', e - s.y], ['bottom', e + s.y]]) reach[k] = Math.max(reach[k], Math.ceil(v)); }
-  // and a ring around a part: its distance and its width beyond the piece, and one more for the ground outside it
-  (function walk(n) { if (n.outline && n.box) { const e = n.outline.offset + n.outline.width, b = n.box; for (const [k, v] of [['left', e - b.x], ['top', e - b.y], ['right', b.x + b.w + e - R.width], ['bottom', b.y + b.h + e - R.height]]) if (v > 0.1) reach[k] = Math.max(reach[k], Math.ceil(v) + 1); } for (const k of n.children || []) walk(k); })(tree);
+  // and a ring around a part: its distance and its width beyond the piece, and one more for the ground outside it (the places are rounded: 4.00005 is 4)
+  (function walk(n) { if (n.outline && n.box) { const e = n.outline.offset + n.outline.width, b = n.box; for (const [k, v] of [['left', e - b.x], ['top', e - b.y], ['right', b.x + b.w + e - R.width], ['bottom', b.y + b.h + e - R.height]]) if (v > 0.1) reach[k] = Math.max(reach[k], Math.ceil(v - .01) + 1); } for (const k of n.children || []) walk(k); })(tree);
   return { behind: '#' + under.map(hex).join(''), reach, rect: { x: R.left, y: R.top, w: R.width, h: R.height }, root: tree };
 }
 

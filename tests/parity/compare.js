@@ -77,7 +77,7 @@ function run(argv, roots = {}) {
     if (ids.length && !ids.includes(id)) { left.push(`${id}: left out on the command line`); continue; }
     const mine = shots[T.previewName(id)] || {}, all = T.variantsOf(T.TARGETS[id], o).map(T.variantId), out = [], on = { '--large-text': o.largeText, '--phone': o.phone };
     if (T.TARGETS[id].oneSize) left.push(`${id}: at 100 % only (${T.TARGETS[id].oneSize})`);
-    // (the demo's pieces are copied by hand, in Uzbek and at 100 %: a variant in another language or at another text size that has no picture is left out there)
+    // (the demo's pieces are copied by hand, most of them only in Uzbek, all at 100 %: a variant in another language or at another text size that has no picture is left out there)
     for (const v of all) if (!only.length || only.includes(v)) { if (o.demo && !mine[v] && (!/-uz$/.test(v) || T.isLargeText(v))) { out.push(v); continue; } results.push(judge(id, v, mine[v], o, stamp)); } else out.push(v);
     if (out.length) left.push(`${id}: ${out.join(', ')}`);
     // a picture of an optional variant waits for its option; with the option on, the target must have the variant
