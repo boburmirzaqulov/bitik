@@ -3337,7 +3337,11 @@ async function zipLocked(blob){
   }
   return out.sort((a, b) => a.size - b.size).map(f => f.name);
 }
-const asksPassword = err => /^password|passphrase/i.test(String(err && err.message));
+const noPass = err => /^password|passphrase/i.test(String(err && err.message));
+/* Only a RAR is asked for the password of one file. In a ZIP a password is tried on a file of our choice, not on the one that was
+   tapped: with two passwords in it the right one would be called wrong. There the row says that it could not be unpacked. */
+const asksPassword = (a, err) => !!a.rar && noPass(err);
+const entryError = (a, err) => !a.rar && noPass(err) ? '' : arcErrorText(err);
 /* What to say about a locked archive or a file in one; '' for any other error. "Wrong" is said only when it is known. */
 function arcErrorText(err){
   const m = String(err && (err.message || err));
@@ -3493,8 +3497,8 @@ function renderArchive(){
     let blob;
     try { blob = await f.get(); } catch (err) {
       if (cur !== me) return;
-      const text = arcErrorText(err);
-      if (asksPassword(err)) { me.arcPath = [splitPath(f.path).flat().join('/')]; askArchivePassword(text, f); reportOpen(); return; }          // then the file itself opens
+      const text = entryError(a, err);
+      if (asksPassword(a, err)) { me.arcPath = [splitPath(f.path).flat().join('/')]; askArchivePassword(text, f); reportOpen(); return; }          // then the file itself opens
       if (!text) console.error(err);
       logOpenErr('archive.extract', err); renderArchive(); toast(text || T('Bu faylni arxivdan çiqarib bölmadi.'), null, null, text ? 6000 : 0); return;
     }
@@ -3665,8 +3669,8 @@ async function reopenEntry(me, path, way){
   try { blob = await e.get(); } catch (err) {
     if (cur !== me) return null;
     a.folder = folder;
-    if (asksPassword(err)) { me.arcPath = way; askArchivePassword(arcErrorText(err), e); reportOpen(); }
-    else { logOpenErr('restore.extract', err); me.arcNote = arcErrorText(err) || T('Bu faylni arxivdan çiqarib bölmadi.'); }
+    if (asksPassword(a, err)) { me.arcPath = way; askArchivePassword(arcErrorText(err), e); reportOpen(); }
+    else { logOpenErr('restore.extract', err); me.arcNote = entryError(a, err) || T('Bu faylni arxivdan çiqarib bölmadi.'); }
     return null;
   }
   if (cur !== me) return null;

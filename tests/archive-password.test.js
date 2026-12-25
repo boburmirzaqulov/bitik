@@ -248,6 +248,17 @@ test('ZIP: ZipCrypto and AES as before; the password is tried on a file that is 
   }
 });
 
+test('ZIP with two passwords: a file under the other one is said not to come out, and no right password is called wrong', { timeout: 120000 }, async () => {
+  for (const enc of ['zipcrypto', 'aes']) {
+    const page = await start('ikki.zip', zip([{ name: 'a.txt', data: 'birinchi', enc, pw: PW }, { name: 'g.txt', data: 'ikkinchi parol bilan yopilgan fayl', enc, pw: 'boshqa' }]));
+    await enter(page, PW); await shows(page, 'a.txt', 'birinchi');
+    await tap(page, 'g.txt');
+    assert.equal(await asks(page), 0, enc + ': asked for a password that would be tried on another file');
+    assert.equal(await toast(page), 'Bu faylni arxivdan çiqarib bölmadi.', enc); assert.deepEqual(await names(page), ['a.txt', 'g.txt'], enc);
+    await shows(page, 'a.txt', 'birinchi'); quiet(page); await page.context().close();
+  }
+});
+
 test('a "solid" mark on the first packed file, after files that are only stored or empty', { timeout: 120000 }, async () => {
   const solid = fixture('rar5-solid.rar'), packed = { name: 'birinchi.zzz', size: 4096, packed: solid.subarray(68, 445), method: 5, solid: true, dict: 3, crc: 2115220166, pw: PW };
   for (const first of [{ name: 'rasm.txt', data: 'saqlangan', pw: PW }, { name: 'bosh.txt', data: '', pw: PW }]) {
