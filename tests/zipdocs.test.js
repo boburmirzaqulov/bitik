@@ -36,6 +36,7 @@ const idle = async page => { await page.waitForFunction(() => !document.querySel
 const give = async (page, name, buffer) => { await page.evaluate(() => { window.__made = 0; window.__max = 0; }); await page.setInputFiles('#fileIn', { name, mimeType: 'application/octet-stream', buffer }); await page.waitForTimeout(80); await idle(page); };
 const start = (seed = COUNT) => app.open(browser, 'index.html', { seed });
 const made = page => page.evaluate(() => window.__made), quiet = page => assert.deepEqual(page.errors.filter(e => /^error/.test(e)), []);
+const markup = n => Buffer.alloc(n, '<a x="1"/>');
 /* one piece of the ZIP is 16 MB at most, and what the small parts come to */
 const BOUND = 17 * MB;
 
@@ -55,6 +56,9 @@ test('a part that is larger than it says is refused before a library has it', { 
 test('.pptx, whose library has a JSZip of its own: the same, also for a picture', { timeout: 120000 }, async () => {
   const fs = require('fs'), page = await start(), good = fs.readFileSync(app.sample('taqdimot.pptx'));
   await give(page, 'x.pptx', good); await page.waitForFunction(() => /slayd/.test(document.querySelector('#vMeta').textContent)); await page.evaluate(() => window.bitikBack());
+  // slides may have more XML than a .docx: outlines of maps
+  const entries = await page.evaluate(async a => { const z = await JSZip.loadAsync(new Uint8Array(a)), out = []; for (const f of Object.values(z.files)) if (!f.dir) out.push([f.name, await f.async('base64')]); return out; }, [...good]);
+  await give(page, 'x.pptx', zip([...entries.map(([name, b]) => ({ name, data: Buffer.from(b, 'base64'), deflate: true })), { name: 'ppt/xarita.xml', data: markup(70 * MB), deflate: true }])); await page.waitForFunction(() => /slayd/.test(document.querySelector('#vMeta').textContent) || document.querySelector('.info-card')); assert.doesNotMatch(await app.text(page), BIG); await page.evaluate(() => window.bitikBack());
   for (const name of ['ppt/presentation.xml', 'ppt/media/image1.png']) {
     await give(page, 'x.pptx', zip([{ name: '[Content_Types].xml', data: types([['/ppt/presentation.xml', 'presentationml.presentation.main']]) }, { name: 'ppt/presentation.xml', data: '<a/>' }, { name, data: Buffer.alloc(150 * MB), deflate: true, said: 1000 }]));
     await page.waitForTimeout(1500); const n = await made(page); assert.ok(n <= BOUND, `${name}: ${n / MB} MB were unpacked`); assert.match(await app.text(page), BROKEN, name); await page.evaluate(() => window.bitikBack());
@@ -72,7 +76,6 @@ test('the editor refuses such a .docx too, and keeps what is open', { timeout: 1
   assert.match(await toast(), /Bu faylni oçib bölmadi/); quiet(page); await page.context().close();
 });
 
-const markup = n => Buffer.alloc(n, '<a x="1"/>');
 test('a document that says itself that it is too large is refused, and one below the limit is not', { timeout: 240000 }, async () => {
   const page = await start(), refused = async (name, buf, most, what) => { await give(page, name, buf); assert.match(await app.text(page), BIG, what); assert.match(await app.text(page), /\d MB/, 'the size it unpacks to'); const n = await made(page); assert.ok(n <= most, `${what}: ${n / MB} MB were unpacked`); await page.evaluate(() => window.bitikBack()); };
   // where the length alone tells, nothing is unpacked
@@ -99,6 +102,16 @@ test('what the viewer reads part by part is limited part by part, and what it do
   // pictures inside the XML as text: long, and cheap
   const picture = Buffer.from('<!--' + 'iVBORw0KGgoAAAANSUhEUgAA'.repeat(3e6) + '-->'); assert.ok(picture.length > 68 * MB);
   for (const kind of ['docx', 'odt']) await opens(kind, make(kind, { fill: picture }), kind + ', a picture as text');
+  await opens('docx', make('docx', { fill: Buffer.from('<w:p><w:r><w:pict><w:binData w:name="wordml://1.png">' + ('iVBORw0KGgoAAAANSUhEUgAA'.repeat(3) + '\r\n').repeat(1e6) + '</w:binData></w:pict></w:r></w:p>') }), 'a picture as Word writes it, in lines');
+  await opens('odt', zip([...DOC.odt.rest, { name: 'content.xml', data: '\ufeff' + DOC.odt.xml() + DOC.odt.end, deflate: true }]), 'a byte order mark');
+  // but long text is drawn, whatever its length
+  const refused = async (name, buf, size, what) => { await give(page, name, buf); const t = await app.text(page); assert.match(t, BIG, what); assert.match(t, size, what); await page.evaluate(() => window.bitikBack()); };
+  for (const t of ['matn '.repeat(840), 'matn-'.repeat(840), '<![CDATA[' + 'matn '.repeat(840) + ']]>']) await refused('x.docx', make('docx', { fill: Buffer.alloc(70 * MB, '<w:p><w:r><w:t>' + t + '</w:t></w:r></w:p>') }), /70 MB/, 'long paragraphs, ' + t.slice(0, 12));
+  // the text of all pages is held: the size that is told is that of all of them
+  const v = DOC.vsdx; await refused('x.vsdx', zip([...v.rest, ...[1, 2, 3].map(i => ({ name: `visio/pages/page${i}.xml`, data: v.xml() + '<Text>' + 'matn '.repeat(8 * MB) + '</Text>' + v.end, deflate: true }))]), /120 MB/, 'the text of three pages');
+  // a picture longer than it says is a fault of the document, not of an archive
+  await give(page, 'x.odt', make('odt', { fill: Buffer.from(`<text:p><draw:frame xmlns:draw="${O}drawing:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"><draw:image xlink:href="Pictures/a.png"/></draw:frame></text:p>`), more: [{ name: 'Pictures/a.png', data: Buffer.alloc(9000, 'png'), deflate: true, said: 1000 }] }));
+  assert.match(await app.text(page), BROKEN); assert.doesNotMatch(await app.text(page), /Arxiv buzilgan/); assert.deepEqual(await page.evaluate(() => BitikErr.entries().map(e => e.m)).then(m => m.slice(-1)), ['zip damaged']); await page.evaluate(() => window.bitikBack());
   quiet(page); await page.context().close();
 });
 
@@ -120,6 +133,8 @@ test('sheets: a length that only follows the part does not let SheetJS take what
     await give(page, 'x.' + kind, make(kind, { fill: 150 * MB, main: { stream: true, said: 1000 } })); const n = await most(); assert.ok(n < 20 * MB, `${kind}: an array of ${n / MB} MB`); await page.evaluate(() => window.bitikBack());
     await give(page, 'x.' + kind, make(kind, { fill: 150 * MB, main: { stream: true, said: 0 } })); assert.ok(await most() < 20 * MB, kind + ', no length at all'); assert.match(await app.text(page), BROKEN, kind); await page.evaluate(() => window.bitikBack());
   }
+  // a ZIP64 field that is cut off is none for SheetJS; what is packed after it reads as a length, 161 MB, and is two empty blocks, a byte and another empty block
+  await give(page, 'x.xlsx', make('xlsx', { fill: 150 * MB, main: { stream: true, said: 1000, ownExtra: Buffer.from([1, 0, 0, 0]), spoil: b => Buffer.concat([Buffer.from('0208a00900000000ffff', 'hex'), b]) } })); assert.ok(await most() < 20 * MB, 'a cut field: an array of ' + await most() / MB + ' MB'); await page.evaluate(() => window.bitikBack());
   // an empty part has no length either, and is right, however its writer packs nothing: zlib, Go, a flush before the end, an empty block of fixed codes first, not a byte
   for (const packed of ['0300', '010000ffff', '000000ffff0300', '020c00', '']) {
     await give(page, 'x.xlsx', make('xlsx', { more: [{ name: 'xl/bosh.bin', data: '', deflate: true, stream: true, spoil: () => Buffer.from(packed, 'hex') }] })); assert.match(await app.text(page), /salom/, packed); await page.evaluate(() => window.bitikBack());
@@ -137,6 +152,8 @@ test('sheets: a length is never written into another part', { timeout: 60000 }, 
   const from = good.readUInt32LE(good.length - 6), second = from + 46 + 5, aim = at => { const b = Buffer.from(good); b.writeUInt32LE(at, second + 42); return b; };
   assert.deepEqual(await run(good), ['', 1], 'a healthy one: its length, 100, is written in');
   assert.deepEqual(await run(aim(30 + 5 + 40)), ['zip damaged', 0], 'into the data of the first');
+  const front = Buffer.alloc(200); front.write('PK'); front.writeUInt16LE(8, 10 + 8); const far = zip([{ name: 'a.xml', data: 'matn' }, { name: 'b.xml', data: 'matn '.repeat(20), deflate: true, stream: true }], { before: front }), list = far.readUInt32LE(far.length - 6) + (far.readUInt32LE(far.readUInt32LE(far.length - 6)) === 0x02014b50 ? 0 : 200);
+  far.writeUInt32LE(list, far.length - 6); far.writeUInt32LE(200, list + 42); far.writeUInt32LE(10, list + 46 + 5 + 42); assert.deepEqual(await run(far), ['zip damaged', 0], 'where nothing is, and no header either');
   const both = zip([{ name: 'a.xml', data: 'matn '.repeat(20), deflate: true, stream: true }, { name: 'b.xml', data: 'matn', deflate: true, stream: true }]), dir = both.readUInt32LE(both.length - 6); both.writeUInt32LE(0, dir + 46 + 5 + 42);
   assert.deepEqual(await run(both), ['zip damaged', 0], 'two with one header'); await page.context().close();
 });
