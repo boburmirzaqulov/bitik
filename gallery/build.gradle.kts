@@ -34,8 +34,9 @@ android {
     }
 }
 
-// All previews are drawn in one process; the pieces that LargeTextCheck lays out at once do not go into the usual 512 MB.
-tasks.withType<Test>().configureEach { maxHeapSize = "1536m" }
+// All previews are drawn in one process, which keeps much of what it drew: the pieces that LargeTextCheck lays out at once do not go into the
+// usual 512 MB, and with 1536 it reached 1450 (270 previews more, tried once, ended it with an OutOfMemoryError).
+tasks.withType<Test>().configureEach { maxHeapSize = "2g" }
 
 java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
 

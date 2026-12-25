@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,6 +65,9 @@ private val PLAIN = listOf(TextSize(130, 1.29f, factor = 1.29f), TextSize(200, 1
 
 private val SIZES = listOf(TextSize(85), TextSize(100), TextSize(130), TextSize(200)) + PLAIN
 
+/** What the parity pictures have too. For the denser screens: the renderer's memory does not hold everything at every size. */
+private val FEW = listOf(TextSize(100), TextSize(130), TextSize(200))
+
 /** The fewest letters that a text cut with "…" may show where such a cut is allowed at all: "Taq…" names no file. */
 private const val LETTERS_LEAST = 6
 
@@ -81,8 +85,11 @@ private val ALLOWED = listOf(
     // the letters of the type on a drawn page lie on their own tag, a box of its own (CoverTagLayout)
     Allowed("FavouriteCover", "over each other") { _, what -> what.startsWith("a thing of ") && ("«XHTML»" in what || "«XLSX»" in what) },
     Allowed("FavouriteCover", "sticks out") { piece, _ -> piece.percent <= 100 && ", ru," in piece.key },          // the Russian warning, as on the web
+    // the lines of the warning are measured in whole pixels and drawn where the web has them (summedLines): up to half a pixel a line,
+    // of four lines, by which their box is higher than they are
+    Allowed("FavouriteCover", "sticks out") { piece, what -> piece.percent > 100 && ", ru," in piece.key && what.endsWith(" dp on the bottom") && most(what) <= .7f },
     // as on the web: a long word runs on under the flag (KDoc of SettingsRow)
-    Allowed("SettingsCard", "over each other") { piece, what -> piece.percent == 100 && ", 320 dp" in piece.key && "a thing of 22×14 dp" in what },
+    Allowed("SettingsCard", "over each other") { piece, what -> piece.percent == 100 && ", 320 dp" in piece.key && Regex("a thing of 22×1[45] dp") in what },
     // the button's touch target reaches into the gutter by `margin:-4px -12px -4px 0`
     Allowed("ShelfCaption", "sticks out") { _, what -> what.startsWith("a box of 1 ") && most(what) < 12.4f },
     // five wide letters are half a dp wider than the tile, on the web too: no worse at any size, for tile and letters grow alike
@@ -111,24 +118,51 @@ private annotation class EveryLanguage
 
 private const val CHECKED = "spec:width=360dp,height=800dp,dpi=420"
 
-@PreviewTest @EveryLanguage @Composable fun Check() {
+@PreviewTest @EveryLanguage @Composable fun Check() = CheckAll(listOf(Screen(320), Screen(360), Screen(432)), SIZES)
+
+/**
+ * The same on denser screens, where other lengths come to halves of a pixel and other words to the edge of their line: 3 px per dp (most
+ * phones) and 3.25 (the owner's phone, as in tests/parity). A screen of 1280 px at 3.25 calls itself 394 dp as well and is half a pixel
+ * narrower than that, where the capture's browser has 1281: both are looked at. Two languages: Uzbek, which has every sample, and
+ * Russian, which has the longest words.
+ */
+@PreviewTest @Preview(name = "uz", device = DENSE, locale = "uz", heightDp = 8) @Preview(name = "ru", device = DENSE, locale = "ru", heightDp = 8)
+@Composable fun CheckDense() = CheckAll(listOf(Screen(320), Screen(360)), FEW)
+
+@PreviewTest @Preview(name = "uz", device = DENSER, locale = "uz", heightDp = 8) @Preview(name = "ru", device = DENSER, locale = "ru", heightDp = 8)
+@Composable fun CheckOwnersPhone() {
+    val fontScale = LocalDensity.current.fontScale
+    // the renderer has no 520 dpi: see OnThePhone in Parity.kt
+    CompositionLocalProvider(LocalDensity provides remember(fontScale) { Density(3.25f, fontScale) }) { CheckAll(listOf(Screen(394, pixels = 1281), Screen(394, pixels = 1280)), FEW) }
+}
+
+private const val DENSE = "spec:width=360dp,height=800dp,dpi=480"
+private const val DENSER = "spec:width=394dp,height=790dp,dpi=560"
+
+/** A phone [width] dp wide, which has so many [pixels] or, unsaid, as many as that makes. */
+private class Screen(val width: Int, val pixels: Int? = null) {
+    override fun toString() = "$width dp" + if (pixels == null) "" else " of $pixels px"
+}
+
+@Composable
+private fun CheckAll(screens: List<Screen>, sizes: List<TextSize>) {
     val view = LocalView.current
     val density = LocalDensity.current.density
     val lang = checkNotNull(Lang.ofCode(parityLang()))
     Unseen({
         val look = LayoutCheck(view, density, ALLOWED)
         // the render task shows only the name of the exception; without this line the reason would be in gallery/build/reports alone
-        fun stop(why: String): Nothing { System.err.println("LargeTextCheck, ${lang.code}: $why"); error(why) }
-        if (look.pieces < 300 || look.texts <= 3 * look.pieces) stop("only ${look.pieces} pieces with ${look.texts} lines of text were seen")
+        fun stop(why: String): Nothing { System.err.println("LargeTextCheck, ${lang.code} at $density px per dp: $why"); error(why) }
+        if (look.pieces < 16 * screens.size * sizes.size || look.texts <= 3 * look.pieces) stop("only ${look.pieces} pieces with ${look.texts} lines of text were seen")
         // Uzbek has every sample, and among them one of each kind: a kind that is never met has been renamed, and the check is blind to it
         val unmet = LayoutCheck.KINDS - look.kinds
         if (lang == Lang.UZ && unmet.isNotEmpty()) stop("no node called $unmet was met in any component: LayoutCheck.kt knows these by their class name, which must have changed")
         val wrong = look.problems()
         if (wrong.isNotEmpty()) stop("${wrong.size} things are wrong with the layout:\n" + wrong.joinToString("\n"))
     }) {
-        for (screen in listOf(320, 360, 432)) for (sample in SAMPLES) if ((sample.spoken || lang == Lang.UZ) && (screen < 420 || sample.wide)) for (size in SIZES) key(screen, sample.name, size) {
-            Sized(size) { OnScreen(screen) {
-                Box(PieceMark(Piece("${sample.name}, ${lang.code}, $screen dp", size.percent, size.note))) { sample.content(Say(lang)) }
+        for (screen in screens) for (sample in SAMPLES) if ((sample.spoken || lang == Lang.UZ) && (screen.width < 420 || sample.wide)) for (size in sizes) key(screen, sample.name, size) {
+            Sized(size) { OnScreen(screen.width, screen.pixels) {
+                Box(PieceMark(Piece("${sample.name}, ${lang.code}, $screen", size.percent, size.note))) { sample.content(Say(lang)) }
             } }
         }
     }
@@ -241,16 +275,16 @@ private fun Newest(scale: Float, how: String) {
     check(off.isEmpty()) { "at $scale, $how, a preview has not the text sizes of Android 15: $off" }
 }
 
-/** On a phone [width] dp wide, whatever the preview's is. */
+/** On a phone [width] dp wide, whatever the preview's is; [pixels], when a whole number of dp is not what it has. */
 @Composable
-internal fun OnScreen(width: Int, content: @Composable () -> Unit) {
+internal fun OnScreen(width: Int, pixels: Int? = null, content: @Composable () -> Unit) {
     val phone = LocalConfiguration.current
     val density = LocalDensity.current
     val window = LocalWindowInfo.current
     CompositionLocalProvider(
         LocalConfiguration provides remember(phone, width) { Configuration(phone).apply { screenWidthDp = width } },
-        LocalWindowInfo provides remember(window, width, density) { object : WindowInfo by window { override val containerSize = IntSize(with(density) { width.dp.roundToPx() }, window.containerSize.height) } },
-    ) { Box(Modifier.requiredWidth(width.dp)) { content() } }
+        LocalWindowInfo provides remember(window, width, pixels, density) { object : WindowInfo by window { override val containerSize = IntSize(pixels ?: with(density) { width.dp.roundToPx() }, window.containerSize.height) } },
+    ) { Box(Modifier.requiredWidth(if (pixels == null) width.dp else with(density) { pixels.toDp() })) { content() } }
 }
 
 @Composable

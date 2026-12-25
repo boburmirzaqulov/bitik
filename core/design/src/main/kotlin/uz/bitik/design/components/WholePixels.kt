@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -14,8 +15,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.ParentDataModifier
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalDensity
@@ -34,13 +40,13 @@ import kotlin.math.roundToInt
 // The rule of every layout in this package that stands for a row, a bar or a sheet of the web: a place is the sum of the exact
 // lengths before it (dp turned into pixels with their fractions), rounded ONCE; never a sum of rounded lengths. A padding of 6 dp is
 // 15.75 px at 2.625 px per dp and 19.5 px at 3.25: `Modifier.padding`, `spacedBy` and `size` round each of them, and what is exact at
-// one density is a pixel or two off at another. Half a pixel is rounded upwards, as a browser rounds it on the screen.
+// one density is a pixel or two off at another. Half a pixel is rounded upwards, as a browser rounds it on the screen, whatever the sum
+// is made of: two paddings of 15.75 px, two lines of text and a border of 2 px are 144.5, and are painted as 145.
 //
-// Not every half is one. A browser counts in 64ths of a CSS pixel, and cuts the whole device pixels of a line of text or of a border
-// down to that: a height with such a part in it lies a hair under its sum, and "144.5" (two paddings of 15.75 px, two lines of text
-// and a border) is painted as 144. Such heights are rounded with [roundTextSum]. And where a thing hangs from the right or the lower
-// edge of the screen, a half goes by how the browser cut the screen's own size down, which differs from phone to phone: there
-// nothing can be right everywhere, and a pixel is the most that can be wrong.
+// A browser counts in 64ths of a DEVICE pixel (it lays out in the phone's pixels, not in CSS pixels) and cuts what is finer off each
+// length: that matters for a line of text, whose height is seldom a whole number of 64ths and is taken several times ([exactLine]).
+// Lengths in dp are whole 64ths at the densities phones have. Where a thing hangs from the right or the lower edge of the screen, a
+// half goes by the screen's own size, whose last pixel is a whole one ([fromWholeEnd]).
 //
 // Three things carry the fractions between layouts:
 //  - [exactly]: how large a thing is before rounding (an icon of 20 dp is 52.5 px and is measured as 53);
@@ -105,6 +111,29 @@ internal fun Measurable.exactWidth(placed: Placeable, density: Density): Float =
 internal fun Measurable.exactHeight(placed: Placeable, density: Density): Float = (parentData as? ExactSize)?.let { with(density) { it.height.toPx() } } ?: placed.height.toFloat()
 
 /**
+ * A layout that fills the width it is given, as a block does on the web. A parent can also give it none: one that scrolls sideways, or one
+ * that asks how wide it would like to be or how narrow it can get (`IntrinsicSize`). There is no edge then to count back from, and
+ * a width of "infinite" cannot be answered: a dropdown or a table around such a row ended the app. So it says of itself how [wide] its
+ * things are beside each other, and has that width then: what it would like, everything in one line; at least, each as narrow as it gets.
+ */
+internal abstract class FillsWidth : MeasurePolicy {
+    /** The width of all of it, when each of its [things] is as wide as [each] says. */
+    abstract fun Density.wide(things: List<IntrinsicMeasurable>, each: (IntrinsicMeasurable) -> Int): Float
+
+    /** The layout itself: [Constraints.maxWidth] is a number here. */
+    abstract fun MeasureScope.fill(measurables: List<Measurable>, constraints: Constraints): MeasureResult
+
+    final override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult =
+        fill(measurables, constraints.bounded { wide(measurables) { it.maxIntrinsicWidth(Constraints.Infinity) } })
+
+    final override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int = ceil(wide(measurables) { it.minIntrinsicWidth(height) }).toInt()
+    final override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int = ceil(wide(measurables) { it.maxIntrinsicWidth(height) }).toInt()
+}
+
+/** These constraints, or, where they have no greatest width, the same with [natural] for it. */
+internal inline fun Constraints.bounded(natural: () -> Float): Constraints = if (hasBoundedWidth) this else copy(maxWidth = max(minWidth, ceil(natural()).toInt()))
+
+/**
  * By how much of a pixel the exact place of a picture lies behind (positive) or before the whole pixel that its layout put it on:
  * [x] and [y], each between -0.5 and 0.5. A browser rounds every edge of a thing by itself, from its exact place: a switch that begins
  * at 50.5 px is painted from 51, and its knob, 6.5 px further down, from 57, six pixels under the switch's edge and not seven. The
@@ -126,8 +155,7 @@ internal class SubPixel {
  * and the [border] under it (`min-height` with `box-sizing:border-box`), more when its [content] needs more; all before rounding.
  * [given] is what its parent asks of it at least: [PixelRows], which rounds the row's two ends, or [rowMinHeight] for one that stands alone.
  *
- * A row that needs no more than its least height has the height it is given; one that needs more has its own, rounded ([roundTextSum]:
- * it is text that made it higher).
+ * A row that needs no more than its least height has the height it is given; one that needs more has its own, rounded.
  *
  * Where a thing stands in it, [of], is counted in the row as it is before rounding, and from where the row really [begins]
  * ([ExactHeight.begins]: what [PixelRows] say, nothing for a row alone), not from the whole pixel it was put on. In a browser's menu
@@ -138,7 +166,7 @@ internal class RowMiddle(least: Float, private val padding: Float, private val b
     /** The height before rounding. */
     val exact: Float = max(least, content + 2 * padding + border)
     private val grown = exact > least + .01f
-    val height: Int = if (grown) max(exact.roundTextSum(), given) else if (given == 0) exact.roundToInt() else given
+    val height: Int = if (grown) max(exact.roundToInt(), given) else if (given == 0) exact.roundToInt() else given
 
     /** The top of a thing [size] pixels high in the middle of the row, from the row's whole pixel, before rounding. */
     fun of(size: Float): Float = begins + padding + (exact - 2 * padding - border - size) / 2
@@ -157,31 +185,38 @@ internal class RowMiddle(least: Float, private val padding: Float, private val b
  * the screen: then [aboveBottom] says how far above it the last one ends, and the edges are counted from there.
  */
 @Composable
-internal fun PixelRows(modifier: Modifier = Modifier, gap: Dp = 0.dp, aboveBottom: Dp? = null, top: Dp = 0.dp, bottom: Dp = 0.dp, told: ExactHeight? = null, rows: @Composable () -> Unit) = Layout(rows, modifier) { measurables, constraints ->
-    val upwards = aboveBottom != null
-    require(!upwards || (top == 0.dp && bottom == 0.dp)) { "rows that hang from the bottom of the screen have no paddings of their own" }
-    val places = RowPlaces(gap.toPx(), if (upwards) aboveBottom.toPx() else top.toPx(), upwards)
-    val begin = if (upwards) places.edge else 0
-    val tops = IntArray(measurables.size)
-    val placed = arrayOfNulls<Placeable>(measurables.size)
-    for (n in measurables.indices) {
-        val i = if (upwards) measurables.lastIndex - n else n
-        val says = measurables[i].parentData as? RowSays
-        val step = says?.least?.takeIf { it != Dp.Unspecified }?.toPx() ?: 0f
-        val edge = places.edge
-        // where the row really begins: going upwards that is its height above the edge, which is known for one that needs no more than its step
-        says?.told?.putAt(if (upwards) places.exact - step else places.exact, if (upwards) edge - places.least(step) else edge)
-        val row = measurables[i].measure(constraints.copy(minHeight = places.least(step), maxHeight = Constraints.Infinity))
-        placed[i] = row
-        places.add(row.height, step, says?.told?.let { row.height + it.spare }, says?.below?.takeIf { it != Dp.Unspecified }?.toPx())
-        tops[i] = if (upwards) places.end else edge
+internal fun PixelRows(modifier: Modifier = Modifier, gap: Dp = 0.dp, aboveBottom: Dp? = null, top: Dp = 0.dp, bottom: Dp = 0.dp, told: ExactHeight? = null, rows: @Composable () -> Unit) =
+    Layout(rows, modifier, remember(gap, aboveBottom, top, bottom, told) { PixelRowsLayout(gap, aboveBottom, top, bottom, told) })
+
+private class PixelRowsLayout(private val gap: Dp, private val aboveBottom: Dp?, private val top: Dp, private val bottom: Dp, private val told: ExactHeight?) : FillsWidth() {
+    init { require(aboveBottom == null || (top == 0.dp && bottom == 0.dp)) { "rows that hang from the bottom of the screen have no paddings of their own" } }
+
+    override fun Density.wide(things: List<IntrinsicMeasurable>, each: (IntrinsicMeasurable) -> Int): Float = (things.maxOfOrNull(each) ?: 0).toFloat()
+
+    override fun MeasureScope.fill(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val upwards = aboveBottom != null
+        val places = RowPlaces(gap.toPx(), if (aboveBottom != null) aboveBottom.toPx() else top.toPx(), upwards)
+        val begin = if (upwards) places.edge else 0
+        val tops = IntArray(measurables.size)
+        val placed = arrayOfNulls<Placeable>(measurables.size)
+        for (n in measurables.indices) {
+            val i = if (upwards) measurables.lastIndex - n else n
+            val says = measurables[i].parentData as? RowSays
+            val step = says?.least?.takeIf { it != Dp.Unspecified }?.toPx() ?: 0f
+            val edge = places.edge
+            // where the row really begins: going upwards that is its height above the edge, which is known for one that needs no more than its step
+            says?.told?.putAt(if (upwards) places.exact - step else places.exact, if (upwards) edge - places.least(step) else edge)
+            val row = measurables[i].measure(constraints.copy(minHeight = places.least(step), maxHeight = Constraints.Infinity))
+            placed[i] = row
+            places.add(row.height, step, says?.told?.let { row.height + it.spare }, says?.below?.takeIf { it != Dp.Unspecified }?.toPx())
+            tops[i] = if (upwards) places.end else edge
+        }
+        val topEdge = if (upwards) places.end else 0
+        val exact = if (upwards) abs(places.exactEnd - begin) else places.exactEnd + bottom.toPx()
+        val height = if (upwards) abs(places.end - begin) else exact.roundToInt()
+        told?.tell(exact, height)
+        return layout(constraints.maxWidth, constraints.constrainHeight(height)) { placed.forEachIndexed { i, row -> row!!.place(0, tops[i] - topEdge) } }
     }
-    val topEdge = if (upwards) places.end else 0
-    val exact = if (upwards) abs(places.exactEnd - begin) else places.exactEnd + bottom.toPx()
-    val height = if (upwards) abs(places.end - begin) else exact.roundToInt()
-    told?.tell(exact, height)
-    val width = if (constraints.hasBoundedWidth) constraints.maxWidth else placed.maxOfOrNull { it!!.width } ?: 0
-    layout(width, constraints.constrainHeight(height)) { placed.forEachIndexed { i, row -> row!!.place(0, tops[i] - topEdge) } }
 }
 
 /**
@@ -216,12 +251,6 @@ internal class RowPlaces(private val gap: Float, start: Float = 0f, upwards: Boo
         exact = exactEnd + way * (after ?: gap)
     }
 }
-
-/**
- * A height in pixels that has the height of text or a border in it, rounded as a browser paints it: such a sum lies a hair under what
- * it comes to (the head of this file), so a half goes down.
- */
-internal fun Float.roundTextSum(): Int = (this - .02f).roundToInt()
 
 /**
  * A [length] in pixels that is counted back from a whole pixel (the bottom of the screen, from which a toast or a sheet hangs): the

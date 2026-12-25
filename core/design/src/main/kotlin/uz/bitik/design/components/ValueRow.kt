@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
@@ -13,11 +15,11 @@ import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import uz.bitik.design.BitikSpace
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
+import uz.bitik.design.BitikSpace
 
 /**
  * The lengths of a [ValueRow], the CSS's: the paddings of the row ([start], [end], [vertical] above and below), the gaps after the
@@ -83,7 +85,23 @@ private class ValueRowLayout(private val space: RowSpace, private val line: Dp, 
 
     private fun Density.thing(m: Measurable, constraints: Constraints = Constraints()): Thing = m.measure(constraints).let { Thing(it, m.exactWidth(it, this), m.exactHeight(it, this)) }
 
-    override fun MeasureScope.measure(measurables: List<List<Measurable>>, constraints: Constraints): MeasureResult {
+    /** How wide the row is without a parent that says it ([FillsWidth]). [narrow]: as narrow as it gets, with larger text with the value under the words. */
+    private fun Density.wide(things: List<List<IntrinsicMeasurable>>, narrow: Boolean, each: (IntrinsicMeasurable) -> Int): Int {
+        val (leads, words, values, trails) = things
+        fun one(m: IntrinsicMeasurable): Float = (m.parentData as? ExactSize)?.width?.toPx() ?: each(m).toFloat()
+        val value = if (values.isEmpty()) 0f else values.sumOf { one(it).toDouble() }.toFloat() + space.inValue.toPx() * (values.size - 1)
+        val middle = if (narrow && isTextLarger) max(one(words.single()), value) else one(words.single()) + if (values.isEmpty()) 0f else space.beforeValue.toPx() + value
+        fun side(thing: IntrinsicMeasurable?, gap: Dp) = if (thing == null) 0f else one(thing) + gap.toPx()
+        return ceil(space.start.toPx() + side(leads.singleOrNull(), space.afterLead) + middle + side(trails.singleOrNull(), space.beforeTrail) + space.end.toPx()).toInt()
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<List<IntrinsicMeasurable>>, height: Int) = wide(measurables, narrow = true) { it.minIntrinsicWidth(height) }
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<List<IntrinsicMeasurable>>, height: Int) = wide(measurables, narrow = false) { it.maxIntrinsicWidth(height) }
+
+    override fun MeasureScope.measure(measurables: List<List<Measurable>>, constraints: Constraints): MeasureResult =
+        fill(measurables, constraints.bounded { wide(measurables, narrow = false) { it.maxIntrinsicWidth(Constraints.Infinity) }.toFloat() })
+
+    private fun MeasureScope.fill(measurables: List<List<Measurable>>, constraints: Constraints): MeasureResult {
         val (leads, words, values, trails) = measurables
         val width = constraints.maxWidth
         val lead = leads.singleOrNull()?.let { thing(it) }

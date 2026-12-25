@@ -92,6 +92,19 @@ class HomeComponentsTest {
         assertEquals(0f, clampedEnd(ends, ellipsis = 12f, width = 15f))
         assertEquals(0f, clampedEnd(emptyList(), ellipsis = 12f, width = 41f))
         assertEquals(20f, clampedEnd(ends.reversed(), ellipsis = 12f, width = 41f), "from right to left the first letter is the rightmost")
+        // the width counts with its part of a pixel: a cover of 468.2 px has room for a word that one of 468 has not
+        assertEquals(392.5f, clampedEnd(listOf(347.875f, 392.5f), ellipsis = 75.625f, width = 468.2f)); assertEquals(347.875f, clampedEnd(listOf(347.875f, 392.5f), ellipsis = 75.625f, width = 468f))
+    }
+
+    /** What is hidden behind the cut is what stands there, whatever its place in the name. */
+    @Test fun `the letters behind a cut are found by where they stand`() {
+        fun hidden(text: String, x: Float, vararg ends: Float) = hiddenLetters(text, ends.toList(), x).map { if (it) 'x' else '.' }.joinToString("")
+        assertEquals("...xx", hidden("Fayl1", 30f, 10f, 20f, 30f, 40f, 50f))
+        assertEquals("xx...", hidden("\u05D0\u05D1\u05D2\u05D3\u05D4", 30f, 50f, 40f, 30f, 20f, 10f), "Hebrew: its first letters stand on the right")
+        assertEquals("..xx..", hidden("ab\u05D0\u05D1\u05D2\u05D3", 40f, 10f, 20f, 60f, 50f, 40f, 30f), "after two Latin letters the Hebrew ones run back towards them")
+        // an accent of its own has no width: it says the edge of its letter where the line goes on, on the left in Arabic, and goes with the letter
+        assertEquals("xx..", hidden("\u0628\u064E\u062A\u0627", 20f, 30f, 20f, 20f, 10f)); assertEquals("...xx", hidden("a\u0301b\uD83D\uDE00", 20f, 10f, 10f, 20f, 40f, 20f))
+        assertEquals("", hidden("", 0f))
     }
 
     @Test fun `a line can be broken where a browser breaks it`() {
@@ -121,8 +134,9 @@ class HomeComponentsTest {
 
     /** The boxes of the spec sheets of recent-row at 360 and 412 dp: 12, 60, 258.52 and 278.52 dp of 328, the last two 52 dp on. */
     @Test fun `a row puts its things where the browser does`() = with(Density(2.625f)) {
-        assertEquals(RowColumns(tile = 32, text = 158, textRoom = 489, star = 679, clock = 731), recentRowColumns(861, star = true, clock = 94))
-        assertEquals(RowColumns(tile = 32, text = 158, textRoom = 625, star = 815, clock = 867), recentRowColumns(997, star = true, clock = 94))
+        assertEquals(RowColumns(tile = 32, textExact = 157.5f, textRoom = 489.5f, star = 679, clock = 731), recentRowColumns(861, star = true, clock = 94))
+        assertEquals(RowColumns(tile = 32, textExact = 157.5f, textRoom = 625.5f, star = 815, clock = 867), recentRowColumns(997, star = true, clock = 94))
+        assertEquals(158, recentRowColumns(861, star = true, clock = 94).text)
         assertEquals(RowLines(147, 28, 78, exact = 147f, tileExact = 26.25f), recentRowLines(name = 48, meta = 41f, clock = 41))
         // a row that its card put on the pixel before the one it begins at (a sum that ends in .3): the tile is at 26.25 + .3, the lines at 27.69 and 78.31 + .3
         assertEquals(RowLines(147, 28, 79, exact = 147f, tileExact = 26.55f), recentRowLines(name = 48, meta = 41f, clock = 41, begins = .3f))

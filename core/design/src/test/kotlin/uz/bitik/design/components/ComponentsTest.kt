@@ -35,6 +35,24 @@ class ComponentsTest {
         assertEquals(184f, toast(word = 60, natural = 100, larger = true))
     }
 
+    @Test fun `a toast without any room has no width, not less than none`() {
+        for (larger in listOf(false, true)) for (screen in listOf(0, 40, 84)) assertEquals(0f, toastWidth(200, 1500, screen, 84f, 84f, larger), "$screen px")
+    }
+
+    /**
+     * `.tact{display:inline-block;padding:4px 2px}` in the captures of toast-action: lines of 44 px with the baseline at 36 (100 %, 2.625), of 73
+     * with 60 (130 %, 3.25), where the action has a line of its own. The toast is so high with its two paddings.
+     */
+    @Test fun `the action of a toast stands on the baseline of its line and makes the line higher`() {
+        val beside = ActionLine(above = 44, lastUp = 36, lastDown = 8, letters = 44, baseline = 36, padding = 10.5f)
+        assertEquals(161.5f, beside.height + 52.5f); assertEquals(listOf(54.5f, 44f, 65f), listOf(beside.lastTop, beside.boxTop, beside.boxHeight))
+        val alone = ActionLine(above = 73, lastUp = 0, lastDown = 0, letters = 73, baseline = 60, padding = 13f)
+        assertEquals(237f, alone.height + 65f); assertEquals(73f, alone.boxTop)
+        // a text with letters of another font, higher than the action's: the line is as high as it, and the action stands lower
+        val high = ActionLine(above = 0, lastUp = 60, lastDown = 20, letters = 44, baseline = 36, padding = 10.5f)
+        assertEquals(80f, high.height); assertEquals(0f, high.lastTop); assertEquals(13.5f, high.boxTop)
+    }
+
     /** 52.5 px above the bottom of the screen begin at 52 (2.625), 65 px at 65 (3.25): what hangs from a whole pixel loses the half. */
     @Test fun `a length counted back from a whole pixel loses its half`() {
         assertEquals(52, fromWholeEnd(52.5f)); assertEquals(65, fromWholeEnd(65f)); assertEquals(60, fromWholeEnd(60f))
@@ -79,6 +97,14 @@ class ComponentsTest {
         assertEquals(listOf(0f to 16f, 54f to 100f), line(20f to 50f, 25f to 30f), "a small one inside a large one")
         assertEquals(listOf(9f to 91f), line(-1f to 5f, 95f to 101f), "at both ends")
         assertEquals(emptyList(), line(2f to 97f))
+    }
+
+    /** toast-action at 130 %, 3 px per dp: "Qaytariş" from 144 to 376 (231.7 px), its gaps from 220 to 243 and from 350 to 372. */
+    @Test fun `the gaps of the line are cut at whole pixels and its ends stay where the word's are`() {
+        val line = WebUnderline(top = 3f, height = 5f, width = 231.7f, listOf(WebUnderline.Piece(0f, 75.8f), WebUnderline.Piece(98.7f, 205.9f), WebUnderline.Piece(228.4f, 231.7f)))
+        assertEquals(listOf(0f to 76f, 99f to 206f, 228f to 231.7f), List(3) { line.edges(it, 0f) })
+        // a word that begins at a part of a pixel: 75.8 + .4 is still 76, 228.4 + .4 is 229
+        assertEquals(listOf(.4f to 76f, 99f to 206f, 229f to 232.1f), List(3) { line.edges(it, .4f) }.map { (a, b) -> a to (b * 10).roundToInt() / 10f })
     }
 
     // ---------- switch, lines, dialog ----------
@@ -166,9 +192,13 @@ class ComponentsTest {
         with(Density(2.625f, 2f)) { assertEquals(54, recentRowLines(85, 158.625f, 0, begins = -.5f).tile); assertEquals(55, recentRowLines(85, 158.625f, 0).tile); assertEquals(298.75f, recentRowLines(85, 158.625f, 0).exact, .01f) }
     }
 
-    /** Sums with the height of a text in them lie a hair under: the viewer's bar at 130 % (31.5 + 62 + 49 + 2) is painted 144 px high. */
-    @Test fun `a height with text in it is rounded down at a half`() {
-        assertEquals(144, 144.5f.roundTextSum()); assertEquals(145, 144.53f.roundTextSum()); assertEquals(144, 144.2f.roundTextSum()); assertEquals(299, 298.75f.roundTextSum())
+    /**
+     * The captures of pieces that begin on a whole pixel: the viewer's bar at 130 % (31.5 + 62 + 49 + 2 = 144.5) is painted 145 px high, a
+     * caption at 200 % and 3 px per dp (157.5) 158. A half goes up whatever the sum is made of.
+     */
+    @Test fun `a height with text in it is rounded like every other`() {
+        assertEquals(145, RowMiddle(least = 115.5f, padding = 15.75f, border = 2, content = 111f, given = 0).height)
+        assertEquals(144, RowMiddle(least = 115.5f, padding = 15.75f, border = 2, content = 110.9f, given = 0).height)
     }
 
     // ---------- the switch row (the captures of switch-row-off: 360 dp at 2.625 at 100, 130 and 200 %; 394 dp at 3.25) ----------
@@ -195,6 +225,8 @@ class ComponentsTest {
             assertEquals(listOf(46, 963, 1132), listOf(x.text, x.toggle, x.toggleEnd)); assertEquals(962.5f, x.toggleExact)
             val y = switchRowLines(59, 54.925f, border = 3, given = 208)
             assertEquals(listOf(208, 42, 108, 51, 155), listOf(y.height, y.label, y.hint, y.toggle, y.toggleEnd)); assertEquals(50.5f, y.toggleExact)
+            // a screen of 1280 px, not 1281: the switch hangs 214.5 px from the end of its row there too, from 961.5, painted 962 to 1131
+            assertEquals(listOf(962, 1131), with(switchRowPlaces(1176)) { listOf(toggle, toggleEnd) })
         }
         with(Density(3f)) {
             val x = switchRowPlaces(984)
@@ -245,6 +277,7 @@ class ComponentsTest {
         assertEquals(48 to 898, contentEdges(1081.5f, 945f, 47.25f))          // 412 dp: 850 px, not 851
         assertEquals(47 to 814, contentEdges(945f, 861f, 47.25f))          // 360 dp
         assertEquals(58 to 1111, contentEdges(1281f, 1170f, 58.5f))          // the owner's phone: the panel from 55.5 px, painted from 56, its content from 114 to 1167
+        assertEquals(59 to 1112, contentEdges(1280f, 1170f, 58.5f))          // and on a screen of 1280 px: the panel from 55, its content from 113.5 to 1166.5
     }
 
     @Test fun `buttons that do not fit shrink by what they contain, down to a word or 88 dp`() {

@@ -41,7 +41,10 @@ yordamchilari: yangi komponent shu modulda yoziladi va ulardan foydalanadi):
   `RecentCard`, `ActionSheetPanel`, `DialogPanel`, `MenuPanel` shunday) joylang.
 - **Bir qatorli «…» — `CutText`.** Android uch nuqtani matnning ichiga qoʻyib, oldidagi harf bilan birga shakllantiradi: «F» yoki «r»
   dan keyin nuqtalar brauzerdagidan 4,6 pikselgacha chapda turadi. `CutText` qatorni butunligicha oʻlchaydi, sigʻmagan harflarni
-  koʻrsatmaydi va nuqtalarni oʻzi chizadi. Bir necha qatorlisi — `ClampedText`. Composeʼning `TextOverflow.Ellipsis` i ishlatilmaydi.
+  koʻrsatmaydi va nuqtalarni oʻzi chizadi. Joyning yaxlitlanmagan enini `ExactRoom` bilan ayting: 468,2 pikselga sigʻgan harf 468 ga
+  sigʻmay qoladi. Bir necha qatorlisi — `ClampedText`. Composeʼning `TextOverflow.Ellipsis` i bitta joyda qolgan: «Fayl oçiş»
+  tugmasi katta shriftda ikki qatorli boʻlganda (`OpenFileButton`) — tugma bir qatorda past turishi kerak, `ClampedText` esa har
+  doim ikki qator joy oladi; ilovaning hech bir yozuvi u yerda kesilmaydi.
 - **Toast har bir oynada oʻz joyiga ega.** Dialog va menyu alohida oyna: ekran `LocalToasts` ni taʼminlashi kerak, aks holda
   bildirishnoma oyna ostida qoladi (`ToastHost` izohida batafsil).
 - **Tuzatishlarning sababi kodda yozilgan.** Piksel tuzatishlarining deyarli hammasi bitta sababdan: brauzer uzunliklarni qoʻshib
@@ -51,9 +54,12 @@ yordamchilari: yangi komponent shu modulda yoziladi va ulardan foydalanadi):
 - **Ekran eni piksellardan olinadi.** `shelfCoverWidth` va dialogga oynaning haqiqiy enini bering: `LocalWindowInfo.containerSize.width`
   ÷ zichlik. `Configuration.screenWidthDp` butun dp gacha yaxlitlangan: 1281 pikselli (394,15 dp) ekranda u 394 deydi va muqova
   vebdagidan bir piksel past chiqadi.
-- **Yarim piksel.** Yigʻindi aynan yarim pikselga tushganda brauzerning javobi ekran enining oʻziga ham bogʻliq (u uzunliklarni
-  pikselning 64 dan biriga kesadi), Compose esa yarimni yuqoriga yaxlitlaydi. Bunday joyda bir piksel farq boʻlishi mumkin va bu xato
-  emas (`tests/parity/README.md`, «What the tool cannot see»).
+- **Yarim piksel yuqoriga yaxlitlanadi**, yigʻindida nima boʻlishidan qatʼi nazar: brauzer ham, `roundToInt` ham. Ekran eni 1280 yoki
+  1281 piksel boʻlsa ham shunday (ikkalasida tekshirilgan). Yagona istisno — harflarning balandligi: Android shriftning yuqori
+  qismini manfiy son sifatida yaxlitlaydi va 73,5 undan 73 chiqadi, brauzerda 74; buni `browserAscent` tuzatadi (`BitikText.kt`).
+- **Eni berilmagan joyda ham yiqilmaydi.** Yonga suriladigan roʻyxat yoki `IntrinsicSize` komponentdan «qancha joy kerak?» deb
+  soʻraydi. Enini toʻldiradigan joylashuvlar `FillsWidth` dan yoziladi; `NothingBreaksInOddRoom` (gallery) har bir namunani shunday soʻroqlar
+  bilan tekshiradi.
 - **Qurilmada hali sinalmagan:** `MenuSheet` va dialoglarning oynasi, bosishga javob, uzoq bosish, klaviatura va TalkBack.
   Birinchi native ekran bilan birga tekshiriladi (`docs/native-migration.md`).
 

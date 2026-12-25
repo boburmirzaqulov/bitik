@@ -7,14 +7,33 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.fontscaling.FontScaleConverterFactory
 import androidx.compose.ui.unit.sp
+import java.io.File
+import java.io.RandomAccessFile
 import kotlin.math.ceil
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import org.junit.Test
 
 class HelpersTest {
     /** Whole device pixels as Chromium gives them for `border: 1px / 3px solid` at these scale factors. */
+    /** `browserAscent`: at 15 sp and 200 % letters are 75 px on a screen of 3 px per dp, and their ascent is 73.5. */
+    @Test fun `letters whose ascent ends in half a pixel are known, and the ascent is the font's`() {
+        for (px in listOf(25f, 75f, 125f)) assertTrue(ascentIsHalf(px), "$px px")
+        for (px in listOf(24f, 26f, 47.25f, 74.9f, 75.1f, 50f, 100f)) assertFalse(ascentIsHalf(px), "$px px")
+        assertFalse(ascentIsHalf(75 * 1.00001f * 1.001f))
+        val fonts = File("src/main/res/font").listFiles { f -> f.name.startsWith("golos_text") }!!
+        assertEquals(3, fonts.size)
+        for (f in fonts) RandomAccessFile(f, "r").use { r ->
+            r.seek(4); val tables = r.readUnsignedShort(); r.seek(12)
+            val at = List(tables) { val tag = ByteArray(4).also(r::readFully).decodeToString(); r.readInt(); tag to r.readInt().also { r.readInt() } }.toMap()
+            r.seek(at.getValue("head") + 18L); val em = r.readUnsignedShort()
+            r.seek(at.getValue("hhea") + 4L); assertEquals(ASCENT, r.readShort() / em.toFloat(), .0001f, f.name)
+        }
+    }
+
     @Test fun `a border is rounded down like in a browser`() {
         for ((density, one, three) in listOf(Triple(.75f, 1, 2), Triple(1f, 1, 3), Triple(1.5f, 1, 4), Triple(2f, 2, 6), Triple(2.625f, 2, 7), Triple(3f, 3, 9), Triple(3.5f, 3, 10)))
             with(Density(density)) {

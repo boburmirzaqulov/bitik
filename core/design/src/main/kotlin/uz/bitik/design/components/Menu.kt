@@ -40,19 +40,27 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikPopup
@@ -219,7 +227,21 @@ fun MenuPanel(items: List<MenuItem>, onPick: (MenuItem) -> Unit, modifier: Modif
     // for the ring of the arrow and Tab keys, which goes round (`trapTab` and the ArrowDown rule of the web's `openMenu`)
     val first = remember { FocusRequester() }
     val last = remember { FocusRequester() }
-    Column(
+    val told = remember { ExactHeight() }
+    Layout(
+        {
+            Box(handle, Alignment.Center) { Spacer(Modifier.size(dimens.menuHandleWidth, dimens.menuHandleHeight).background(colors.line, BitikTheme.shapes.menuHandle)) }
+            PixelRows(Modifier.focusGroup().verticalScroll(rememberScrollState()), aboveBottom = dimens.menuPaddingBottom, told = told) {
+                items.forEachIndexed { i, item ->
+                    key(item.id) {
+                        var ends: Modifier = Modifier
+                        if (i == 0) ends = ends.focusRequester(first).focusProperties { up = last; previous = last }
+                        if (i == items.lastIndex) ends = ends.focusRequester(last).focusProperties { down = first; next = first }
+                        MenuRow(item.icon, item.text, { onPick(item) }, ends, item.value, item.checked, divider = i != items.lastIndex)
+                    }
+                }
+            }
+        },
         modifier
             .widthIn(max = dimens.menuMaxWidth)
             .fillMaxWidth()
@@ -228,31 +250,34 @@ fun MenuPanel(items: List<MenuItem>, onPick: (MenuItem) -> Unit, modifier: Modif
             .pointerInput(Unit) { detectTapGestures { } }          // a tap on the sheet between the rows is not one beside it
             .windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
             .padding(bottom = dimens.menuPaddingBottom),
-    ) {
-        Box(handle.fillMaxWidth().height(with(LocalDensity.current) { handleHeight(items.size).toDp() }), Alignment.Center) {
-            Spacer(Modifier.size(dimens.menuHandleWidth, dimens.menuHandleHeight).background(colors.line, BitikTheme.shapes.menuHandle))
-        }
-        PixelRows(Modifier.weight(1f, fill = false).focusGroup().verticalScroll(rememberScrollState()), aboveBottom = dimens.menuPaddingBottom) {
-            items.forEachIndexed { i, item ->
-                key(item.id) {
-                    var ends: Modifier = Modifier
-                    if (i == 0) ends = ends.focusRequester(first).focusProperties { up = last; previous = last }
-                    if (i == items.lastIndex) ends = ends.focusRequester(last).focusProperties { down = first; next = first }
-                    MenuRow(item.icon, item.text, { onPick(item) }, ends, item.value, item.checked, divider = i != items.lastIndex)
-                }
-            }
+        remember(told) { MenuPanelLayout(told) },
+    )
+}
+
+/** The strip with the handle, and the rows under it, which get what it leaves when the room is not enough for all of them. */
+private class MenuPanelLayout(private val told: ExactHeight) : FillsWidth() {
+    override fun Density.wide(things: List<IntrinsicMeasurable>, each: (IntrinsicMeasurable) -> Int): Float = each(things[1]).toFloat()
+
+    override fun MeasureScope.fill(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val width = constraints.maxWidth
+        val most = if (constraints.hasBoundedHeight) (constraints.maxHeight - BitikDimens.Dialog.menuHandleArea.toPx().roundToInt()).coerceAtLeast(0) else Constraints.Infinity
+        val rows = measurables[1].measure(Constraints(minWidth = width, maxWidth = width, maxHeight = most))
+        // rows that scroll have the whole pixels they were given
+        val handle = measurables[0].measure(Constraints.fixed(width, handleHeight(rows.height + if (rows.height == most) 0f else told.spare)))
+        return layout(width, constraints.constrainHeight(handle.height + rows.height)) {
+            handle.place(0, 0)
+            rows.place(0, handle.height)
         }
     }
 }
 
 /**
- * `.vs-handle`, 22 dp: rounded as one more step over the [rows] (see [PixelRows]), or the sheet is a pixel too high over an odd number
- * of them. Sheet and rows then stand on the web's pixels: compared with its captures of seven and of eight rows.
+ * `.vs-handle`, 22 dp: rounded as one more step over the [rows], which are so many pixels high before rounding (see [PixelRows]), or the
+ * sheet is a pixel too high over an odd number of rows of 136.5 px. Not counted as so many rows of the least height: with larger text
+ * some are higher.
  */
-internal fun Density.handleHeight(rows: Int): Int {
-    val under = BitikDimens.Dialog.menuPaddingBottom.toPx() + rows * BitikDimens.Dialog.menuRowMinHeight.toPx()
-    return RowPlaces(gap = 0f, start = under, upwards = true).least(BitikDimens.Dialog.menuHandleArea.toPx())
-}
+internal fun Density.handleHeight(rows: Float): Int =
+    RowPlaces(gap = 0f, start = BitikDimens.Dialog.menuPaddingBottom.toPx() + rows, upwards = true).least(BitikDimens.Dialog.menuHandleArea.toPx())
 
 private object WholeWindow : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) = IntOffset.Zero

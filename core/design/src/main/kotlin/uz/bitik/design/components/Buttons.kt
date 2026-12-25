@@ -6,7 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicText
+import uz.bitik.design.BitikText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -64,7 +64,7 @@ private fun Label(text: String, look: ButtonText, color: Color) {
     // the place after the last letter: every width that Compose tells is rounded up already
     val line = remember(text, look, density) { measurer.measure(text, look.oneLine, density = density).getHorizontalPosition(text.length, true).roundToInt() }
     Layout(
-        { BasicText(text, style = look.oneLine, color = { color }); WrappingText(text, look.centred, color = color) },
+        { BitikText(text, look.oneLine, color = color); WrappingText(text, look.centred, color = color) },
         Modifier.clearAndSetSemantics { this.text = AnnotatedString(text) },
         remember(line) { LabelLayout(line) },
     )

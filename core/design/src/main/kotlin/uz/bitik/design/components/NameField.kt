@@ -43,6 +43,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Constraints
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
@@ -52,8 +55,8 @@ import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikSpace
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.BitikType
+import uz.bitik.design.browserAscent
 import uz.bitik.design.icons.BitikIcons
-import kotlin.math.roundToInt
 
 /** `TITLE_MAX`: how long a favourite's name may be */
 const val NAME_MAX = 80
@@ -103,7 +106,7 @@ fun NameField(
     BasicTextField(
         state, modifier.inPixelRows(told).then(WatchFocus(source, focused)).focusRequester(focus).fillMaxWidth(),
         inputTransformation = remember(maxLength) { CutToLength(maxLength) },
-        textStyle = if (colors.isDark) DarkText else LightText,
+        textStyle = (if (colors.isDark) DarkText else LightText).browserAscent(),
         keyboardOptions = NameKeyboard,
         onKeyboardAction = { onDone() },
         lineLimits = TextFieldLineLimits.SingleLine,
@@ -123,14 +126,15 @@ fun NameField(
             ) { measurables, constraints ->
                 val free = constraints.copy(minHeight = 0)
                 val name = if (measurables.size == 2) measurables[0].measure(free) else null
-                val field = measurables.last().measure(free)
                 val under = if (name == null) 0f else name.height + BitikSpace.gap6.toPx()
-                val height = (under + field.height).roundToInt()
-                told.tell(under + field.height, height)
-                // where the field really begins: from where the dialog says this begins (PixelRows), and the caption and gap above it
+                // Where the field really begins: from where the dialog says this begins (PixelRows), and the caption and gap above it. Said
+                // before the field is measured, or its button is put where that was the last time, and jumps a frame later.
                 val top = told.begins + under
                 fieldAt.set(0f, 0, top, top.roundToInt())
-                layout(field.width, height) { name?.placeRelative(0, 0); field.placeRelative(0, top.roundToInt()) }
+                val field = measurables.last().measure(free)
+                val height = (under + field.height).roundToInt()
+                told.tell(under + field.height, height)
+                layout(max(name?.width ?: 0, field.width), height) { name?.placeRelative(0, 0); field.placeRelative(0, top.roundToInt()) }
             }
         },
     )
@@ -143,14 +147,16 @@ private fun FieldBox(state: TextFieldState, focused: State<Boolean>, placeholder
     val sizes = BitikDimens.dialog
     val line = BitikTheme.hairline
     val empty = state.text.isEmpty()
+    val room = remember { ExactRoom() }
+    val field = LocalExactWidth.current
     Layout(
         content = {
-            Box(Modifier.fillMaxWidth().padding(start = sizes.fieldPaddingH + line, end = sizes.fieldPaddingEndWithClear + line)) {
-                if (empty) CutText(placeholder, BitikTheme.type.field, color = Placeholder)
+            Box(propagateMinConstraints = true) {
+                if (empty) CutText(placeholder, BitikTheme.type.field, color = Placeholder, room = room)
                 // A text field of Compose cannot end in "…" (`text-overflow`). While the focus is elsewhere, a plain text is drawn in
                 // place of the field's own, which stays where it is for the tap and for the screen reader.
                 Box(Modifier.drawWithContent { if (focused.value) drawContent() }) { inner() }
-                if (!empty) CutText(state.text.toString(), BitikTheme.type.field, Modifier.drawWithContent { if (!focused.value) drawContent() }.clearAndSetSemantics { })
+                if (!empty) CutText(state.text.toString(), BitikTheme.type.field, Modifier.drawWithContent { if (!focused.value) drawContent() }.clearAndSetSemantics { }, room = room)
             }
             if (!empty) clear()
         },
@@ -161,8 +167,16 @@ private fun FieldBox(state: TextFieldState, focused: State<Boolean>, placeholder
             val stroke = Stroke(w)
             onDrawBehind { drawRoundRect(if (focused.value) colors.accent else colors.line, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), radius, stroke) }
         },
-    ) { measurables, constraints ->
-        val texts = measurables[0].measure(constraints.copy(minHeight = 0))
+    ) { measurables, given ->
+        // The text between the paddings and the border: 48.5 px and 152.5 are 201 of the field, and as two paddings, rounded each by
+        // itself, they were 200, and one more letter had room before the "…" than on the web.
+        // (The border in whole pixels, as it is: its dp are a hair less, and that hair let one more letter in at 200 % on a 360 dp phone.)
+        val before = sizes.fieldPaddingH.toPx() + line.roundToPx()
+        val sides = before + sizes.fieldPaddingEndWithClear.toPx() + line.roundToPx()
+        val constraints = given.bounded { measurables[0].maxIntrinsicWidth(Constraints.Infinity) + sides }
+        room.px = field.or(constraints.maxWidth) - sides
+        val wide = floor(constraints.maxWidth - sides + .01f).toInt().coerceAtLeast(0)
+        val texts = measurables[0].measure(Constraints(minWidth = wide, maxWidth = wide, maxHeight = constraints.maxHeight))
         val button = measurables.getOrNull(1)?.measure(Constraints())
         // 48 dp, more only if the text itself is higher (larger text)
         val height = maxOf(sizes.fieldHeight.roundToPx(), texts.height)
@@ -172,7 +186,7 @@ private fun FieldBox(state: TextFieldState, focused: State<Boolean>, placeholder
         val inset = sizes.fieldClearInset.toPx()
         val buttonTop = (at.y + inset).roundToInt()
         layout(constraints.maxWidth, height) {
-            texts.placeRelative(0, ((height - texts.height) / 2f).roundToInt())
+            texts.placeRelative(before.roundToInt(), ((height - texts.height) / 2f).roundToInt())
             button?.placeRelative((constraints.maxWidth - inset - IconButtonKind.InField.size.toPx()).roundToInt(), buttonTop)
         }
     }

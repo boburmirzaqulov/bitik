@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasurePolicy
@@ -23,6 +24,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.roundToInt
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikPress
 import uz.bitik.design.BitikSpace
@@ -34,9 +38,6 @@ import uz.bitik.design.icons.BitikFlags
 import uz.bitik.design.icons.BitikIcon
 import uz.bitik.design.icons.BitikIcons
 import uz.bitik.design.icons.BitikSvg
-import kotlin.math.floor
-import kotlin.math.max
-import kotlin.math.roundToInt
 
 /**
  * A group of settings on one rounded surface, `.s-card`: [SettingsRow]s and [SwitchRow]s under each other. The rows draw the
@@ -138,8 +139,11 @@ fun SwitchRow(
  * those round the paddings, the 2 dp between the texts and the lines of the hint one by one, and with larger text the switch stood a
  * pixel off and a card of three rows was three pixels lower than the web's. Every place here is one sum of exact lengths, rounded once.
  */
-private class SwitchRowLayout(private val line: Dp, private val told: ExactHeight, private val at: SubPixel, private val hintAt: SubPixel) : MeasurePolicy {
-    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+private class SwitchRowLayout(private val line: Dp, private val told: ExactHeight, private val at: SubPixel, private val hintAt: SubPixel) : FillsWidth() {
+    override fun Density.wide(things: List<IntrinsicMeasurable>, each: (IntrinsicMeasurable) -> Int): Float =
+        2 * BitikDimens.Settings.switchRowPaddingH.toPx() + things.dropLast(1).maxOf(each) + BitikSpace.gap12.toPx() + BitikDimens.Settings.toggleWidth.toPx()
+
+    override fun MeasureScope.fill(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val width = constraints.maxWidth
         val g = switchRowPlaces(width)
         val room = Constraints(maxWidth = g.textRoom)
@@ -205,7 +209,8 @@ private fun SettingsSwitch(checked: Boolean, modifier: Modifier = Modifier, orig
 }
 
 /** Never narrower than the longest word: what does not fit sticks out at the end and takes no room there. */
-private fun Modifier.wholeWords() = layout { measurable, constraints ->
+private fun Modifier.wholeWords() = layout { measurable, given ->
+    val constraints = given.bounded { measurable.maxIntrinsicWidth(Constraints.Infinity).toFloat() }
     val width = maxOf(constraints.maxWidth, measurable.minIntrinsicWidth(Constraints.Infinity))
     val text = measurable.measure(constraints.copy(minWidth = 0, maxWidth = width))
     layout(constraints.maxWidth, text.height) { text.place(0, 0) }

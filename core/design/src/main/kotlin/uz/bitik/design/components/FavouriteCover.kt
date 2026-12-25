@@ -111,12 +111,13 @@ fun FavouriteCover(
     val missing = missingLabel != null
     val style = BitikTheme.type.coverName.wholePixelLines()
     val nameAt = remember { SubPixel() }
+    val nameRoom = remember { ExactRoom() }
     val warningAt = remember { SubPixel() }
     WebHold {
         Layout(
             content = {
                 CoverPage(tag, family, picture, missing, source, width)
-                ClampedText(name, style, if (missing) colors.muted else colors.ink, lines = if (missing) 1 else 2, Modifier.summedLines(BitikTheme.type.coverName) { nameAt.y })
+                ClampedText(name, style, if (missing) colors.muted else colors.ink, lines = if (missing) 1 else 2, Modifier.summedLines(BitikTheme.type.coverName) { nameAt.y }, nameRoom)
                 if (missingLabel != null) {
                     BitikIcon(BitikIcons.Warn, tint = colors.danger, size = BitikDimens.Icon.warning)
                     WrappingText(missingLabel, style, Modifier.summedLines(BitikTheme.type.coverName) { warningAt.y }, colors.danger)
@@ -125,7 +126,7 @@ fun FavouriteCover(
             modifier = modifier
                 .focusRing(BitikTheme.shapes.cover)
                 .combinedClickable(source, BitikPress.none, role = Role.Button, onLongClickLabel = longClickLabel, onLongClick = onLongClick, hapticFeedbackEnabled = false, onClick = onClick),
-            measurePolicy = remember(width, nameAt, warningAt) { CoverLayout(width, nameAt, warningAt) },
+            measurePolicy = remember(width, nameAt, warningAt, nameRoom) { CoverLayout(width, nameAt, warningAt, nameRoom) },
         )
     }
 }
@@ -134,11 +135,12 @@ fun FavouriteCover(
 private val PageRadius = 6.dp
 
 /** `.cov`. Not a Column: the height of the page and the gap are added before they are rounded, as a browser does. */
-private class CoverLayout(private val asked: Dp, private val nameAt: SubPixel, private val warningAt: SubPixel) : MeasurePolicy {
+private class CoverLayout(private val asked: Dp, private val nameAt: SubPixel, private val warningAt: SubPixel, private val nameRoom: ExactRoom) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val width = asked.toPx().roundToInt()
         val pageHeight = asked.toPx() / BitikDimens.Home.coverAspectRatio
         val page = measurables[0].measure(Constraints.fixed(width, pageHeight.roundToInt()))
+        nameRoom.px = asked.toPx()
         val name = measurables[1].measure(Constraints(maxWidth = width))
         val icon = measurables.getOrNull(2)?.measure(Constraints())
         val textX = (BitikDimens.Icon.warning + BitikSpace.gap4).toPx()
@@ -235,11 +237,14 @@ private class CoverTagLayout(private val word: Float, private val cover: Dp) : M
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val letters = measurables[1].measure(Constraints())
         // The paper inside the page's border as it is before rounding: the cover's width, and the height that follows from it. The whole
-        // pixels this is given (291 for 290.98) would put the letters on the other side of a half.
+        // pixels this is given (291 for 290.98) would put the letters on the other side of a half. And it is given none by a parent that
+        // asks how large a cover would like to be: that follows from the cover's width too.
         val border = 2 * cssBorder(BitikDimens.hairline).roundToPx()
-        val at = coverTagPlaces(cover.toPx() - border, cover.toPx() / BitikDimens.Home.coverAspectRatio - border, word, letters.height)
+        val paperWidth = cover.toPx() - border
+        val paperHeight = cover.toPx() / BitikDimens.Home.coverAspectRatio - border
+        val at = coverTagPlaces(paperWidth, paperHeight, word, letters.height)
         val box = measurables[0].measure(Constraints.fixed(at.right - at.left, at.bottom - at.top))
-        return layout(constraints.maxWidth, constraints.maxHeight) {
+        return layout(if (constraints.hasBoundedWidth) constraints.maxWidth else paperWidth.roundToInt(), if (constraints.hasBoundedHeight) constraints.maxHeight else paperHeight.roundToInt()) {
             box.place(at.left, at.top)
             letters.place(at.letters, at.lettersTop)
         }

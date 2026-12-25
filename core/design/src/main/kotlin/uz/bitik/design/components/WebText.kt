@@ -7,6 +7,8 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
@@ -52,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
+import uz.bitik.design.browserAscent
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -101,13 +105,42 @@ private fun Char.isAsciiLetterOrDigit() = code < 128 && isLetterOrDigit()
  * between loses its kerning ("-y": 1 px).
  */
 @Composable
-internal fun WrappingText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = BitikTheme.colors.ink) {
+internal fun WrappingText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = BitikTheme.colors.ink, last: LastLine? = null) {
     val marked = remember(text) { withWebBreaks(text) }
-    if (marked == text) return BitikText(text, style, modifier, color)          // nearly every text
+    if (marked == text && last == null) return BitikText(text, style, modifier, color)          // nearly every text
     val measurer = rememberTextMeasurer(cacheSize = 4)
-    val lines = remember(measurer, text, marked, style) { WebLines(measurer, text, marked, style) }
+    val drawn = style.browserAscent()
+    val lines = remember(measurer, text, marked, drawn, last) { WebLines(measurer, text, marked, drawn, last = last) }
     Spacer(modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }.drawBehind { lines.draw(this, color) }.then(WebLinesElement(lines)))
 }
+
+/**
+ * What the layout of a thing that goes on in the last line of a text (the button of a toast) and that text ([WrappingText]) tell each
+ * other. The text, when it is measured: where that line ends. The layout, before the text is drawn: how much [lower] than right under
+ * the line before it the last line stands, because of what is in it.
+ */
+@Stable
+internal class LastLine {
+    /** The right edge of its last letter, with its fraction. */
+    var right: Float by mutableFloatStateOf(0f)
+        private set
+    /** The top of its box and its baseline, from the top of the text. */
+    var top: Int by mutableIntStateOf(0)
+        private set
+    var baseline: Int by mutableIntStateOf(0)
+        private set
+    var lower: Int by mutableIntStateOf(0)
+
+    fun measured(text: TextLayoutResult) {
+        val line = text.lineCount - 1
+        right = text.letters(line).maxOfOrNull { text.getBoundingBox(it).right } ?: 0f
+        top = text.getLineTop(line).roundToInt()
+        baseline = text.getLineBaseline(line).roundToInt()
+    }
+}
+
+/** The letters of a line, without the spaces at its end. */
+private fun TextLayoutResult.letters(line: Int): IntRange = getLineStart(line) until getLineEnd(line, visibleEnd = true)
 
 private data class WebLinesElement(val lines: WebLines) : ModifierNodeElement<WebLinesNode>() {
     override fun create() = WebLinesNode(lines)
@@ -131,7 +164,7 @@ private class WebLinesNode(var lines: WebLines) : Modifier.Node(), LayoutModifie
  * (`-webkit-line-clamp`): what does not fit into them is not shown, and the last line ends in "…" ([ClampedText]).
  */
 @Stable
-private class WebLines(private val measurer: TextMeasurer, private val text: String, private val marked: String, private val style: TextStyle, private val most: Int = Int.MAX_VALUE) {
+private class WebLines(private val measurer: TextMeasurer, private val text: String, private val marked: String, private val style: TextStyle, private val most: Int = Int.MAX_VALUE, private val last: LastLine? = null, private val room: ExactRoom? = null) {
     /** A text laid out, and where the "…" after its last line goes, if it has more lines than it may show. */
     class Laid(val text: TextLayoutResult, val dots: TextLayoutResult? = null, val dotsAt: Offset = Offset.Zero)
 
@@ -139,11 +172,17 @@ private class WebLines(private val measurer: TextMeasurer, private val text: Str
     private var laid: Laid? by mutableStateOf(null, neverEqualPolicy())
     val shown: TextLayoutResult? get() = laid?.text
 
-    fun show(laid: Laid) { this.laid = laid }
+    fun show(laid: Laid) { this.laid = laid; last?.measured(laid.text) }
 
     fun draw(scope: DrawScope, color: Color) {
         val it = laid ?: return
-        scope.drawText(it.text, color)
+        val lower = last?.lower ?: 0
+        if (lower == 0) scope.drawText(it.text, color) else with(scope) {
+            // two parts, each cut out at the boxes of its lines, which are as high as the font says its letters are
+            val from = it.text.getLineTop(it.text.lineCount - 1)
+            clipRect(left = -size.width, right = 2 * size.width, bottom = from) { drawText(it.text, color) }
+            translate(top = lower.toFloat()) { clipRect(left = -size.width, right = 2 * size.width, top = from, bottom = it.text.size.height.toFloat()) { drawText(it.text, color) } }
+        }
         if (it.dots != null) scope.drawText(it.dots, color, it.dotsAt)
     }
 
@@ -163,9 +202,9 @@ private class WebLines(private val measurer: TextMeasurer, private val text: Str
         val whole = measurer.measure(broken, style, maxLines = most, constraints = wide, density = density)
         val last = most - 1
         val dots = measurer.measure("…", style, density = density)
-        val ends = (whole.getLineStart(last) until whole.getLineEnd(last, visibleEnd = true)).map { whole.getBoundingBox(it).right }
-        val x = clampedEnd(ends, dots.size.width.toFloat(), whole.size.width.toFloat())
-        val hidden = AnnotatedString(broken, listOf(AnnotatedString.Range(SpanStyle(Color.Transparent), whole.getLineStart(last) + ends.count { it <= x }, broken.length)))
+        val cut = CutAt(whole, last, dots.exactEnd(), this.room.or(whole.size.width))
+        val x = cut.x
+        val hidden = cut.hide(broken)
         return Laid(measurer.measure(hidden, style, maxLines = most, constraints = wide, density = density), dots, Offset(x, whole.getLineTop(last)))
     }
 
@@ -195,6 +234,62 @@ internal fun withHardBreaks(text: String, marked: String, starts: List<Int>): St
 internal fun clampedEnd(ends: List<Float>, ellipsis: Float, width: Float): Float = ends.filter { it + ellipsis <= width }.maxOrNull() ?: 0f
 
 /**
+ * Which letters are hidden behind a cut at [x]: those that end to the right of it. In a name written from left to right they are its last
+ * ones; in a Hebrew or Arabic one the first ones, and in a mixed one ("Hisobot תקציב.docx") some in the middle: so it is asked for each
+ * letter by its place, [ends], not by counting. What is written on another letter (an accent of its own, the second half of an emoji) is
+ * hidden with that one: it has no width, and in a line from right to left its place is the letter's other edge.
+ */
+internal fun hiddenLetters(text: String, ends: List<Float>, x: Float): BooleanArray {
+    val hidden = BooleanArray(ends.size)
+    for (i in ends.indices) hidden[i] = if (i > 0 && text.belongsToLast(i)) hidden[i - 1] else ends[i] > x + .01f
+    return hidden
+}
+
+private fun String.belongsToLast(i: Int): Boolean =
+    this[i].isLowSurrogate() || this[i] == JOINER || this[i - 1] == JOINER || this[i].category.let { it == CharCategory.NON_SPACING_MARK || it == CharCategory.ENCLOSING_MARK || it == CharCategory.COMBINING_SPACING_MARK }
+
+private const val JOINER = '\u200D'
+
+/** The line [line] of [text], cut before dots of [dots] pixels in a place [room] pixels wide: where the dots begin, and what is hidden. */
+private class CutAt(text: TextLayoutResult, line: Int, dots: Float, room: Float) {
+    private val from = text.getLineStart(line)
+    private val ends = text.letters(line).map { text.getBoundingBox(it).right }
+    /** All of it fits, though not into the whole pixels that the text was given. */
+    val fits = (ends.maxOrNull() ?: 0f) <= room
+    val x = clampedEnd(ends, dots, room)
+    private val hidden = hiddenLetters(text.layoutInput.text.text.substring(from, from + ends.size), ends, x)
+    val shown: Int get() = hidden.count { !it }
+
+    /** [text] with the letters behind the cut, and all that stands after this line, made transparent. */
+    fun hide(text: String): AnnotatedString {
+        val away = ArrayList<AnnotatedString.Range<SpanStyle>>()
+        var i = 0
+        while (i < hidden.size) {
+            if (!hidden[i]) { i++; continue }
+            val start = i
+            while (i < hidden.size && hidden[i]) i++
+            away += AnnotatedString.Range(SpanStyle(Color.Transparent), from + start, from + i)
+        }
+        if (from + hidden.size < text.length) away += AnnotatedString.Range(SpanStyle(Color.Transparent), from + hidden.size, text.length)
+        return AnnotatedString(text, away)
+    }
+}
+
+/** How wide a text of one line is, not rounded up to whole pixels as every width is that Compose tells. */
+private fun TextLayoutResult.exactEnd(): Float = getHorizontalPosition(layoutInput.text.length, true)
+
+/**
+ * How wide the place of a text really is that may be cut ([CutText], [ClampedText]), told by the layout that gives it that place: 852 px
+ * that begin at 48.5, or 468.2. Constraints are whole pixels, and in 468 of them the dots after "nusxasi va" (467.95 with a hair) had
+ * no room where a browser has it. Unsaid, or no longer what was said, it is the whole pixels.
+ */
+@Stable
+internal class ExactRoom {
+    var px: Float by mutableFloatStateOf(Float.NaN)
+}
+internal fun ExactRoom?.or(whole: Int): Float = this?.px?.takeIf { abs(it - whole) < 1 } ?: whole.toFloat()
+
+/**
  * Text of [lines] lines at most (and as high as [lines] in any case), cut as `-webkit-line-clamp` cuts: the last line is broken
  * where every other line would be ([withWebBreaks]), and the "…" follows it. Compose's own Ellipsis fills the line up with the
  * beginning of the next word instead: "nusxasi va b…" for the web's "nusxasi va…". A screen reader reads the whole text, as on the web.
@@ -204,11 +299,12 @@ internal fun clampedEnd(ends: List<Float>, ellipsis: Float, width: Float): Float
  * size and 1.2 px at 200 %.
  */
 @Composable
-internal fun ClampedText(text: String, style: TextStyle, color: Color, lines: Int, modifier: Modifier = Modifier) {
+internal fun ClampedText(text: String, style: TextStyle, color: Color, lines: Int, modifier: Modifier = Modifier, room: ExactRoom? = null) {
     val marked = remember(text) { withWebBreaks(text) }
-    val leftToRight = remember(style) { style.copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.Left) }
+    val drawn = style.browserAscent()
+    val leftToRight = remember(drawn) { drawn.copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.Left) }
     val measurer = rememberTextMeasurer(cacheSize = 6)
-    val laid = remember(measurer, text, marked, leftToRight, lines) { WebLines(measurer, text, marked, leftToRight, lines) }
+    val laid = remember(measurer, text, marked, leftToRight, lines, room) { WebLines(measurer, text, marked, leftToRight, lines, room = room) }
     Spacer(modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }.drawBehind { laid.draw(this, color) }.then(WebLinesElement(laid)))
 }
 
@@ -219,8 +315,8 @@ internal fun ClampedText(text: String, style: TextStyle, color: Color, lines: In
  *
  * Compose (Android) puts the dots INTO the text and shapes the line again, so the "…" is kerned with the letter before it: after an
  * "F" or an "r" it stands up to 4.6 px further left than in a browser, and letters that a browser still shows may be gone. A browser
- * leaves the line as it was shaped, shows the letters that fit before the dots ([clampedEnd]) and puts the dots after the last of
- * them. So the whole line is laid out here, and where it does not fit it is drawn again with the letters behind the cut made
+ * leaves the line as it was shaped, shows the letters that fit before the dots ([clampedEnd]; [room]: how wide that place is before it
+ * is rounded) and puts the dots after the last of them. So the whole line is laid out here, and where it does not fit it is drawn again with the letters behind the cut made
  * transparent (shaped as before: a colour does not break a run of letters), and with the dots drawn by themselves where the last
  * letter ends. Not cut off with a clip: the "j" after a cut reaches back under the letter before it, and its hook stayed in the
  * picture. As in [ClampedText], the page's direction decides where a line starts and where the dots stand, whatever the letters.
@@ -229,29 +325,29 @@ internal fun ClampedText(text: String, style: TextStyle, color: Color, lines: In
  * finds [CutLineNode] by its name and reads [CutLine].
  */
 @Composable
-internal fun CutText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = BitikTheme.colors.ink) {
-    val leftToRight = remember(style) { style.copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.Left) }
+internal fun CutText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = BitikTheme.colors.ink, room: ExactRoom? = null) {
+    val drawn = style.browserAscent()
+    val leftToRight = remember(drawn) { drawn.copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.Left) }
     val measurer = rememberTextMeasurer(cacheSize = 2)
     val dots = remember(measurer, leftToRight) { measurer.measure("…", leftToRight) }
-    val line = remember(text, style) { CutLine() }
+    val line = remember(text, drawn) { CutLine() }
     BasicText(
         text,
         modifier.drawWithContent {
             val shown = line.shown ?: return@drawWithContent drawContent()
             drawText(shown, color)
-            drawText(dots, color, Offset(line.x, line.top))
+            if (line.letters >= 0) drawText(dots, color, Offset(line.x, line.top))
         }.then(CutLineElement(line)),
         leftToRight,
         onTextLayout = { r ->
             if (!r.didOverflowWidth) line.whole() else {
-                val ends = (0 until r.getLineEnd(0, visibleEnd = true)).map { r.getBoundingBox(it).right }
-                // the dots' own width, not their box's, which is rounded up
-                val wide = dots.multiParagraph.maxIntrinsicWidth
-                val x = clampedEnd(ends, wide, r.size.width.toFloat())
-                val letters = ends.count { it <= x }
-                val hidden = AnnotatedString(text, listOf(AnnotatedString.Range(SpanStyle(Color.Transparent), letters, text.length)))
+                val wide = dots.exactEnd()
+                val cut = CutAt(r, 0, wide, room.or(r.size.width))
+                fun laid(text: AnnotatedString) = measurer.measure(text, leftToRight, softWrap = false, maxLines = 1)
+                // drawn by itself although nothing is cut: BasicText would clip the part of a pixel that it does not know of
+                if (cut.fits) line.all(laid(AnnotatedString(text)))
                 // by the baseline: a letter of another font (Arabic, an emoji) makes the line higher than the dots' own
-                line.cut(measurer.measure(hidden, leftToRight, softWrap = false, maxLines = 1), x, r.firstBaseline - dots.firstBaseline, letters, x + wide)
+                else line.cut(laid(cut.hide(text)), cut.x, r.firstBaseline - dots.firstBaseline, cut.shown, cut.x + wide)
             }
         },
         overflow = TextOverflow.Clip, softWrap = false, maxLines = 1, color = { color },
@@ -278,6 +374,7 @@ internal class CutLine {
         private set
 
     fun whole() { letters = -1; if (shown != null) shown = null }
+    fun all(shown: TextLayoutResult) { letters = -1; this.shown = shown }
     fun cut(shown: TextLayoutResult, x: Float, top: Float, letters: Int, end: Float) { this.x = x; this.top = top; this.end = end; this.letters = letters; this.shown = shown }
 }
 
@@ -337,7 +434,8 @@ internal fun halfLeading(line: Float, content: Int): Int = floor((line - content
 internal fun letterHeight(style: TextStyle): Int {
     val measurer = rememberTextMeasurer(cacheSize = 1)
     val density = LocalDensity.current
-    return remember(measurer, style, density) { measurer.measure("x", style.copy(lineHeight = TextUnit.Unspecified), density = density).size.height }
+    val drawn = style.browserAscent()
+    return remember(measurer, drawn, density) { measurer.measure("x", drawn.copy(lineHeight = TextUnit.Unspecified), density = density).size.height }
 }
 
 /**

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import uz.bitik.design.BitikTheme
+import uz.bitik.design.browserAscent
 import uz.bitik.design.icons.BitikIcon
 import uz.bitik.design.icons.BitikIcons
 
@@ -71,7 +72,7 @@ fun SearchField(
             keyboardOptions = SearchKeyboard,
             onKeyboardAction = { focusManager.clearFocus(); onSearch() },
             lineLimits = TextFieldLineLimits.SingleLine,
-            textStyle = remember(colors) { BitikTheme.type.large.copy(color = colors.ink) },
+            textStyle = remember(colors) { BitikTheme.type.large.copy(color = colors.ink) }.browserAscent(),
             interactionSource = source,
             cursorBrush = remember(colors) { SolidColor(colors.caret) },
             decorator = { input ->

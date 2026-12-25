@@ -12,6 +12,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,15 +25,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.offset
+import kotlin.math.min
+import kotlin.math.roundToInt
 import uz.bitik.design.BitikDialog
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikSpace
@@ -39,8 +48,6 @@ import uz.bitik.design.BitikTheme
 import uz.bitik.design.BitikType
 import uz.bitik.design.bitikShadow
 import uz.bitik.design.cssBorder
-import kotlin.math.min
-import kotlin.math.roundToInt
 
 /** `.dlg-back`: a window over the whole screen, [content] at its [place] in it, [margin] from the edges. A tap beside the content closes. */
 @Composable
@@ -96,24 +103,53 @@ private fun DialogPanel(title: String, modifier: Modifier, room: DialogRoom, scr
     val shape = BitikTheme.shapes.dialog
     // Not a Column with paddings and `spacedBy`: the paddings above and below and the gaps (18 and 12 dp: 47.25 and 31.5 px at 2.625)
     // are added to the parts before anything is rounded, as a browser does it. A part that knows its height before rounding says so.
+    val exact = remember { ExactRoom() }
     PixelRows(
         modifier.semantics { paneTitle = title }.widthIn(max = BitikDimens.dialog.maxWidth).fillMaxWidth()
             .bitikShadow(BitikTheme.shadows.dialog, shape).background(colors.chrome, shape)
             .clip(shape).verticalScroll(rememberScrollState())          // clip: what scrolls must not show in the corners
-            .then(if (screen == Dp.Unspecified) Modifier.padding(horizontal = room.paddingH) else Modifier.betweenEdges(screen, room)),
+            .then(if (screen == Dp.Unspecified) Modifier.padding(horizontal = room.paddingH) else Modifier.betweenEdges(screen, room, exact)),
         gap = room.gap, top = room.paddingV, bottom = room.paddingV,
     ) {
         WrappingText(title, BitikTheme.type.dialogTitle, Modifier.semantics { heading() })
-        content()
+        CompositionLocalProvider(LocalExactWidth provides exact, content = content)
     }
 }
 
+/**
+ * How wide the content of the dialog around it is before its edges are rounded ([contentEdges]: 767 px for 766.5), for a [NameField] in it:
+ * by those its name is cut. Null outside of a dialog.
+ */
+internal val LocalExactWidth = compositionLocalOf<ExactRoom?> { null }
+
+/** The room between the paddings of a dialog in the middle of a [screen], for one of its parts that is shown without the dialog (a preview): as wide as the dialog leaves it, to the pixel and before rounding. */
+@Composable
+fun DialogContentRoom(screen: Dp, content: @Composable () -> Unit) {
+    val exact = remember { ExactRoom() }
+    Layout({ CompositionLocalProvider(LocalExactWidth provides exact, content = content) }) { measurables, _ ->
+        val (from, to) = panelContent(screen.toPx(), DialogRoom.Usual, exact)
+        val placed = measurables.map { it.measure(Constraints.fixedWidth(to - from)) }
+        layout(to - from, placed.sumOf { it.height }) { var y = 0; for (p in placed) { p.place(0, y); y += p.height } }
+    }
+}
+
+/** [contentEdges] of a dialog in a [window] so many pixels wide; tells [exact] how far they are apart before rounding. */
+private fun Density.panelContent(window: Float, room: DialogRoom, exact: ExactRoom): Pair<Int, Int> {
+    val panel = min(BitikDimens.dialog.maxWidth.toPx(), window - 2 * room.margin.toPx())
+    exact.px = panel - 2 * room.paddingH.toPx()
+    return contentEdges(window, panel, room.paddingH.toPx())
+}
+
 /** The horizontal paddings of the panel, with the place of the panel's edge in mind. */
-private fun Modifier.betweenEdges(screen: Dp, room: DialogRoom) = layout { measurable, constraints ->
-    val window = screen.toPx()
-    val (from, to) = contentEdges(window, min(BitikDimens.dialog.maxWidth.toPx(), window - 2 * room.margin.toPx()), room.paddingH.toPx())
-    val content = measurable.measure(constraints.offset(horizontal = -(constraints.maxWidth - (to - from))))
-    layout(constraints.maxWidth, content.height) { content.place(from, 0) }
+private fun Modifier.betweenEdges(screen: Dp, room: DialogRoom, exact: ExactRoom) = layout { measurable, constraints ->
+    val (from, to) = panelContent(screen.toPx(), room, exact)
+    if (constraints.hasBoundedWidth) {
+        val content = measurable.measure(constraints.offset(horizontal = -(constraints.maxWidth - (to - from))))
+        layout(constraints.maxWidth, content.height) { content.place(from, 0) }
+    } else {          // asked how wide it would like to be: as its content, with the paddings
+        val content = measurable.measure(constraints.copy(minWidth = 0))
+        layout(content.width + 2 * from, content.height) { content.place(from, 0) }
+    }
 }
 
 /**
@@ -141,7 +177,15 @@ fun DialogButtons(cancel: String, onCancel: () -> Unit, confirm: String, onConfi
             PrimaryButton(confirm, onConfirm, Modifier.dialogButton())
         },
         modifier.inPixelRows(told).fillMaxWidth(),
-    ) { buttons, constraints ->
+        remember(told) { DialogButtonsLayout(told) },
+    )
+}
+
+private class DialogButtonsLayout(private val told: ExactHeight) : FillsWidth() {
+    override fun Density.wide(things: List<IntrinsicMeasurable>, each: (IntrinsicMeasurable) -> Int): Float = things.sumOf(each) + BitikSpace.gap8.roundToPx().toFloat()
+
+    override fun MeasureScope.fill(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val buttons = measurables
         val gap = BitikSpace.gap8.roundToPx()
         val room = constraints.maxWidth - gap
         val line = cssBorder(BitikDimens.hairline).roundToPx()
@@ -160,7 +204,7 @@ fun DialogButtons(cancel: String, onCancel: () -> Unit, confirm: String, onConfi
             val all = (exact(first.height) + between + exact(buttons[1].minIntrinsicHeight(width))).roundToInt()
             val second = buttons[1].measure(Constraints(maxWidth = width, minHeight = (all - top).coerceAtLeast(0)))
             told.tell(exact(first.height) + between + exact(second.height), top + second.height)
-            return@Layout layout(width, top + second.height) {
+            return layout(width, top + second.height) {
                 first.place(width - first.width, 0)
                 second.place(width - second.width, top)
             }
@@ -169,7 +213,7 @@ fun DialogButtons(cancel: String, onCancel: () -> Unit, confirm: String, onConfi
         val height = maxOf(buttons[0].minIntrinsicHeight(widths[0]), buttons[1].minIntrinsicHeight(widths[1]))
         val placed = List(2) { buttons[it].measure(Constraints.fixed(widths[it], height)) }
         told.tell(if (height > dialogButtonLeast().roundToInt()) height.toFloat() else dialogButtonLeast(), height)
-        layout(constraints.maxWidth, height) {
+        return layout(constraints.maxWidth, height) {
             // in this order: the keyboard goes from one to the next as they are placed
             placed[0].place(constraints.maxWidth - widths[1] - gap - widths[0], 0)
             placed[1].place(constraints.maxWidth - widths[1], 0)

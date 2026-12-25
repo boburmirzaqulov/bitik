@@ -80,7 +80,7 @@ private class CaptionRoomNode(var place: SectionTitlePlace, var style: TextStyle
         val placed = measurable.measure(constraints.offset(horizontal = -sides()))
         val above = place.top.toPx()
         val exact = above + exactLines(placed.height, style) + place.bottom.toPx()
-        val height = exact.roundTextSum()
+        val height = exact.roundToInt()
         told.tell(exact, height)
         return layout(constraints.constrainWidth(placed.width + sides()), height) { placed.placeRelative(sides() / 2, above.roundToInt()) }
     }
@@ -138,9 +138,11 @@ private val ActionPress = BitikPress.fill(BitikShapes.textButton)
  * before rounding ([ExactHeight]): a button of 115.5 px less twice 10.5 makes a row of 94.5, not 95, and both stand in the middle of that.
  * The button's word ends where the content ends: its padding and the margin are the same 12 dp.
  */
-private class ShelfCaptionLayout(private val titleTold: ExactHeight, private val actionTold: ExactHeight) : MeasurePolicy {
-    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
-        require(constraints.hasBoundedWidth) { "ShelfCaption fills the width it is given: it cannot stand in a parent that scrolls sideways" }
+private class ShelfCaptionLayout(private val titleTold: ExactHeight, private val actionTold: ExactHeight) : FillsWidth() {
+    override fun Density.wide(things: List<IntrinsicMeasurable>, each: (IntrinsicMeasurable) -> Int): Float =
+        each(things[0]) + if (things.size == 1) 0f else (each(things[1]) - BitikDimens.Home.captionActionOverhangEnd.roundToPx()).toFloat()
+
+    override fun MeasureScope.fill(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val home = BitikDimens.Home
         val width = constraints.maxWidth
         val outside = home.captionActionOverhangEnd.roundToPx()

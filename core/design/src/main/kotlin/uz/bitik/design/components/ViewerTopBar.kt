@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasurePolicy
@@ -43,6 +44,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.floor
+import kotlin.math.roundToInt
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikPress
 import uz.bitik.design.BitikSpace
@@ -52,8 +55,6 @@ import uz.bitik.design.BitikType
 import uz.bitik.design.icons.BitikIcon
 import uz.bitik.design.icons.BitikIcons
 import uz.bitik.design.icons.BitikSvg
-import kotlin.math.floor
-import kotlin.math.roundToInt
 
 /**
  * The edit button of the viewer's bar (`#editBtn`).
@@ -105,13 +106,16 @@ fun ViewerTopBar(
     val right = side(insets.getRight(density, direction))
     val hairline = BitikTheme.hairline
     val tagAt = remember { SubPixel() }
+    val room = remember { ExactRoom() }
+    // before rounding, as a browser adds it: a tag that is said rounded up puts the name behind it up to a pixel to the right
+    val tagWidth = tagWord(tag, fit.tagStyle).let { with(density) { tagWidth(it, fit.tagMinWidth.toPx(), fit.tagPaddingH.toPx()) } }
     Layout(
         content = {
             IconButton(BitikIcons.Back, backLabel, onBack, BarIconButton)
             TypeTag(tag, tagColor, fit, tagAt)
             Column {
-                CutText(title, type.viewerTitle, Modifier.semantics { heading() })
-                if (meta.isNotEmpty()) CutText(meta, type.viewerMeta, color = colors.muted)
+                CutText(title, type.viewerTitle, Modifier.semantics { heading() }, room = room)
+                if (meta.isNotEmpty()) CutText(meta, type.viewerMeta, color = colors.muted, room = room)
             }
             if (edit != null) EditButton(edit, fit, if (fit.editWords) Modifier else BarIconButton)
             MenuButton(menuLabel, onMenu, IconButtonKind.Plain, BarIconButton)
@@ -120,7 +124,7 @@ fun ViewerTopBar(
             .fillMaxWidth()
             .background(colors.chrome)
             .lineBelow(hairline, colors.line),
-        measurePolicy = remember(fit, edit != null, left, right, hairline, tagAt) { ViewerBarLayout(fit, edit != null, left, right, dimens.viewer.barPaddingV, hairline, tagAt) },
+        measurePolicy = remember(fit, edit != null, left, right, hairline, tagAt, tagWidth, room) { ViewerBarLayout(fit, edit != null, left, right, dimens.viewer.barPaddingV, hairline, tagAt, tagWidth, room) },
     )
 }
 
@@ -146,8 +150,14 @@ private val BarIconButton: Modifier = Modifier.exactly(IconButtonKind.Plain.size
  * between them. As modifiers around a Row they were rounded one by one, and at 3.25 px per dp the bar was a pixel higher than the web's
  * (6 dp are 19.5 px, twice) with the type two pixels low.
  */
-private class ViewerBarLayout(private val fit: ViewerBarFit, private val edit: Boolean, private val left: Dp, private val right: Dp, private val padding: Dp, private val line: Dp, private val tagAt: SubPixel) : MeasurePolicy {
-    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+private class ViewerBarLayout(private val fit: ViewerBarFit, private val edit: Boolean, private val left: Dp, private val right: Dp, private val padding: Dp, private val line: Dp, private val tagAt: SubPixel, private val tagWidth: Float, private val room: ExactRoom) : FillsWidth() {
+    override fun Density.wide(things: List<IntrinsicMeasurable>, each: (IntrinsicMeasurable) -> Int): Float {
+        fun button(m: IntrinsicMeasurable) = (m.parentData as? ExactSize)?.width?.toPx() ?: each(m).toFloat()
+        return left.toPx() + button(things[0]) + fit.gap.toPx() + tagWidth + (fit.gap + fit.titlePaddingStart).toPx() + each(things[2]) +
+            (if (edit) fit.gap.toPx() + button(things[3]) else 0f) + fit.gap.toPx() + button(things.last()) + right.toPx()
+    }
+
+    override fun MeasureScope.fill(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val width = constraints.maxWidth
         val gap = fit.gap.toPx()
         val free = Constraints(maxHeight = constraints.maxHeight)
@@ -159,7 +169,6 @@ private class ViewerBarLayout(private val fit: ViewerBarFit, private val edit: B
         val buttonWidth = if (button == null) 0f else measurables[3].exactWidth(button, this)
         // from the left: Back, then the type
         val tagLeft = left.toPx() + backWidth + gap
-        val tagWidth = measurables[1].maxIntrinsicWidth(Constraints.Infinity).let { if (it <= fit.tagMinWidth.roundToPx()) fit.tagMinWidth.toPx() else it.toFloat() }
         val tagHeight = fit.tagHeight.toPx()
         // back from the right: ⋮, then the edit button, each with the gap before it
         val menuLeft = (width - right.toPx() - menuWidth).roundToInt()
@@ -168,17 +177,16 @@ private class ViewerBarLayout(private val fit: ViewerBarFit, private val edit: B
         if (button != null) fromEnd += buttonWidth + gap
         val gone = viewerTagGone(floor(width - fromEnd + gap - tagLeft - tagWidth).toInt(), fit)
         val titleLeft = (if (gone) tagLeft else tagLeft + tagWidth + gap) + fit.titlePaddingStart.toPx()
-        val room = floor(width - fromEnd - titleLeft).toInt().coerceAtLeast(0)
-        val title = measurables[2].measure(Constraints(minWidth = room, maxWidth = room, maxHeight = constraints.maxHeight))
+        room.px = width - fromEnd - titleLeft
+        val wide = floor(room.px + .01f).toInt().coerceAtLeast(0)
+        val title = measurables[2].measure(Constraints(minWidth = wide, maxWidth = wide, maxHeight = constraints.maxHeight))
 
         val backHeight = measurables[0].exactHeight(back, this)
         val menuHeight = measurables.last().exactHeight(menu, this)
         val buttonHeight = if (button == null) 0f else measurables[3].exactHeight(button, this)
         val inner = maxOf(maxOf(backHeight, menuHeight, buttonHeight), title.height.toFloat(), if (gone) 0f else tagHeight)
         val above = padding.toPx()
-        // by the buttons, 42 dp, the sum is exact and a half goes up (178.5 px at 3.25 are 179); by name and facts, text, it lies a hair under
-        val sum = 2 * above + inner + line.roundToPx()
-        val height = constraints.constrainHeight(if (title.height > maxOf(backHeight, menuHeight, buttonHeight)) sum.roundTextSum() else sum.roundToInt())
+        val height = constraints.constrainHeight((2 * above + inner + line.roundToPx()).roundToInt())
         fun middle(size: Float): Float = above + (inner - size) / 2
         // The type as a browser paints it, each edge rounded from its exact place. Not measured at all when it has made room: not drawn,
         // and not there for a screen reader (`visibility:hidden` on the web); a thing that is not placed is neither.

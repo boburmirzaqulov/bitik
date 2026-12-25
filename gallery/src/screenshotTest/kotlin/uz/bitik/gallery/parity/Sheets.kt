@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -33,6 +32,7 @@ import uz.bitik.design.BitikTheme
 import uz.bitik.design.BitikType
 import uz.bitik.design.components.ActionSheetPanel
 import uz.bitik.design.components.BitikToast
+import uz.bitik.design.components.DialogContentRoom
 import uz.bitik.design.components.DialogPanel
 import uz.bitik.design.components.NameDialogContent
 import uz.bitik.design.components.NameDialogWords
@@ -144,19 +144,15 @@ private fun panelWidth() = min(BitikDimens.dialog.maxWidth, screenWidth() - Biti
 /**
  * As wide as the dialog leaves it, between the pixels on which a browser paints the edges of the dialog's content: the dialog stands
  * in the middle of the screen, and its content 18 dp inside of it. At 412 dp and 2.625 px per dp those edges fall on 116 and 966 px
- * (`contentEdges` of the design system, which NameDialog shows at work), 850 px apart, where 324 dp are 850.5.
+ * (`contentEdges` of the design system), 850 px apart, where 324 dp are 850.5: the design system's own room, with both of these.
  */
 @Composable
 private fun Field(text: String, source: MutableInteractionSource = remember { MutableInteractionSource() }) {
     val screen = screenWidth()
     val panel = panelWidth()
     val inside = BitikDimens.dialog.padding
-    val width = with(LocalDensity.current) {
-        val left = (screen - panel).toPx() / 2
-        ((left + panel.toPx() - inside.toPx()).roundToInt() - (left + inside.toPx()).roundToInt()).toDp()
-    }
     Stage({ chrome }, gutter = (screen - panel) / 2 + inside) {
-        Box(Modifier.width(width)) { NameField(remember { TextFieldState(text) }, words("Nomi"), words("Tozalaş"), placeholder = "qidiruv", caption = false, interactionSource = source) }
+        DialogContentRoom(screen) { NameField(remember { TextFieldState(text) }, words("Nomi"), words("Tozalaş"), placeholder = "qidiruv", caption = false, interactionSource = source) }
     }
 }
 
