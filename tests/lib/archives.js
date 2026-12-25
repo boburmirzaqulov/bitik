@@ -87,7 +87,7 @@ function block4(type, flags, body, size) {
   const h = Buffer.concat([Buffer.from([type]), u16(flags | (size != null ? 0x8000 : 0)), u16(7 + body.length), body]);
   return Buffer.concat([u16(crc32(h) & 0xffff), h]);
 }
-/* opts: headerPw, volume, solid */
+/* opts: headerPw, volume, later (not its first part), solid */
 function rar4(entries, opts = {}) {
   const out = [Buffer.from('526172211a0700', 'hex')];
   let n = 0;
@@ -95,7 +95,7 @@ function rar4(entries, opts = {}) {
     if (opts.headerPw == null) return out.push(h);
     const salt = seeded('header salt ' + (opts.salts ? n++ : ''), 8), k = keys4(opts.headerPw, salt); out.push(salt, aes('aes-128-cbc', k.key, k.iv, h));
   };
-  out.push(block4(0x73, (opts.volume ? 0x101 : 0) | (opts.solid ? 8 : 0) | (opts.headerPw != null ? 0x80 : 0), Buffer.alloc(6)));
+  out.push(block4(0x73, (opts.volume ? opts.later ? 0x11 : 0x101 : 0) | (opts.solid ? 8 : 0) | (opts.headerPw != null ? 0x80 : 0), Buffer.alloc(6)));
   entries.forEach((e, i) => {
     const data = Buffer.from(e.data || ''), size = e.size == null ? data.length : e.size, salt = seeded('salt ' + (e.salt || ''), 8);
     let packed = Buffer.from(e.packed || data);
@@ -143,6 +143,48 @@ function lz4(size, far, tag = 'lz', { before = Buffer.alloc(0), kept, keeps } = 
   }
   sym(299, 256); put(keeps ? 0 : 1, 2); put(0, 7);          // the end of the file, and what fills the last byte
   return { data: data.subarray(start), packed: Buffer.from(out) };
+}
+/* The same for RAR5: copies from up to `far` bytes back, also with the four distances and the length that were used last. A block for every `block` bytes;
+   only the first of them has tables, and with `kept` none has: the file goes on with those of the file before it in a "solid" archive.
+   head: what the file begins with, written byte by byte; noise when it is not given.
+   last, lastLen: those of the file before in a "solid" archive, as they are in what this answers. filters: { at, size, kind, channels }, in the order of `at`. The data that is answered is what is there before them. */
+function lz5(size, far, tag = 'lz', { before = Buffer.alloc(0), kept, filters = [], block = 0x20000, head, last = [0, 0, 0, 0], lastLen = 0 } = {}) {
+  const packed = []; let out = [], acc = 0, held = 0;
+  const put = (value, bits) => { for (let k = bits - 1; k >= 0; k--) { acc = acc << 1 | Math.floor(value / 2 ** k) & 1; if (++held === 8) { out.push(acc); acc = held = 0; } } };
+  const spare = n => 2 ** Math.ceil(Math.log2(n)) - n, sym = (n, i) => i < spare(n) ? put(i, Math.ceil(Math.log2(n)) - 1) : put(i + spare(n), Math.ceil(Math.log2(n)));
+  const end = last => {
+    const used = held || 8; if (held) put(0, 8 - held);
+    const n = out.length, bytes = n < 256 ? 1 : n < 65536 ? 2 : 3, flags = used - 1 | bytes - 1 << 3 | (last ? 64 : 0) | (packed.length || kept ? 0 : 128);
+    packed.push(Buffer.from([flags, (0x5A ^ flags ^ n ^ n >> 8 ^ n >> 16) & 255, n & 255, n >> 8 & 255, n >> 16].slice(0, 2 + bytes)), Buffer.from(out)); out = [];
+  };
+  if (!kept) {                                            // the lengths of the codes below, which are written in a code of their own
+    for (let i = 0; i < 20; i++) put({ 3: 2, 4: 2, 5: 3, 0: 4, 1: 4, 6: 4, 8: 4, 9: 4 }[i] || 0, 4);
+    const own = new Map([[3, [0, 2]], [4, [1, 2]], [5, [4, 3]], [0, [10, 4]], [1, [11, 4]], [6, [12, 4]], [8, [13, 4]], [9, [14, 4]]]);
+    for (const n of [306, 64, 16, 44]) for (let i = 0; i < n; i++) put(...own.get(Math.ceil(Math.log2(n)) - (i < spare(n) ? 1 : 0)));
+  }
+  const start = before.length, data = Buffer.concat([before, Buffer.alloc(size)]), noise = crypto.createHash('shake256', { outputLength: 1024 + Math.ceil(size / 200 + 8) * 8 }).update('bitik ' + tag).digest();
+  const length = v => { v -= 2; if (v < 8) return [v, 0, 0]; let b = 1; while (v >= 8 << b) b++; return [4 * (b + 1) + (v >> b) - 4, v & (1 << b) - 1, b]; };
+  const number = v => { const n = v < 256 ? 1 : v < 65536 ? 2 : v < 2 ** 24 ? 3 : 4; put(n - 1, 2); for (let k = 0; k < n; k++) put(v >>> 8 * k & 255, 8); };
+  const first = head || noise.subarray(start, 1024), todo = filters.slice(); last = last.slice(); let at = start, from = 1024, blockAt = at;
+  const literal = v => { data[at++] = v; sym(306, v); };
+  while (at < data.length) {
+    if (at - blockAt >= block) { end(false); blockAt = at; }
+    while (todo.length && todo[0].at <= at - start + 4096) { const f = todo.shift(); sym(306, 256); number(f.at - (at - start)); number(f.size); put(f.kind, 3); if (!f.kind) put(f.channels - 1, 5); }
+    if (at - start < first.length) { literal(first[at - start]); continue; }
+    const pick = noise[from + 4] & 15, r = noise.readUInt32LE(from), n = Math.min(noise[from + 5] ? 200 : 4096, data.length - at); from += 8;
+    let back = 1 + r % Math.min(at, far), len = n; const old = pick < 4 && last[pick] && last[pick] <= Math.min(at, far);
+    if (pick === 5 && lastLen && lastLen <= n && last[0]) { sym(306, 257); back = last[0]; len = lastLen; }
+    else if (old && n > 1) { sym(306, 258 + pick); back = last[pick]; last.splice(pick, 1); last.unshift(back); const [s, v, b] = length(n); sym(44, s); put(v, b); }
+    else {
+      const more = (back > 0x100) + (back > 0x2000) + (back > 0x40000); if (n - more < 2) { literal(65); continue; }
+      const [s, v, b] = length(n - more); sym(306, 262 + s); put(v, b);
+      const d = back - 1; if (d < 4) sym(64, d); else { const k = Math.floor(Math.log2(d)) - 1, rest = d - (2 + (Math.floor(d / 2 ** k) & 1)) * 2 ** k; sym(64, 2 * k + 2 + (Math.floor(d / 2 ** k) & 1)); if (k < 4) put(rest, k); else { put(Math.floor(rest / 16), k - 4); sym(16, rest & 15); } }
+      last.pop(); last.unshift(back);
+    }
+    lastLen = len; for (let j = 0; j < len; j++, at++) data[at] = data[at - back];
+  }
+  end(true);
+  return { data: data.subarray(start), packed: Buffer.concat(packed), last, lastLen };
 }
 /* A name in the packed UTF-16 of RAR 3 beside its form in a code page. Only the opcode that spells out both bytes is used. */
 function name4(name, plain) {
@@ -208,7 +250,7 @@ function tar(entries) {
   }), Buffer.alloc(1024)]);
 }
 
-module.exports = { rar5, rar4, lz4, name4, zip, sevenZip, tar, keys4, crc32 };
+module.exports = { rar5, rar4, lz4, lz5, name4, zip, sevenZip, tar, keys4, crc32 };
 
 if (require.main === module) {
   const fs = require('fs'), path = require('path'), dir = process.argv[2], pw = 'password';
