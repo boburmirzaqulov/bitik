@@ -543,6 +543,30 @@ test('an archive that cannot be listed is not called empty, and one without its 
   const page = await start('x.tar', t.subarray(0, -1024)); assert.equal((await names(page)).length, 3); assert.equal(await toast(page), ''); await page.context().close();
 });
 
+test('ZIP: a directory that names one file many times does not keep the comparison busy, and what is left out is not refused', { timeout: 120000 }, async () => {
+  /* zipworker.js by itself, with a reader that counts what is read. */
+  const vm = require('vm'), code = fs.readFileSync(path.join(app.ASSETS || path.join(__dirname, '../assets'), 'zipworker.js'), 'utf8');
+  const check = async (buf, one) => {
+    let read = 0, done; const answer = new Promise(ok => { done = ok; }), blob = b => ({ size: b.length, b, slice: (x, y) => blob(b.subarray(x, y)) }), self = { crypto: crypto.webcrypto, postMessage: m => done(m) };
+    class FileReaderSync { readAsArrayBuffer(x) { read += x.size; return new Uint8Array(x.b).buffer; } }
+    const box = { self, FileReaderSync, TextEncoder, TextDecoder, crypto: crypto.webcrypto, postMessage: self.postMessage, console }; vm.createContext(box); vm.runInContext(code, box);
+    (self.onmessage || box.onmessage)({ data: { op: 'check', blob: blob(buf), path: one.name, file: blob(Buffer.from(one.data)), password: PW } });
+    const r = await answer; assert.ok(!r.error, r.error); return { whole: r.ok.whole, read };
+  };
+  const data = Buffer.alloc(2 ** 20, 'abc'), one = { name: 'a.bin', data, enc: 'aes', pw: PW }, z = zip([one]), end = z.length - 22, from = z.readUInt32LE(end + 16);
+  const many = (b, n) => { const e = b.length - 22, at = b.readUInt32LE(e + 16), t = Buffer.from(b.subarray(e)); t.writeUInt16LE(n, 8); t.writeUInt16LE(n, 10); t.writeUInt32LE(n * (e - at), 12); return Buffer.concat([b.subarray(0, at), ...Array(n).fill(b.subarray(at, e)), t]); };
+  const flip = b => { const c = Buffer.from(b); c[5000] ^= 1; return c; }, bad = zip([{ ...one, spoil: flip }]);
+  for (const [what, b, whole] of [['whole', z, true], ['damaged', bad, false]]) { const r = await check(many(b, 200), one); assert.equal(r.whole, whole, what); assert.ok(r.read < 4 * data.length, what + ': ' + r.read + ' bytes read'); }
+  // many places, each with a file of its own: the first that fits ends it; and past the bound nobody knows
+  let r = await check(zip(Array(30).fill(one)), one); assert.equal(r.whole, true); assert.ok(r.read < 4 * data.length, r.read + ' bytes read');
+  r = await check(zip([...Array(30).fill({ ...one, spoil: flip }), one]), one); assert.notEqual(r.whole, false, 'a whole file refused for the bound'); assert.ok(r.read < 12 * data.length, r.read + ' bytes read');
+  // the same without AES, where the directory has a wrong checksum and the file itself the right one
+  const crc = { name: 'a.bin', data: 'matn', dirCrc: 5 }; r = await check(zip([...Array(200).fill({ ...crc, localCrc: 6 }), crc]), crc); assert.notEqual(r.whole, false); assert.ok(r.read < 100000, r.read + ' bytes read');
+  assert.equal((await check(zip([{ ...crc, localCrc: 6 }]), crc)).whole, false);
+  // and in the app
+  const page = await start('x.zip', many(z, 200)); await enter(page, PW); assert.ok((await names(page)).includes('a.bin')); assert.equal(from > 0, true); quiet(page); await page.context().close();
+});
+
 test('ZIP: the comparison does not hold the page up, ends with Back, and leaves no worker behind', { timeout: 240000 }, async () => {
   const COUNT = `{ const W = window.Worker; window.__made = 0; window.__sums = 0; window.Worker = class extends W { constructor(u, ...o) { super(u, ...o); if (/zipworker/.test(u)) { window.__made++; window.__sums++; this.mine = true; } }
     terminate() { if (this.mine) { window.__sums--; this.mine = false; } super.terminate(); } }; }`;

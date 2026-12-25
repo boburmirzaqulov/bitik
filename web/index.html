@@ -3574,7 +3574,7 @@ function askArchivePassword(note, f){
    are damaged: their rows say so, the others may be whole. Only where a wrong password may look right (one in 256, in the old encryption) and
    there is nothing else in the archive to go by is it left open which of the two it is. */
 async function tryPassword(sums, files){
-  const names = await sums.locked(), locked = names.map(n => files.find(x => x.path === n)).filter(Boolean), all = locked.length ? locked : files.filter(x => x.size).slice(0, 1);
+  const named = new Map(files.map(x => [x.path, x]).reverse()), locked = (await sums.locked()).map(n => named.get(n)).filter(Boolean), all = locked.length ? locked : files.filter(x => x.size).slice(0, 1);
   let refused = null, unsure = 0, damaged = 0;
   for (const f of new Set(all.slice(0, 3))) {
     try { await f.get(); return; } catch (err) {

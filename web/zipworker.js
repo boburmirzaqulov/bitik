@@ -19,6 +19,7 @@
    Format: https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT, https://www.winzip.com/en/support/aes-encryption/ */
 'use strict';
 const CHUNK = 4 * 1024 * 1024, DIR_MAX = 128 * 1024 * 1024;
+const CODES_MAX = 8, LOCALS_MAX = 64, CODES_BYTES = 300 * 1024 * 1024;          // how many entries are looked at behind the directory for one question, see check()
 const files = new FileReaderSync();
 const bytes = (blob, from, to) => new Uint8Array(files.readAsArrayBuffer(blob.slice(from, to)));
 const view = b => new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -129,14 +130,27 @@ async function check({ blob, path, file, password }) {
   const same = all.filter(e => e.size === file.size), named = same.filter(e => decodeName(e.name) === path), mine = named.length ? named : same;          // several can have one name, and a name can have been read in another way
   if (!mine.length) return none;
   let crc = null; const sum = () => crc == null ? crc = crcOf(file) : crc;
-  const byCrc = e => { if (!e.crc || e.aes && e.aes.version !== 1) return null; const l = sum() !== e.crc && local(blob, e); return sum() === e.crc || !!l && !!l.crc && sum() === l.crc; };
-  const locked = mine.some(e => e.flags & 1), weak = mine.every(e => e.flags & 1 && !e.aes), says = [];
+  const tells = e => e.crc && (!e.aes || e.aes.version === 1);          // has it a checksum that means something?
+  const locked = mine.some(e => e.flags & 1), weak = mine.every(e => e.flags & 1 && !e.aes), answer = whole => ({ whole, locked, weak });
+  if (same.some(e => tells(e) && e.crc === sum())) return answer(true);          // perhaps of another name: then it is another file of the archive, whole, that has come out
+  /* Now the archive itself is read for each entry that could be this file, and in AES all of the file. A hostile directory can name one file
+     100 000 times, so each place is looked at once, and no more than so many: with some left out nobody knows, which is no reason to refuse. */
+  const places = new Set(); let codes = 0, packed = 0, unknown = false;
   for (const e of mine) {
-    const own = byCrc(e), code = e.aes && own !== true ? await authentic(blob, e, password) : null;
-    says.push(own === null ? code : own);          // what came out has its checksum: then no code matters
+    const place = e.at + ':' + e.pack; if (places.has(place)) continue;
+    if (places.size >= LOCALS_MAX) { unknown = true; break; }
+    places.add(place);
+    const l = tells(e) && local(blob, e);
+    if (l && l.crc && l.crc === sum()) return answer(true);
+    if (tells(e)) continue;          // it has a checksum, and that says no
+    if (!e.aes) { unknown = true; continue; }
+    if (codes && (codes >= CODES_MAX || packed + e.pack > CODES_BYTES)) { unknown = true; continue; }
+    codes++; packed += e.pack;
+    const code = await authentic(blob, e, password);
+    if (code) return answer(true);
+    if (code === null) unknown = true;
   }
-  const whole = says.includes(true) ? true : says.includes(null) ? null : same.some(byCrc);          // the last: it is another file of the archive, whole, that has come out
-  return { whole, locked, weak };
+  return answer(unknown ? null : false);
 }
 const locked = ({ blob }) => directory(blob).filter(e => e.flags & 1 && e.size).sort((a, b) => a.size - b.size).map(e => decodeName(e.name));
 
