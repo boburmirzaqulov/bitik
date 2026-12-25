@@ -117,10 +117,10 @@ Endi:
   tugmalari, «Fayl oçiş» tugmasi va hokazo) veb va native uchun bitta roʻyxatda yozilgan: [large-text.md](large-text.md).
 - **Diagnostika** ishlatilayotgan shrift oʻlchamini koʻrsatadi.
 
-Qurilmada hali sinalmagani: haqiqiy telefonlardagi koʻrinish (emulyatorda Android 15 va Android 7 da ssenariylar oʻtadi),
-ishlab chiqaruvchilarning oʻz shrift sozlamalari, TalkBack. Native komponentlarning katta shriftdagi solishtiruvi
-(`node tests/parity/run.js --large-text`) va 3,25 zichlikdagi (loyiha egasining telefoni) mayda farqlar 2-bosqich boshida
-yopiladi — ular hali ilovaga kirmagan.
+Loyiha egasining telefonida sinalgan; emulyatorda Android 15 va Android 7 da ssenariylar oʻtadi. Hali sinalmagani: boshqa
+ishlab chiqaruvchilarning oʻz shrift sozlamalari, TalkBack. Native komponentlar katta shriftda (130 va 200 %) hamda 3 va 3,25
+zichlikda veb bilan solishtirilgan: 596 juftlik, REVIEW ham, FAIL ham yoʻq (`node tests/parity/run.js --large-text --phone`);
+ular hali ilovaga kirmagan.
 
 ### 5-bosqich: PDF boʻyicha qaror
 

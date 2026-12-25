@@ -151,8 +151,8 @@ Test 360 and 320 px, the five languages, and Android 13 as well as 15: on Androi
 Sizes in the tests come from `tests/fixtures/font-scale.json`, made by Android's own classes (`node tests/lib/font-scale-fixture.js`) for
 three behaviours: 13 (7-13), 14, 15 (15 and 16). `FontScaleFixtureTest` holds Compose against the same file, `TextSizesTest` (`:app`) the
 answer that the Android side gives the page.
-Parity at 130 % and 200 %: `node tests/parity/run.js --large-text` (both sides with the sizes of Android 15 and later; the run says
-so). `--phone` adds the owner's phone, 394 dp at density 3.25, for a dozen targets.
+Parity: `node tests/parity/run.js` compares every native piece with text at 100 % and 130 %; `--large-text` adds 200 % (both sides with the
+sizes of Android 15 and later; the run says so), `--phone` adds the owner's phone (394 dp at 3.25 px per dp) and 360 dp at 3, for every piece.
 
 On a device (`tests/device`, CI: API 35 and API 24): the name in the viewer's bar grows and the document under it does not; a change in
 front and in the background; 250 % on the phone is 200 % in the app. The accessibility tree gives boxes in whole CSS px, so a line of
