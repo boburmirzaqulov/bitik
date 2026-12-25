@@ -133,7 +133,8 @@ const MB = 1024 * 1024;
    Each limit is where even a PC needs 2.5 to 4 GB, well above the 1.5 GB that a good phone may still have: none of these is refused before there is
    no chance. Pictures: as much as a file may have at all, and not looked at whether anything shows them.
    What costs that much is the markup. Pictures and fonts that stand inside the XML as text take a tenth of it, so where the XML is over the limit, long
-   runs that nobody draws count for a quarter: inside a tag (CDATA is text), or in an element for binary data. Text that is drawn costs more than markup. */
+   runs that nobody draws count for a quarter: inside a tag (CDATA is text), or in an element for binary data. Text that is drawn costs more than markup.
+   It is a rough guide, not a wall: text inside <w:t><w:binData> is drawn and counts for a quarter, and 63 MB of plain text is under the limit anyway. */
 const XML_MAX = 64 * MB, SLIDES_MAX = 200 * MB, SHEET_MAX = 400 * MB, ODS_MAX = 100 * MB, MEDIA_MAX = 400 * MB, TEXT_MAX = 400 * MB, RUN = 4096;          // TEXT_MAX: a string of JavaScript ends at 512 MB
 const RATIO = 1032, FREE = 64 * MB;          // deflate makes at most 1032 bytes of one; what cannot come to more than FREE in all is not unpacked to be measured
 const tooBig = size => Object.assign(new Error('toobig'), { size });          // what it unpacks to: the file itself may be small
@@ -178,27 +179,60 @@ async function look(f, stopped, see){
   try { if (!deflated(f)) mine(f._data.compressedContent); else if (!await countFast(f, stopped, mine)) await unzip(f, TEXT_MAX, stopped, mine); }
   catch (e) { if (own || /^(toobig|encrypt closed)$/.test(e.message)) throw own || e; if (e.message === 'arc damaged') throw new Error('zip damaged'); }
 }
-/* What XML costs: its length, but a long run that is not drawn for a quarter. add: a piece of a part; end: a tag or the text between two is over. */
+/* What XML costs: its length, but a long run that is not drawn for a quarter. A run is a tag, a comment, a CDATA section or the text between two of them.
+   Byte by byte, so that it does not matter where the pieces are cut. A DTD or a second <?...?>, which no office program writes there, could make the
+   library read something else than this does: from there on all counts in full. add: a piece of a part; end: the part is over. */
 function scale(size, most){
-  const name = new Uint8Array(24); let sum = 0, run = 0, tag = false, n = 0;          // name: how the last tag starts
-  const hidden = () => { const s = String.fromCharCode(...name.subarray(0, n)); return tag ? !s.startsWith('![') : /^\w+:bin(Data|aryData|ary-data)\b/.test(s); };
-  const end = () => { sum += run >= RUN && hidden() ? run / 4 : run; run = 0; if (sum > most) throw tooBig(size); };
-  return { end, add(b){
-    for (let i = 0; ;) {
-      const k = b.indexOf(tag ? 62 : 60, i), to = k < 0 ? b.length : k + 1;
-      if (tag) for (let q = i; q < to && n < 24;) name[n++] = b[q++];
-      run += to - i; if (k < 0) return;
-      end(); tag = !tag; if (tag) n = 0; i = to;
+  const head = new Uint8Array(24); let n = 0, sum = 0, run = 0, inside = false, quote = 0, last = 0, prev = 0, asked = 0, empty = false, full = false;          // head: how the last tag starts; last, prev: the bytes before
+  const hidden = () => { const s = String.fromCharCode(...head.subarray(0, n)); return inside ? !s.startsWith('![CDATA[') : !empty && /^\w+:(binData|binaryData|binary-data|fldData)\b/.test(s); };
+  const count = () => { sum += run >= RUN && !full && hidden() ? run / 4 : run; run = 0; if (sum > most) throw tooBig(size); };
+  const closes = () => {          // does this ">" end what began with "<"?
+    if (head[0] === 63) return last === 63;          // <? ?>
+    if (head[0] !== 33) return true;
+    if (head[1] === 45) return last === 45 && prev === 45 && run > 6;          // <!-- -->, but not <!-->
+    if (head[1] === 91) return last === 93 && prev === 93;          // <![CDATA[ ]]>
+    return full = true;
+  };
+  return { end(){ count(); n = quote = last = prev = asked = 0; inside = empty = full = false; }, add(b){
+    for (let i = 0; i < b.length; i++) {
+      const c = b[i];
+      if (c === 62 && last === 63 && ++asked > 1) full = true;
+      if (!inside && c === 60) { count(); inside = true; n = quote = 0; run = 1; }
+      else {
+        run++;
+        if (inside) {
+          if (n < 24) head[n++] = c;
+          if (quote) { if (c === quote) quote = 0; }          // a ">" in a value ends nothing
+          else if (c === 62) { if (closes()) { empty = last === 47; count(); inside = false; } }
+          else if ((c === 34 || c === 39) && head[0] !== 33 && head[0] !== 63) quote = c;
+        }
+      }
+      prev = last; last = c;
     }
   } };
+}
+/* customXml/ holds data of other programs, which the libraries for .docx never read: they go by the relationships. So it does not count, if every
+   relationship that leads there is of that type and written as usual. In any other case (a reference like &#10;, which a URL drops; a DTD) it counts. */
+const CUSTOM = /^customXml\/(?!.*\.rels$)/, LINK = /<Relationship((?: (?:Id|Type|Target)="[^"<>&]*"){3}) ?\/>/g;
+async function unread(parts, stopped){
+  if (!parts.some(f => CUSTOM.test(f.name))) return false;
+  try {
+    for (const f of parts) if (/\.rels$/i.test(f.name)) {
+      if (f._data.uncompressedSize > MB) return false;
+      const left = (await partText(f, stopped)).replace(LINK, (all, a) => / Type="[^"]*\/customXml(Props)?"/.test(a) ? '' : all);
+      if (/customXml|&#|<!/.test(left)) return false;
+    }
+    return true;
+  } catch { return false; }          // whatever is wrong with it, the look or the library says
 }
 /* A .docx or .pptx before its library has it, which holds all of its XML at once: throws 'toobig', or 'zip damaged' when a part is larger than it says.
    Whatever else is wrong with it, the library says. */
 async function checkZip(buf, stopped, slides){
   let z; try { z = await window.JSZip.loadAsync(buf); } catch { return; }          // the libraries have the same JSZip
-  const parts = Object.values(z.files).filter(f => !f.dir && f._data && f._data.compressedContent), said = f => f._data.uncompressedSize;
+  let parts = Object.values(z.files).filter(f => !f.dir && f._data && f._data.compressedContent), said = f => f._data.uncompressedSize;
   const most = slides ? SLIDES_MAX : XML_MAX; let xml = 0, media = 0, free = FREE;
   for (const f of parts) if (isXml(f.name)) xml += said(f); else media += said(f);
+  if (!slides && xml > most && await unread(parts, stopped)) { parts = parts.filter(f => !CUSTOM.test(f.name)); xml = parts.reduce((n, f) => isXml(f.name) ? n + said(f) : n, 0); }
   if (xml > TEXT_MAX || media > MEDIA_MAX) throw tooBig(xml + media);
   const cost = xml > most ? scale(xml, most) : null;
   for (const f of parts.sort((a, b) => packedLength(a) - packedLength(b))) {
