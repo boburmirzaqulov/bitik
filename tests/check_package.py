@@ -168,11 +168,13 @@ OWN_ASSETS = {
     'i18n.js': [SOURCE_ROOT + 'web/i18n-dict.js', SOURCE_ROOT + 'web/i18n-core.js'],
     'imgworker.js': [SOURCE_ROOT + 'web/imgworker.js'],
     'mirror.js': [SOURCE_ROOT + 'web/mirror.js'],
+    'rarunpack.js': [SOURCE_ROOT + 'web/rarunpack.js'],
     'rarworker.js': [SOURCE_ROOT + 'web/rarworker.js'],
     'safe.js': [SOURCE_ROOT + 'web/safe.js'],
     'textsize.js': [SOURCE_ROOT + 'web/textsize.js'],
     'theme.js': [SOURCE_ROOT + 'web/theme.js'],
     'thumbs.js': [SOURCE_ROOT + 'web/thumbs.js'],
+    'zipworker.js': [SOURCE_ROOT + 'web/zipworker.js'],
 }
 STAMPED = ('index.html', 'errlog.js')   # where build.sh (its sed line) replaces __VERSION__
 FONTS = 'fonts/'                        # ours too: compared with the last commit, folder FONT_SOURCE

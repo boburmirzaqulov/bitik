@@ -112,7 +112,8 @@ const plain = d => d.replace(/var\(--sp[\d-]+,\s*([\d.]+px)\)/g, '$1').replace(/
 const key = r => (r.at.length ? r.at.join(' ') + ' ' : '') + r.sel;
 
 /* What differs from 3.11.0 at 100 %, and why that changes nothing there (or is meant to).
-   [file, rule, was, is, why]: in that rule the declaration `was` is `is` now (null: there is none / there was none). */
+   [file, rule, was, is, why]: in that rule the declaration `was` is `is` now (null: there is none / there was none).
+   A rule that 3.11.0 does not have at all: `was` is null, and `is` all of its declarations with ";" between them. */
 const HIGHER = 'a fixed height that holds text becomes a least height with the same number (docs/large-text.md, "What grows"): the box is as high as before while what is in it is lower than the number, and at 100 % it is: ';
 const ALLOWED = [
   ['editor-src.html', '.sel', 'height:30px', 'min-height:30px', HIGHER + 'one line of 13 px letters and 2 px of borders, 20 px with the tallest font'],
@@ -135,6 +136,8 @@ const ALLOWED = [
   // over the page with these two put in.
   ['web/index.html', '.dlg.act-sheet', null, 'min-width:0', 'accepted: the sheet of a file with a long name stays on the screen and the name ends in "…" (it made the sheet wider than the screen); a name that fits changes nothing'],
   ['web/index.html', '.toast', null, 'overflow-wrap:break-word', 'accepted: a word wider than the widest toast (a file name without spaces) is broken instead of written on past its edge; words that fit change nothing'],
+  // Only the messages about an archive (askArchivePassword and the list) have the class: every other toast is as it was.
+  ['web/index.html', '.toast.wide', null, 'width:max-content', 'accepted: what is wrong with a file in an archive takes up to seven lines in half of the screen; it may have the whole width'],
   // The dialog of Diagnostika scrolls at every text size. An old fault at 100 % that the integrator wanted mended in this round: in a
   // window too low for it (a phone lying on its side: 320 px) the last button ended 25 px under the dialog and could not be reached.
   // Where the dialog has room, a box that could scroll and has nothing to scroll is laid out as one that could not.
@@ -194,7 +197,11 @@ function check(file, text = read(file)) {
         else { bad.push(`${a[i]}: "${d0[k]}" of ${RELEASE} is gone or has moved`); k++; }
       }
       i++; j++;
-    } else if (b[j] !== undefined && !a.slice(i).includes(b[j])) { bad.push(`the rule "${b[j]} {${now[j].decls.join(';')}}" applies at 100 % and is not in ${RELEASE}: put it behind :root[data-text="larger"] or "smaller"`); j++; }
+    } else if (b[j] !== undefined && !a.slice(i).includes(b[j])) {
+      const known = allowed.find(x => x[1] === b[j] && x[2] === null && x[3] === now[j].decls.map(plain).join(';'));
+      if (known) used.add(known); else bad.push(`the rule "${b[j]} {${now[j].decls.join(';')}}" applies at 100 % and is not in ${RELEASE}: put it behind :root[data-text="larger"] or "smaller"`);
+      j++;
+    }
     else { bad.push(`the rule "${a[i]}" of ${RELEASE} is gone or has moved`); i++; }
   }
   for (const x of allowed) if (!used.has(x)) bad.push(`ALLOWED names a difference that is not there: ${x[1]}: ${x[2]} -> ${x[3]}`);

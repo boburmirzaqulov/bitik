@@ -57,11 +57,13 @@ function rar5(entries, opts = {}) {
       const check = Buffer.from(k.check); if (e.check === 'broken') check[9] ^= 1;
       records.push(record5(1, Buffer.concat([vint(0), vint((e.check === false ? 0 : 1) | (e.mac === false ? 0 : 2)), Buffer.from([e.claim || l]), salt, iv, ...(e.check === false ? [] : [check])])));
     }
+    if (e.blake) records.push(record5(2, Buffer.concat([vint(0), Buffer.from(e.blake, 'hex')])));          // instead of the CRC, as WinRAR does it
+    if (e.old) records.push(record5(4, Buffer.concat([vint(0), vint(e.old)])));
     if (e.link) records.push(record5(5, Buffer.concat([vint(e.link[0]), vint(0), vint(Buffer.byteLength(e.link[1])), Buffer.from(e.link[1])])));
     packed = (e.spoil || same)(packed);
     const name = Buffer.from(e.name, 'utf8');
     put(block5(e.service ? 3 : 2, (e.splitBefore ? 8 : 0) | (e.splitAfter ? 16 : 0), Buffer.concat([
-      vint((e.dir ? 1 : 0) | 2 | 4), vint(size), vint(0o100644), u32(1767225600), u32(crc),
+      vint((e.dir ? 1 : 0) | 2 | (e.blake || e.noCrc ? 0 : 4) | (e.unsized ? 8 : 0)), vint(e.unsized ? 0 : size), vint(0o100644), u32(1767225600), ...(e.blake || e.noCrc ? [] : [u32(crc)]),
       vint((e.version || 0) | (e.solid ? 64 : 0) | ((e.method || 0) << 7) | ((e.dict || 0) << 10)), vint(1), vint(name.length), name]), Buffer.concat(records), e.packSize || packed.length));
     out.push(packed);
   });
@@ -108,6 +110,40 @@ function rar4(entries, opts = {}) {
   put(block4(0x7b, 0x4000, Buffer.alloc(0)));
   return Buffer.concat(out);
 }
+/* What RAR 3 and 4 pack a file into ("LZ", no filters), as far as a test needs it: seeded literals first, then copies from up to `far` bytes
+   back, `size` bytes in all. It is not a compressor: it makes up the packed stream and what has to come out of it side by side.
+   The codes of a table differ by one bit at most, and none is left unused: libarchive refuses a table with a gap.
+   before: in a "solid" archive, what came out of the files before this one: copies come from there too. keeps: the file ends saying that the next one
+   goes on with its tables, which then is written with `kept`. */
+function lz4(size, far, tag = 'lz', { before = Buffer.alloc(0), kept, keeps } = {}) {
+  const LEN = [], DIST = [];                              // [first value, extra bits]
+  for (let i = 0, base = 0; i < 28; i++) { const bits = i < 8 ? 0 : (i >> 2) - 1; LEN.push([base, bits]); base += 1 << bits; }
+  for (let i = 0, base = 0; i < 60; i++) { const bits = i < 4 ? 0 : i < 36 ? (i >> 1) - 1 : i < 48 ? 16 : 18; DIST.push([base, bits]); base += 1 << bits; }
+  const out = []; let acc = 0, held = 0;
+  const put = (value, bits) => { for (let k = bits - 1; k >= 0; k--) { acc = acc << 1 | value >>> k & 1; if (++held === 8) { out.push(acc); acc = held = 0; } } };
+  const spare = n => 2 ** Math.ceil(Math.log2(n)) - n, sym = (n, i) => i < spare(n) ? put(i, Math.ceil(Math.log2(n)) - 1) : put(i + spare(n), Math.ceil(Math.log2(n)));          // symbol i of n
+  const code = (table, value) => { let i = table.length - 1; while (table[i][0] > value) i--; return i; };
+  const used = [4, 5, 6, 8, 9];                           // the lengths of the codes below, which are written in a code of their own
+  if (!kept) {
+    put(0, 2);                                            // LZ, with tables of its own
+    for (let i = 0; i < 20; i++) put(used.includes(i) ? i < 8 ? 2 : 3 : 0, 4);
+    for (const n of [299, 60, 17, 28]) for (let i = 0; i < n; i++) sym(5, used.indexOf(Math.ceil(Math.log2(n)) - (i < spare(n) ? 1 : 0)));
+  }
+  const start = before.length, data = Buffer.concat([before, Buffer.alloc(size)]), noise = crypto.createHash('shake256', { outputLength: 1024 + Math.ceil(size / 200) * 8 }).update('bitik ' + tag).digest();
+  let at = start, from = 1024;
+  for (; at < 1024; at++) { data[at] = noise[at]; sym(299, noise[at]); }
+  while (at < data.length) {
+    const back = 1 + noise.readUInt32LE(from) % Math.min(at, far), more = (back >= 0x2000) + (back >= 0x40000); from += 4;
+    const n = Math.min(200, data.length - at), l = n - 3 - more, d = back - 1;
+    if (l < 0) { data[at] = 65; sym(299, 65); at++; continue; }
+    const i = code(LEN, l), k = code(DIST, d), [base, bits] = DIST[k], rest = d - base;
+    sym(299, 271 + i); put(l - LEN[i][0], LEN[i][1]); sym(60, k);
+    if (k > 9) { put(rest >>> 4, bits - 4); sym(17, rest & 15); } else put(rest, bits);
+    for (let j = 0; j < n; j++, at++) data[at] = data[at - back];
+  }
+  sym(299, 256); put(keeps ? 0 : 1, 2); put(0, 7);          // the end of the file, and what fills the last byte
+  return { data: data.subarray(start), packed: Buffer.from(out) };
+}
 /* A name in the packed UTF-16 of RAR 3 beside its form in a code page. Only the opcode that spells out both bytes is used. */
 function name4(name, plain) {
   const w = Buffer.from(name, 'utf16le'), out = [0];
@@ -116,12 +152,12 @@ function name4(name, plain) {
 }
 
 /* ---------- ZIP: ZipCrypto (PKWARE's own) and AES-256 (WinZip's AE-2), stored entries ---------- */
-function zipCrypto(data, pw, crc) {
+function zipCrypto(data, pw, check) {
   const T = new Uint32Array(256).map((_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? (n >>> 1) ^ 0xEDB88320 : n >>> 1; return n >>> 0; });
   const k = [0x12345678, 0x23456789, 0x34567890], step = (c, b) => (c >>> 8) ^ T[(c ^ b) & 255];
   const feed = b => { k[0] = step(k[0], b); k[1] = (Math.imul((k[1] + (k[0] & 255)) >>> 0, 134775813) + 1) >>> 0; k[2] = step(k[2], k[1] >>> 24); };
   for (const b of Buffer.from(pw)) feed(b);
-  const head = Buffer.from(seeded('zip', 12)); head[11] = crc >>> 24;
+  const head = Buffer.from(seeded('zip', 12)); head[11] = check;
   return Buffer.from([...head, ...data].map(b => { const t = (k[2] | 2) & 0xffff, x = b ^ (Math.imul(t, t ^ 1) >>> 8 & 255); feed(b); return x; }));
 }
 function zipAes(data, pw) {
@@ -130,23 +166,49 @@ function zipAes(data, pw) {
   const stream = n ? aes('aes-256-ecb', d.subarray(0, 32), null, ctr) : ctr, enc = Buffer.from(data.map((x, i) => x ^ stream[i]));
   return Buffer.concat([salt, d.subarray(64), enc, crypto.createHmac('sha1', d.subarray(32, 64)).update(enc).digest().subarray(0, 10)]);
 }
-/* an entry's enc: 'zipcrypto', 'aes' or nothing */
-function zip(entries) {
-  const files = [], dir = []; let at = 0;
+/* an entry's enc: 'zipcrypto', 'aes' or nothing. deflate: packed. ae: 1 for AES with a checksum beside the code. stream: sizes and checksum follow the
+   file, as macOS and everything that writes into a pipe has them. dirCrc, localCrc: another checksum in the directory, in front of the file.
+   opts: before: bytes in front of the archive; big: ZIP64, every number where that puts it */
+function zip(entries, opts = {}) {
+  const files = [], dir = [], u64 = n => Buffer.concat([u32(n % 2 ** 32), u32(n / 2 ** 32)]); let at = 0;
   for (const e of entries) {
-    const data = Buffer.from(e.data || ''), name = Buffer.from(e.name), crc = crc32(data), isAes = e.enc === 'aes';
-    const body = (e.spoil || same)(isAes ? zipAes(data, e.pw) : e.enc ? zipCrypto(data, e.pw, crc) : data);
-    const extra = isAes ? Buffer.from('0199070002004145030000', 'hex') : Buffer.alloc(0);
-    const head = Buffer.concat([u16(isAes ? 51 : 20), u16((e.enc ? 1 : 0) | 0x800), u16(isAes ? 99 : 0), u16(12 << 11), u16((2026 - 1980) << 9 | 1 << 5 | 1), u32(isAes ? 0 : crc), u32(body.length), u32(data.length), u16(name.length), u16(extra.length)]);
-    files.push(u32(0x04034b50), head, name, extra, body);
-    dir.push(u32(0x02014b50), u16(0x314), head, Buffer.alloc(6), u32(0), u32(at), name, extra);
-    at += 4 + head.length + name.length + extra.length + body.length;
+    const data = Buffer.from(e.data || ''), name = Buffer.from(e.name), crc = crc32(data), isAes = e.enc === 'aes', packed = e.deflate ? zlib.deflateRawSync(data) : data, m = e.deflate ? 8 : 0, time = 12 << 11;
+    const body = (e.spoil || same)(isAes ? zipAes(packed, e.pw) : e.enc ? zipCrypto(packed, e.pw, e.stream ? time >> 8 : crc >>> 24) : packed);
+    const extra = isAes ? Buffer.from([1, 0x99, 7, 0, e.ae || 2, 0, 65, 69, 3, m, 0]) : Buffer.alloc(0), own = isAes && e.ae !== 1 ? 0 : crc;
+    const head = (sum, pack, size, x) => Buffer.concat([u16(isAes ? 51 : opts.big ? 45 : 20), u16((e.enc ? 1 : 0) | (e.stream ? 8 : 0) | (Buffer.isBuffer(e.name) ? 0 : 0x800)), u16(isAes ? 99 : m), u16(time), u16((2026 - 1980) << 9 | 1 << 5 | 1), u32(sum), u32(pack), u32(size), u16(name.length), u16(x.length)]);
+    const front = e.stream ? head(0, 0, 0, extra) : head(e.localCrc == null ? own : e.localCrc, body.length, data.length, extra), after = e.stream ? Buffer.concat([u32(0x08074b50), u32(own), u32(body.length), u32(data.length)]) : Buffer.alloc(0);
+    const far = opts.big ? Buffer.concat([u16(1), u16(24), u64(data.length), u64(body.length), u64(at), extra]) : extra, sum = e.dirCrc == null ? own : e.dirCrc;
+    files.push(u32(0x04034b50), front, name, extra, body, after);
+    dir.push(u32(0x02014b50), u16(0x314), opts.big ? head(sum, 0xffffffff, 0xffffffff, far) : head(sum, body.length, data.length, extra), Buffer.alloc(6), u32(0), u32(opts.big ? 0xffffffff : at), name, far);
+    at += 4 + front.length + name.length + extra.length + body.length + after.length;
   }
-  const d = Buffer.concat(dir);
-  return Buffer.concat([...files, d, u32(0x06054b50), Buffer.alloc(4), u16(entries.length), u16(entries.length), u32(d.length), u32(at), u16(0)]);
+  const d = Buffer.concat(dir), n = entries.length;
+  const big = opts.big ? [u32(0x06064b50), u64(44), u16(45), u16(45), u32(0), u32(0), u64(n), u64(n), u64(d.length), u64(at), u32(0x07064b50), u32(0), u64(at + d.length), u32(1)] : [];
+  return Buffer.concat([opts.before || Buffer.alloc(0), ...files, d, ...big, u32(0x06054b50), Buffer.alloc(4), u16(opts.big ? 0xffff : n), u16(opts.big ? 0xffff : n), u32(opts.big ? 0xffffffff : d.length), u32(opts.big ? 0xffffffff : at), u16(0)]);
 }
 
-module.exports = { rar5, rar4, name4, zip, keys4, crc32 };
+/* ---------- 7z: all files in one stream, as 7-Zip does it. coder: its id and properties, with `pack` for the stream (none: only stored) ---------- */
+function sevenZip(entries, { coder = [0x01, 0x00], pack = same, spoil = same } = {}) {
+  const num = n => n < 128 ? [n] : n < 16384 ? [128 | n >> 8, n & 255] : [255, ...u32(n), ...u32(n / 2 ** 32)];
+  const datas = entries.map(e => Buffer.from(e.data)), all = Buffer.concat(datas), packed = spoil(Buffer.from(pack(all)));
+  const names = Buffer.concat(entries.map(e => Buffer.from(e.name + '\0', 'utf16le')));
+  const head = Buffer.from([1, 4, 6, 0, 1, 9, ...num(packed.length), 0, 7, 11, 1, 0, 1, ...coder, 12, ...num(all.length), 0,
+    8, 13, ...num(datas.length), ...(datas.length > 1 ? [9, ...datas.slice(0, -1).flatMap(d => num(d.length))] : []), 10, 1, ...datas.flatMap(d => [...u32(crc32(d))]), 0, 0,
+    5, ...num(datas.length), 17, ...num(names.length + 1), 0, ...names, 0, 0]);
+  const start = Buffer.concat([u32(packed.length), u32(0), u32(head.length), u32(0), u32(crc32(head))]);
+  return Buffer.concat([Buffer.from('377abcaf271c0004', 'hex'), u32(crc32(start)), start, packed, head]);
+}
+/* tar (ustar): it has a checksum of each header and none of what is in a file */
+function tar(entries) {
+  return Buffer.concat([...entries.flatMap(e => {
+    const data = Buffer.from(e.data || ''), h = Buffer.alloc(512), oct = (n, at, len) => h.write(n.toString(8).padStart(len - 1, '0'), at);
+    h.write(e.name, 0); oct(0o644, 100, 8); oct(0, 108, 8); oct(0, 116, 8); oct(data.length, 124, 12); oct(1767225600, 136, 12); h.write('        0', 148); h.write('ustar\0' + '00', 257); if (e.dir) h[156] = 53;
+    oct(h.reduce((x, y) => x + y, 0), 148, 7); h[155] = 32;
+    return [h, (e.spoil || same)(data), Buffer.alloc((512 - data.length % 512) % 512)];
+  }), Buffer.alloc(1024)]);
+}
+
+module.exports = { rar5, rar4, lz4, name4, zip, sevenZip, tar, keys4, crc32 };
 
 if (require.main === module) {
   const fs = require('fs'), path = require('path'), dir = process.argv[2], pw = 'password';

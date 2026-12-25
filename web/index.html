@@ -396,6 +396,8 @@ svg.i{width:22px;height:22px;flex:none}
 .arc-sum{font-size:var(--sp13,13px);color:var(--muted);padding:0 0 10px;font-variant-numeric:tabular-nums}
 /* a word wider than the widest toast (a file's name without spaces) is broken, not written on past the toast's edge */
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--chrome);padding:10px 16px;border-radius:10px;font-size:var(--sp14,14px);z-index:40;max-width:calc(100vw - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25);overflow-wrap:break-word}
+/* A long message (what is wrong with a file in an archive) may be as wide as max-width lets it, at the normal size too. (Why others are not: below.) */
+.toast.wide{width:max-content}
 /* Larger text: the toast may be as wide as the screen less 16 px on each side. (From "left:50%" a message has only the right
    half of the screen to grow into, so it is never wider than half of it unless one word is: an accident, kept at the normal
    size.) Placed from both edges and put in the middle by its margins, as the editor's. And a toast higher than a low window scrolls. */
@@ -766,7 +768,7 @@ const FAM = {
   pdf:   { c:'--f-pdf',   name:'PDF' },  text: { c:'--f-text',  name:'Matn' },  image:{ c:'--f-image', name:'Rasm' },
   video: { c:'--f-video', name:'Video' },audio:{ c:'--f-audio', name:'Audio' }, other:{ c:'--f-other', name:'Fayl' }
 };
-const EXT = {};
+const EXT = Object.create(null);          // no Object.prototype behind it: a file can be called x.constructor
 const reg = (kind, fam, list) => list.split(' ').forEach(e => EXT[e] = { kind, fam });
 reg('docx','word','docx docm dotx dotm'); reg('doc','word','doc dot wbk'); reg('rtf','word','rtf'); reg('odt','word','odt ott fodt');
 reg('sheet','sheet','xlsx xlsm xlsb xls xltx xltm xlt xla ods ots fods numbers slk dif'); reg('csv','sheet','csv tsv');
@@ -805,9 +807,9 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 const fmtSize = n => { if (!(n >= 0)) return ''; const u = ['B','KB','MB','GB']; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return (i ? n.toFixed(n < 10 ? 1 : 0) : n).toString().replace('.', ',') + ' ' + u[i]; };
 const UZ_M = ['yan','fev','mar','apr','may','iyun','iyul','avg','sen','okt','noy','dek'];
 let toastT;
-function toast(m, action, onAction, ms){
+function toast(m, action, onAction, ms, wide){
   let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
-  t.textContent = m; t.hidden = false; clearTimeout(toastT);
+  t.textContent = m; t.classList.toggle('wide', !!wide); t.hidden = false; clearTimeout(toastT);
   if (action) { const b = document.createElement('button'); b.className = 'tact'; b.textContent = action; b.onclick = () => { t.hidden = true; clearTimeout(toastT); onAction(); }; t.appendChild(b); }
   toastT = setTimeout(() => t.hidden = true, ms || 3000);
 }
@@ -1332,7 +1334,7 @@ function closeViewer(force){
   if (leave) { try { NATIVE.finishView(); } catch (e) { logErr('bridge.finishView', e); } return; }
   if (backTo !== null) { try { NATIVE.pickFileAt(backTo); } catch (e) { logErr('bridge.pickFileAt', e); } }
 }
-function clearStack(){ while (STACK.length) { const p = STACK.pop(); if (p.f.url.startsWith('blob:')) URL.revokeObjectURL(p.f.url); } }
+function clearStack(){ while (STACK.length) { const p = STACK.pop(); if (p.arc && p.arc.lib) p.arc.lib.close(); if (p.f.url.startsWith('blob:')) URL.revokeObjectURL(p.f.url); } }
 async function openFile(f, opts = {}){
   savePos();
   if (!opts.child && !opts.restore) clearStack();
@@ -3265,78 +3267,111 @@ VIEW.xps = async function(){
 /* ---------- archives: ZIP (JSZip), RAR / 7z / TAR / ISO … (libarchive) ---------- */
 const SAVE_LIMIT = 150 * 1024 * 1024;
 const ENTRY_LIMIT = 300 * 1024 * 1024;
+const TWICE_LIMIT = 64 * 1024 * 1024;          // all files of an archive at once in memory, see libReader
 async function saveBlob(blob, name){
   if (blob.size > SAVE_LIMIT) { toast(T('Fayl juda katta: uni arxivdan saqlab bölmaydi.')); return; }
   const mime = MIME_OF[extOf(name)] || 'application/octet-stream';
   if (NATIVE) { const b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.readAsDataURL(blob); }); NATIVE.saveFile(name, mime, b64); }
   else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
 }
-const MIME_OF = { pdf:'application/pdf', docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc:'application/msword', xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls:'application/vnd.ms-excel', pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation', ppt:'application/vnd.ms-powerpoint', txt:'text/plain', csv:'text/csv', html:'text/html', json:'application/json', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', mp4:'video/mp4', mp3:'audio/mpeg', zip:'application/zip', rar:'application/vnd.rar' };
-let LIBARCHIVE = null;
+const MIME_OF = { __proto__: null, pdf:'application/pdf', docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc:'application/msword', xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls:'application/vnd.ms-excel', pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation', ppt:'application/vnd.ms-powerpoint', txt:'text/plain', csv:'text/csv', html:'text/html', json:'application/json', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', mp4:'video/mp4', mp3:'audio/mpeg', zip:'application/zip', rar:'application/vnd.rar' };
+let LIBARCHIVE = null, libWorker = null;          // libWorker: the one that Archive.open has just started
 async function libarchive(){
-  if (!LIBARCHIVE) { const m = await import('./libarchive/libarchive.js'); m.Archive.init({ workerUrl: new URL('libarchive/worker-bundle.js', location.href).href }); LIBARCHIVE = m.Archive; }
+  if (!LIBARCHIVE) { const m = await import('./libarchive/libarchive.js'); m.Archive.init({ getWorker: () => libWorker = new Worker(new URL('libarchive/worker-bundle.js', location.href).href, { type: 'module' }) }); LIBARCHIVE = m.Archive; }
   return LIBARCHIVE;
 }
 const decodeName = bytes => { try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { try { return new TextDecoder('ibm866').decode(bytes); } catch { return new TextDecoder('windows-1251').decode(bytes); } } };
-/* A RAR that is locked with a password goes through rarworker.js (libarchive cannot decrypt it, nor does it say that it cannot). The worker is
+/* A RAR goes through rarworker.js, locked with a password or not: libarchive cannot decrypt one, refuses some, knows a file only by its name and
+   hands out a damaged one without a word. libarchive unpacks what RAR5 packed, one file at a time. The worker is
    started when it is asked something and stopped by rest() when the archive leaves the screen, which also ends a long derivation or
-   unpacking; the next question starts it again with the passwords that were right. They are kept in this closure and nowhere else. */
+   unpacking; the next question starts it again with what the headers said and the passwords that were right. They are kept in this closure and
+   nowhere else, and so is `mark`: where the unpacking of a "solid" archive stopped, so that the files after it do not begin from the first one again.
+   Of a RAR whose headers it cannot read to the end it only compares what libarchive unpacked with the checksums. */
 function rarReader(blob){
-  let known = [], w = null, lib = null, n = 0, turn = 0, wait = new Map();
+  let known = [], fits = [], heads = null, mark = null, w = null, n = 0, turn = 0, wait = new Map(); const libs = new Set();          // libs: one for each file that is being unpacked
   const send = (op, more) => new Promise((ok, no) => { const id = ++n; wait.set(id, { ok, no }); w.postMessage({ id, op, ...more }); });
-  const rest = () => { if (w) w.terminate(); if (lib) lib.close(); w = lib = null; turn++; const left = wait; wait = new Map(); left.forEach(p => p.no(new Error('encrypt closed'))); };
+  const rest = () => { turn++; stop(); };
+  const stop = () => { if (w) w.terminate(); libs.forEach(l => l.close()); w = null; const left = wait; wait = new Map(); left.forEach(p => p.no(new Error('encrypt closed'))); };
   async function ask(op, more){
     if (!w) {
       w = new Worker('rarworker.js'); const own = w;
       w.onmessage = e => { const p = wait.get(e.data.id); wait.delete(e.data.id); if (p) { if (e.data.error) p.no(new Error(e.data.error)); else p.ok(e.data.ok); } };
       w.onerror = () => { if (own === w) { const left = wait; rest(); left.forEach(p => p.no(new Error('lib rarworker'))); } };
-      if (op !== 'look') { await Promise.all([send('look', { blob }), ...known.map(k => send('open', k))]); if (own !== w) throw new Error('encrypt closed'); }
+      if (op !== 'look') { await Promise.all([send('look', { blob, heads, fits }), ...known.map(k => send('open', k))]); if (own !== w) throw new Error('encrypt closed'); }
     }
     return send(op, more);
   }
-  async function get(i){
-    const r = await ask('take', { i }), now = turn;
-    if (r.blob) return r.blob;
-    let out = null;
-    const Archive = await libarchive(), arc = await Archive.open(new File([r.mini], 'a.rar'));
-    if (now !== turn) { arc.close(); throw new Error('encrypt closed'); }
-    lib = arc;
-    let unable = false;
-    try { const all = await arc.getFilesArray(); out = await all[all.length - 1].file.extract(); }
+  /* trial: with the password that was just entered, and no other */
+  async function get(i, trial){
+    const came = r => { fits = r.fits || fits; mark = r.mark || mark; return r.blob; };          // fits: which password opened what, for the next worker
+    for (const not = [];;) {
+      const r = await ask('take', { i, mark, not, trial });
+      if (r.blob) return came(r);
+      try { return came(await unpack(i, r)); } catch (e) { if (!r.more || !/^password/.test(e.message)) throw e; not.push(r.pw); }          // the next one that is known
+    }
+  }
+  async function unpack(i, r){
+    const now = turn; let out = null, unable = false;
+    const lib = libReader(r.mini, 'a.rar'); libs.add(lib);
+    try { const all = (await lib.open()).files; out = await all[all.length - 1].get(); }
     catch (e) { unable = /not supported|unsupported|unavailable/i.test(String(e && e.message)); }
-    finally { arc.close(); if (lib === arc) lib = null; }
-    return (await ask('check', { i, blob: out, unable })).blob;
+    finally { lib.close(); libs.delete(lib); }
+    if (now !== turn) throw new Error('encrypt closed');          // or the question below would start the worker again
+    return ask('check', { i, blob: out, unable, pw: r.pw });
   }
   return {
     rest,
-    look: () => ask('look', { blob }),
+    async look(){ const r = await ask('look', { blob }); heads = r.heads || null; return r.kind; },
+    /* for an archive that is left to libarchive. get: takes the file out with it. Answers that file, or throws when it is not the one that was
+       packed. When the archive has left the screen meanwhile, the worker is not started for it again. */
+    async whole(get, path){
+      const now = turn, file = await get();
+      if (now !== turn) throw new Error('encrypt closed');
+      try { await ask('whole', { blob: file, path }); return file; } finally { if (!wait.size) stop(); }          // another file may be waiting for its answer
+    },
     /* i: a password for that one file. No password: the list alone. Answers the list of files (null with i); throws when the password is not
        right. Where the archive does not tell, only a file that came out whole is a proof: any other end of the trial proves nothing. */
     async open(password, i){
       const r = await ask('open', { password, i });
       let bad = null, by;
-      for (const k of r.check) { try { await get(k); by = k; bad = null; break; } catch (e) { bad = e; } }
+      for (const k of r.check) { try { await get(k, true); by = k; bad = null; break; } catch (e) { bad = e; } }
       if (bad) throw bad;
-      known = (i == null ? [] : known).concat({ password, i, sure: r.sure || by != null, by });
-      const list = r.files && r.files.map(f => ({ path: f.path, size: f.size, date: f.date ? new Date(f.date) : null, rar: f.i, get: () => get(f.i) })).filter(f => !junk(f.path));
+      if (password != null) known = (i == null ? [] : known).concat({ password, i, sure: r.sure || by != null, by });
+      const list = r.files && r.files.map(f => ({ path: f.path, size: f.size == null ? undefined : f.size, date: f.date ? new Date(f.date) : null, rar: f.i, get: () => get(f.i) })).filter(f => !junk(f.path));
       if (list) list.cut = r.cut;
       return list;
     }
   };
 }
-/* The names of the encrypted files in a ZIP, the smallest first: only one of those shows whether a password is right. */
-async function zipLocked(blob){
-  const read = async (a, b) => new DataView(await blob.slice(a, b).arrayBuffer()), at = Math.max(0, blob.size - 65557), tail = await read(at, blob.size), out = [];
-  let p = tail.byteLength - 22; while (p >= 0 && tail.getUint32(p, true) !== 0x06054b50) p--;
-  if (p < 0) return out;
-  const dir = await read(tail.getUint32(p + 16, true), at + p);
-  for (p = 0; p + 46 <= dir.byteLength && dir.getUint32(p, true) === 0x02014b50;) {
-    const n = dir.getUint16(p + 28, true), size = dir.getUint32(p + 24, true);
-    if (dir.getUint16(p + 8, true) & 1 && size && p + 46 + n <= dir.byteLength) out.push({ size, name: decodeName(new Uint8Array(dir.buffer, p + 46, n)) });
-    p += 46 + n + dir.getUint16(p + 30, true) + dir.getUint16(p + 32, true);
-  }
-  return out.sort((a, b) => a.size - b.size).map(f => f.name);
+/* Compares what came out of a ZIP with its checksum in zipworker.js, one file at a time and only when that file is opened. A worker for each
+   question; rest() stops them when the archive leaves the screen, as it does for a RAR, and nothing is asked after that. */
+function zipReader(blob){
+  let turn = 0, sure = false; const busy = new Set(), closed = () => new Error('encrypt closed');          // sure: the password has opened a file that is whole
+  const ask = (op, more) => new Promise((ok, no) => {
+    const w = new Worker('zipworker.js'), one = { stop(e){ w.terminate(); busy.delete(one); no(e); } }; busy.add(one);
+    w.onmessage = e => { ok(e.data.ok || null); one.stop(); };          // null: the directory could not be read, or the worker not started, so nothing tells
+    w.onerror = () => { logErr('archive.sums', new Error('lib zipworker')); ok(null); one.stop(); };
+    w.postMessage({ op, blob, ...more });
+  });
+  return {
+    rest(){ turn++; busy.forEach(one => one.stop(closed())); },
+    /* The names of the encrypted files, the smallest first: only one of those shows whether a password is right. */
+    locked: async () => await ask('locked') || [],
+    trust(){ sure = true; },
+    /* get: takes the file out. Answers that file, or throws when it is not the one that was packed. When nothing tells, it is taken as it is. */
+    async whole(get, path, password){
+      const now = turn; let file = null; try { file = await get(); } catch (e) { if (now === turn && unpackError(e) === e) throw e; }          // packed bytes that make no sense may come of a wrong password too
+      if (now !== turn) throw closed();
+      const r = await ask('check', { path, file, password }); if (!r && file) return file;
+      if (r && r.whole && r.locked) sure = true;
+      if (!r || r.whole === false) throw new Error(r && r.weak && !sure ? 'password unsure' : 'arc damaged');
+      return file;
+    }
+  };
 }
+/* What JSZip and libarchive say when the packed bytes make no sense (libarchive compares the checksums in a 7z itself). Not for a RAR: of
+   what RAR 2 packed libarchive says the same. */
+const unpackError = e => /bad CRC|CRC error|bad authentication|decompression failed|damaged|truncated|wrong size|size mismatch/i.test(String(e && e.message)) ? new Error('arc damaged') : e;
 const noPass = err => /^password|passphrase/i.test(String(err && err.message));
 /* Only a RAR is asked for the password of one file. In a ZIP a password is tried on a file of our choice, not on the one that was
    tapped: with two passwords in it the right one would be called wrong. There the row says that it could not be unpacked. */
@@ -3362,16 +3397,45 @@ async function readZip(blob){
   const zip = await JSZip.loadAsync(blob, { decodeFileName: decodeName });
   const files = [];
   zip.forEach((path, f) => { if (f.dir || junk(path)) return; files.push({ path, size: f._data && f._data.uncompressedSize, date: f.date, get: () => f.async('blob') }); });
-  return { files, close(){} };
+  return { files };
 }
-async function readLib(blob, name, password){
-  const Archive = await libarchive();
-  const arc = await Archive.open(new File([blob], name));
-  if (password) await arc.usePassword(password);
-  const arr = await arc.getFilesArray();
-  const enc = password ? false : await arc.hasEncryptedData().catch(() => null);
-  const files = arr.map(({ file, path }) => ({ path: (path || '') + file.name, size: file.size, date: file.lastModified ? new Date(file.lastModified) : null, get: () => file.extract() })).filter(f => !junk(f.path));
-  return { files, encrypted: enc === true, close(){ try { arc.close && arc.close(); } catch { /* already closed */ } } };
+/* An archive in libarchive's worker, which holds a copy of the whole archive and unpacks a file of the list when it is tapped. So it lives as long
+   as that list can come back to the screen (restArchive), and whoever starts one closes it when no list came of it. close() ends whatever it
+   is doing; the library would leave the one who waits for an answer waiting for ever, so that wait ends with an error here. */
+function libReader(blob, name){
+  let w = null, closed = false; const left = new Set(), end = () => new Error('encrypt closed');
+  const wait = p => new Promise((ok, no) => { if (closed) return no(end()); left.add(no); p.then(ok, no).finally(() => left.delete(no)); });          // no Promise.race with one that lasts: it would keep every unpacked file
+  return {
+    close(){ closed = true; if (w) w.terminate(); w = null; left.forEach(no => no(end())); left.clear(); },
+    async open(password){
+      const Archive = await wait(libarchive());
+      const opening = Archive.open(new File([blob], name)); w = libWorker; libWorker = null;
+      const arc = await wait(opening);
+      if (password) await wait(arc.usePassword(password));
+      /* The worker's own list, not getFilesArray(): that one puts the names of the archive into plain objects, where "__proto__/x" changes every
+         object of the page and is lost from the list, two files of one name are one, and an empty name ends in an error. */
+      const all = await wait(arc.client.listFiles()), arr = all.filter(e => e.type === 'FILE'), total = arr.reduce((n, e) => n + Math.abs(e.size), 0), seen = new Map();
+      const enc = password ? false : await wait(arc.hasEncryptedData().catch(() => null));
+      /* It unpacks a file by its name and finds the first of that name. A later one comes only with all the others, so not out of a large archive:
+         then its row says that it could not be unpacked, and the bytes of the first are not shown for it. */
+      const get = async (e, nth) => {
+        const again = nth && total <= TWICE_LIMIT ? await wait(arc.client.extractFiles()).catch(err => { if (closed) throw err; }) : null;
+        const r = nth ? again && again.filter(x => x.type === 'FILE' && x.path === e.path)[nth] : await wait(arc.client.extractSingleFile(e.path));
+        if (!r || !r.fileData || r.size !== e.size) throw new Error('arc list');
+        return new File([r.fileData], e.fileName, { type: 'application/octet-stream', lastModified: r.lastModified / 1e6 });
+      };
+      const files = arr.map(e => {
+        const nth = seen.get(e.path) || 0; seen.set(e.path, nth + 1);
+        return { path: e.path, size: e.size, date: e.lastModified ? new Date(e.lastModified) : null, get: () => get(e, nth) };
+      }).filter(f => !junk(f.path));
+      return { files, listed: all.length > 0, encrypted: enc === true };
+    }
+  };
+}
+/* The archive leaves the screen. libarchive's worker stays while a file out of the archive is shown: Back returns to the list. */
+function restArchive(a){
+  const w = a.rar || a.sums; if (w) w.rest();
+  if (a.lib && !STACK.some(s => s.arc === a)) a.lib.close();
 }
 async function gunzip(blob){
   if (typeof DecompressionStream === 'undefined') throw new Error('nogz');
@@ -3380,15 +3444,56 @@ async function gunzip(blob){
   const cap = new TransformStream({ transform(chunk, ctl) { total += chunk.byteLength; if (total > ENTRY_LIMIT) ctl.error(new Error('toobig')); else ctl.enqueue(chunk); } });
   return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip')).pipeThrough(cap)).blob();
 }
+/* libarchive ends its list at damage as at the end of the archive, without a word, and does not compare the checksum of a gzip. What the archive
+   itself tells of that, before it is listed. bad: a checksum says that it is damaged. cut: its end is missing. empty: there may well be nothing in it. Where
+   nothing tells of damage, it is not spoken of. */
+async function packState(blob, name, gone){
+  const part = async (a, b) => new Uint8Array(await blob.slice(a, b).arrayBuffer()), blank = b => b.every(x => !x);
+  const head = await part(0, 512), starts = hex => hex.match(/../g).every((x, i) => head[i] === parseInt(x, 16)), text = (a, b) => String.fromCharCode(...head.slice(a, b)), state = { bad: false, cut: false, empty: blank(head) };
+  let end = await part(Math.max(0, blob.size - 8192), blob.size), n = end.length; while (n && !end[n - 1]) n--;          // zeros may follow the end: a tape has them
+  end = end.slice(Math.max(0, n - 64), n);
+  const isTar = /\.(tar\.\w+|tbz2?|txz)$/i.test(name);
+  if (starts('1f8b')) return gzipState(blob, state, gone);
+  if (starts('425a68')) { state.cut = !Array.from(end, x => x.toString(2).padStart(8, '0')).join('').includes('000101110111001001000101001110000101000010010000'); state.empty = isTar && !state.cut && blob.size <= 64; }          // the end mark begins at any bit. A tar of nothing but zeros has 42 to 49 bytes, one with a file 90 and more
+  else if (starts('fd377a585a00')) { state.cut = end[end.length - 2] !== 0x59 || end[end.length - 1] !== 0x5a; state.empty = isTar && !state.cut && blob.size <= 132; }          // the same: up to 132, and 136 and more
+  else if (starts('377abcaf271c')) state.empty = blank(head.slice(20, 28));          // 7z: the length of its directory
+  else if (text(257, 262) === 'ustar') state.cut = blob.size % 512 > 0;
+  else if (text(0, 4) === 'MSCF') state.empty = !head[28] && !head[29];          // cab: how many files
+  else if (/^-l..-$/.test(text(2, 7))) state.empty = false;          // lzh: a file begins here; an empty one is a zero
+  else if (String.fromCharCode(...await part(32769, 32774)) === 'CD001' || (EXT[extOf(name)] || {}).kind !== 'archive') state.empty = true;          // iso; and of a kind that nobody here knows, nobody knows what an empty one looks like
+  return state;
+}
+/* Unpacks a gzip for its checksum alone and keeps nothing. The browser takes one gzip and nothing after it; several in a row (bgzip, pigz) and zeros
+   at the end are healthy, and libarchive reads them: only an error known to mean damage counts. */
+async function gzipState(blob, state, gone){
+  if (typeof DecompressionStream === 'undefined') { state.empty = true; return state; }          // an old WebView: as far as anybody can tell
+  state.empty = false;
+  const out = blob.stream().pipeThrough(new DecompressionStream('gzip')).getReader(); let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await out.read();
+      if (done) { if (!total) state.empty = true; break; }
+      if (!total) state.empty = value.subarray(0, 512).every(x => !x);
+      total += value.length;
+      if (gone() || total > ENTRY_LIMIT) { out.cancel().catch(() => {}); break; }          // too much to go through twice: not compared
+    }
+  } catch (e) { const m = String(e && e.message); state.cut = /truncated/i.test(m); state.bad = !state.cut && /not valid/i.test(m); }
+  return state;
+}
 function buildTree(files){
   const root = { dirs: new Map(), files: [] };
   for (const f of files) {
     const [folder, name] = splitPath(f.path); let node = root;
     for (const dir of folder) { if (!node.dirs.has(dir)) node.dirs.set(dir, { dirs: new Map(), files: [], count: 0 }); node = node.dirs.get(dir); node.count++; }
-    node.files.push({ ...f, name: name || f.path });
+    node.files.push({ ...f, name: name || f.path || '?' });          // an entry can have no name at all
   }
   return root;
 }
+/* How a file in an archive is found again (after a password, after Android stopped the app). A RAR can hold two files of one name: from the second on, its
+   number among them follows a character that no name has. */
+const plainPath = f => f.path.split('/').filter(Boolean).join('/');
+function entryKey(a, f){ const p = plainPath(f), n = a.files.filter(x => plainPath(x) === p).findIndex(x => x.get === f.get); return n > 0 ? p + '\0' + n : p; }
+function entryOf(a, key){ const [p, n] = key.split('\0'); return a.files.filter(x => plainPath(x) === p)[+n || 0]; }
 /* The folders of an entry and its name. No phone or computer has files this many folders deep: from there on the way is shown as part of the name. */
 const FOLDERS_MAX = 128;
 function splitPath(path){ const parts = path.split('/').filter(Boolean), n = Math.min(parts.length - 1, FOLDERS_MAX); return [parts.slice(0, Math.max(n, 0)), parts.slice(Math.max(n, 0)).join('/')]; }
@@ -3409,38 +3514,45 @@ VIEW.archive = async function(){
       const innerName = lower.endsWith('.tgz') ? name.replace(/\.tgz$/i, '.tar') : name.replace(/\.gz$/i, '');
       return void openFile({ url: URL.createObjectURL(inner), name: innerName, size: inner.size, blob: inner, inArchive: name }, { child: true });
     }
-    let r;
+    let r, sums = null;
     const head = String.fromCharCode(...new Uint8Array(await blob.slice(0, 6).arrayBuffer()));
     if (gone()) return null;
     if (head === 'Rar!\x1a\x07') {
       const rar = rarReader(blob); let kind = 'plain', files = null;
       cleanup = rar.rest;          // Back while the headers are read ends that too
-      try { kind = await rar.look(); if (kind === 'mixed') files = await rar.open(); } catch (e) { if (gone()) return null; rar.rest(); throw e; }
+      try { kind = await rar.look(); if (kind === 'open') files = await rar.open(); } catch (e) { if (gone()) return null; rar.rest(); throw e; }
       if (gone()) return null;
       if (kind === 'names' || kind === 'files') { me.arcPending = { blob, name, folder: [], rar }; return askArchivePassword(''); }
-      /* some of the files are open to everybody: the list is shown, and the password is asked for with the first that is not */
+      /* the list is there without a password: it is asked for with the first locked file, if there is one */
       if (files) { arc = { blob, name, files, tree: buildTree(files), folder: [], encrypted: false, rar }; sayCut(files); }
-      else rar.rest();
+      else { rar.rest(); sums = rar; }
     }
     if (!arc) {
       const isZip = /\.(zip|zipx)$/.test(lower) || head.startsWith('PK');
       if (isZip) { try { r = await readZip(blob); } catch (e) { if (!/encrypt/i.test(String(e && e.message))) throw e; r = null; } }
       if (gone()) return null;
       const locked = isZip && !r;
-      if (!r) r = await readLib(blob, name);
+      let lib = null, pack = null;
+      if (!isZip && !sums) { pack = await packState(blob, name, gone); if (gone()) return null; if (pack.bad) throw new Error('arc damaged'); }          // sums: a RAR
+      if (!r) { lib = libReader(blob, name); cleanup = lib.close; try { r = await lib.open(); } catch (e) { if (gone()) return null; lib.close(); throw e; } }
       if (gone()) return null;
+      if (isZip) sums = zipReader(blob);
+      r.files.forEach(f => { const get = f.get; f.get = sums ? () => sums.whole(get, f.path) : () => get().catch(e => { throw unpackError(e); }); });
       if (locked) r.encrypted = true;
-      else if (r.encrypted) throw new Error('encrypt method');          // 7z: libarchive sees that it is locked and cannot open it
-      arc = { blob, name, files: r.files, tree: buildTree(r.files), folder: [], encrypted: !!r.encrypted };
-      if (arc.encrypted && !cur.restore) { cur.arcPending = arc; return askArchivePassword(''); }
+      else if (r.encrypted) { lib.close(); throw new Error('encrypt method'); }          // 7z: libarchive sees that it is locked and cannot open it
+      else if (!r.listed && (pack ? !pack.empty : sums && !isZip)) { lib.close(); throw new Error('arc list'); }          // nothing in what is no empty archive; and an empty RAR has headers that can be read, so it does not come here
+      if (pack && pack.cut) { r.files.cut = true; sayCut(r.files); }
+      arc = { blob, name, files: r.files, tree: buildTree(r.files), folder: [], encrypted: !!r.encrypted, sums, lib };
+      if (arc.encrypted && !cur.restore) { lib.close(); cur.arcPending = arc; return askArchivePassword(''); }
     }
   }
   cur.arc = arc;
   renderArchive();
-  return () => { if (arc.rar) arc.rar.rest(); };
+  return () => restArchive(arc);
 };
 function stripCur(){ const { d, buf, restore, arc, ...f } = cur; return f; }
-const sayCut = files => { if (files.cut) toast(T('Arxiv töliq emas: ayrim fayllar yöq yoki oçilmasligi mumkin.'), null, null, 6000); };
+const arcToast = text => toast(text, null, null, 6000, true);          // these messages are long: more time, and the whole width
+const sayCut = files => { if (files.cut) arcToast(T('Arxiv töliq emas: ayrim fayllar yöq yoki oçilmasligi mumkin.')); };
 /* note: what was wrong with the last one. f: the one file it is for, when that has another password than the rest, or was the first locked one to be opened */
 function askArchivePassword(note, f){
   const me = cur, a = me.arc || me.arcPending, turn = me.arcAsk = {}, gone = () => cur !== me || me.arcAsk !== turn;          // closed, or Back to the list
@@ -3448,29 +3560,47 @@ function askArchivePassword(note, f){
   setTimeout(() => { const i = $('#pwIn'); if (i) i.focus(); }, 50);        // the prompt may be gone by then (Back, another file)
   $('#pwForm').onsubmit = async e => {
     e.preventDefault(); const pw = $('#pwIn').value, had = me.arc; if (!pw) return;
-    me.arcNote = null; loading();
+    me.arcNote = false; loading();
     try {
       let files = null;
       if (a.rar) files = await a.rar.open(pw, f && f.rar) || a.files;
       else {
-        files = (await readLib(a.blob, a.name, pw)).files; if (gone()) return;
-        const names = await zipLocked(a.blob), probe = files.find(x => x.path === names[0]) || files.find(x => names.includes(x.path)) || files.find(x => x.size);
-        if (probe) { try { await probe.get(); } catch (err) { if (/passphrase|encrypt/i.test(String(err && err.message))) throw err; } }      // damaged: its own row says so, the others may be whole
+        a.lib = libReader(a.blob, a.name);          // the one before was closed when its password turned out wrong
+        files = (await a.lib.open(pw)).files; if (gone()) return;
+        files.forEach(x => { const get = x.get; x.get = () => a.sums.whole(get, x.path, pw); });
+        await tryPassword(a.sums, files); if (gone()) return;
       }
       if (gone()) return;
       me.arcPending = null;
       me.arc = me.arc ? Object.assign(me.arc, { files, tree: buildTree(files) }) : { ...a, files, tree: buildTree(files), encrypted: false };
       if (me.arcPath) { const path = me.arcPath; me.arcPath = null; await walkEntries(me, path); if (gone()) return; reportOpen(); }
       renderArchive();
-      if (me.arcNote) toast(me.arcNote, null, null, 6000); else if (!f) sayCut(files);
+      if (!me.arcNote && !f) sayCut(files);
     } catch (err) {
+      if (a.lib) a.lib.close();
       if (gone()) return;
       const m = String(err && (err.message || err));
       if (/^password|passphrase/i.test(m)) return void askArchivePassword(arcErrorText(err), f);
       me.arc = had; logOpenErr('archive.password', err); viewUnknown(errorText(err));
     }
   };
-  return () => { if (a.rar) a.rar.rest(); };
+  return () => restArchive(me.arc || a);
+}
+/* A password for a ZIP is right when one of its three smallest locked files comes out whole. When none does, but none refused it either, those
+   are damaged: their rows say so, the others may be whole. Only where a wrong password may look right (one in 256, in the old encryption) and
+   there is nothing else in the archive to go by is it left open which of the two it is. */
+async function tryPassword(sums, files){
+  const named = new Map(files.map(x => [x.path, x]).reverse()), locked = (await sums.locked()).map(n => named.get(n)).filter(Boolean), all = locked.length ? locked : files.filter(x => x.size).slice(0, 1);
+  let refused = null, unsure = 0, damaged = 0;
+  for (const f of new Set(all.slice(0, 3))) {
+    try { await f.get(); return; } catch (err) {
+      const m = String(err && err.message);
+      if (/^password unsure/.test(m)) unsure++; else if (/passphrase|encrypt/i.test(m)) refused = refused || err; else damaged++;
+    }
+  }
+  if (refused && !unsure && !damaged) throw refused;
+  if (refused || unsure && !damaged && files.length === 1) throw new Error('password unsure');
+  if (unsure > 1 || damaged) sums.trust();
 }
 function renderArchive(){
   const a = cur.arc; let node = a.tree;
@@ -3498,13 +3628,13 @@ function renderArchive(){
     try { blob = await f.get(); } catch (err) {
       if (cur !== me) return;
       const text = entryError(a, err);
-      if (asksPassword(a, err)) { me.arcPath = [splitPath(f.path).flat().join('/')]; askArchivePassword(text, f); reportOpen(); return; }          // then the file itself opens
+      if (asksPassword(a, err)) { me.arcPath = [entryKey(a, f)]; askArchivePassword(text, f); reportOpen(); return; }          // then the file itself opens
       if (!text) console.error(err);
-      logOpenErr('archive.extract', err); renderArchive(); toast(text || T('Bu faylni arxivdan çiqarib bölmadi.'), null, null, text ? 6000 : 0); return;
+      logOpenErr('archive.extract', err); renderArchive(); if (text) arcToast(text); else toast(T('Bu faylni arxivdan çiqarib bölmadi.')); return;
     }
     if (cur !== me) return;
     STACK.push({ f: stripCur(), arc: a });
-    openFile({ url: URL.createObjectURL(blob), name: [...a.folder, f.name].join('/'), size: blob.size, blob, inArchive: a.name }, { child: true });
+    openFile({ url: URL.createObjectURL(blob), name: [...a.folder, f.name].join('/'), way: entryKey(a, f), size: blob.size, blob, inArchive: a.name }, { child: true });
   };
 }
 window.bitikBackArchive = () => { if (cur && cur.arc && cur.arcAsk && !$('#viewer').hidden) { renderArchive(); return true; } if (cur && cur.arc && cur.arc.folder.length && !$('#viewer').hidden) { cur.arc.folder.pop(); renderArchive(); return true; } return false; };
@@ -3628,7 +3758,7 @@ function reportOpen(root){
   if (root) openRoot = root;
   if (!NATIVE || !NATIVE.setOpenDoc) return;
   const on = !!(cur && !$('#viewer').hidden && openRoot && openRoot.token);
-  const path = on ? (STACK.length ? STACK.slice(1).map(s => s.f.name).concat(cur.name) : []).concat(cur.arcPath || []) : [];          // arcPath: where a locked archive will go on
+  const path = on ? (STACK.length ? STACK.slice(1).map(s => s.f.way || s.f.name).concat(cur.way || cur.name) : []).concat(cur.arcPath || []) : [];          // arcPath: where a locked archive will go on
   try { NATIVE.setOpenDoc(on ? openRoot.token : '', JSON.stringify(path)); } catch (e) { logErr('bridge.setOpenDoc', e); }
 }
 /* r: {uri, path, external} or {editor: true}. Answers 'opened', 'editor', 'skip' (something newer is already on
@@ -3663,20 +3793,20 @@ async function walkEntries(at, path){
    Answers the opened file, or null. */
 async function reopenEntry(me, path, way){
   const a = me.arc; if (cur !== me || !a) return null;
-  const e = a.files.find(x => x.path.split('/').filter(Boolean).join('/') === path);
+  const e = entryOf(a, path);
   if (!e || e.size > ENTRY_LIMIT) return null;
-  let blob; const folder = splitPath(path)[0];
+  let blob; const name = plainPath(e), folder = splitPath(name)[0];
   try { blob = await e.get(); } catch (err) {
     if (cur !== me) return null;
     a.folder = folder;
     if (asksPassword(a, err)) { me.arcPath = way; askArchivePassword(arcErrorText(err), e); reportOpen(); }
-    else { logOpenErr('restore.extract', err); me.arcNote = entryError(a, err) || T('Bu faylni arxivdan çiqarib bölmadi.'); }
+    else { logOpenErr('restore.extract', err); me.arcNote = true; renderArchive(); const text = entryError(a, err); if (text) arcToast(text); else toast(T('Bu faylni arxivdan çiqarib bölmadi.')); }
     return null;
   }
   if (cur !== me) return null;
   a.folder = folder;
   STACK.push({ f: stripCur(), arc: a });
-  await openFile({ url: URL.createObjectURL(blob), name: path, size: blob.size, blob, inArchive: a.name }, { child: true });
+  await openFile({ url: URL.createObjectURL(blob), name, way: path, size: blob.size, blob, inArchive: a.name }, { child: true });
   return cur && cur.blob === blob ? cur : null;
 }
 
