@@ -5,7 +5,7 @@
      node capture.js btn-primary toast     only these targets
      node capture.js --variant w360-light-t100-uz   only this variant (may be repeated)
      node capture.js --large-text          also the optional variants at 200 % (130 % is always captured; the text sizes of Android 15 and later)
-     node capture.js --phone               also the optional variants at other densities (394 dp at 3.25 px per dp, 360 dp at 3)
+     node capture.js --phone               also the optional variants at other densities (394 dp at 3.25 px per dp, 360 dp at 3); with both, also 130 and 200 % on those two
    For each target and variant: out/web/<target>/<variant>.png (the element at the preview renderer's 2.625 px per dp) and
    <variant>.json (the spec sheet). See README.md. */
 const fs = require('fs');

@@ -89,23 +89,26 @@ as right nor as wrong. Any *other* text drawn with a system font stops the captu
 | always | at 360 dp in light also `uzc`, `kaa`, `ru`, `en` | targets whose text's length matters (`langs`) |
 | always | **130 %** of the phone's font size, 360 dp, light and dark (`w360-light-t130-uz`, `w360-dark-t130-uz`) | every target that does not say `oneSize` |
 | `--large-text` | **200 %**, 360 dp, light and dark (`…-t200-uz`) | the same targets |
-| `--phone` | **other densities**: `w394d325-light-t100-uz`, the owner's phone (394 × 790 dp at 3.25 px per dp, 520 dpi), and `w360d3-light-t100-uz` (360 × 800 dp at 3 px per dp, 480 dpi, the density of most phones) | every target |
+| `--phone` | **other densities**, at 100 %: `w394d325-light-t100-uz`, the owner's phone (394 × 790 dp at 3.25 px per dp, 520 dpi), and `w360d3-light-t100-uz` (360 × 800 dp at 3 px per dp, 480 dpi, the density of most phones) | every target |
+| `--large-text --phone` | **130 and 200 % on those two phones**, in light (`w394d325-light-t130-uz`, `…-t200-uz`, `w360d3-light-t130-uz`, `…-t200-uz`) | the targets without `oneSize` |
 
 A target says `oneSize` in `targets.js` with the reason: nothing in it follows the font size, or it is there for the focus ring and its
 text is another target's. Its preview has no `@ParityLargeText` then. A target without `oneSize` and without these pictures fails, and so
 does a preview that has them for a target with `oneSize`. Every preview has `@ParityPhone`.
 
 **130 % is in every run** because it is the common large setting and the first at which pieces are arranged in another way (a recent
-row gets its third line, the buttons of a dialog stand under each other); 200 % and the other densities are the fuller, slower run:
+row gets its third line, the buttons of a dialog stand under each other); 200 % and the other densities are the fuller, slower run. Larger
+text at the other densities follows from neither: at 200 % and 3 px per dp letters of 75 px have an ascent of 73.5, a half that no other
+variant has, and a card of four rows was 8 px short there while everything at 2.625, and everything at 100 %, was right.
 
 | Run | Pairs | Here | On CI (reckoned) |
 |---|---|---|---|
-| `run.js` | 388 | 9 min | 9½ min |
-| `run.js --large-text --phone` | 596 | 13½ min | 14 min |
+| `run.js` | 388 | 9 min | 10 min |
+| `run.js --large-text --phone` | 772 | 16 min | 18 min |
 
-Photographing the web takes most of it, about a second a picture, one after the other; the render takes 70 s here and 73 to 87 on CI,
+Photographing the web takes most of it, about a second a picture, one after the other; the render takes 83 to 100 s here
 however many pairs are compared, because it always draws every preview. CI is reckoned from its run of 300 pairs (329 s for the web, 73 s for
-the render, 39 s for comparing).
+the render, 39 s for comparing); with the demo (3 min) and the setting up its job comes to about 22 of the 30 minutes it is allowed.
 
 Android's versions enlarge text differently (`docs/large-text.md`), so both sides of a pair at another text size must stand for the same
 Android: **15 and later** (`ANDROID` in `targets.js`).
@@ -197,10 +200,11 @@ Compose previews and altered web renders. The limits are in `thresholds.js`; cha
   on two or three letters. A letter that looks exactly like another (Latin B, Cyrillic В).
 - Motion, touch feedback, scrolling, focus order; TalkBack, contrast, tap targets.
 - A real phone: these are 420 dpi pictures made on a computer. Other densities round differently (`--phone` shows two of them, 480 and 520 dpi).
-- **Half a pixel.** Where a sum comes to exactly half a pixel, a browser's answer depends on how it cut the lengths down to 64ths of a
-  pixel, down to the width of the screen itself: a switch that hangs 214.5 px from the right edge is painted at 963 on a screen of 1281 px
-  and at 962 on one of 1280. Compose rounds a half up. Such a piece is a pixel off on one of the two, and no rule makes it right on both:
-  that is the "moved by one pixel as a whole" above, not a mistake to hunt for.
+- **The width of the owner's phone in pixels.** 394 dp at 3.25 px per dp are 1280.5 px: the capture's browser makes 1281 of them, and a
+  phone with a screen of 1280 px calls itself 394 dp too. Which of the two the phone has is not known here. It makes no difference to the
+  rule: asked at both widths, Chromium rounds a half up on the screen (what hangs 214.5 px from the end of a row begins at 963 in a row of 1177 px and
+  at 962 in one of 1176; the content of a dialog ends at 1167 on both), and so do the components, which take the width from the window's
+  pixels (`ComponentsTest` has both). Pictures are compared at 1281; at 1280 the gallery's layout check looks (`CheckOwnersPhone`).
 - What a target leaves out (`hide`), and widths, themes and languages that are not among its variants.
 - Of a photograph or another picture whose content is not part of the piece: nothing.
 

@@ -118,9 +118,11 @@ Endi:
 - **Diagnostika** ishlatilayotgan shrift oʻlchamini koʻrsatadi.
 
 Loyiha egasining telefonida sinalgan; emulyatorda Android 15 va Android 7 da ssenariylar oʻtadi. Hali sinalmagani: boshqa
-ishlab chiqaruvchilarning oʻz shrift sozlamalari, TalkBack. Native komponentlar katta shriftda (130 va 200 %) hamda 3 va 3,25
-zichlikda veb bilan solishtirilgan: 596 juftlik, REVIEW ham, FAIL ham yoʻq (`node tests/parity/run.js --large-text --phone`);
-ular hali ilovaga kirmagan.
+ishlab chiqaruvchilarning oʻz shrift sozlamalari, TalkBack. Native komponentlar veb bilan 100, 130 va 200 % shriftda, 2,625, 3 va
+3,25 zichlikda, katta shrift shu zichliklarning har birida ham solishtirilgan: 772 juftlik, REVIEW ham, FAIL ham yoʻq
+(`node tests/parity/run.js --large-text --phone`). Yetti juftlik solishtirilmaydi: qoraqalpoqcha «ǵ» ilova shriftida yoʻq. Bittasi
+sababi yozilib qabul qilingan (`tests/parity/accepted.json`): 394 dp, 130 % da bildirishnomadagi tagchizigʻining bitta piksel ustuni.
+Komponentlar hali ilovaga kirmagan.
 
 ### 5-bosqich: PDF boʻyicha qaror
 

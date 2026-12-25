@@ -78,7 +78,7 @@ annotation class ParityLanguages
 
 /**
  * The phone's font size at 130 % and at 200 %, where most pieces are arranged in another way. 130 % is compared in every run, 200 %
- * with `--large-text` (README, "Variants"). On every preview with a text in it but the ones for the focus ring;
+ * with `--large-text`, and both sizes on the two phones of [ParityPhone] with `--large-text --phone` (README, "Variants"). On every preview with a text in it but the ones for the focus ring;
  * tests/parity/targets.js says for each target without them why it has none (`oneSize`). The sizes are Compose's own table, which is
  * Android 15's and later (`FontScaleFixtureTest`), and the web side is given the same table: `BitikTheme` asks no phone in a preview.
  */
@@ -86,6 +86,10 @@ annotation class ParityLanguages
 @Preview(name = "w360-dark-t130-uz", device = W360, locale = "uz", uiMode = UI_MODE_NIGHT_YES, fontScale = 1.3f)
 @Preview(name = "w360-light-t200-uz", device = W360, locale = "uz", uiMode = UI_MODE_NIGHT_NO, fontScale = 2f)
 @Preview(name = "w360-dark-t200-uz", device = W360, locale = "uz", uiMode = UI_MODE_NIGHT_YES, fontScale = 2f)
+@Preview(name = "w394d325-light-t130-uz", device = W394, locale = "uz", uiMode = UI_MODE_NIGHT_NO, fontScale = 1.3f)
+@Preview(name = "w394d325-light-t200-uz", device = W394, locale = "uz", uiMode = UI_MODE_NIGHT_NO, fontScale = 2f)
+@Preview(name = "w360d3-light-t130-uz", device = W360_3, locale = "uz", uiMode = UI_MODE_NIGHT_NO, fontScale = 1.3f)
+@Preview(name = "w360d3-light-t200-uz", device = W360_3, locale = "uz", uiMode = UI_MODE_NIGHT_NO, fontScale = 2f)
 annotation class ParityLargeText
 
 /**

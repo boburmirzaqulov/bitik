@@ -133,7 +133,7 @@ const TARGETS = {
   // home
   'icon-btn':         { native: true, oneSize: NO_TEXT, state: 'home', sel: '#setBtn', expect: { label: 'Sozlamalar' } },
   'search-field':     { native: true, whole: true, state: 'home', sel: '#hSearch .h-field', expect: { label: 'Fayl nomi böyiça qidiriş' }, langs: LANGS },
-  'section-title':    { native: true, whole: true, state: 'home', sel: '#recent .rgrp:nth-child(1) .h-cap', expect: ['Bugun'], langs: LANGS },
+  'section-title':    { native: true, whole: true, state: 'home', sel: '#recent .rgrp:nth-child(1) .h-cap', expect: ['Bugun'], hide: ['#recent .rlist'], langs: LANGS },          // (whole) moves the caption by a part of a pixel, and the card under it, which stays, came into its last row
   'fav-cover':        { native: true, whole: true, state: 'home', sel: '#favList>li:nth-child(2) .cov', expect: ['PDF', 'Pasport nusxasi va boşqa hujjatlar'] },          // two-line caption, a page of text
   'fav-cover-table':  { native: true, whole: true, state: 'home', sel: '#favList>li:nth-child(3) .cov', expect: ['XLSX', 'Jadval'] },          // one-line caption, a grid
   'recent-row':       { native: true, whole: '#recent', state: 'home', sel: '#recent .rrow[data-i="1"]', expect: ['DOCX', 'Shartnoma.docx', '81 KB', '12:48'], hide: ['#hFab'], langs: LANGS },          // a middle row: hairline above, the favourite's star
@@ -223,16 +223,20 @@ const atText = text => SCHEMES.map(scheme => ({ width: 360, scheme, text, lang: 
    6 dp are 19.5 px; and the commonest phone, 360 × 800 dp at 3 px per dp (480 dpi), where every whole dp is whole pixels. Everything else
    is compared at 2.625; another density rounds every length in another way. */
 const PHONE = [{ width: 394, dpr: 3.25, scheme: 'light', text: 100, lang: 'uz' }, { width: 360, dpr: 3, scheme: 'light', text: 100, lang: 'uz' }];
+/* With both options together: larger text on those two phones. Neither follows from the other two: at 2.625 a row of 200 % came out right
+   and at 3 two pixels low, because the height of its lines was rounded another way. */
+const PHONE_LARGE = PHONE.flatMap(v => [ALWAYS, LARGEST].map(text => ({ ...v, text })));
 function variantsOf(target, { largeText = false, phone = false } = {}) {
   const out = [];
   for (const width of WIDTHS) for (const scheme of SCHEMES) out.push({ width, scheme, text: 100, lang: 'uz' });
   for (const lang of target.langs || []) out.push({ width: 360, scheme: 'light', text: 100, lang });
   if (!target.oneSize) out.push(...atText(ALWAYS), ...(largeText ? atText(LARGEST) : []));
   if (phone) out.push(...PHONE);
+  if (phone && largeText && !target.oneSize) out.push(...PHONE_LARGE);
   return out;
 }
-/* What a variant's name says it is: null for the usual ones, else the option that turns it on. */
-const optionOf = id => new RegExp(`-t${LARGEST}-`).test(id) ? '--large-text' : /^w\d+d\d+-/.test(id) ? '--phone' : null;
+/* What a variant's name says it is: null for the usual ones, else the option that turns it on, or the two that do it together. */
+const optionOf = id => { const dense = /^w\d+d\d+-/.test(id); return (dense ? isLargeText(id) : new RegExp(`-t${LARGEST}-`).test(id)) ? '--large-text' + (dense ? ' --phone' : '') : dense ? '--phone' : null; };
 /* A variant at another text size than 100 %: its two sides must stand for the same Android. */
 const isLargeText = id => /-t(?!100-)\d+-/.test(id);
 /* The preview of a target is named after it: btn-primary -> fun BtnPrimary(), anywhere in the package uz.bitik.gallery.parity */

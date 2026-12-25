@@ -5,7 +5,7 @@
      node tests/parity/run.js btn-primary      only these targets
      node tests/parity/run.js --demo           the tool's own test pieces (needs the app's fonts in :core:design)
      node tests/parity/run.js --large-text     also the optional variants at 200 % (130 % is always compared; Android 15's text sizes on both sides)
-     node tests/parity/run.js --phone          also the optional variants at other densities (the owner's phone, 394 dp at 3.25 px per dp; 360 dp at 3)
+     node tests/parity/run.js --phone          also the optional variants at other densities (the owner's phone, 394 dp at 3.25 px per dp; 360 dp at 3); with both, also 130 and 200 % on those two
      … --keep-web                              do not build and capture again (compare.js refuses captures that are too old)
    PARITY_GRADLE is the Gradle command, started in the project's folder; without it ./gradlew.
    The old native pictures are deleted first: a deleted preview must not live on as a picture. */
