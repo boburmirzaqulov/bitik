@@ -214,14 +214,14 @@ function zipAes(data, pw) {
 function zip(entries, opts = {}) {
   const files = [], dir = [], u64 = n => Buffer.concat([u32(n % 2 ** 32), u32(n / 2 ** 32)]); let at = 0;
   for (const e of entries) {
-    const data = Buffer.from(e.data || ''), name = Buffer.from(e.name), crc = crc32(data), isAes = e.enc === 'aes', packed = e.deflate ? zlib.deflateRawSync(data) : data, m = e.deflate ? 8 : 0, time = 12 << 11;
+    const data = Buffer.from(e.data || ''), said = e.said == null ? data.length : e.said, name = Buffer.from(e.name), crc = crc32(data), isAes = e.enc === 'aes', packed = e.deflate ? zlib.deflateRawSync(data) : data, m = e.deflate ? 8 : 0, time = 12 << 11;
     const body = (e.spoil || same)(isAes ? zipAes(packed, e.pw) : e.enc ? zipCrypto(packed, e.pw, e.stream ? time >> 8 : crc >>> 24) : packed);
     const extra = isAes ? Buffer.from([1, 0x99, 7, 0, e.ae || 2, 0, 65, 69, 3, m, 0]) : Buffer.alloc(0), own = isAes && e.ae !== 1 ? 0 : crc;
     const head = (sum, pack, size, x) => Buffer.concat([u16(isAes ? 51 : opts.big ? 45 : 20), u16((e.enc ? 1 : 0) | (e.stream ? 8 : 0) | (Buffer.isBuffer(e.name) ? 0 : 0x800)), u16(isAes ? 99 : m), u16(time), u16((2026 - 1980) << 9 | 1 << 5 | 1), u32(sum), u32(pack), u32(size), u16(name.length), u16(x.length)]);
-    const front = e.stream ? head(0, 0, 0, extra) : head(e.localCrc == null ? own : e.localCrc, body.length, data.length, extra), after = e.stream ? Buffer.concat([u32(0x08074b50), u32(own), u32(body.length), u32(data.length)]) : Buffer.alloc(0);
-    const far = opts.big ? Buffer.concat([u16(1), u16(24), u64(data.length), u64(body.length), u64(at), extra]) : extra, sum = e.dirCrc == null ? own : e.dirCrc;
+    const front = e.stream ? head(0, 0, 0, extra) : head(e.localCrc == null ? own : e.localCrc, body.length, said, extra), after = e.stream ? Buffer.concat([u32(0x08074b50), u32(own), u32(body.length), u32(said)]) : Buffer.alloc(0);
+    const far = opts.big ? Buffer.concat([u16(1), u16(24), u64(said), u64(body.length), u64(at), extra]) : extra, sum = e.dirCrc == null ? own : e.dirCrc;
     files.push(u32(0x04034b50), front, name, extra, body, after);
-    dir.push(u32(0x02014b50), u16(0x314), opts.big ? head(sum, 0xffffffff, 0xffffffff, far) : head(sum, body.length, data.length, extra), Buffer.alloc(6), u32(0), u32(opts.big ? 0xffffffff : at), name, far);
+    dir.push(u32(0x02014b50), u16(0x314), opts.big ? head(sum, 0xffffffff, 0xffffffff, far) : head(sum, body.length, said, extra), Buffer.alloc(6), u32(0), u32(opts.big ? 0xffffffff : at), name, far);
     at += 4 + front.length + name.length + extra.length + body.length + after.length;
   }
   const d = Buffer.concat(dir), n = entries.length;

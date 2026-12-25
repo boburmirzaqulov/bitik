@@ -3347,7 +3347,7 @@ function zipReader(blob){
     trust(){ sure = true; },
     /* get: takes the file out. Answers that file, or throws when it is not the one that was packed. When nothing tells, it is taken as it is. */
     async whole(get, path, password){
-      const now = turn; let file = null; try { file = await get(); } catch (e) { if (now === turn && unpackError(e) === e) throw e; }          // packed bytes that make no sense may come of a wrong password too
+      const now = turn; let file = null; try { file = await get(() => now !== turn); } catch (e) { if (now === turn && unpackError(e) === e) throw e; }          // packed bytes that make no sense may come of a wrong password too
       if (now !== turn) throw closed();
       const r = await ask('check', { path, file, password }); if (!r && file) return file;
       if (r && r.whole && r.locked) sure = true;
@@ -3383,8 +3383,26 @@ async function readZip(blob){
   await needZip();
   const zip = await JSZip.loadAsync(blob, { decodeFileName: decodeName });
   const files = [];
-  zip.forEach((path, f) => { if (f.dir || junk(path)) return; files.push({ path, size: f._data && f._data.uncompressedSize, date: f.date, get: () => f.async('blob') }); });
+  zip.forEach((path, f) => { if (f.dir || junk(path)) return; files.push({ path, size: f._data && f._data.uncompressedSize, date: f.date, get: stopped => unzip(f, stopped) }); });
   return { files };
+}
+/* One file out of JSZip. Its own async() keeps all that comes out and compares the length with the directory at the end: a few MB that say 1,000 bytes
+   can become gigabytes until then. So what comes is counted where it comes, and past the length that the directory gives nothing is kept and the
+   source stops. JSZip gives 16 KB of the archive at a time, which are 16 MB at most, and those cannot be stopped half way. A length that is not
+   reached is still JSZip's to refuse. stopped: asked with each piece; the archive has left the screen. */
+function unzip(f, stopped = () => false){
+  const said = f._data && f._data.uncompressedSize;
+  if (said == null) return f.async('blob');          // no packed bytes at all: an empty file
+  return new Promise((ok, no) => {
+    const s = f.internalStream('uint8array'), most = Math.min(said, ENTRY_LIMIT); let total = 0, held = 0, parts = [], blobs = [], over = false;
+    const end = e => { over = true; parts = blobs = []; s.pause(); no(e); };
+    s.on('data', b => {
+      if (over) return;
+      if (stopped()) return end(new Error('encrypt closed'));
+      total += b.length; if (total > most) return end(new Error(total > ENTRY_LIMIT ? 'toobig' : 'arc damaged'));
+      parts.push(b); held += b.length; if (held > 8 * 1024 * 1024) { blobs.push(new Blob(parts)); parts = []; held = 0; }          // out of the page's own memory
+    }).on('error', e => { if (!over) { over = true; parts = blobs = []; no(e); } }).on('end', () => { if (!over) ok(new Blob(blobs.concat(parts))); }).resume();
+  });
 }
 /* An archive in libarchive's worker, which holds a copy of the whole archive and unpacks a file of the list when it is tapped. So it lives as long
    as that list can come back to the screen (restArchive), and whoever starts one closes it when no list came of it. close() ends whatever it
