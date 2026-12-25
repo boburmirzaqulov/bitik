@@ -5,6 +5,8 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('crypto');
+const cp = require('child_process');
+const zlib = require('zlib');
 const fs = require('fs');
 const path = require('path');
 const app = require('./lib/app');
@@ -411,6 +413,48 @@ test('7z compares its checksums itself: a damaged file is called so; one that a 
   await tap(page, 'b.txt'); assert.match(await toast(page), DAMAGED); await shows(page, 'a.txt', set[0].data); await shows(page, 'c.txt', set[2].data); await page.context().close();
   page = await start('s.7z', sevenZip(set)); await shows(page, 'b.txt', set[1].data); await page.context().close();
   page = await start('kesik.tar', tar(set).subarray(0, 512 * 4 + 200)); await shows(page, 'a.txt', set[0].data); await tap(page, 'b.txt'); assert.match(await toast(page), DAMAGED, 'cut off in the middle of a file'); await page.context().close();
+});
+
+/* bzip2 and xz are written by Python, which makes the samples too */
+const python = (code, b) => cp.execFileSync('python3', ['-I', '-c', 'import sys, bz2, lzma\nd = sys.stdin.buffer.read()\nsys.stdout.buffer.write(' + code + ')'], { input: b, maxBuffer: 2 ** 26 });
+const bz2 = b => python('bz2.compress(d)', b), xz = b => python('lzma.compress(d, preset=0)', b), gz = (b, o) => zlib.gzipSync(b, o);
+const BAD = 'Arxiv buzilgan: uni oçib bölmaydi.', NONE = /Arxivni oçib bölmadi: fayl buzilgan yoki bu arxiv turi/, EMPTY = /Arxiv böş/, CUT = /Arxiv töliq emas/;
+
+test('.tar.gz: its checksum is compared before it is listed; what is healthy opens as before', { timeout: 240000 }, async () => {
+  const set = ['a', 'b'].map(n => ({ name: n + '.txt', data: (n + ' fayl matni\n').repeat(50) })), t = tar(set), plain = gz(t, { level: 0 });
+  // one byte of a file: gzip knows, tar and libarchive do not
+  const bad = Buffer.from(plain); bad[bad.indexOf('b fayl')] ^= 1;
+  let page = await start('x.tar.gz', bad); assert.ok((await app.text(page)).includes(BAD)); assert.equal((await names(page)).filter(n => /txt/.test(n)).length, 0);
+  assert.equal(await page.textContent('#vName'), 'x.tar.gz'); assert.deepEqual(await page.evaluate(() => BitikErr.entries().map(e => e.m)), ['arc damaged']); await page.context().close();
+  const old = `delete window.DecompressionStream;`;
+  for (const [what, buf, seed] of [['one gzip', gz(t)], ['several in a row', Buffer.concat([gz(t.subarray(0, 700)), gz(t.subarray(700))])], ['zeros after it', Buffer.concat([gz(t), Buffer.alloc(4096)])], ['something after it', Buffer.concat([gz(t), Buffer.from('axlat')])], ['an old WebView', gz(t), old]]) {
+    page = await start('x.tar.gz', buf, { seed }); assert.deepEqual(await names(page), ['a.txt', 'b.txt'], what); assert.equal(await toast(page), '', what); assert.equal(await page.textContent('#vName'), 'x.tar.gz', what);
+    await tap(page, 'b.txt'); assert.equal(await app.text(page), set[1].data.replace(/\s+/g, ' ').trim(), what); assert.match(await page.textContent('#vMeta'), /x\.tar\.gz/, what);
+    await back(page); assert.deepEqual(await names(page), ['a.txt', 'b.txt'], what); await back(page); assert.equal(await page.locator('#home').isVisible(), true, what); quiet(page); await page.context().close();
+  }
+  // after Android stopped the app: the file in it again, and Back to the list
+  page = await app.open(browser, 'index.html', { seed: PHONE.replace('maxfiy.rar', 'x.tar.gz') }); await page.route(/\/__file\//, r => r.fulfill({ status: 200, body: gz(t) }));
+  assert.equal(await page.evaluate(() => window.bitikRestore(JSON.stringify({ uri: 'content://t/1', path: ['b.txt'] }))), 'opened'); await page.waitForFunction(() => document.querySelector('#vName').textContent === 'b.txt');
+  assert.equal(await page.evaluate(() => window.__calls.filter(c => c[0] === 'setOpenDoc').pop()[2]), '["b.txt"]'); await back(page); assert.deepEqual(await names(page), ['a.txt', 'b.txt']); await page.context().close();
+});
+
+test('an archive that cannot be listed is not called empty, and one without its end is said to be cut', { timeout: 240000 }, async () => {
+  const noise = n => crypto.createHash('shake256', { outputLength: 600000 }).update(n).digest('hex'), t = tar([{ name: 'a.txt', data: 'butun' }, { name: 'b.txt', data: noise('b') }, { name: 'c.txt', data: noise('c') }]);
+  const cut = (b, part) => b.subarray(0, Math.floor(b.length * part)), one = { gz: gz(t), bz2: bz2(t), xz: xz(t) };
+  for (const [ext, b] of Object.entries(one)) {
+    let page = await start('x.tar.' + ext, b); assert.deepEqual(await names(page), ['a.txt', 'b.txt', 'c.txt'], ext); assert.equal(await toast(page), '', ext); await page.context().close();
+    page = await start('x.tar.' + ext, cut(b, .7)); assert.match(await toast(page), CUT, ext); assert.ok((await names(page)).includes('a.txt'), ext); await shows(page, 'a.txt', 'butun'); await page.context().close();
+    page = await start('x.tar.' + ext, b.subarray(0, 150)); assert.match(await app.text(page), NONE, ext + ': nothing could be read'); assert.doesNotMatch(await app.text(page), EMPTY); await page.context().close();
+  }
+  for (const [name, b] of [['x.tar', noise('x')], ['x.tar.bz2', Buffer.from(one.bz2).fill(7, 40, 4000)], ['x.7z', sevenZip([{ name: 'a.txt', data: 'a' }]).subarray(0, -5)]]) {
+    const page = await start(name, Buffer.from(b)); assert.match(await app.text(page), NONE, name); await page.context().close();
+  }
+  // nothing in it, or only a folder: that is no fault. And the end of a tar that some programs leave out is not missed
+  const zeros = Buffer.alloc(10240), folder = tar([{ name: 'papka/', dir: true }]);
+  for (const [name, b] of [['x.tar', zeros], ['x.tar.gz', gz(zeros)], ['x.tar.bz2', bz2(zeros)], ['x.tar.xz', xz(zeros)], ['x.7z', Buffer.from('377abcaf271c00048d9bd50f0000000000000000000000000000000000000000', 'hex')], ['x.zip', zip([])], ['p.tar', folder], ['p.tar.gz', gz(folder)], ['p.tar.bz2', bz2(folder)], ['p.tar.xz', xz(folder)]]) {
+    const page = await start(name, b); assert.match(await app.text(page), EMPTY, name); assert.equal(await toast(page), '', name); await page.context().close();
+  }
+  const page = await start('x.tar', t.subarray(0, -1024)); assert.equal((await names(page)).length, 3); assert.equal(await toast(page), ''); await page.context().close();
 });
 
 test('ZIP: the comparison does not hold the page up, ends with Back, and leaves no worker behind', { timeout: 240000 }, async () => {

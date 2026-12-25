@@ -3410,9 +3410,10 @@ function libReader(blob, name){
       const arc = await wait(opening);
       if (password) await wait(arc.usePassword(password));
       const arr = await wait(arc.getFilesArray());
+      const listed = Object.keys(await wait(arc.getFilesObject())).length > 0;          // also a folder, which is no file
       const enc = password ? false : await wait(arc.hasEncryptedData().catch(() => null));
       const files = arr.map(({ file, path }) => ({ path: (path || '') + file.name, size: file.size, date: file.lastModified ? new Date(file.lastModified) : null, get: () => wait(file.extract()) })).filter(f => !junk(f.path));
-      return { files, encrypted: enc === true };
+      return { files, listed, encrypted: enc === true };
     }
   };
 }
@@ -3427,6 +3428,39 @@ async function gunzip(blob){
   let total = 0;
   const cap = new TransformStream({ transform(chunk, ctl) { total += chunk.byteLength; if (total > ENTRY_LIMIT) ctl.error(new Error('toobig')); else ctl.enqueue(chunk); } });
   return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip')).pipeThrough(cap)).blob();
+}
+/* libarchive ends its list at damage as at the end of the archive, without a word, and does not compare the checksum of a gzip. What the archive
+   itself tells of that, before it is listed. bad: a checksum says that it is damaged. cut: its end is missing. empty: there may well be nothing in it. Where
+   nothing tells of damage, it is not spoken of. */
+async function packState(blob, name, gone){
+  const part = async (a, b) => new Uint8Array(await blob.slice(a, b).arrayBuffer()), blank = b => b.every(x => !x);
+  const head = await part(0, 512), starts = hex => hex.match(/../g).every((x, i) => head[i] === parseInt(x, 16)), state = { bad: false, cut: false, empty: blank(head) };
+  let end = await part(Math.max(0, blob.size - 8192), blob.size), n = end.length; while (n && !end[n - 1]) n--;          // zeros may follow the end: a tape has them
+  end = end.slice(Math.max(0, n - 64), n);
+  const isTar = /\.(tar\.\w+|tbz2?|txz)$/i.test(name);
+  if (starts('1f8b')) return gzipState(blob, state, gone);
+  if (starts('425a68')) { state.cut = !Array.from(end, x => x.toString(2).padStart(8, '0')).join('').includes('000101110111001001000101001110000101000010010000'); state.empty = isTar && !state.cut && blob.size <= 64; }          // the end mark begins at any bit. A tar of nothing but zeros has 42 to 49 bytes, one with a file 90 and more
+  else if (starts('fd377a585a00')) { state.cut = end[end.length - 2] !== 0x59 || end[end.length - 1] !== 0x5a; state.empty = isTar && !state.cut && blob.size <= 132; }          // the same: up to 132, and 136 and more
+  else if (starts('377abcaf271c')) state.empty = blank(head.slice(20, 28));          // 7z: the length of its directory
+  else if (String.fromCharCode(...head.slice(257, 262)) === 'ustar') state.cut = blob.size % 512 > 0;
+  return state;
+}
+/* Unpacks a gzip for its checksum alone and keeps nothing. The browser takes one gzip and nothing after it; several in a row (bgzip, pigz) and zeros
+   at the end are healthy, and libarchive reads them: only an error known to mean damage counts. */
+async function gzipState(blob, state, gone){
+  if (typeof DecompressionStream === 'undefined') { state.empty = true; return state; }          // an old WebView: as far as anybody can tell
+  state.empty = false;
+  const out = blob.stream().pipeThrough(new DecompressionStream('gzip')).getReader(); let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await out.read();
+      if (done) { if (!total) state.empty = true; break; }
+      if (!total) state.empty = value.subarray(0, 512).every(x => !x);
+      total += value.length;
+      if (gone() || total > ENTRY_LIMIT) { out.cancel().catch(() => {}); break; }          // too much to go through twice: not compared
+    }
+  } catch (e) { const m = String(e && e.message); state.cut = /truncated/i.test(m); state.bad = !state.cut && /not valid/i.test(m); }
+  return state;
 }
 function buildTree(files){
   const root = { dirs: new Map(), files: [] };
@@ -3475,13 +3509,16 @@ VIEW.archive = async function(){
       if (isZip) { try { r = await readZip(blob); } catch (e) { if (!/encrypt/i.test(String(e && e.message))) throw e; r = null; } }
       if (gone()) return null;
       const locked = isZip && !r;
-      let lib = null;
+      let lib = null, pack = null;
+      if (!isZip && !sums) { pack = await packState(blob, name, gone); if (gone()) return null; if (pack.bad) throw new Error('arc damaged'); }          // sums: a RAR
       if (!r) { lib = libReader(blob, name); cleanup = lib.close; try { r = await lib.open(); } catch (e) { if (gone()) return null; lib.close(); throw e; } }
       if (gone()) return null;
       if (isZip) sums = zipReader(blob);
       r.files.forEach(f => { const get = f.get; f.get = sums ? () => sums.whole(get, f.path) : () => get().catch(e => { throw unpackError(e); }); });
       if (locked) r.encrypted = true;
       else if (r.encrypted) { lib.close(); throw new Error('encrypt method'); }          // 7z: libarchive sees that it is locked and cannot open it
+      else if (pack && !r.listed && !pack.empty) { lib.close(); throw new Error('arc list'); }          // not one file in what is no empty archive
+      if (pack && pack.cut) { r.files.cut = true; sayCut(r.files); }
       arc = { blob, name, files: r.files, tree: buildTree(r.files), folder: [], encrypted: !!r.encrypted, sums, lib };
       if (arc.encrypted && !cur.restore) { lib.close(); cur.arcPending = arc; return askArchivePassword(''); }
     }
