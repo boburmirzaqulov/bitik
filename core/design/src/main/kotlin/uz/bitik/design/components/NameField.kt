@@ -185,8 +185,9 @@ private fun FieldBox(state: TextFieldState, focused: State<Boolean>, placeholder
         // half a pixel before the pixel it was put on.
         val inset = sizes.fieldClearInset.toPx()
         val buttonTop = (at.y + inset).roundToInt()
+        val textTop = (at.y + (height - texts.height) / 2f).roundToInt()
         layout(constraints.maxWidth, height) {
-            texts.placeRelative(before.roundToInt(), ((height - texts.height) / 2f).roundToInt())
+            texts.placeRelative(before.roundToInt(), textTop)
             button?.placeRelative((constraints.maxWidth - inset - IconButtonKind.InField.size.toPx()).roundToInt(), buttonTop)
         }
     }

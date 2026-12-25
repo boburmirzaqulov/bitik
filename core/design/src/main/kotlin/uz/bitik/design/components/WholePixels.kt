@@ -85,14 +85,18 @@ private data class RowSays(val least: Dp, val told: ExactHeight?, val below: Dp 
  */
 @Stable
 internal class ExactHeight {
-    /** What the exact height has more than the whole pixels the thing was measured with: between -1 and 1. Read by the parent's layout. */
+    /**
+     * What the exact height has more than the whole pixels the thing was measured with. Read by the parent's layout. It has no limit: each line
+     * of a text adds up to half a pixel, and three of 87.53 px that are 88 here have 1.41 less. (Cut down to one, that put the buttons under the
+     * hint of a dialog a pixel lower.)
+     */
     var spare: Float by mutableFloatStateOf(0f)
         private set
     /** Where the row begins, from the pixel it was put on: between -0.5 and 0.5. Read by the row's layout. */
     var begins: Float by mutableFloatStateOf(0f)
         private set
 
-    fun tell(exact: Float, measured: Int) { spare = (exact - measured).coerceIn(-1f, 1f) }
+    fun tell(exact: Float, measured: Int) { spare = exact - measured }
     fun putAt(exact: Float, pixel: Int) { begins = (exact - pixel).coerceIn(-.5f, .5f) }
 }
 
