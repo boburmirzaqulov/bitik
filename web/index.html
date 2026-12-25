@@ -3342,19 +3342,35 @@ function rarReader(blob){
     }
   };
 }
-/* The names of the encrypted files in a ZIP, the smallest first: only one of those shows whether a password is right. */
-async function zipLocked(blob){
-  const read = async (a, b) => new DataView(await blob.slice(a, b).arrayBuffer()), at = Math.max(0, blob.size - 65557), tail = await read(at, blob.size), out = [];
-  let p = tail.byteLength - 22; while (p >= 0 && tail.getUint32(p, true) !== 0x06054b50) p--;
-  if (p < 0) return out;
-  const dir = await read(tail.getUint32(p + 16, true), at + p);
-  for (p = 0; p + 46 <= dir.byteLength && dir.getUint32(p, true) === 0x02014b50;) {
-    const n = dir.getUint16(p + 28, true), size = dir.getUint32(p + 24, true);
-    if (dir.getUint16(p + 8, true) & 1 && size && p + 46 + n <= dir.byteLength) out.push({ size, name: decodeName(new Uint8Array(dir.buffer, p + 46, n)) });
-    p += 46 + n + dir.getUint16(p + 30, true) + dir.getUint16(p + 32, true);
-  }
-  return out.sort((a, b) => a.size - b.size).map(f => f.name);
+/* Compares what came out of a ZIP with its checksum in zipworker.js, one file at a time and only when that file is opened. A worker for each
+   question; rest() stops them when the archive leaves the screen, as it does for a RAR, and nothing is asked after that. */
+function zipReader(blob){
+  let turn = 0, sure = false; const busy = new Set(), closed = () => new Error('encrypt closed');          // sure: the password has opened a file that is whole
+  const ask = (op, more) => new Promise((ok, no) => {
+    const w = new Worker('zipworker.js'), one = { stop(e){ w.terminate(); busy.delete(one); no(e); } }; busy.add(one);
+    w.onmessage = e => { ok(e.data.ok || null); one.stop(); };          // null: the directory could not be read, or the worker not started, so nothing tells
+    w.onerror = () => { logErr('archive.sums', new Error('lib zipworker')); ok(null); one.stop(); };
+    w.postMessage({ op, blob, ...more });
+  });
+  return {
+    rest(){ turn++; busy.forEach(one => one.stop(closed())); },
+    /* The names of the encrypted files, the smallest first: only one of those shows whether a password is right. */
+    locked: async () => await ask('locked') || [],
+    trust(){ sure = true; },
+    /* get: takes the file out. Answers that file, or throws when it is not the one that was packed. When nothing tells, it is taken as it is. */
+    async whole(get, path, password){
+      const now = turn; let file = null; try { file = await get(); } catch (e) { if (now === turn && unpackError(e) === e) throw e; }          // packed bytes that make no sense may come of a wrong password too
+      if (now !== turn) throw closed();
+      const r = await ask('check', { path, file, password }); if (!r && file) return file;
+      if (r && r.whole && r.locked) sure = true;
+      if (!r || r.whole === false) throw new Error(r && r.weak && !sure ? 'password unsure' : 'arc damaged');
+      return file;
+    }
+  };
 }
+/* What JSZip and libarchive say when the packed bytes make no sense (libarchive compares the checksums in a 7z itself). Not for a RAR: of
+   what RAR 2 packed libarchive says the same. */
+const unpackError = e => /bad CRC|CRC error|bad authentication|decompression failed|damaged|truncated|wrong size|size mismatch/i.test(String(e && e.message)) ? new Error('arc damaged') : e;
 const noPass = err => /^password|passphrase/i.test(String(err && err.message));
 /* Only a RAR is asked for the password of one file. In a ZIP a password is tried on a file of our choice, not on the one that was
    tapped: with two passwords in it the right one would be called wrong. There the row says that it could not be unpacked. */
@@ -3396,9 +3412,10 @@ function libReader(blob, name){
       const arc = await wait(opening);
       if (password) await wait(arc.usePassword(password));
       const arr = await wait(arc.getFilesArray());
+      const listed = Object.keys(await wait(arc.getFilesObject())).length > 0;          // also a folder, which is no file
       const enc = password ? false : await wait(arc.hasEncryptedData().catch(() => null));
       const files = arr.map(({ file, path }) => ({ path: (path || '') + file.name, size: file.size, date: file.lastModified ? new Date(file.lastModified) : null, get: () => wait(file.extract()) })).filter(f => !junk(f.path));
-      return { files, encrypted: enc === true };
+      return { files, listed, encrypted: enc === true };
     }
   };
 }
@@ -3413,6 +3430,39 @@ async function gunzip(blob){
   let total = 0;
   const cap = new TransformStream({ transform(chunk, ctl) { total += chunk.byteLength; if (total > ENTRY_LIMIT) ctl.error(new Error('toobig')); else ctl.enqueue(chunk); } });
   return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip')).pipeThrough(cap)).blob();
+}
+/* libarchive ends its list at damage as at the end of the archive, without a word, and does not compare the checksum of a gzip. What the archive
+   itself tells of that, before it is listed. bad: a checksum says that it is damaged. cut: its end is missing. empty: there may well be nothing in it. Where
+   nothing tells of damage, it is not spoken of. */
+async function packState(blob, name, gone){
+  const part = async (a, b) => new Uint8Array(await blob.slice(a, b).arrayBuffer()), blank = b => b.every(x => !x);
+  const head = await part(0, 512), starts = hex => hex.match(/../g).every((x, i) => head[i] === parseInt(x, 16)), state = { bad: false, cut: false, empty: blank(head) };
+  let end = await part(Math.max(0, blob.size - 8192), blob.size), n = end.length; while (n && !end[n - 1]) n--;          // zeros may follow the end: a tape has them
+  end = end.slice(Math.max(0, n - 64), n);
+  const isTar = /\.(tar\.\w+|tbz2?|txz)$/i.test(name);
+  if (starts('1f8b')) return gzipState(blob, state, gone);
+  if (starts('425a68')) { state.cut = !Array.from(end, x => x.toString(2).padStart(8, '0')).join('').includes('000101110111001001000101001110000101000010010000'); state.empty = isTar && !state.cut && blob.size <= 64; }          // the end mark begins at any bit. A tar of nothing but zeros has 42 to 49 bytes, one with a file 90 and more
+  else if (starts('fd377a585a00')) { state.cut = end[end.length - 2] !== 0x59 || end[end.length - 1] !== 0x5a; state.empty = isTar && !state.cut && blob.size <= 132; }          // the same: up to 132, and 136 and more
+  else if (starts('377abcaf271c')) state.empty = blank(head.slice(20, 28));          // 7z: the length of its directory
+  else if (String.fromCharCode(...head.slice(257, 262)) === 'ustar') state.cut = blob.size % 512 > 0;
+  return state;
+}
+/* Unpacks a gzip for its checksum alone and keeps nothing. The browser takes one gzip and nothing after it; several in a row (bgzip, pigz) and zeros
+   at the end are healthy, and libarchive reads them: only an error known to mean damage counts. */
+async function gzipState(blob, state, gone){
+  if (typeof DecompressionStream === 'undefined') { state.empty = true; return state; }          // an old WebView: as far as anybody can tell
+  state.empty = false;
+  const out = blob.stream().pipeThrough(new DecompressionStream('gzip')).getReader(); let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await out.read();
+      if (done) { if (!total) state.empty = true; break; }
+      if (!total) state.empty = value.subarray(0, 512).every(x => !x);
+      total += value.length;
+      if (gone() || total > ENTRY_LIMIT) { out.cancel().catch(() => {}); break; }          // too much to go through twice: not compared
+    }
+  } catch (e) { const m = String(e && e.message); state.cut = /truncated/i.test(m); state.bad = !state.cut && /not valid/i.test(m); }
+  return state;
 }
 function buildTree(files){
   const root = { dirs: new Map(), files: [] };
@@ -3466,12 +3516,16 @@ VIEW.archive = async function(){
       if (isZip) { try { r = await readZip(blob); } catch (e) { if (!/encrypt/i.test(String(e && e.message))) throw e; r = null; } }
       if (gone()) return null;
       const locked = isZip && !r;
-      let lib = null;
+      let lib = null, pack = null;
+      if (!isZip && !sums) { pack = await packState(blob, name, gone); if (gone()) return null; if (pack.bad) throw new Error('arc damaged'); }          // sums: a RAR
       if (!r) { lib = libReader(blob, name); cleanup = lib.close; try { r = await lib.open(); } catch (e) { if (gone()) return null; lib.close(); throw e; } }
       if (gone()) return null;
-      if (sums) r.files.forEach(f => { const get = f.get; f.get = () => sums.whole(get, f.path); });
+      if (isZip) sums = zipReader(blob);
+      r.files.forEach(f => { const get = f.get; f.get = sums ? () => sums.whole(get, f.path) : () => get().catch(e => { throw unpackError(e); }); });
       if (locked) r.encrypted = true;
       else if (r.encrypted) { lib.close(); throw new Error('encrypt method'); }          // 7z: libarchive sees that it is locked and cannot open it
+      else if (pack && !r.listed && !pack.empty) { lib.close(); throw new Error('arc list'); }          // not one file in what is no empty archive
+      if (pack && pack.cut) { r.files.cut = true; sayCut(r.files); }
       arc = { blob, name, files: r.files, tree: buildTree(r.files), folder: [], encrypted: !!r.encrypted, sums, lib };
       if (arc.encrypted && !cur.restore) { lib.close(); cur.arcPending = arc; return askArchivePassword(''); }
     }
@@ -3497,8 +3551,8 @@ function askArchivePassword(note, f){
       else {
         a.lib = libReader(a.blob, a.name);          // the one before was closed when its password turned out wrong
         files = (await a.lib.open(pw)).files; if (gone()) return;
-        const names = await zipLocked(a.blob), probe = files.find(x => x.path === names[0]) || files.find(x => names.includes(x.path)) || files.find(x => x.size);
-        if (probe) { try { await probe.get(); } catch (err) { if (/passphrase|encrypt/i.test(String(err && err.message))) throw err; } }      // damaged: its own row says so, the others may be whole
+        files.forEach(x => { const get = x.get; x.get = () => a.sums.whole(get, x.path, pw); });
+        await tryPassword(a.sums, files); if (gone()) return;
       }
       if (gone()) return;
       me.arcPending = null;
@@ -3515,6 +3569,22 @@ function askArchivePassword(note, f){
     }
   };
   return () => restArchive(me.arc || a);
+}
+/* A password for a ZIP is right when one of its three smallest locked files comes out whole. When none does, but none refused it either, those
+   are damaged: their rows say so, the others may be whole. Only where a wrong password may look right (one in 256, in the old encryption) and
+   there is nothing else in the archive to go by is it left open which of the two it is. */
+async function tryPassword(sums, files){
+  const names = await sums.locked(), locked = names.map(n => files.find(x => x.path === n)).filter(Boolean), all = locked.length ? locked : files.filter(x => x.size).slice(0, 1);
+  let refused = null, unsure = 0, damaged = 0;
+  for (const f of new Set(all.slice(0, 3))) {
+    try { await f.get(); return; } catch (err) {
+      const m = String(err && err.message);
+      if (/^password unsure/.test(m)) unsure++; else if (/passphrase|encrypt/i.test(m)) refused = refused || err; else damaged++;
+    }
+  }
+  if (refused && !unsure && !damaged) throw refused;
+  if (refused || unsure && !damaged && files.length === 1) throw new Error('password unsure');
+  if (unsure > 1 || damaged) sums.trust();
 }
 function renderArchive(){
   const a = cur.arc; let node = a.tree;

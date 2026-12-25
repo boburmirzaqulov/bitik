@@ -31,6 +31,7 @@ cp web/mirror.js assets/mirror.js
 cp web/imgworker.js assets/imgworker.js
 cp web/rarworker.js assets/rarworker.js
 cp web/rarunpack.js assets/rarunpack.js
+cp web/zipworker.js assets/zipworker.js
 cp web/errlog.js assets/errlog.js
 cp web/theme.js assets/theme.js
 cp web/textsize.js assets/textsize.js
