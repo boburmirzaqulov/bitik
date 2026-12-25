@@ -3,10 +3,7 @@ package uz.bitik.design.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -21,6 +18,8 @@ import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.Role
@@ -28,14 +27,16 @@ import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikPress
 import uz.bitik.design.BitikSpace
 import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
+import uz.bitik.design.BitikType
 import uz.bitik.design.icons.BitikIcon
 import uz.bitik.design.icons.BitikIcons
 import kotlin.math.ceil
@@ -51,17 +52,20 @@ import kotlin.math.roundToInt
  * too. The card clips, so nothing sticks out meanwhile.
  */
 @Composable
-fun RecentCard(rowCount: Int, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
+fun RecentCard(rowCount: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) = PixelRows(
+    // Not a Column: with larger text a row is 298.75 px high, and four of them rounded one by one end a pixel lower than the web's,
+    // with the letters on the last tiles two pixels off. The rows say their exact height, and the card adds before it rounds.
     modifier.semantics { collectionInfo = CollectionInfo(rowCount, 1) }.fillMaxWidth()
         .background(BitikTheme.colors.chrome, BitikTheme.shapes.list).clip(BitikTheme.shapes.list),
-    content = content,
+    rows = content,
 )
 
 /**
  * One file in a [RecentCard] (`.rrow` with its `.rmain`). The whole row is one button: a tap opens the file, a hold opens its
  * actions. There is no button for removing it on the row, on the web neither: that is one of those actions. It fills the width it is
- * given, and cannot stand in a parent that scrolls sideways. When large text leaves the name less than half ([TEXTS_LEAST]) of the row, star
- * and time go to a line of their own under the other two.
+ * given, and cannot stand in a parent that scrolls sideways. When large text would leave the name less than half ([TEXTS_LEAST]) of a row
+ * with a star and a time, star and time go to a line of their own under the other two: in every row of that width alike, whatever it holds
+ * ([recentRowIsCrowded]).
  *
  * @param name the file's name, or the one its owner gave the favourite; cut at its end with "…" when it is too long
  * @param meta "Word · 81 KB", "PDF · 3 / 12-betda qolgansiz", or only "Word" when the size is unknown; cut in the same way
@@ -92,21 +96,27 @@ fun RecentRow(
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val colors = BitikTheme.colors
+    val told = remember { ExactHeight() }
+    // `.rrow{border-top}`, `.rrow:first-child{border-top:0}`: above the button, which is why a pressed row leaves it alone
+    val line = if (index == 0) 0.dp else BitikTheme.hairline
+    val desk = colors.desk
     WebHold {
         Layout(
             content = {
                 FileTile(tag, family, picture = picture)
-                BitikText(name, BitikTheme.type.bodyStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                BitikText(meta, BitikTheme.type.fineNumeric, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                CutText(name, BitikTheme.type.bodyStrong)
+                CutText(meta, BitikTheme.type.fineNumeric, color = colors.muted)
                 if (favouriteLabel != null) BitikIcon(BitikIcons.RowStar, Modifier.semantics { contentDescription = favouriteLabel }, colors.accent, BitikDimens.Icon.rowState)
                 if (time != null) BitikText(time, BitikTheme.type.fineNumeric, color = colors.muted, maxLines = 1)
             },
             modifier = modifier
-                .hairlineAbove(index)
+                .inPixelRows(told)
+                .drawBehind { drawRect(desk, size = Size(size.width, line.roundToPx().toFloat())) }
+                .then(RowButton(line))
                 .focusRing(RectangleShape, BitikDimens.focusRingOffsetRow)
                 .combinedClickable(source, RowPress, role = Role.Button, onLongClickLabel = longClickLabel, onLongClick = onLongClick, hapticFeedbackEnabled = false, onClick = onClick)
                 .semantics { collectionItemInfo = CollectionItemInfo(index, 1, 0, 1) },
-            measurePolicy = if (favouriteLabel != null) (if (time != null) StarAndTime else StarOnly) else if (time != null) TimeOnly else NoSide,
+            measurePolicy = remember(favouriteLabel != null, time != null, told, line) { RecentRowLayout(star = favouriteLabel != null, time = time != null, told, line) },
         )
     }
 }
@@ -114,26 +124,29 @@ fun RecentRow(
 /** A row of a card is clipped by the card, so its pressed look has no corners of its own. */
 private val RowPress = BitikPress.fill()
 
-/** `.rrow{border-top}`, `.rrow:first-child{border-top:0}`: outside of the button, which is why a pressed row leaves it alone. */
-@Composable
-private fun Modifier.hairlineAbove(index: Int): Modifier {
-    if (index == 0) return this
-    val color = BitikTheme.colors.desk
-    val line = BitikTheme.hairline
-    return drawBehind { drawRect(color, size = Size(size.width, line.roundToPx().toFloat())) }.padding(top = line)
+/**
+ * The button of a row, `.rmain`, under the row's hairline: what follows this (the focus ring, the press) has the row's box without
+ * the [line] above it. The line's whole pixels are told to the card with the row's exact height ([RecentRowLayout]).
+ */
+private data class RowButton(val line: Dp) : ModifierNodeElement<RowButtonNode>() {
+    override fun create() = RowButtonNode(line)
+    override fun update(node: RowButtonNode) { node.line = line }
 }
 
-private val StarAndTime = RecentRowLayout(star = true, time = true)
-private val StarOnly = RecentRowLayout(star = true, time = false)
-private val TimeOnly = RecentRowLayout(star = false, time = true)
-private val NoSide = RecentRowLayout(star = false, time = false)
+private class RowButtonNode(var line: Dp) : Modifier.Node(), LayoutModifierNode {
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val above = line.roundToPx()
+        val placed = measurable.measure(constraints.copy(minHeight = (constraints.minHeight - above).coerceAtLeast(0)))
+        return layout(placed.width, placed.height + above) { placed.place(0, above) }
+    }
+}
 
 /**
  * `.rmain`, `.rtx` and `.rr`. Not Rows and a Column: those round every padding, tile and gap by themselves, and at 2.625 the name
  * comes to stand 1.5 px to the right (12 + 36 + 12 dp: 159 px, 157.5 on the web), the meta line one down, and the row is a pixel
  * higher. A browser adds first and rounds once; so does this.
  */
-private class RecentRowLayout(private val star: Boolean, private val time: Boolean) : MeasurePolicy {
+private class RecentRowLayout(private val star: Boolean, private val time: Boolean, private val told: ExactHeight, private val line: Dp) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         require(constraints.hasBoundedWidth) { "RecentRow fills the width it is given: it cannot stand in a parent that scrolls sideways" }
         val free = Constraints()
@@ -142,14 +155,16 @@ private class RecentRowLayout(private val star: Boolean, private val time: Boole
         val clock = if (time) measurables.last().measure(free) else null
         val width = constraints.maxWidth
         val x = recentRowColumns(width, star, clock?.width)
-        if ((mark != null || clock != null) && recentRowIsCrowded(width, x.textRoom)) return threeLines(measurables, width, tile, mark, clock, x)
+        if ((mark != null || clock != null) && recentRowIsCrowded(width)) return threeLines(measurables, width, tile, mark, clock, x)
         val room = Constraints(maxWidth = x.textRoom)
         val name = measurables[1].measure(room)
         val meta = measurables[2].measure(room)
-        val y = recentRowLines(name.height, meta.height, clock?.height ?: 0)
+        val y = recentRowLines(name.height, meta.height.toFloat(), clock?.height ?: 0, told.begins)
+        // the card adds the rows with their fractions, and the line above this one
+        told.tell(y.exact + line.roundToPx(), y.height + line.roundToPx())
         return layout(width, y.height) {
-            fun Placeable.at(x: Int) = placeRelative(x, ((y.height - this.height) / 2f).roundToInt())
-            tile.at(x.tile)
+            fun Placeable.at(x: Int) = placeRelative(x, (told.begins + (y.exact - this.height) / 2f).roundToInt())
+            tile.placeRelative(x.tile, y.tile)
             name.placeRelative(x.text, y.name)
             meta.placeRelative(x.text, y.meta)
             mark?.at(x.star)
@@ -163,11 +178,12 @@ private class RecentRowLayout(private val star: Boolean, private val time: Boole
         val meta = measurables[2].measure(room)
         val last = maxOf(mark?.height ?: 0, clock?.height ?: 0)
         val gap = BitikSpace.gap1.toPx()
-        // the last two lines as one block under the name
-        val y = recentRowLines(name.height, (meta.height + gap + last).roundToInt(), 0)
+        // the last two lines as one block under the name, with the fraction of the gap between them
+        val y = recentRowLines(name.height, meta.height + gap + last, 0, told.begins)
+        told.tell(y.exact + line.roundToPx(), y.height + line.roundToPx())
         val lastTop = y.meta + meta.height + gap
         return layout(width, y.height) {
-            tile.placeRelative(x.tile, ((y.height - tile.height) / 2f).roundToInt())
+            tile.placeRelative(x.tile, y.tile)
             name.placeRelative(x.text, y.name)
             meta.placeRelative(x.text, y.meta)
             mark?.placeRelative(x.text, (lastTop + (last - mark.height) / 2f).roundToInt())
@@ -179,13 +195,28 @@ private class RecentRowLayout(private val star: Boolean, private val time: Boole
 /**
  * How much of a row larger text leaves its two texts at least, before star and time make room for them: half. (With 40 % a row with a
  * time and no star kept its two lines at 200 % on a 360 dp phone and showed "Taqdim…", beside starred rows that had gone to three.)
- * At the normal size, where this is not asked, the texts of a row with star and time have 50.8 % of it on a 320 dp phone and 56.8 % on
- * one of 360 dp: on the narrow one such a row goes to three lines with the first step of larger text.
  */
 private const val TEXTS_LEAST = .5f
 
-/** With larger text only: star and time leave the two texts less than [TEXTS_LEAST] of the row, [width] pixels wide. */
-internal fun Density.recentRowIsCrowded(width: Int, textRoom: Int): Boolean = isTextLarger && textRoom < TEXTS_LEAST * width
+/** The time every row is counted with, in letters' sizes (em) of its own text: five signs; the widest real one, "00:00", is 2.78. */
+private const val TIME_EM = 3
+
+/**
+ * With larger text only: a row [width] pixels wide gives star and time a line of their own. Every row is judged alike, as if it had a
+ * star (with its gap) and a time [TIME_EM] wide, whatever it really holds: they go under when the two texts would then have less than
+ * [TEXTS_LEAST] of the row, which is when the row is narrower than 140 dp + twice the tile + six times the size of the time's letters.
+ * So the rows of a card change together, at one screen width for each text size, and not one by one with their stars and the digits
+ * of their times (a starred row went under alone across 40 dp of screen widths). The web's `flex-basis` of `.rr`; docs/large-text.md.
+ * Beside the texts, star and time take their real width ([recentRowColumns]).
+ */
+internal fun Density.recentRowIsCrowded(width: Int): Boolean {
+    if (!isTextLarger) return false
+    val home = BitikDimens.Home
+    val side = BitikDimens.Icon.rowState.toPx() + BitikSpace.gap6.toPx() + TIME_EM * BitikType.fineNumeric.fontSize.toPx()
+    val texts = width - home.rowPaddingStart.toPx() - fileTileSize().toPx() - BitikSpace.gap12.toPx() - BitikSpace.gap12.toPx() - side - home.rowPaddingEnd.toPx()
+    // exactly half is enough, as on the web: the hundredth is for the arithmetic, which at 150 % on a 400 dp phone comes to exactly half
+    return texts < TEXTS_LEAST * width - .01f
+}
 
 /** Where the things in a row start and how much [textRoom] the name has, in pixels. [star] and [clock] mean nothing in a row without them. */
 internal data class RowColumns(val tile: Int, val text: Int, val textRoom: Int, val star: Int, val clock: Int)
@@ -203,14 +234,19 @@ internal fun Density.recentRowColumns(width: Int, star: Boolean, clock: Int?): R
     return RowColumns(home.rowPaddingStart.roundToPx(), text.roundToInt(), (end - text).toInt().coerceAtLeast(0), starX, clockX)
 }
 
-/** The height of a row, at least 56 dp and more when the text is larger, and the tops of its two lines. */
-internal data class RowLines(val height: Int, val name: Int, val meta: Int)
+/** The height of a row, at least 56 dp and more when the text is larger ([exact] before rounding), and the tops of its tile and its two lines. */
+internal data class RowLines(val height: Int, val name: Int, val meta: Int, val tile: Int = 0, val exact: Float = height.toFloat())
 
-internal fun Density.recentRowLines(name: Int, meta: Int, clock: Int): RowLines {
+/** [name] and [meta] are the heights of the name and of what stands under it: the facts, and with larger text the line of star and time under them. [begins]: where the row begins, from its pixel. */
+internal fun Density.recentRowLines(name: Int, meta: Float, clock: Int, begins: Float = 0f): RowLines {
     val home = BitikDimens.Home
     val texts = name + BitikSpace.gap1.toPx() + meta
-    val content = maxOf(fileTileSize().toPx(), texts, clock.toFloat())
-    val height = max(home.rowMinHeight.toPx(), content + 2 * home.rowPaddingV.toPx()).roundToInt()
-    val top = (height - texts) / 2
-    return RowLines(height, top.roundToInt(), (top + texts - meta).roundToInt())
+    val tile = fileTileSize().toPx()
+    val content = maxOf(tile, texts, clock.toFloat())
+    val exact = max(home.rowMinHeight.toPx(), content + 2 * home.rowPaddingV.toPx())
+    val height = exact.roundTextSum()
+    // In the middle of the row as it is before rounding, and from where it really begins (what the card says: ExactHeight.begins): at
+    // 200 % it is 298.75 px high and its tile begins at 54.875, which in the third row of a card, put on pixel 600 for 599.5, is 54.
+    val top = begins + (exact - texts) / 2
+    return RowLines(height, top.roundToInt(), (top + texts - meta).roundToInt(), (begins + (exact - tile) / 2).roundToInt(), exact)
 }

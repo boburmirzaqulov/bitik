@@ -59,7 +59,8 @@ import kotlin.time.TimeSource
 
 /**
  * A short message over the screen, `.toast`, with one [action] at most ("Qaytariş"). It is as wide as its text but no wider
- * than half of the space it is given, which has to be the width of the screen: see [toastWidth]. Longer text wraps, and the
+ * than half of the space it is given, which has to be the width of the screen; with larger text, no wider than that screen less 16 dp
+ * on each side: see [toastWidth]. Longer text wraps, a word wider than the widest toast is broken, and the
  * action, which has to be short, stays in one line: it stands after the last word like a word of its own, or alone in a new line. A screen reader reads a new text aloud.
  *
  * Usually shown by a [ToastHost].
@@ -72,7 +73,7 @@ fun BitikToast(text: String, modifier: Modifier = Modifier, action: String? = nu
     Box(
         modifier.bitikShadow(BitikTheme.shadows.toast, shape).background(colors.ink, shape)
             .pointerInput(Unit) { }          // a tap on it does not go through to what is below
-            .semantics { liveRegion = LiveRegionMode.Polite }.toastRoom().padding(vertical = sizes.toastPaddingV),
+            .semantics { liveRegion = LiveRegionMode.Polite }.toastRoom(),
     ) {
         if (action == null) {
             val measurer = rememberTextMeasurer(cacheSize = 1)
@@ -145,25 +146,41 @@ private class NarrowestNode(var width: Density.() -> Int) : Modifier.Node(), Lay
     override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = width()
 }
 
-/** Gives the toast the width of [toastWidth], and its text what that leaves beside the paddings. */
+/**
+ * Gives the toast the width of [toastWidth] and its text what that leaves beside the paddings; and the paddings above and below the
+ * text, added before they are rounded: twice 10 dp are 65 px at 3.25 px per dp, and two paddings of 33 px made the toast a pixel higher.
+ * A toast hangs from the bottom of the screen ([ToastHost]), which is a whole pixel, so the edge that a browser rounds is the upper
+ * one: half a pixel is lost there, not won ([fromWholeEnd]; 52.5 px at 2.625 are 52).
+ */
 private fun Modifier.toastRoom() = layout { measurable, constraints ->
-    val paddings = BitikDimens.viewer.toastPaddingH.toPx() * 2
+    val sizes = BitikDimens.viewer
+    val paddings = sizes.toastPaddingH.toPx() * 2
     val natural = measurable.maxIntrinsicWidth(Constraints.Infinity)
     val width = if (!constraints.hasBoundedWidth) natural + paddings
-    else toastWidth(measurable.minIntrinsicWidth(Constraints.Infinity), natural, constraints.maxWidth, paddings, BitikDimens.viewer.toastWidthInset.toPx())
+    else toastWidth(measurable.minIntrinsicWidth(Constraints.Infinity), natural, constraints.maxWidth, paddings, sizes.toastWidthInset.toPx(), isTextLarger)
+    val above = sizes.toastPaddingV.toPx()
+    val below = fromWholeEnd(above)
     // The browser breaks the lines at this very width, half a pixel or not. Rounded up with the toast, it would sometimes let
     // one more word into a line. (The hundredth: what was added above may come back a hair smaller.)
-    val placeable = measurable.measure(Constraints.fixedWidth(floor(width - paddings + .01f).toInt().coerceAtLeast(0)).copy(maxHeight = constraints.maxHeight))
-    layout(width.roundToInt(), placeable.height) { placeable.place((paddings / 2).roundToInt(), 0) }
+    val room = floor(width - paddings + .01f).toInt().coerceAtLeast(0)
+    val high = if (constraints.hasBoundedHeight) (constraints.maxHeight - ceil(2 * above).toInt()).coerceAtLeast(0) else Constraints.Infinity
+    val text = measurable.measure(Constraints(minWidth = room, maxWidth = room, maxHeight = high))
+    val height = fromWholeEnd(text.height + 2 * above)
+    layout(width.roundToInt(), height) { text.place((paddings / 2).roundToInt(), height - below - text.height) }
 }
 
 /**
- * The width of a toast in pixels, as CSS makes it: `left:50%` leaves only the right half of the [screen] to grow into (it is
- * moved back to the middle afterwards), `max-width:calc(100vw - 32px)` ([inset]) comes on top. So it has the width of its text in one
- * line ([natural]) with its [paddings], at most half the screen, but never less than its longest word ([word]).
+ * The width of a toast in pixels, as CSS makes it. It has the width of its text in one line ([natural]) with its [paddings], and
+ * never more than the [screen] less the [inset] (`max-width:calc(100vw - 32px)`); a word wider than that is broken.
+ *
+ * At the normal text size, and below, it is also no wider than half the screen, unless its longest word ([word]) is: `left:50%` leaves
+ * only the right half of the screen to grow into (it is moved back to the middle afterwards). That is an accident of how it is put
+ * in the middle and is kept at the normal size; with [larger] text it made a toast of two sentences eight lines high, and there the
+ * web places it from both edges instead (docs/large-text.md).
  */
-internal fun toastWidth(word: Int, natural: Int, screen: Int, paddings: Float, inset: Float): Float =
-    minOf(natural + paddings, maxOf(word + paddings, screen / 2f), screen - inset)
+internal fun toastWidth(word: Int, natural: Int, screen: Int, paddings: Float, inset: Float, larger: Boolean): Float =
+    if (larger) minOf(natural + paddings, screen - inset)
+    else minOf(natural + paddings, maxOf(word + paddings, screen / 2f), screen - inset)
 
 /** What a [ToastHost] shows: `toast()` of the web app. There is one at a time, a new one takes the place of the last. */
 @Stable

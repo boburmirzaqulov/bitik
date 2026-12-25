@@ -37,11 +37,14 @@ import com.android.tools.screenshot.PreviewTest
 import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.BitikType
+import uz.bitik.design.components.ActionSheetPanel
 import uz.bitik.design.components.BitikToast
 import uz.bitik.design.components.FileFamily
 import uz.bitik.design.components.PrimaryButton
 import uz.bitik.design.components.SettingsCard
+import uz.bitik.design.components.SheetRow
 import uz.bitik.design.components.SwitchRow
+import uz.bitik.design.icons.BitikIcons
 import uz.bitik.gallery.parity.parityLang
 import uz.bitik.i18n.Lang
 import kotlin.math.abs
@@ -67,13 +70,16 @@ private const val LETTERS_LEAST = 6
 /** What the rules of [LayoutCheck] find and what is meant to be so. */
 private val ALLOWED = listOf(
     // an "…" is what the web has there at 100 % too. But never down to a few letters: [LETTERS_LEAST]
-    Allowed("RecentCard", "…", ::enough), Allowed("ViewerTopBar", "…", ::enough), Allowed("NameField", "…", ::enough), Allowed("NameDialog", "…", ::enough), Allowed("OpenFileButton", "…", ::enough),
+    // (not the main floating button: with larger text its label takes a second line, and none of the app's words is wider than the button)
+    Allowed("RecentCard", "…", ::enough), Allowed("ViewerTopBar", "…", ::enough), Allowed("NameField", "…", ::enough), Allowed("NameDialog", "…", ::enough),
     Allowed("ActionSheetPanel", "…") { piece, what -> LONG_NAME in what && enough(piece, what) },          // the file's name, not the rows
     // the placeholder: the web's `text-overflow` of the field; it cannot wrap, or the field would jump at the first letter
     Allowed("SearchField", "…") { piece, what -> piece.percent > 100 && enough(piece, what) },
     // a cover's name ends in an "…" of its own (ClampedText)
     Allowed("FavouriteCover", "cut") { _, what -> what.endsWith("more lines than it may have") },
     Allowed("FavouriteCover with a picture", "over each other") { _, what -> "«XHTML»" in what },          // the chip lies on the picture
+    // the letters of the type on a drawn page lie on their own tag, a box of its own (CoverTagLayout)
+    Allowed("FavouriteCover", "over each other") { _, what -> what.startsWith("a thing of ") && ("«XHTML»" in what || "«XLSX»" in what) },
     Allowed("FavouriteCover", "sticks out") { piece, _ -> piece.percent <= 100 && ", ru," in piece.key },          // the Russian warning, as on the web
     // as on the web: a long word runs on under the flag (KDoc of SettingsRow)
     Allowed("SettingsCard", "over each other") { piece, what -> piece.percent == 100 && ", 320 dp" in piece.key && "a thing of 22×14 dp" in what },
@@ -138,6 +144,8 @@ private const val CHECKED = "spec:width=360dp,height=800dp,dpi=420"
         Triple("lines", "cut") { BitikText("Fayl oçiş", style, Modifier.width(70.dp), maxLines = 1) },
         Triple("narrow", "cut") { Box(Modifier.width(110.dp)) { BitikText("Tanlanganlar", style, softWrap = false, maxLines = 1) } },
         Triple("dots", "…") { BitikText("Tanlanganlar", style, Modifier.width(100.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        // the design system's own "…", which it draws by itself (CutText): the name over a sheet of actions
+        Triple("own dots", "…") { ActionSheetPanel("Tanlangan hujjatlar.pdf", Modifier.width(240.dp)) { SheetRow(BitikIcons.X, "Yopiş", {}) } },
         Triple("outside", "sticks out") { Box(Modifier.width(110.dp)) { BitikText("Tanlanganlar", style, Modifier.wrapContentWidth(unbounded = true)) } },
         Triple("over", "over each other") { Box { BitikText("Fayl", style); BitikText("oçiş", style, Modifier.padding(start = 35.dp)) } },
         // a line height that was given in sp for the pixels of 1.3 times the font

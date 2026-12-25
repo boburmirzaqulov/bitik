@@ -14,12 +14,14 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import uz.bitik.design.BitikDimens
@@ -27,6 +29,7 @@ import uz.bitik.design.BitikPress
 import uz.bitik.design.BitikSpace
 import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
+import uz.bitik.design.BitikType
 import uz.bitik.design.bitikShadow
 import uz.bitik.design.icons.BitikIcon
 import uz.bitik.design.icons.BitikIcons
@@ -36,16 +39,28 @@ import kotlin.math.roundToInt
 /**
  * The large floating button of the home page, "Fayl oçiş" (`.fab-open`): a folder and [text]. As wide as its text; where that is
  * too much, the text ends in "…" (the web's `flex:0 1 auto`: in a Row give it `Modifier.weight(1f, fill = false)`).
- * Its shadow is drawn outside of its bounds: what is around it must not clip.
+ *
+ * With larger text a label that has no room in one line takes a second one instead: the button is then as wide as it is allowed to
+ * be, its words start at the left, it has 8 dp above and below them (never less than its 52 dp), the folder stays in the middle of
+ * its height and its corners keep their 26 dp. One line whenever that fits. "…" is left for a single word wider than the button,
+ * which none of the app's labels is on a 320 dp phone at 200 %; a label of three words that would need a third line ends in "…" too
+ * (the web would show the third line: no language has such a label).
+ *
+ * Its shadow is drawn outside of its bounds: what is around it must not clip. For the room that the end of the list needs under
+ * it: [homeListPaddingBottom].
  */
 @Composable
 fun OpenFileButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, interactionSource: MutableInteractionSource? = null) {
     val colors = BitikTheme.colors
     val shape = BitikTheme.shapes.fab
+    val larger = LocalDensity.current.isTextLarger
     Layout(
         content = {
             BitikIcon(BitikIcons.HomeOpen, tint = colors.onFabOpen, size = BitikDimens.Icon.fab)
-            BitikText(text, BitikTheme.type.fab, color = colors.onFabOpen, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Two lines are broken where Android breaks them. A browser breaks elsewhere after a hyphen or a slash (WrappingText),
+            // which the labels do not have; and WrappingText cannot end a word that is too wide in "…".
+            if (larger) BitikText(text, BitikTheme.type.fab, color = colors.onFabOpen, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            else CutText(text, BitikTheme.type.fab, color = colors.onFabOpen)
         },
         modifier = modifier
             .focusRing(shape)
@@ -57,15 +72,20 @@ fun OpenFileButton(text: String, onClick: () -> Unit, modifier: Modifier = Modif
     )
 }
 
+/** `:root[data-text="larger"] .fab-open{padding-top:8px;padding-bottom:8px}`: above and below a label, which may have two lines then. */
+private val LabelPaddingV = BitikSpace.gap8
+
 /** Not a Row: that rounds padding, icon and gap one by one and the button comes out 2 px wider than on the web. */
 private object OpenFileLayout : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val home = BitikDimens.Home
         val icon = measurables[0].measure(Constraints())
-        val text = measurables[1].measure(Constraints(maxWidth = if (constraints.hasBoundedWidth) openFileTextRoom(constraints.maxWidth) else Constraints.Infinity))
-        val width = constraints.constrainWidth(openFileWidth(text.width))
-        // 52 dp, more only if the text itself were higher
-        val height = constraints.constrainHeight(max(home.fabHeight.roundToPx(), text.height))
+        val room = if (constraints.hasBoundedWidth) openFileTextRoom(constraints.maxWidth) else Constraints.Infinity
+        // larger text: a label that does not fit into one line is given the whole button, as a flex item that shrinks is on the web
+        val wraps = isTextLarger && measurables[1].maxIntrinsicWidth(Constraints.Infinity) > room
+        val text = measurables[1].measure(Constraints(maxWidth = room))
+        val width = if (wraps) constraints.maxWidth else constraints.constrainWidth(openFileWidth(text.width))
+        val height = constraints.constrainHeight(openFileHeight(text.height))
         return layout(width, height) {
             icon.placeRelative(home.fabOpenPaddingStart.roundToPx(), ((height - icon.height) / 2f).roundToInt())
             text.placeRelative(openFileTextStart().roundToInt(), ((height - text.height) / 2f).roundToInt())
@@ -81,6 +101,29 @@ internal fun Density.openFileWidth(text: Int): Int = (openFileTextStart() + text
 internal fun Density.openFileTextRoom(width: Int): Int =
     (width - openFileTextStart() - BitikDimens.Home.fabOpenPaddingEnd.toPx()).roundToInt().coerceAtLeast(0)
 
+/**
+ * How high the button is around a label of [text] pixels: 52 dp, more only if the text itself were higher. With larger text the
+ * label has 8 dp above and below it, added before the rounding: one line of 16 sp at 200 % still leaves it 52 dp (54 dp on Android 7
+ * to 13, whose letters are larger there), two lines make it 83 dp.
+ */
+internal fun Density.openFileHeight(text: Int): Int {
+    val least = BitikDimens.Home.fabHeight.toPx()
+    return if (isTextLarger) max(least, text + 2 * LabelPaddingV.toPx()).let { if (it > least) it.roundTextSum() else it.roundToInt() } else max(least, text.toFloat()).roundToInt()
+}
+
+/**
+ * The room under the home page's list (`.h-main`), which lets its last row scroll clear of the floating buttons: 96 dp. With larger
+ * text the main button may have two lines, so the room is as much more as that button is higher than its 52 dp: 16 dp for its
+ * paddings and two and a half sizes of its 16 sp letters (two lines, which a font makes about 1.2 of its size, with a little to spare).
+ */
+fun Density.homeListPaddingBottom(): Dp {
+    val home = BitikDimens.Home
+    return if (isTextLarger) home.listPaddingBottom - home.fabHeight + LabelPaddingV * 2 + BitikType.fab.fontSize.toDp() * LIST_ROOM_EM else home.listPaddingBottom
+}
+
+/** `2.5 * var(--sp16,16px)` in the web's rule for the end of the list. */
+private const val LIST_ROOM_EM = 2.5f
+
 /** The small round floating button of the home page (`.fab-new`): a new document. It has only an icon, so [label] is what it is called. */
 @Composable
 fun NewDocumentButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, interactionSource: MutableInteractionSource? = null) {
@@ -93,7 +136,7 @@ fun NewDocumentButton(label: String, onClick: () -> Unit, modifier: Modifier = M
             .semantics { contentDescription = label }
             .size(BitikDimens.Home.fabNewWidth, BitikDimens.Home.fabHeight)
             .bitikShadow(BitikTheme.shadows.fabNew, shape)
-            .background(colors.chrome, shape)
+            .backgroundInBorder(colors.chrome, BitikTheme.hairline, shape)
             .border(BitikTheme.hairline, colors.line, shape),
         Alignment.Center,
     ) { BitikIcon(BitikIcons.HomeNew) }

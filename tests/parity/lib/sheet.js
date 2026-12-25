@@ -12,21 +12,29 @@ function moveAside(root, move) {
 /** Makes the corners of a focus ring come out the same wherever the piece lies. Chromium paints a page in tiles, and a ring's
  *  corner pixels differ with the place where a tile happens to end: seven pictures of one button at nine places. So what has
  *  a ring outside its box gets a layer of its own. And a piece that has a ring itself is put on whole device pixels (by less than one),
- *  where the browser paints box and ring as large as Compose does. capture.js undoes both. */
-function settleRings(root) {
+ *  where the browser paints box and ring as large as Compose does. So is a piece whose target says `whole`: a browser paints a box
+ *  from its rounded left edge to its rounded right edge, so a cover of 260.48 px is 260 or 261 px wide by the part of a pixel it
+ *  begins at; on a whole pixel it has its width rounded, which is what Compose makes of it. capture.js undoes all of this. */
+function settleRings(root, whole) {
   const D = devicePixelRatio, moved = window.__moved = window.__moved || [], ring = e => { const c = getComputedStyle(e); return c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) ? parseFloat(c.outlineOffset) : null; };
-  for (const e of [root, ...root.querySelectorAll('*')]) {
-    const offset = ring(e); if (offset === null || (offset < 0 && e !== root)) continue;
-    moved.push([e, e.getAttribute('style')]); const r = e.getBoundingClientRect();
-    if (offset >= 0) e.style.willChange = 'transform';
-    if (e !== root) continue;
+  for (const el of [root, ...root.querySelectorAll('*')]) {
+    const offset = ring(el); if ((offset === null || (offset < 0 && el !== root)) && !(whole && el === root)) continue;
+    moved.push([el, el.getAttribute('style')]); const r = el.getBoundingClientRect();
+    if (offset !== null && offset >= 0) el.style.willChange = 'transform';
+    if (el !== root) continue;
+    // what is moved: the piece, or the whole it is cut out of (`whole` names it), so that what lies beside the piece moves along and does not come to lie over its edge
+    const e = typeof whole === 'string' ? document.querySelector(whole) : el; if (!e || !e.contains(el)) throw new Error('the piece is not inside ' + whole);
+    if (e !== el) moved.push([e, e.getAttribute('style')]);
     if (getComputedStyle(e).position === 'static') e.style.position = 'relative';
-    const c = getComputedStyle(e), free = c.position === 'absolute' || c.position === 'fixed', was = ['left', 'right', 'top', 'bottom'].map(k => parseFloat(c[k]) || 0), to = v => (Math.round(v * D) + .03) / D - v, dx = to(r.left), dy = to(r.top);          // a hair behind the pixel, never before it: there 115.5 px would be painted as 115, and Compose makes them 116
+    /* Half of the browser's own unit (a 64th of a device pixel) behind the pixel, never before it: the length is cut down to that unit,
+       and from a hair before the pixel 115.5 px would be painted as 115, where Compose makes 116. No more than that: 260.48 px must
+       stay 260 (with three hundredths behind the pixel they were 261). */
+    const c = getComputedStyle(e), free = c.position === 'absolute' || c.position === 'fixed', was = ['left', 'right', 'top', 'bottom'].map(k => parseFloat(c[k]) || 0), to = v => (Math.round(v * D) + .008) / D - v, dx = to(r.left), dy = to(r.top);
     // both ends of what is placed by its ends: neither may stretch it
     Object.assign(e.style, { left: was[0] + dx + 'px', right: free ? was[1] - dx + 'px' : 'auto', top: was[2] + dy + 'px', bottom: free ? was[3] - dy + 'px' : 'auto' });
-    const q = e.getBoundingClientRect(), off = v => Math.abs(v * D - Math.round(v * D));
-    if (Math.abs(q.width - r.width) > .02 || Math.abs(q.height - r.height) > .02) throw new Error('putting the ringed piece on whole pixels changed its size');
-    if (off(q.left) > .05 || off(q.top) > .05 || Math.abs(q.left - r.left) * D > .6 || Math.abs(q.top - r.top) * D > .6) throw new Error(`the ringed piece does not go to a whole pixel: ${q.left * D}, ${q.top * D}`);
+    const q = el.getBoundingClientRect(), off = v => Math.abs(v * D - Math.round(v * D));
+    if (Math.abs(q.width - r.width) > .02 || Math.abs(q.height - r.height) > .02) throw new Error('putting the piece on whole pixels changed its size');
+    if (off(q.left) > .02 || off(q.top) > .02 || Math.abs(q.left - r.left) * D > .6 || Math.abs(q.top - r.top) * D > .6) throw new Error(`the piece does not go to a whole pixel: ${q.left * D}, ${q.top * D}`);
   }
 }
 

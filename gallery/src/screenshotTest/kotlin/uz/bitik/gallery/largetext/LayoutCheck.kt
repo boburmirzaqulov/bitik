@@ -34,6 +34,9 @@ import kotlin.math.min
  * them stops the check with an error, not with a pass. Three kinds of node are known by the name of their class only ([KINDS]); a
  * renamed one would simply not be found any more and the check would see less without saying so. So it tells which of them it met
  * ([kinds]), and the caller that lays out every component fails when one was never met.
+ *
+ * An "…" is known in two ways: Compose says of its own (`TextOverflow.Ellipsis`) which line has one; the design system's single line
+ * that is cut (CutText in `WebText.kt`) draws its dots itself, and says where through the node this check finds beside the text ([CUT_LINE]).
  */
 
 /** One piece at one text size. [key] is the same for a piece at all sizes; [scale] 100 is what the others are compared with. */
@@ -111,7 +114,7 @@ internal class LayoutCheck(view: View, private val density: Float, private val a
                 if (laidOut.layoutInput.text.isEmpty()) continue
                 text = true
                 if (config != null && SemanticsActions.SetText in config) continue          // a field: its text scrolls, and what is in it is looked at as well
-                text(found, laidOut, part.requireLayoutCoordinates().rect(), if (mark == null) parent else null)
+                text(found, laidOut, part.requireLayoutCoordinates().rect(), if (mark == null) parent else null, chain.firstOrNull { it.isA(CUT_LINE) }?.let(::Dots))
             }
             if (mark == null && parent != null) outside(outer, parent)?.let { found.problems += "sticks out" to "${name(children, chain)} $it" }
             // the letters of a text field are drawn by a part that does not say so; its decoration shows the same text again
@@ -136,11 +139,19 @@ internal class LayoutCheck(view: View, private val density: Float, private val a
         return ArrayList<TextLayoutResult>().apply { if (!get(this)) return null }.firstOrNull()
     }
 
-    private fun text(found: Found, r: TextLayoutResult, box: Rect, parent: Rect?) {
+    /** What a CutText says of its one line: how many [letters] stand before the dots, which end at [end]; null: nothing is cut. */
+    private class Dots(node: Modifier.Node) {
+        private val line = checkNotNull(ask(node, "getLine"))
+        val letters = ask(line, "getLetters") as Int
+        val end = ask(line, "getEnd") as Float
+    }
+
+    private fun text(found: Found, r: TextLayoutResult, box: Rect, parent: Rect?, cut: Dots?) {
         found.texts++
         val said = r.layoutInput.text.text
         found.firstLines += said to r.getLineBottom(0) - r.getLineTop(0)
-        val dots = r.layoutInput.overflow == TextOverflow.Ellipsis
+        val own = cut != null && cut.letters >= 0          // dots that the design system draws by itself
+        val dots = r.layoutInput.overflow == TextOverflow.Ellipsis || own
         if (r.didOverflowHeight && !dots) found.problems += "cut" to "«$said»: more lines than it may have"
         val font = with(r.layoutInput.density) { r.layoutInput.style.fontSize.toPx() }
         // a line with a button in it is as high as the button
@@ -149,12 +160,12 @@ internal class LayoutCheck(view: View, private val density: Float, private val a
         val holes = r.placeholderRects.filterNotNull()
         for (i in 0 until r.lineCount) {
             val from = r.getLineStart(i)
-            val to = r.getLineEnd(i, visibleEnd = true)
-            if (r.isLineEllipsized(i)) found.problems += "…" to "«$said» shows ${to - from} letters"
-            if (to <= from) continue
+            val to = if (own) from + cut!!.letters else r.getLineEnd(i, visibleEnd = true)
+            if (r.isLineEllipsized(i) || own) found.problems += "…" to "«$said» shows ${to - from} letters"
+            if (to <= from && !own) continue
             val left = min(r.getLineLeft(i), r.getBoundingBox(from).left)
             // without the space at the end of the line, and without the room of something that stands in the text
-            val right = if (r.isLineEllipsized(i)) r.getLineRight(i) else holes.firstOrNull { it.center.y in r.getLineTop(i)..r.getLineBottom(i) }?.left ?: r.getBoundingBox(to - 1).right
+            val right = if (own) cut!!.end else if (r.isLineEllipsized(i)) r.getLineRight(i) else holes.firstOrNull { it.center.y in r.getLineTop(i)..r.getLineBottom(i) }?.left ?: r.getBoundingBox(to - 1).right
             val at = Rect(left, r.getLineTop(i), right, r.getLineBottom(i))
             if (at.bottom > box.height + SLACK) found.problems += "cut" to "«$said»: ${(at.bottom / density).toInt()} dp high in ${(box.height / density).toInt()}"
             if (left < -SLACK || right > box.width + SLACK) found.problems += "cut" to "«$said»: ${(at.width / density).toInt()} dp wide in ${(box.width / density).toInt()}"
@@ -207,8 +218,10 @@ internal class LayoutCheck(view: View, private val density: Float, private val a
         private const val TEXT_FIELD = "TextField…"
         /** The node of the design system's WrappingText (`WebText.kt`). */
         private const val WEB_LINES = "WebLinesNode"
+        /** The node beside the design system's CutText, a single line that draws its own "…" (`WebText.kt`). */
+        private const val CUT_LINE = "CutLineNode"
         /** The classes this check knows by their name alone. */
-        val KINDS = listOf(OLD_MODIFIER, TEXT_FIELD, WEB_LINES)
+        val KINDS = listOf(OLD_MODIFIER, TEXT_FIELD, WEB_LINES, CUT_LINE)
 
         /** Everything is rounded to whole pixels, some of it twice. */
         private const val SLACK = 1.5f

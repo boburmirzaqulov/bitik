@@ -57,6 +57,7 @@ import kotlinx.coroutines.launch
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikPopup
 import uz.bitik.design.BitikPress
+import uz.bitik.design.BitikSpace
 import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.bitikShadow
@@ -102,20 +103,25 @@ fun MenuRow(
     val colors = BitikTheme.colors
     val dimens = BitikTheme.dimens.dialog
     val line = if (divider) BitikTheme.hairline else 0.dp
-    val gap = BitikTheme.space.gap14
     val larger = LocalDensity.current.isTextLarger
+    val told = remember { ExactHeight() }
+    val at = remember { SubPixel() }
     ValueRow(
-        lead = { Box(Modifier.padding(end = gap)) { BitikIcon(icon, tint = colors.accent, size = BitikTheme.dimens.icon.menu) } },
+        lead = { BitikIcon(icon, Modifier.exactly(BitikTheme.dimens.icon.menu), colors.accent, BitikTheme.dimens.icon.menu) },
         words = { WrappingText(text, BitikTheme.type.large) },
         value = { if (!value.isNullOrEmpty()) BitikText(value, BitikTheme.type.secondaryNumeric, color = colors.muted, maxLines = if (larger) Int.MAX_VALUE else 1, softWrap = larger) },
         // smaller than the switch of Settings, and the colours are others
         trail = {
-            if (checked != null) Box(Modifier.padding(start = gap)) {
-                SwitchPicture(SwitchKind.Menu, checked, off = colors.line, on = colors.accent, thumb = if (checked) colors.onAccent else colors.chrome)
-            }
+            if (checked != null) SwitchPicture(
+                SwitchKind.Menu, checked, off = colors.line, on = colors.accent, thumb = if (checked) colors.onAccent else colors.chrome,
+                Modifier.exactly(dimens.menuSwitchWidth, dimens.menuSwitchHeight), at,
+            )
         },
-        gap = gap,
-        end = 0.dp,
+        space = MenuRowSpace,
+        // the border is part of the row's height, and the words are centred in what is left of it
+        line = line,
+        told = told,
+        trailAt = at,
         modifier = modifier
             .fillMaxWidth()
             .focusRing(RectangleShape, BitikDimens.focusRingOffsetMenuRow)
@@ -123,12 +129,14 @@ fun MenuRow(
                 if (checked == null) Modifier.clickable(null, RowPress, role = Role.Button, onClick = onClick)
                 else Modifier.toggleable(checked, null, RowPress, role = Role.Switch, onValueChange = { onClick() }),
             )
-            .rowMinHeight(dimens.menuRowMinHeight)
-            // the border is part of the row's height, and the words are centred in what is left of it
             .lineBelow(line, colors.line)
-            .padding(bottom = line)
-            .padding(dimens.menuRowPaddingH, dimens.menuRowPaddingV),
+            .rowMinHeight(dimens.menuRowMinHeight, told),
     )
+}
+
+/** `.vs-row`: `padding:4px 18px`, `gap:14px`, `min-height:52px` */
+private val MenuRowSpace = with(BitikDimens.Dialog) {
+    RowSpace(start = menuRowPaddingH, afterLead = BitikSpace.gap14, beforeValue = BitikSpace.gap14, inValue = 0.dp, beforeTrail = BitikSpace.gap14, end = menuRowPaddingH, vertical = menuRowPaddingV, minHeight = menuRowMinHeight)
 }
 
 private val RowPress = BitikPress.fill()

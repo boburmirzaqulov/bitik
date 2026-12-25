@@ -3,7 +3,6 @@ package uz.bitik.design.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,12 +17,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikPress
 import uz.bitik.design.BitikShapes
 import uz.bitik.design.BitikSpace
-import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.bitikShadow
 import uz.bitik.design.icons.BitikIcon
@@ -69,18 +66,21 @@ fun ActionSheetPanel(title: String, modifier: Modifier = Modifier, rows: @Compos
     val colors = BitikTheme.colors
     val shape = BitikTheme.shapes.actionSheet
     val sizes = BitikDimens.dialog
-    Column(
+    // The paddings, the title with the room under it and the rows are added before they are rounded (PixelRows): 14 dp above the title
+    // are 45.5 px at 3.25 px per dp and the 10 dp under it 32.5; rounded one by one they put every row a pixel lower than the web's.
+    PixelRows(
         modifier.semantics { paneTitle = title }.widthIn(max = sizes.actionSheetMaxWidth).fillMaxWidth()
             .bitikShadow(BitikTheme.shadows.dialog, shape).background(colors.chrome, shape)
             // on the web the rows cannot scroll, and in a very low window the first ones cannot be reached
             .clip(shape).verticalScroll(rememberScrollState())
-            .padding(sizes.actionSheetPadding, sizes.actionSheetPaddingTop, sizes.actionSheetPadding, sizes.actionSheetPadding),
+            .padding(horizontal = sizes.actionSheetPadding),
+        top = sizes.actionSheetPaddingTop, bottom = sizes.actionSheetPadding,
     ) {
-        BitikText(
+        CutText(
             title, BitikTheme.type.actionTitle,
             // the margin under the title and the gap of the panel: `margin:0 12px 6px` and `gap:4px`
-            Modifier.padding(horizontal = sizes.actionTitleMarginH).padding(bottom = sizes.actionTitleMarginBottom + BitikSpace.gap4).semantics { heading() },
-            color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Modifier.inPixelRows(below = sizes.actionTitleMarginBottom + BitikSpace.gap4).padding(horizontal = sizes.actionTitleMarginH).semantics { heading() },
+            color = colors.muted,
         )
         // 8 dp, not the 2 of `.act-sheet .acts{gap:2px}`: the later rule `.dlg .acts{gap:8px}` wins, and the capture has 8
         PixelRows(gap = BitikSpace.gap8, rows = rows)

@@ -2,14 +2,10 @@ package uz.bitik.design.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -79,7 +75,7 @@ internal class DialogRoom private constructor(val margin: Dp, val paddingH: Dp, 
  * call [onDismissRequest]. In a low window it is packed tighter, and it scrolls when it does not fit.
  */
 @Composable
-fun TitledDialog(title: String, onDismissRequest: () -> Unit, content: @Composable ColumnScope.() -> Unit) = BitikDialog(onDismissRequest) {
+fun TitledDialog(title: String, onDismissRequest: () -> Unit, content: @Composable () -> Unit) = BitikDialog(onDismissRequest) {
     BoxWithConstraints {
         val room = DialogRoom.of(maxHeight)
         val screen = maxWidth
@@ -92,18 +88,20 @@ fun TitledDialog(title: String, onDismissRequest: () -> Unit, content: @Composab
  * middle it stands: that decides where its content begins, to the pixel ([contentEdges]).
  */
 @Composable
-fun DialogPanel(title: String, modifier: Modifier = Modifier, screen: Dp = Dp.Unspecified, content: @Composable ColumnScope.() -> Unit) = DialogPanel(title, modifier, DialogRoom.Usual, screen, content)
+fun DialogPanel(title: String, modifier: Modifier = Modifier, screen: Dp = Dp.Unspecified, content: @Composable () -> Unit) = DialogPanel(title, modifier, DialogRoom.Usual, screen, content)
 
 @Composable
-private fun DialogPanel(title: String, modifier: Modifier, room: DialogRoom, screen: Dp, content: @Composable ColumnScope.() -> Unit) {
+private fun DialogPanel(title: String, modifier: Modifier, room: DialogRoom, screen: Dp, content: @Composable () -> Unit) {
     val colors = BitikTheme.colors
     val shape = BitikTheme.shapes.dialog
-    Column(
+    // Not a Column with paddings and `spacedBy`: the paddings above and below and the gaps (18 and 12 dp: 47.25 and 31.5 px at 2.625)
+    // are added to the parts before anything is rounded, as a browser does it. A part that knows its height before rounding says so.
+    PixelRows(
         modifier.semantics { paneTitle = title }.widthIn(max = BitikDimens.dialog.maxWidth).fillMaxWidth()
             .bitikShadow(BitikTheme.shadows.dialog, shape).background(colors.chrome, shape)
             .clip(shape).verticalScroll(rememberScrollState())          // clip: what scrolls must not show in the corners
-            .then(if (screen == Dp.Unspecified) Modifier.padding(horizontal = room.paddingH) else Modifier.betweenEdges(screen, room)).padding(vertical = room.paddingV),
-        Arrangement.spacedBy(room.gap),
+            .then(if (screen == Dp.Unspecified) Modifier.padding(horizontal = room.paddingH) else Modifier.betweenEdges(screen, room)),
+        gap = room.gap, top = room.paddingV, bottom = room.paddingV,
     ) {
         WrappingText(title, BitikTheme.type.dialogTitle, Modifier.semantics { heading() })
         content()
@@ -131,16 +129,18 @@ internal fun contentEdges(window: Float, panel: Float, padding: Float): Pair<Int
 /**
  * The last line of a dialog, `.vd-acts`: a way out and the thing to do, on the right. Both are as high as the higher one. Words that
  * do not fit wrap in both ([shrunk]); with larger text the second button goes under the first instead, or on a small phone the two
- * longest words would already be wider than the dialog.
+ * longest words would already be wider than the dialog. Under each other, each has its own height, and none less than the filled
+ * one's ([dialogButton]).
  */
 @Composable
-fun DialogButtons(cancel: String, onCancel: () -> Unit, confirm: String, onConfirm: () -> Unit, modifier: Modifier = Modifier) =
+fun DialogButtons(cancel: String, onCancel: () -> Unit, confirm: String, onConfirm: () -> Unit, modifier: Modifier = Modifier) {
+    val told = remember { ExactHeight() }
     Layout(
         {
             SecondaryButton(cancel, onCancel, Modifier.dialogButton())
             PrimaryButton(confirm, onConfirm, Modifier.dialogButton())
         },
-        modifier.fillMaxWidth(),
+        modifier.inPixelRows(told).fillMaxWidth(),
     ) { buttons, constraints ->
         val gap = BitikSpace.gap8.roundToPx()
         val room = constraints.maxWidth - gap
@@ -148,22 +148,34 @@ fun DialogButtons(cancel: String, onCancel: () -> Unit, confirm: String, onConfi
         val inside = intArrayOf(2 * (BitikDimens.buttonPaddingH.roundToPx() + line), 2 * (BitikDimens.buttonPrimaryPadding.roundToPx() + line))
         val natural = IntArray(2) { buttons[it].maxIntrinsicWidth(Constraints.Infinity) }
         if (isTextLarger && natural.sum() > room) {
-            val height = buttons.maxOf { it.minIntrinsicHeight(constraints.maxWidth) }
-            val placed = buttons.map { it.measure(Constraints(maxWidth = constraints.maxWidth, minHeight = height)) }
-            return@Layout layout(constraints.maxWidth, placed.sumOf { it.height } + gap) {
-                placed[0].place(constraints.maxWidth - placed[0].width, 0)
-                placed[1].place(constraints.maxWidth - placed[1].width, placed[0].height + gap)
+            // Each as high as it is by itself, which is at least as high as the filled one (dialogButton): the web's lines of a wrapping
+            // row are not equally high either, and a button whose words need two lines is higher than the other. Their two heights and
+            // the gap are added before they are rounded: twice 183.5 px and 21 are 388, not 184 + 21 + 184.
+            val width = constraints.maxWidth
+            val least = dialogButtonLeast()
+            fun exact(height: Int) = if (height > least.roundToInt()) height.toFloat() else least
+            val first = buttons[0].measure(Constraints(maxWidth = width))
+            val between = BitikSpace.gap8.toPx()
+            val top = maxOf((exact(first.height) + between).roundToInt(), first.height)
+            val all = (exact(first.height) + between + exact(buttons[1].minIntrinsicHeight(width))).roundToInt()
+            val second = buttons[1].measure(Constraints(maxWidth = width, minHeight = (all - top).coerceAtLeast(0)))
+            told.tell(exact(first.height) + between + exact(second.height), top + second.height)
+            return@Layout layout(width, top + second.height) {
+                first.place(width - first.width, 0)
+                second.place(width - second.width, top)
             }
         }
         val widths = if (natural.sum() <= room) natural else shrunk(natural, IntArray(2) { buttons[it].minIntrinsicWidth(Constraints.Infinity) }, inside, room)
         val height = maxOf(buttons[0].minIntrinsicHeight(widths[0]), buttons[1].minIntrinsicHeight(widths[1]))
         val placed = List(2) { buttons[it].measure(Constraints.fixed(widths[it], height)) }
+        told.tell(if (height > dialogButtonLeast().roundToInt()) height.toFloat() else dialogButtonLeast(), height)
         layout(constraints.maxWidth, height) {
             // in this order: the keyboard goes from one to the next as they are placed
             placed[0].place(constraints.maxWidth - widths[1] - gap - widths[0], 0)
             placed[1].place(constraints.maxWidth - widths[1], 0)
         }
     }
+}
 
 /**
  * `flex-shrink:1` for two things that are [natural] pixels wide and have only [room]: each gives up in proportion to its content (its
@@ -210,6 +222,6 @@ private val HintText = BitikType.fieldHint.copy(lineHeight = 1.45.em)
 fun NameDialogContent(words: NameDialogWords, state: TextFieldState, fileName: String, onCancel: () -> Unit, onSave: (String) -> Unit, field: Modifier = Modifier) {
     val save = { onSave(state.text.toString()) }
     NameField(state, words.label, words.clear, field, placeholder = fileName, onDone = save)
-    WrappingText(words.hint, HintText.wholePixelLines(), color = BitikTheme.colors.muted)
+    WrappingText(words.hint, HintText.wholePixelLines(), Modifier.browserLines(HintText), color = BitikTheme.colors.muted)
     DialogButtons(words.cancel, onCancel, words.save, save)
 }

@@ -10,8 +10,8 @@ version over it and gives a verdict, `run.js` does everything in the right order
 node tests/parity/run.js                  # every piece that has a Compose version
 node tests/parity/run.js btn-primary      # only this one
 node tests/parity/run.js --demo           # the tool's own test pieces
-node tests/parity/run.js --large-text     # also at 130 % and 200 % of the phone's font size ("Variants")
-node tests/parity/run.js --phone          # also on the owner's phone, at another density ("Variants")
+node tests/parity/run.js --large-text     # also at 200 % of the phone's font size; 130 % is always compared ("Variants")
+node tests/parity/run.js --phone          # also at two other densities, one of them the owner's phone ("Variants")
 ```
 
 It builds `assets/`, captures the web pieces, deletes the old native pictures, renders the previews and compares. The report is
@@ -42,7 +42,9 @@ Exit code: 0 everything is PASS (or accepted), 1 there is a FAIL or a REVIEW, 2 
    - `ParityStage` paints what lies behind the piece: `behind` in the sheet. **Not** the picture's corners, which can be a shadow or a
      hairline. A preview that paints nothing gets `#FAFAFA` from the render tool, and fails.
    - No `widthDp`: the piece has the width of the screen less the `gutter` on both sides, so a row must fill it by itself.
-   - A piece with a shadow gets `room`: `bleedDp` of the sheet.
+   - A piece with a shadow gets `room = shadowRoom(BitikShadows.…)`: what the capture leaves around it, worked out from the shadow as
+     the capture does. Not the numbers of `bleedDp` in the sheet: those are the pixels of a 2.625 screen written in dp, and come to other
+     pixels at another density. For the same reason a preview says no length in pixels: it is also rendered at 3 and at 3.25 px per dp.
 4. **Say that it exists**: `native: true` on the target's line. From then on every variant is expected. A target with `native: true` and
    no preview fails, and so does a preview without it, or one that is named after nothing.
 5. **Run** `run.js btn-primary` and read the report.
@@ -79,17 +81,30 @@ as right nor as wrong. Any *other* text drawn with a system font stops the captu
 
 ## Variants
 
-`w360-light-t100-uz` = width (with `d325` for a density other than 2.625), colour scheme, text size, language. Every target: 360 and 412 dp × light and dark in Uzbek; at 360 dp in light
-also `uzc`, `kaa`, `ru`, `en` where the length of the text matters.
+`w360-light-t100-uz` = width (with `d325` or `d3` for a density other than 2.625), colour scheme, text size, language.
 
-**Large text** is off by default. `--large-text` adds four variants, a 360 dp phone set to 130 % and to 200 % in both colour schemes
-(`w360-light-t130-uz` … `w360-dark-t200-uz`), for every target that does not say `oneSize` in `targets.js`; its preview has
-`@ParityLargeText`. A target says `oneSize` with the reason: nothing in it follows the font size, or it is there for the focus ring and
-its text is another target's. With the option, a target without `oneSize` and without these pictures fails, and so does a preview
-that has them for a target with `oneSize`.
+| | Variants | For |
+|---|---|---|
+| always | 360 and 412 dp × light and dark, in Uzbek, at 100 % | every target |
+| always | at 360 dp in light also `uzc`, `kaa`, `ru`, `en` | targets whose text's length matters (`langs`) |
+| always | **130 %** of the phone's font size, 360 dp, light and dark (`w360-light-t130-uz`, `w360-dark-t130-uz`) | every target that does not say `oneSize` |
+| `--large-text` | **200 %**, 360 dp, light and dark (`…-t200-uz`) | the same targets |
+| `--phone` | **other densities**: `w394d325-light-t100-uz`, the owner's phone (394 × 790 dp at 3.25 px per dp, 520 dpi), and `w360d3-light-t100-uz` (360 × 800 dp at 3 px per dp, 480 dpi, the density of most phones) | every target |
 
-Android's versions enlarge text differently (`docs/large-text.md`), so both sides of such a pair must stand for the same Android:
-**15 and later** (`ANDROID` in `targets.js`).
+A target says `oneSize` in `targets.js` with the reason: nothing in it follows the font size, or it is there for the focus ring and its
+text is another target's. Its preview has no `@ParityLargeText` then. A target without `oneSize` and without these pictures fails, and so
+does a preview that has them for a target with `oneSize`. Every preview has `@ParityPhone`.
+
+**130 % is in every run** because it is the common large setting and the first at which pieces are arranged in another way (a recent
+row gets its third line, the buttons of a dialog stand under each other); 200 % and the other densities are the fuller, slower run:
+
+| Run | Pairs | Here (2 cores) |
+|---|---|---|
+| `run.js` | DEFAULT_PAIRS | DEFAULT_TIME |
+| `run.js --large-text --phone` | FULL_PAIRS | FULL_TIME |
+
+Android's versions enlarge text differently (`docs/large-text.md`), so both sides of a pair at another text size must stand for the same
+Android: **15 and later** (`ANDROID` in `targets.js`).
 - The web page gets the setting the way a phone gives it, with that table of `tests/fixtures/font-scale.json`. The sheet says so
   (`textSizes`: the Android, the percent, and what the page itself made of 14 sp), and `compare.js` refuses a sheet that says otherwise.
 - The preview has `fontScale = 1.3f` or `2f`, and `BitikTheme` asks no phone in a preview: its sizes are Compose's own table, which has
@@ -98,10 +113,12 @@ Android's versions enlarge text differently (`docs/large-text.md`), so both side
 
 The comparison ends with a line that says which Android the large-text pairs stand for.
 
-**The owner's phone** is off by default too. `--phone` adds one variant, `w394d325-light-t100-uz` (394 × 790 dp at 3.25 px per dp,
-520 dpi), for the targets with `phone: true`; their previews have `@ParityPhone`. Everything else is drawn at 2.625 px per dp, and the
-pixel corrections in the components were found there: at another density a browser and Compose round in other places. The limits of
-"Verdicts" are in pixels and were measured at 2.625; at 3.25 a pixel is a smaller part of a dp, so a difference of one pixel means less.
+**Other densities.** Everything else is drawn at 2.625 px per dp, where the components were first made to fit. At another density a
+browser and Compose round in other places: 6 dp are 15.75 px at 2.625, 19.5 px at 3.25 and 18 px at 3. A component is right at all of
+them only if it adds its lengths before it rounds (`WholePixels.kt` in `:core:design`); `--phone` is what shows whether it does. The
+renderer has no 520 dpi: the preview of the owner's phone asks for the next step (560) and lays the piece out at 3.25 itself (`OnThePhone`
+in `Parity.kt`). The limits of "Verdicts" are in pixels and were measured at 2.625; at 3.25 a pixel is a smaller part of a dp, so a
+difference of one pixel means less.
 
 Every preview is rendered in every run (the optional pictures too: they wait, listed under NOT COMPARED); the web side captures the
 optional variants only when asked.
@@ -113,7 +130,8 @@ All lengths are dp (= CSS px), all boxes relative to the piece. `children` is th
 | In the sheet | In Compose |
 |---|---|
 | `picture.elementPx` | the size to hit, in px at 2.625 px/dp |
-| `behind`, `picture.bleedDp` | `behind` and `room` of `ParityStage` |
+| `behind` | `behind` of `ParityStage` |
+| `picture.bleedDp`, `shadow` | `room = shadowRoom(…)` of `ParityStage`: the same room from the shadow's token, at every density |
 | `border.devicePx: 2` for a CSS `1px` | **not `1.dp`** (that draws 3 px). The browser cuts a border down to whole pixels: `floor(1.dp.toPx())` |
 | `padding` + `border.width` | both are inside the box |
 | `shadow {x, y, blur, color @alpha}` | `bitikShadow` of `:core:design`: Android makes another sigma of the same number than CSS |
@@ -128,7 +146,9 @@ All lengths are dp (= CSS px), all boxes relative to the piece. `children` is th
 
 - Use `textMotion = TextMotion.Animated` (`BitikType` does). The default rounds every letter's width to whole pixels.
 - **Rounding adds up.** Compose rounds every padding, gap and icon by itself, the browser adds first. 12 + 36 + 12 dp are 159 px in a `Row` and
-  157.5 on the web. When a row is 2 px off without a wrong value in it, take the pixel out of one gap.
+  157.5 on the web. A row that is 2 px off without a wrong value in it needs a layout of its own that adds the exact lengths and rounds each
+  place once: `WholePixels.kt` in `:core:design` says how (`ValueRow`, `PixelRows`, the recent row). Do not take the pixel out of one gap:
+  that is right at one density and wrong at the next (`--phone`).
 - `fontsUsed`: the `latin-ext` files (ş, ğ, ı) call themselves "GolosText-Regular" in every weight; their weight is right. Weight 700 in the CSS
   is drawn with the 600 file: there is no bolder one.
 
@@ -172,7 +192,11 @@ Compose previews and altered web renders. The limits are in `thresholds.js`; cha
 - **PASS although it may be meant otherwise**: anything moved by one pixel (0.4 dp) as a whole. Correct pieces do that too. A font size off by 0.2 sp
   on two or three letters. A letter that looks exactly like another (Latin B, Cyrillic В).
 - Motion, touch feedback, scrolling, focus order; TalkBack, contrast, tap targets.
-- A real phone: these are 420 dpi pictures made on a computer. Other densities round differently (`--phone` shows one of them, 520 dpi).
+- A real phone: these are 420 dpi pictures made on a computer. Other densities round differently (`--phone` shows two of them, 480 and 520 dpi).
+- **Half a pixel.** Where a sum comes to exactly half a pixel, a browser's answer depends on how it cut the lengths down to 64ths of a
+  pixel, down to the width of the screen itself: a switch that hangs 214.5 px from the right edge is painted at 963 on a screen of 1281 px
+  and at 962 on one of 1280. Compose rounds a half up. Such a piece is a pixel off on one of the two, and no rule makes it right on both:
+  that is the "moved by one pixel as a whole" above, not a mistake to hunt for.
 - What a target leaves out (`hide`), and widths, themes and languages that are not among its variants.
 - Of a photograph or another picture whose content is not part of the piece: nothing.
 
@@ -186,6 +210,17 @@ when the picture does not end in the plain background.
 **A focus ring needs nothing from you.** Chromium paints a page in tiles, and the corner pixels of the same ring differ with where a tile ends. So the
 capture gives whatever has a ring *outside* its box a layer of its own, and puts a piece that has a ring itself on whole device pixels (by half of one at
 most): a box of 115.5 px is then 116 px, as in Compose. Use `move` only to get a piece away from the edge of the screen.
+
+**A piece whose size is no whole number of pixels** is painted a pixel wider or narrower by the part of a pixel it begins at: a browser paints
+from the rounded left edge to the rounded right edge. Where the place on the page is one of many (a cover in its strip, 260.48 px wide at
+130 %), the target says `whole: true`, and the capture puts the piece on whole device pixels like a ringed one: there it has its size rounded,
+which is what Compose makes of it at every text size and density. No `move` by a part of a pixel that was found for one size.
+
+**An edge at exactly half a pixel** comes to JavaScript as 1652.4999999, and the browser, which counts in 64ths of a pixel, paints from 1653.
+The capture rounds to 64ths first; before it did, the picture of such a piece (a toast at 130 %, a dialog at 412 dp) began a row or a column
+before the piece, and the comparison was a pixel off without saying so.
+
+One browser is open at a time (one for each width and density, one after the other): the machine is shared.
 
 **A text the app does not have**, such as one that breaks at a hyphen: the step `['text', selector, text]` puts it in the place of the element's
 only text. Leave a few dp between the end of each line and its room, or the two renderers may break it at different words by a hair.

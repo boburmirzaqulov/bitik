@@ -8,10 +8,8 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -48,6 +46,7 @@ import uz.bitik.design.BitikSpace
 import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.BitikType
+import uz.bitik.design.cssBorder
 import uz.bitik.design.icons.BitikIcon
 import uz.bitik.design.icons.BitikIcons
 import kotlin.math.ceil
@@ -114,7 +113,7 @@ fun FavouriteCover(
     WebHold {
         Layout(
             content = {
-                CoverPage(tag, family, picture, missing, source)
+                CoverPage(tag, family, picture, missing, source, width)
                 ClampedText(name, style, if (missing) colors.muted else colors.ink, lines = if (missing) 1 else 2)
                 if (missingLabel != null) {
                     BitikIcon(BitikIcons.Warn, tint = colors.danger, size = BitikDimens.Icon.warning)
@@ -172,7 +171,7 @@ internal fun Density.coverLines(page: Float, line: Float, name: Int, warning: In
 
 /** `.cov-pg`: a sheet of paper, light in both themes. Silent for a screen reader, as on the web. */
 @Composable
-private fun CoverPage(tag: String, family: FileFamily, picture: ImageBitmap?, missing: Boolean, source: InteractionSource) {
+private fun CoverPage(tag: String, family: FileFamily, picture: ImageBitmap?, missing: Boolean, source: InteractionSource, width: Dp) {
     val colors = BitikTheme.colors
     val line = BitikTheme.hairline
     val shape = BitikTheme.shapes.coverPage
@@ -190,41 +189,77 @@ private fun CoverPage(tag: String, family: FileFamily, picture: ImageBitmap?, mi
             .padding(line),
         propagateMinConstraints = true,
     ) {
-        if (picture == null) DrawnPage(tag, family) else PicturePage(tag, family, picture, Modifier.clip(remember(line) { RoundedCornerShape(PageRadius - line) }))
+        if (picture == null) DrawnPage(tag, family, width) else PicturePage(tag, family, picture, Modifier.clip(remember(line) { RoundedCornerShape(PageRadius - line) }))
     }
 }
 
 /** `.cov-gen`: no picture yet: faint lines of text, or a grid for tables, and the type in a big soft tag. */
 @Composable
-private fun DrawnPage(tag: String, family: FileFamily) {
+private fun DrawnPage(tag: String, family: FileFamily, width: Dp) {
     val colors = BitikTheme.colors
     val heading = colors.coverHeading
     val lines = colors.sheetLine
     val files = colors.files.of(family)
     val home = BitikDimens.Home
     val style = BitikTheme.type.coverTag.wholePixelLines()
-    // `line-height:1` and the paddings, added before they are rounded: 71 px at 2.625, not 18 + 34 + 18
-    // (the letters stay under the upper padding, as on the web: centred, the spare pixel would push them down)
-    val tagHeight = with(LocalDensity.current) { BitikTheme.type.coverTag.fontSize.toDp() } + home.coverTagPaddingV * 2
-    Box(
-        Modifier.drawWithCache {
+    val spacing = with(LocalDensity.current) { style.letterSpacing.value * style.fontSize.toPx() }
+    Layout(
+        content = {
+            Spacer(Modifier.background(files.coverTag, BitikTheme.shapes.coverTag))
+            BitikText(tag, style, color = files.coverTagInk, maxLines = 1, softWrap = false)
+        },
+        modifier = Modifier.drawWithCache {
             val drawing = if (family == FileFamily.Sheet) coverGrid(size.width) else coverText(size.width)
             onDrawBehind {
                 drawing.heading?.let { drawRect(heading, it.topLeft, it.size) }
                 for (i in drawing.lines.indices) drawing.lines[i].let { drawRect(lines, it.topLeft, it.size) }
             }
         },
-        Alignment.BottomCenter,
-    ) {
-        BitikText(
-            tag, style,
-            // five wide letters may be wider than the room between the paddings: then they stick out on both sides
-            Modifier.padding(bottom = home.coverPaddingBottom).wrapContentWidth(Alignment.CenterHorizontally, unbounded = true)
-                .background(files.coverTag, BitikTheme.shapes.coverTag).defaultMinSize(home.coverTagMinWidth, tagHeight)
-                .padding(home.coverTagPaddingH, home.coverTagPaddingV).wrapContentHeight(Alignment.Top).wrapContentWidth(tagLetters(style)),
-            files.coverTagInk, maxLines = 1, softWrap = false,
-        )
+        measurePolicy = remember(spacing, width) { CoverTagLayout(spacing, width) },
+    )
+}
+
+/**
+ * `.cov-gen b`: the type's tag in the middle of the page's width, 16 dp above its lower edge, and the letters in it. One layout
+ * that adds before it rounds: as paddings, a least size and three alignments around the letters, each rounded by itself, the letters
+ * stood 1.3 px to the right and a pixel low at 200 %.
+ */
+private class CoverTagLayout(private val spacing: Float, private val cover: Dp) : MeasurePolicy {
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val letters = measurables[1].measure(Constraints())
+        // The paper inside the page's border as it is before rounding: the cover's width, and the height that follows from it. The whole
+        // pixels this is given (291 for 290.98) would put the letters on the other side of a half.
+        val border = 2 * cssBorder(BitikDimens.hairline).roundToPx()
+        val at = coverTagPlaces(cover.toPx() - border, cover.toPx() / BitikDimens.Home.coverAspectRatio - border, letters.width, spacing)
+        val box = measurables[0].measure(Constraints.fixed(at.right - at.left, at.bottom - at.top))
+        return layout(constraints.maxWidth, constraints.maxHeight) {
+            box.place(at.left, at.top)
+            letters.place(at.letters, at.lettersTop)
+        }
     }
+}
+
+/** The tag's box on a page [width] by [height] pixels inside its border (before rounding), and where its letters begin, in pixels from the inner edge of that border. */
+internal data class CoverTagPlaces(val left: Int, val top: Int, val right: Int, val bottom: Int, val letters: Int, val lettersTop: Int)
+
+/**
+ * [letters] is the width of the letters as Android measures them, without the [spacing] after the last one, which a browser counts as
+ * a part of the word: the box is as wide as the browser's word with its paddings, 44 dp at least, and five wide letters may be wider
+ * than the page: then they stick out on both sides. The letters themselves stand in the middle (`text-align:center`, for which
+ * Chromium does not count the space after the last letter: seen in the captures at 130 % and 200 %, where the half of it is a pixel).
+ * The box is as high as the letters' size (`line-height:1`) and the paddings, added before they are rounded: 71 px at 2.625, not
+ * 18 + 34 + 18. The letters stay under the upper padding, as on the web: in the middle of the box, the spare pixel would push them down.
+ */
+internal fun Density.coverTagPlaces(width: Float, height: Float, letters: Int, spacing: Float): CoverTagPlaces {
+    val home = BitikDimens.Home
+    val wide = max(home.coverTagMinWidth.toPx(), letters + spacing + 2 * home.coverTagPaddingH.toPx())
+    val high = BitikType.coverTag.fontSize.toPx() + 2 * home.coverTagPaddingV.toPx()
+    val left = (width - wide) / 2
+    val top = height - home.coverPaddingBottom.toPx() - high
+    return CoverTagPlaces(
+        left.roundToInt(), top.roundToInt(), (left + wide).roundToInt(), (top + high).roundToInt(),
+        letters = ((width - letters) / 2).roundToInt(), lettersTop = (top + home.coverTagPaddingV.toPx()).roundToInt(),
+    )
 }
 
 /** `.cov-pg.has-img`: the file's first page and the type in a small chip on it. */
