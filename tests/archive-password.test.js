@@ -558,16 +558,18 @@ test('two files being unpacked at once: the end of one does not cut off the othe
   const solid = fixture('rar5-solid.rar'), flip = b => { const c = Buffer.from(b); c[0] ^= 1; return c; }, open = p => p.evaluate(() => window.__libs);
   const packed = (name, pw) => ({ name, size: 4096, packed: solid.subarray(68, 445), method: 5, dict: 3, crc: 2115220166, pw });
   const click = (p, name) => p.locator('.arc-list li', { hasText: name }).first().click(), up = p => p.evaluate(() => { window.bitikBack(); });
-  for (const pw of [PW, undefined]) {
-    const page = await start('i.rar', rar5([{ name: 'papka/buzuq.txt', data: 'x'.repeat(40), pw, spoil: flip }, packed('papka/katta.zzz', pw), packed('boshqa.zzz', pw)]), { seed: SLOW + LIBS }), list = pw ? 0 : 1;
+  // locked, not locked, and with a broken header in place of the end: that one libarchive lists and unpacks from beginning to end
+  const lost = Buffer.concat([Buffer.alloc(4), Buffer.from([3, 9, 0, 0])]);
+  for (const [pw, list] of [[PW, 0], [undefined, 0], [undefined, 1]]) {
+    const whole = b => list ? Buffer.concat([b.subarray(0, -8), lost]) : b, page = await start('i.rar', whole(rar5([{ name: 'papka/buzuq.txt', data: 'x'.repeat(40), pw, spoil: flip }, packed('papka/katta.zzz', pw), packed('boshqa.zzz', pw)])), { seed: SLOW + LIBS });
     if (pw) await enter(page, pw);
     await click(page, 'papka'); await click(page, 'buzuq.txt'); await up(page); await click(page, 'boshqa.zzz');
     await page.waitForFunction(() => /buzilgan/.test((document.querySelector('.toast') || {}).textContent), null, { timeout: 20000 });
     assert.equal(await page.textContent('#vName'), 'i.rar', 'the other one was there first: the test proves nothing');
     await page.waitForFunction(() => document.querySelector('#vName').textContent === 'boshqa.zzz', null, { timeout: 20000 });
-    await back(page); assert.equal(await open(page), list);          // of an archive that is not locked libarchive has the list too
-    await click(page, 'papka'); await click(page, 'katta.zzz'); if (pw) await page.waitForFunction(() => window.__libs === 1); await up(page);
-    await click(page, 'boshqa.zzz'); if (pw) await page.waitForFunction(() => window.__libs === 2);
+    await back(page); assert.equal(await open(page), list, 'the one with the list stays');
+    await click(page, 'papka'); await click(page, 'katta.zzz'); if (!list) await page.waitForFunction(() => window.__libs === 1); await up(page);
+    await click(page, 'boshqa.zzz'); if (!list) await page.waitForFunction(() => window.__libs === 2);
     await up(page); assert.equal(await page.locator('#home').isVisible(), true); assert.equal(await open(page), 0, 'left while they were unpacked');
     await page.waitForTimeout(1500); assert.equal(await open(page), 0); quiet(page); await page.context().close();
   }
