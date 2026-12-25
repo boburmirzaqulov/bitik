@@ -163,7 +163,9 @@ internal class SubPixel {
  * and the [border] under it (`min-height` with `box-sizing:border-box`), more when its [content] needs more; all before rounding.
  * [given] is what its parent asks of it at least: [PixelRows], which rounds the row's two ends, or [rowMinHeight] for one that stands alone.
  *
- * A row that needs no more than its least height has the height it is given; one that needs more has its own, rounded.
+ * A row that needs no more than its least height has the height it is given; one that needs more has its own, rounded. Where a caller
+ * made the row higher than both (`heightIn`), which is more than the rounding of its ends can, that is its height, before rounding too:
+ * the rows after it would begin where it had ended without that, and its things stand in the middle of what is seen.
  *
  * Where a thing stands in it, [of], is counted in the row as it is before rounding, and from where the row really [begins]
  * ([ExactHeight.begins]: what [PixelRows] say, nothing for a row alone), not from the whole pixel it was put on. In a browser's menu
@@ -171,10 +173,11 @@ internal class SubPixel {
  * the first (which begins on its pixel) and 30 px under the second (which begins half a pixel before its own).
  */
 internal class RowMiddle(least: Float, private val padding: Float, private val border: Int, content: Float, given: Int, private val begins: Float = 0f) {
+    private val own = max(least, content + 2 * padding + border)
+    private val grown = own > least + .01f
     /** The height before rounding. */
-    val exact: Float = max(least, content + 2 * padding + border)
-    private val grown = exact > least + .01f
-    val height: Int = if (grown) max(exact.roundToInt(), given) else if (given == 0) exact.roundToInt() else given
+    val exact: Float = if (given >= own + 1) given.toFloat() else own
+    val height: Int = if (grown) max(own.roundToInt(), given) else if (given == 0) own.roundToInt() else given
 
     /** The top of a thing [size] pixels high in the middle of the row, from the row's whole pixel, before rounding. */
     fun of(size: Float): Float = begins + padding + (exact - 2 * padding - border - size) / 2

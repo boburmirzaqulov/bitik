@@ -320,4 +320,32 @@ class HomeComponentsTest {
         assertEquals(text, broken())
         assertEquals("1-\na", withHardBreaks("1-\na", "1-\na", listOf(0, 3)), "a break that is there is not doubled")
     }
+
+    /** Only the beginning of a name without an end is laid out; whatever is left out, "…" says so. */
+    @Test fun `a text that is not read to its end ends in dots`() {
+        val asked = ArrayList<Int>()
+        fun shown(text: String, wide: (String) -> Boolean) = shortened(text, 8, 32) { asked += it.length; wide(it) }
+        assertEquals("a".repeat(8), shown("a".repeat(8)) { true })
+        assertEquals(emptyList<Int>(), asked, "a text of a usual length is not measured")
+        assertEquals("a".repeat(8) + "…", shown("a".repeat(10_000)) { true }); assertEquals(listOf(8), asked)
+        // letters without a width: more of them, to the end if it is near
+        asked.clear()
+        assertEquals("a.pdf${"\u200B".repeat(15)}.apk", shown("a.pdf${"\u200B".repeat(15)}.apk") { false }); assertEquals(listOf(8, 16), asked)
+        asked.clear()
+        assertEquals("a.pdf${"\u200B".repeat(27)}…", shown("a.pdf${"\u200B".repeat(500)}.apk") { false }); assertEquals(listOf(8, 16), asked, "at the end nothing is asked any more")
+    }
+
+    /** What a reader has as one letter is left out as a whole, not in the middle. */
+    @Test fun `a text is shortened between two letters`() {
+        fun cut(text: String) = shortened(text, 8, 8) { true }
+        assertEquals("1234567…", cut("1234567\uD83D\uDE00 emoji"))
+        assertEquals("123456\uD83D\uDE00…", cut("123456\uD83D\uDE00 emoji"))
+        assertEquals("1234567…", cut("1234567e\u0301\u0323 accents"))
+        val family = "\uD83D\uDC69\u200D\uD83D\uDC67"
+        assertEquals("12345…", cut("12345$family family"), "cut between the joiner and the second face")
+        assertEquals("1234567…", cut("1234567$family family")); assertEquals("123456…", cut("123456$family family"))
+        // an accent for ever is no reason to show nothing; half an emoji is never shown
+        assertEquals("a" + "\u0301".repeat(7) + "…", cut("a" + "\u0301".repeat(500)))
+        assertEquals("a" + "\uD83D\uDC69\u200D".repeat(2) + "…", cut("a" + "\uD83D\uDC69\u200D".repeat(500)))
+    }
 }

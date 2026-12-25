@@ -189,6 +189,10 @@ class ComponentsTest {
         // a row that text made higher has its own height
         val grown = RowMiddle(least = 168f, padding = 21f, border = 2, content = 124.945f, given = 168)
         assertEquals(169, grown.height); assertEquals(168.945f, grown.exact, .001f); assertEquals(41, grown.of(84f).roundToInt(), "41.47: the switch at 130 %")
+        // its caller made it higher than it is (`heightIn`): that is its height before rounding too, or the next row begins inside it
+        fun higher(content: Float, given: Int) = RowMiddle(least = 136.5f, padding = 10.5f, border = 2, content = content, given = given).let { Triple(it.exact, it.height, it.of(73.5f)) }
+        assertEquals(Triple(315f, 315, 119.75f), higher(73.5f, 315)); assertEquals(Triple(315f, 315, 119.75f), higher(150f, 315))
+        assertEquals(173f to 173, higher(150f, 137).let { it.first to it.second }, "but not when the texts need more")
         // nobody gave it a height: its own, on a whole pixel
         assertEquals(137, RowMiddle(136.5f, 10.5f, 2, 20f, given = 0).height)
     }
