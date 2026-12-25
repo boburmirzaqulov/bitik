@@ -396,6 +396,8 @@ svg.i{width:22px;height:22px;flex:none}
 .arc-sum{font-size:var(--sp13,13px);color:var(--muted);padding:0 0 10px;font-variant-numeric:tabular-nums}
 /* a word wider than the widest toast (a file's name without spaces) is broken, not written on past the toast's edge */
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--chrome);padding:10px 16px;border-radius:10px;font-size:var(--sp14,14px);z-index:40;max-width:calc(100vw - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25);overflow-wrap:break-word}
+/* A long message (what is wrong with a file in an archive) may be as wide as max-width lets it, at the normal size too. (Why others are not: below.) */
+.toast.wide{width:max-content}
 /* Larger text: the toast may be as wide as the screen less 16 px on each side. (From "left:50%" a message has only the right
    half of the screen to grow into, so it is never wider than half of it unless one word is: an accident, kept at the normal
    size.) Placed from both edges and put in the middle by its margins, as the editor's. And a toast higher than a low window scrolls. */
@@ -805,9 +807,9 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 const fmtSize = n => { if (!(n >= 0)) return ''; const u = ['B','KB','MB','GB']; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return (i ? n.toFixed(n < 10 ? 1 : 0) : n).toString().replace('.', ',') + ' ' + u[i]; };
 const UZ_M = ['yan','fev','mar','apr','may','iyun','iyul','avg','sen','okt','noy','dek'];
 let toastT;
-function toast(m, action, onAction, ms){
+function toast(m, action, onAction, ms, wide){
   let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
-  t.textContent = m; t.hidden = false; clearTimeout(toastT);
+  t.textContent = m; t.classList.toggle('wide', !!wide); t.hidden = false; clearTimeout(toastT);
   if (action) { const b = document.createElement('button'); b.className = 'tact'; b.textContent = action; b.onclick = () => { t.hidden = true; clearTimeout(toastT); onAction(); }; t.appendChild(b); }
   toastT = setTimeout(() => t.hidden = true, ms || 3000);
 }
@@ -3283,7 +3285,7 @@ const decodeName = bytes => { try { return new TextDecoder('utf-8', { fatal: tru
    unpacking; the next question starts it again with the passwords that were right. They are kept in this closure and nowhere else.
    Of a RAR that is not locked it only compares what libarchive unpacked with the checksums: libarchive hands out a damaged file without a word. */
 function rarReader(blob){
-  let known = [], w = null, n = 0, turn = 0, wait = new Map(); const libs = new Set();          // libs: one for each file that is being unpacked
+  let known = [], fits = [], w = null, n = 0, turn = 0, wait = new Map(); const libs = new Set();          // libs: one for each file that is being unpacked
   const send = (op, more) => new Promise((ok, no) => { const id = ++n; wait.set(id, { ok, no }); w.postMessage({ id, op, ...more }); });
   const rest = () => { turn++; stop(); };
   const stop = () => { if (w) w.terminate(); libs.forEach(l => l.close()); w = null; const left = wait; wait = new Map(); left.forEach(p => p.no(new Error('encrypt closed'))); };
@@ -3292,20 +3294,27 @@ function rarReader(blob){
       w = new Worker('rarworker.js'); const own = w;
       w.onmessage = e => { const p = wait.get(e.data.id); wait.delete(e.data.id); if (p) { if (e.data.error) p.no(new Error(e.data.error)); else p.ok(e.data.ok); } };
       w.onerror = () => { if (own === w) { const left = wait; rest(); left.forEach(p => p.no(new Error('lib rarworker'))); } };
-      if (op !== 'look') { await Promise.all([send('look', { blob }), ...known.map(k => send('open', k))]); if (own !== w) throw new Error('encrypt closed'); }
+      if (op !== 'look') { await Promise.all([send('look', { blob, fits }), ...known.map(k => send('open', k))]); if (own !== w) throw new Error('encrypt closed'); }
     }
     return send(op, more);
   }
-  async function get(i){
-    const r = await ask('take', { i }), now = turn;
-    if (r.blob) return r.blob;
-    let out = null, unable = false;
+  /* trial: with the password that was just entered, and no other */
+  async function get(i, trial){
+    const came = r => { fits = r.fits || fits; return r.blob; };          // fits: which password opened what, for the next worker
+    for (const not = [];;) {
+      const r = await ask('take', { i, not, trial });
+      if (r.blob) return came(r);
+      try { return came(await unpack(i, r)); } catch (e) { if (!r.more || !/^password/.test(e.message)) throw e; not.push(r.pw); }          // the next one that is known
+    }
+  }
+  async function unpack(i, r){
+    const now = turn; let out = null, unable = false;
     const lib = libReader(r.mini, 'a.rar'); libs.add(lib);
     try { const all = (await lib.open()).files; out = await all[all.length - 1].get(); }
     catch (e) { unable = /not supported|unsupported|unavailable/i.test(String(e && e.message)); }
     finally { lib.close(); libs.delete(lib); }
     if (now !== turn) throw new Error('encrypt closed');          // or the question below would start the worker again
-    return (await ask('check', { i, blob: out, unable })).blob;
+    return ask('check', { i, blob: out, unable, pw: r.pw });
   }
   return {
     rest,
@@ -3322,7 +3331,7 @@ function rarReader(blob){
     async open(password, i){
       const r = await ask('open', { password, i });
       let bad = null, by;
-      for (const k of r.check) { try { await get(k); by = k; bad = null; break; } catch (e) { bad = e; } }
+      for (const k of r.check) { try { await get(k, true); by = k; bad = null; break; } catch (e) { bad = e; } }
       if (bad) throw bad;
       known = (i == null ? [] : known).concat({ password, i, sure: r.sure || by != null, by });
       const list = r.files && r.files.map(f => ({ path: f.path, size: f.size, date: f.date ? new Date(f.date) : null, rar: f.i, get: () => get(f.i) })).filter(f => !junk(f.path));
@@ -3465,7 +3474,8 @@ VIEW.archive = async function(){
   return () => restArchive(arc);
 };
 function stripCur(){ const { d, buf, restore, arc, ...f } = cur; return f; }
-const sayCut = files => { if (files.cut) toast(T('Arxiv töliq emas: ayrim fayllar yöq yoki oçilmasligi mumkin.'), null, null, 6000); };
+const arcToast = text => toast(text, null, null, 6000, true);          // these messages are long: more time, and the whole width
+const sayCut = files => { if (files.cut) arcToast(T('Arxiv töliq emas: ayrim fayllar yöq yoki oçilmasligi mumkin.')); };
 /* note: what was wrong with the last one. f: the one file it is for, when that has another password than the rest, or was the first locked one to be opened */
 function askArchivePassword(note, f){
   const me = cur, a = me.arc || me.arcPending, turn = me.arcAsk = {}, gone = () => cur !== me || me.arcAsk !== turn;          // closed, or Back to the list
@@ -3488,7 +3498,7 @@ function askArchivePassword(note, f){
       me.arc = me.arc ? Object.assign(me.arc, { files, tree: buildTree(files) }) : { ...a, files, tree: buildTree(files), encrypted: false };
       if (me.arcPath) { const path = me.arcPath; me.arcPath = null; await walkEntries(me, path); if (gone()) return; reportOpen(); }
       renderArchive();
-      if (me.arcNote) toast(me.arcNote, null, null, 6000); else if (!f) sayCut(files);
+      if (me.arcNote) arcToast(me.arcNote); else if (!f) sayCut(files);
     } catch (err) {
       if (a.lib) a.lib.close();
       if (gone()) return;
@@ -3527,7 +3537,7 @@ function renderArchive(){
       const text = entryError(a, err);
       if (asksPassword(a, err)) { me.arcPath = [splitPath(f.path).flat().join('/')]; askArchivePassword(text, f); reportOpen(); return; }          // then the file itself opens
       if (!text) console.error(err);
-      logOpenErr('archive.extract', err); renderArchive(); toast(text || T('Bu faylni arxivdan çiqarib bölmadi.'), null, null, text ? 6000 : 0); return;
+      logOpenErr('archive.extract', err); renderArchive(); if (text) arcToast(text); else toast(T('Bu faylni arxivdan çiqarib bölmadi.')); return;
     }
     if (cur !== me) return;
     STACK.push({ f: stripCur(), arc: a });

@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const app = require('./lib/app');
+const L = require('./lib/textsize');
 const { rar5, rar4, lz4, name4, zip, crc32 } = require('./lib/archives');
 
 let browser;
@@ -303,6 +304,37 @@ test('files under two passwords: the second is asked for when its file is opened
   await page.context().close();
 });
 
+test('two passwords where the archive does not say which file has which: the second is asked for once, and no file comes out of a wrong one', { timeout: 300000 }, async () => {
+  const flip = b => { const c = Buffer.from(b); c[c.length >> 1] ^= 1; return c; }, TWO = 'ikkinchi';
+  const text = Buffer.from(NUMBERS), four = fixture('rar3-seektest.rar'), five = fixture('rar5-solid.rar');
+  const packed4 = { data: text, packed: four.subarray(64, 154), method: 5, dict: 1 }, packed5 = { size: 4096, packed: five.subarray(68, 445), method: 5, dict: 3, crc: 2115220166 };
+  /* Every file with a salt of its own, so nothing but trying tells; "teng" shares one with "b2" */
+  const set = (packed, more) => [{ name: 'a1.txt', data: 'a1', pw: PW, salt: 'a1' }, { name: 'a2.txt', data: 'birinchi parol ostida', pw: PW, salt: 'a2' },
+    { name: 'b1.txt', data: 'ikkinchi parol ostida, bir', pw: TWO, salt: 'b1' }, { name: 'b2.txt', data: 'ikkinchi parol ostida, ikki', pw: TWO, salt: 'b2' }, { name: 'b3.zzz', ...packed, pw: TWO, salt: 'b3' }, { name: 'a3.zzz', ...packed, pw: PW, salt: 'a3' },
+    { name: 'teng.txt', data: 'b2 bilan birga yopilgan, buzilgan', pw: TWO, salt: 'b2', spoil: flip }, { name: 'buzuq.txt', data: 'alohida yopilgan va buzilgan', pw: TWO, salt: 'x', spoil: flip }, { name: 'uch.txt', data: 'uchinchi', pw: 'uchinchi', salt: 'c' }].map(e => ({ ...e, ...more }));
+  for (const [what, buf] of [['RAR4', rar4(set(packed4))], ['RAR4, some files open', rar4([{ name: 'ochiq.txt', data: 'ochiq' }, ...set(packed4)])], ['RAR5, no check value', rar5(set(packed5, { check: false, lg2: 4 }))]]) {
+    const page = await start('2.rar', buf), mixed = /open/.test(what);
+    if (mixed) await tap(page, 'a1.txt'); await enter(page, PW); if (mixed) { assert.equal(await app.text(page), 'a1', what); await back(page); }
+    const opens = async (name, body) => {
+      await tap(page, name); assert.equal(await asks(page), 0, what + ': asked again for ' + name); assert.equal(await toast(page), '', what + ': ' + name);
+      assert.equal(await page.textContent('#vName'), name, what); if (body) assert.equal(await app.text(page), body, what); await back(page);
+    };
+    await opens('a2.txt', 'birinchi parol ostida'); await opens('a3.zzz');
+    await tap(page, 'b1.txt'); assert.match(await app.text(page), UNSURE, what); assert.equal(await asks(page), 1);
+    await enter(page, 'xato'); assert.match(await app.text(page), UNSURE, what);
+    await enter(page, TWO); assert.equal(await app.text(page), 'ikkinchi parol ostida, bir', what); await back(page);          // each Back starts the worker anew
+    await opens('b2.txt', 'ikkinchi parol ostida, ikki'); await opens('b3.zzz'); await opens('a2.txt', 'birinchi parol ostida'); await opens('a3.zzz'); await opens('b1.txt', 'ikkinchi parol ostida, bir');
+    // damaged: when a file that was locked together with it came out, the password is known to be right, also to the next worker
+    await tap(page, 'teng.txt'); assert.match(await toast(page), DAMAGED, what); assert.equal(await asks(page), 0, what);
+    // when nothing tells, both are named and the right password is not called wrong; the rest opens as before
+    await tap(page, 'buzuq.txt'); assert.match(await app.text(page), UNSURE, what); await enter(page, TWO); assert.match(await app.text(page), UNSURE, what); await back(page);
+    await page.evaluate(() => { document.querySelector('.toast').hidden = true; });
+    await tap(page, 'uch.txt'); assert.match(await app.text(page), UNSURE, what); await enter(page, TWO); assert.match(await app.text(page), UNSURE, what); await enter(page, 'uchinchi'); assert.equal(await app.text(page), 'uchinchi', what); await back(page);
+    await opens('b3.zzz'); await opens('a2.txt', 'birinchi parol ostida'); await opens('uch.txt', 'uchinchi'); if (mixed) await opens('ochiq.txt', 'ochiq');
+    quiet(page); await page.context().close();
+  }
+});
+
 test('ZIP: ZipCrypto and AES as before; the password is tried on a file that is locked', { timeout: 180000 }, async () => {
   for (const enc of ['zipcrypto', 'aes']) for (const first of [[], [{ name: 'ochiq.txt', data: 'ochiq' }], [{ name: 'bosh.txt', data: '' }]]) {
     const page = await start('z.zip', zip([...first, ...files(PW, { enc })])), what = enc + ' ' + (first[0] || {}).name;
@@ -521,6 +553,27 @@ test('after Android stopped the app: the password again, then the file that was 
   await enter(page, PW); assert.equal(await page.textContent('#vName'), 'ikki.txt'); await back(page);
   await back(page); await tap(page, 'salom.txt'); await back(page); await clean();
   quiet(page); await page.context().close();
+});
+
+test('a long message about a file in an archive has the width of the screen; other toasts are as they were', { timeout: 180000 }, async () => {
+  const buf = rar5([{ name: 'davomi.txt', data: 'x', pw: PW, splitAfter: true }, ...files(PW)], { volume: true });
+  const box = page => page.evaluate(() => { const t = document.querySelector('.toast'), r = t.getBoundingClientRect(), s = getComputedStyle(t), g = document.createRange(); g.selectNodeContents(t);
+    return { left: r.left, right: r.right, width: r.width, top: r.top, bottom: r.bottom, lines: new Set([...g.getClientRects()].map(x => Math.round(x.top))).size, over: t.scrollWidth > t.clientWidth, colours: s.color + s.backgroundColor }; });
+  for (const width of [360, 420]) for (const dark of [false, true]) for (const scale of [1, 1.3, 2]) {
+    const what = `${width} px, ${scale * 100} %, ${dark ? 'dark' : 'light'}`;
+    const page = await L.openAt(browser, 'index.html', scale, { viewport: { width, height: 800 }, dark });
+    await give(page, 'v.rar', buf); await enter(page, PW); await tap(page, 'davomi.txt'); assert.match(await toast(page), SPLIT, what);
+    const b = await box(page);
+    assert.ok(b.left >= 15.4 && b.right <= width - 15.4 && Math.abs(b.left - (width - b.right)) < 1, `${what}: from ${b.left} to ${b.right}`);
+    assert.ok(b.width > width * .8, `${what}: ${b.width} px wide`); assert.ok(!b.over && b.top >= 0 && b.bottom <= 800, what);
+    if (scale === 1) assert.ok(b.lines <= 4, `${what}: ${b.lines} lines`);
+    // the next toast that is not one of these has the width it always had
+    if (scale === 1) {
+      await give(page, 'z.zip', zip([{ name: 'a.txt', data: 'bir', enc: 'aes', pw: PW }, { name: 'g.txt', data: 'ikkinchi parol ostida', enc: 'aes', pw: 'boshqa' }])); await enter(page, PW); await tap(page, 'g.txt');
+      assert.equal(await toast(page), 'Bu faylni arxivdan çiqarib bölmadi.'); const o = await box(page); assert.ok(o.width <= width / 2 + .6, `${what}: another toast is ${o.width} px wide`);
+    }
+    await page.context().close();
+  }
 });
 
 test('the journal says what kind of trouble it was, without a name; the messages are there in every language', { timeout: 120000 }, async () => {
