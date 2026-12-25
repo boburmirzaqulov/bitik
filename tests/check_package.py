@@ -168,6 +168,7 @@ OWN_ASSETS = {
     'i18n.js': [SOURCE_ROOT + 'web/i18n-dict.js', SOURCE_ROOT + 'web/i18n-core.js'],
     'imgworker.js': [SOURCE_ROOT + 'web/imgworker.js'],
     'mirror.js': [SOURCE_ROOT + 'web/mirror.js'],
+    'rarworker.js': [SOURCE_ROOT + 'web/rarworker.js'],
     'safe.js': [SOURCE_ROOT + 'web/safe.js'],
     'textsize.js': [SOURCE_ROOT + 'web/textsize.js'],
     'theme.js': [SOURCE_ROOT + 'web/theme.js'],
