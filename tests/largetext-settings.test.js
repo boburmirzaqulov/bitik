@@ -6,6 +6,8 @@
    What neither can see is asserted beside it: where the value of a row stands, that a switch stays where it is, how the
    theme buttons and the buttons of Diagnostika wrap, that a dialog taller than the screen scrolls.
    One page serves a whole test: language, width, theme and the phone's font size are changed on it.
+   At the end, 100 %: the rules that apply there are those of the version before large text (tests/lib/css-at-100.js reads the
+   sources), and the pages are laid out as with those rules on a phone's screen (tests/lib/at-100.js).
    LT_SHOTS=<folder> writes a picture of every state at every size (to look at; never committed). */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,6 +17,8 @@ const app = require('./lib/app');
 const { openNative } = require('./lib/native');
 const L = require('./lib/textsize');
 const { judge } = require('./lib/textsize-more');
+const C = require('./lib/css-at-100');
+const A = require('./lib/at-100');
 
 let browser;
 before(async () => { app.requireBuild(); browser = await L.launch(); if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true }); });
@@ -54,6 +58,8 @@ test('Settings: nothing is clipped, overlaps, leaves the screen or gets harder t
     // "конфиденциальности" from 130 % on; no button of the theme may be among them (they go under each other instead)
     for (const [percent, { look }] of Object.entries(r)) assert.deepEqual(look.filter(l => !/^broken: "конфиденциальности" in span\.s-l/.test(l)), [], `${name} at ${percent} %`);
   });
+  // the small steps too: a rule that gives way at a length of so many letters does so at 115 % on one phone and at 150 % on another
+  await matrix(page, name => judge(page, '#settings', { scales: [1.15, 1.5], shot: shot('settings-' + name) }), { themes: ['light'] });
   if (SHOTS) for (const lang of ['ru', 'kaa']) for (const scale of [1.3, 2]) {          // the whole list in one picture: the screen is too short for it
     await page.evaluate(l => I18N.setLang(l), lang); await page.setViewportSize({ width: 320, height: 1500 }); await L.setPhone(page, scale);
     await page.screenshot({ path: path.join(SHOTS, `settings-whole-${lang}-320-${scale * 100}.png`) });
@@ -133,6 +139,12 @@ test('a row with a value: above 100 % the value goes under the text when the tex
     if (lines === 1) assert.ok(g.value.r > g.row.r - 42 + 5 && high === 1, `${value}: one line that goes on under the arrow: ${g.value.r - g.row.r}, ${high} line(s)`);
     else assert.ok(high >= 2, `${value}: wraps (${high} lines)`);
   }
+  // a value that is ONE word wider than the whole row is broken at the row's right padding: it does not push the row out of its card
+  // (which would scroll sideways) or run on under the edge
+  await page.evaluate(() => { document.querySelector('#langVal span').textContent = 'Qaraqalpaqshaqaraqalpaqshaqaraqalpaqsha'; });
+  const long = await langRow(page), card = await page.evaluate(() => { const c = document.querySelector('#langRow').closest('.s-card'), m = document.querySelector('#setMain'); return [c.scrollWidth - c.clientWidth, m.scrollWidth - m.clientWidth]; });
+  assert.ok(long.value.r <= long.row.r - 12 + .6 && near(long.value.l, long.text.l) && long.value.h > 2 * 28, `a word wider than the row: ${JSON.stringify(long.value)} in ${JSON.stringify(long.row)}`);
+  assert.deepEqual(card, [0, 0], 'nothing scrolls sideways for it');
   // text and value stay together in the middle of a row that is higher than they need (a size just above 100 %, where both lines are lower than the row's 52 px)
   await page.evaluate(() => { document.querySelector('#langVal span').textContent = 'Русский'; document.querySelector('#langRow').style.minHeight = '140px'; });
   const g = await langRow(page);
@@ -185,6 +197,13 @@ test('the theme buttons: three beside each other or three under each other, and 
     }
   }, { themes: ['light'] });
   assert.ok(seen.row > 20 && seen.stack > 20, JSON.stringify(seen));
+  // The length at which they give way is the language's own (its longest word): on the common phone (360 px) at 130 % they stay
+  // beside each other in four languages, and only Karakalpak, whose "Sistemaǵa" is a fifth longer, puts them under each other.
+  // (With one length for all, every language had three lines there, 96 px more.)
+  await page.setViewportSize({ width: 360, height: HIGH }); await L.setPhone(page, 1.3);
+  const form = {};
+  for (const lang of LANGS) { await page.evaluate(l => I18N.setLang(l), lang); const { buttons: b } = await seg(); form[lang] = (near(b[0].t, b[2].t) ? 'row' : 'stack') + ' ' + await page.evaluate(() => document.documentElement.lang); }
+  assert.deepEqual(form, { uz: 'row uz', uzc: 'row uz-Cyrl', kaa: 'stack kaa', ru: 'row ru', en: 'row en' });
   // choosing works in both forms, and the choice is the one that looks chosen
   await page.setViewportSize({ width: 320, height: HIGH }); await L.setPhone(page, 2);
   await page.click('[data-theme-opt="dark"]');
@@ -210,6 +229,14 @@ test('the language menu: inside the screen at every size, and it scrolls when th
   assert.ok(m.t >= 8 - .6 && m.b <= 240 - 8 + .6 && m.l >= 8 - .6 && m.r <= 520 - 8 + .6 && m.scrolls, JSON.stringify(m));
   await page.locator('.bk-langmenu button').last().click();          // the last one can be reached and chosen
   assert.equal(await page.evaluate(() => I18N.lang), 'en');
+  // a name wider than the menu can be (a language yet to come; on Android 7-13 at 200 % the present ones come near): broken inside
+  // its row, the menu does not scroll sideways and stays on the screen
+  await page.setViewportSize({ width: 320, height: HIGH }); await page.click('#langRow'); await page.waitForSelector('.bk-langmenu');
+  await page.evaluate(() => { document.querySelector('.bk-langmenu button:nth-child(3) span').textContent = 'Qaraqalpaqshaqaraqalpaqshaqaraqalpaqsha'; document.dispatchEvent(new CustomEvent('bitik:text')); });
+  const name = await page.evaluate(() => { const m = document.querySelector('.bk-langmenu'), b = m.querySelector('button:nth-child(3)'), s = b.querySelector('span'), r = e => e.getBoundingClientRect();
+    return { menu: [r(m).left, r(m).right], sideways: m.scrollWidth - m.clientWidth, button: r(b).right, span: [r(s).right, r(s).height, parseFloat(getComputedStyle(s).fontSize)] }; });
+  assert.ok(name.menu[0] >= 8 - .6 && name.menu[1] <= 320 - 8 + .6 && name.sideways <= 0 && name.span[0] <= name.button - 12 + .6 && name.span[1] > 2 * name.span[2], JSON.stringify(name));
+  await page.keyboard.press('Escape');
   // opened on a phone that is already at 200 %, it is placed by its real size
   await page.setViewportSize({ width: 320, height: HIGH }); await page.click('#langRow');
   const at = await page.evaluate(() => { const r = document.querySelector('.bk-langmenu').getBoundingClientRect(); return [r.left, r.right, r.top, r.bottom]; });
@@ -231,7 +258,7 @@ async function openDiag(opts = {}) {
 }
 const diagButtons = page => page.evaluate(`(() => { ${boxes}
   const d = q('.dlg.diag'), a = q('.diag-acts');
-  return { dlg: box(d), acts: box(a), scrolls: d.scrollHeight > d.clientHeight + 1, buttons: [...a.querySelectorAll('.btn')].map(b => ({ ...box(b), text: b.textContent, wide: b.scrollWidth })) }; })()`);
+  return { dlg: box(d), acts: box(a), scrolls: d.scrollHeight > d.clientHeight + 1, journal: box(q('.diag-text')).h, buttons: [...a.querySelectorAll('.btn')].map(b => ({ ...box(b), text: b.textContent, wide: b.scrollWidth })) }; })()`);
 
 test('Diagnostika: the texts, the journal and the buttons at every size; a dialog taller than the screen scrolls and its buttons can be reached', T, async () => {
   const { page, n } = await openDiag();
@@ -256,18 +283,23 @@ test('Diagnostika: the texts, the journal and the buttons at every size; a dialo
         assert.ok(line.reduce((w, b) => w + b.w, 0) + 8 * (line.length - 1) <= m.acts.w + .6, `${what}: a line is wider than the dialog`);
       }
       for (const b of m.buttons) assert.ok(b.wide <= Math.ceil(b.w), `${what}: "${b.text}" is cut`);
-      // the journal's box shows as many lines as at 100 % at least (96 px of 12 px letters: four and a bit), however tall the rest is
-      const box = await page.evaluate(() => { const e = document.querySelector('.diag-text'); return e.clientHeight / parseFloat(getComputedStyle(e).lineHeight); });
-      assert.ok(box >= 4, `${what}: ${box.toFixed(1)} lines of the journal`);
+      // the journal's box keeps its least height (96 px, as at 100 %: it does not grow with the letters and push the buttons out)
+      // and has what the dialog can spare beyond it
+      assert.ok(m.journal >= 96 - .6, `${what}: a journal box of ${m.journal} px`);
+      if (!m.scrolls) for (const b of m.buttons) assert.ok(b.b <= m.dlg.b - 18 + .6, `${what}: nothing scrolls and "${b.text}" ends at ${b.b}, the dialog at ${m.dlg.b}`);
       if (lines.length > 1) assert.ok(lines[0][0].l > m.acts.l + 1 || lines[0].length === 1, `${what}: the buttons are not stretched over the line`);
     }
+    // smaller text: no button is lower than at 100 % (the shared rule of .btn sees to it; here it is only held to it)
+    await L.setPhone(page, 1); const high = (await diagButtons(page)).buttons.map(b => b.h);
+    await L.setPhone(page, .85); (await diagButtons(page)).buttons.forEach((b, i) => assert.ok(b.h >= high[i] - .5, `${name} at 85 %: "${b.text}" is ${b.h} px high, ${high[i]} at 100 %`));
     await L.setPhone(page, 1); await page.keyboard.press('Escape');
   });
-  // 320 px at 200 %, Russian: taller than the screen. It scrolls, the last button comes into view and works
+  // 320 px at 200 %, Russian, with the note that the copy of the data differs: taller than the screen, also with the journal's
+  // box at its least. It scrolls, the last button comes into view and works
   await page.emulateMedia({ colorScheme: 'light' }); await page.setViewportSize({ width: 320, height: HIGH }); await page.evaluate(() => I18N.setLang('ru')); await L.setPhone(page, 2);
   await page.click('#diagBtn'); await page.waitForSelector('[data-sync]:not([hidden])', { timeout: 12000 });
   let m = await diagButtons(page);
-  assert.ok(m.scrolls && m.buttons[2].t > m.dlg.b, 'this case is meant to be taller than the screen: ' + JSON.stringify(m));
+  assert.ok(m.scrolls && m.buttons[2].t > m.dlg.b && near(m.journal, 96), 'this case is meant to be taller than the screen: ' + JSON.stringify(m));
   assert.deepEqual(m.buttons.map(b => near(b.r, m.acts.r)), [true, true, true], 'each button on a line of its own, at the right');
   await page.locator('.diag-acts [data-a="close"]').scrollIntoViewIfNeeded();
   m = await diagButtons(page);
@@ -298,6 +330,54 @@ test('Diagnostika on a low screen and on Android 7-13: still inside the screen, 
   await page.context().close();
 });
 
+/* Diagnostika as most people open it: errors of the page in the journal, no note about the copy of the data. */
+async function openPlainDiag(opts) {
+  const page = await openSettings(opts);
+  await page.evaluate(() => { logErr('viewer.pdf', new Error('Invalid PDF structure: the cross-reference table could not be read')); logErr('thumbs.draw', new TypeError('Cannot read properties of undefined')); });
+  return page;
+}
+
+test('Diagnostika: the journal\'s box gives way down to its 96 px, so that at 200 % on a 320 px phone the dialog and its buttons are whole', T, async () => {
+  // While the box's least height grew with the letters (192 px at 200 %), the Russian dialog was 646 px high in the 608 px it
+  // has: "Закрыть" was half cut, and the dialog scrolled around a box that scrolls.
+  const page = await openPlainDiag({ viewport: { width: 320, height: HIGH } });
+  await matrix(page, async name => {
+    await L.setPhone(page, 2);
+    await page.click('#diagBtn'); await page.waitForSelector('.dlg.diag');
+    const m = await diagButtons(page), lines = await page.evaluate(() => { const e = document.querySelector('.diag-text'); return e.clientHeight / parseFloat(getComputedStyle(e).lineHeight); });
+    assert.ok(!m.scrolls && m.buttons[2].b <= m.dlg.b - 18 + .6 && m.dlg.b <= HIGH - 16 + .6, `${name}: all of it in the screen at 200 %: ${JSON.stringify(m)}`);
+    // what the rest leaves is the journal's: more than four of its lines (154 px in Russian on 320 px, the tightest)
+    assert.ok(m.journal >= 150 && lines >= 4, `${name}: a journal box of ${m.journal} px, ${lines.toFixed(1)} lines`);
+    await page.keyboard.press('Escape'); await L.setPhone(page, 1);
+  }, { themes: ['light'] });
+  await page.context().close();
+});
+
+test('Diagnostika at 100 % in a window too low for it (a phone lying on its side): it scrolls, and the last button is reached', T, async () => {
+  // An old fault, not of large text: the dialog did not scroll, and in Russian in a window of 320 x 320 px "Закрыть" ended 25 px
+  // under it, where no finger gets. Mended with large text because the same rule serves both.
+  const page = await openPlainDiag({ viewport: { width: 320, height: 320 }, lang: 'ru' });
+  await page.click('#diagBtn'); await page.waitForSelector('.dlg.diag');
+  let m = await diagButtons(page);
+  assert.ok(m.dlg.t >= 16 - .6 && m.dlg.b <= 320 - 16 + .6, `the dialog at ${m.dlg.t}..${m.dlg.b}`);
+  assert.ok(m.scrolls && near(m.journal, 96) && near(m.buttons[2].b - m.dlg.b, 24.7, 1), `"Закрыть" ends 25 px under a dialog that scrolls now: ${JSON.stringify(m)}`);
+  await page.locator('.diag-acts [data-a="close"]').scrollIntoViewIfNeeded();
+  m = await diagButtons(page);
+  assert.ok(m.buttons[2].b <= m.dlg.b + .6 && m.buttons[2].t >= m.dlg.t, `the last button is inside the dialog after scrolling: ${JSON.stringify(m.buttons[2])}`);
+  await page.click('.diag-acts [data-a="close"]');
+  assert.equal(await page.locator('.dlg.diag').count(), 0);
+  // where it has room it is what it was: as high as its content, nothing to scroll, the journal with what is left
+  for (const [width, height] of [[640, 320], [360, HIGH]]) {
+    await page.setViewportSize({ width, height });
+    await page.click('#diagBtn'); await page.waitForSelector('.dlg.diag');
+    m = await diagButtons(page);
+    assert.ok(!m.scrolls && m.journal > 96 && m.buttons[2].b <= m.dlg.b - 18 + .6, `${width} x ${height}: ${JSON.stringify(m)}`);
+    await page.keyboard.press('Escape');
+  }
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
+
 /* ================= the licences page ================= */
 
 test('the licences page: the Back button keeps its size, the title wraps, a licence can be opened and read', T, async () => {
@@ -320,7 +400,80 @@ test('the licences page: the Back button keeps its size, the title wraps, a lice
     }
   }, { langs: ['uz', 'ru', 'kaa'] });
   await judge(page, 'body', { scales: [2], android: 13, ignore: [/^broken word: .* in p\.src/] });
+  // The title, the first line and the second heading are written in the alphabet of the rest of the app (ç, ş: since 3.2.0; this
+  // page had kept "Ochiq", "shriftlardan" and "Shriftlar"). That is also how the dictionary knows them, so they are in the
+  // language of the app now, like the page's other heading always was.
+  const words = async lang => { await page.evaluate(l => I18N.setLang(l), lang); return page.evaluate(() => [document.querySelector('.top h1').textContent, document.querySelector('p.intro').textContent.split(' ').slice(0, 4).join(' '), ...[...document.querySelectorAll('main h2')].map(h => h.textContent)]); };
+  assert.deepEqual(await words('uz'), ['Oçiq kodli litsenziyalar', 'Bitik quyidagi oçiq kodli', 'Kutubxonalar', 'Şriftlar']);
+  assert.deepEqual(await words('ru'), ['Лицензии открытого ПО', 'Bitik использует следующие программы', 'Библиотеки', 'Шрифты']);
+  assert.doesNotMatch(await page.evaluate(() => document.querySelector('.top').textContent + document.querySelector('p.intro').textContent + [...document.querySelectorAll('main h2')].map(h => h.textContent)), /[Oo]chiq|[Ss]hrift/);
   assert.deepEqual(page.errors, []);
   await page.context().close();
 });
 const innerWidth = page => page.viewportSize().width;
+
+/* ================= 100 % ================= */
+
+const FILES = ['web/index.html', 'web/licenses.html', 'web/i18n-core.js'];
+
+test('at 100 % the rules of Settings, Diagnostika, the language menu and the licences page are those of the version before large text', () => {
+  // the sources are read: what is not behind :root[data-text="larger"] or "smaller" is the text of 8db2da0 (tests/lib/css-at-100.js
+  // says why the text is compared and not only the boxes, and lists the differences that are allowed, each with its reason)
+  for (const file of FILES) assert.deepEqual(C.check(file), [], file);
+  // ... and that comparison can fail: each of these was in the sources once, or could be written tomorrow
+  const broken = [
+    ['web/index.html', s => s.replace('.diag-acts .btn{flex:1 1 auto}', '.diag-acts .btn{flex:1 1 auto;min-height:35px}'), /\.diag-acts \.btn: "min-height:35px" applies at 100 %/],
+    ['web/index.html', s => s.replace('.diag-text{flex:1 1 auto;min-height:96px;', '.diag-text{flex:1 1 auto;min-height:max(96px,calc(96px * var(--x12,1)));'), /\.diag-text: "min-height:max\(96px,96px\)" applies at 100 %/],
+    ['web/index.html', s => s.replace(':root[data-text="larger"] .s-seg{display:flex;flex-wrap:wrap}', '.s-seg{display:flex;flex-wrap:wrap}'), /\.s-seg: "display:flex" applies at 100 %|the rule "\.s-seg \{display:flex;flex-wrap:wrap\}" applies at 100 %/],
+    ['web/index.html', s => s.replace('min-height:0;overflow-y:auto}', 'min-height:0;overflow-y:scroll}'), /\.dlg\.diag: "overflow-y:scroll" applies at 100 %/],
+    ['web/index.html', s => s.replace('.s-row{min-height:52px;', '.s-row{min-height:53px;'), /\.s-row: "min-height:53px" applies at 100 %/],
+    ['web/licenses.html', s => s.replace('summary{padding:12px 0;', 'summary{padding:max(12px,calc(23.25px - .75em)) 0;'), /summary: "padding:max/],
+    ['web/licenses.html', s => s.replace(':root[data-text="larger"] .top a{flex:none}', '.top a{flex:none}'), /the rule "\.top a \{flex:none\}" applies at 100 %/],
+    ['web/i18n-core.js', s => s.replace(':root[data-text="larger"] .bk-langmenu button span{', '.bk-langmenu button span{'), /the rule "\.bk-langmenu button span /],
+  ];
+  for (const [file, change, message] of broken) {
+    const text = C.read(file), other = change(text);
+    assert.notEqual(other, text, 'this change of ' + file + ' changes nothing: ' + change);
+    assert.match(C.check(file, other).join('\n'), message, file);
+  }
+});
+
+/* The boxes, on a phone's screen. The rules above are equal to those of 8db2da0 up to what css-at-100.js allows (a height that
+   became a least height, the mark, a rule for a container that is one only with larger text); here the pages are laid out with
+   exactly the rules of 8db2da0 in their place and compared, box by box, with themselves as they are. With 2.625 and 3 device px
+   to the px and with Roboto as well as the interface's font, because that is where a rule that is "equal at 100 %" on this
+   machine is not: tests/lib/at-100.js tells how a tab was a third of a px higher on such a phone and on no test machine. */
+test('at 100 % Settings, the language menu, Diagnostika and the licences page are laid out as with the rules before large text: 2.625 and 3 device px, two fonts', T, async () => {
+  await browser.close();          // one browser at a time: each of these has its own window and pixel ratio
+  try {
+    // (Two of the twelve combinations of ratio, font and width that lib/at-100.js walks through when it is run by hand, where
+    // it also has the real build of 8db2da0 to compare with: these keep the suite short and have both ratios and both fonts.)
+    const base = A.baseVariants(), walked = [];
+    for (const [dpr, width, font] of [[3, 320, 'golos'], [2.625, 360, 'roboto']]) {
+      const now = {}, was = {}, opts = { dpr, width, font, langs: ['ru', 'kaa'], dark: false };
+      for (const part of ['settings', 'licences']) { await A.walk((n, b) => { now[n] = b; }, { ...opts, part }); await A.walk((n, b) => { was[n] = b; }, { ...opts, part, variant: base }); }
+      assert.equal(Object.keys(now).length, 12, Object.keys(now).join());
+      // the one thing that is meant to differ: Diagnostika scrolls in a window too low for it, and none of these is
+      assert.deepEqual(A.diff(was, now), [], `${width} px, ${dpr} device px to the px, ${font}`);
+      assert.ok(Object.values(now).some(b => b.some(l => /\.(33|67|38|62)( |$)/.test(l))), 'no box with a third or an eighth of a px: is the pixel ratio the browser\'s own?');
+      walked.push([opts, was]);
+    }
+    // ... and the comparison notices a rule that is right on this machine only: the least height of a button of Diagnostika
+    // that 3.12.0 first had (35 px here, 34.67 px for a button alone in its line on a phone with three device px to the px)
+    const html = fs.readFileSync(path.join(app.ASSETS, 'index.html'), 'utf8'), bad = html.replace('.diag-acts .btn{flex:1 1 auto}', '.diag-acts .btn{flex:1 1 auto;min-height:35px}');
+    assert.notEqual(bad, html);
+    const now = {}, [opts, was] = walked[0];
+    await A.walk((n, b) => { now[n] = b; }, { ...opts, part: 'settings', variant: { 'index.html': bad } });
+    for (const n of Object.keys(was)) if (!now[n]) delete was[n];          // the licences page was not walked again
+    const found = A.diff(was, now);
+    assert.ok(found.length && found.every(l => /^Diagnostika /.test(l)), found.join('\n') || 'nothing differs');
+  } finally { browser = await L.launch(); }
+});
+
+test('the judge of these tests notices an icon that grows with the text', T, async () => {
+  const page = await openSettings();
+  await page.addStyleTag({ content: '.s-ic svg{width:1.3333em!important;height:1.3333em!important}' });          // 20 px at 100 %
+  await assert.rejects(judge(page, '#settings', { scales: [1.3] }), /icon: svg\.i in span\.s-ic is 2\d(\.\d)? x 2\d(\.\d)? px, 20 x 20 at 100 %/);
+  assert.equal(await page.evaluate(() => window.BitikText.scale), 1, 'and leaves the page at the size it had');
+  await page.context().close();
+});

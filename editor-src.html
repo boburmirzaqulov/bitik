@@ -31,7 +31,7 @@ button,input,select{font:inherit;color:inherit}
 .top{background:var(--chrome);display:flex;align-items:center;gap:12px;padding-block:8px;min-width:0}
 .mark{display:flex;align-items:center;gap:8px;font-weight:600;font-size:var(--sp16,16px);letter-spacing:.01em;flex:none}
 .mark svg{width:22px;height:22px;color:var(--accent)}
-.title-in{flex:1 1 auto;min-width:0;max-width:380px;min-height:29px;border:1px solid transparent;background:transparent;border-radius:6px;padding:5px 8px;font-size:var(--sp14,14px);text-overflow:ellipsis}
+.title-in{flex:1 1 auto;min-width:0;max-width:380px;border:1px solid transparent;background:transparent;border-radius:6px;padding:5px 8px;font-size:var(--sp14,14px);text-overflow:ellipsis}
 .title-in:hover{border-color:var(--line)}
 .title-in:focus{border-color:var(--accent);background:var(--paper);color:#000;outline:none}
 .savestate{font-size:var(--sp12,12px);color:var(--muted);white-space:nowrap;flex:none}
@@ -42,9 +42,21 @@ button,input,select{font:inherit;color:inherit}
 .btn.primary:hover{filter:brightness(1.07)}
 .btn svg{width:16px;height:16px}
 .btn.danger{color:var(--danger)}
-/* Text smaller than at 100 % (the phone's "small"): nothing that is tapped gets smaller with its words. Its height at 100 % is its
-   least, and its paddings grow by what words of up to 48 px lose: "(1 - var(--x13,1)) * 24px" on each side, nothing at 100 % and above. */
-.find .btn,.pop .btn{min-height:30px;padding-inline:max(11px,calc(11px + (1 - var(--x13,1)) * 24px))}
+/* Text smaller than at 100 % (the phone's "small"; docs/large-text.md, "Below 100 %"): nothing that is tapped gets smaller with its
+   words. Every such rule is behind :root[data-text="smaller"], so that at 100 % a control is what its own rule above makes it, on
+   every phone: a least height read off a text is right for one font at one pixel ratio (a tab is 33 px here and 32.67 px on a
+   phone with three device px to one), and the paddings need a sum that an old WebView cannot do.
+   Heights: what the control has at 100 %, rounded up. Widths: each side gets what half of a label loses that makes the control
+   48 px wide. So one that was narrower than 48 px is not narrower now (and wider by less than 2 px), and one that was wider
+   stays above 48 px: ".tab" has 24 px of paddings, so its words may lose "(1 - var(--x13,1)) * 24px", 12 px a side. */
+:root[data-text="smaller"] .title-in{min-height:29px}
+:root[data-text="smaller"] .find .btn,:root[data-text="smaller"] .pop .btn{min-height:30px;padding-inline:calc(11px + (1 - var(--x13,1)) * 12px)}
+:root[data-text="smaller"] .tab{min-height:33px;padding-inline:calc(12px + (1 - var(--x13,1)) * 12px)}
+:root[data-text="smaller"] .rb.wide{padding-inline:calc(8px + (1 - var(--x12-5,1)) * 16px)}
+:root[data-text="smaller"] .find label{padding-inline:calc((1 - var(--x12-5,1)) * 15px)}          /* the box to tick and its gap are 17 px */
+:root[data-text="smaller"] .imgbar button{min-height:23px;padding-inline:calc(7px + (1 - var(--x12,1)) * 17px)}
+:root[data-text="smaller"] .zoom button.txt{padding-inline:calc(6px + (1 - var(--x12,1)) * 18px)}
+:root[data-text="smaller"] .menu button{min-height:31px}
 /* Larger text (docs/large-text.md). The bar is counted in letters of its own text (a container query in em), because what fits
    into it depends on their size, not on the screen's px:
    - the phone layout of the end of this sheet (no words on the buttons) holds as far as its 640 px grow with the text: 45.7 em;
@@ -69,18 +81,22 @@ button,input,select{font:inherit;color:inherit}
 /* tabs */
 .tabs{background:var(--chrome);display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
 .tabs::-webkit-scrollbar{display:none}
-.tab{border:0;background:none;min-height:33px;padding:7px max(12px,calc(12px + (1 - var(--x13,1)) * 24px)) 8px;cursor:pointer;color:var(--muted);font-weight:500;font-size:var(--sp13,13px);border-bottom:2px solid transparent;white-space:nowrap}
+.tab{border:0;background:none;padding:7px 12px 8px;cursor:pointer;color:var(--muted);font-weight:500;font-size:var(--sp13,13px);border-bottom:2px solid transparent;white-space:nowrap}
 .tab:hover{color:var(--ink)}
 .tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
 
 /* ribbon */
 .ribbon{background:var(--chrome);border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden}
-/* larger text: the ribbon scrolls sideways as ever, and never takes more than two fifths of the screen's height from the page being
-   written: what is taller (a long hint, on a phone lying on its side everything) scrolls up and down as well */
-:root[data-text="larger"] .ribbon{max-height:40vh;max-height:40dvh;overflow-y:auto}
-/* ... and where even that is too much (a phone lying on its side), the ribbon gives way first: the page keeps 120 px, or a quarter
-   of a low screen. The tabs do not give way ("max-content": a strip that scrolls is squeezed like the ribbon in a row that is "auto"). */
-:root[data-text="larger"] .app{grid-template-rows:auto max-content minmax(0,auto) auto minmax(min(120px,25vh),1fr) auto}
+/* larger text: the ribbon scrolls sideways as ever, and never takes more than three tenths of the screen's height from the page being
+   written: that holds the buttons of every tab at 200 % (180 px of a 640 px screen); what is taller (a long hint beside them, on a
+   phone lying on its side everything) scrolls up and down as well. (Two fifths were a band of 256 px for the hint of "Fayl".) */
+:root[data-text="larger"] .ribbon{max-height:30vh;max-height:30dvh;overflow-y:auto}
+/* ... and where even that is too much (a phone lying on its side, the keyboard open), the ribbon gives way first, and find and
+   replace, which scrolls: the page keeps 120 px, or a quarter of a low screen. The tabs do not give way ("max-content": a strip
+   that scrolls is squeezed like the ribbon in a row that is "auto"). A ribbon that has given way altogether is not there: its
+   line under it is drawn inside it, where a border would stay behind as a band 1 px high. */
+:root[data-text="larger"] .ribbon{border-bottom:0;box-shadow:inset 0 -1px var(--line)}
+:root[data-text="larger"] .app{grid-template-rows:auto max-content minmax(0,auto) minmax(0,auto) minmax(min(120px,25vh),1fr) auto}
 .panel{display:flex;align-items:stretch;padding-block:6px 4px;min-height:94px;width:max-content}
 .grp{display:flex;flex-direction:column;justify-content:space-between;gap:4px;padding:0 12px;border-right:1px solid var(--line)}
 .grp:first-child{padding-left:0}
@@ -94,15 +110,18 @@ button,input,select{font:inherit;color:inherit}
 .rb:disabled{opacity:.35;cursor:default}
 .rb svg{width:18px;height:18px}
 .rb .t{font-family:Georgia,'PT Serif',serif;font-size:var(--sp16,16px);line-height:1}
-.rb.wide{width:auto;height:auto;min-height:30px;padding:0 max(8px,calc(8px + (1 - var(--x12-5,1)) * 24px));gap:6px;display:inline-flex;align-items:center;font-size:var(--sp12-5,12.5px)}
-/* a button that is a letter (B, I, x²): the letter grows with the text, the button by half of that, as a cover does. Never smaller than at 100 % */
-.rb.ch{width:max(32px,calc(32px * (1 + (var(--x16,1) - 1) / 2)));height:max(30px,calc(30px * (1 + (var(--x16,1) - 1) / 2)))}
+.rb.wide{width:auto;padding:0 8px;gap:6px;display:inline-flex;align-items:center;font-size:var(--sp12-5,12.5px)}
+/* larger text. A button with words is as high as they need. A button that is a letter (B, I, x²; class "ch"): the letter grows with
+   the text, the button by half of that, as a cover does. Behind the mark: at 100 % and below they are the 32 x 30 px of every button */
+:root[data-text="larger"] .rb.wide{height:auto;min-height:30px}
+:root[data-text="larger"] .rb.ch{width:calc(32px * (1 + (var(--x16,1) - 1) / 2));height:calc(30px * (1 + (var(--x16,1) - 1) / 2))}
 .big{display:flex;flex-direction:column;align-items:center;gap:4px;max-width:calc(104px * var(--x12,1));border:0;background:none;border-radius:8px;cursor:pointer;padding:6px 8px;min-width:62px;font-size:var(--sp12,12px);line-height:1.2;text-align:center}
 .big:hover:not(:disabled){background:var(--chrome-2)}
 .big svg{width:24px;height:24px;color:var(--accent)}
 .big[aria-pressed="true"]{background:var(--accent-soft)}
 .big:disabled{opacity:.35;cursor:default}
-.sel{min-height:30px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:#000;padding:3px 6px;font-size:var(--sp13,13px)}
+.sel{min-height:30px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:#000;padding:0 6px;font-size:var(--sp13,13px)}
+:root[data-text="larger"] .sel,:root[data-text="larger"] .find input[type=text],:root[data-text="larger"] .form input{padding-block:3px}          /* a list or a field that grows with its letters keeps 3 px above and below them */
 .sel.font{width:calc(150px * var(--x13,1))}.sel.size{width:calc(64px * var(--x13,1))}          /* as wide as "Times New Roman" and "10,5" at the text's size */
 .swatchbar{position:absolute;left:7px;right:7px;bottom:4px;height:3px;border-radius:1px}
 .styles{display:flex;gap:4px}
@@ -110,9 +129,13 @@ button,input,select{font:inherit;color:inherit}
 .sty small{font-family:var(--ui);font-size:var(--sp10-5,10.5px);color:#5C6966;white-space:nowrap}
 .sty[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .sty .p{font-size:var(--sp13,13px)}.sty .h1{font-size:var(--sp17,17px);font-weight:700}.sty .h2{font-size:var(--sp15,15px);font-weight:700}.sty .h3{font-size:var(--sp13,13px);font-weight:700}.sty .q{font-size:var(--sp13,13px);font-style:italic;color:#444}
-.chip{height:max(28px,calc(28px * (1 + (var(--x15,1) - 1) / 2)));min-width:max(30px,calc(30px * (1 + (var(--x15,1) - 1) / 2)));padding:0 7px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:#000;cursor:pointer;font-family:var(--doc-font);font-size:var(--sp15,15px)}
+.chip{height:28px;min-width:30px;padding:0 7px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:#000;cursor:pointer;font-family:var(--doc-font);font-size:var(--sp15,15px)}
 .chip:hover{border-color:var(--accent)}
-.hint{font-size:var(--sp11-5,11.5px);color:var(--muted);max-width:min(calc(170px * var(--x11-5,1)),calc(100vw - 32px));line-height:1.35}          /* the same lines at every text size, but never wider than the screen: it could not be read without scrolling */
+:root[data-text="larger"] .chip{height:calc(28px * (1 + (var(--x15,1) - 1) / 2));min-width:calc(30px * (1 + (var(--x15,1) - 1) / 2))}          /* a sign: as a letter's button */
+.hint{font-size:var(--sp11-5,11.5px);color:var(--muted);max-width:170px;line-height:1.35}
+/* larger text: the same lines at every size (170 px are 14.783 em of its letters), but never wider than the screen: it could not be
+   read without scrolling. Two declarations: a WebView that does not know min() keeps the first */
+:root[data-text="larger"] .hint{max-width:14.783em;max-width:min(14.783em,calc(100vw - 32px))}
 .mcard{display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid transparent;background:none;border-radius:8px;padding:5px 6px;cursor:pointer;font-size:var(--sp11-5,11.5px);min-width:74px}
 .mcard:hover{background:var(--chrome-2)}
 .mcard[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
@@ -121,13 +144,18 @@ button,input,select{font:inherit;color:inherit}
 
 /* find bar */
 .find{background:var(--chrome);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-block:7px}
-.find input[type=text]{min-height:30px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:#000;padding:3px 8px;width:calc(190px * var(--x14,1));min-width:0;flex:0 1 calc(190px * var(--x14,1))}
+.find input[type=text]{min-height:30px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:#000;padding:0 8px;width:calc(190px * var(--x14,1));min-width:0;flex:0 1 calc(190px * var(--x14,1))}
 .find .cnt{font-size:var(--sp12,12px);color:var(--muted);min-width:64px;font-variant-numeric:tabular-nums}
 /* larger text: its fields and buttons take four or five lines of a phone, and with tabs and ribbon above them nothing would be left of
-   the page in which the words are looked for. So while it is open it stands in their place; closing it (✕, Back) brings them back. */
-:root[data-text="larger"] .app:has(.find:not([hidden])) :is(.tabs,.ribbon){display:none}
-@media (max-height:430px){:root[data-text="larger"] .app:has(.find:not([hidden])) .status{display:none}}          /* a phone lying on its side: the status line too, as while writing (.app.kb) */
-.find label{display:inline-flex;align-items:center;gap:4px;font-size:var(--sp12-5,12.5px);color:var(--muted);padding-inline:max(0px,calc((1 - var(--x12-5,1)) * 24px))}
+   the page in which the words are looked for. So while it is open it stands in their place; closing it (✕, Back, Esc) brings them
+   back. ".finding" is set by openFind and closeFind: a selector that asks the page (":has") is asked again at every key, and
+   in a long document that made writing three times slower above 100 %. */
+:root[data-text="larger"] .app.finding .tabs,:root[data-text="larger"] .app.finding .ribbon{display:none}
+/* a low window (a phone lying on its side, or upright with the keyboard open, which is how one searches): the top bar and the status
+   line make room too, and if the page still has less than its quarter, find and replace scrolls (its row in .app above) */
+@media (max-height:430px){:root[data-text="larger"] .app.finding .top,:root[data-text="larger"] .app.finding .status{display:none}}
+:root[data-text="larger"] .find{overflow-y:auto}
+.find label{display:inline-flex;align-items:center;gap:4px;font-size:var(--sp12-5,12.5px);color:var(--muted)}
 
 /* desk & paper */
 .desk{overflow:auto;padding-block:24px 40px;position:relative;-webkit-overflow-scrolling:touch}
@@ -166,7 +194,7 @@ button,input,select{font:inherit;color:inherit}
 
 /* image toolbar */
 .imgbar{position:absolute;z-index:5;display:flex;gap:2px;background:var(--chrome);border:1px solid var(--line);border-radius:8px;padding:3px;box-shadow:0 4px 14px rgba(0,0,0,.14);color:var(--ink);font-family:var(--ui)}
-.imgbar button{border:0;background:none;border-radius:5px;min-height:23px;padding:4px max(7px,calc(7px + (1 - var(--x12,1)) * 24px));font-size:var(--sp12,12px);cursor:pointer;font-variant-numeric:tabular-nums}
+.imgbar button{border:0;background:none;border-radius:5px;padding:4px 7px;font-size:var(--sp12,12px);cursor:pointer;font-variant-numeric:tabular-nums}
 .imgbar button:hover{background:var(--chrome-2)}
 .imgbar .x{color:var(--danger)}
 :root[data-text="larger"] .imgbar{flex-wrap:wrap;max-width:calc(100% - 8px)}          /* its buttons in two lines rather than out of the page */
@@ -175,8 +203,11 @@ button,input,select{font:inherit;color:inherit}
 .status{background:var(--chrome);border-top:1px solid var(--line);display:flex;align-items:center;gap:12px;padding-block:5px;font-size:var(--sp12,12px);color:var(--muted);font-variant-numeric:tabular-nums;min-width:0}
 .status .info{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .zoom{display:flex;align-items:center;gap:4px;flex:none}
-.zoom button{border:0;background:none;border-radius:5px;width:max(26px,calc(26px * (1 + (var(--x15,1) - 1) / 2)));height:max(24px,calc(24px * (1 + (var(--x15,1) - 1) / 2)));cursor:pointer;font-size:var(--sp15,15px);color:var(--ink)}
-.zoom button.txt{width:auto;padding:0 max(6px,calc(6px + (1 - var(--x12,1)) * 4em));font-size:var(--sp12,12px)}          /* the padding: with smaller text the button stays as wide as at 100 % */
+.zoom button{border:0;background:none;border-radius:5px;width:26px;height:24px;cursor:pointer;font-size:var(--sp15,15px);color:var(--ink)}
+.zoom button.txt{width:auto;padding:0 6px;font-size:var(--sp12,12px)}
+/* larger text: "−" and "+" are letters, their buttons grow by half of what the letters grow by; the one with a word gets higher with them */
+:root[data-text="larger"] .zoom button{height:calc(24px * (1 + (var(--x15,1) - 1) / 2))}
+:root[data-text="larger"] .zoom button:not(.txt){width:calc(26px * (1 + (var(--x15,1) - 1) / 2))}
 .zoom button:hover{background:var(--chrome-2)}
 .zoom button[aria-pressed="true"]{color:var(--accent)}
 .zoom input{width:96px;accent-color:var(--accent)}
@@ -204,16 +235,20 @@ button,input,select{font:inherit;color:inherit}
 .grid i.h{background:var(--accent-soft);border-color:var(--accent)}
 .gsize{font-size:var(--sp12,12px);color:var(--muted);margin-top:6px;text-align:center;font-variant-numeric:tabular-nums}
 .menu{display:flex;flex-direction:column;min-width:150px}
-.menu button{border:0;background:none;text-align:left;min-height:31px;padding:7px 10px;border-radius:6px;cursor:pointer;font-variant-numeric:tabular-nums}
+.menu button{border:0;background:none;text-align:left;padding:7px 10px;border-radius:6px;cursor:pointer;font-variant-numeric:tabular-nums}
 .menu button:hover{background:var(--chrome-2)}
 .menu button[aria-pressed="true"]{color:var(--accent);font-weight:600}
-/* a sign's button grows as a letter's does; eight in a line where they fit, fewer on a narrow screen (38 px: what the popover has around the signs) */
-.symgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(32px,calc(32px * (1 + (var(--x16,1) - 1) / 2))),1fr));gap:3px;width:min(calc(8 * max(32px,calc(32px * (1 + (var(--x16,1) - 1) / 2))) + 21px),calc(100vw - 38px))}
-.symgrid button{height:max(32px,calc(32px * (1 + (var(--x16,1) - 1) / 2)));border:1px solid var(--line);background:var(--paper);color:#000;border-radius:5px;cursor:pointer;font-family:var(--doc-font);font-size:var(--sp16,16px)}
+.symgrid{display:grid;grid-template-columns:repeat(8,32px);gap:3px}
+.symgrid button{height:32px;border:1px solid var(--line);background:var(--paper);color:#000;border-radius:5px;cursor:pointer;font-family:var(--doc-font);font-size:var(--sp16,16px)}
 .symgrid button:hover{border-color:var(--accent)}
+/* larger text: a sign's button grows as a letter's does, by half of what its sign grows by: 32 px are "16px + 1em" of a 16 px sign.
+   Eight in a line where they fit (149 px: eight times 16, and seven gaps), fewer on a narrow screen (38 px: what the popover has
+   around the signs). Two widths: a WebView that does not know min() keeps the first, and its eight columns */
+:root[data-text="larger"] .symgrid{font-size:var(--sp16,16px);grid-template-columns:repeat(auto-fill,minmax(calc(16px + 1em),1fr));width:calc(149px + 8em);width:min(calc(149px + 8em),calc(100vw - 38px))}
+:root[data-text="larger"] .symgrid button{height:calc(16px + 1em)}
 .form{display:flex;flex-direction:column;gap:8px;width:270px;max-width:100%}
 .form label{font-size:var(--sp12,12px);color:var(--muted);display:flex;flex-direction:column;gap:4px}
-.form input{min-height:32px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:#000;padding:3px 8px}
+.form input{min-height:32px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:#000;padding:0 8px}
 .form .acts{display:flex;gap:6px;justify-content:flex-end}
 :root[data-text="larger"] .form .acts{flex-wrap:wrap}          /* as the buttons of a dialog: what has no room goes under, at the right */
 .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -227,12 +262,18 @@ button,input,select{font:inherit;color:inherit}
 .app.kb .panel{min-height:0}
 @media (pointer:coarse){
   .rb{width:40px;height:38px}.rb svg{width:20px;height:20px}
-  .rb.wide{height:auto;min-height:38px}.rb.ch{width:max(40px,calc(40px * (1 + (var(--x16,1) - 1) / 2)));height:max(38px,calc(38px * (1 + (var(--x16,1) - 1) / 2)))}
-  .sel{min-height:38px;font-size:var(--sp15,15px)}.sel.font{width:calc(150px * var(--x15,1))}.sel.size{width:calc(64px * var(--x15,1))}
-  .chip{height:max(36px,calc(36px * (1 + (var(--x15,1) - 1) / 2)));min-width:max(38px,calc(38px * (1 + (var(--x15,1) - 1) / 2)))}
-  .zoom button{width:max(34px,calc(34px * (1 + (var(--x15,1) - 1) / 2)));height:max(32px,calc(32px * (1 + (var(--x15,1) - 1) / 2)))}.zoom button.txt{width:auto}
-  .find input[type=text]{min-height:38px;font-size:var(--sp16,16px);width:calc(190px * var(--x16,1));flex-basis:calc(190px * var(--x16,1))}
+  .sel{min-height:38px;font-size:var(--sp15,15px)}.chip{height:36px;min-width:38px}
+  .zoom button{width:34px;height:32px}.zoom button.txt{width:auto}
+  .find input[type=text]{min-height:38px;font-size:var(--sp16,16px)}
   .form input{min-height:40px;font-size:var(--sp16,16px)}
+  /* larger text, under a finger: what grows above grows from a finger's sizes, and lists and fields follow their larger letters */
+  :root[data-text="larger"] .rb.wide{min-height:38px}
+  :root[data-text="larger"] .rb.ch{width:calc(40px * (1 + (var(--x16,1) - 1) / 2));height:calc(38px * (1 + (var(--x16,1) - 1) / 2))}
+  :root[data-text="larger"] .sel.font{width:calc(150px * var(--x15,1))}:root[data-text="larger"] .sel.size{width:calc(64px * var(--x15,1))}
+  :root[data-text="larger"] .chip{height:calc(36px * (1 + (var(--x15,1) - 1) / 2));min-width:calc(38px * (1 + (var(--x15,1) - 1) / 2))}
+  :root[data-text="larger"] .zoom button{height:calc(32px * (1 + (var(--x15,1) - 1) / 2))}
+  :root[data-text="larger"] .zoom button:not(.txt){width:calc(34px * (1 + (var(--x15,1) - 1) / 2))}
+  :root[data-text="larger"] .find input[type=text]{width:calc(190px * var(--x16,1));flex-basis:calc(190px * var(--x16,1))}
 }
 @media (max-width:640px){
   .top .bk-langbtn span{display:none}
@@ -410,7 +451,7 @@ button,input,select{font:inherit;color:inherit}
     </div>
   </div>
 
-  <div class="find band" id="findbar" hidden>
+  <div class="find band" id="findbar" role="search" aria-label="Topiş va almaştiriş" hidden>
     <input type="text" id="findIn" placeholder="Topiş…" aria-label="Topiş">
     <input type="text" id="replIn" placeholder="Almaştiriş…" aria-label="Almaştiriş">
     <label><input type="checkbox" id="findCase"> Aa</label>
@@ -668,7 +709,10 @@ function openPop(anchor, build){
 }
 function placePop(){
   const { el, anchor } = pop, r = anchor.getBoundingClientRect();
-  el.style.left = '0px'; el.style.top = '0px';          // measured where the whole screen is its room: where it stood, it could be squeezed against the right edge
+  /* Placed again (the font size changed, or the words of another language came): measured where the whole screen is its room, because
+     where it stands it can be squeezed against the right edge. A popover that is being opened has no place yet and the whole screen
+     as its room, so opening one writes its place once, as it always did. */
+  if (el.style.left) { el.style.left = '0px'; el.style.top = '0px'; }
   const w = el.offsetWidth, h = el.offsetHeight;
   let left = Math.min(Math.max(8, r.left), innerWidth - w - 8), top = r.bottom + 6;
   if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 6);
@@ -677,7 +721,14 @@ function placePop(){
 /* the phone's font size changed (textsize.js): what was placed by its own size is placed again */
 document.addEventListener('bitik:text', () => { if (pop) placePop(); if (selImg) placeImgBar(); });
 document.addEventListener('pointerdown', e => { if (pop && !pop.el.contains(e.target) && !pop.anchor.contains(e.target)) closePop(); }, true);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePop(); } });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (pop) { closePop(); return; }
+  /* Larger text: find and replace stands where tabs and ribbon were, so Esc brings them back from the page being written and from
+     a button of the bar too, not only from its two fields (which close it themselves, at every size: by the time the key gets
+     here the bar is hidden). Nothing else in the page or in the bar wants Esc; in the name's field and in a menu it stays theirs. */
+  if (!findbar.hidden && document.documentElement.dataset.text === 'larger' && (doc.contains(e.target) || findbar.contains(e.target))) closeFind();
+});
 
 const TEXT_COLORS = ['#000000','#434343','#666666','#999999','#C0392B','#E67E22','#D4AC0D','#27AE60','#16A085','#0F6E7A','#2471A3','#1F3A93','#7D3C98','#A93226','#6E2C00','#145A32'];
 const HI_COLORS = ['#FFE34D','#FFF59D','#C8F7C5','#A7F3D0','#BDE5F8','#D7C6F2','#F8C8DC','#FFD3A8'];
@@ -1142,12 +1193,13 @@ const findbar = $('#findbar'), findIn = $('#findIn'), replIn = $('#replIn');
 let matches = [], mIdx = -1, findT;
 const HL = typeof CSS !== 'undefined' && CSS.highlights && typeof Highlight !== 'undefined';
 function openFind(){
-  findbar.hidden = false;
+  closePop();          // a popover of the ribbon would stay behind when the ribbon makes room (larger text), with nothing to hold on to
+  findbar.hidden = false; app.classList.add('finding');          // .finding: the CSS for larger text hangs on it
   const s = getSelection(); const t = s.rangeCount && doc.contains(s.anchorNode) ? s.toString() : '';
   if (t && t.length < 80 && !t.includes('\n')) findIn.value = t;
   findIn.focus(); findIn.select(); doFind();
 }
-function closeFind(){ findbar.hidden = true; if (HL) { CSS.highlights.delete('find'); CSS.highlights.delete('findcur'); } matches = []; doc.focus(); }
+function closeFind(){ findbar.hidden = true; app.classList.remove('finding'); if (HL) { CSS.highlights.delete('find'); CSS.highlights.delete('findcur'); } matches = []; doc.focus(); }
 function queueFind(){ clearTimeout(findT); findT = setTimeout(doFind, 250); }
 function doFind(){
   matches = []; const q = findIn.value;

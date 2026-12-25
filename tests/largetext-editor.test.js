@@ -5,6 +5,8 @@
    and textsize-more.js). Beside it, what a judge cannot know: where the document's name goes, that the ribbon still scrolls and
    leaves room for the page, that letters have buttons that hold them, that a popover stays on the screen.
    That the page being written does not change is tests/textsize.test.js.
+   At the end, 100 %: the rules that apply there are those of the version before large text (tests/lib/css-at-100.js reads the
+   source), and the editor is laid out as with those rules on a phone's screen (tests/lib/at-100.js).
    The phone is a phone: a finger (pointer:coarse) and the app around the page (the Back button is there).
    LT_SHOTS=<folder> writes a picture of every state at every size (to look at; never committed). */
 const { test, before, after } = require('node:test');
@@ -14,6 +16,8 @@ const path = require('path');
 const app = require('./lib/app');
 const L = require('./lib/textsize');
 const { judge } = require('./lib/textsize-more');
+const C = require('./lib/css-at-100');
+const A = require('./lib/at-100');
 
 let browser;
 before(async () => { app.requireBuild(); browser = await L.launch(); if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true }); });
@@ -22,7 +26,7 @@ after(async () => { await browser.close(); });
 const T = { timeout: 900000 };
 const SHOTS = process.env.LT_SHOTS;
 const LANGS = ['uz', 'uzc', 'kaa', 'ru', 'en'], WIDTHS = [320, 360], SCALES = [.85, 1.3, 2];
-const HIGH = 640, TABS = ['file', 'home', 'insert', 'page', 'lang'];
+const HIGH = 640, { TABS, POPS, openPop } = A;
 const shot = name => SHOTS ? scale => path.join(SHOTS, `editor-${name}-${Math.round(scale * 100)}.png`) : undefined;
 const near = (a, b, by = .6) => Math.abs(a - b) <= by;
 const boxes = `const q = (s, e = document) => e.querySelector(s), box = e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height, mid: (r.top + r.bottom) / 2 }; };`;
@@ -54,6 +58,23 @@ test('the top bar, the tabs and the status line: every language, width and theme
     // the counts end in "…" when the line is too short for them, at 100 % too (Russian on 320 px)
     await judge(page, '.status', { scales: SCALES, dots: [/in span#info/] });
   });
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
+
+test('the small steps, 115 and 150 %: the bands, the ribbon of every tab and find and replace', T, async () => {
+  // a rule that gives way at a length of so many letters (the name's own line, the word "Bitik", the zoom buttons under the
+  // counts) does so at 115 % on one phone and at 150 % on another: the sizes between 100 and 200 % are not only 130
+  const page = await openEditor(), scales = [1.15, 1.5];
+  await matrix(page, async name => {
+    await judge(page, '.top', { scales, shot: shot('top-' + name) });
+    await judge(page, '#tabs', { scales, sideways: STRIPS });
+    await judge(page, '.status', { scales, dots: [/in span#info/] });
+    for (const tab of TABS) { await page.click(`[data-tab="${tab}"]`); await judge(page, '#ribbon', { scales, sideways: STRIPS, shot: shot(`${tab}-${name}`) }); }
+    await page.click('[data-tab="home"]'); await page.click('[data-act="find"]');
+    await judge(page, '#findbar', { scales, shot: shot('find-' + name) });
+    await page.click('[data-act="findClose"]');
+  }, { langs: ['ru', 'kaa'], dark: [] });
   assert.deepEqual(page.errors, []);
   await page.context().close();
 });
@@ -127,15 +148,23 @@ test('the ribbon of every tab: nothing clipped or on top of something else; it s
           return { high: r.getBoundingClientRect().height, wide: r.scrollWidth - r.clientWidth, tall: r.scrollHeight - r.clientHeight, over: c.overflowX + ' ' + c.overflowY, desk: d.getBoundingClientRect().height, hints: [...r.querySelectorAll('.panel:not([hidden]) .hint')].map(h => h.getBoundingClientRect().width) }; });
         const what = `${tab}, ${name} at ${scale}: ${JSON.stringify(m)}`;
         assert.equal(m.over, 'auto auto', what);
-        assert.ok(m.high <= HIGH * .4 + 1, `${what}: the ribbon takes more than two fifths of the screen`);
-        assert.ok(m.desk >= 120, `${what}: the page being written has ${m.desk} px left`);
+        assert.ok(m.high <= HIGH * .3 + 1, `${what}: the ribbon takes more than three tenths of the screen`);
+        // the page being written: at 200 % on a 640 px screen it has 200 px and more (a third; 154 px while the ribbon could take
+        // two fifths for a hint), at 130 % more than two fifths
+        assert.ok(m.desk >= (scale === 2 ? 200 : 250), `${what}: the page being written has ${m.desk} px left`);
         // a hint is read without pushing the ribbon to and fro: never wider than the screen
         for (const w of m.hints) assert.ok(w <= page.viewportSize().width - 32 + .6, `${what}: a hint of ${w} px`);
       }
-      // ... and has the lines it has at 100 % where the screen is wide enough for that (170 px at 100 %, 221 at 130 %)
-      const lines = () => page.evaluate(() => [...document.querySelectorAll('#ribbon .panel:not([hidden]) .hint')].map(h => Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight))));
-      await L.setPhone(page, 1); const was = await lines(); await L.setPhone(page, 1.3);
-      assert.deepEqual(await lines(), was, `${tab}, ${name}: the lines of a hint at 130 %`);
+      // ... and breaks its lines where it does at 100 %, where the screen is wide enough for that: it is as wide as its letters make
+      // 170 px (221 px at 130 %). Its width is asserted, not its lines: the Russian hint of "Fayl" has a line that is 0.4 px
+      // from breaking, and whether it does is another font's or another machine's rounding.
+      const wide = () => page.evaluate(() => [...document.querySelectorAll('#ribbon .panel:not([hidden]) .hint')].map(h => [h.getBoundingClientRect().width, parseFloat(getComputedStyle(h).maxWidth), parseFloat(getComputedStyle(h).fontSize)]));
+      await L.setPhone(page, 1); const was = await wide(); await L.setPhone(page, 1.3); const now = await wide();
+      was.forEach(([w, max, font], i) => {
+        assert.deepEqual([max, font], [170, 11.5], `${tab}, ${name}: a hint at 100 %`);
+        const grown = Math.min(170 * now[i][2] / 11.5, page.viewportSize().width - 32);
+        assert.ok(near(now[i][1], grown, .1) && (w < 170 - .6 || near(now[i][0], grown, .1)), `${tab}, ${name}: a hint of ${w} px at 100 % is ${now[i][0]} px wide at 130 % and may be ${now[i][1]}; letters of ${now[i][2]} px make it ${grown}`);
+      });
     }
     await L.setPhone(page, 1);
   });
@@ -209,22 +238,85 @@ test('find and replace: the fields hold their text and their placeholder, the bu
   await page.context().close();
 });
 
+test('find and replace in the place of tabs and ribbon: no popover is left behind, Esc brings the ribbon back from the page too, and the bar says what it is', T, async () => {
+  const page = await openEditor({ touch: false, lang: 'ru' });
+  const state = () => page.evaluate(() => ({ find: !document.querySelector('#findbar').hidden, pop: document.querySelectorAll('.pop').length, menu: document.querySelectorAll('.bk-langmenu').length, ribbon: document.querySelector('#ribbon').checkVisibility(), finding: document.querySelector('#app').classList.contains('finding') }));
+  for (const scale of [1, 2]) {
+    await L.setPhone(page, scale);
+    // a popover that is open when Ctrl+F is pressed: its button is in the ribbon, which goes (it stayed, and jumped to the
+    // screen's corner at the next change of the size)
+    await openPop(page, 'spacing'); await page.keyboard.press('Control+f');
+    assert.deepEqual(await state(), { find: true, pop: 0, menu: 0, ribbon: scale === 1, finding: true }, `Ctrl+F with a popover open, at ${scale}`);
+    // Esc in the name's field is the field's, and Esc with the language menu open closes the menu and nothing else
+    await page.focus('#title'); await page.keyboard.press('Escape');
+    assert.equal((await state()).find, true, `Esc in the name's field at ${scale}`);
+    await page.click('.top .bk-langbtn'); await page.waitForSelector('.bk-langmenu'); await page.keyboard.press('Escape');
+    assert.deepEqual(await state(), { find: true, pop: 0, menu: 0, ribbon: scale === 1, finding: true }, `Esc with the language menu open, at ${scale}`);
+    // Esc with the caret in the page: with larger text the ribbon is gone while find is open, and this brings it back. At 100 %
+    // it does what it always did: nothing (there Esc closes find from its two fields only)
+    await page.click('#doc p'); await page.keyboard.press('Escape');
+    assert.deepEqual(await state(), scale === 1 ? { find: true, pop: 0, menu: 0, ribbon: true, finding: true } : { find: false, pop: 0, menu: 0, ribbon: true, finding: false }, `Esc in the page at ${scale}`);
+    if (scale === 1) { await page.focus('#findIn'); await page.keyboard.press('Escape'); assert.deepEqual(await state(), { find: false, pop: 0, menu: 0, ribbon: true, finding: false }, 'Esc in the field at 100 %'); }
+    else {          // ... and from a button of the bar, where the focus is after a tap on "next"
+      await page.keyboard.press('Control+f'); await page.fill('#findIn', 'a'); await page.click('[data-act="findNext"]'); await page.focus('[data-act="findNext"]'); await page.keyboard.press('Escape');
+      assert.deepEqual(await state(), { find: false, pop: 0, menu: 0, ribbon: true, finding: false }, 'Esc on a button of the bar at 200 %');
+      // Back closes it as ever (window.bitikBack is what the Android side calls)
+      await page.keyboard.press('Control+f'); assert.equal(await page.evaluate(() => window.bitikBack()), true);
+      assert.deepEqual(await state(), { find: false, pop: 0, menu: 0, ribbon: true, finding: false }, 'Back at 200 %');
+    }
+  }
+  // a popover with Esc: only the popover goes, find stays (a popover can be open beside find at 100 %, where the ribbon stays)
+  await L.setPhone(page, 1); await page.keyboard.press('Control+f'); await openPop(page, 'spacing'); await page.keyboard.press('Escape');
+  assert.deepEqual(await state(), { find: true, pop: 0, menu: 0, ribbon: true, finding: true });
+  // a screen reader: tabs and ribbon leave its tree without a word, so the bar is a named place of the page, and the focus that
+  // goes into it is announced as "find and replace", in the language of the app
+  assert.deepEqual(await page.evaluate(() => { const f = document.querySelector('#findbar'); return [f.getAttribute('role'), f.getAttribute('aria-label')]; }), ['search', 'Найти и заменить']);
+  await page.keyboard.press('Control+f');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'findIn', 'opening it puts the focus into it');
+  const tree = await page.locator('#findbar').ariaSnapshot();
+  assert.match(tree, /^- search "Найти и заменить":/);
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
+
+test('find and replace with the keyboard open (a window of 360 px and less in height): the page in which the words are looked for stays in sight', T, async () => {
+  // 320 x 360 is a 640 px phone with its keyboard. Before, the bar's row could not give way and the top bar stayed: of the page's
+  // 24 px of desk and its paper, 11 px were on the screen at 200 % and 56 at 130 %. 320 x 300 is lower than any phone's: there
+  // the bar itself has to scroll.
+  let scrolled = 0;
+  for (const [width, height] of [[320, 360], [360, 380], [320, 300]]) {
+    const page = await openEditor({ viewport: { width, height }, lang: 'ru' });
+    await page.click('[data-tab="home"]'); await page.click('[data-act="find"]'); await page.fill('#findIn', 'Bitik'); await page.fill('#replIn', 'Qp'); await page.waitForTimeout(350);
+    const look = () => page.evaluate(() => { const r = e => document.querySelector(e).getBoundingClientRect(), v = e => document.querySelector(e).checkVisibility(), f = document.querySelector('#findbar');
+      return { desk: [r('#desk').top, r('#desk').bottom, r('#desk').height], find: [r('#findbar').top, r('#findbar').height, f.scrollHeight - f.clientHeight, f.scrollWidth - f.clientWidth], shown: ['.top', '#tabs', '#ribbon', '.status'].filter(v).join() }; });
+    const at100 = await look();
+    assert.equal(at100.shown, '.top,#tabs,#ribbon,.status', 'at 100 % everything stays, as it always did');
+    await judge(page, '#findbar', { scales: [1.3, 2], shot: shot(`find-keyboard-${width}`) });
+    await judge(page, '#findbar', { scales: [2], android: 13 });
+    for (const [scale, android] of [[1.15, 15], [1.3, 15], [1.5, 15], [2, 15], [2, 13]]) {
+      await L.setPhone(page, scale, { android });
+      const m = await look(), what = `${width} x ${height} at ${scale}, Android ${android}: ${JSON.stringify(m)}`;
+      assert.equal(m.shown, '', `${what}: the bands make room`);
+      assert.ok(near(m.find[0], 0) && near(m.desk[0], m.find[1]) && near(m.desk[1], height), `${what}: the bar at the top, the page from under it to the window's end`);
+      // the page has its quarter of the window at least, and up to 150 % a third and more (186 to 130 px of 360)
+      assert.ok(m.desk[2] >= height / 4 - .6 && m.find[3] <= 0, what);
+      if (height >= 360 && android === 15 && scale <= 1.5) assert.ok(m.desk[2] >= height / 3, `${what}: a third of the window for the page up to 150 %`);
+      if (m.find[2] > 0) assert.ok(near(m.desk[2], height / 4, 1), `${what}: the bar scrolls only when the page is down to its quarter`);
+      scrolled += m.find[2] > 0;
+    }
+    // what scrolls is reached: the last button of the bar can be tapped at the largest size (the judge has looked at each above)
+    await page.click('[data-act="findClose"]');
+    assert.equal((await look()).shown, '.top,#tabs,#ribbon,.status', 'closing it brings every band back');
+    await L.setPhone(page, 1);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  }
+  assert.ok(scrolled >= 2, 'the bar that scrolls was met: ' + scrolled);
+});
+
 /* ================= popovers ================= */
 
-/* name: [tab, what opens it, something to do before] */
-const POPS = {
-  colour: ['home', '[data-act="color"]'], marker: ['home', '[data-act="hilite"]'], spacing: ['home', '[data-act="lineSpacing"]'],
-  table: ['insert', '.big[data-act="table"]'], link: ['insert', '.big[data-act="link"]'], symbols: ['insert', '.big[data-act="symbols"]'],
-  // the caret in a link: the form has a second, long button ("Havolani olib taşlaş")
-  linked: ['insert', '.big[data-act="link"]', () => { const a = document.querySelector('#doc a') || (() => { const p = document.querySelector('#doc p'); p.insertAdjacentHTML('beforeend', ' <a href="https://example.uz">havola</a>'); return p.querySelector('a'); })(); const r = document.createRange(); r.selectNodeContents(a); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.dispatchEvent(new Event('selectionchange')); }],
-  newDoc: ['file', '.big[data-act="newDoc"]'], margins: ['page', '[data-act="marginCustom"]'],
-};
-async function openPop(page, name) {
-  const [tab, sel, first] = POPS[name];
-  await page.click(`[data-tab="${tab}"]`);
-  if (first) { await page.evaluate(first); await page.waitForTimeout(50); }
-  await page.locator(sel).scrollIntoViewIfNeeded(); await page.click(sel); await page.waitForSelector('.pop');
-}
+/* POPS (name: [tab, what opens it, something to do before]) and openPop are in lib/at-100.js, which opens the same popovers at 100 %. */
 const popBox = page => page.evaluate(() => { const e = document.querySelector('.pop'), r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, tall: e.scrollHeight - e.clientHeight, wide: e.scrollWidth - e.clientWidth }; });
 
 test('every popover: on the screen at every size, also when the size changes while it is open; taller than the screen it scrolls', T, async () => {
@@ -249,6 +341,13 @@ test('every popover: on the screen at every size, also when the size changes whi
 
 test('popovers: the signs in fewer columns on a narrow screen, buttons that wrap at the right, and a popover opened at 200 % on a low screen', T, async () => {
   const page = await openEditor({ viewport: { width: 320, height: HIGH }, lang: 'ru' });
+  // At 100 % a popover is opened as it always was: its place is written once (left and top). Placing it again, where it is
+  // measured anew with the whole screen as its room, is for a change of the font size and for larger text.
+  const writes = () => page.evaluate(async () => { let n = 0; const o = new MutationObserver(l => { n += l.filter(m => m.target.classList.contains('pop')).length; });
+    o.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['style'] }); document.querySelector('.big[data-act="symbols"]').click(); await new Promise(r => setTimeout(r, 100)); o.disconnect(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return n; });
+  await page.click('[data-tab="insert"]');
+  assert.equal(await writes(), 2, 'style writes for one popover at 100 %');
+  await L.setPhone(page, 2); assert.ok(await writes() > 2, 'and with larger text it is placed again when its words are in'); await L.setPhone(page, 1);
   // the signs: eight in a line at 100 %, as many as fit at 200 %, every one a button that holds its sign and can be reached
   await openPop(page, 'symbols');
   const grid = () => page.evaluate(() => { const b = [...document.querySelectorAll('.symgrid button')].map(e => e.getBoundingClientRect()); return { columns: b.filter(r => Math.abs(r.top - b[0].top) < 1).length, w: b[0].width, h: b[0].height, n: b.length, font: parseFloat(getComputedStyle(document.querySelector('.symgrid button')).fontSize) }; });
@@ -367,9 +466,73 @@ test('Android 7-13 (everything twice as large at 200 %), a mouse instead of a fi
       await page.setViewportSize({ width: 520, height: 300 });
       const t = await page.evaluate(() => ({ tabs: document.querySelector('#tabs').getBoundingClientRect().height, ribbon: document.querySelector('#ribbon').getBoundingClientRect().height, status: document.querySelector('.status').getBoundingClientRect().bottom }));
       assert.ok(near(t.tabs, roomy) && t.ribbon < 60 && near(t.status, 300), `the tabs are ${roomy} px high where there is room: ${JSON.stringify(t)}`);
+      // a window with room for nothing (lying on its side with the keyboard open: 160 px, where the bands alone are higher at
+      // 100 % too): a ribbon that has given way altogether is not there. It was a band 1 px high, its border.
+      await page.setViewportSize({ width: 640, height: 160 });
+      assert.equal(await page.evaluate(() => document.querySelector('#ribbon').getBoundingClientRect().height), 0);
       await page.setViewportSize({ width: 640, height: 320 });
+      // ... and where it is there, the line under it is: the last px of the ribbon has the colour of the line, edge to edge
+      const line = await page.evaluate(() => { const r = document.querySelector('#ribbon'), c = getComputedStyle(r); return [c.borderBottomWidth, c.boxShadow, getComputedStyle(document.documentElement).getPropertyValue('--line')]; });
+      assert.ok(line[0] === '0px' && /0px -1px 0px 0px inset$/.test(line[1]), 'the line under the ribbon: ' + line);
     }
     assert.deepEqual(page.errors, [], what);
     await page.context().close();
   }
+});
+
+/* ================= 100 % ================= */
+
+test('at 100 % the rules of the editor are those of the version before large text', () => {
+  // the source is read: what is not behind :root[data-text="larger"] or "smaller" (or in a container query for a container
+  // that is one with larger text only) is the text of 8db2da0. tests/lib/css-at-100.js says why the text is compared and not
+  // only the boxes, and lists the differences that are allowed, each with its reason.
+  assert.deepEqual(C.check('editor-src.html'), []);
+  // ... and that comparison can fail. The first five were in the source when 3.12.0 was reviewed: least heights read off a text
+  // (a third of a px more on a phone with three device px to the px) and sums that a WebView before 79 cannot do (no padding at all)
+  const text = C.read('editor-src.html');
+  for (const [change, message] of [
+    [s => s.replace('.tab{border:0;background:none;padding:7px 12px 8px', '.tab{border:0;background:none;min-height:33px;padding:7px 12px 8px'), /\.tab: "min-height:33px" applies at 100 %/],
+    [s => s.replace('.tab{border:0;background:none;padding:7px 12px 8px', '.tab{border:0;background:none;padding:7px max(12px,calc(12px + (1 - var(--x13,1)) * 24px)) 8px'), /\.tab: "padding:7px max\(12px,calc\(12px \+ \(1 - 1\) \* 24px\)\) 8px" applies at 100 %/],
+    [s => s.replace('.symgrid{display:grid;grid-template-columns:repeat(8,32px);gap:3px}', '.symgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(32px,calc(32px * var(--x16,1))),1fr));gap:3px}'), /\.symgrid: "grid-template-columns:repeat\(auto-fill/],
+    [s => s.replace(':root[data-text="smaller"] .menu button{min-height:31px}', '.menu button{min-height:31px}'), /the rule "\.menu button \{min-height:31px\}" applies at 100 %|\.menu button: "min-height:31px"/],
+    [s => s.replace(':root[data-text="larger"] .app.finding .tabs,:root[data-text="larger"] .app.finding .ribbon{display:none}', ':root[data-text="larger"] .app:has(.find:not([hidden])) :is(.tabs,.ribbon),.app.finding .tabs{display:none}'), /applies at 100 % and is not in 8db2da0: put it behind/],
+    // a container query counts as "not at 100 %" only while its container is one with larger text only
+    [s => s.replace(':root[data-text="larger"] .app{container:app/inline-size;', '.app{container:app/inline-size;'), /@container app \(max-width:45\.7em\) \.top \.bk-langbtn span \{display:none\}" applies at 100 %/],
+    [s => s.replace('.zoom .zv{min-width:38px;text-align:right}', '.zoom .zv{min-width:38px}'), /\.zoom \.zv: "text-align:right" of 8db2da0 is gone/],
+    [s => s.replace('.rb{width:32px;height:30px;', '.rb{width:32px;min-height:30px;'), /\.rb: "min-height:30px" applies at 100 %/],          // a height that becomes a least height is allowed rule by rule, not as a kind
+    [s => s.replace('min-height:24px">Ö<', 'min-height:26px">Ö<'), /style="[^"]*min-height:26px" is in the markup 1 time\(s\) more/],
+  ]) {
+    const other = change(text);
+    assert.notEqual(other, text, 'this change changes nothing: ' + change);
+    assert.match(C.check('editor-src.html', other).join('\n'), message);
+  }
+});
+
+/* The boxes, on a phone's screen: the editor with exactly the rules of 8db2da0 in the place of its own, compared box by box with
+   itself as it is. With 2.625 and 3 device px to the px and with Roboto as well as the interface's font: that is where a rule
+   that is "equal at 100 %" on the machine of the tests is not (tests/lib/at-100.js tells how 374 of 521 states came to differ on a
+   phone while none did here). Every tab, find and replace, the nine popovers, the language menu, the toast and the bar of a picture. */
+test('at 100 % the editor is laid out as with the rules before large text: 2.625 and 3 device px, two fonts, finger and mouse', T, async () => {
+  await browser.close();          // one browser at a time: each of these has its own window and pixel ratio
+  try {
+    // (Two of the twelve combinations of ratio, font and width that lib/at-100.js walks through when it is run by hand, where
+    // it also has the real build of 8db2da0 to compare with: these keep the suite short and have both ratios and both fonts.)
+    const base = A.baseVariants(), walked = [];
+    for (const [dpr, width, font, pointer] of [[3, 360, 'golos', 'finger'], [2.625, 320, 'roboto', 'mouse']]) {
+      const now = {}, was = {}, opts = { dpr, width, font, langs: ['ru'], dark: false, part: 'editor', pointer: [pointer] };
+      await A.walk((n, b) => { now[n] = b; }, opts); await A.walk((n, b) => { was[n] = b; }, { ...opts, variant: base });
+      assert.equal(Object.keys(now).length, 18, Object.keys(now).join());
+      assert.deepEqual(A.diff(was, now), [], `${width} px, ${dpr} device px to the px, ${font}, ${pointer}`);
+      assert.ok(Object.values(now).some(b => b.some(l => /\.(33|67|38|62)( |$)/.test(l))), 'no box with a third or an eighth of a px: is the pixel ratio the browser\'s own?');
+      walked.push([opts, was]);
+    }
+    // ... and the comparison notices what the review found: a tab's least height of 33 px, which is its height on this machine
+    const html = fs.readFileSync(path.join(app.ASSETS, 'editor.html'), 'utf8'), bad = html.replace('.tab{border:0;background:none;padding:7px 12px 8px', '.tab{border:0;background:none;min-height:33px;padding:7px 12px 8px');
+    assert.notEqual(bad, html);
+    const now = {}, [opts, was] = walked[0];
+    await A.walk((n, b) => { now[n] = b; }, { ...opts, variant: { 'editor.html': bad } });
+    const found = A.diff(was, now);
+    assert.equal(found.length, 18, 'every state has the tabs: ' + found.join('\n'));
+    assert.match(found[0], /nav#tabs 0\.00 46\.00 360\.00 33\.67 {2}-> {2}nav#tabs 0\.00 46\.00 360\.00 34\.00/);
+  } finally { browser = await L.launch(); }
 });
