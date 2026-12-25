@@ -15,7 +15,7 @@ before(async () => { app.requireBuild(); browser = await app.launch(); });
 after(async () => { await browser.close(); });
 
 const PW = 'Sirli so‘z 42', LONG = 'uzun parol: ' + 'öşçğ 0123456789 '.repeat(3);
-const ASK = /Arxiv parol bilan himoyalangan/, WRONG = /Parol notöğri\. Qayta/, UNSURE = /Parol notöğri yoki arxiv buzilgan/, OTHER = /paroli boşqa/;
+const ASK = /Arxiv parol bilan himoyalangan/, WRONG = /Parol notöğri\. Qayta/, UNSURE = /Parol notöğri yoki arxiv buzilgan/, UNABLE = /Parol notöğri yoki Bitik arxiv içidagini oça olmaydi/, OTHER = /paroli boşqa/;
 const CIPHER = /şifrini oça olmaydi/, METHOD = /usulda siqilgan/, SPLIT = /davomi arxivning boşqa qismida/, DAMAGED = /Bu fayl arxiv içida buzilgan/, BROKEN = /Arxiv buzilgan/, MULTI = /Köp qismli RAR/, BIG = /Fayl juda katta/;
 const fixture = f => fs.readFileSync(path.join(__dirname, 'fixtures/rar', f));
 const NUMBERS = Array.from({ length: 512 }, (_, i) => String(i).padStart(3, '0') + '\n').join('');          // what rarfile's sample files hold
@@ -82,20 +82,28 @@ test('packed files, also "solid" ones, come out as they went in', { timeout: 180
   assert.equal(locked.length, 4); assert.equal(new Set(locked).size, 4); assert.deepEqual(locked, open, 'not what libarchive makes of the same archive without a password');
 
   const page = await start('p.rar', rar4([{ name: 'son.txt', data: NUMBERS, packed: four.subarray(64, 154), method: 5, dict: 1, pw: PW }]));
-  await enter(page, 'xato'); assert.match(await app.text(page), UNSURE);
+  await enter(page, 'xato'); assert.match(await app.text(page), UNABLE);
   await enter(page, PW); await shows(page, 'son.txt', NUMBERS);
   await page.context().close();
 });
 
-test('some files locked, some not; the first one empty; names in Cyrillic; links to a file', { timeout: 180000 }, async () => {
+test('some files locked, some not: the list first, the password with the first locked file; names in Cyrillic; links to a file', { timeout: 180000 }, async () => {
   for (const make of [rar5, rar4]) {
     const page = await start('m.rar', make([{ name: 'bosh.txt', data: '', pw: PW }, { name: 'ochiq.txt', data: 'ochiq fayl' }, ...files(PW)]));
-    assert.equal(await asks(page), 1);
-    await enter(page, 'xato'); assert.match(await app.text(page), /Parol notöğri/, 'an empty file proves nothing about a password');
-    await enter(page, PW);
-    await shows(page, 'ochiq.txt', 'ochiq fayl'); await shows(page, 'salom.txt', 'salom dunyo');
+    assert.equal(await asks(page), 0); assert.equal((await names(page)).length, 4);
+    await shows(page, 'ochiq.txt', 'ochiq fayl');
+    await tap(page, 'salom.txt'); assert.match(await app.text(page), ASK); assert.doesNotMatch(await app.text(page), /notöğri|boşqa/);
+    await enter(page, 'xato'); assert.match(await app.text(page), /Parol notöğri/);
+    await back(page); assert.equal((await names(page)).length, 4, 'Back from the question returns to the list');
+    await tap(page, 'salom.txt'); await enter(page, PW); assert.equal(await app.text(page), 'salom dunyo', 'the file that was tapped opens'); await back(page);
+    await tap(page, 'papka'); await shows(page, 'ikki.txt', 'ikkinçi fayl\n'.repeat(400)); await back(page);          // the same password: not asked for again
     await tap(page, 'bosh.txt'); assert.equal(await toast(page), ''); assert.equal(await page.textContent('#vName'), 'bosh.txt');
     quiet(page); await page.context().close();
+  }
+  for (const make of [rar5, rar4]) {          // all of them locked: there is nothing to see first, and an empty file proves nothing
+    const page = await start('e.rar', make([{ name: 'bosh.txt', data: '', pw: PW }, ...files(PW)]));
+    assert.equal(await asks(page), 1); await enter(page, 'xato'); assert.match(await app.text(page), /Parol notöğri/);
+    await enter(page, PW); await shows(page, 'salom.txt', 'salom dunyo'); await page.context().close();
   }
   let page = await start('k.rar', rar4([{ name: name4('Ўзбек ҳужжат.txt', Buffer.from('_____ ______.txt')), unicode: true, data: 'nomi kirill', pw: PW }]));
   await enter(page, PW); await shows(page, 'Ўзбек ҳужжат.txt', 'nomi kirill'); await page.context().close();
@@ -126,10 +134,14 @@ test('a right password is never called wrong: damaged files, no check value, a d
   // RAR4 says nothing about the password: one damaged file must not lock the archive, and where nothing else is there, both are named
   page = await start('d.rar', rar4([{ name: 'a.txt', data: 'kichik', pw: PW, spoil: flip }, ...files(PW)]));
   await enter(page, PW); await shows(page, 'salom.txt', 'salom dunyo');
-  await tap(page, 'a.txt'); assert.match(await app.text(page), UNSURE); await back(page); assert.equal((await names(page)).length, 3, 'Back from the question returns to the list');
+  await tap(page, 'a.txt'); assert.match(await toast(page), DAMAGED, 'locked together with a file that this password opened');
+  await page.context().close();
+  page = await start('d.rar', rar4([{ name: 'a.txt', data: 'uzunroq matn, kattaroq fayl', pw: PW, spoil: flip, salt: '2' }, { name: 'b.txt', data: 'b', pw: PW }]));
+  await enter(page, PW); await tap(page, 'a.txt'); assert.match(await app.text(page), UNSURE, 'locked at another time: it may have another password');
+  await back(page); assert.equal((await names(page)).length, 2);
   await page.context().close();
   page = await start('d.rar', rar4([{ name: 'son.txt', data: NUMBERS, packed: four.subarray(64, 154), method: 5, dict: 1, pw: PW, spoil: flip }]));
-  await enter(page, PW); assert.match(await app.text(page), UNSURE); await page.context().close();
+  await enter(page, PW); assert.match(await app.text(page), UNABLE); await page.context().close();
   // RAR5 without a check value, or with one that is damaged itself
   for (const check of [false, 'broken']) for (const mac of [true, false]) {
     page = await start('n.rar', rar5(files(PW, { check, mac })));
@@ -196,7 +208,8 @@ test('files under two passwords: the second is asked for when its file is opened
   await shows(page, 'boshqa.txt', 'boshqa parol');
   await tap(page, 'salom.txt'); assert.match(await app.text(page), OTHER);
   await enter(page, 'xato'); assert.match(await app.text(page), WRONG);
-  await enter(page, PW); await shows(page, 'salom.txt', 'salom dunyo'); await shows(page, 'boshqa.txt', 'boshqa parol');          // both are kept while the archive is open
+  await enter(page, PW); assert.equal(await app.text(page), 'salom dunyo'); await back(page);
+  await shows(page, 'salom.txt', 'salom dunyo'); await shows(page, 'boshqa.txt', 'boshqa parol');          // both are kept while the archive is open
   await page.context().close();
 });
 
