@@ -3436,7 +3436,7 @@ async function gunzip(blob){
    nothing tells of damage, it is not spoken of. */
 async function packState(blob, name, gone){
   const part = async (a, b) => new Uint8Array(await blob.slice(a, b).arrayBuffer()), blank = b => b.every(x => !x);
-  const head = await part(0, 512), starts = hex => hex.match(/../g).every((x, i) => head[i] === parseInt(x, 16)), state = { bad: false, cut: false, empty: blank(head) };
+  const head = await part(0, 512), starts = hex => hex.match(/../g).every((x, i) => head[i] === parseInt(x, 16)), text = (a, b) => String.fromCharCode(...head.slice(a, b)), state = { bad: false, cut: false, empty: blank(head) };
   let end = await part(Math.max(0, blob.size - 8192), blob.size), n = end.length; while (n && !end[n - 1]) n--;          // zeros may follow the end: a tape has them
   end = end.slice(Math.max(0, n - 64), n);
   const isTar = /\.(tar\.\w+|tbz2?|txz)$/i.test(name);
@@ -3444,7 +3444,10 @@ async function packState(blob, name, gone){
   if (starts('425a68')) { state.cut = !Array.from(end, x => x.toString(2).padStart(8, '0')).join('').includes('000101110111001001000101001110000101000010010000'); state.empty = isTar && !state.cut && blob.size <= 64; }          // the end mark begins at any bit. A tar of nothing but zeros has 42 to 49 bytes, one with a file 90 and more
   else if (starts('fd377a585a00')) { state.cut = end[end.length - 2] !== 0x59 || end[end.length - 1] !== 0x5a; state.empty = isTar && !state.cut && blob.size <= 132; }          // the same: up to 132, and 136 and more
   else if (starts('377abcaf271c')) state.empty = blank(head.slice(20, 28));          // 7z: the length of its directory
-  else if (String.fromCharCode(...head.slice(257, 262)) === 'ustar') state.cut = blob.size % 512 > 0;
+  else if (text(257, 262) === 'ustar') state.cut = blob.size % 512 > 0;
+  else if (text(0, 4) === 'MSCF') state.empty = !head[28] && !head[29];          // cab: how many files
+  else if (/^-l..-$/.test(text(2, 7))) state.empty = false;          // lzh: a file begins here; an empty one is a zero
+  else if (String.fromCharCode(...await part(32769, 32774)) === 'CD001' || (EXT[extOf(name)] || {}).kind !== 'archive') state.empty = true;          // iso; and of a kind that nobody here knows, nobody knows what an empty one looks like
   return state;
 }
 /* Unpacks a gzip for its checksum alone and keeps nothing. The browser takes one gzip and nothing after it; several in a row (bgzip, pigz) and zeros
@@ -3524,7 +3527,7 @@ VIEW.archive = async function(){
       r.files.forEach(f => { const get = f.get; f.get = sums ? () => sums.whole(get, f.path) : () => get().catch(e => { throw unpackError(e); }); });
       if (locked) r.encrypted = true;
       else if (r.encrypted) { lib.close(); throw new Error('encrypt method'); }          // 7z: libarchive sees that it is locked and cannot open it
-      else if (pack && !r.listed && !pack.empty) { lib.close(); throw new Error('arc list'); }          // not one file in what is no empty archive
+      else if (!r.listed && (pack ? !pack.empty : sums && !isZip)) { lib.close(); throw new Error('arc list'); }          // nothing in what is no empty archive; and an empty RAR has headers that can be read, so it does not come here
       if (pack && pack.cut) { r.files.cut = true; sayCut(r.files); }
       arc = { blob, name, files: r.files, tree: buildTree(r.files), folder: [], encrypted: !!r.encrypted, sums, lib };
       if (arc.encrypted && !cur.restore) { lib.close(); cur.arcPending = arc; return askArchivePassword(''); }

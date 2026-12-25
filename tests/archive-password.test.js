@@ -543,6 +543,17 @@ test('an archive that cannot be listed is not called empty, and one without its 
   const page = await start('x.tar', t.subarray(0, -1024)); assert.equal((await names(page)).length, 3); assert.equal(await toast(page), ''); await page.context().close();
 });
 
+test('an empty archive of any kind is no fault, and a RAR of which nothing can be read is not called empty', { timeout: 120000 }, async () => {
+  const cab = Buffer.alloc(36); cab.write('MSCF'); cab.writeUInt32LE(36, 8); cab.writeUInt32LE(36, 16); cab.writeUInt16LE(0x103, 24);          // no folder and no file
+  const iso = Buffer.alloc(18 * 2048); iso.fill(0x90, 0, 512); [1, 255].forEach((t, i) => { iso[(16 + i) * 2048] = t; iso.write('CD001\x01', (16 + i) * 2048 + 1, 'latin1'); });          // starts like a disk, as those for a USB stick do
+  const noise = Buffer.from('axlat '.repeat(9000)), some = Buffer.from(cab); some[28] = 1;
+  const rar = [rar5, rar4].map(make => make([{ name: 'a.txt', data: 'a' }])), after = [8, 7];
+  for (const [name, b, what] of [['x.cab', cab, EMPTY], ['x.iso', iso, EMPTY], ['x.lzh', Buffer.alloc(1), EMPTY], ['x.cab', some, NONE], ['x.cab', noise, NONE], ['x.iso', noise, NONE], ['x.lzh', noise, NONE], ['x.rar', noise, NONE],
+    ...rar.map((b, i) => ['x.rar', Buffer.concat([b.subarray(0, after[i]), noise]), NONE]), ...rar.map((b, i) => ['x.rar', b.subarray(0, after[i] + 5), NONE]), ['x.rar', rar5([]), EMPTY], ['x.rar', rar4([]), EMPTY]]) {
+    const page = await start(name, b), label = name + ' ' + b.length + ' ' + b.subarray(0, 12).toString('hex'); assert.match(await app.text(page), what, label); quiet(page); await page.context().close();
+  }
+});
+
 test('ZIP: a directory that names one file many times does not keep the comparison busy, and what is left out is not refused', { timeout: 120000 }, async () => {
   /* zipworker.js by itself, with a reader that counts what is read. */
   const vm = require('vm'), code = fs.readFileSync(path.join(app.ASSETS || path.join(__dirname, '../assets'), 'zipworker.js'), 'utf8');
