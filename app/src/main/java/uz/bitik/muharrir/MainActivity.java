@@ -4,7 +4,6 @@ import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ActivityNotFoundException;
 import android.content.ComponentCallbacks;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -16,7 +15,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcelable;
-import android.os.SystemClock;
 import android.util.Log;
 import android.graphics.Insets;
 import android.view.Gravity;
@@ -27,13 +25,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.webkit.RenderProcessGoneDetail;
-import android.webkit.ValueCallback;
-import android.webkit.WebChromeClient;
-import android.webkit.WebResourceRequest;
-import android.webkit.WebResourceResponse;
-import android.webkit.WebSettings;
 import android.webkit.WebView;
-import android.webkit.WebViewClient;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -42,26 +34,20 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.util.Locale;
 
 public class MainActivity extends Activity {
-    private static final String HOST = "appassets.androidplatform.net";
-    private static final String BASE = "https://" + HOST + "/";
     static final int REQ_PICK = 1, REQ_SAVE = 2, REQ_OPEN = 3;
 
     AppFiles files;
-    WebView web;
-    private ValueCallback<Uri[]> pickCallback;
+    WebHost host;
     byte[] pendingBytes;
     String pendingName;
     String pendingIncoming;
-    boolean indexReady;
     /* the file this screen was opened for (OpenActivity); re-shown when returning from the editor */
     String lastIncoming;
 
     /* Only the main screen reads this (file screens and finished activities return earlier), so it survives recreate(). */
-    private static long lastRenderGone;
-    private boolean webDead;
+    static long lastRenderGone;
     private AlertDialog linkDialog;
 
     /* ---- the phone's font size (TextSizes, web/textsize.js, docs/large-text.md) ----
@@ -89,32 +75,27 @@ public class MainActivity extends Activity {
     }
     private static final Shown EDITOR = new Shown(null, null, true);
     volatile Shown shown;          // reported by the page (setOpenDoc), on the bridge thread
-    private boolean onEditor;              // the editor page is loaded: it keeps its own draft
+    boolean onEditor;              // the editor page is loaded: it keeps its own draft
     Shown pendingRestore;          // from the saved state: handed to the page once it is ready
-    private Shown restoring;               // handed over, the page has not answered yet
-    private boolean restoringEditor;
+    Shown restoring;               // handed over, the page has not answered yet
+    boolean restoringEditor;
     /* Only the main screen reads this; static, so it survives recreate(). */
     private static String goneReopened;
-
-    /** The app's pages and files live on https://HOST with the default port only. */
-    private static boolean isAppOrigin(Uri u) {
-        return u != null && "https".equalsIgnoreCase(u.getScheme()) && HOST.equalsIgnoreCase(u.getHost()) && u.getPort() == -1;
-    }
 
     @Override
     protected void onDestroy() {
         try { if (linkDialog != null && linkDialog.isShowing()) linkDialog.dismiss(); } catch (Exception ignored) { /* window already gone */ }
         linkDialog = null;
         if (textWatch != null) { getApplicationContext().unregisterComponentCallbacks(textWatch); textWatch = null; }
-        if (web != null && !webDead) {
-            webDead = true;
-            try { if (root != null) root.removeView(web); web.destroy(); } catch (Exception ignored) { /* teardown, best effort */ }
+        if (host != null && host.web != null && !host.webDead) {
+            host.webDead = true;
+            try { if (root != null) root.removeView(host.web); host.web.destroy(); } catch (Exception ignored) { /* teardown, best effort */ }
         }
         super.onDestroy();
     }
 
     /** Ask before a document link sends the user to another app; the address is shown in full. */
-    private void confirmExternal(final Uri u) {
+    void confirmExternal(final Uri u) {
         if (isFinishing() || isDestroyed() || linkDialog != null && linkDialog.isShowing()) return;
         String shown = u.toString();
         if (shown.length() > 400) shown = shown.substring(0, 400) + "…";
@@ -151,7 +132,7 @@ public class MainActivity extends Activity {
         return false;
     }
     /* edge-to-edge (required on Android 15+): the page sits between two painted strips for the system bars */
-    private FrameLayout root;
+    FrameLayout root;
     private View statusBg, navBg;
     boolean immersive;          // full screen reading: status and navigation bars hidden
     int barTop = Color.parseColor("#E4E8E6"), barBottom = Color.parseColor("#F8F9F8");
@@ -163,117 +144,25 @@ public class MainActivity extends Activity {
         // recreated: the Word landscape toggle is not restored (the system keeps the requested orientation)
         if (state != null) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         files = new AppFiles(this);
-        web = new WebView(this);
+        host = new WebHost(this);
+        host.web = new WebView(this);
         root = new FrameLayout(this);
         statusBg = new View(this);
         navBg = new View(this);
-        root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root.addView(host.web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         root.addView(statusBg, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 0, Gravity.TOP));
         root.addView(navBg, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 0, Gravity.BOTTOM));
         setContentView(root);
         setupEdgeToEdge();
         setupBack();
-        WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setDatabaseEnabled(true);
-        s.setAllowFileAccess(false);
-        s.setAllowContentAccess(true);
-        s.setTextZoom(100);          // on purpose: a text zoom would enlarge the documents too. The interface follows the phone by itself: TextSizes
-        s.setSupportZoom(false);
-        s.setMediaPlaybackRequiresUserGesture(true);
-
-        web.addJavascriptInterface(new Bridge(this), "BitikAndroid");
+        host.start();
         // the application is told of every change of the phone's settings, this screen not always: see syncText
         textWatch = new ComponentCallbacks() {
             @Override public void onConfigurationChanged(Configuration c) { syncText("application", c); }
             @Override public void onLowMemory() { }
         };
         getApplicationContext().registerComponentCallbacks(textWatch);
-        web.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
-                if (pickCallback != null) pickCallback.onReceiveValue(null);
-                pickCallback = callback;
-                boolean image = false;
-                for (String a : params.getAcceptTypes()) if (a != null && a.contains("image")) image = true;
-                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType(image ? "image/*" : "*/*");
-                try {
-                    startActivityForResult(i, REQ_PICK);
-                } catch (ActivityNotFoundException e) {
-                    pickCallback.onReceiveValue(null);
-                    pickCallback = null;
-                    return false;
-                }
-                return true;
-            }
-        });
-        web.setWebViewClient(new WebViewClient() {
-            @Override
-            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
-                Uri u = req.getUrl();
-                if (!isAppOrigin(u)) return null;
-                String path = u.getPath() == null ? "/" : u.getPath();
-                if (path.startsWith("/__file/")) return files.serveFile(path.substring(8), req.getRequestHeaders());
-                if (path.startsWith("/__thumb/")) return files.serveThumb(path.substring(9));
-                return files.serveAsset(path);
-            }
-
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
-                Uri u = req.getUrl();
-                String sc = u.getScheme() == null ? "" : u.getScheme().toLowerCase(Locale.ROOT);
-                if (isAppOrigin(u)) {
-                    // inside the app only its three pages may be navigated to, and only in the main frame;
-                    // an opened file (/__file/...) is data and is never shown as a page of the app
-                    String p = u.getPath();
-                    boolean page = "/".equals(p) || "/index.html".equals(p) || "/editor.html".equals(p) || "/licenses.html".equals(p);
-                    return !(req.isForMainFrame() && page);
-                }
-                // Documents are untrusted: only web, mail and phone links may leave the app, and only after the
-                // user has seen the address. intent:, file:, content: and every other scheme are dropped.
-                if (req.isForMainFrame() && ("http".equals(sc) || "https".equals(sc) || "mailto".equals(sc) || "tel".equals(sc))) confirmExternal(u);
-                return true;
-            }
-
-            @Override
-            @TargetApi(26)   // Android calls this from API 26 on; older versions never reach it
-            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                // A huge or hostile file can kill the WebView renderer; without this the whole app would crash.
-                // Every WebView that shared the dead renderer gets this call, each in its own activity.
-                if (view == web) webDead = true;
-                // the page dies with its renderer and cannot report this itself; the journal knows what it showed
-                if (view == web) Journal.note("renderer", detail != null && detail.didCrash() ? "renderer crashed" : "renderer killed by the system (memory)", null);
-                try { if (root != null) root.removeView(view); view.destroy(); } catch (Exception ignored) { /* teardown, best effort */ }
-                if (isFinishing() || isDestroyed()) return true;
-                if (isExternalLaunch()) { toastRenderGone(); finish(); return true; }   // back to the app that sent the file
-                long now = SystemClock.elapsedRealtime();
-                boolean again = lastRenderGone != 0 && now - lastRenderGone < 15000;
-                lastRenderGone = now;
-                // the recreated screen shows the document again only if the system stopped the renderer (see reopenAfterGone)
-                boolean reopen = !again && reopenAfterGone(detail);
-                Log.i("Bitik", "renderer gone: crashed=" + (detail != null && detail.didCrash()) + " again=" + again + " reopen=" + reopen);
-                if (!reopen) toastRenderGone();
-                if (again) finish(); else recreate();                // a second crash in a row: do not loop
-                return true;
-            }
-
-            @Override
-            public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
-                indexReady = false;
-                shown = null;                  // a new page shows no document until it reports one
-                onEditor = isEditorUrl(url);
-            }
-
-            @Override
-            public void onPageFinished(WebView view, String url) {
-                if (restoringEditor && isEditorUrl(url)) { restoringEditor = false; restoring = null; leaveRestore(); }   // the draft is up
-            }
-        });
-
-        web.loadUrl(BASE + "index.html");
+        host.web.loadUrl(WebHost.BASE + "index.html");
         handleIntent(getIntent());
         Shown saved = readSaved(state);
         if (saved != null) {
@@ -283,11 +172,6 @@ public class MainActivity extends Activity {
             if (isExternalLaunch()) lastIncoming = pendingIncoming;
             pendingIncoming = null;
         }
-    }
-
-    void callback(String id, String json) {
-        // a background answer may come after the screen or its renderer is gone
-        runOnUiThread(() -> { if (!webDead && !isDestroyed()) web.evaluateJavascript("window.bitikCb && window.bitikCb(" + JSONObject.quote(id) + "," + JSONObject.quote(json) + ")", null); });
     }
 
     /* ---------------- incoming files ---------------- */
@@ -320,13 +204,13 @@ public class MainActivity extends Activity {
 
     void deliverIncoming() {
         if (pendingIncoming == null) return;
-        String url = web.getUrl();
-        if (url != null && !url.contains("/index.html")) { web.loadUrl(BASE + "index.html"); return; }
-        if (!indexReady) return;
+        String url = host.web.getUrl();
+        if (url != null && !url.contains("/index.html")) { host.web.loadUrl(WebHost.BASE + "index.html"); return; }
+        if (!host.indexReady) return;
         String json = pendingIncoming;
         pendingIncoming = null;
         if (isExternalLaunch()) lastIncoming = json;
-        web.evaluateJavascript("window.bitikIncoming && window.bitikIncoming(" + JSONObject.quote(json) + ")", null);
+        host.web.evaluateJavascript("window.bitikIncoming && window.bitikIncoming(" + JSONObject.quote(json) + ")", null);
     }
 
     /* ---------------- restoring after the process was stopped ---------------- */
@@ -352,11 +236,6 @@ public class MainActivity extends Activity {
         if (b.getBoolean(ST_EDITOR, false)) return EDITOR;
         String u = b.getString(ST_URI);
         return u == null ? null : new Shown(u, b.getString(ST_PATH, "[]"), false);
-    }
-
-    private static boolean isEditorUrl(String url) {
-        Uri u = url == null ? null : Uri.parse(url);
-        return isAppOrigin(u) && "/editor.html".equals(u.getPath());
     }
 
     /** Entry paths inside an archive: at most 8 strings, 4 KB in all (the saved state must stay small). */
@@ -394,7 +273,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             json = "{}";
         }
-        web.evaluateJavascript("window.bitikRestore ? window.bitikRestore(" + JSONObject.quote(json) + ") : 'gone'", v -> {
+        host.web.evaluateJavascript("window.bitikRestore ? window.bitikRestore(" + JSONObject.quote(json) + ") : 'gone'", v -> {
             if (restoring == r) restoring = null;
             Log.i("Bitik", "restore: " + v);                   // opened / editor / skip / gone (no file names in the log)
             if ("\"opened\"".equals(v)) return;                // restoreDone() lifts the guard once it is drawn
@@ -425,7 +304,7 @@ public class MainActivity extends Activity {
         getSharedPreferences(RESTORE_PREFS, MODE_PRIVATE).edit().remove("busy").apply();
     }
 
-    private void toastRenderGone() {
+    void toastRenderGone() {
         Toast.makeText(this, I18n.t(this, "render_gone"), Toast.LENGTH_LONG).show();
     }
 
@@ -433,7 +312,7 @@ public class MainActivity extends Activity {
      *  stopped the renderer (memory), not when it crashed, and only once per document, so a file that keeps killing
      *  the renderer cannot loop. Otherwise nothing is saved and the home page comes back. */
     @TargetApi(26)   // only called from onRenderProcessGone
-    private boolean reopenAfterGone(RenderProcessGoneDetail detail) {
+    boolean reopenAfterGone(RenderProcessGoneDetail detail) {
         Shown s = toSave();
         boolean reopen = detail != null && !detail.didCrash() && s != null && !s.key().equals(goneReopened);
         goneReopened = reopen ? s.key() : null;
@@ -447,11 +326,11 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
         if (req == REQ_PICK) {
-            if (pickCallback == null) return;
+            if (host.pickCallback == null) return;
             Uri[] r = null;
             if (result == RESULT_OK && data != null && data.getData() != null) r = new Uri[]{data.getData()};
-            pickCallback.onReceiveValue(r);
-            pickCallback = null;
+            host.pickCallback.onReceiveValue(r);
+            host.pickCallback = null;
         } else if (req == REQ_OPEN) {
             if (result != RESULT_OK || data == null || data.getData() == null) return;
             Uri uri = data.getData();
@@ -460,7 +339,7 @@ public class MainActivity extends Activity {
             /* remember where the file came from, so Back can return to that folder in the picker */
             try { JSONObject o = new JSONObject(json); o.put("fromPicker", true); o.put("pickerAt", files.folderOf(uri)); json = o.toString(); } catch (Exception ignored) { /* register() failed: "" */ }
             pendingRestore = null;             // the user's new choice is newer than a saved document
-            if (indexReady) web.evaluateJavascript("window.bitikPicked && window.bitikPicked(" + JSONObject.quote(json) + ")", null);
+            if (host.indexReady) host.web.evaluateJavascript("window.bitikPicked && window.bitikPicked(" + JSONObject.quote(json) + ")", null);
             else pendingIncoming = json;       // the process was stopped while the picker was open: the page is still loading
         } else if (req == REQ_SAVE) {
             final String name = pendingName;
@@ -484,7 +363,7 @@ public class MainActivity extends Activity {
     }
 
     private void notifySaved(boolean ok, String name) {
-        web.evaluateJavascript("window.bitikSaved && window.bitikSaved(" + ok + "," + JSONObject.quote(name == null ? "" : name) + ")", null);
+        host.web.evaluateJavascript("window.bitikSaved && window.bitikSaved(" + ok + "," + JSONObject.quote(name == null ? "" : name) + ")", null);
     }
 
     /* ---------------- chrome ---------------- */
@@ -528,9 +407,9 @@ public class MainActivity extends Activity {
                     t = Math.max(t, insets.getDisplayCutout().getSafeInsetTop());
                 }
             }
-            FrameLayout.LayoutParams wp = (FrameLayout.LayoutParams) web.getLayoutParams();
+            FrameLayout.LayoutParams wp = (FrameLayout.LayoutParams) host.web.getLayoutParams();
             if (wp.leftMargin != l || wp.topMargin != t || wp.rightMargin != r || wp.bottomMargin != bt) {
-                wp.setMargins(l, t, r, bt); web.setLayoutParams(wp);
+                wp.setMargins(l, t, r, bt); host.web.setLayoutParams(wp);
             }
             FrameLayout.LayoutParams sp = (FrameLayout.LayoutParams) statusBg.getLayoutParams();
             if (sp.height != t) { sp.height = t; statusBg.setLayoutParams(sp); }
@@ -606,7 +485,7 @@ public class MainActivity extends Activity {
      * the emulator tests read them to say which step failed (tests/device).
      */
     private void syncText(String why, Configuration told) {
-        if (web == null || webDead) return;
+        if (host == null || host.web == null || host.webDead) return;
         float page = textTold;
         if (page == 0) return;                                 // no page has asked yet: it asks at its start
         float now = TextSizes.phone(this), app = TextSizes.phone(getApplicationContext());
@@ -617,7 +496,7 @@ public class MainActivity extends Activity {
                 + (ask ? ": asking the page" : now == page ? ": nothing new for this screen" : ": already asked"));
         if (!ask) return;
         textAsked = now;
-        web.evaluateJavascript(REFRESH_TEXT, v -> {
+        host.web.evaluateJavascript(REFRESH_TEXT, v -> {
             textAsked = 0;
             // the answer is the script's own, but it comes from a page that shows documents: only its known shape is written out
             boolean known = v != null && v.matches("\"(none|same|changed)( [0-9.]{1,8}){0,2}\"");
@@ -635,9 +514,9 @@ public class MainActivity extends Activity {
     }
 
     private void handleBack() {
-        web.evaluateJavascript("window.bitikBack ? window.bitikBack() : false", value -> {
+        host.web.evaluateJavascript("window.bitikBack ? window.bitikBack() : false", value -> {
             if ("true".equals(value)) return;
-            if (web.canGoBack()) web.goBack();
+            if (host.web.canGoBack()) host.web.goBack();
             else if (isExternalLaunch()) finish();
             else { pendingRestore = null; moveTaskToBack(true); }   // left with Back (even before the page was up): home next time
         });
@@ -649,8 +528,8 @@ public class MainActivity extends Activity {
         if (!night()) { barTop = Color.parseColor("#E4E8E6"); barBottom = Color.parseColor("#F8F9F8"); }
         else { barTop = Color.parseColor("#111816"); barBottom = Color.parseColor("#19211F"); }
         applyBarColors();
-        if (webDead) return;
-        web.evaluateJavascript("window.bitikSyncBars && window.bitikSyncBars()", null);
+        if (host.webDead) return;
+        host.web.evaluateJavascript("window.bitikSyncBars && window.bitikSyncBars()", null);
         syncText("changed", c);          // the font size may be what changed
     }
 
@@ -658,14 +537,14 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         // a file screen opened by another app may have changed the favourites or the recent list meanwhile
-        if (web != null && !webDead && indexReady) web.evaluateJavascript("window.bitikResume && window.bitikResume()", null);
+        if (host.web != null && !host.webDead && host.indexReady) host.web.evaluateJavascript("window.bitikResume && window.bitikResume()", null);
         syncText("resume", null);        // the font size may have been changed in the phone's settings meanwhile
     }
 
     @Override
     protected void onPause() {
         super.onPause();
-        if (web != null) web.evaluateJavascript("window.bitikFlush && window.bitikFlush()", null);
+        if (host != null && host.web != null) host.web.evaluateJavascript("window.bitikFlush && window.bitikFlush()", null);
     }
 
     @Override

@@ -199,7 +199,7 @@ function androidSide(manifestXml, mainJava) {
   return bad;
 }
 test('the Android side: no text zoom for the pages, a new font size does not restart the two screens, the page is told wherever a change can show', () => {
-  const manifest = read('app/src/main/AndroidManifest.xml'), main = read('app/src/main/java/uz/bitik/muharrir/MainActivity.java');
+  const manifest = read('app/src/main/AndroidManifest.xml'), main = ['MainActivity', 'WebHost'].map(n => read(`app/src/main/java/uz/bitik/muharrir/${n}.java`)).join('\n');          // the screen and its WebView
   assert.deepEqual(androidSide(manifest, main), []);
   /* ... and what is asked for must be code: each of these lines put into a comment (or taken out) is noticed. A source that
      only names the call in a comment passed here once. */

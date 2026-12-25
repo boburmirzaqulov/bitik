@@ -812,6 +812,7 @@ INTERNET = '<uses-permission android:name="android.permission.INTERNET"/>'
 MANIFEST_CHECKS = ('version', 'permissions', 'components', 'manifest flags', 'asset sources')   # that need the manifest, after "identity"
 INDEX, EDITOR = 'assets/index.html', 'assets/editor.html'
 BRIDGE_JAVA = 'java/%s/Bridge.java' % APP
+WEBHOST_JAVA = 'java/%s/WebHost.java' % APP
 NEW_KOTLIN = 'kotlin/%s/New.kt' % APP
 MAIN, OPEN, PLAYER, FAV = (PKG + '.' + n for n in ('MainActivity', 'OpenActivity', 'PlayerActivity', 'FavProvider'))
 OBJECT = 'package %s; public class %s { %s }'
@@ -1109,7 +1110,7 @@ CASES = [
          lambda w: ([w.apk], {'guard': w.other_guard(sources={BRIDGE_JAVA: lambda s: s.replace(
              '@JavascriptInterface\n', '@JavascriptInterface public void ready(int x) {}\n@JavascriptInterface\n', 1)})})),
     Case('an anonymous bridge missing, though Bridge has a method of that name', {'JavaScript bridge': '(anonymous).ready()'},
-         lambda w: ([w.apk], {'guard': w.other_guard(sources={BRIDGE_JAVA: lambda s: s.replace(
+         lambda w: ([w.apk], {'guard': w.other_guard(sources={WEBHOST_JAVA: lambda s: s.replace(
              'web.addJavascriptInterface(', 'web.addJavascriptInterface(new Object() { @JavascriptInterface public void ready() {} }, "Y"); web.addJavascriptInterface(', 1)})})),
     Case('review B1: @JvmName on a bridge method', {'JavaScript bridge': '@JvmName together with @JavascriptInterface is not supported'},
          lambda w: ([w.apk], {'guard': w.other_guard(sources={NEW_KOTLIN: 'package %s\nclass New {\n  @JvmName("renamed") @JavascriptInterface fun x() {}\n}\n' % PKG})})),
