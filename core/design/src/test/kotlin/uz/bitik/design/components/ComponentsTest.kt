@@ -200,6 +200,7 @@ class ComponentsTest {
         told.putAt(300.75f, 301); assertEquals(-.25f, told.begins, .001f)
         told.putAt(136f, 136); assertEquals(0f, told.begins)
         told.tell(298.75f, 299); assertEquals(-.25f, told.spare)
+        told.tell(262.59375f, 264); assertEquals(-1.40625f, told.spare, "three lines of 87.53 px, each measured with 88: the hint of a dialog at 180 %")
         // the third row of the recent files at 200 %: its tile begins 54.875 px under the button, which begins at 601.5
         with(Density(2.625f, 2f)) { assertEquals(54, recentRowLines(85, 158.625f, 0, begins = -.5f).tile); assertEquals(55, recentRowLines(85, 158.625f, 0).tile); assertEquals(298.75f, recentRowLines(85, 158.625f, 0).exact, .01f) }
     }
