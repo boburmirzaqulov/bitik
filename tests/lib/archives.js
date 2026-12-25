@@ -111,8 +111,10 @@ function rar4(entries, opts = {}) {
 }
 /* What RAR 3 and 4 pack a file into ("LZ", no filters), as far as a test needs it: seeded literals first, then copies from up to `far` bytes
    back, `size` bytes in all. It is not a compressor: it makes up the packed stream and what has to come out of it side by side.
-   The codes of a table differ by one bit at most, and none is left unused: libarchive refuses a table with a gap. */
-function lz4(size, far, tag = 'lz') {
+   The codes of a table differ by one bit at most, and none is left unused: libarchive refuses a table with a gap.
+   before: in a "solid" archive, what came out of the files before this one: copies come from there too. keeps: the file ends saying that the next one
+   goes on with its tables, which then is written with `kept`. */
+function lz4(size, far, tag = 'lz', { before = Buffer.alloc(0), kept, keeps } = {}) {
   const LEN = [], DIST = [];                              // [first value, extra bits]
   for (let i = 0, base = 0; i < 28; i++) { const bits = i < 8 ? 0 : (i >> 2) - 1; LEN.push([base, bits]); base += 1 << bits; }
   for (let i = 0, base = 0; i < 60; i++) { const bits = i < 4 ? 0 : i < 36 ? (i >> 1) - 1 : i < 48 ? 16 : 18; DIST.push([base, bits]); base += 1 << bits; }
@@ -120,24 +122,26 @@ function lz4(size, far, tag = 'lz') {
   const put = (value, bits) => { for (let k = bits - 1; k >= 0; k--) { acc = acc << 1 | value >>> k & 1; if (++held === 8) { out.push(acc); acc = held = 0; } } };
   const spare = n => 2 ** Math.ceil(Math.log2(n)) - n, sym = (n, i) => i < spare(n) ? put(i, Math.ceil(Math.log2(n)) - 1) : put(i + spare(n), Math.ceil(Math.log2(n)));          // symbol i of n
   const code = (table, value) => { let i = table.length - 1; while (table[i][0] > value) i--; return i; };
-  put(0, 2);                                              // LZ, with tables of its own
   const used = [4, 5, 6, 8, 9];                           // the lengths of the codes below, which are written in a code of their own
-  for (let i = 0; i < 20; i++) put(used.includes(i) ? i < 8 ? 2 : 3 : 0, 4);
-  for (const n of [299, 60, 17, 28]) for (let i = 0; i < n; i++) sym(5, used.indexOf(Math.ceil(Math.log2(n)) - (i < spare(n) ? 1 : 0)));
-  const data = Buffer.alloc(size), noise = crypto.createHash('shake256', { outputLength: 1024 + Math.ceil(size / 200) * 8 }).update('bitik ' + tag).digest();
-  let at = 0, from = 1024;
+  if (!kept) {
+    put(0, 2);                                            // LZ, with tables of its own
+    for (let i = 0; i < 20; i++) put(used.includes(i) ? i < 8 ? 2 : 3 : 0, 4);
+    for (const n of [299, 60, 17, 28]) for (let i = 0; i < n; i++) sym(5, used.indexOf(Math.ceil(Math.log2(n)) - (i < spare(n) ? 1 : 0)));
+  }
+  const start = before.length, data = Buffer.concat([before, Buffer.alloc(size)]), noise = crypto.createHash('shake256', { outputLength: 1024 + Math.ceil(size / 200) * 8 }).update('bitik ' + tag).digest();
+  let at = start, from = 1024;
   for (; at < 1024; at++) { data[at] = noise[at]; sym(299, noise[at]); }
-  while (at < size) {
+  while (at < data.length) {
     const back = 1 + noise.readUInt32LE(from) % Math.min(at, far), more = (back >= 0x2000) + (back >= 0x40000); from += 4;
-    const n = Math.min(200, size - at), l = n - 3 - more, d = back - 1;
+    const n = Math.min(200, data.length - at), l = n - 3 - more, d = back - 1;
     if (l < 0) { data[at] = 65; sym(299, 65); at++; continue; }
     const i = code(LEN, l), k = code(DIST, d), [base, bits] = DIST[k], rest = d - base;
     sym(299, 271 + i); put(l - LEN[i][0], LEN[i][1]); sym(60, k);
     if (k > 9) { put(rest >>> 4, bits - 4); sym(17, rest & 15); } else put(rest, bits);
     for (let j = 0; j < n; j++, at++) data[at] = data[at - back];
   }
-  sym(299, 256); put(0, 2); put(0, 7);                      // the end of the file, and what fills the last byte
-  return { data, packed: Buffer.from(out) };
+  sym(299, 256); put(keeps ? 0 : 1, 2); put(0, 7);          // the end of the file, and what fills the last byte
+  return { data: data.subarray(start), packed: Buffer.from(out) };
 }
 /* A name in the packed UTF-16 of RAR 3 beside its form in a code page. Only the opcode that spells out both bytes is used. */
 function name4(name, plain) {
