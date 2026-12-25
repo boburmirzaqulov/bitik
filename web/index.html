@@ -396,6 +396,8 @@ svg.i{width:22px;height:22px;flex:none}
 .arc-sum{font-size:var(--sp13,13px);color:var(--muted);padding:0 0 10px;font-variant-numeric:tabular-nums}
 /* a word wider than the widest toast (a file's name without spaces) is broken, not written on past the toast's edge */
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--chrome);padding:10px 16px;border-radius:10px;font-size:var(--sp14,14px);z-index:40;max-width:calc(100vw - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25);overflow-wrap:break-word}
+/* A long message (what is wrong with a file in an archive) may be as wide as max-width lets it, at the normal size too. (Why others are not: below.) */
+.toast.wide{width:max-content}
 /* Larger text: the toast may be as wide as the screen less 16 px on each side. (From "left:50%" a message has only the right
    half of the screen to grow into, so it is never wider than half of it unless one word is: an accident, kept at the normal
    size.) Placed from both edges and put in the middle by its margins, as the editor's. And a toast higher than a low window scrolls. */
@@ -805,9 +807,9 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 const fmtSize = n => { if (!(n >= 0)) return ''; const u = ['B','KB','MB','GB']; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return (i ? n.toFixed(n < 10 ? 1 : 0) : n).toString().replace('.', ',') + ' ' + u[i]; };
 const UZ_M = ['yan','fev','mar','apr','may','iyun','iyul','avg','sen','okt','noy','dek'];
 let toastT;
-function toast(m, action, onAction, ms){
+function toast(m, action, onAction, ms, wide){
   let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
-  t.textContent = m; t.hidden = false; clearTimeout(toastT);
+  t.textContent = m; t.classList.toggle('wide', !!wide); t.hidden = false; clearTimeout(toastT);
   if (action) { const b = document.createElement('button'); b.className = 'tact'; b.textContent = action; b.onclick = () => { t.hidden = true; clearTimeout(toastT); onAction(); }; t.appendChild(b); }
   toastT = setTimeout(() => t.hidden = true, ms || 3000);
 }
@@ -3472,7 +3474,8 @@ VIEW.archive = async function(){
   return () => restArchive(arc);
 };
 function stripCur(){ const { d, buf, restore, arc, ...f } = cur; return f; }
-const sayCut = files => { if (files.cut) toast(T('Arxiv töliq emas: ayrim fayllar yöq yoki oçilmasligi mumkin.'), null, null, 6000); };
+const arcToast = text => toast(text, null, null, 6000, true);          // these messages are long: more time, and the whole width
+const sayCut = files => { if (files.cut) arcToast(T('Arxiv töliq emas: ayrim fayllar yöq yoki oçilmasligi mumkin.')); };
 /* note: what was wrong with the last one. f: the one file it is for, when that has another password than the rest, or was the first locked one to be opened */
 function askArchivePassword(note, f){
   const me = cur, a = me.arc || me.arcPending, turn = me.arcAsk = {}, gone = () => cur !== me || me.arcAsk !== turn;          // closed, or Back to the list
@@ -3495,7 +3498,7 @@ function askArchivePassword(note, f){
       me.arc = me.arc ? Object.assign(me.arc, { files, tree: buildTree(files) }) : { ...a, files, tree: buildTree(files), encrypted: false };
       if (me.arcPath) { const path = me.arcPath; me.arcPath = null; await walkEntries(me, path); if (gone()) return; reportOpen(); }
       renderArchive();
-      if (me.arcNote) toast(me.arcNote, null, null, 6000); else if (!f) sayCut(files);
+      if (me.arcNote) arcToast(me.arcNote); else if (!f) sayCut(files);
     } catch (err) {
       if (a.lib) a.lib.close();
       if (gone()) return;
@@ -3534,7 +3537,7 @@ function renderArchive(){
       const text = entryError(a, err);
       if (asksPassword(a, err)) { me.arcPath = [splitPath(f.path).flat().join('/')]; askArchivePassword(text, f); reportOpen(); return; }          // then the file itself opens
       if (!text) console.error(err);
-      logOpenErr('archive.extract', err); renderArchive(); toast(text || T('Bu faylni arxivdan çiqarib bölmadi.'), null, null, text ? 6000 : 0); return;
+      logOpenErr('archive.extract', err); renderArchive(); if (text) arcToast(text); else toast(T('Bu faylni arxivdan çiqarib bölmadi.')); return;
     }
     if (cur !== me) return;
     STACK.push({ f: stripCur(), arc: a });

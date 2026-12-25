@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const app = require('./lib/app');
+const L = require('./lib/textsize');
 const { rar5, rar4, lz4, name4, zip, crc32 } = require('./lib/archives');
 
 let browser;
@@ -552,6 +553,27 @@ test('after Android stopped the app: the password again, then the file that was 
   await enter(page, PW); assert.equal(await page.textContent('#vName'), 'ikki.txt'); await back(page);
   await back(page); await tap(page, 'salom.txt'); await back(page); await clean();
   quiet(page); await page.context().close();
+});
+
+test('a long message about a file in an archive has the width of the screen; other toasts are as they were', { timeout: 180000 }, async () => {
+  const buf = rar5([{ name: 'davomi.txt', data: 'x', pw: PW, splitAfter: true }, ...files(PW)], { volume: true });
+  const box = page => page.evaluate(() => { const t = document.querySelector('.toast'), r = t.getBoundingClientRect(), s = getComputedStyle(t), g = document.createRange(); g.selectNodeContents(t);
+    return { left: r.left, right: r.right, width: r.width, top: r.top, bottom: r.bottom, lines: new Set([...g.getClientRects()].map(x => Math.round(x.top))).size, over: t.scrollWidth > t.clientWidth, colours: s.color + s.backgroundColor }; });
+  for (const width of [360, 420]) for (const dark of [false, true]) for (const scale of [1, 1.3, 2]) {
+    const what = `${width} px, ${scale * 100} %, ${dark ? 'dark' : 'light'}`;
+    const page = await L.openAt(browser, 'index.html', scale, { viewport: { width, height: 800 }, dark });
+    await give(page, 'v.rar', buf); await enter(page, PW); await tap(page, 'davomi.txt'); assert.match(await toast(page), SPLIT, what);
+    const b = await box(page);
+    assert.ok(b.left >= 15.4 && b.right <= width - 15.4 && Math.abs(b.left - (width - b.right)) < 1, `${what}: from ${b.left} to ${b.right}`);
+    assert.ok(b.width > width * .8, `${what}: ${b.width} px wide`); assert.ok(!b.over && b.top >= 0 && b.bottom <= 800, what);
+    if (scale === 1) assert.ok(b.lines <= 4, `${what}: ${b.lines} lines`);
+    // the next toast that is not one of these has the width it always had
+    if (scale === 1) {
+      await give(page, 'z.zip', zip([{ name: 'a.txt', data: 'bir', enc: 'aes', pw: PW }, { name: 'g.txt', data: 'ikkinchi parol ostida', enc: 'aes', pw: 'boshqa' }])); await enter(page, PW); await tap(page, 'g.txt');
+      assert.equal(await toast(page), 'Bu faylni arxivdan çiqarib bölmadi.'); const o = await box(page); assert.ok(o.width <= width / 2 + .6, `${what}: another toast is ${o.width} px wide`);
+    }
+    await page.context().close();
+  }
 });
 
 test('the journal says what kind of trouble it was, without a name; the messages are there in every language', { timeout: 120000 }, async () => {

@@ -842,6 +842,8 @@ test('at 100 % the rules of the whole page (the viewer, the home page, Settings)
     [s => s.replace('#viewer{position:relative}', '#viewer{position:relative;isolation:isolate}'), /#viewer: "isolation:isolate" applies at 100 %/],
     // the home page, which this comparison did not hold before
     [s => s.replace('.h-fab>button{pointer-events:auto;min-height:52px;', '.h-fab>button{pointer-events:auto;min-height:53px;'), /\.h-fab>button: "min-height:53px" applies at 100 %/],
+    // a rule that 3.11.0 did not have is allowed as it stands, not for its name
+    [s => s.replace('.toast.wide{width:max-content}', '.toast.wide{width:max-content;left:0}'), /the rule "\.toast\.wide \{width:max-content;left:0\}" applies at 100 %/],
     // what a script writes: a style in the HTML of a menu row, and of the page counter
     [s => s.replace('<span class="vs-lbl">', '<span class="vs-lbl" style="padding-top:1px">'), /style="padding-top:1px" is in the markup 1 time\(s\) more than in 3\.11\.0/],
     [s => s.replace('<button class="icon-btn" id="backBtn" aria-label="Orqaga" style="margin-left:-8px">', '<button class="icon-btn" id="backBtn" aria-label="Orqaga" style="margin-left:-7px">'), /style="margin-left:-8px" is in the markup 1 time\(s\) less than in 3\.11\.0/],
