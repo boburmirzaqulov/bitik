@@ -3285,7 +3285,8 @@ const decodeName = bytes => { try { return new TextDecoder('utf-8', { fatal: tru
 function rarReader(blob){
   let known = [], w = null, lib = null, n = 0, turn = 0, wait = new Map();
   const send = (op, more) => new Promise((ok, no) => { const id = ++n; wait.set(id, { ok, no }); w.postMessage({ id, op, ...more }); });
-  const rest = () => { if (w) w.terminate(); if (lib) lib.close(); w = lib = null; turn++; const left = wait; wait = new Map(); left.forEach(p => p.no(new Error('encrypt closed'))); };
+  const rest = () => { turn++; stop(); };
+  const stop = () => { if (w) w.terminate(); if (lib) lib.close(); w = lib = null; const left = wait; wait = new Map(); left.forEach(p => p.no(new Error('encrypt closed'))); };
   async function ask(op, more){
     if (!w) {
       w = new Worker('rarworker.js'); const own = w;
@@ -3309,8 +3310,13 @@ function rarReader(blob){
   return {
     rest,
     look: () => ask('look', { blob }),
-    /* for an archive that is not locked: the file that libarchive took out of it, or an error when it is not the one that was packed */
-    async whole(file){ try { await ask('whole', { blob: file }); return file; } finally { rest(); } },
+    /* for an archive that is not locked. get: takes the file out with libarchive. Answers that file, or throws when it is not the one that was
+       packed. When the archive has left the screen meanwhile, the worker is not started for it again. */
+    async whole(get){
+      const now = turn, file = await get();
+      if (now !== turn) throw new Error('encrypt closed');
+      try { await ask('whole', { blob: file }); return file; } finally { if (!wait.size) stop(); }          // another file may be waiting for its answer
+    },
     /* i: a password for that one file. No password: the list alone. Answers the list of files (null with i); throws when the password is not
        right. Where the archive does not tell, only a file that came out whole is a proof: any other end of the trial proves nothing. */
     async open(password, i){
@@ -3447,7 +3453,7 @@ VIEW.archive = async function(){
       let lib = null;
       if (!r) { lib = libReader(blob, name); cleanup = lib.close; try { r = await lib.open(); } catch (e) { if (gone()) return null; lib.close(); throw e; } }
       if (gone()) return null;
-      if (sums) r.files.forEach(f => { const get = f.get; f.get = async () => sums.whole(await get()); });
+      if (sums) r.files.forEach(f => { const get = f.get; f.get = () => sums.whole(get); });
       if (locked) r.encrypted = true;
       else if (r.encrypted) { lib.close(); throw new Error('encrypt method'); }          // 7z: libarchive sees that it is locked and cannot open it
       arc = { blob, name, files: r.files, tree: buildTree(r.files), folder: [], encrypted: !!r.encrypted, sums, lib };
