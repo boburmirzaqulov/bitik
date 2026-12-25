@@ -2,6 +2,7 @@ package uz.bitik.design.components
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -24,6 +25,7 @@ import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -42,12 +44,17 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
 import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 // What a browser does with text and Compose does otherwise, for the pieces in which it can be seen.
@@ -318,25 +325,47 @@ internal fun Density.exactLines(height: Int, style: TextStyle): Float =
     (height / wholeLinePx(style.fontSize.toPx(), style.lineHeight.value)).roundToInt() * exactLine(style)
 
 /**
+ * How far above the letters' own box (their font's ascent and descent, [content] pixels) a line [line] pixels high begins: half of what it
+ * has more than they, a whole number and never rounded up; less than nothing for a line that is lower than its letters (`line-height:1`:
+ * a tag). A browser does it like this with the exact height of the line, and Compose (`LineHeightStyle.Alignment.Center`) with the
+ * whole number that it makes of it: for lines of 50.7 px round letters of 47 the browser has 1 px above them, and Compose, with 51, has 2.
+ */
+internal fun halfLeading(line: Float, content: Int): Int = floor((line - content) / 2).toInt()
+
+/** How high the letters of [style] are by their font alone, in pixels: a line of it without a `line-height`. */
+@Composable
+internal fun letterHeight(style: TextStyle): Int {
+    val measurer = rememberTextMeasurer(cacheSize = 1)
+    val density = LocalDensity.current
+    return remember(measurer, style, density) { measurer.measure("x", style.copy(lineHeight = TextUnit.Unspecified), density = density).size.height }
+}
+
+/**
  * For a text that is drawn with [wholePixelLines] of [style] (the style itself, with the CSS's `line-height`): moves each line to where a
- * browser has it. Lines of a whole number of pixels drift from the web's by up to half a pixel a line, which is a pixel and a half
- * in the fourth line of a hint at 200 %; a browser puts line n at n times the exact height and rounds that. Here line n is drawn
- * that many pixels further down (or up) than its place in the paragraph. The first two lines never move: the second begins where a
- * rounded first one ends. The text's own height stays that of the whole-pixel lines; a parent that needs the browser's asks [exactLines].
+ * browser has it ([lineShift]). Lines of a whole number of pixels drift from the web's by up to half a pixel a line, which is a pixel and
+ * a half in the fourth line of a hint at 200 %; a browser puts line n at n times the exact height, with a [halfLeading] of that height
+ * over its letters, and rounds the sum. The text's own height stays that of the whole-pixel lines; a parent that needs the browser's
+ * asks [exactLines].
  *
- * Each line is drawn by itself, cut out at its box: with a `line-height` of 1.3 and more, which the hints have, no letter reaches
- * out of that.
+ * [begins]: where the text really begins, from the pixel it was put on; read while drawing. Every line of a sum that ends in .4 may be
+ * rounded otherwise than one that ends in .0.
+ *
+ * Lines that are not moved alike are drawn one by one, each cut out at its box: with a `line-height` of 1.25 and more, which all texts
+ * of more than one line here have, no letter reaches out of that.
  */
 @Composable
-internal fun Modifier.summedLines(style: TextStyle): Modifier {
+internal fun Modifier.summedLines(style: TextStyle, begins: () -> Float = { 0f }): Modifier {
     val density = LocalDensity.current
     val exact = remember(style, density) { with(density) { exactLine(style) } }
     val whole = remember(style, density) { with(density) { wholeLinePx(style.fontSize.toPx(), style.lineHeight.value) } }
-    if (exact == whole) return this
+    val letters = letterHeight(style)
     return drawWithContent {
+        val from = begins()
         val lines = (size.height / whole).roundToInt()
-        if (lines < 3) return@drawWithContent drawContent()
-        for (i in 0 until lines) translate(top = lineShift(i, exact, whole)) {
+        val shifts = FloatArray(lines) { lineShift(it, exact, whole, letters, from) }
+        if (shifts.all { it == 0f }) drawContent()
+        else if (shifts.all { it == shifts[0] }) translate(top = shifts[0]) { this@drawWithContent.drawContent() }
+        else for (i in shifts.indices) translate(top = shifts[i]) {
             clipRect(left = -size.width, top = i * whole, right = 2 * size.width, bottom = (i + 1) * whole) { this@drawWithContent.drawContent() }
         }
     }
@@ -353,14 +382,18 @@ internal fun Modifier.browserLines(style: TextStyle): Modifier {
         val placed = content.measure(constraints)
         told.tell(exactLines(placed.height, style), placed.height)
         layout(placed.width, placed.height) { placed.place(0, 0) }
-    }.summedLines(style)
+    }.summedLines(style) { told.begins }
 }
 
-/** How many pixels line [line] (from 0) of a text with lines [whole] pixels apart is moved, to stand where lines [exact] apart are rounded to. */
-internal fun lineShift(line: Int, exact: Float, whole: Float): Float = (line * exact).roundToInt() - line * whole
+/**
+ * How many pixels line [line] (from 0) of a text with lines [whole] pixels apart is moved, to stand where a browser rounds it to with lines
+ * [exact] apart round [letters] pixels of letters, in a text that begins [begins] of a pixel behind the pixel it was put on.
+ */
+internal fun lineShift(line: Int, exact: Float, whole: Float, letters: Int, begins: Float = 0f): Float =
+    (begins + line * exact + halfLeading(exact, letters)).roundToInt() - (line * whole + halfLeading(whole, letters))
 
-/** The height of a line of [style] in pixels, with its fraction: what a browser adds up. */
-internal fun Density.exactLine(style: TextStyle): Float = style.lineHeight.value * style.fontSize.toPx()
+/** The height of a line of [style] in pixels, with its fraction: what a browser adds up, cut down to the 64ths of a pixel it counts in. */
+internal fun Density.exactLine(style: TextStyle): Float = floor(style.lineHeight.value * style.fontSize.toPx() * 64 + .01f) / 64
 
 /** How much larger than at the normal text size [style] is on this phone: Android 14 and later enlarge small text more than large text. */
 internal fun Density.textGrowth(style: TextStyle): Float = style.fontSize.toPx() / (style.fontSize.value * density)
@@ -371,17 +404,51 @@ internal val Density.isTextLarger: Boolean get() = fontScale > 1f
 // ---------- letters of a tag ----------
 
 /**
- * Puts the letters of a tag, whose [style] is letter-spaced, into the middle as a browser does in a grid (`place-items:center`): that
- * counts the space after the last letter as a part of the word, so the letters stand half of it to the left. Newer Android versions
- * add no letter spacing at the ends of a line (measured in the preview renderer: "PDF" in 13 sp is 69.9 px at 2.625, 71.3 on the web).
- * An older one counts it like the browser, and there the letters come to stand half a space too far left: 0.7 px at 13 sp, 0.4 px at
- * 10 sp. A word wider than its room starts at the edge, as in the web's grid. (Where the web centres with `text-align:center`, on a
- * cover's tag, the space after the last letter is NOT counted: `coverTagPlaces`.)
+ * The letters of a file's type (`line-height:1`, letter-spaced) in the middle of their box, `place-items:center` of the web: [height]
+ * high, as wide as the letters with [paddingH] on both sides and [minWidth] at least. The box's colour and shape are the [modifier]'s;
+ * what is given to it as a fixed size counts for the box, not for where the letters stand. [origin]: where the box really begins
+ * ([SubPixel]), for a layout that adds before it rounds.
+ *
+ * One sum of exact lengths, rounded once, because three things that are rounded elsewhere put the letters a pixel off here: the width of
+ * a word, which Compose tells rounded up; the space after the last letter, which a browser counts as a part of the word, so that the
+ * letters stand half of it to the left (newer Android versions add no letter spacing at the ends of a line, measured in the preview
+ * renderer: "PDF" in 13 sp is 69.9 px at 2.625, 71.3 on the web; an older one counts it like the browser, and there the letters come to
+ * stand half a space too far left: 0.7 px at 13 sp, 0.4 px at 10 sp); and the line, which is lower than its letters ([halfLeading]).
+ * A word wider than its room starts at the edge, as in the web's grid.
  */
 @Composable
-internal fun tagLetters(style: TextStyle): Alignment.Horizontal {
-    val spacing = with(LocalDensity.current) { style.letterSpacing.value * style.fontSize.toPx() }
-    return remember(spacing) { Alignment.Horizontal { size, space, _ -> tagStart(size, space, spacing) } }
+internal fun TagLetters(text: String, style: TextStyle, color: Color, minWidth: Dp, height: Dp, modifier: Modifier = Modifier, paddingH: Dp = 0.dp, origin: SubPixel? = null) {
+    val letters = tagStyle(style)
+    val word = tagWord(text, style)
+    Layout({ BitikText(text, letters, Modifier.wrapContentWidth(Alignment.Start, unbounded = true), color, maxLines = 1, softWrap = false) }, modifier) { (it), constraints ->
+        val wide = tagWidth(word, minWidth.toPx(), paddingH.toPx())
+        val width = constraints.constrainWidth(wide.roundToInt())
+        val placed = it.measure(Constraints(maxWidth = width))
+        layout(width, constraints.constrainHeight(height.roundToPx())) {
+            placed.place(tagStart(wide, word, origin?.x ?: 0f), tagTop(height.toPx(), exactLine(style), placed.height, origin?.y ?: 0f))
+        }
+    }
 }
 
-internal fun tagStart(size: Int, space: Int, spacing: Float): Int = ((space - size - spacing) / 2).roundToInt().coerceAtLeast(0)
+/** A tag's style without its `line-height:1`: a line as high as the letters themselves, put where it belongs by [halfLeading]. */
+@Composable
+internal fun tagStyle(style: TextStyle): TextStyle = remember(style) { style.copy(lineHeight = TextUnit.Unspecified) }
+
+/** How wide the word is in a browser, not rounded: with the space after its last letter. */
+@Composable
+internal fun tagWord(text: String, style: TextStyle): Float {
+    val measurer = rememberTextMeasurer(cacheSize = 1)
+    val density = LocalDensity.current
+    // the place after the last letter: every width that Compose tells is rounded up already
+    return remember(measurer, text, style, density) {
+        measurer.measure(text, style, density = density).getHorizontalPosition(text.length, true) + with(density) { style.letterSpacing.value * style.fontSize.toPx() }
+    }
+}
+
+internal fun tagWidth(word: Float, least: Float, padding: Float): Float = max(least, word + 2 * padding)
+
+/** Where the letters of a [word] begin in a box [wide] pixels wide that itself begins [begins] of a pixel behind its pixel. */
+internal fun tagStart(wide: Float, word: Float, begins: Float = 0f): Int = (begins + (wide - word) / 2).roundToInt().coerceAtLeast(0)
+
+/** The top of the letters' own box, [letters] pixels high, in a box of [high] pixels with a line of [line] in its middle. */
+internal fun tagTop(high: Float, line: Float, letters: Int, begins: Float = 0f): Int = (begins + (high - line) / 2 + halfLeading(line, letters)).roundToInt()

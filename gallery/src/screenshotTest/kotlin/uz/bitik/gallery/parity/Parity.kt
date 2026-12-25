@@ -105,6 +105,18 @@ fun parityLang(): String {
 }
 
 /**
+ * How wide the screen is, from its whole pixels: a screen of 394 dp at 3.25 px per dp has 1281 of them, which are 394.15 dp, and that is
+ * what the browser lays its page out in. `screenWidthDp` is a whole number of dp, 0.5 px less: a cover came out a pixel lower than
+ * the web's with it. A real screen asks its window in the same way (`LocalWindowInfo.containerSize`), never the configuration.
+ */
+@Composable
+internal fun screenWidth(): Dp = with(stageDensity()) { ((LocalConfiguration.current.screenWidthDp * this).roundToInt() / this).dp }
+
+/** Pixels per dp inside of a [Stage], also for what is counted outside of it ([OnThePhone]). */
+@Composable
+internal fun stageDensity(): Float = if (LocalConfiguration.current.screenWidthDp == PHONE_WIDTH) PHONE_DENSITY else LocalDensity.current.density
+
+/**
  * Puts a piece where the web capture has it: on the colour [behind] it, no wider than the screen without its two
  * [gutter]s, with [room] around it for its shadow (`behind` and `bleedDp` in the spec sheet).
  */
@@ -112,7 +124,7 @@ fun parityLang(): String {
 fun ParityStage(behind: Color, gutter: Dp = 0.dp, room: PaddingValues = PaddingValues(), content: @Composable () -> Unit) {
     // from the configuration, not from the constraints: the renderer lays a preview out twice, and the second time the
     // constraints are the size it found the first time
-    val widest = LocalConfiguration.current.screenWidthDp.dp - gutter * 2
+    val widest = screenWidth() - gutter * 2
     Box(Modifier.background(behind).padding(room)) { Box(Modifier.widthIn(max = widest)) { content() } }
 }
 

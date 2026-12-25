@@ -69,7 +69,6 @@ import kotlin.time.TimeSource
 fun BitikToast(text: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
     val colors = BitikTheme.colors
     val shape = BitikTheme.shapes.toast
-    val sizes = BitikDimens.viewer
     Box(
         modifier.bitikShadow(BitikTheme.shadows.toast, shape).background(colors.ink, shape)
             .pointerInput(Unit) { }          // a tap on it does not go through to what is below

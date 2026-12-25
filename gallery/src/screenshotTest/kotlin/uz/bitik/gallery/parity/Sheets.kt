@@ -17,7 +17,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -76,7 +75,7 @@ fun SheetRowDanger() = InSheet { SheetRow(BitikIcons.Trash, words("Röyxatdan ö
 @Composable
 private fun ToastOnScreen(toast: @Composable () -> Unit) {
     val room = shadowRoom(BitikShadows.toast)
-    val screen = LocalConfiguration.current.screenWidthDp.dp
+    val screen = screenWidth()
     Stage({ desk }, room = PaddingValues(top = room.calculateTopPadding(), bottom = room.calculateBottomPadding())) {
         Layout(toast) { (it), _ ->
             val all = screen.roundToPx()
@@ -140,7 +139,7 @@ fun BtnSecondary() = Stage({ chrome }) {
 
 /** `.dlg`: 360 dp at most, 16 dp from the edges of the screen. */
 @Composable
-private fun panelWidth() = min(BitikDimens.dialog.maxWidth, LocalConfiguration.current.screenWidthDp.dp - BitikDimens.dialog.screenPadding * 2)
+private fun panelWidth() = min(BitikDimens.dialog.maxWidth, screenWidth() - BitikDimens.dialog.screenPadding * 2)
 
 /**
  * As wide as the dialog leaves it, between the pixels on which a browser paints the edges of the dialog's content: the dialog stands
@@ -149,7 +148,7 @@ private fun panelWidth() = min(BitikDimens.dialog.maxWidth, LocalConfiguration.c
  */
 @Composable
 private fun Field(text: String, source: MutableInteractionSource = remember { MutableInteractionSource() }) {
-    val screen = LocalConfiguration.current.screenWidthDp.dp
+    val screen = screenWidth()
     val panel = panelWidth()
     val inside = BitikDimens.dialog.padding
     val width = with(LocalDensity.current) {
@@ -188,12 +187,14 @@ fun NameDialog() = Naming()
 @Composable
 private fun Naming(field: Modifier = Modifier, cancel: String = words("Bekor qiliş"), save: String = words("Saqlaş")) {
     // `.dlg`: 360 dp at most, 16 dp from the edges of the screen; in the middle of it, and the capture is cut off where the screen ends
-    val screen = LocalConfiguration.current.screenWidthDp.dp
+    val screen = screenWidth()
     val panel = panelWidth()
-    val side = (screen - panel) / 2
+    // the part of a pixel in the middle goes to the left: 55.5 px on both sides are 56 and 55, not 55 and 55, which is a narrower screen
+    val density = stageDensity()
+    val left = (((screen - panel).value * density / 2 * 64).roundToInt() / 64f).roundToInt() / density
     val room = shadowRoom(BitikShadows.dialog)
     val words = NameDialogWords(words("Tanlanganlarga qöşiş"), words("Nomi"), words("Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi."), words("Tozalaş"), cancel, save)
-    Stage({ dimmed() }, room = PaddingValues(side, room.calculateTopPadding(), side, room.calculateBottomPadding())) {
+    Stage({ dimmed() }, room = PaddingValues(left.dp, room.calculateTopPadding(), screen - panel - left.dp, room.calculateBottomPadding())) {
         DialogPanel(words.title, Modifier.requiredWidth(panel), screen) {
             NameDialogContent(words, remember { TextFieldState("qidiruv") }, "qidiruv", {}, {}, field)
         }
@@ -204,7 +205,7 @@ private fun Naming(field: Modifier = Modifier, cancel: String = words("Bekor qil
 @PreviewTest @Parity360 @Parity412 @ParityLargeText @ParityPhone
 @Composable
 fun ActionSheet() = Stage({ dimmed() }, room = shadowRoom(BitikShadows.dialog).let { PaddingValues(8.dp, it.calculateTopPadding(), 8.dp, it.calculateBottomPadding()) }) {
-    ActionSheetPanel("Shartnoma.docx", Modifier.requiredWidth(LocalConfiguration.current.screenWidthDp.dp - 16.dp)) {
+    ActionSheetPanel("Shartnoma.docx", Modifier.requiredWidth(screenWidth() - 16.dp)) {
         SheetRow(BitikIcons.Tag, words("Nomini özgartiriş"), {})
         SheetRow(BitikIcons.StarFilled, words("Tanlanganlardan olib taşlaş"), {})
         SheetRow(BitikIcons.Trash, words("Röyxatdan öçiriş"), {}, danger = true)

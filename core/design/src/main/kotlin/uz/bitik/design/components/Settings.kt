@@ -119,16 +119,17 @@ fun SwitchRow(
     val line = if (divider) BitikTheme.hairline else 0.dp
     val told = remember { ExactHeight() }
     val at = remember { SubPixel() }
+    val hintAt = remember { SubPixel() }
     Layout(
         content = {
             WrappingText(text, BitikTheme.type.body)
-            if (hint != null) WrappingText(hint, BitikTheme.type.switchHint.wholePixelLines(), Modifier.summedLines(BitikTheme.type.switchHint), color = colors.muted)
+            if (hint != null) WrappingText(hint, BitikTheme.type.switchHint.wholePixelLines(), Modifier.summedLines(BitikTheme.type.switchHint) { hintAt.y }, color = colors.muted)
             SettingsSwitch(checked, origin = at)
         },
         modifier = modifier.fillMaxWidth().then(if (stateText == null) Modifier else Modifier.semantics { stateDescription = stateText })
             .focusRing(RectangleShape, BitikDimens.focusRingOffsetRow).toggleable(checked, null, RowPress, role = Role.Switch, onValueChange = onCheckedChange).lineBelow(line, colors.desk)
             .rowMinHeight(sizes.switchRowMinHeight, told),
-        measurePolicy = remember(line, told, at) { SwitchRowLayout(line, told, at) },
+        measurePolicy = remember(line, told, at, hintAt) { SwitchRowLayout(line, told, at, hintAt) },
     )
 }
 
@@ -137,7 +138,7 @@ fun SwitchRow(
  * those round the paddings, the 2 dp between the texts and the lines of the hint one by one, and with larger text the switch stood a
  * pixel off and a card of three rows was three pixels lower than the web's. Every place here is one sum of exact lengths, rounded once.
  */
-private class SwitchRowLayout(private val line: Dp, private val told: ExactHeight, private val at: SubPixel) : MeasurePolicy {
+private class SwitchRowLayout(private val line: Dp, private val told: ExactHeight, private val at: SubPixel, private val hintAt: SubPixel) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val width = constraints.maxWidth
         val g = switchRowPlaces(width)
@@ -148,6 +149,7 @@ private class SwitchRowLayout(private val line: Dp, private val told: ExactHeigh
         val y = switchRowLines(label.height, hint?.let { exactLines(it.height, BitikType.switchHint) }, line.roundToPx(), constraints.minHeight, told.begins)
         told.tell(y.exact, y.height)
         at.set(g.toggleExact, g.toggle, y.toggleExact, y.toggle)
+        hintAt.set(0f, 0, y.hintExact, y.hint)
         val toggle = measurables.last().measure(Constraints.fixed(g.toggleEnd - g.toggle, y.toggleEnd - y.toggle))
         return layout(width, y.height) {
             label.placeRelative(g.text, y.label)
@@ -170,8 +172,10 @@ internal fun Density.switchRowPlaces(width: Int): SwitchRowPlaces {
     )
 }
 
-/** The height of a switch row, [exact] before rounding, and the tops of its things; [toggleExact] is the switch's top before rounding. */
-internal data class SwitchRowLines(val height: Int, val exact: Float, val label: Int, val hint: Int, val toggle: Int, val toggleEnd: Int, val toggleExact: Float)
+/** The height of a switch row, [exact] before rounding, and the tops of its things; [hintExact] and [toggleExact] are the hint's and the switch's before rounding. */
+internal data class SwitchRowLines(val height: Int, val exact: Float, val label: Int, val hintExact: Float, val toggle: Int, val toggleEnd: Int, val toggleExact: Float) {
+    val hint: Int get() = hintExact.roundToInt()
+}
 
 /**
  * [label] and [hint] are the heights of the two texts, the hint's as a browser has it (with its fraction), null without one. The row
@@ -187,7 +191,7 @@ internal fun Density.switchRowLines(label: Int, hint: Float?, border: Int, given
     val row = RowMiddle(sizes.switchRowMinHeight.toPx(), sizes.switchRowPaddingV.toPx(), border, max(texts, toggle), given, begins)
     val textsTop = row.of(texts)
     val toggleTop = row.of(toggle)
-    return SwitchRowLines(row.height, row.exact, textsTop.roundToInt(), (textsTop + label + apart).roundToInt(), toggleTop.roundToInt(), (toggleTop + toggle).roundToInt(), toggleTop)
+    return SwitchRowLines(row.height, row.exact, textsTop.roundToInt(), textsTop + label + apart, toggleTop.roundToInt(), (toggleTop + toggle).roundToInt(), toggleTop)
 }
 
 /** The switch itself, `.s-tog`: only a picture of [checked], silent and not clickable; the row around it is the control. */

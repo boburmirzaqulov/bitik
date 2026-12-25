@@ -3,7 +3,6 @@ package uz.bitik.gallery.parity
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -42,7 +41,7 @@ private fun Row(index: Int, modifier: Modifier = Modifier) = with(TODAY[index]) 
 
 /** As the home page's strip asks for it on this phone. The phone's density: outside of the theme, but that has the same. */
 @Composable
-private fun stripCover() = with(LocalDensity.current) { shelfCoverWidth(LocalConfiguration.current.screenWidthDp.dp) }
+private fun stripCover() = with(LocalDensity.current) { shelfCoverWidth(screenWidth()) }
 
 @Composable
 private fun Cover(file: String, type: String, family: FileFamily, missing: Boolean = false, width: Dp = stripCover()) = Stage({ desk }) {
@@ -97,7 +96,7 @@ fun FabNew() = Stage({ desk }, room = shadowRoom(BitikShadows.fabNew)) { NewDocu
  */
 @PreviewTest @Parity360 @Parity412 @ParityPhone
 @Composable
-fun FavCoverNarrow() = Cover("Jadval.xlsx", "Excel", FileFamily.Sheet, width = with(LocalDensity.current) { (shelfCoverWidth(LocalConfiguration.current.screenWidthDp.dp).toPx() - .1f).toDp() })
+fun FavCoverNarrow() = Cover("Jadval.xlsx", "Excel", FileFamily.Sheet, width = with(LocalDensity.current) { (shelfCoverWidth(screenWidth()).toPx() - .1f).toDp() })
 
 @PreviewTest @Parity360 @Parity412 @ParityLargeText @ParityPhone
 @Composable

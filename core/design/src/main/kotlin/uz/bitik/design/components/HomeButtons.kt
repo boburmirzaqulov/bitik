@@ -87,8 +87,10 @@ private object OpenFileLayout : MeasurePolicy {
         val width = if (wraps) constraints.maxWidth else constraints.constrainWidth(openFileWidth(text.width))
         val height = constraints.constrainHeight(openFileHeight(text.height))
         return layout(width, height) {
-            icon.placeRelative(home.fabOpenPaddingStart.roundToPx(), ((height - icon.height) / 2f).roundToInt())
-            text.placeRelative(openFileTextStart().roundToInt(), ((height - text.height) / 2f).roundToInt())
+            // in the middle of the height before it was rounded: 52 dp are 136.5 px at 2.625, painted as 137, and a line of 50 px begins at 43.25 of them
+            val high = openFileHeightExact(text.height).let { if (it.roundTextSum() == height || it.roundToInt() == height) it else height.toFloat() }
+            icon.placeRelative(home.fabOpenPaddingStart.roundToPx(), ((high - BitikDimens.Icon.fab.toPx()) / 2).roundToInt())
+            text.placeRelative(openFileTextStart().roundToInt(), ((high - text.height) / 2).roundToInt())
         }
     }
 }
@@ -106,10 +108,9 @@ internal fun Density.openFileTextRoom(width: Int): Int =
  * label has 8 dp above and below it, added before the rounding: one line of 16 sp at 200 % still leaves it 52 dp (54 dp on Android 7
  * to 13, whose letters are larger there), two lines make it 83 dp.
  */
-internal fun Density.openFileHeight(text: Int): Int {
-    val least = BitikDimens.Home.fabHeight.toPx()
-    return if (isTextLarger) max(least, text + 2 * LabelPaddingV.toPx()).let { if (it > least) it.roundTextSum() else it.roundToInt() } else max(least, text.toFloat()).roundToInt()
-}
+internal fun Density.openFileHeight(text: Int): Int = openFileHeightExact(text).let { if (it > BitikDimens.Home.fabHeight.toPx()) it.roundTextSum() else it.roundToInt() }
+
+private fun Density.openFileHeightExact(text: Int): Float = max(BitikDimens.Home.fabHeight.toPx(), text + if (isTextLarger) 2 * LabelPaddingV.toPx() else 0f)
 
 /**
  * The room under the home page's list (`.h-main`), which lets its last row scroll clear of the floating buttons: 96 dp. With larger

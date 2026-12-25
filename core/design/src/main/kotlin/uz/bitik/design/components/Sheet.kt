@@ -2,14 +2,13 @@ package uz.bitik.design.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -17,6 +16,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikPress
 import uz.bitik.design.BitikShapes
@@ -26,7 +26,10 @@ import uz.bitik.design.bitikShadow
 import uz.bitik.design.icons.BitikIcon
 import uz.bitik.design.icons.BitikSvg
 
-private val RowContent = Arrangement.spacedBy(BitikSpace.gap14)
+/** `.act-sheet .acts button`: `padding:0 12px`, `gap:14px`, `min-height:52px` */
+private val SheetRowSpace = with(BitikDimens.Dialog) {
+    RowSpace(start = actionRowPaddingH, afterLead = BitikSpace.gap14, beforeValue = 0.dp, inValue = 0.dp, beforeTrail = 0.dp, end = actionRowPaddingH, vertical = 0.dp, minHeight = actionRowMinHeight)
+}
 
 /**
  * One action of [ActionSheet], `.act-sheet .acts button`: an icon and what it does. [danger] is for what takes something
@@ -37,14 +40,18 @@ private val RowContent = Arrangement.spacedBy(BitikSpace.gap14)
 @Composable
 fun SheetRow(icon: BitikSvg, text: String, onClick: () -> Unit, modifier: Modifier = Modifier, danger: Boolean = false) {
     val ink = if (danger) BitikTheme.colors.danger else BitikTheme.colors.ink
-    Row(
-        modifier.fillMaxWidth().focusRing(BitikShapes.actionRow).clickable(null, SheetRowPress, role = Role.Button, onClick = onClick)
-            .rowMinHeight(BitikDimens.dialog.actionRowMinHeight).padding(horizontal = BitikDimens.dialog.actionRowPaddingH),
-        RowContent, Alignment.CenterVertically,
-    ) {
-        BitikIcon(icon, tint = ink)
-        WrappingText(text, BitikTheme.type.large, color = ink)
-    }
+    val told = remember { ExactHeight() }
+    ValueRow(
+        lead = { BitikIcon(icon, Modifier.exactly(BitikDimens.icon.standard), ink, BitikDimens.icon.standard) },
+        words = { WrappingText(text, BitikTheme.type.large, color = ink) },
+        value = {},
+        trail = {},
+        space = SheetRowSpace,
+        line = 0.dp,
+        told = told,
+        modifier = modifier.fillMaxWidth().focusRing(BitikShapes.actionRow).clickable(null, SheetRowPress, role = Role.Button, onClick = onClick)
+            .rowMinHeight(BitikDimens.dialog.actionRowMinHeight, told),
+    )
 }
 
 private val SheetRowPress = BitikPress.fill(BitikShapes.actionRow)
@@ -74,7 +81,8 @@ fun ActionSheetPanel(title: String, modifier: Modifier = Modifier, rows: @Compos
             // on the web the rows cannot scroll, and in a very low window the first ones cannot be reached
             .clip(shape).verticalScroll(rememberScrollState())
             .padding(horizontal = sizes.actionSheetPadding),
-        top = sizes.actionSheetPaddingTop, bottom = sizes.actionSheetPadding,
+        // 8 dp, not the 2 of `.act-sheet .acts{gap:2px}`: the later rule `.dlg .acts{gap:8px}` wins, and the capture has 8
+        gap = BitikSpace.gap8, top = sizes.actionSheetPaddingTop, bottom = sizes.actionSheetPadding,
     ) {
         CutText(
             title, BitikTheme.type.actionTitle,
@@ -82,7 +90,7 @@ fun ActionSheetPanel(title: String, modifier: Modifier = Modifier, rows: @Compos
             Modifier.inPixelRows(below = sizes.actionTitleMarginBottom + BitikSpace.gap4).padding(horizontal = sizes.actionTitleMarginH).semantics { heading() },
             color = colors.muted,
         )
-        // 8 dp, not the 2 of `.act-sheet .acts{gap:2px}`: the later rule `.dlg .acts{gap:8px}` wins, and the capture has 8
-        PixelRows(gap = BitikSpace.gap8, rows = rows)
+        // not in rows of their own: those would begin on a whole pixel, and lose the part of one that is above them
+        rows()
     }
 }

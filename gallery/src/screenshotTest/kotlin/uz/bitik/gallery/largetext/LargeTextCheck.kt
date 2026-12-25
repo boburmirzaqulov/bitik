@@ -87,7 +87,8 @@ private val ALLOWED = listOf(
     Allowed("ShelfCaption", "sticks out") { _, what -> what.startsWith("a box of 1 ") && most(what) < 12.4f },
     // five wide letters are half a dp wider than the tile, on the web too: no worse at any size, for tile and letters grow alike
     Allowed("FileTile", "sticks out") { piece, what -> "«XHTML»" in what && most(what) <= .8f * maxOf(1f, piece.percent / 100f) },
-    Allowed("RecentCard", "sticks out") { piece, what -> "«XHTML»" in what && most(what) <= .8f * maxOf(1f, piece.percent / 100f) },
+    // and half a pixel more in a row, where the tile of 94.5 px begins at 31.5 and is painted 94 wide, as on the web
+    Allowed("RecentCard", "sticks out") { piece, what -> "«XHTML»" in what && most(what) <= .8f * maxOf(1f, piece.percent / 100f) + .2f },
     // with larger text the button of the wide bar is the icon of the narrow one, 42 dp as on every narrower phone
     Allowed("ViewerTopBar", "touch") { piece, what -> ", 432 dp" in piece.key && what.startsWith("41×41") },
 )

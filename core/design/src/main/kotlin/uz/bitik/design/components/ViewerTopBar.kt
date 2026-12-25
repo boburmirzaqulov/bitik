@@ -104,10 +104,11 @@ fun ViewerTopBar(
     val left = side(insets.getLeft(density, direction))
     val right = side(insets.getRight(density, direction))
     val hairline = BitikTheme.hairline
+    val tagAt = remember { SubPixel() }
     Layout(
         content = {
             IconButton(BitikIcons.Back, backLabel, onBack, BarIconButton)
-            TypeTag(tag, tagColor, fit)
+            TypeTag(tag, tagColor, fit, tagAt)
             Column {
                 CutText(title, type.viewerTitle, Modifier.semantics { heading() })
                 if (meta.isNotEmpty()) CutText(meta, type.viewerMeta, color = colors.muted)
@@ -119,7 +120,7 @@ fun ViewerTopBar(
             .fillMaxWidth()
             .background(colors.chrome)
             .lineBelow(hairline, colors.line),
-        measurePolicy = remember(fit, edit != null, left, right, hairline) { ViewerBarLayout(fit, edit != null, left, right, dimens.viewer.barPaddingV, hairline) },
+        measurePolicy = remember(fit, edit != null, left, right, hairline, tagAt) { ViewerBarLayout(fit, edit != null, left, right, dimens.viewer.barPaddingV, hairline, tagAt) },
     )
 }
 
@@ -145,7 +146,7 @@ private val BarIconButton: Modifier = Modifier.exactly(IconButtonKind.Plain.size
  * between them. As modifiers around a Row they were rounded one by one, and at 3.25 px per dp the bar was a pixel higher than the web's
  * (6 dp are 19.5 px, twice) with the type two pixels low.
  */
-private class ViewerBarLayout(private val fit: ViewerBarFit, private val edit: Boolean, private val left: Dp, private val right: Dp, private val padding: Dp, private val line: Dp) : MeasurePolicy {
+private class ViewerBarLayout(private val fit: ViewerBarFit, private val edit: Boolean, private val left: Dp, private val right: Dp, private val padding: Dp, private val line: Dp, private val tagAt: SubPixel) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val width = constraints.maxWidth
         val gap = fit.gap.toPx()
@@ -182,6 +183,7 @@ private class ViewerBarLayout(private val fit: ViewerBarFit, private val edit: B
         // The type as a browser paints it, each edge rounded from its exact place. Not measured at all when it has made room: not drawn,
         // and not there for a screen reader (`visibility:hidden` on the web); a thing that is not placed is neither.
         val tagTop = middle(tagHeight)
+        tagAt.set(tagLeft, tagLeft.roundToInt(), tagTop, tagTop.roundToInt())
         val type = if (gone) null else measurables[1].measure(Constraints.fixed((tagLeft + tagWidth).roundToInt() - tagLeft.roundToInt(), (tagTop + tagHeight).roundToInt() - tagTop.roundToInt()))
         return layout(width, height) {
             back.placeRelative(left.roundToPx(), middle(backHeight).roundToInt())
@@ -250,10 +252,8 @@ internal enum class ViewerBarFit(
 
 /** `.tag`: the file's type, white on its colour in both themes. */
 @Composable
-private fun TypeTag(text: String, color: Color, fit: ViewerBarFit) = Box(
-    Modifier.background(color, BitikTheme.shapes.tag).defaultMinSize(fit.tagMinWidth, fit.tagHeight).padding(horizontal = fit.tagPaddingH),
-    Alignment.Center,
-) { BitikText(text, fit.tagStyle, color = BitikTheme.colors.tagInk, maxLines = 1, softWrap = false) }
+private fun TypeTag(text: String, color: Color, fit: ViewerBarFit, origin: SubPixel) =
+    TagLetters(text, fit.tagStyle, BitikTheme.colors.tagInk, fit.tagMinWidth, fit.tagHeight, Modifier.background(color, BitikTheme.shapes.tag), fit.tagPaddingH, origin)
 
 /** `#editBtn`: an icon in the narrow bar, a `.pill` with words in the wide one. Neither shows anything while pressed. */
 @Composable

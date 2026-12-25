@@ -66,12 +66,23 @@ class HomeComponentsTest {
             assertEquals(width, with(Density(2.625f)) { shelfCoverWidth(screen.dp) }.value, .01f, "$screen dp")
     }
 
-    /** The first two as Chromium placed them, from the edge of the tile and of the tag's padding: 11.4 and 0.6 px. */
+    /**
+     * As Chromium placed them (the spec sheets of recent-row and viewer-top): "DOCX" is 78.06 px wide on a tile of 94.5 at 2.625, with
+     * the space after its last letter, and begins 8.22 px behind the tile's edge.
+     */
     @Test fun `the letters of a tag stand in the middle, or start at the edge when they are too wide`() {
-        assertEquals(11, tagStart(72, 95, .79f))
-        assertEquals(1, tagStart(71, 74, 1.37f))
-        assertEquals(0, tagStart(95, 95, .79f))
-        assertEquals(0, tagStart(99, 95, .79f))
+        assertEquals(8, tagStart(94.5f, 78.06f))
+        assertEquals(9, tagStart(94.5f, 78.06f, begins = .4f), "from where the tile really begins")
+        assertEquals(0, tagStart(94.5f, 94.5f))
+        assertEquals(0, tagStart(94.5f, 99f))
+        assertEquals(115.5f, tagWidth(word = 71.3f, least = 115.5f, padding = 21f)); assertEquals(179.13f, tagWidth(word = 137.13f, least = 115.5f, padding = 21f), .001f)
+    }
+
+    /** Tiles of recent-row (the letters' box from the tile's top): 31.13 px at 100 %, 40.37 at 130 %, 38.25 at 3.25 px per dp; the tag of the bar at 3.25: 28.5. */
+    @Test fun `the letters of a tag are higher than their line, and begin a whole number of pixels above it`() {
+        assertEquals(-3, halfLeading(26.25f, 32)); assertEquals(-4, halfLeading(34.125f, 41)); assertEquals(-4, halfLeading(32.5f, 39)); assertEquals(1, halfLeading(50.7f, 47)); assertEquals(2, halfLeading(51f, 47))
+        assertEquals(31, tagTop(94.5f, 26.25f, 32)); assertEquals(40, tagTop(122.85f, 34.125f, 41)); assertEquals(38, tagTop(117f, 32.5f, 39)); assertEquals(29, tagTop(97.5f, 32.5f, 39))
+        assertEquals(28, tagTop(97.5f, 32.5f, 39, begins = -.25f))
     }
 
     @Test fun `three dots follow the last word, or take the place of its end`() {
@@ -112,9 +123,9 @@ class HomeComponentsTest {
     @Test fun `a row puts its things where the browser does`() = with(Density(2.625f)) {
         assertEquals(RowColumns(tile = 32, text = 158, textRoom = 489, star = 679, clock = 731), recentRowColumns(861, star = true, clock = 94))
         assertEquals(RowColumns(tile = 32, text = 158, textRoom = 625, star = 815, clock = 867), recentRowColumns(997, star = true, clock = 94))
-        assertEquals(RowLines(147, 28, 78, tile = 26, exact = 147f), recentRowLines(name = 48, meta = 41f, clock = 41))
+        assertEquals(RowLines(147, 28, 78, exact = 147f, tileExact = 26.25f), recentRowLines(name = 48, meta = 41f, clock = 41))
         // a row that its card put on the pixel before the one it begins at (a sum that ends in .3): the tile is at 26.25 + .3, the lines at 27.69 and 78.31 + .3
-        assertEquals(RowLines(147, 28, 79, tile = 27, exact = 147f), recentRowLines(name = 48, meta = 41f, clock = 41, begins = .3f))
+        assertEquals(RowLines(147, 28, 79, exact = 147f, tileExact = 26.55f), recentRowLines(name = 48, meta = 41f, clock = 41, begins = .3f))
     }
 
     /** The narrowest screen (with its two gutters of 16 dp) on which a row keeps star and time beside its texts, in tenths of a dp. */
@@ -181,8 +192,10 @@ class HomeComponentsTest {
     /** The spec sheets of fav-cover (two lines) and fav-cover-missing in Karakalpak (one, and a warning of three), 86.29 dp wide. */
     @Test fun `the texts of a cover start where the browser has them`() = with(Density(2.625f)) {
         val page = 112.37f * 2.625f
-        assertEquals(CoverLines(height = 389, name = 311, icon = 0, warning = 0), coverLines(page, 39.375f, name = 78, warning = null, icon = 0))
-        assertEquals(CoverLines(height = 484, name = 311, icon = 408, warning = 366), coverLines(page, 39.375f, name = 39, warning = 117, icon = 34))
+        val name = coverLines(page, 39.375f, name = 78, warning = null, icon = 0)
+        assertEquals(389 to 311, name.height to name.name); assertEquals(310.72f, name.nameExact, .01f)
+        val gone = coverLines(page, 39.375f, name = 39, warning = 117, icon = 34)
+        assertEquals(listOf(484, 311, 408, 366), listOf(gone.height, gone.name, gone.icon, gone.warning)); assertEquals(365.85f, gone.warningExact, .01f)
     }
 
     /** docs/large-text.md: 8 dp above and below a label with larger text, never under 52 dp; on Android 7 to 13 one line at 200 % is 54 dp. */
@@ -210,16 +223,16 @@ class HomeComponentsTest {
     }
 
     /**
-     * The spec sheets of fav-cover-hyphen at 360 dp, 100 % and 130 %: the paper inside the border is 222.51 × 290.97 px (256.48 × 335.2),
-     * the tag "DOCX" begins at 38.87, 178.1 (39.21, 211.31), under its upper padding at 196.47 (229.69). The letters are 102 and 135 px
-     * wide here, without the space after the last one (1.37 and 1.81 px), and stand in the middle of the page: in the pictures their
-     * ink begins at 65 px of the cover at 100 % and at 66 px at 130 %, three pixels after the letters' own beginning and two after the border.
+     * The spec sheets of fav-cover-hyphen at 360 dp, 100 % and 130 %, and of fav-cover at 200 %: the paper inside the border is
+     * 222.51 × 290.97 px (256.48 × 335.2, 335.74 × 438.46), the tag "DOCX" begins at 38.87, 178.1 (39.21, 211.31), "PDF" at 78.31, 294.07.
+     * The words are 102.76, 136.05 and 137.13 px wide with the space after the last letter, and their letters 41, 54 and 78 px high.
      */
     @Test fun `the type's tag on a cover and its letters stand where the browser has them`() {
-        with(Density(2.625f)) { assertEquals(CoverTagPlaces(left = 39, top = 178, right = 184, bottom = 249, letters = 60, lettersTop = 196), coverTagPlaces(222.51f, 290.97f, letters = 102, spacing = 1.37f)) }
-        with(Density(2.625f, 1.3f)) { assertEquals(CoverTagPlaces(left = 39, top = 211, right = 218, bottom = 293, letters = 61, lettersTop = 230), coverTagPlaces(256.48f, 335.2f, letters = 135, spacing = 1.81f)) }
+        with(Density(2.625f)) { assertEquals(CoverTagPlaces(left = 39, top = 178, right = 184, bottom = 249, letters = 60, lettersTop = 192), coverTagPlaces(222.51f, 290.97f, word = 102.76f, letters = 41)) }
+        with(Density(2.625f, 1.3f)) { assertEquals(CoverTagPlaces(left = 39, top = 211, right = 217, bottom = 293, letters = 60, lettersTop = 225), coverTagPlaces(256.48f, 335.2f, word = 136.05f, letters = 54)) }
+        with(Density(2.625f, 2f)) { assertEquals(CoverTagPlaces(left = 78, top = 294, right = 257, bottom = 396, letters = 99, lettersTop = 305), coverTagPlaces(335.74f, 438.46f, word = 137.13f, letters = 78)) }
         // a short tag has 44 dp, in the middle
-        with(Density(3f)) { assertEquals(CoverTagPlaces(left = 60, top = 255, right = 192, bottom = 336, letters = 111, lettersTop = 276), coverTagPlaces(252f, 384f, letters = 30, spacing = 1.56f)) }
+        with(Density(3f)) { assertEquals(CoverTagPlaces(left = 60, top = 255, right = 192, bottom = 336, letters = 110, lettersTop = 272), coverTagPlaces(252f, 384f, word = 31.56f, letters = 47)) }
     }
 
     @Test fun `the open button has room for the text it was made for`() {

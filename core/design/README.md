@@ -48,6 +48,9 @@ yordamchilari: yangi komponent shu modulda yoziladi va ulardan foydalanadi):
   bir marta yaxlitlaydi, Compose har birini alohida. Sababsiz «sozlangan» son qoʻshmang: `tests/parity` REVIEW yoki FAIL bersa,
   avval sababini toping. Bitta zichlikda (2,625) topilgan piksel soni boshqasida notoʻgʻri: `tests/parity/run.js --phone` 3 va 3,25
   zichlikni ham solishtiradi.
+- **Ekran eni piksellardan olinadi.** `shelfCoverWidth` va dialogga oynaning haqiqiy enini bering: `LocalWindowInfo.containerSize.width`
+  ÷ zichlik. `Configuration.screenWidthDp` butun dp gacha yaxlitlangan: 1281 pikselli (394,15 dp) ekranda u 394 deydi va muqova
+  vebdagidan bir piksel past chiqadi.
 - **Yarim piksel.** Yigʻindi aynan yarim pikselga tushganda brauzerning javobi ekran enining oʻziga ham bogʻliq (u uzunliklarni
   pikselning 64 dan biriga kesadi), Compose esa yarimni yuqoriga yaxlitlaydi. Bunday joyda bir piksel farq boʻlishi mumkin va bu xato
   emas (`tests/parity/README.md`, «What the tool cannot see»).
@@ -84,6 +87,11 @@ BitikTheme(dark = isDark) {
   Izohlarda (`SwitchRow`, `NameDialog`) bu ham tuzatilgan: `Modifier.summedLines(uslub)` har bir qatorni brauzer qoʻyadigan joyga
   (n × aniq balandlik, yaxlitlangan) chizadi, `browserLines` esa matn balandligini `PixelRows` ga kasri bilan aytadi; qatorni oʻzi
   joylaydigan komponent `exactLines` bilan hisoblaydi. Matnning oʻz balandligi butun pikselli qatorlarniki boʻlib qoladi.
+  Matn piksel ichida qayerdan boshlansa, har bir qatorning yaxlitlanishi shunga bogʻliq: buni `summedLines` ga `begins` orqali bering.
+- **Harf ustidagi boʻshliq (half-leading).** Brauzer `line-height` ning harf balandligidan ortigʻini ikkiga boʻladi va PASTGA yaxlitlaydi:
+  50,7 piksel qatorda 47 piksel harf ustida 1 piksel, Composeʼda (51 deb olgani uchun) 2 piksel. Qoida bitta joyda, `halfLeading`.
+  `line-height:1` li yozuv (fayl turi belgilari) harfidan past qator, shuning uchun harf undan 3–7 piksel yuqoridan boshlanadi:
+  belgini `TagLetters` bilan chizing, u oxirgi harfdan keyingi oraliqni ham brauzerdagidek hisobga oladi.
 
 ## Katta shrift
 

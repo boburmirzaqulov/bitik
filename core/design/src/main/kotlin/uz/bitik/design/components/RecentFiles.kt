@@ -97,13 +97,14 @@ fun RecentRow(
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val colors = BitikTheme.colors
     val told = remember { ExactHeight() }
+    val tileAt = remember { SubPixel() }
     // `.rrow{border-top}`, `.rrow:first-child{border-top:0}`: above the button, which is why a pressed row leaves it alone
     val line = if (index == 0) 0.dp else BitikTheme.hairline
     val desk = colors.desk
     WebHold {
         Layout(
             content = {
-                FileTile(tag, family, picture = picture)
+                FileTile(tag, family, Modifier, picture, tileAt)
                 CutText(name, BitikTheme.type.bodyStrong)
                 CutText(meta, BitikTheme.type.fineNumeric, color = colors.muted)
                 if (favouriteLabel != null) BitikIcon(BitikIcons.RowStar, Modifier.semantics { contentDescription = favouriteLabel }, colors.accent, BitikDimens.Icon.rowState)
@@ -116,7 +117,7 @@ fun RecentRow(
                 .focusRing(RectangleShape, BitikDimens.focusRingOffsetRow)
                 .combinedClickable(source, RowPress, role = Role.Button, onLongClickLabel = longClickLabel, onLongClick = onLongClick, hapticFeedbackEnabled = false, onClick = onClick)
                 .semantics { collectionItemInfo = CollectionItemInfo(index, 1, 0, 1) },
-            measurePolicy = remember(favouriteLabel != null, time != null, told, line) { RecentRowLayout(star = favouriteLabel != null, time = time != null, told, line) },
+            measurePolicy = remember(favouriteLabel != null, time != null, told, tileAt, line) { RecentRowLayout(star = favouriteLabel != null, time = time != null, told, tileAt, line) },
         )
     }
 }
@@ -146,22 +147,22 @@ private class RowButtonNode(var line: Dp) : Modifier.Node(), LayoutModifierNode 
  * comes to stand 1.5 px to the right (12 + 36 + 12 dp: 159 px, 157.5 on the web), the meta line one down, and the row is a pixel
  * higher. A browser adds first and rounds once; so does this.
  */
-private class RecentRowLayout(private val star: Boolean, private val time: Boolean, private val told: ExactHeight, private val line: Dp) : MeasurePolicy {
+private class RecentRowLayout(private val star: Boolean, private val time: Boolean, private val told: ExactHeight, private val tileAt: SubPixel, private val line: Dp) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         require(constraints.hasBoundedWidth) { "RecentRow fills the width it is given: it cannot stand in a parent that scrolls sideways" }
         val free = Constraints()
-        val tile = measurables[0].measure(free)
         val mark = if (star) measurables[3].measure(free) else null
         val clock = if (time) measurables.last().measure(free) else null
         val width = constraints.maxWidth
         val x = recentRowColumns(width, star, clock?.width)
-        if ((mark != null || clock != null) && recentRowIsCrowded(width)) return threeLines(measurables, width, tile, mark, clock, x)
+        if ((mark != null || clock != null) && recentRowIsCrowded(width)) return threeLines(measurables, width, mark, clock, x)
         val room = Constraints(maxWidth = x.textRoom)
         val name = measurables[1].measure(room)
         val meta = measurables[2].measure(room)
         val y = recentRowLines(name.height, meta.height.toFloat(), clock?.height ?: 0, told.begins)
         // the card adds the rows with their fractions, and the line above this one
         told.tell(y.exact + line.roundToPx(), y.height + line.roundToPx())
+        val tile = tile(measurables[0], x, y)
         return layout(width, y.height) {
             fun Placeable.at(x: Int) = placeRelative(x, (told.begins + (y.exact - this.height) / 2f).roundToInt())
             tile.placeRelative(x.tile, y.tile)
@@ -172,7 +173,15 @@ private class RecentRowLayout(private val star: Boolean, private val time: Boole
         }
     }
 
-    private fun MeasureScope.threeLines(measurables: List<Measurable>, width: Int, tile: Placeable, mark: Placeable?, clock: Placeable?, x: RowColumns): MeasureResult {
+    /** The tile as a browser paints it: each edge rounded from its exact place. 94.5 px that begin at 31.5 are 94 px, from 32 to 126. */
+    private fun MeasureScope.tile(of: Measurable, x: RowColumns, y: RowLines): Placeable {
+        val size = fileTileSize().toPx()
+        val left = BitikDimens.Home.rowPaddingStart.toPx()
+        tileAt.set(left, x.tile, y.tileExact, y.tile)
+        return of.measure(Constraints.fixed((left + size).roundToInt() - x.tile, (y.tileExact + size).roundToInt() - y.tile))
+    }
+
+    private fun MeasureScope.threeLines(measurables: List<Measurable>, width: Int, mark: Placeable?, clock: Placeable?, x: RowColumns): MeasureResult {
         val room = Constraints(maxWidth = (width - x.text - BitikDimens.Home.rowPaddingEnd.toPx()).toInt().coerceAtLeast(0))
         val name = measurables[1].measure(room)
         val meta = measurables[2].measure(room)
@@ -182,6 +191,7 @@ private class RecentRowLayout(private val star: Boolean, private val time: Boole
         val y = recentRowLines(name.height, meta.height + gap + last, 0, told.begins)
         told.tell(y.exact + line.roundToPx(), y.height + line.roundToPx())
         val lastTop = y.meta + meta.height + gap
+        val tile = tile(measurables[0], x, y)
         return layout(width, y.height) {
             tile.placeRelative(x.tile, y.tile)
             name.placeRelative(x.text, y.name)
@@ -234,8 +244,10 @@ internal fun Density.recentRowColumns(width: Int, star: Boolean, clock: Int?): R
     return RowColumns(home.rowPaddingStart.roundToPx(), text.roundToInt(), (end - text).toInt().coerceAtLeast(0), starX, clockX)
 }
 
-/** The height of a row, at least 56 dp and more when the text is larger ([exact] before rounding), and the tops of its tile and its two lines. */
-internal data class RowLines(val height: Int, val name: Int, val meta: Int, val tile: Int = 0, val exact: Float = height.toFloat())
+/** The height of a row, at least 56 dp and more when the text is larger ([exact] before rounding), and the tops of its two lines and its tile ([tileExact] before rounding). */
+internal data class RowLines(val height: Int, val name: Int, val meta: Int, val exact: Float, val tileExact: Float) {
+    val tile: Int get() = tileExact.roundToInt()
+}
 
 /** [name] and [meta] are the heights of the name and of what stands under it: the facts, and with larger text the line of star and time under them. [begins]: where the row begins, from its pixel. */
 internal fun Density.recentRowLines(name: Int, meta: Float, clock: Int, begins: Float = 0f): RowLines {
@@ -248,5 +260,5 @@ internal fun Density.recentRowLines(name: Int, meta: Float, clock: Int, begins: 
     // In the middle of the row as it is before rounding, and from where it really begins (what the card says: ExactHeight.begins): at
     // 200 % it is 298.75 px high and its tile begins at 54.875, which in the third row of a card, put on pixel 600 for 599.5, is 54.
     val top = begins + (exact - texts) / 2
-    return RowLines(height, top.roundToInt(), (top + texts - meta).roundToInt(), (begins + (exact - tile) / 2).roundToInt(), exact)
+    return RowLines(height, top.roundToInt(), (top + texts - meta).roundToInt(), exact, tileExact = begins + (exact - tile) / 2)
 }

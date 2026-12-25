@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import java.io.File
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
@@ -217,11 +218,15 @@ class ComponentsTest {
     /** A hint of 13 sp with `line-height:1.3` at 200 % (25 dp): 85.31 px a line on the web, 85 here. */
     @Test fun `lines of whole pixels are counted and drawn as the browser's`() = with(Density(2.625f, 2f)) {
         val style = BitikType.switchHint
-        assertEquals(85.3125f, exactLine(style), .001f)
+        assertEquals(85.3125f, exactLine(style), .001f); assertEquals(49.46875f, with(Density(2.625f)) { exactLine(BitikType.fieldHint.copy(lineHeight = 1.45.em)) }, "cut down to 64ths, as the spec sheets have it")
         assertEquals(341.25f, exactLines(340, style), .001f); assertEquals(85.3125f, exactLines(85, style), .001f)
         // line n stands at n times 85.31, rounded: the third and the fourth a pixel further down than three and four times 85
-        assertEquals(listOf(0f, 0f, 1f, 1f, 1f, 2f), (0..5).map { lineShift(it, 85.3125f, 85f) })
-        assertEquals(listOf(0f, 0f, -1f, -1f), (0..3).map { lineShift(it, 58.7f, 59f) }, "and the other way where the whole pixels are more: a hint at 130 %")
+        assertEquals(listOf(0f, 0f, 1f, 1f, 1f, 2f), (0..5).map { lineShift(it, 85.3125f, 85f, 78) })
+        assertEquals(listOf(0f, 0f, -1f, -1f), (0..3).map { lineShift(it, 58.7f, 59f, 54) }, "and the other way where the whole pixels are more: a hint at 130 %")
+        // where the text begins in its pixel counts for every line: the second of a hint that begins at .3 is 49.47 + .3 further down
+        assertEquals(listOf(0f, 1f), (0..1).map { lineShift(it, 49.47f, 49f, 41, begins = .3f) }); assertEquals(listOf(0f, 0f), (0..1).map { lineShift(it, 49.47f, 49f, 41) })
+        // at 3 px per dp a line of 50.7 px has 1 px above its letters of 47, and 2 when it is made 51; a cover's name at 3.25 in the same way
+        assertEquals(listOf(-1f, -1f, -2f), (0..2).map { lineShift(it, 50.7f, 51f, 47) }); assertEquals(-1f, lineShift(0, 48.75f, 49f, 47))
     }
 
     // ---------- the buttons of a dialog ----------
@@ -239,6 +244,7 @@ class ComponentsTest {
     @Test fun `the content of a dialog begins where the browser rounds it to`() {
         assertEquals(48 to 898, contentEdges(1081.5f, 945f, 47.25f))          // 412 dp: 850 px, not 851
         assertEquals(47 to 814, contentEdges(945f, 861f, 47.25f))          // 360 dp
+        assertEquals(58 to 1111, contentEdges(1281f, 1170f, 58.5f))          // the owner's phone: the panel from 55.5 px, painted from 56, its content from 114 to 1167
     }
 
     @Test fun `buttons that do not fit shrink by what they contain, down to a word or 88 dp`() {
