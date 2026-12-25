@@ -1,3 +1,5 @@
 [
-  {"target": "fav-cover-hyphen", "variant": "w412-dark-t100-uz", "reason": "looked at: the same words break in the same places. The mark that allows the break after the hyphen (withWebBreaks) stands between \"-\" and \"y\" and takes their kerning away: 0.7 px, limit 0.65", "native": "821eaed28957629e", "piece": "d4f746ffc683490e", "checks": {"text \"Ariza — 2026-yil\" length": 0.824}}
+  { "target": "toast-action", "variant": "w394d325-light-t130-uz", "native": "3245ba0507f96cf3", "piece": "627389c2e5df65fa",
+    "reason": "looked at: one column of the line under \"Qaytariş\", 3 px beside the tail of the y (264 on the web, 263 here), and nothing else. Chromium takes the y to be wider than it is where the line begins .070 to .075 em under the baseline (18 of 141 sizes of text measured, by .03 to .15 px, WebUnderline.kt): here by .13 px, so its gap ends at 263.59 there and at 263.46 here",
+    "checks": { "text \"Qaytariş\" letters": 0.35 } }
 ]

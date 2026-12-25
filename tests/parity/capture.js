@@ -4,8 +4,8 @@
      node capture.js                       everything in targets.js
      node capture.js btn-primary toast     only these targets
      node capture.js --variant w360-light-t100-uz   only this variant (may be repeated)
-     node capture.js --large-text          also the optional variants at 130 % and 200 % (the text sizes of Android 15 and later)
-     node capture.js --phone               also the optional variant of the owner's phone (394 dp, 3.25 px per dp)
+     node capture.js --large-text          also the optional variants at 200 % (130 % is always captured; the text sizes of Android 15 and later)
+     node capture.js --phone               also the optional variants at other densities (394 dp at 3.25 px per dp, 360 dp at 3); with both, also 130 and 200 % on those two
    For each target and variant: out/web/<target>/<variant>.png (the element at the preview renderer's 2.625 px per dp) and
    <variant>.json (the spec sheet). See README.md. */
 const fs = require('fs');
@@ -123,7 +123,7 @@ async function photograph(page, cdp, id, target, v, el, what) {
   const DPR = dprOf(v);
   if (target.move) await el.evaluate(moveAside, target.move);
   await el.evaluate(e => e.scrollIntoView({ block: 'nearest' }));
-  await el.evaluate(settleRings);          // after the scrolling, which decides where the piece lies
+  await el.evaluate(settleRings, { whole: target.whole || false, top: target.wholeTop || false });          // after the scrolling, which decides where the piece lies
   await page.evaluate(async () => { await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); if (document.fonts.status !== 'loaded') throw new Error('fonts are still loading'); });
   const s = await el.evaluate(specSheet), fonts = await usedFonts(cdp);
   // something lying over the element would be photographed as part of it
@@ -136,8 +136,11 @@ async function photograph(page, cdp, id, target, v, el, what) {
   const shot = png.decode(await page.screenshot({ animations: 'disabled', caret: 'hide' }));
   // what the capture saw goes with a complaint about it: a person will want to look
   const seen = message => Object.assign(new Error(message), { shot });
-  // the browser paints a box on whole device pixels: from the rounded left edge to the rounded right edge
-  const { rect } = s, x0 = Math.round(rect.x * DPR), y0 = Math.round(rect.y * DPR), w = Math.round((rect.x + rect.w) * DPR) - x0, h = Math.round((rect.y + rect.h) * DPR) - y0;
+  // The browser paints a box on whole device pixels: from the rounded left edge to the rounded right edge. It rounds what it counts in,
+  // 64ths of a device pixel, so that is rounded to first: an edge at exactly half a pixel comes to JavaScript as 1652.4999999 and was
+  // taken for pixel 1652, where the browser paints from 1653 (a toast at 130 %: the picture began a row above the toast).
+  const edge = v => Math.round(Math.round(v * DPR * 64) / 64);
+  const { rect } = s, x0 = edge(rect.x), y0 = edge(rect.y), w = edge(rect.x + rect.w) - x0, h = edge(rect.y + rect.h) - y0;
   const room = { left: x0, top: y0, right: shot.w - x0 - w, bottom: shot.h - y0 - h }, bleed = {}, cutAt = [];
   for (const k of SIDES) { bleed[k] = Math.round(s.reach[k] * DPR); if (bleed[k] > room[k]) { if (!target.atEdge) throw seen(`${what}: the shadow or the outline reaches past the ${k} edge of the screen: give the target a "move"`); bleed[k] = room[k]; cutAt.push(k); } }
   if (room.left < 0 || room.top < 0 || room.right < 0 || room.bottom < 0) throw seen(`${what}: not wholly on the screen`);
@@ -163,7 +166,7 @@ async function photograph(page, cdp, id, target, v, el, what) {
     units: 'dp (= CSS px); boxes are relative to the element; colours "#RRGGBB @alpha"',
     picture: { px: [img.w, img.h], perDp: DPR, elementPx: [w, h], bleedPx: bleed, bleedDp: dp(bleed), ...(cutAt.length ? { cutAtScreenEdge: cutAt } : {}) },
     // where the element starts inside its first pixel, for turning the boxes below into pixels of the picture
-    origin: { x: +(rect.x * DPR - x0 + bleed.left).toFixed(3), y: +(rect.y * DPR - y0 + bleed.top).toFixed(3) },
+    origin: { x: +(rect.x * DPR - x0 + bleed.left).toFixed(4), y: +(rect.y * DPR - y0 + bleed.top).toFixed(4) },
     size: s.root.box.w + ' × ' + s.root.box.h, behind: s.behind, fontsUsed: fonts, spec: s.root
   }, null, 1).replace(/\[[^[\]{}]*\]/g, m => m.replace(/\n\s*/g, ' ')).replace(/\{[^[\]{}]*\}/g, m => m.length < 160 ? m.replace(/\n\s*/g, ' ') : m);          // short lists and boxes on one line
   fs.writeFileSync(base + '.json', sheet + '\n');
@@ -188,7 +191,9 @@ async function main(argv) {
     }
   }
   if (!jobs.size) throw new Error('nothing to capture: no target has the variant ' + only.join(', '));
-  const t0 = Date.now(), browsers = {}, odd = [], missed = []; let done = 0;
+  // One browser at a time (each is a few hundred megabytes, and the machine is shared): the jobs of one width and pixel ratio together.
+  const browserOf = list => list[0][2].width + ' ' + dprOf(list[0][2]), order = [...jobs.values()].sort((a, b) => browserOf(a) < browserOf(b) ? -1 : browserOf(a) > browserOf(b) ? 1 : 0);
+  const t0 = Date.now(), odd = [], missed = []; let done = 0, browser = null, open = '';
   /* A piece that cannot be photographed stops the capture, as ever. Not at another font size or on another phone: there "its shadow
      does not fit on the screen" or "something lies over it" is a finding about the piece, and the pairs after it are wanted too. The
      variant gets a sheet that says why, without a picture (and the whole screen as <variant>.screen.png), and compare.js fails the
@@ -201,8 +206,8 @@ async function main(argv) {
     missed.push(e.message);
   };
   try {
-    for (const list of jobs.values()) {
-      const { width } = list[0][2], dpr = dprOf(list[0][2]), browser = browsers[width + ' ' + dpr] || (browsers[width + ' ' + dpr] = await launch(width, dpr));
+    for (const list of order) {
+      if (browserOf(list) !== open) { if (browser) await browser.close(); browser = null; browser = await launch(list[0][2].width, dprOf(list[0][2])); open = browserOf(list); }
       const n = await reach(browser, list[0][1].state, list[0][2]), page = n.page, cdp = await page.context().newCDPSession(page);
       await cdp.send('DOM.enable'); await cdp.send('CSS.enable');
       const looks = [...new Set(list.map(([, , v]) => v.scheme + ' ' + v.text))];
@@ -213,15 +218,15 @@ async function main(argv) {
         await atRest(page);
         for (const [id, target, v] of list) if (v.scheme + ' ' + v.text === look) {
           try { const o = await shoot(page, cdp, id, target, v); if (o) odd.push(o); done++; }
-          catch (e) { if (!T.optionOf(T.variantId(v))) throw e; await miss(page, id, v, e); }
+          catch (e) { if (!T.optionOf(T.variantId(v)) && !T.isLargeText(T.variantId(v))) throw e; await miss(page, id, v, e); }
         }
       }
       if (page.errors.length) throw new Error(`${list[0][1].state}: errors on the page: ${page.errors.join('; ')}`);
       await page.context().close();
     }
-  } finally { for (const b of Object.values(browsers)) await b.close(); }
+  } finally { if (browser) await browser.close(); }
   console.log(`${done} pictures and spec sheets in ${((Date.now() - t0) / 1000).toFixed(0)} s: ${path.relative(process.cwd(), OUT)}`);
-  if (largeText) console.log(`large text: the web side has the text sizes of Android ${T.ANDROID} and later (tests/fixtures/font-scale.json)`);
+  console.log(`large text: the web side has the text sizes of Android ${T.ANDROID} and later (tests/fixtures/font-scale.json)`);
   if (odd.length) console.log(`NOT COMPARABLE (${odd.length}), drawn with a font of this machine:\n  ${odd.join('\n  ')}`);
   if (missed.length) console.log(`NOT CAPTURED (${missed.length}), optional variants; the comparison fails them with the reason:\n  ${missed.join('\n  ')}`);
 }

@@ -4,13 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,7 +24,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
@@ -40,13 +35,17 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
@@ -54,9 +53,9 @@ import kotlinx.coroutines.launch
 import uz.bitik.design.BitikColors
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikSpace
-import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.BitikType
+import uz.bitik.design.browserAscent
 import uz.bitik.design.icons.BitikIcons
 
 /** `TITLE_MAX`: how long a favourite's name may be */
@@ -102,10 +101,12 @@ fun NameField(
     // Without the focus the beginning of the name is what is seen (see FieldBox), as a browser scrolls back to it. The hidden
     // text has to stand at the same place: otherwise a tap would put the cursor beside another letter than the one under the finger.
     LaunchedEffect(scroll, focused) { snapshotFlow { focused.value }.collect { if (!it) scroll.scrollTo(0) } }
+    val told = remember { ExactHeight() }
+    val fieldAt = remember { SubPixel() }
     BasicTextField(
-        state, modifier.then(WatchFocus(source, focused)).focusRequester(focus).fillMaxWidth(),
+        state, modifier.inPixelRows(told).then(WatchFocus(source, focused)).focusRequester(focus).fillMaxWidth(),
         inputTransformation = remember(maxLength) { CutToLength(maxLength) },
-        textStyle = if (colors.isDark) DarkText else LightText,
+        textStyle = (if (colors.isDark) DarkText else LightText).browserAscent(),
         keyboardOptions = NameKeyboard,
         onKeyboardAction = { onDone() },
         lineLimits = TextFieldLineLimits.SingleLine,
@@ -114,42 +115,80 @@ fun NameField(
         cursorBrush = remember(colors) { SolidColor(colors.caret) },
         // the caption is inside, like the text in a <label>: a tap on it goes to the field, a screen reader reads it with the field
         decorator = { inner ->
-            Column(if (caption) Modifier else Modifier.semantics { contentDescription = label }, CaptionGap) {
-                if (caption) WrappingText(label, BitikTheme.type.secondary, color = colors.muted)
-                FieldBox(state, focused, placeholder, inner) { IconButton(BitikIcons.X, clearLabel, { state.clearText(); focus.requestFocus() }, kind = IconButtonKind.InField) }
+            // `.vd-field{gap:6px}`: the caption, 6 dp, the field. Added before they are rounded (6 dp are 19.5 px at 3.25), and said to the
+            // dialog with the fraction: a Column made the field, and all that stands under it, half a pixel lower.
+            Layout(
+                {
+                    if (caption) WrappingText(label, BitikTheme.type.secondary, color = colors.muted)
+                    FieldBox(state, focused, placeholder, inner, fieldAt) { IconButton(BitikIcons.X, clearLabel, { state.clearText(); focus.requestFocus() }, kind = IconButtonKind.InField) }
+                },
+                if (caption) Modifier else Modifier.semantics { contentDescription = label },
+            ) { measurables, constraints ->
+                val free = constraints.copy(minHeight = 0)
+                val name = if (measurables.size == 2) measurables[0].measure(free) else null
+                val under = if (name == null) 0f else name.height + BitikSpace.gap6.toPx()
+                // Where the field really begins: from where the dialog says this begins (PixelRows), and the caption and gap above it. Said
+                // before the field is measured, or its button is put where that was the last time, and jumps a frame later.
+                val top = told.begins + under
+                fieldAt.set(0f, 0, top, top.roundToInt())
+                val field = measurables.last().measure(free)
+                val height = (under + field.height).roundToInt()
+                told.tell(under + field.height, height)
+                layout(max(name?.width ?: 0, field.width), height) { name?.placeRelative(0, 0); field.placeRelative(0, top.roundToInt()) }
             }
         },
     )
 }
 
 @Composable
-private fun FieldBox(state: TextFieldState, focused: State<Boolean>, placeholder: String, inner: @Composable () -> Unit, clear: @Composable () -> Unit) {
+private fun FieldBox(state: TextFieldState, focused: State<Boolean>, placeholder: String, inner: @Composable () -> Unit, at: SubPixel, clear: @Composable () -> Unit) {
     val colors = BitikTheme.colors
     val shape = BitikTheme.shapes.input
     val sizes = BitikDimens.dialog
     val line = BitikTheme.hairline
     val empty = state.text.isEmpty()
-    Box(
-        Modifier.fillMaxWidth().heightIn(min = sizes.fieldHeight).background(colors.desk, shape).drawWithCache {
+    val room = remember { ExactRoom() }
+    val field = LocalExactWidth.current
+    Layout(
+        content = {
+            Box(propagateMinConstraints = true) {
+                if (empty) CutText(placeholder, BitikTheme.type.field, color = Placeholder, room = room)
+                // A text field of Compose cannot end in "…" (`text-overflow`). While the focus is elsewhere, a plain text is drawn in
+                // place of the field's own, which stays where it is for the tap and for the screen reader.
+                Box(Modifier.drawWithContent { if (focused.value) drawContent() }) { inner() }
+                if (!empty) CutText(state.text.toString(), BitikTheme.type.field, Modifier.drawWithContent { if (!focused.value) drawContent() }.clearAndSetSemantics { }, room = room)
+            }
+            if (!empty) clear()
+        },
+        modifier = Modifier.fillMaxWidth().background(colors.desk, shape).drawWithCache {
             // Modifier.border, but its colour is read while drawing
             val w = line.roundToPx().toFloat()
             val radius = CornerRadius(shape.topStart.toPx(size, this) - w / 2)
             val stroke = Stroke(w)
             onDrawBehind { drawRoundRect(if (focused.value) colors.accent else colors.line, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), radius, stroke) }
         },
-        Alignment.CenterStart,
-    ) {
-        Box(Modifier.fillMaxWidth().padding(start = sizes.fieldPaddingH + line, end = sizes.fieldPaddingEndWithClear + line)) {
-            if (empty) BitikText(placeholder, BitikTheme.type.field, color = Placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            // A text field of Compose cannot end in "…" (`text-overflow`). While the focus is elsewhere, a plain text is drawn in
-            // place of the field's own, which stays where it is for the tap and for the screen reader.
-            Box(Modifier.drawWithContent { if (focused.value) drawContent() }) { inner() }
-            if (!empty) BitikText(
-                state.text.toString(), BitikTheme.type.field, Modifier.drawWithContent { if (!focused.value) drawContent() }.clearAndSetSemantics { },
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+    ) { measurables, given ->
+        // The text between the paddings and the border: 48.5 px and 152.5 are 201 of the field, and as two paddings, rounded each by
+        // itself, they were 200, and one more letter had room before the "…" than on the web.
+        // (The border in whole pixels, as it is: its dp are a hair less, and that hair let one more letter in at 200 % on a 360 dp phone.)
+        val before = sizes.fieldPaddingH.toPx() + line.roundToPx()
+        val sides = before + sizes.fieldPaddingEndWithClear.toPx() + line.roundToPx()
+        val constraints = given.bounded { measurables[0].maxIntrinsicWidth(Constraints.Infinity) + sides }
+        room.px = field.or(constraints.maxWidth) - sides
+        val wide = floor(constraints.maxWidth - sides + .01f).toInt().coerceAtLeast(0)
+        val texts = measurables[0].measure(Constraints(minWidth = wide, maxWidth = wide, maxHeight = constraints.maxHeight))
+        val button = measurables.getOrNull(1)?.measure(Constraints())
+        // 48 dp, more only if the text itself is higher (larger text)
+        val height = maxOf(sizes.fieldHeight.roundToPx(), texts.height)
+        // `.vd-clr{right:2px;top:2px}`: from the field's edges, added before they are rounded. 2 dp are 6.5 px at 3.25 px per dp, and as a
+        // padding of 7 px they put the button a pixel to the left. From where the field really begins ([at]): in a dialog that is often
+        // half a pixel before the pixel it was put on.
+        val inset = sizes.fieldClearInset.toPx()
+        val buttonTop = (at.y + inset).roundToInt()
+        layout(constraints.maxWidth, height) {
+            texts.placeRelative(before.roundToInt(), ((height - texts.height) / 2f).roundToInt())
+            button?.placeRelative((constraints.maxWidth - inset - IconButtonKind.InField.size.toPx()).roundToInt(), buttonTop)
         }
-        if (!empty) Box(Modifier.align(Alignment.CenterEnd).padding(end = sizes.fieldClearInset)) { clear() }
     }
 }
 
@@ -179,7 +218,6 @@ private class WatchFocusNode(private var source: InteractionSource, private var 
     }
 }
 
-private val CaptionGap = Arrangement.spacedBy(BitikSpace.gap6)
 /** `enterkeyhint="done" autocapitalize="sentences" autocomplete="off"` */
 private val NameKeyboard = KeyboardOptions(KeyboardCapitalization.Sentences, autoCorrectEnabled = false, imeAction = ImeAction.Done)
 // the field takes its colour only as a part of the style; made once per theme

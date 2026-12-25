@@ -1,12 +1,15 @@
 package uz.bitik.design.components
 
+import android.annotation.SuppressLint
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.fontscaling.FontScaleConverterFactory
 import org.junit.Test
 import uz.bitik.design.BitikColors
+import uz.bitik.design.BitikType
+import uz.bitik.design.phoneDensity
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -63,12 +66,23 @@ class HomeComponentsTest {
             assertEquals(width, with(Density(2.625f)) { shelfCoverWidth(screen.dp) }.value, .01f, "$screen dp")
     }
 
-    /** The first two as Chromium placed them, from the edge of the tile and of the tag's padding: 11.4 and 0.6 px. */
+    /**
+     * As Chromium placed them (the spec sheets of recent-row and viewer-top): "DOCX" is 78.06 px wide on a tile of 94.5 at 2.625, with
+     * the space after its last letter, and begins 8.22 px behind the tile's edge.
+     */
     @Test fun `the letters of a tag stand in the middle, or start at the edge when they are too wide`() {
-        assertEquals(11, tagStart(72, 95, .79f))
-        assertEquals(1, tagStart(71, 74, 1.37f))
-        assertEquals(0, tagStart(95, 95, .79f))
-        assertEquals(0, tagStart(99, 95, .79f))
+        assertEquals(8, tagStart(94.5f, 78.06f))
+        assertEquals(9, tagStart(94.5f, 78.06f, begins = .4f), "from where the tile really begins")
+        assertEquals(0, tagStart(94.5f, 94.5f))
+        assertEquals(0, tagStart(94.5f, 99f))
+        assertEquals(115.5f, tagWidth(word = 71.3f, least = 115.5f, padding = 21f)); assertEquals(179.13f, tagWidth(word = 137.13f, least = 115.5f, padding = 21f), .001f)
+    }
+
+    /** Tiles of recent-row (the letters' box from the tile's top): 31.13 px at 100 %, 40.37 at 130 %, 38.25 at 3.25 px per dp; the tag of the bar at 3.25: 28.5. */
+    @Test fun `the letters of a tag are higher than their line, and begin a whole number of pixels above it`() {
+        assertEquals(-3, halfLeading(26.25f, 32)); assertEquals(-4, halfLeading(34.125f, 41)); assertEquals(-4, halfLeading(32.5f, 39)); assertEquals(1, halfLeading(50.7f, 47)); assertEquals(2, halfLeading(51f, 47))
+        assertEquals(31, tagTop(94.5f, 26.25f, 32)); assertEquals(40, tagTop(122.85f, 34.125f, 41)); assertEquals(38, tagTop(117f, 32.5f, 39)); assertEquals(29, tagTop(97.5f, 32.5f, 39))
+        assertEquals(28, tagTop(97.5f, 32.5f, 39, begins = -.25f))
     }
 
     @Test fun `three dots follow the last word, or take the place of its end`() {
@@ -78,6 +92,19 @@ class HomeComponentsTest {
         assertEquals(0f, clampedEnd(ends, ellipsis = 12f, width = 15f))
         assertEquals(0f, clampedEnd(emptyList(), ellipsis = 12f, width = 41f))
         assertEquals(20f, clampedEnd(ends.reversed(), ellipsis = 12f, width = 41f), "from right to left the first letter is the rightmost")
+        // the width counts with its part of a pixel: a cover of 468.2 px has room for a word that one of 468 has not
+        assertEquals(392.5f, clampedEnd(listOf(347.875f, 392.5f), ellipsis = 75.625f, width = 468.2f)); assertEquals(347.875f, clampedEnd(listOf(347.875f, 392.5f), ellipsis = 75.625f, width = 468f))
+    }
+
+    /** What is hidden behind the cut is what stands there, whatever its place in the name. */
+    @Test fun `the letters behind a cut are found by where they stand`() {
+        fun hidden(text: String, x: Float, vararg ends: Float) = hiddenLetters(text, ends.toList(), x).map { if (it) 'x' else '.' }.joinToString("")
+        assertEquals("...xx", hidden("Fayl1", 30f, 10f, 20f, 30f, 40f, 50f))
+        assertEquals("xx...", hidden("\u05D0\u05D1\u05D2\u05D3\u05D4", 30f, 50f, 40f, 30f, 20f, 10f), "Hebrew: its first letters stand on the right")
+        assertEquals("..xx..", hidden("ab\u05D0\u05D1\u05D2\u05D3", 40f, 10f, 20f, 60f, 50f, 40f, 30f), "after two Latin letters the Hebrew ones run back towards them")
+        // an accent of its own has no width: it says the edge of its letter where the line goes on, on the left in Arabic, and goes with the letter
+        assertEquals("xx..", hidden("\u0628\u064E\u062A\u0627", 20f, 30f, 20f, 20f, 10f)); assertEquals("...xx", hidden("a\u0301b\uD83D\uDE00", 20f, 10f, 10f, 20f, 40f, 20f))
+        assertEquals("", hidden("", 0f))
     }
 
     @Test fun `a line can be broken where a browser breaks it`() {
@@ -106,33 +133,51 @@ class HomeComponentsTest {
     }
 
     /** The boxes of the spec sheets of recent-row at 360 and 412 dp: 12, 60, 258.52 and 278.52 dp of 328, the last two 52 dp on. */
-    @Test fun `a row puts its things where the browser does`() = with(Density(2.625f)) {
-        assertEquals(RowColumns(tile = 32, text = 158, textRoom = 489, star = 679, clock = 731), recentRowColumns(861, star = true, clock = 94))
-        assertEquals(RowColumns(tile = 32, text = 158, textRoom = 625, star = 815, clock = 867), recentRowColumns(997, star = true, clock = 94))
-        assertEquals(RowLines(147, 28, 78), recentRowLines(name = 48, meta = 41, clock = 41))
+    /** The owner's phone at 180 %: the texts begin at 211.25 px, the star is 45.5 px wide and the gap 19.5. */
+    @Test fun `the time under the texts stands behind the star by exact lengths`() = with(Density(3.25f, 1.8f)) {
+        assertEquals(276, timeUnder(211.25f, star = true)); assertEquals(211, timeUnder(211.25f, star = false))
     }
 
+    @Test fun `a row puts its things where the browser does`() = with(Density(2.625f)) {
+        assertEquals(RowColumns(tile = 32, textExact = 157.5f, textRoom = 489.5f, star = 679, clock = 731), recentRowColumns(861, star = true, clock = 94))
+        assertEquals(RowColumns(tile = 32, textExact = 157.5f, textRoom = 625.5f, star = 815, clock = 867), recentRowColumns(997, star = true, clock = 94))
+        assertEquals(158, recentRowColumns(861, star = true, clock = 94).text)
+        assertEquals(RowLines(147, 28, 78, exact = 147f, tileExact = 26.25f), recentRowLines(name = 48, meta = 41f, clock = 41))
+        // a row that its card put on the pixel before the one it begins at (a sum that ends in .3): the tile is at 26.25 + .3, the lines at 27.69 and 78.31 + .3
+        assertEquals(RowLines(147, 28, 79, exact = 147f, tileExact = 26.55f), recentRowLines(name = 48, meta = 41f, clock = 41, begins = .3f))
+    }
+
+    /** The narrowest screen (with its two gutters of 16 dp) on which a row keeps star and time beside its texts, in tenths of a dp. */
+    private fun Density.narrowestBeside(): Float = (3200..6000).first { !recentRowIsCrowded(((it / 10f - 32) * density).roundToInt()) } / 10f
+
     /**
-     * The rule of docs/large-text.md: with larger text, star and time go to a line of their own when the texts would have less than
-     * half of the row. The clock is "12:48" in 13 sp, 94 px at the normal size (the spec sheet of recent-row), and grows as 13 sp do.
+     * The rule of docs/large-text.md: with larger text, star and time go to a line of their own when the texts of a row WITH a star and
+     * a time of three letters' sizes would have less than half of it: under 140 dp + twice the tile + six times the size of 13 sp.
+     * The widths are the web engineers' (the web's `flex-basis` of `.rr`), for the sizes of Android 15 and of Android 7 to 13.
      */
-    @Test fun `with larger text a row whose texts would have less than half of it gives star and time a line of their own`() {
-        fun crowded(scale: Float, screen: Int, star: Boolean, time: Boolean = true) = with(Density(2.625f, scale)) {
-            val row = ((screen - 32) * density).toInt()
-            val clock = if (time) ceil(94 * 13.sp.toPx() / (13 * density)).toInt() else null
-            recentRowIsCrowded(row, recentRowColumns(row, star, clock).textRoom)
-        }
+    @SuppressLint("RestrictedApi")
+    @Test fun `with larger text the rows of a card give star and time a line of their own at the screen widths of the web`() {
+        // a density at which a tenth of a dp is many pixels, so that the rounding of the row's width does not blur the limit
+        for ((scale, screen) in listOf(1.15f to 345.4f, 1.3f to 368.8f, 1.5f to 400f, 1.8f to 439.6f, 2f to 466f))
+            assertEquals(screen, with(Density(40f, scale)) { narrowestBeside() }, .051f, "Android 15 at $scale")
+        val tables = FontScaleConverterFactory.sLookupTables
+        for ((scale, screen) in listOf(1.15f to 344.5f, 1.3f to 367f, 1.5f to 397f, 1.8f to 442f, 2f to 472f)) try {
+            assertEquals(screen, with(phoneDensity(40f, scale, android = 33)) { narrowestBeside() }, .051f, "Android 13 at $scale")
+        } finally { FontScaleConverterFactory.sLookupTables = tables }
         // at the normal size and below nothing moves, however narrow
-        for (scale in listOf(.85f, 1f)) for (screen in listOf(240, 320, 360)) assertFalse(crowded(scale, screen, star = true), "$screen dp at $scale")
-        // the case that moved the limit from 40 % to 50 %: 200 % on a 360 dp phone, a time and no star: 41.8 % of the row
-        with(Density(2.625f, 2f)) { val row = 861; val room = recentRowColumns(row, false, ceil(94 * 25f / 13).toInt()).textRoom; assertTrue(room > .4f * row && room < .5f * row, "$room of $row") }
-        assertTrue(crowded(2f, 360, star = false)); assertTrue(crowded(2f, 360, star = true)); assertTrue(crowded(2f, 320, star = false))
-        // a row without star and time has nothing to move
-        with(Density(2.625f, 2f)) { assertTrue(recentRowColumns(861, false, null).textRoom > .5f * 861) }
-        // 320 dp: a row with star and time has 50.8 % at the normal size, so the first step of larger text moves them; a time alone waits longer
-        assertTrue(crowded(1.15f, 320, star = true)); assertFalse(crowded(1.15f, 320, star = false))
-        // 412 dp at 130 %: room enough
-        assertFalse(crowded(1.3f, 412, star = true))
+        for (scale in listOf(.85f, 1f)) for (row in listOf(300, 500, 861)) assertFalse(with(Density(2.625f, scale)) { recentRowIsCrowded(row) }, "$row px at $scale")
+        // the phones of the captures: 360 dp at 130 % and 200 % go under, 412 dp at 130 % does not
+        assertTrue(with(Density(2.625f, 1.3f)) { recentRowIsCrowded(861) }); assertTrue(with(Density(2.625f, 2f)) { recentRowIsCrowded(861) })
+        assertFalse(with(Density(2.625f, 1.3f)) { recentRowIsCrowded(997) })
+        // exactly half is enough: 150 % on a 400 dp phone, at every density
+        for (d in DENSITIES) assertFalse(with(Density(d, 1.5f)) { recentRowIsCrowded((368 * d).roundToInt()) }, "at $d")
+    }
+
+    /** Beside the texts, star and time take their real width: a row without a star has 14 + 6 dp more for its name than one with it. */
+    @Test fun `beside the texts a row counts the star and the time it really has`() = with(Density(2.625f, 1.3f)) {
+        val both = recentRowColumns(997, star = true, clock = 123).textRoom
+        assertTrue(abs(both + (20 * density).roundToInt() - recentRowColumns(997, star = false, clock = 123).textRoom) <= 1)
+        assertTrue(recentRowColumns(997, star = false, clock = null).textRoom > recentRowColumns(997, star = false, clock = 123).textRoom + 123)
     }
 
     /** At every width and density: nothing overlaps, and nothing is more than a pixel from where the CSS has it. */
@@ -159,15 +204,54 @@ class HomeComponentsTest {
         assertEquals(36f, small.value, .001f)
         val c = recentRowColumns(861, star = false, clock = null)
         assertTrue(c.text >= c.tile + fileTileSize().roundToPx(), "$c")
-        assertTrue(recentRowLines(62, 53, 53).height > 147)
-        assertTrue(recentRowLines(1, 1, 1).height >= fileTileSize().toPx() + 52, "the tile keeps its padding")
+        assertTrue(recentRowLines(62, 53f, 53).height > 147)
+        assertTrue(recentRowLines(1, 1f, 1).height >= fileTileSize().toPx() + 52, "the tile keeps its padding")
     }
 
     /** The spec sheets of fav-cover (two lines) and fav-cover-missing in Karakalpak (one, and a warning of three), 86.29 dp wide. */
     @Test fun `the texts of a cover start where the browser has them`() = with(Density(2.625f)) {
         val page = 112.37f * 2.625f
-        assertEquals(CoverLines(height = 389, name = 311, icon = 0, warning = 0), coverLines(page, 39.375f, name = 78, warning = null, icon = 0))
-        assertEquals(CoverLines(height = 484, name = 311, icon = 408, warning = 366), coverLines(page, 39.375f, name = 39, warning = 117, icon = 34))
+        val name = coverLines(page, 39.375f, name = 78, warning = null, icon = 0)
+        assertEquals(389 to 311, name.height to name.name); assertEquals(310.72f, name.nameExact, .01f)
+        val gone = coverLines(page, 39.375f, name = 39, warning = 117, icon = 34)
+        assertEquals(listOf(484, 311, 408, 366), listOf(gone.height, gone.name, gone.icon, gone.warning)); assertEquals(365.85f, gone.warningExact, .01f)
+    }
+
+    /** docs/large-text.md: 8 dp above and below a label with larger text, never under 52 dp; on Android 7 to 13 one line at 200 % is 54 dp. */
+    @SuppressLint("RestrictedApi")
+    @Test fun `the open button grows with its label, and keeps 52 dp`() {
+        for (d in listOf(2.625f, 3f, 3.25f)) {
+            with(Density(d)) { assertEquals((52 * d).roundToInt(), openFileHeight((19 * d).roundToInt()), "at $d"); assertEquals((60 * d).roundToInt(), openFileHeight((60 * d).roundToInt()), "a text that is itself higher") }
+            // Android 15 at 200 %: letters of 28 dp, a line of about 1.2 of that
+            with(Density(d, 2f)) {
+                assertEquals((52 * d).roundToInt(), openFileHeight((33.6f * d).roundToInt()), "one line at $d")
+                assertEquals(83.2f * d, openFileHeight((67.2f * d).roundToInt()).toFloat(), 1f, "two lines at $d")
+            }
+        }
+        val tables = FontScaleConverterFactory.sLookupTables
+        try { with(phoneDensity(3f, 2f, android = 33)) { assertEquals(32f, BitikType.fab.fontSize.toDp().value, .01f); assertEquals(54.4f * 3, openFileHeight((38.4f * 3).roundToInt()).toFloat(), 1f) } }
+        finally { FontScaleConverterFactory.sLookupTables = tables }
+    }
+
+    /** `calc(96px - 52px + 16px + 2.5 * var(--sp16,16px))` of `.h-main` with larger text. */
+    @Test fun `the end of the list leaves room for a main button of two lines`() {
+        assertEquals(96f, with(Density(2.625f)) { homeListPaddingBottom() }.value)
+        assertEquals(96f, with(Density(2.625f, .85f)) { homeListPaddingBottom() }.value)
+        assertEquals(96 - 52 + 16 + 2.5f * 20.2f, with(Density(2.625f, 1.3f)) { homeListPaddingBottom() }.value, .01f)
+        assertEquals(96 - 52 + 16 + 2.5f * 28f, with(Density(3.25f, 2f)) { homeListPaddingBottom() }.value, .01f)
+    }
+
+    /**
+     * The spec sheets of fav-cover-hyphen at 360 dp, 100 % and 130 %, and of fav-cover at 200 %: the paper inside the border is
+     * 222.51 × 290.97 px (256.48 × 335.2, 335.74 × 438.46), the tag "DOCX" begins at 38.87, 178.1 (39.21, 211.31), "PDF" at 78.31, 294.07.
+     * The words are 102.76, 136.05 and 137.13 px wide with the space after the last letter, and their letters 41, 54 and 78 px high.
+     */
+    @Test fun `the type's tag on a cover and its letters stand where the browser has them`() {
+        with(Density(2.625f)) { assertEquals(CoverTagPlaces(left = 39, top = 178, right = 184, bottom = 249, letters = 60, lettersTop = 192), coverTagPlaces(222.51f, 290.97f, word = 102.76f, letters = 41)) }
+        with(Density(2.625f, 1.3f)) { assertEquals(CoverTagPlaces(left = 39, top = 211, right = 217, bottom = 293, letters = 60, lettersTop = 225), coverTagPlaces(256.48f, 335.2f, word = 136.05f, letters = 54)) }
+        with(Density(2.625f, 2f)) { assertEquals(CoverTagPlaces(left = 78, top = 294, right = 257, bottom = 396, letters = 99, lettersTop = 305), coverTagPlaces(335.74f, 438.46f, word = 137.13f, letters = 78)) }
+        // a short tag has 44 dp, in the middle
+        with(Density(3f)) { assertEquals(CoverTagPlaces(left = 60, top = 255, right = 192, bottom = 336, letters = 110, lettersTop = 272), coverTagPlaces(252f, 384f, word = 31.56f, letters = 47)) }
     }
 
     @Test fun `the open button has room for the text it was made for`() {

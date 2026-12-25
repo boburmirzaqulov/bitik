@@ -15,7 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -75,7 +75,8 @@ internal const val LONG_NAME = "Taqdimot — 2026-yil birinçi çorak yakunlari 
 /** A text that only a browser breaks after its hyphen: the design system lays such a one out by itself (`WrappingText`). The app has none in its own words. */
 internal const val HYPHEN_TEXT = "Hisobotlarning 2026-yil uçun nusxasi topilmadi. Uni qaytadan oçing."
 
-@Composable internal fun screenWidth(): Dp = LocalConfiguration.current.screenWidthDp.dp
+/** From the window's pixels, as a screen of the app asks: `screenWidthDp` is a whole number of dp. */
+@Composable internal fun screenWidth(): Dp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
 
 /** `.gut` */
 @Composable private fun Gutter(content: @Composable () -> Unit) = Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { content() }

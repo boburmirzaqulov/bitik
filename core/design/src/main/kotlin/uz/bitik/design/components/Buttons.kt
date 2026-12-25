@@ -5,9 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicText
+import uz.bitik.design.BitikText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -20,6 +19,8 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import uz.bitik.design.BitikDimens
@@ -62,7 +64,7 @@ private fun Label(text: String, look: ButtonText, color: Color) {
     // the place after the last letter: every width that Compose tells is rounded up already
     val line = remember(text, look, density) { measurer.measure(text, look.oneLine, density = density).getHorizontalPosition(text.length, true).roundToInt() }
     Layout(
-        { BasicText(text, style = look.oneLine, color = { color }); WrappingText(text, look.centred, color = color) },
+        { BitikText(text, look.oneLine, color = color); WrappingText(text, look.centred, color = color) },
         Modifier.clearAndSetSemantics { this.text = AnnotatedString(text) },
         remember(line) { LabelLayout(line) },
     )
@@ -125,5 +127,43 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
 /** `.btn{gap:10px;justify-content:center}` */
 private val ButtonContent = Arrangement.spacedBy(BitikSpace.gap10, Alignment.CenterHorizontally)
 
-/** `.vd-acts .btn`: how small a button in a dialog of the viewer may get. */
-fun Modifier.dialogButton(): Modifier = defaultMinSize(BitikDimens.dialog.buttonMinWidth, BitikDimens.dialog.buttonMinHeight)
+/**
+ * `.vd-acts .btn`: how small a button in a dialog of the viewer may get, 88 by 44 dp. With larger text the two buttons of a dialog may
+ * stand one under the other ([DialogButtons]), and a line of a wrapping row cannot make them equally high: so both are as high as the
+ * filled one is at least ([dialogButtonLeast]). Like `defaultMinSize`, it gives way to a size that the parent asks for.
+ */
+fun Modifier.dialogButton(): Modifier = this then DialogButtonSize
+
+private data object DialogButtonSize : ModifierNodeElement<DialogButtonSizeNode>() {
+    override fun create() = DialogButtonSizeNode()
+    override fun update(node: DialogButtonSizeNode) {}
+}
+
+private class DialogButtonSizeNode : Modifier.Node(), LayoutModifierNode {
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val wide = if (constraints.minWidth == 0) dialogButtonMinWidth().coerceAtMost(constraints.maxWidth) else constraints.minWidth
+        val high = if (constraints.minHeight == 0) dialogButtonMinHeight().coerceAtMost(constraints.maxHeight) else constraints.minHeight
+        val placed = measurable.measure(Constraints(wide, constraints.maxWidth, high, constraints.maxHeight))
+        return layout(placed.width, placed.height) { placed.placeRelative(0, 0) }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = measurable.minIntrinsicWidth(height).coerceAtLeast(dialogButtonMinWidth())
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = measurable.maxIntrinsicWidth(height).coerceAtLeast(dialogButtonMinWidth())
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = measurable.minIntrinsicHeight(width).coerceAtLeast(dialogButtonMinHeight())
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = measurable.maxIntrinsicHeight(width).coerceAtLeast(dialogButtonMinHeight())
+}
+
+private fun Density.dialogButtonMinWidth(): Int = BitikDimens.dialog.buttonMinWidth.roundToPx()
+
+/** A line of the filled button's letters in their own size, as the web's rule for larger text counts it: a browser makes it 1.18 to 1.25. */
+private const val PRIMARY_LINE = 1.26f
+
+/**
+ * 44 dp. With larger text: what the filled button has around its words, twice its padding and its border (34 dp), and a line of its
+ * 16.5 sp: `:root[data-text="larger"] .vd-acts:has(.primary) .btn{min-height:calc(34px + var(--sp16-5,16.5px) * 1.26)}`.
+ */
+internal fun Density.dialogButtonLeast(): Float =
+    if (isTextLarger) ((BitikDimens.buttonPrimaryPadding + BitikDimens.hairline) * 2).toPx() + PRIMARY_LINE * BitikType.buttonPrimary.fontSize.toPx() else BitikDimens.dialog.buttonMinHeight.toPx()
+
+/** [dialogButtonLeast] in whole pixels, for a button that is measured by itself. */
+internal fun Density.dialogButtonMinHeight(): Int = dialogButtonLeast().roundToInt()

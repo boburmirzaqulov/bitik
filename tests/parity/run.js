@@ -4,8 +4,8 @@
      node tests/parity/run.js                  every target with native: true
      node tests/parity/run.js btn-primary      only these targets
      node tests/parity/run.js --demo           the tool's own test pieces (needs the app's fonts in :core:design)
-     node tests/parity/run.js --large-text     also the optional variants at 130 % and 200 % (Android 15's text sizes on both sides)
-     node tests/parity/run.js --phone          also the optional variant of the owner's phone (394 dp, 3.25 px per dp)
+     node tests/parity/run.js --large-text     also the optional variants at 200 % (130 % is always compared; Android 15's text sizes on both sides)
+     node tests/parity/run.js --phone          also the optional variants at other densities (the owner's phone, 394 dp at 3.25 px per dp; 360 dp at 3); with both, also 130 and 200 % on those two
      … --keep-web                              do not build and capture again (compare.js refuses captures that are too old)
    PARITY_GRADLE is the Gradle command, started in the project's folder; without it ./gradlew.
    The old native pictures are deleted first: a deleted preview must not live on as a picture. */
@@ -24,6 +24,9 @@ function step(what, cmd, args) {
 }
 function main(argv) {
   const keep = argv.includes('--keep-web'), demo = argv.includes('--demo'), rest = argv.filter(a => a !== '--keep-web'), ids = rest.filter((a, i) => !a.startsWith('--') && rest[i - 1] !== '--variant');
+  // the demo's pieces are copied by hand at 100 % (two of them in the other languages too): only that size is captured and compared,
+  // unless the caller names variants
+  if (demo && !rest.includes('--variant')) for (const v of T.variantsOf({ oneSize: 'demo', langs: [...new Set(T.DEMO.flatMap(id => T.TARGETS[id].langs || []))] }).map(T.variantId)) rest.push('--variant', v);
   if (demo && !fs.existsSync(path.join(fresh.ROOT, FONT))) throw new Error(`the demo needs the app's fonts, and ${FONT} is not there: every text would differ`);
   const list = (demo ? T.DEMO : Object.keys(T.TARGETS).filter(id => T.TARGETS[id].native)).filter(id => !ids.length || ids.includes(id));
   if (!list.length) throw new Error('nothing to compare: no target has native: true yet (see README.md; --demo shows how it works)');

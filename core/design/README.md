@@ -31,11 +31,35 @@ yordamchilari: yangi komponent shu modulda yoziladi va ulardan foydalanadi):
 - **Klaviatura fokusi — `Modifier.focusRing(shape, offset)`**, CSSʼdagi `:focus-visible` halqasi (2 dp, butun pikselga kesilgan).
 - **52 dp li qatorlar — `PixelRows`.** 52 dp 2,625 zichlikda 136,5 piksel: brauzer avval qoʻshib, keyin yaxlitlaydi, shuning uchun
   qatorlar navbat bilan 136 va 137 piksel chiqadi. Har bir qatorni alohida yaxlitlash roʻyxatni vebdagidan uzunroq qiladi.
+- **Avval qoʻshiladi, keyin bir marta yaxlitlanadi — har qanday zichlikda.** Qator, panel va oynalarning har biri bitta joylashuv
+  (`Layout`): chetdagi boʻshliq, oraliq, ikonka va chiziq kasri bilan (dp → piksel) qoʻshiladi va har bir joy bir marta yaxlitlanadi.
+  `Modifier.padding`, `spacedBy`, `size` har bir uzunlikni alohida yaxlitlaydi: 6 dp 2,625 zichlikda 15,75, 3,25 da 19,5 piksel, va
+  bir zichlikda toʻgʻri chiqqan narsa boshqasida bir-ikki pikselga siljiydi (egasining telefoni 3,25). Qoida va yordamchilar
+  `WholePixels.kt` boshida: `exactly` (ikonkaning yaxlitlanmagan oʻlchami), `ExactHeight` (qator oʻz balandligini kasri bilan
+  `PixelRows` ga aytadi), `SubPixel` (rasm aslida pikselning qaysi qismidan boshlanishi), `RowMiddle`. Yangi qator yozsangiz, shu
+  yoʻl bilan yozing; tayyor qatorlar atrofiga `padding` qoʻymang, ularni `Column` ga emas, `PixelRows` ga (`SettingsCard`,
+  `RecentCard`, `ActionSheetPanel`, `DialogPanel`, `MenuPanel` shunday) joylang.
+- **Bir qatorli «…» — `CutText`.** Android uch nuqtani matnning ichiga qoʻyib, oldidagi harf bilan birga shakllantiradi: «F» yoki «r»
+  dan keyin nuqtalar brauzerdagidan 4,6 pikselgacha chapda turadi. `CutText` qatorni butunligicha oʻlchaydi, sigʻmagan harflarni
+  koʻrsatmaydi va nuqtalarni oʻzi chizadi. Joyning yaxlitlanmagan enini `ExactRoom` bilan ayting: 468,2 pikselga sigʻgan harf 468 ga
+  sigʻmay qoladi. Bir necha qatorlisi — `ClampedText`. Composeʼning `TextOverflow.Ellipsis` i bitta joyda qolgan: «Fayl oçiş»
+  tugmasi katta shriftda ikki qatorli boʻlganda (`OpenFileButton`) — tugma bir qatorda past turishi kerak, `ClampedText` esa har
+  doim ikki qator joy oladi; ilovaning hech bir yozuvi u yerda kesilmaydi.
 - **Toast har bir oynada oʻz joyiga ega.** Dialog va menyu alohida oyna: ekran `LocalToasts` ni taʼminlashi kerak, aks holda
   bildirishnoma oyna ostida qoladi (`ToastHost` izohida batafsil).
 - **Tuzatishlarning sababi kodda yozilgan.** Piksel tuzatishlarining deyarli hammasi bitta sababdan: brauzer uzunliklarni qoʻshib
   bir marta yaxlitlaydi, Compose har birini alohida. Sababsiz «sozlangan» son qoʻshmang: `tests/parity` REVIEW yoki FAIL bersa,
-  avval sababini toping.
+  avval sababini toping. Bitta zichlikda (2,625) topilgan piksel soni boshqasida notoʻgʻri: `tests/parity/run.js --phone` 3 va 3,25
+  zichlikni ham solishtiradi.
+- **Ekran eni piksellardan olinadi.** `shelfCoverWidth` va dialogga oynaning haqiqiy enini bering: `LocalWindowInfo.containerSize.width`
+  ÷ zichlik. `Configuration.screenWidthDp` butun dp gacha yaxlitlangan: 1281 pikselli (394,15 dp) ekranda u 394 deydi va muqova
+  vebdagidan bir piksel past chiqadi.
+- **Yarim piksel yuqoriga yaxlitlanadi**, yigʻindida nima boʻlishidan qatʼi nazar: brauzer ham, `roundToInt` ham. Ekran eni 1280 yoki
+  1281 piksel boʻlsa ham shunday (ikkalasida tekshirilgan). Yagona istisno — harflarning balandligi: Android shriftning yuqori
+  qismini manfiy son sifatida yaxlitlaydi va 73,5 undan 73 chiqadi, brauzerda 74; buni `browserAscent` tuzatadi (`BitikText.kt`).
+- **Eni berilmagan joyda ham yiqilmaydi.** Yonga suriladigan roʻyxat yoki `IntrinsicSize` komponentdan «qancha joy kerak?» deb
+  soʻraydi. Enini toʻldiradigan joylashuvlar `FillsWidth` dan yoziladi; `NothingBreaksInOddRoom` (gallery) har bir namunani shunday soʻroqlar
+  bilan tekshiradi.
 - **Qurilmada hali sinalmagan:** `MenuSheet` va dialoglarning oynasi, bosishga javob, uzoq bosish, klaviatura va TalkBack.
   Birinchi native ekran bilan birga tekshiriladi (`docs/native-migration.md`).
 
@@ -64,8 +88,16 @@ BitikTheme(dark = isDark) {
   yaxlitlaydi. Chegara uchun `BitikTheme.hairline`, boshqa qalinlik uchun `Density.cssBorder(width)`.
 - **Soya.** `Modifier.bitikShadow(BitikTheme.shadows.dialog, shape)`, `background` dan oldin. Composeʼning oddiy `dropShadow` i ham CSSʼdagi
   blur soni bilan vebdan koʻpi bilan 2,2 rang qadamiga farq qilgan (oʻlchangan).
-- **Qator balandligi.** CSSʼda `line-height` yoʻq uslublarda balandlik veb bilan bir xil. Bor boʻlganlarida Compose har qatorni butun pikselga
-  yuqoriga yaxlitlaydi: n qatorli matn vebdagidan koʻpi bilan n piksel baland boʻladi. Bu maʼlum va qabul qilingan farq.
+- **Qator balandligi.** CSSʼda `line-height` yoʻq uslublarda balandlik veb bilan bir xil. Bor boʻlganlarida Compose har qatorni butun
+  pikselga yaxlitlaydi; `wholePixelLines()` eng yaqin butun sonni beradi, shunda har qator vebdagidan koʻpi bilan yarim piksel farq qiladi.
+  Izohlarda (`SwitchRow`, `NameDialog`) bu ham tuzatilgan: `Modifier.summedLines(uslub)` har bir qatorni brauzer qoʻyadigan joyga
+  (n × aniq balandlik, yaxlitlangan) chizadi, `browserLines` esa matn balandligini `PixelRows` ga kasri bilan aytadi; qatorni oʻzi
+  joylaydigan komponent `exactLines` bilan hisoblaydi. Matnning oʻz balandligi butun pikselli qatorlarniki boʻlib qoladi.
+  Matn piksel ichida qayerdan boshlansa, har bir qatorning yaxlitlanishi shunga bogʻliq: buni `summedLines` ga `begins` orqali bering.
+- **Harf ustidagi boʻshliq (half-leading).** Brauzer `line-height` ning harf balandligidan ortigʻini ikkiga boʻladi va PASTGA yaxlitlaydi:
+  50,7 piksel qatorda 47 piksel harf ustida 1 piksel, Composeʼda (51 deb olgani uchun) 2 piksel. Qoida bitta joyda, `halfLeading`.
+  `line-height:1` li yozuv (fayl turi belgilari) harfidan past qator, shuning uchun harf undan 3–7 piksel yuqoridan boshlanadi:
+  belgini `TagLetters` bilan chizing, u oxirgi harfdan keyingi oraliqni ham brauzerdagidek hisobga oladi.
 
 ## Katta shrift
 
@@ -108,10 +140,12 @@ hech qachon oʻzicha berilmaydi: `BitikType.pdfPageNumber.onPage()`.
 
 | Qism | Joy yetmaganda |
 |---|---|
-| `RecentRow` | nom va maʼlumotga qator enining yarmidan (50 %) kam joy qolsa, yulduzcha va vaqt uchinchi qatorga tushadi |
+| `RecentRow` | yulduzcha va vaqt uchinchi qatorga tushadi — kartadagi HAMMA qatorda birdan, qatorda aslida nima borligidan qatʼi nazar: qator yulduzchali (14 dp va 6 dp oraliq) va vaqti 3 em (13 sp ning uch barobari) deb hisoblanganda matnlarga qator enining yarmidan kam joy qolsa, yaʼni qator eni < 140 dp + 2 × kvadrat + 6 × 13 sp boʻlsa (Android 15 da 130 % — 368,8 dp dan tor ekran, 200 % — 466 dp dan tor). Yonma-yon turganda yulduzcha va vaqt oʻz haqiqiy enini oladi |
+| `OpenFileButton` | yozuv bir qatorga sigʻmasa, ikki qatorga boʻlinadi: tugma berilgan enning hammasini oladi, yozuv chapdan boshlanadi, ustida va ostida 8 dp, balandligi 52 dp dan kam emas, burchagi 26 dp, ikonka balandlikning oʻrtasida. «…» faqat bitta soʻz tugmadan keng boʻlsa. Roʻyxat oxiridagi boʻsh joy: `homeListPaddingBottom()` |
+| `BitikToast` | eni ekranning yarmi emas, ekran − 32 dp gacha (matn bir qatorga sigʻsa, oʻshancha). Bundan keng soʻz boʻlinadi (100 % da ham) |
 | `ShelfCaption` | sarlavhaning eng uzun soʻzi sigʻmasa, tugma uning ostiga, oʻng chetga tushadi |
 | `SettingsRow`, `MenuRow` | matn qiymat yonida BIR qatorga sigʻmasa, qiymat (bayroq bilan) matn ostiga tushadi (`ValueRow`); almashtirgich joyidan qoʻzgʻalmaydi |
-| `DialogButtons` | ikki tugma bir qatorga sigʻmasa, ustma-ust turadi, ikkalasi oʻng chetda va bir xil balandlikda |
+| `DialogButtons` | ikki tugma bir qatorga sigʻmasa, ustma-ust turadi, ikkalasi oʻng chetda; har biri oʻz balandligida, lekin toʻldirilgan tugmanikidan past emas (34 dp + 1,26 × 16,5 sp: `dialogButton()`). Soʻzi ikki qatorga boʻlingan tugma ikkinchisidan baland boʻladi |
 | `ViewerTopBar` | «Tahrirlaş» soʻzi 420 dp × shu soʻz necha baravar oʻsgani boʻlgan ekrandan boshlab koʻrinadi, undan torida faqat ikonka |
 | `ViewerTopBar` | nomga oʻz harflaridan sakkiztasicha (8 em) joy qolmasa, fayl turi belgisi koʻrsatilmaydi: turni nom ostidagi qator ham aytadi |
 | `FavouriteCover` | ogohlantirishdagi uzun soʻz boʻlinadi (100 % da vebdagidek chetga chiqadi) |
