@@ -583,6 +583,17 @@ test('an empty archive of any kind is no fault, and a RAR of which nothing can b
   }
 });
 
+/* What libarchive's worker may answer about a hostile file, whichever kind it is: its answers are changed on their way, as Comlink sends them. */
+const ANSWER = change => `{ const add = MessagePort.prototype.addEventListener; MessagePort.prototype.addEventListener = function (type, f, ...o) { return add.call(this, type, type !== 'message' ? f : function (e) {
+  const v = e.data && e.data.value; if (v && typeof v === 'object') { const list = Array.isArray(v) ? v : [v]; list.forEach(x => { if (x && typeof x === 'object' && 'path' in x) (${change})(x); }); } return f.call(this, e); }, ...o); }; }`;
+test('libarchive: entries that are neither file nor folder are not an empty archive, and memory of the worker is never a file', { timeout: 120000 }, async () => {
+  const t = tar([{ name: 'a.txt', data: 'a matni' }]);
+  let page = await start('x.tar', t, { seed: ANSWER('x => { x.type = undefined; }') }); assert.match(await app.text(page), NONE); assert.doesNotMatch(await app.text(page), EMPTY); await page.context().close();
+  for (const [what, change] of [['a size below zero', 'x => { x.size = -5; }'], ['more than there is', 'x => { if (x.fileData) x.fileData = new Uint8Array(4096); }']]) {
+    page = await start('x.tar', t, { seed: ANSWER(change) }); assert.deepEqual(await names(page), ['a.txt'], what); await tap(page, 'a.txt'); assert.equal(await page.textContent('#vName'), 'x.tar', what); assert.notEqual(await toast(page), '', what); await page.context().close();
+  }
+});
+
 test('libarchive: two files of one name each open their own content, or say that they cannot; an entry without a name is no error', { timeout: 120000 }, async () => {
   const open = async (page, n) => { await page.locator('.arc-list li').nth(n).click(); await page.waitForTimeout(80); await idle(page); };
   for (const [name, make] of [['x.tar', tar], ['x.7z', sevenZip]]) {

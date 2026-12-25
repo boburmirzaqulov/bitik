@@ -3419,16 +3419,18 @@ function libReader(blob, name){
       /* It unpacks a file by its name and finds the first of that name. A later one comes only with all the others, so not out of a large archive:
          then its row says that it could not be unpacked, and the bytes of the first are not shown for it. */
       const get = async (e, nth) => {
+        if (e.size < 0) throw new Error('arc list');          // a size that says so makes the worker hand out its own memory instead of a file
         const again = nth && total <= TWICE_LIMIT ? await wait(arc.client.extractFiles()).catch(err => { if (closed) throw err; }) : null;
         const r = nth ? again && again.filter(x => x.type === 'FILE' && x.path === e.path)[nth] : await wait(arc.client.extractSingleFile(e.path));
-        if (!r || !r.fileData || r.size !== e.size) throw new Error('arc list');
+        if (!r || !r.fileData || r.fileData.length !== e.size) throw new Error('arc list');
         return new File([r.fileData], e.fileName, { type: 'application/octet-stream', lastModified: r.lastModified / 1e6 });
       };
       const files = arr.map(e => {
         const nth = seen.get(e.path) || 0; seen.set(e.path, nth + 1);
-        return { path: e.path, size: e.size, date: e.lastModified ? new Date(e.lastModified) : null, get: () => get(e, nth) };
+        return { path: e.path, size: e.size < 0 ? undefined : e.size, date: e.lastModified ? new Date(e.lastModified) : null, get: () => get(e, nth) };
       }).filter(f => !junk(f.path));
-      return { files, listed: all.length > 0, encrypted: enc === true };
+      const listed = all.some(e => e.type === 'FILE' || e.type === 'DIR');          // odd: there are entries, and nothing that could be shown
+      return { files, listed, odd: all.length > 0 && !listed, encrypted: enc === true };
     }
   };
 }
@@ -3540,7 +3542,7 @@ VIEW.archive = async function(){
       r.files.forEach(f => { const get = f.get; f.get = sums ? () => sums.whole(get, f.path) : () => get().catch(e => { throw unpackError(e); }); });
       if (locked) r.encrypted = true;
       else if (r.encrypted) { lib.close(); throw new Error('encrypt method'); }          // 7z: libarchive sees that it is locked and cannot open it
-      else if (!r.listed && (pack ? !pack.empty : sums && !isZip)) { lib.close(); throw new Error('arc list'); }          // nothing in what is no empty archive; and an empty RAR has headers that can be read, so it does not come here
+      else if (r.odd || !r.listed && (pack ? !pack.empty : sums && !isZip)) { lib.close(); throw new Error('arc list'); }          // nothing in what is no empty archive; and an empty RAR has headers that can be read, so it does not come here
       if (pack && pack.cut) { r.files.cut = true; sayCut(r.files); }
       arc = { blob, name, files: r.files, tree: buildTree(r.files), folder: [], encrypted: !!r.encrypted, sums, lib };
       if (arc.encrypted && !cur.restore) { lib.close(); cur.arcPending = arc; return askArchivePassword(''); }
