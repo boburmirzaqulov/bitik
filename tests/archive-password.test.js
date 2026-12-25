@@ -214,7 +214,8 @@ test('RAR5 made from a stream, which does not say how long the file is: it opens
     { name: 'siqilgan.zzz', size: 4096, packed: solid.subarray(68, 445), method: 5, dict: 3, crc: 2115220166, unsized: true }]));
   assert.equal((await names(page)).length, 4); await shows(page, 'oqim.txt', 'uzunligi aytilmagan'); await shows(page, 'oddiy.txt', 'oddiy');
   await tap(page, 'buzuq.txt'); assert.match(await toast(page), DAMAGED);
-  await tap(page, 'siqilgan.zzz'); assert.match(await toast(page), METHOD); quiet(page);          // stored ones open; libarchive cannot unpack without the size await page.context().close();
+  await tap(page, 'siqilgan.zzz'); assert.match(await toast(page), METHOD);          // stored ones open; libarchive cannot unpack without the size
+  quiet(page); await page.context().close();
 });
 
 test('some files locked, some not: the list first, the password with the first locked file; names in Cyrillic; links to a file', { timeout: 180000 }, async () => {
@@ -291,10 +292,10 @@ test('a right password is never called wrong: damaged files, no check value, a d
   // RAR4 says nothing about the password: one damaged file must not lock the archive, and where nothing else is there, both are named
   page = await start('d.rar', rar4([{ name: 'a.txt', data: 'kichik', pw: PW, spoil: flip }, ...files(PW)]));
   await enter(page, PW); await shows(page, 'salom.txt', 'salom dunyo');
-  await tap(page, 'a.txt'); assert.match(await toast(page), DAMAGED, 'locked together with a file that this password opened');
-  await page.context().close();
+  await tap(page, 'a.txt'); assert.match(await app.text(page), UNSURE, 'the same salt as a file that this password opened, which proves nothing'); await back(page);
+  await shows(page, 'salom.txt', 'salom dunyo'); await page.context().close();
   page = await start('d.rar', rar4([{ name: 'a.txt', data: 'uzunroq matn, kattaroq fayl', pw: PW, spoil: flip, salt: '2' }, { name: 'b.txt', data: 'b', pw: PW }]));
-  await enter(page, PW); await tap(page, 'a.txt'); assert.match(await app.text(page), UNSURE, 'locked at another time: it may have another password');
+  await enter(page, PW); await tap(page, 'a.txt'); assert.match(await app.text(page), UNSURE, 'another salt');
   await back(page); assert.equal((await names(page)).length, 2);
   await page.context().close();
   page = await start('d.rar', rar4([{ name: 'son.txt', data: NUMBERS, packed: four.subarray(64, 154), method: 5, dict: 1, pw: PW, spoil: flip }]));
@@ -356,8 +357,10 @@ test('cut off, one part of several, too large, unknown ways: each is called what
 
   page = await start('w.rar', rar5([{ name: 'rar7.txt', data: 'x', version: 1, method: 3, pw: PW }, ...files(PW)]));
   await enter(page, PW); await tap(page, 'rar7.txt'); assert.match(await toast(page), METHOD); await page.context().close();
-  page = await start('w.rar', rar4([{ name: 'model.txt', data: 'x'.repeat(50), packed: Buffer.from([0xA5, 200, 1, 2, 3, 4, 5, 6]), method: 3, pw: PW }, ...files(PW)]));          // PPMd with 201 MB of memory: more than RAR writes
-  await enter(page, PW); await tap(page, 'model.txt'); assert.match(await toast(page), METHOD); await page.context().close();
+  const model = { name: 'model.txt', data: 'x'.repeat(50), packed: Buffer.from([0xA5, 200, 1, 2, 3, 4, 5, 6]), method: 3 };          // PPMd with 201 MB of memory: more than RAR writes
+  page = await start('w.rar', rar4([model, ...files(PW)])); await tap(page, 'model.txt'); assert.match(await toast(page), METHOD); await page.context().close();
+  page = await start('w.rar', rar4([{ ...model, pw: PW }, ...files(PW)]));          // locked, it can as well be what a wrong password makes of it
+  await enter(page, PW); await tap(page, 'model.txt'); assert.match(await app.text(page), UNABLE); await back(page); await shows(page, 'salom.txt', 'salom dunyo'); await page.context().close();
   // no password can help with these: none is asked for
   for (const [what, name, buf] of [['RAR 2 encryption', 'e.rar', rar4(files(PW, { version: 20 }))], ['7-Zip', 'e.7z', fixture('parol.7z')],
     ['2^24 rounds', 'e.rar', rar5(files(PW, { claim: 24 }))], ['2^255 rounds, names', 'e.rar', rar5(files(PW), { headerPw: PW, claim: 255 })]]) {
@@ -396,7 +399,7 @@ test('two passwords where the archive does not say which file has which: the sec
   const flip = b => { const c = Buffer.from(b); c[c.length >> 1] ^= 1; return c; }, TWO = 'ikkinchi';
   const text = Buffer.from(NUMBERS), four = fixture('rar3-seektest.rar'), five = fixture('rar5-solid.rar');
   const packed4 = { data: text, packed: four.subarray(64, 154), method: 5, dict: 1 }, packed5 = { size: 4096, packed: five.subarray(68, 445), method: 5, dict: 3, crc: 2115220166 };
-  /* Every file with a salt of its own, so nothing but trying tells; "teng" shares one with "b2" */
+  /* Every file with a salt of its own, so nothing but trying tells; "teng" shares one with "b2", which says nothing either */
   const set = (packed, more) => [{ name: 'a1.txt', data: 'a1', pw: PW, salt: 'a1' }, { name: 'a2.txt', data: 'birinchi parol ostida', pw: PW, salt: 'a2' },
     { name: 'b1.txt', data: 'ikkinchi parol ostida, bir', pw: TWO, salt: 'b1' }, { name: 'b2.txt', data: 'ikkinchi parol ostida, ikki', pw: TWO, salt: 'b2' }, { name: 'b3.zzz', ...packed, pw: TWO, salt: 'b3' }, { name: 'a3.zzz', ...packed, pw: PW, salt: 'a3' },
     { name: 'teng.txt', data: 'b2 bilan birga yopilgan, buzilgan', pw: TWO, salt: 'b2', spoil: flip }, { name: 'buzuq.txt', data: 'alohida yopilgan va buzilgan', pw: TWO, salt: 'x', spoil: flip }, { name: 'uch.txt', data: 'uchinchi', pw: 'uchinchi', salt: 'c' }].map(e => ({ ...e, ...more }));
@@ -412,14 +415,40 @@ test('two passwords where the archive does not say which file has which: the sec
     await enter(page, 'xato'); assert.match(await app.text(page), UNSURE, what);
     await enter(page, TWO); assert.equal(await app.text(page), 'ikkinchi parol ostida, bir', what); await back(page);          // each Back starts the worker anew
     await opens('b2.txt', 'ikkinchi parol ostida, ikki'); await opens('b3.zzz'); await opens('a2.txt', 'birinchi parol ostida'); await opens('a3.zzz'); await opens('b1.txt', 'ikkinchi parol ostida, bir');
-    // damaged: when a file that was locked together with it came out, the password is known to be right, also to the next worker
-    await tap(page, 'teng.txt'); assert.match(await toast(page), DAMAGED, what); assert.equal(await asks(page), 0, what);
-    // when nothing tells, both are named and the right password is not called wrong; the rest opens as before
-    await tap(page, 'buzuq.txt'); assert.match(await app.text(page), UNSURE, what); await enter(page, TWO); assert.match(await app.text(page), UNSURE, what); await back(page);
-    await page.evaluate(() => { document.querySelector('.toast').hidden = true; });
+    // damaged: nothing tells that from another password, so both are named and the right password is not called wrong; Back ends the asking, and the rest opens as before
+    for (const x of ['teng.txt', 'buzuq.txt']) { await tap(page, x); assert.match(await app.text(page), UNSURE, what); await enter(page, TWO); assert.match(await app.text(page), UNSURE, what); await back(page); assert.equal((await names(page)).length, mixed ? 10 : 9, what); }
     await tap(page, 'uch.txt'); assert.match(await app.text(page), UNSURE, what); await enter(page, TWO); assert.match(await app.text(page), UNSURE, what); await enter(page, 'uchinchi'); assert.equal(await app.text(page), 'uchinchi', what); await back(page);
     await opens('b3.zzz'); await opens('a2.txt', 'birinchi parol ostida'); await opens('uch.txt', 'uchinchi'); if (mixed) await opens('ochiq.txt', 'ochiq');
     quiet(page); await page.context().close();
+  }
+});
+
+test('one salt, two passwords: a healthy file is not called damaged, its password is asked for', { timeout: 240000 }, async () => {
+  const flip = b => { const c = Buffer.from(b); c[c.length >> 1] ^= 1; return c; }, TWO = 'ikkinchi', DATA = 'ikkinchi parol ostida';
+  const set = more => [{ name: 'ochiq.txt', data: 'ochiq' }, { name: 'bir.txt', data: 'birinchi parol ostida', pw: PW }, { name: 'ikki.txt', data: DATA, pw: TWO }, { name: 'yana.txt', data: DATA, pw: TWO }, { name: 'buzuq.txt', data: DATA, pw: TWO, spoil: flip }].map(e => ({ ...e, ...more, salt: 's' }));
+  for (const [what, buf, asked, bad] of [['RAR5', rar5(set({})), OTHER, null], ['RAR5, no check value', rar5(set({ check: false, lg2: 4 })), UNSURE, UNSURE], ['RAR4', rar4(set({})), UNSURE, UNSURE]]) {
+    const page = await start('tuz.rar', buf);
+    await tap(page, 'bir.txt'); await enter(page, PW); assert.equal(await app.text(page), 'birinchi parol ostida', what); await back(page);
+    await tap(page, 'ikki.txt'); assert.match(await app.text(page), asked, what); assert.equal(await toast(page), '', what);
+    await enter(page, TWO); assert.equal(await app.text(page), DATA, what); await back(page);
+    await shows(page, 'yana.txt', DATA); await shows(page, 'bir.txt', 'birinchi parol ostida');          // both are known now, also to the next worker
+    await tap(page, 'buzuq.txt');
+    if (bad) { assert.match(await app.text(page), bad, what); await enter(page, TWO); assert.match(await app.text(page), bad, what); await back(page); }
+    else assert.match(await toast(page), DAMAGED, what);          // here the archive says that the password is right
+    assert.equal(await asks(page), 0, what); assert.equal((await names(page)).length, 5, what);
+    await shows(page, 'ikki.txt', DATA); await shows(page, 'ochiq.txt', 'ochiq'); quiet(page); await page.context().close();
+  }
+  const page = await start('tuz.rar', fixture('rar5-same-salt.rar'));          // by RAR itself
+  await tap(page, 'b.txt'); await enter(page, 'password'); assert.equal(await app.text(page), 'This is from b.txt'); await back(page);
+  await tap(page, 'd.txt'); assert.match(await app.text(page), OTHER); await enter(page, 'xato'); assert.match(await app.text(page), WRONG); await back(page);
+  await shows(page, 'a.txt', 'This is from a.txt'); await shows(page, 'b.txt', 'This is from b.txt'); await page.context().close();
+});
+
+test('"solid": a few bytes that declare hundreds of files of 300 MB before the one that is tapped', { timeout: 60000 }, async () => {
+  const z = lz4(5000, 3000), large = n => Array.from({ length: n }, (_, i) => ({ name: `oldin${i}.zzz`, packed: z.packed, data: z.data, size: 300 * 2 ** 20, method: 3, dict: 6, solid: i > 0 }));
+  for (const make of [rar4, rar5]) for (const [n, says] of [[1, DAMAGED], [500, /çiqarib bölmadi/]]) {          // the first is tried, and is not what it says
+    const page = await start('s.rar', make([...large(n), { name: 'songgi.zzz', packed: z.packed, data: z.data, method: 3, dict: 6, solid: true }], { solid: true }));
+    await tap(page, 'songgi.zzz'); assert.match(await toast(page), says, `${make.name}, ${n}`); assert.equal((await names(page)).length, n + 1); quiet(page); await page.context().close();
   }
 });
 

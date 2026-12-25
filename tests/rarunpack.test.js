@@ -67,6 +67,16 @@ test('never more than the archive says; a size that it does not say', () => {
   code('arc damaged', () => unpack(rarUnpacker(), { size: 100, packed: Buffer.alloc(0) }));
 });
 
+test('filters that do nothing are counted: PPMd writes thousands of them into one byte', () => {
+  // a filter with a program of one byte, then the same for a block of no length again and again: 600 000 times in 901 bytes. Then "A" and the end
+  const many = Buffer.concat([Buffer.from('af000204dc0ce52b0fb82da6e2', 'hex'), Buffer.alloc(881), Buffer.from('f8da47ed675e00', 'hex')]);
+  code('arc damaged', () => unpack(rarUnpacker(), { packed: many, size: 1 })); code('arc damaged', () => rarUnpacker().file(new Bytes(many), 1, {}));          // {}: only gone past
+  const some = Buffer.from('rwACBNwM5SsPuC2m4oUBSNkK8AA=', 'base64'); assert.equal(unpack(rarUnpacker(), { packed: some, size: 1 }).toString(), 'A');          // 1000 of them do no harm
+  // 300 000 in each file of a chain: too many in the second one, or a few hundred bytes a file would buy as much time again and again
+  const half = new Bytes(Buffer.concat([Buffer.from('af000204dc0ce52b0fb82da6e2', 'hex'), Buffer.alloc(439), Buffer.from('02e055f499ad9200', 'hex')])), u = rarUnpacker();
+  assert.equal(u.file(half, 1, {}), 1); code('arc damaged', () => u.file(half, 1, { solid: true }));
+});
+
 test('packed bytes that were changed: an error or as many bytes as there should be, and soon', { timeout: 120000 }, () => {
   let seed = 11; const rnd = n => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
   const small = [...fixture('rar4-filters.rar'), ...fixture('rar3-seektest.rar'), ...fixture('rar4-ppmd.rar').slice(0, 2), { packed: lz4(6000, 5000).packed, size: 6000 }], long = fixture('rar4-lz-20mb.rar')[0];
