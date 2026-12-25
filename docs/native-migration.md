@@ -16,7 +16,7 @@ libarchive.js, JSZip). Android qismi — uning atrofidagi yupqa qobiq; faqat vid
 - Tanlanganlar, soʻnggi fayllar va oʻqish joylari WebViewʼning `localStorage` ida turadi, native omborda emas.
 - Katta rasm, video va PDF uchun Androidʼning oʻz vositalari bor (4- va 5-bosqichlar).
 
-## Uchta qaror
+## Toʻrtta qaror
 
 ### 1. Qismma-qism, birdaniga emas
 
@@ -46,6 +46,17 @@ yangidan olinadi, shuning uchun eskirib qolmaydi. Farq chegaralari oʻlchab belg
 yozilgan: masalan, matn qatori 0,65 pikseldan, quti chegarasi 1 pikseldan ortiq farq qilmasligi, tekis rang esa aynan bir xil boʻlishi kerak
 (yarim shaffof joylarda bir pogʻona farqqa ruxsat bor).
 
+### 4. Har bir tizimda oʻzining native interfeysi
+
+iPhone ilovasi ham rejada. Loyiha egasining talabi: ilova Androidʼda ham, iPhoneʼda ham shu tizimning oʻz ilovasidek ishlashi kerak.
+Shuning uchun:
+
+- **Ekranlar umumiy emas.** Androidʼda Jetpack Compose, iPhoneʼda SwiftUI (Swift, alohida repozitoriy). Compose Multiplatform
+  ishlatilmaydi: u iPhoneʼda ham ekranni oʻzi chizadi, surish, matn tanlash va tizim odatlari esa iPhoneʼniki boʻlmay qoladi.
+- **Umumiy boʻladigani:** veb dvigatel (Office hujjatlari, muharrir, arxivlarni ochish) va lugʻat (`web/i18n-dict.js`).
+- **Mantiq ekrandan ajratiladi.** 2-bosqichdan boshlab saralash, qidiruv, oʻqish joylari va shunga oʻxshash qoidalar Android sinflarisiz,
+  oddiy Kotlinʼda yoziladi. Shunda ularni telefonsiz tez sinash mumkin, iPhone ilovasi esa shu qoidalar va sinovlarga tayanadi.
+
 ## Texnik tanlovlar
 
 | Soha | Tanlov |
@@ -66,7 +77,7 @@ Muddatlar bitta tajribali (senior) dasturchi uchun taxmin, sana emas. Jami 23 ha
 | 0 | Poydevor | Gradle va Kotlin, ilovaning oʻzi oʻzgarmaydi; CI va imzolash yangi yigʻishda | 1 hafta | bajarildi |
 | 1 | Dizayn tizimi va maʼlumotlar | Composeʼda ranglar, shriftlar, ikonkalar va komponentlar; tarjimalar bitta manbadan; native ombor (hozircha `localStorage` ning nusxasi); veb bilan solishtirish vositasi | 3 hafta | bajarildi (3.11.0; telefonda sinalgan) |
 | 1a | Katta shrift | Ilovaning oʻz interfeysi telefon sozlamasidagi shrift oʻlchamiga ergashadi (80–200 %); hujjatning oʻzi ergashmaydi; hamma ekran 85, 130 va 200 % da tekshirilgan; 100 % da hech narsa oʻzgarmaydi | 1 hafta | bajarildi (3.12.0; telefonda sinalgan) |
-| 2 | Bosh sahifa, Sozlamalar, Diagnostika | Tokcha, roʻyxat, qidiruv, nom berish oynasi; ochilish vaqti shu bosqichdan oldin va keyin oʻlchanadi | 4 hafta | rejada |
+| 2 | Bosh sahifa, Sozlamalar, Diagnostika | Tokcha, roʻyxat, qidiruv, nom berish oynasi; ochilish vaqti shu bosqichdan oldin va keyin oʻlchanadi | 4 hafta | boshlandi |
 | 3 | Koʻrish oynasining panellari | Yuqori panel, ⋮ menyusi, qidiruv, toʻliq ekran, burish | 3 hafta | rejada |
 | 4 | Rasm, matn, JSON, video, arxivlar | Katta rasmlar boʻlaklab chiziladi; video pleyer `VideoView` dan Media3ʼga oʻtadi; arxiv roʻyxati native, ochish hozirgi dvigatelda | 3 hafta | rejada |
 | 5 | PDF | Jetpack PDF sinovi va qaror (pastga qarang) | 3 hafta | rejada |
