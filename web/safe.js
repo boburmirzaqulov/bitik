@@ -212,34 +212,39 @@ function scale(size, most){
   } };
 }
 /* customXml/ holds data of other programs, which the libraries for .docx never read: they go by the relationships. So it does not count, if every
-   relationship that leads there is of that type and written as usual. In any other case (a reference like &#10;, which a URL drops; a DTD) it counts. */
+   relationship that leads there is of that type and written as usual. In any other case it counts: a reference like &#10;, which a URL drops; a DTD;
+   bytes that are no UTF-8, of which JSZip makes other letters than a browser does; UTF-16. What does not count is measured all the same. */
 const CUSTOM = /^customXml\/(?!.*\.rels$)/, LINK = /<Relationship((?: (?:Id|Type|Target)="[^"<>&]*"){3}) ?\/>/g;
 async function unread(parts, stopped){
   if (!parts.some(f => CUSTOM.test(f.name))) return false;
   try {
     for (const f of parts) if (/\.rels$/i.test(f.name)) {
       if (f._data.uncompressedSize > MB) return false;
-      const left = (await partText(f, stopped)).replace(LINK, (all, a) => / Type="[^"]*\/customXml(Props)?"/.test(a) ? '' : all);
-      if (/customXml|&#|<!/.test(left)) return false;
+      const left = new TextDecoder('utf-8', { fatal: true }).decode(await (await partBlob(f, MB, stopped)).arrayBuffer()).replace(LINK, (all, a) => / Type="[^"]*\/customXml(Props)?"/.test(a) ? '' : all);
+      if (/customXml|&#|<!|\0/.test(left)) return false;
     }
     return true;
   } catch { return false; }          // whatever is wrong with it, the look or the library says
 }
+/* How many entries the directory of a ZIP says it has. */
+function entries(u8){ for (let p = u8.length - 22; p >= 0; p--) if (u8[p] === 0x50 && u8[p + 1] === 0x4b && u8[p + 2] === 5 && u8[p + 3] === 6) return u8[p + 10] | u8[p + 11] << 8; return 0; }
 /* A .docx or .pptx before its library has it, which holds all of its XML at once: throws 'toobig', or 'zip damaged' when a part is larger than it says.
    Whatever else is wrong with it, the library says. */
 async function checkZip(buf, stopped, slides){
   let z; try { z = await window.JSZip.loadAsync(buf); } catch { return; }          // the libraries have the same JSZip
-  let parts = Object.values(z.files).filter(f => !f.dir && f._data && f._data.compressedContent), said = f => f._data.uncompressedSize;
-  const most = slides ? SLIDES_MAX : XML_MAX; let xml = 0, media = 0, free = FREE;
+  const files = Object.values(z.files), parts = files.filter(f => !f.dir && f._data && f._data.compressedContent), said = f => f._data.uncompressedSize;
+  // a/../x and x are one part here, and the last one of them counts; mammoth's older JSZip has both, and we would look at the wrong one
+  if (files.some(f => !f.dir && f.unsafeOriginalName !== f.name) && entries(new Uint8Array(buf)) > files.length) throw new Error('zip damaged');
+  const most = slides ? SLIDES_MAX : XML_MAX; let xml = 0, media = 0, free = FREE, idle = () => false;
   for (const f of parts) if (isXml(f.name)) xml += said(f); else media += said(f);
-  if (!slides && xml > most && await unread(parts, stopped)) { parts = parts.filter(f => !CUSTOM.test(f.name)); xml = parts.reduce((n, f) => isXml(f.name) ? n + said(f) : n, 0); }
+  if (!slides && xml > most && await unread(parts, stopped)) { idle = f => CUSTOM.test(f.name); xml = parts.reduce((n, f) => isXml(f.name) && !idle(f) ? n + said(f) : n, 0); }
   if (xml > TEXT_MAX || media > MEDIA_MAX) throw tooBig(xml + media);
   const cost = xml > most ? scale(xml, most) : null;
   for (const f of parts.sort((a, b) => packedLength(a) - packedLength(b))) {
-    if (cost && isXml(f.name)) { await look(f, stopped, cost.add); cost.end(); continue; }
+    if (cost && isXml(f.name) && !idle(f)) { await look(f, stopped, cost.add); cost.end(); continue; }
     if (!deflated(f)) continue;
     if (packedLength(f) * RATIO <= free) { free -= packedLength(f) * RATIO; continue; }
-    let begun = isXml(f.name);          // the name is the file's own word: a "picture" that begins as XML does is counted as XML
+    let begun = isXml(f.name) || idle(f);          // the name is the file's own word: a "picture" that begins as XML does is counted as XML
     await look(f, stopped, b => { if (begun) return; const c = b.find(x => x > 32 && x !== 0xef && x !== 0xbb && x !== 0xbf && x < 0xfe); if (c === undefined) return; begun = true; if (c === 60 && (xml += said(f)) > most) throw tooBig(xml); });
   }
 }

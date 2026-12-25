@@ -16,7 +16,7 @@ const TWO = [fav('00aa', 'Maxfiy.pdf'), fav('00bb', 'Shartnoma.pdf')], GOOD = JS
 const seed = data => `Object.defineProperty(window.BitikAndroid, 'favPrune', { value: json => { (window.__prunes = window.__prunes || []).push(json); } });
   if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); ${Object.entries(data).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join(' ')} }`;
 const READY = `Object.defineProperty(window.BitikAndroid, 'ready', { value: () => { window.__ready = (window.__ready || 0) + 1; } });`;
-const start = async data => { const n = await openNative(browser, { seed: READY + seed(data) }); return { ...n, prunes: () => n.page.evaluate(() => window.__prunes || []), get: k => n.page.evaluate(k => localStorage.getItem(k), k),
+const start = async (data, more = '') => { const n = await openNative(browser, { seed: READY + more + seed(data) }); return { ...n, prunes: () => n.page.evaluate(() => window.__prunes || []), get: k => n.page.evaluate(k => localStorage.getItem(k), k),
   again: async () => { await n.page.reload(); await n.page.waitForTimeout(500); }, end: async () => { assert.deepEqual(n.page.errors, []); await n.page.context().close(); } }; };
 
 test('private copies: only a list that was read and is whole may say which ones nobody needs', { timeout: 120000 }, async () => {
@@ -78,4 +78,48 @@ test('a damaged list whose text cannot be kept is not written over', { timeout: 
   await n.page.evaluate(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (/\.bad$/.test(k)) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; });
   await n.open('qidiruv.txt'); await star(n.page);
   assert.equal(await n.get(FAV), CUT); assert.equal(await n.get(FAV + BAD), null); await n.end();
+});
+
+/* what the phone is asked to delete; and a bridge whose favAdd makes a private copy, as for a file from Telegram */
+const REMOVES = `window.__removes = []; Object.defineProperty(window.BitikAndroid, 'favRemove', { value: u => { window.__removes.push(u); } });`;
+const COPIES = `Object.defineProperty(window.BitikAndroid, 'favAdd', { value: (t, id) => setTimeout(() => window.bitikCb(id, JSON.stringify({ uri: 'content://uz.bitik.muharrir.fav/00ee/a.txt', name: 'a.txt', mime: 'text/plain', size: 5, copied: true })), 5) });`;
+const FULL = key => `{ const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (window.__full && k === '${key}') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; }`;
+const removes = p => p.evaluate(() => window.__removes), toastOf = p => p.evaluate(() => { const t = document.querySelector('.toast'); return t && !t.hidden ? t.textContent : ''; });
+const unstar = async (p, id) => { await p.locator(`#favList li[data-id="${id}"] .fav-it`).dispatchEvent('contextmenu'); await p.waitForSelector('.act-sheet'); await p.click('.act-sheet [data-a="unfav"]'); await p.waitForTimeout(300); };
+const id = u => u.split('/')[3], GONE = 'bitik.fav.gone';
+
+test('a favourite that was taken off before the app was left: its copy goes at the next start', { timeout: 120000 }, async () => {
+  const n = await start({ [FAV]: GOOD }, REMOVES), p = n.page;
+  await unstar(p, '00aa'); assert.deepEqual(await removes(p), []); assert.doesNotMatch(await n.get(GONE), /Maxfiy|content/, 'ids only'); await n.again();
+  // the native side must not set it aside for a month meanwhile
+  assert.deepEqual((await n.prunes()).map(j => JSON.parse(j).map(id).sort()), [['00aa', '00bb']]); assert.deepEqual(await removes(p), [], 'another screen may still offer to undo it');
+  await p.waitForTimeout(6500); assert.deepEqual((await removes(p)).map(id), ['00aa']); assert.equal(await n.get(GONE), null);
+  await n.again(); await p.waitForTimeout(6500); assert.deepEqual(await removes(p), []); assert.deepEqual((await n.prunes()).map(j => JSON.parse(j).map(id)), [['00bb']]);
+  // undone, or named again by the list, or taken off while the app stays: once or not at all
+  await unstar(p, '00bb'); assert.match(await n.get(GONE), /00bb/); await p.click('.toast button'); await p.waitForTimeout(300); assert.equal(await n.get(GONE), null);
+  await put(p, GONE, '["00bb"]'); await n.again(); await p.waitForTimeout(6500); assert.deepEqual(await removes(p), []); assert.equal(await n.get(GONE), null);
+  await unstar(p, '00bb'); await p.waitForTimeout(6000); assert.deepEqual((await removes(p)).map(id), ['00bb']); assert.equal(await n.get(GONE), null);
+  // a list that cannot be read may name it: wait
+  await put(p, GONE, '["00aa"]'); await put(p, FAV, CUT); await n.again(); await p.waitForTimeout(6500); assert.deepEqual(await removes(p), []); assert.equal(await n.get(GONE), '["00aa"]');
+  for (const odd of ['null', '{', '5', '[null, 5, "../x", "a/b", ""]']) { await put(p, GONE, odd); await put(p, FAV, '[]'); await n.again(); assert.equal(await p.evaluate(() => window.__ready), 1, odd); }
+  await p.waitForTimeout(6500); assert.deepEqual(await removes(p), []); await n.end();
+});
+
+test('a list that could not be saved: nothing is deleted, and nobody says it is done', { timeout: 120000 }, async () => {
+  const n = await start({ [FAV]: GOOD }, REMOVES + COPIES + FULL(FAV)), p = n.page;
+  await p.evaluate(() => { window.__full = true; }); await unstar(p, '00aa');
+  assert.doesNotMatch(await toastOf(p), /olib taşlandi/); assert.match(await toastOf(p), /bölmadi/); assert.equal(await n.get(GONE), null);
+  await p.waitForTimeout(6500); assert.deepEqual(await removes(p), []); assert.deepEqual(await p.$$eval('#favList li', l => l.map(x => x.dataset.id)), ['00aa', '00bb']);
+  // an undo that cannot be saved keeps the copy, and says so
+  await p.evaluate(() => { window.__full = false; }); await unstar(p, '00aa'); await p.evaluate(() => { window.__full = true; }); await p.click('.toast button'); await p.waitForTimeout(300);
+  assert.match(await toastOf(p), /bölmadi/);
+  await p.waitForTimeout(6500); assert.deepEqual(await removes(p), []);
+  // a new star: the copy that was just made is on no list
+  await n.open('qidiruv.txt'); await star(p); assert.match(await toastOf(p), /Tanlanganlarga qöşib bölmadi/); assert.deepEqual((await removes(p)).map(id), ['00ee']); assert.equal(JSON.parse(await n.get(FAV)).length, 1);
+  await n.end();
+});
+
+test('a star that cannot be saved does not delete a copy that the list has', { timeout: 60000 }, async () => {
+  const own = { ...fav('00ee', 'a.txt'), src: 'x' }, n = await start({ [FAV]: JSON.stringify([own]) }, REMOVES + COPIES + FULL(FAV)), p = n.page;
+  await n.open('qidiruv.txt'); await p.evaluate(() => { window.__full = true; }); await star(p); assert.match(await toastOf(p), /bölmadi/); assert.deepEqual(await removes(p), []); await n.end();
 });
