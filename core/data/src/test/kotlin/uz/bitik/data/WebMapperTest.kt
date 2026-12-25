@@ -5,6 +5,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import uz.bitik.rules.Favourite
+import uz.bitik.rules.Thumbnail
 
 /** From the texts the page stores to rows, and back. */
 class WebMapperTest {
@@ -113,11 +115,6 @@ class WebMapperTest {
         // such a name has no row among the positions either, but is counted: the page counts it too
         val c = WebMapper.map(WebKeys.POSITIONS, """{"kesik \ud83d|1":{"t":1},"b|2":{"t":2}}""")
         assertEquals(1, c.rows!!.count); assertEquals(2, c.count)
-    }
-
-    @Test fun `the extension, as the page finds it`() {
-        for ((name, ext) in listOf("a.PDF" to "pdf", "a.tar.gz" to "gz", "nom" to "", "a." to "", ".env" to "env", "a.çç" to "", "a.b c" to "", "a.7z" to "7z"))
-            assertEquals(ext, WebMapper.extensionOf(name), name)
     }
 
     @Test fun `nothing to write when nothing changed`() {

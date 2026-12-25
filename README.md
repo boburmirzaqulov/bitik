@@ -21,6 +21,7 @@ lotin ↔ kirill oʻgirish, eski ↔ yangi alifboga oʻtkazish.
 | `app/` | Android moduli: `build.gradle.kts`, R8 qoidalari (`proguard-rules.pro`), manifest va resurslar (`src/main/`) |
 | `app/src/main/java/`, `app/src/main/kotlin/` | Android qismining Java va Kotlin kodi: WebView, fayl koʻprigi, video pleyer, tanlanganlar |
 | `core/i18n/` | Tarjimalar Kotlinʼda: lugʻat yigʻish vaqtida `web/i18n-dict.js` dan hosil qilinadi, lotin → kirill oʻgirish, sanalar. Android kerak emas (oddiy Kotlin/JVM) |
+| `core/rules/` | Bosh sahifa qoidalari, Android sinflarisiz: fayl turi, kunlar, qidiruv, nomlar, chegaralar, qaysi kichik rasm turishi mumkin, maʼlumotning ikki nusxasini birlashtirish. Sahifa javoblari bilan bir xil |
 | `core/design/` | Dizayn tizimi Jetpack Composeʼda: ranglar, shriftlar, oʻlchamlar, soyalar, ikonkalar (veb ilovaning oʻz SVGʼlaridan) va komponentlar (`components/`). Qiymatlar veb ilovaning CSSʼi bilan test orqali bogʻlangan. Batafsil: [core/design/README.md](core/design/README.md) |
 | `core/data/` | Native ombor (Room): soʻnggi fayllar, tanlanganlar, oʻqish joylari, sozlamalar. Hozircha `localStorage` ning nusxasi (pastga qarang) |
 | `web/mirror.js` | Sahifadagi `localStorage` oʻzgarishlarini native omborga yuboradi |
@@ -102,7 +103,7 @@ reliz imzolanmagan holda chiqadi. Debug APK boshqa kalit bilan imzolanadi, shuni
 ```bash
 ./gradlew :app:assembleDebug     # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:lintRelease       # Android lint
-./gradlew :core:i18n:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest    # modullarning oʻz sinovlari (qurilmasiz)
+./gradlew :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest    # modullarning oʻz sinovlari (qurilmasiz)
 ```
 
 Dizayn tizimidagi biror qiymat, ikonka yoki koʻrinish oʻzgarsa, rasmlarni qayta chizib, commit qiling (eski rasmlar avval
@@ -129,7 +130,7 @@ roʻyxatda yoʻq yoki mos kelmagan faylni Gradle rad etadi. `gradle/libs.version
 ```bash
 ./gradlew --gradle-user-home "$(mktemp -d)" --no-daemon --no-build-cache --rerun-tasks --continue --write-verification-metadata sha256 \
   help :app:bundleRelease :app:lintRelease :app:assembleDebug :app:lintDebug \
-  :core:i18n:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest \
+  :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest \
   :gallery:updateDebugScreenshotTestDefaultTestSuite :core:data:connectedDebugAndroidTest
 git diff gradle/verification-metadata.xml     # har bir yangi yozuvni koʻrib chiqing
 ```
@@ -199,6 +200,7 @@ npm test
 | `tests/icons.test.js` | Har bir ikonka va bayroq Composeʼda brauzerdagidek chizilishi (piksel boʻyicha), kichik oʻzgarish ham sezilishi |
 | `tests/mirror.test.js` | `web/mirror.js`: qaysi kalitlar native omborga yuboriladi (muharrir qoralamasi va xatolar jurnali yuborilmaydi), 1 MB chegarasi, koʻprik boʻlmasa yoki xato bersa sahifa ishlashda davom etishi |
 | `tests/data-parity.test.js` | Sahifa roʻyxatlarni qanday saralashi va tozalashi native ombor sinovlari kutgan javoblar bilan bir xil ekani (`core/data/src/test/resources/web-parity.json`) |
+| `tests/rules.test.js` | Bosh sahifa qoidalari Kotlinʼda ham sahifadagidek: sahifaning oʻz funksiyalari `tests/fixtures/rules.tsv` ni hosil qiladi, `:core:rules` sinovlari shu faylni kutadi. Qoida oʻzgarsa: `node tests/lib/rules-fixture.js` |
 | `tests/parity/` | Native komponent veb aslidek koʻrinishi (pastga qarang); `compare.test.js` — solishtirish vositasining oʻz sinovi |
 | `tests/textsize.test.js` | Katta shrift mexanizmi: har bir interfeys matni telefon bergan oʻlchamda, 100 % da hech narsa oʻrnatilmaydi, hujjatlar (PDF, Word, Excel, slayd, matn) 100 va 200 % da aynan bir xil, 200 % da saqlangan .docx, .xlsx, .html va .txt 100 % dagi bilan bir xil; manbada mexanizmni chetlab oʻtuvchi oʻlcham boʻlsa — xato. Android jadvallari: `tests/fixtures/font-scale.json` |
 | `tests/largetext-*.test.js` | Har bir ekran 85, 115–200 % da, 320 va 360 px da, besh tilda: matn kesilmagan, ustma-ust tushmagan, ekrandan chiqmagan, tugmalar kichraymagan (`home` — bosh sahifa, dialog, toast; `viewer` — hujjat ochiq paytdagi hamma narsa; `settings` — Sozlamalar, Diagnostika, litsenziyalar; `editor` — muharrir). 100 % dagi CSS matni 3.11.0 niki bilan, tanlangan holatlardagi elementlar oʻlchami telefon zichligida solishtiriladi |

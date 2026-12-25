@@ -4,14 +4,7 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 
-class FoldingAndDigestTest {
-    @Test fun `names are folded as the page folds them`() {
-        assertEquals("o'zbek o'g'il şahar", foldForSearch("Oʻzbek O‘g’il\u00A0ŞAHAR"))
-        assertEquals("ҳисобот ü", foldForSearch("ҲИСОБОТ Ü"))
-        assertEquals("İstanbul".length, foldForSearch("İstanbul").length)          // the lower case of İ is two characters: it stays
-        assertEquals("İstanbul", foldForSearch("İSTANBUL"))
-    }
-
+class DigestTest {
     /** The same pairs are checked against digest() of web/mirror.js in tests/mirror.test.js: change both or none. */
     @Test fun `the fingerprint is the one the page computes`() {
         for ((text, want) in VECTORS) assertEquals(want, digest(text), text)

@@ -5,12 +5,14 @@
    committed core/data/src/test/resources/web-parity.json, which WebParityTest.kt holds the Kotlin side to.
    Fails when the page has changed: look at the difference, then write the file again with
        BITIK_UPDATE=1 node --test tests/data-parity.test.js
-   and make the Kotlin side follow. Needs no browser. */
+   and make the Kotlin side follow. Needs no browser. What can be decided without a database (names, days,
+   limits, search as such) is held the same way by tests/rules.test.js. */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const cut = require('./lib/page-source');
 const ROOT = path.join(__dirname, '..');
 const FIXTURE = path.join(ROOT, 'core/data/src/test/resources/web-parity.json');
 const page = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8');
@@ -23,17 +25,7 @@ class Storage {
   clear() { this.m.clear(); }
 }
 
-/** A one-line definition of the page, by how the line starts; exactly one line must. */
-function line(start) {
-  const l = page.split('\n').filter(x => x.startsWith(start));
-  assert.equal(l.length, 1, `web/index.html: ${l.length} lines start with "${start}"`);
-  return l[0];
-}
-/** A function of several lines: up to the closing brace at the start of a line. */
-function block(start) {
-  const i = page.indexOf('\n' + start); assert.ok(i >= 0 && page.indexOf('\n' + start, i + 1) < 0, `web/index.html: "${start}" is not there exactly once`);
-  return page.slice(i + 1, page.indexOf('\n}\n', i) + 2);
-}
+const line = start => cut.line(page, start), block = start => cut.block(page, start);
 function loadPage() {
   const ctx = { localStorage: new Storage(), logErr(where, e) { throw e; } };
   vm.createContext(ctx);
@@ -79,8 +71,6 @@ function answers() {
     keys: Array.from(mirror.keys), max: mirror.max,
     digests: TEXTS.map(t => [t, mirror.digest(t)]),
     fileKeys: fileKeys.map(raw => { const r = JSON.parse(raw), k = api.posKey(r); assert.equal(api.thumbKey(r), k); return [raw, k]; }),
-    folds: NAMES.map(n => [n, api.foldText(n)]),
-    extensions: NAMES.map(n => [n, api.extOf(n)]),
     recents: JSON.stringify(RECENTS), favourites: JSON.stringify(FAVS),
     searches: QUERIES.map(q => ({ query: q, recents: uris(api.recents(q)), favourites: uris(api.favs(q)) }))
   };

@@ -26,10 +26,8 @@ class WebParityTest {
         assertTrue("bitik.doc.v1" !in WebKeys.ALL && "bitik.errlog.v1" !in WebKeys.ALL)
     }
 
-    @Test fun `fingerprints, folding and extensions`() {
+    @Test fun fingerprints() {
         for ((text, want) in pairs("digests")) assertEquals(want, digest(text))
-        for ((text, want) in pairs("folds")) assertEquals(want, foldForSearch(text))
-        for ((text, want) in pairs("extensions")) assertEquals(want, WebMapper.extensionOf(text), text)
     }
 
     @Test fun `a file key is the page's or unknown, never another one`() {
