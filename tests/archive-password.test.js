@@ -188,6 +188,9 @@ test('two files of one name: both are in the list, and each opens its own conten
     for (const [n, text] of [[0, 'birinchi'], [1, 'ikkinchisi uzunroq'], [0, 'birinchi']]) { await open(page, n); assert.equal(await app.text(page), text, make.name); await back(page); }
     quiet(page); await page.context().close();
   }
+  // versions of one file are told apart by their number, as RAR does it
+  const page = await start('v.rar', rar5([{ name: 'bir.txt', data: 'eski', old: 1 }, { name: 'bir.txt', data: 'yangi' }]));
+  assert.deepEqual((await names(page)).sort(), ['bir.txt', 'bir.txt;1']); await shows(page, 'bir.txt;1', 'eski'); await page.context().close();
 });
 
 test('an archive that is left to libarchive: what came out is compared with the entry of its name', { timeout: 120000 }, async () => {

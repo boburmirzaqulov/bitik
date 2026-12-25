@@ -249,6 +249,7 @@ async function walk5(onFile) {
         if (t === 1) { const [c, cf] = crypt5(rec); if (c.ok) { c.iv = rec.take(16).slice(); if (cf & 1) c.raw = rec.take(12).slice(); } e.crypt = c; }
         else if (t === 2) { if (rec.vint() === 0) e.blake = rec.take(32).slice(); }
         else if (t === 3) { const tf = rec.vint(); if (tf & 2) e.date = tf & 1 ? rec.u32() * 1000 : (rec.u32() + rec.u32() * 4294967296) / 1e4 - 11644473600000; }
+        else if (t === 4) { rec.vint(); const n = rec.vint(); if (n) e.path += ';' + n; }          // an older version of the file, named as RAR names it
         else if (t === 5) { const kind = rec.vint(); rec.vint(); if (kind === 4 || kind === 5) e.link = decodeName(rec.take(rec.vint())); else hidden = true; }      // a symbolic link is not a file to open
       }
       if (!dir && !hidden && onFile(e)) return;

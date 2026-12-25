@@ -58,6 +58,7 @@ function rar5(entries, opts = {}) {
       records.push(record5(1, Buffer.concat([vint(0), vint((e.check === false ? 0 : 1) | (e.mac === false ? 0 : 2)), Buffer.from([e.claim || l]), salt, iv, ...(e.check === false ? [] : [check])])));
     }
     if (e.blake) records.push(record5(2, Buffer.concat([vint(0), Buffer.from(e.blake, 'hex')])));          // instead of the CRC, as WinRAR does it
+    if (e.old) records.push(record5(4, Buffer.concat([vint(0), vint(e.old)])));
     if (e.link) records.push(record5(5, Buffer.concat([vint(e.link[0]), vint(0), vint(Buffer.byteLength(e.link[1])), Buffer.from(e.link[1])])));
     packed = (e.spoil || same)(packed);
     const name = Buffer.from(e.name, 'utf8');
