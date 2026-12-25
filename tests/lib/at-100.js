@@ -93,6 +93,14 @@ async function walk(see, { dpr = 1, width = 360, height = HIGH, font = 'golos', 
       // DejaVu Sans after it: a sign that Roboto lacks (the arrows of find and replace) then comes from a font that is named, not
       // from the one the browser happens to find (see `same`)
       if (font === 'roboto') await page.evaluate(() => document.documentElement.style.setProperty('--ui', 'Roboto, "DejaVu Sans", sans-serif'));
+      // The signs that the font lacks are drawn once before anything is measured: the first text with such a sign can be laid out
+      // before the browser has the font for it, and stays as it was laid out (a band that is shown for the first time, in the
+      // first language: later ones are laid out again when their words are put in).
+      await page.evaluate(async () => {
+        const e = document.createElement('div'); e.style.cssText = 'position:fixed;left:-2000px;top:0;white-space:nowrap;font-family:var(--ui)';
+        e.innerHTML = '<span>↑ ↓ ✕ − + ǵ ʼ ʻ Ўз Öz ş ç ö ğ</span><b>↑ ↓ ✕ − + ǵ ʼ ʻ Ўз Öz ş ç ö ğ</b>'; document.body.appendChild(e); e.getBoundingClientRect();
+        await document.fonts.ready; await new Promise(r => setTimeout(r, 300)); e.remove();
+      });
       return page;
     };
     /* What a walk leaves behind and no build decides is set back before a state is looked at: how far the tabs and the list of
