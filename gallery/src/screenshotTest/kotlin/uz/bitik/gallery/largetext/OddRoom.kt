@@ -1,14 +1,19 @@
 package uz.bitik.gallery.largetext
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -18,11 +23,16 @@ import uz.bitik.design.components.ActionSheetPanel
 import uz.bitik.design.components.BitikToast
 import uz.bitik.design.components.FavouriteCover
 import uz.bitik.design.components.FileFamily
+import uz.bitik.design.components.MenuRow
 import uz.bitik.design.components.NameField
 import uz.bitik.design.components.RecentRow
+import uz.bitik.design.components.SettingsCard
+import uz.bitik.design.components.SettingsRow
 import uz.bitik.design.components.SheetRow
+import uz.bitik.design.components.SwitchRow
 import uz.bitik.design.icons.BitikIcons
 import uz.bitik.i18n.Lang
+import kotlin.math.abs
 
 /** No side of anything can be larger in Compose; a component that answers "as wide as there is" to a parent without an edge says two billion. */
 private const val SANE = 1 shl 15
@@ -60,7 +70,10 @@ private fun Density.written(m: Measurable): String? {
 
 /** A name that in one line at 200 % is wider than Constraints can say (262,142 px), for a parent that has no edge, and that must not take a minute to cut in a place that has one. */
 private val ENDLESS_NAME = "ШЩ".repeat(5000)
+private const val UNSEEN = "\u200B"
 private val ENDLESS: List<Sample> = listOf(
+    // letters without a width, then wide ones: more of it is laid out than of the others, and still not all
+    Sample("RecentRow, 600 letters that are not seen") { RecentRow(UNSEEN.repeat(600) + ENDLESS_NAME, "PDF", "PDF", FileFamily.Pdf, 0, {}) },
     Sample("RecentRow, 10,000 letters") { RecentRow(ENDLESS_NAME, ENDLESS_NAME, "PDF", FileFamily.Pdf, 0, {}, time = "12:48", favouriteLabel = "Tanlangan") },
     Sample("FavouriteCover, 10,000 letters") { FavouriteCover(ENDLESS_NAME, "PDF", FileFamily.Pdf, 100.dp, {}) },
     Sample("NameField, 10,000 letters") { NameField(remember { TextFieldState(ENDLESS_NAME) }, "Nomi", "Tozalaş") },
@@ -95,5 +108,68 @@ private fun Density.answer(piece: Measurable, ask: Density.(Measurable) -> Strin
         for (sample in ENDLESS) key(sample.name) { Sized(TextSize(200)) { OnScreen(360) {
             Box(Modifier.layout { piece, _ -> asked++; answer(piece) { it.maxIntrinsicWidth(Constraints.Infinity); it.measure(Constraints(maxHeight = 800.dp.roundToPx())); null }?.let { wrong += "${sample.name}: $it" }; layout(0, 0) { } }) { sample.content(say) }
         } } }
+    }
+}
+
+/** Pieces in the middle of whose row a caller made one [HIGH] dp high: the others are under it, not over it. */
+private val ROWS: List<Pair<String, @Composable (Modifier) -> Unit>> = listOf(
+    "SwitchRow" to { SwitchRow("Tungi rejim", true, {}, it) },
+    "SwitchRow with a hint" to { SwitchRow("Tungi rejim", true, {}, it, hint = "Ekran qorong‘i bo‘ladi") },
+    "SettingsRow" to { SettingsRow(BitikIcons.X, "Til", {}, it, value = "O‘zbekcha") },
+    "MenuRow" to { MenuRow(BitikIcons.X, "Matn o‘lçami", {}, it, value = "100 %") },
+    "SheetRow" to { SheetRow(BitikIcons.X, "Uluşiş", {}, it) },
+    "RecentRow" to { RecentRow("Hisobot.pdf", "1 MB", "PDF", FileFamily.Pdf, 0, {}, it) },
+)
+private const val HIGH = 120
+
+/** Every one of [ROWS] three times in a card, and once more with the first made higher: the card is higher by just as much. */
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ARowMadeHigherPushesTheOthersDown() {
+    val wrong = ArrayList<String>()
+    var asked = 0
+    Unseen({
+        check(asked >= ROWS.size * 2) { "only $asked cards were measured".also { System.err.println("OddRoom: $it") } }
+        check(wrong.isEmpty()) { "${wrong.size} answers are wrong:\n${wrong.distinct().joinToString("\n")}".also { System.err.println("OddRoom: $it") } }
+    }) {
+        for ((name, row) in ROWS) for (size in listOf(TextSize(100), TextSize(200))) key(name, size.percent) { Sized(size) { OnScreen(360) {
+            Layout({ row(Modifier); SettingsCard { repeat(3) { row(Modifier) } }; SettingsCard { row(Modifier.heightIn(min = HIGH.dp)); repeat(2) { row(Modifier) } } }) { pieces, _ ->
+                asked++
+                val (one, card, higher) = pieces.map { it.measure(Constraints(maxWidth = 328.dp.roundToPx())).height }
+                val more = maxOf(HIGH.dp.roundToPx(), one) - one
+                if (abs(higher - card - more) > 1) wrong += "$name at ${size.percent} %: a row of $one px made ${one + more} px high makes the card of $card px $higher px high"
+                layout(0, 0) { }
+            }
+        } } }
+    }
+}
+
+/**
+ * How much of a text without an end is laid out, and that it is seen where some of it is not: a name may not end where the design system
+ * stopped to read it, or "Hisobot.pdf", many letters without a width and ".apk" is a PDF to who looks at it.
+ */
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ATextWithoutAnEndIsCutWhereItIsSeen() {
+    val view = LocalView.current
+    val density = LocalDensity.current.density
+    val some = "Hisobot.pdf" + UNSEEN.repeat(520) + ".apk"
+    val many = "Hisobot.pdf" + UNSEEN.repeat(20_000) + ".apk"
+    Unseen({
+        val found = LayoutCheck(view, density, emptyList())
+        val dots = found.problems().filter { ": …: " in it }
+        val wrong = ArrayList<String>()
+        for (piece in listOf("row", "cover")) {
+            fun laid(name: String) = found.firstLines(Piece("$piece, $name", 100)).map { it.first.replace("\n", "") }.filter { it != "PDF" }.maxByOrNull { it.length } ?: "nothing"          // without the breaks of the lines, which are not its letters
+            laid("some").let { if (it.filter(Char::isLetterOrDigit) != "Hisobotpdfapk") wrong += "$piece: ${it.length} letters of ${some.length} without the last ones" }
+            laid("many").let { if (!it.endsWith("…")) wrong += "$piece: ${it.length} letters of ${many.length} and no … after them" }
+            laid("endless").let { if (it.length > 512 + 1) wrong += "$piece: ${it.length} letters are laid out where 512 are wider than the screen" }
+        }
+        dots.filter { "endless" !in it }.mapTo(wrong) { it.replace(UNSEEN, "") }
+        if (dots.none { "row, endless" in it }) wrong += "the endless name of a row is not cut"
+        check(wrong.isEmpty()) { "${wrong.size} answers are wrong:\n${wrong.joinToString("\n")}".also { System.err.println("OddRoom: $it") } }
+    }) {
+        for ((what, name) in listOf("some" to some, "many" to many, "endless" to ENDLESS_NAME)) Sized(TextSize(100)) { OnScreen(360) {
+            Column {
+                Box(PieceMark(Piece("row, $what", 100))) { RecentRow(name, "PDF", "PDF", FileFamily.Pdf, 0, {}) }
+                Box(PieceMark(Piece("cover, $what", 100))) { FavouriteCover(name, "PDF", FileFamily.Pdf, 100.dp, {}) }
+            }
+        } }
     }
 }

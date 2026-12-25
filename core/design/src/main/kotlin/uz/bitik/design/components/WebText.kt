@@ -32,12 +32,14 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -55,6 +57,8 @@ import androidx.compose.ui.unit.em
 import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.browserAscent
+import java.text.BreakIterator
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -255,7 +259,12 @@ private const val JOINER = '\u200D'
 /** The line [line] of [text], cut before dots of [dots] pixels in a place [room] pixels wide: where the dots begin, and what is hidden. */
 private class CutAt(text: TextLayoutResult, line: Int, dots: Float, room: Float) {
     private val from = text.getLineStart(line)
-    private val ends = text.letters(line).map { text.getBoundingBox(it).right }
+    /** Asked for all letters at once: as [TextLayoutResult.getBoundingBox] says it of each, in half the time. */
+    private val ends = text.letters(line).run {
+        val boxes = FloatArray(4 * count())          // left, top, right, bottom
+        if (!isEmpty()) text.multiParagraph.fillBoundingBoxes(TextRange(first, last + 1), boxes, 0)
+        List(count()) { boxes[4 * it + 2] }
+    }
     /** All of it fits, though not into the whole pixels that the text was given. */
     val fits = (ends.maxOrNull() ?: 0f) <= room
     val x = clampedEnd(ends, dots, room)
@@ -302,7 +311,7 @@ internal fun ExactRoom?.or(whole: Int): Float = this?.px?.takeIf { abs(it - whol
  */
 @Composable
 internal fun ClampedText(text: String, style: TextStyle, color: Color, lines: Int, modifier: Modifier = Modifier, room: ExactRoom? = null) {
-    val shown = text.take(LINE_MOST * lines)          // see CutText
+    val shown = asMuchAsIsSeen(text, style, lines)
     val marked = remember(shown) { withWebBreaks(shown) }
     val drawn = style.browserAscent()
     val leftToRight = remember(drawn) { drawn.copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.Left) }
@@ -324,19 +333,59 @@ internal fun ClampedText(text: String, style: TextStyle, color: Color, lines: In
  * letter ends. Not cut off with a clip: the "j" after a cut reaches back under the letter before it, and its hook stayed in the
  * picture. As in [ClampedText], the page's direction decides where a line starts and where the dots stand, whatever the letters.
  *
- * Of a text with more than [LINE_MOST] letters only so many are laid out. An app that passes a file may call it what it likes, and asking
- * Android where each letter ends takes as long as their number squared: a name of ten thousand letters held the renderer of the previews for many seconds.
+ * Of a text without an end only the beginning is laid out, and it ends in "…" too: [asMuchAsIsSeen].
  *
  * A screen reader reads the whole text, as on the web. The gallery's layout check cannot ask a drawing where a text was cut: it
  * finds [CutLineNode] by its name and reads [CutLine].
  */
 @Composable
-internal fun CutText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = BitikTheme.colors.ink, room: ExactRoom? = null) =
-    if (text.length <= LINE_MOST) CutLineOf(text, style, modifier, color, room)
-    else CutLineOf(text.take(LINE_MOST), style, modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }, color, room)
+internal fun CutText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = BitikTheme.colors.ink, room: ExactRoom? = null) {
+    val shown = asMuchAsIsSeen(text, style, lines = 1)
+    CutLineOf(shown, style, if (shown == text) modifier else modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }, color, room)
+}
 
 /** Twice as long as the longest name of a file (255), and wider than a phone in the narrowest letters. */
 private const val LINE_MOST = 512
+/** Where even a text of letters that have no width is given up. */
+private const val LINE_END = 2 * LINE_MOST
+
+/**
+ * [text], or so much of a very long one as can be seen in [lines] lines. An app that passes a file may call it what it likes, and asking
+ * Android where each letter ends takes as long as their number squared: a name of ten thousand letters held the renderer of the
+ * previews for many seconds. So [LINE_MOST] letters are laid out, or [LINE_END] where those are not wider than the window has room for
+ * (many of them have no width, or the screen is a very wide one). A place wider than the window scrolls sideways, and the text ends in it.
+ *
+ * One thing is not as in a browser: where such a text has both directions of writing, a browser can show letters that are not
+ * laid out here (the end of a long Hebrew part is on its left, where the line begins), and others of the text stand in their place.
+ */
+@Composable
+private fun asMuchAsIsSeen(text: String, style: TextStyle, lines: Int): String {
+    if (text.length <= LINE_MOST) return text
+    val measurer = rememberTextMeasurer(cacheSize = 0)
+    val window = LocalWindowInfo.current.containerSize.width * lines
+    return remember(text, style, lines, measurer, window) {
+        shortened(text, LINE_MOST, LINE_END) { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width > window }
+    }
+}
+
+/**
+ * The beginning of [text]: [most] letters, twice as many until they are [enough], [end] at most; all of it when it is not longer than
+ * that. What is shorter than the text ends in "…", as a part of it: also where all that is left has room, nobody may take it for the
+ * whole ("Hisobot.pdf", many letters without a width, ".apk"). It ends between two letters as a reader has them, not inside an
+ * emoji or before an accent; but a "letter" that goes on for half of the text is cut anywhere.
+ */
+internal fun shortened(text: String, most: Int, end: Int, enough: (String) -> Boolean): String {
+    var length = most
+    while (length < text.length) {
+        // with the whole letter after the cut, both halves of an emoji: whether it belongs to the one before
+        val letters = BreakIterator.getCharacterInstance(Locale.ROOT).run { setText(text.substring(0, minOf(text.length, length + 2))); preceding(length + 1) }
+        val at = if (letters > length / 2) letters else if (text[length].isLowSurrogate()) length - 1 else length
+        val shown = text.substring(0, at)
+        if (length >= end || enough(shown)) return "$shown…"
+        length = minOf(2 * length, end)
+    }
+    return text
+}
 
 @Composable
 private fun CutLineOf(text: String, style: TextStyle, modifier: Modifier, color: Color, room: ExactRoom?) {
