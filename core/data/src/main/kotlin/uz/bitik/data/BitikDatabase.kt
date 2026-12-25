@@ -5,6 +5,9 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 
 /**
  * The app's native store. Version 1 shadows the web app's localStorage (see Tables.kt and MirrorStore).
@@ -37,14 +40,29 @@ internal abstract class BitikDatabase : RoomDatabase() {
          * start puts that right. In no_backup the user would lose the lists on a new phone once step two makes this
          * the only copy.
          */
-        private const val FILE = "bitik.db"
+        const val FILE = "bitik.db"
 
         /**
          * The answer to a damaged database file is to delete it, in Android's default handler as in Room's
          * (SupportSQLiteOpenHelper.Callback.onCorruption): the next open finds an empty one. While this is a shadow that is harmless, the next page start fills it again.
-         * TO BE REPLACED before this becomes the only copy (step two): the file must then be set aside and rescued.
+         * [keepDamaged]: it stays, and LibraryStore sets it aside: there it is the source.
          */
-        fun open(context: Context, file: String = FILE): BitikDatabase =
-            Room.databaseBuilder(context, BitikDatabase::class.java, file).addMigrations(*MIGRATIONS).build()
+        fun open(context: Context, file: String = FILE, keepDamaged: Boolean = false): BitikDatabase =
+            Room.databaseBuilder(context, BitikDatabase::class.java, file).addMigrations(*MIGRATIONS)
+                .apply { if (keepDamaged) openHelperFactory(::keepingHelper) }.build()
+
+        private fun keepingHelper(c: SupportSQLiteOpenHelper.Configuration) = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(c.context).name(c.name).callback(KeepingCallback(c.callback)).build(),
+        )
     }
+}
+
+/** Room's own callback, except that a damaged file is not deleted: the exception alone tells of it. */
+internal class KeepingCallback(private val room: SupportSQLiteOpenHelper.Callback) : SupportSQLiteOpenHelper.Callback(room.version) {
+    override fun onConfigure(db: SupportSQLiteDatabase) = room.onConfigure(db)
+    override fun onCreate(db: SupportSQLiteDatabase) = room.onCreate(db)
+    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = room.onUpgrade(db, oldVersion, newVersion)
+    override fun onDowngrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = room.onDowngrade(db, oldVersion, newVersion)
+    override fun onOpen(db: SupportSQLiteDatabase) = room.onOpen(db)
+    override fun onCorruption(db: SupportSQLiteDatabase) { /* see LibraryStore */ }
 }

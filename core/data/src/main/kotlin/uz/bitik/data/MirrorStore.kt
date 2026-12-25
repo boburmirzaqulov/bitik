@@ -102,7 +102,7 @@ internal class MirrorStore(
         null
     }
 
-    private companion object {
+    companion object {
         const val LAST_SNAPSHOT = "lastSnapshot"
         /** Added to a list's key in web_value. */
         const val BESIDE = "#kept"

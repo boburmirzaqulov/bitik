@@ -225,7 +225,7 @@ Bosh sahifa, Sozlamalar va Diagnostika native boʻladi, maʼlumotning asosiy man
 
 **Bitta xotiradagi holat, uning ostida ikki fayl.** Ilovaning hamma oynasi bitta jarayonda ishlaydi, shuning uchun `:core:data` hamma yozuvni
 bir marta oʻqib, xotirada tutadi. Ekranlar uni `StateFlow` orqali koʻradi, koʻprik esa kutmasdan javob oladi. Har bir oʻzgarish avval
-xotiraga, keyin bitta fon oqimida (hozirgi `MirrorQueue`) diskka yoziladi:
+xotiraga, keyin bitta fon oqimida diskka yoziladi (`LibraryStore.kt`, fayllar `StoreFiles.kt`, birlashtirish `Records.kt`; **hali yoqilmagan**):
 
 1. `databases/bitik.db` — asosiy fayl. Har bir oʻzgarish bitta tranzaksiya: yozuvning oʻzi va shu kalitning tartib raqami bilan nazorat yigʻindisi.
 2. `files/` dagi zaxira nusxa — oʻsha maʼlumot, oʻsha raqamlar va yigʻindilar bilan. Omborga yozilgach, 2 soniya ichida va ilova fonga
@@ -253,9 +253,14 @@ Ombor ochilganda tartib shunday: avval eski versiya belgisi (`lastSnapshot` bosh
 
 - **Yigʻindi shart.** Tajriba: ombor nusxasida 400 marta bittadan bit oʻzgartirildi; 203 holatda notoʻgʻri matn xatosiz oʻqildi, `quick_check`
   ulardan faqat bittasini, `integrity_check` 14 tasini topdi. Nol bilan toʻlgan yoki kesilgan sahifalarni SQLite oʻzi sezdi.
-- **Room hozir buzilgan faylni oʻchiradi** (`BitikDatabase.kt:44`; 2.8.5 kodida tekshirildi): `openHelperFactory` orqali oʻz ishlovchimiz beriladi.
-  Chetga olingan fayl yangisi yozilib, qayta oʻqilguncha manba boʻlib qoladi. U bitta, `no_backup` da turadi (unda fayl nomlari bor) va bir
-  oydan keyin oʻchiriladi.
+- **Room hozir buzilgan faylni oʻchiradi** (`BitikDatabase.kt`; 2.8.5 kodida tekshirildi): `LibraryStore` uni oʻz ishlovchisi bilan ochadi (`keepDamaged`).
+  Chetga olingan fayl yangisi yozilib, qayta oʻqilguncha manba boʻlib qoladi va shu zahoti oʻchiriladi: keyin u hech kimga kerak emas, unda esa
+  fayl nomlari bor. U bitta, `no_backup` da turadi. Undan har bir kalit butunicha olinadi: jadvali oʻqilmasa, shu kalit zaxira nusxadan keladi.
+- **Ombor ochilmagan paytda yozilgan zaxira nusxa buni oʻzi aytadi** (birinchi qatori): keyingi safar undagi katta raqam omborning koʻrilmagan
+  oxirgi yozuvini bosib ketmaydi, ikkalasi birlashtiriladi.
+- **Biror kalitning butun nusxasi qolmasa**, oʻqilgani koʻrsatiladi, lekin belgi olib tashlanadi va sahifadan yana soʻraladi.
+- **`user_version` yoki jadval tavsifi buzilsa**, SQLite buni buzilish demaydi (500 tasodifiy bitdan bittasida): ombor joyida qoladi, ilova zaxira nusxa bilan
+  ishlayveradi.
 - **Nomaʼlum «boʻsh» degani emas.** Hech bir nusxa oʻqilmasa, «Birinçi faylni oçing» koʻrsatilmaydi va hech narsa oʻchirilmaydi.
 - **Tanlanganlarning shaxsiy nusxasi ombordan soʻramasdan oʻchirilmaydi.** `favRemove` roʻyxat bilan bitta qulf ostida tekshiradi: biror tanlangan
   unga ishora qilsa, rad etadi (bosh sahifada «Qaytariş» bosilgan, eski sahifaning taymeri esa hali ishlayotgan boʻlishi mumkin). Tozalash
@@ -303,7 +308,7 @@ beradi; koʻrish oynasi va muharrir kodi oʻzgarmaydi. `localStorage` ga ham yoz
 yetarli emas: muharrir qoralamasi joyni toʻldirganda sahifa 3 ta tanlangandan 1 tasini koʻrdi (sinovda), `getItem` bilan — uchalasini.
 
 - Ombor hali tayyor boʻlmasa, javob shuni aytadi: sahifa `localStorage` bilan ishlaydi, yozuvlari farq boʻlib boradi.
-- Sahifaga faqat butun yozuvlar beriladi (`uri` si bor obyektlar roʻyxati); boshqasi native tomonda chetda saqlanadi. Yangi maydon qoʻshiladi, eskisi oʻzgarmaydi.
+- Sahifaga faqat butun yozuvlar beriladi (`uri` si bor obyektlar roʻyxati). Manzili yoʻq yozuvni ochib boʻlmaydi: u koʻchirishda olinmaydi. Oʻqilmaydigan yangi matn rad etiladi. Yangi maydon qoʻshiladi, eskisi oʻzgarmaydi.
 - Native oʻzgarish haqidagi xabarda faqat **kalit** boradi, qiymatni sahifa oʻzi soʻraydi: navbatda turib qolgan eski qiymat yangisining ustidan yozilmaydi.
   Sahifa ichida u `storage` hodisasi boʻladi (`index.html`, `theme.js`, `thumbs.js` uni eshitadi); til uchun `I18N.setLang` kerak.
 - `licenses.html` da ham `store.js` `theme.js` dan oldin turadi: hozir u eski mavzu va tilni Android sozlamasiga qaytarib yozishi mumkin.
@@ -384,7 +389,7 @@ Har bir qadam ishlaydigan ilova qoldiradi va alohida koʻrib chiqiladi.
 |---|---|---|---|
 | 2.1 | Oʻlchov: ochilish vaqti va xotira CIʼda (`tests/device/start-time.js`); 3.12.4 ustiga yangilash sinovi (ikkalasi bitta vaqtinchalik kalit bilan yigʻiladi); `favPrune` tuzatiladi | — | Brauzer va qurilma sinovlari |
 | 2.2 | `:core:rules` (tayyor) | — | Sahifa bilan umumiy javoblar, birlashtirishning tasodifiy sinovlari |
-| 2.3 | Ombor manba boʻla oladi: xotiradagi holat, har bir kalitning raqami va yigʻindisi, zaxira nusxa, tuzatish, koʻchirish, `favRemove` tekshiruvi. Hali yoqilmagan | 2.2 | Har bir yozish bosqichida uzilish; buzilgan bitlar; disk toʻla: katta yozuv oʻtmay, kichigi oʻtgan; ombor vaqtincha ochilmagan; uchala faylni chetga olish; API 24 va 35 |
+| 2.3 | Ombor manba boʻla oladi (tayyor, `LibraryStore`): xotiradagi holat, har bir kalitning raqami va yigʻindisi, zaxira nusxa, tuzatish, koʻchirish, `favRemove` tekshiruvi (`removeCopy`). Hali yoqilmagan: ilova uni 2.5 da chaqira boshlaydi | 2.2 | Har bir yozish bosqichida uzilish; buzilgan bitlar; disk toʻla: katta yozuv oʻtmay, kichigi oʻtgan; ombor vaqtincha ochilmagan; uchala faylni chetga olish; API 24 va 35 |
 | 2.5a | `MainActivity` dan `WebHost` va `Bridge` ajratiladi, javoblar oʻz sahifasiga bogʻlanadi; koʻrinish va kutubxonalar oʻzgarmaydi | 2.1 | Hamma mavjud sinov |
 | 2.5 | `store.js`: manba almashadi, bosh sahifa hali veb, Compose va R8 oʻzgarishi hali yoʻq → **3.13.0** | 2.3, 2.5a | `mirror.test.js` oʻrniga `store.test.js`: `localStorage` toʻla, ikki sahifa baravar ochilgan, eskirgan sahifa birini olib tashlaydi, native boshqasini qayta nomlaydi, soat oldinga va orqaga. Qurilmada: 3.12.4 dan va 3.11.0 dan eskisidan maʼlumot bilan yangilash, yozish paytida oʻldirish |
 | 2.4 | `ComponentActivity`, Compose (`:app` ham `compileSdk` 37.1 ga oʻtadi), R8 va manifest; koʻrinish oʻzgarmaydi | 2.5 | Hamma mavjud sinov, `check_package.py` |

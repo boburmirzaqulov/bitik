@@ -107,9 +107,9 @@ internal object WebMapper {
         return WebContent(key, rows, if (rows.text() == text) null else StoredText.of(text))
     }
 
-    /** Is this text of one of the [WebKeys.KEPT] a list with something in it, all of it readable? The same question as stored() in web/index.html. */
+    /** Is this text of a typed key a list with something in it, all of it readable? The same question as stored() in web/index.html. */
     fun isWhole(key: String, text: String, orEmpty: Boolean = false): Boolean {
-        val good = if (key == WebKeys.POSITIONS) JsonText.members(text)?.map { it.raw.startsWith("{") }
+        val good = if (key == WebKeys.POSITIONS || key == WebKeys.THUMBNAILS) JsonText.members(text)?.map { it.raw.startsWith("{") }
             else JsonText.items(text)?.map { !JsonText.string(fieldsOf(it)["uri"]).isNullOrEmpty() }
         return good != null && good.all { it } && (orEmpty || good.isNotEmpty())
     }

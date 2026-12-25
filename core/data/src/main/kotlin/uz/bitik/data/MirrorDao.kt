@@ -20,6 +20,8 @@ internal abstract class MirrorDao {
     @Query("SELECT * FROM thumbnail ORDER BY ord") abstract fun thumbnails(): List<ThumbnailRow>
     @Query("SELECT value FROM mirror_info WHERE name = :name") abstract fun info(name: String): Long?
 
+    @Query("SELECT * FROM mirror_info") abstract fun facts(): List<InfoRow>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE) protected abstract fun putValue(row: ValueRow)
     @Insert protected abstract fun addRecent(rows: List<RecentRow>)
     @Insert protected abstract fun addFavourites(rows: List<FavouriteRow>)
@@ -58,5 +60,13 @@ internal abstract class MirrorDao {
         change.dropThumbnails.forEach { dropThumbnail(it) }
         if (change.putThumbnails.isNotEmpty()) putThumbnails(change.putThumbnails)
         if (change.value == null) dropValue(key) else putValue(change.value)
+    }
+
+    /** Several keys and what is known about them, all or nothing. [step] as in StoreFiles. */
+    @Transaction
+    open fun writeAll(changes: List<ContentChange>, facts: List<InfoRow>, step: (String) -> Unit) {
+        for (change in changes) { write(change); step("change") }
+        facts.forEach(::putInfo)
+        step("commit")
     }
 }
