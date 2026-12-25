@@ -1,9 +1,9 @@
 /* Opens RAR archives, locked with a password or not: RAR5 and RAR4 (RAR 2.9 to 4.x), files or file names encrypted.
 
-   This worker reads the headers itself, decrypts one entry when it is asked for, and has the file at once when it was only stored. What RAR4
-   packed is unpacked by rarunpack.js. For what RAR5 packed a small RAR without encryption is written, with that entry in it, which libarchive
-   then unpacks; what came out goes back here. In the end every file is compared with the checksum in the archive, and one that differs is not
-   given out: libarchive hands out encrypted and damaged bytes without a word, and it knows a file only by its name, of which there can be two.
+   This worker reads the headers itself, decrypts one entry when it is asked for, and has the file at once when it was only stored. What was
+   packed is unpacked by rarunpack.js. In the end every file is compared with the checksum in the archive, and one that differs is not given out.
+   Unpacking is not left to libarchive: it hands out encrypted and damaged bytes without a word, knows a file only by its name, of which there
+   can be two, and refuses some healthy archives (see rarunpack.js).
    An archive whose headers cannot be read to the end here is left to libarchive, and only what came out is compared.
 
    In:  { id, op, … }   Out: { id, ok: answer } or { id, error: code }
@@ -14,12 +14,11 @@
                          be believed (the archive holds nothing to check it against), or -1
                          without a password: the list, where the names are open. With { i }: the password for that one file. With { sure }: it was
                          right before (the worker is new), as the file { by } showed; then no list comes back. The answer's `sure`: the archive itself has shown that the password is right
-     take  { i, mark, not }  { blob } the file, or { mini, pw, more } an archive whose LAST entry is the file, packed, decrypted with pw; then ask:
-                         mark: of an answer before this one. In a "solid" archive it lets the unpacking go on after that file, and not from the beginning
-     check { i, blob, pw }  { blob } the same file, if it is whole. Without a blob: libarchive could not unpack it; { unable }: it says it does not know how
-                         Where the archive does not say which of its passwords a file has, those that are known are tried one by one. `more`: there
-                         are others, so if this one was not right ask take again with it in `not`. { trial }: only the one that was entered last.
-                         Both answer `fits`, which password opened what: the page gives that to the next worker with `look` and has no other use for it
+     take  { i, mark }   { blob, fits, mark } the file. mark: of an answer before this one. In a "solid" archive it lets the unpacking go on after that file,
+                         and not from the beginning.
+                         Where the archive does not say which of its passwords a file has, those that are known are tried one by one. { trial }: only the
+                         one that was entered last. fits: which password opened what. The page gives that to the next worker with `look` and has no
+                         other use for it
      whole { blob, path }  null: this file, which libarchive took out of an archive, is in the archive with this checksum, or nothing tells
    Codes: 'password wrong' (known to be wrong), 'password unsure' (wrong, or the archive is damaged), 'password unable' (wrong, or damaged, or packed
    in a way we cannot unpack: nothing tells which), 'password needed', 'password other' (this one file has another), 'encrypt method', 'arc method' (a way of packing), 'arc damaged', 'arc split' (goes on in another part), 'multivol', 'toobig'.
@@ -40,7 +39,7 @@ const CHUNK = 4 * 1024 * 1024;            // a multiple of 512, see blake2sp
 const fail = code => { throw new Error(code); };
 const subtle = self.crypto && self.crypto.subtle;
 const files = new FileReaderSync();
-const bytes = (from, to) => new Uint8Array(files.readAsArrayBuffer(A.blob.slice(from, to)));
+const read = blob => new Uint8Array(files.readAsArrayBuffer(blob)), bytes = (from, to) => read(A.blob.slice(from, to));
 const join = parts => { let n = 0; for (const p of parts) n += p.length; const r = new Uint8Array(n); n = 0; for (const p of parts) { r.set(p, n); n += p.length; } return r; };
 const equal = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 const le32 = n => [n & 255, n >>> 8 & 255, n >>> 16 & 255, n >>> 24];
@@ -258,15 +257,6 @@ async function walk5(onFile) {
     pos = r.end + size;
   }
 }
-const vint = n => { const r = []; do { const low = n % 128; n = Math.floor(n / 128); r.push(n ? low | 128 : low); } while (n); return r; };
-function block5(type, size, body) {
-  const inner = [...vint(type), ...vint(size ? 2 : 0), ...(size ? vint(size) : []), ...body], h = Uint8Array.from([...vint(inner.length), ...inner]);
-  return join([Uint8Array.from(le32(crc32(h))), h]);
-}
-/* 0x81A4: an ordinary file. libarchive lists nothing else as one. */
-const mini5 = (es, data) => [Uint8Array.of(82, 97, 114, 33, 26, 7, 1, 0), block5(1, 0, [es.length > 1 ? 4 : 0]),
-  ...es.flatMap((e, k) => [block5(2, data[k].size, [0, ...vint(e.size), ...vint(0x81A4), ...vint(e.version | (k ? 64 : 0) | e.method << 7 | e.dict << 10), 1, ...nameOf(k)]), data[k]]), block5(5, 0, [0])];
-const nameOf = k => { const s = String(k); return [s.length, ...Array.from(s, x => x.charCodeAt(0))]; };      // our own names: what the archive calls them does not matter here
 
 /* ---------- RAR4 ---------- */
 const head4 = pos => header(pos, 7, h => h[5] | h[6] << 8);
@@ -441,17 +431,6 @@ async function open1(e, pw) {
   for (let at = 0; at < e.pack; at += CHUNK) { const b = bytes(e.at + at, e.at + Math.min(at + CHUNK, e.pack)); out.push(new Blob([await decrypt(k.aes, iv, b)])); iv = b.slice(-16); }
   return out;
 }
-/* RAR5: the packed bytes without what the encryption added to fill its last block. Going past a file in a solid archive, libarchive takes 7 bytes
-   and more of that for another block and gives up. A block says how long it is and whether it is the last: flags, a checksum, 1 to 3 bytes of length. */
-function trimmed(data) {
-  let at = 0, from = 0, w = new Uint8Array(0);
-  for (;;) {
-    if (at < from || at + 5 > from + w.length) { from = at; w = new Uint8Array(files.readAsArrayBuffer(data.slice(at, at + 65536))); if (w.length < 3) return data; }
-    const p = at - from, n = (w[p] >> 3 & 3) + 1, size = w[p + 2] | (n > 1 ? w[p + 3] << 8 : 0) | (n > 2 ? w[p + 4] << 16 : 0);
-    at += 2 + n + size;
-    if (w[p] & 64 || at >= data.size) return data.slice(0, at);
-  }
-}
 const asFile = parts => new Blob(parts, { type: 'application/octet-stream' });
 /* "solid": packed as one stream, so what goes before the file has to be unpacked first. An entry that is only stored is no part of it.
    Answers the files of that stream up to e. */
@@ -464,27 +443,21 @@ function chainOf(e) {
 const lockOf = e => e.crypt ? e : e.method && e.solid && chainOf(e).reverse().find(x => x.crypt) || null;
 /* RAR 2 and older packed in another way. */
 const old = e => !A.v5 && e.method && e.version < 29;
-async function take(i, mark, not = [], trial) {
+async function take(i, mark, trial) {
   const e = target(A.files[i]);
   if (e.size > ENTRY_MAX) fail('toobig');
   if (e.size === 0) return { blob: asFile([]) };
   if (e.crypt && !e.crypt.ok) fail('encrypt method');      // before anything else that is wrong with it: no password helps
   ready(e);
   const chain = e.method ? chainOf(e) : [e], lock = lockOf(e);
-  if (e.method && chain.some(x => x.method > 5 || x.version > (A.v5 ? 0 : 36) || old(x) || A.v5 && x.size == null)) fail('arc method');          // libarchive has to be told how much will come out
-  const words = lock ? (await wordsFor(lock, trial)).filter(pw => !not.includes(pw)) : [null];
-  if (!words.length) fail('password unsure');              // another file was opened meanwhile, and nothing is left to try
+  if (e.method && chain.some(x => x.method > 5 || x.version > (A.v5 ? 0 : 36) || old(x))) fail('arc method');
+  const words = lock ? await wordsFor(lock, trial) : [null];
   /* the packed bytes of a file of the chain. Those before it can have another password: one that is known, or else this one */
   const open2 = async (x, pw) => {
     let all = [pw];
     if (x.crypt && x !== lock) try { all = await wordsFor(x); } catch (err) { if (err.message !== 'password needed') throw err; }
     return asFile(await open1(x, all.includes(pw) ? pw : all[0]));
   };
-  if (e.method && A.v5) {
-    budgetOf(chain); const data = [];
-    for (const x of chain) { const d = await open2(x, words[0]); data.push(x !== e && x.crypt ? trimmed(d) : d); }
-    return { mini: asFile(mini5(chain, data)), pw: words[0], more: words.length > 1 };
-  }
   for (let k = 0; ; k++) {
     const pw = words[k];
     try {
@@ -502,12 +475,13 @@ function budgetOf(chain) {
   const budget = Math.max(2 * ENTRY_MAX, 64 * packed); if (size > budget) fail('toobig');
   return budget - size;                                   // for the files that do not say how large they are
 }
-/* What RAR4 packed. bytesOf: gives the packed bytes of a file of the chain */
+/* bytesOf: gives the packed bytes of a file of the chain. The mark keeps what is large as blobs: the browser has those somewhere else than in the memory
+   of the page, and need not copy them for each worker. */
 async function unpack(i, e, chain, mark, pw, bytesOf) {
   if (!self.rarUnpacker) importScripts('rarunpack.js');
   const after = mark ? chain.findIndex(x => x.at === mark.at) + 1 : 0, going = after > 0 && after < chain.length, rest = going ? chain.slice(after) : chain;
   let spare = budgetOf(rest);
-  const unpacker = self.rarUnpacker(going ? mark.state : null), parts = [], room = new Uint8Array(Math.min(e.size == null ? CHUNK : e.size, CHUNK)); let used = 0;
+  const unpacker = self.rarUnpacker(going ? { ...mark.state, win: read(mark.state.win), u8: mark.state.u8 && read(mark.state.u8) } : null), parts = [], room = new Uint8Array(Math.min(e.size == null ? CHUNK : e.size, CHUNK)); let used = 0;
   const out = b => {                                      // collected: a filter can give out a few bytes at a time
     if (used + b.length > room.length) { parts.push(new Blob([room.subarray(0, used)])); used = 0; }
     if (b.length > room.length) parts.push(new Blob([b])); else { room.set(b, used); used += b.length; }
@@ -515,7 +489,7 @@ async function unpack(i, e, chain, mark, pw, bytesOf) {
   try {
     let total = 0; for (const x of rest) total += x.size || 0;
     for (const x of rest) {
-      const came = unpacker.file(await bytesOf(x), x.size, { solid: going || x !== chain[0], max: Math.min(ENTRY_MAX, spare), total, out: x === e ? out : null });
+      const came = unpacker.file(await bytesOf(x), x.size, { solid: going || x !== chain[0], max: Math.min(ENTRY_MAX, spare), total, dict: A.v5 ? 0x20000 * 2 ** x.dict : 0, out: x === e ? out : null });
       total -= x.size || 0; if (x.size == null) spare -= came;
     }
   } catch (err) {
@@ -525,14 +499,14 @@ async function unpack(i, e, chain, mark, pw, bytesOf) {
   parts.push(room.subarray(0, used));
   const r = await check(i, asFile(parts), false, pw), next = A.files.slice(A.files.indexOf(e) + 1).find(x => x.method && x.pack);
   const state = next && next.solid ? unpacker.state() : null;
-  return state ? { ...r, mark: { at: e.at, state } } : r;
+  return state ? { ...r, mark: { at: e.at, state: { ...state, win: asFile([state.win]), u8: state.u8 && asFile([state.u8]) } } } : r;
 }
 function sums(blob, withCrc, withBlake) {
   let crc = -1; const b2 = withBlake ? blake2sp(blob.size) : null;
   for (let at = 0; at < blob.size; at += CHUNK) { const b = new Uint8Array(files.readAsArrayBuffer(blob.slice(at, at + CHUNK))); if (b2) b2.step(b); if (withCrc) crc = crcStep(crc, b); }
   return { crc: ~crc >>> 0, blake: b2 && b2.end() };
 }
-/* Is this the file that was packed? No blob: libarchive could not unpack it. */
+/* Is this the file that was packed? No blob: it could not be unpacked; unable: because the way of packing is not known. */
 async function check(i, blob, unable, pw) {
   const e = target(A.files[i]), lock = lockOf(e), k = e.crypt ? await keyOf(pw, e.crypt) : null;
   let good = !!blob && (e.size == null || blob.size === e.size);
@@ -572,13 +546,10 @@ async function whole(blob, path) {
 }
 
 const CODES = /^(password (wrong|unsure|unable|needed|other)|encrypt method|arc (method|damaged|split)|multivol|toobig)$/;
-const OPS = { look: m => look(m.blob, m.heads, m.fits), open: m => open(m.password, m.i, m.sure, m.by), take: m => take(m.i, m.mark, m.not, m.trial), check: m => check(m.i, m.blob, m.unable, m.pw), whole: m => whole(m.blob, m.path) };
+const OPS = { look: m => look(m.blob, m.heads, m.fits), open: m => open(m.password, m.i, m.sure, m.by), take: m => take(m.i, m.mark, m.trial), whole: m => whole(m.blob, m.path) };
 let line = Promise.resolve();                         // one question at a time, in the order they came
 self.onmessage = ev => { line = line.then(() => answer(ev.data)); };
 async function answer(m) {
-  try {
-    const ok = await OPS[m.op](m), s = ok && ok.mark && ok.mark.state;
-    self.postMessage({ id: m.id, ok }, s ? [s.win.buffer, ...(s.u8 ? [s.u8.buffer] : [])] : []);          // these are large, and are of no more use here
-  }
+  try { self.postMessage({ id: m.id, ok: await OPS[m.op](m) }); }
   catch (e) { const t = String(e && e.message); self.postMessage({ id: m.id, error: CODES.test(t) ? t : /alloc|memory|NotReadable/i.test(e && e.name + t) ? 'toobig' : 'arc damaged' }); }
 }
