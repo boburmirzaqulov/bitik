@@ -1847,7 +1847,8 @@ document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.k
    Kept per file (name + size, so the same file sent again by a messenger is recognised) for the last 150 files. */
 const PKEY = 'bitik.pos.v1', POS_MAX = 150;
 const POS_KINDS = new Set(['image', 'pdf', 'docx', 'doc', 'rtf', 'odt', 'odp', 'pptx', 'ppt', 'csv', 'sheet', 'text', 'vsdx', 'xps']);
-const posKey = f => (f.inArchive ? f.inArchive + '/' : '') + f.name + '|' + (f.size || 0);
+// a .tgz was opened as the .tar in it up to 3.12.2, and the places in its files are kept under that name
+const posKey = f => (f.inArchive ? f.inArchive.replace(/\.tgz$/i, '.tar') + '/' : '') + f.name + '|' + (f.size || 0);
 const loadPos = () => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}') || {}; } catch (e) { logErr('pos.load', e); return {}; } };
 const posScroller = () => $('#sw') || vbody;          // a sheet scrolls inside its own box
 const posViewShown = () => !!cur && POS_KINDS.has(cur.d.kind) && !vbody.querySelector('.loading,.pw,.info-card');
@@ -3415,7 +3416,7 @@ function libReader(blob, name){
         const nth = seen.get(e.path) || 0; seen.set(e.path, nth + 1);
         return { path: e.path, size: e.size < 0 ? undefined : e.size, date: e.lastModified ? new Date(e.lastModified) : null, get: () => get(e, nth) };
       }).filter(f => !junk(f.path));
-      const listed = all.some(e => e.type === 'FILE' || e.type === 'DIR');          // odd: there are entries, and nothing that could be shown
+      const listed = all.some(e => e.type);          // links and devices are not shown, but an archive of them is a whole one. odd: there are entries, and it is not known of any what it is
       return { files, listed, odd: all.length > 0 && !listed, encrypted: enc === true };
     }
   };
@@ -3439,7 +3440,7 @@ async function gunzip(blob, gone){
    (1f 8b 08), with the next byte alone after that: refused as "junk", it is the first after the end. When the end was inside a piece, that gzip
    is done again, and that piece byte by byte. The stream compares the checksum of each; any other error is damage. null: the file has left the screen. */
 async function gunzipAll(blob, gone){
-  const PIECE = 65536, parts = []; let total = 0, paused = performance.now();
+  const PIECE = 65536, MEMBERS = 20000, parts = []; let total = 0, paused = performance.now();
   const one = async (from, slow) => {          // -> { end, out }, or { slow }: where the piece begins that has to be done byte by byte
     const s = new DecompressionStream('gzip'), w = s.writable.getWriter(), r = s.readable.getReader(), out = [], had = total; let over = false;
     w.closed.catch(() => {}); r.closed.catch(() => {});
@@ -3463,7 +3464,7 @@ async function gunzipAll(blob, gone){
   };
   for (let at = 0;;) {
     let r = await one(at, Infinity); if (r && r.slow != null) r = await one(at, r.slow); if (!r) return null;
-    parts.push(new Blob(r.out)); at = r.end;
+    parts.push(new Blob(r.out)); at = r.end; if (parts.length >= MEMBERS) throw new Error('toobig');          // each takes about 2 ms, also an empty one
     const next = new Uint8Array(await blob.slice(at, at + 3).arrayBuffer()); if (next[0] !== 0x1f || next[1] !== 0x8b || next[2] !== 8) return new Blob(parts);
   }
 }

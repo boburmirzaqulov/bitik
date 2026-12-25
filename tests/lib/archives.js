@@ -244,7 +244,7 @@ function sevenZip(entries, { coder = [0x01, 0x00], pack = same, spoil = same } =
 function tar(entries) {
   return Buffer.concat([...entries.flatMap(e => {
     const data = Buffer.from(e.data || ''), h = Buffer.alloc(512), oct = (n, at, len) => h.write(n.toString(8).padStart(len - 1, '0'), at);
-    h.write(e.name, 0); oct(0o644, 100, 8); oct(0, 108, 8); oct(0, 116, 8); oct(data.length, 124, 12); oct(1767225600, 136, 12); h.write('        0', 148); h.write('ustar\0' + '00', 257); if (e.dir) h[156] = 53;
+    h.write(e.name, 0); oct(0o644, 100, 8); oct(0, 108, 8); oct(0, 116, 8); oct(data.length, 124, 12); oct(1767225600, 136, 12); h.write('        0', 148); h.write('ustar\0' + '00', 257); if (e.dir) h[156] = 53; if (e.link) { h[156] = 50; h.write(e.link, 157); }
     oct(h.reduce((x, y) => x + y, 0), 148, 7); h[155] = 32;
     return [h, (e.spoil || same)(data), Buffer.alloc((512 - data.length % 512) % 512)];
   }), Buffer.alloc(1024)]);

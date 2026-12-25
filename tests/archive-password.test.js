@@ -653,6 +653,21 @@ test('.gz and .tgz: several gzips in a row, or something after them, open; a dam
   const bad = gz(t, { level: 0 }); bad[bad.indexOf('a matni')] ^= 1; const p = await start('x.tgz', bad); assert.ok((await app.text(p)).includes(BAD)); await p.context().close();
 });
 
+test('a tar of links alone is a whole one with no files in it', { timeout: 60000 }, async () => {
+  const page = await start('l.tar', tar([{ name: 'havola', link: 'boshqa.txt' }, { name: 'yana', link: 'x' }]));
+  assert.match(await app.text(page), /Arxiv böş/); quiet(page); await page.context().close();
+});
+
+test('.tgz: the place that 3.12.2 kept for a file in it is found', { timeout: 60000 }, async () => {
+  const text = Array.from({ length: 3000 }, (_, i) => 'qator ' + i).join('\n'), key = 'x.tar/kitob.txt|' + text.length;
+  const page = await start('x.tgz', gz(tar([{ name: 'kitob.txt', data: text }])));
+  await tap(page, 'kitob.txt'); await page.evaluate(() => { document.querySelector('#vbody').scrollTop = 9000; }); await page.waitForTimeout(600); await back(page);
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('bitik.pos.v1') || '{}'));
+  assert.deepEqual(Object.keys(kept), [key], 'the key of 3.12.2: an update keeps the places');
+  await tap(page, 'kitob.txt'); const top = await page.evaluate(() => document.querySelector('#vbody').scrollTop); assert.ok(Math.abs(top - 9000) < 6, String(top));
+  quiet(page); await page.context().close();
+});
+
 test('.tgz after Android stopped the app: the file in it again, and Back to the list', { timeout: 60000 }, async () => {
   const page = await app.open(browser, 'index.html', { seed: PHONE.replace('maxfiy.rar', 'x.tgz') }), b = gz(tar([{ name: 'a.txt', data: 'a' }, { name: 'b.txt', data: 'b' }])); await page.route(/\/__file\//, r => r.fulfill({ status: 200, body: b }));
   assert.equal(await page.evaluate(() => window.bitikRestore(JSON.stringify({ uri: 'content://t/1', path: ['b.txt'] }))), 'opened'); await page.waitForFunction(() => document.querySelector('#vName').textContent === 'b.txt', null, { timeout: 15000 });

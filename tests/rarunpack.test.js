@@ -132,6 +132,13 @@ test('RAR5: the four filters, also after 16 MB, where the places of calls begin 
   const far = lz5(90 * M, 64 * M); assert.ok(unpack(rarUnpacker(), { packed: far.packed, size: 90 * M, dict: 64 * M }).equals(far.data));
 });
 
+test('what the next file needs is handed over up to 64 MB of window, and not at all above that', () => {
+  for (const [size, there] of [[60 * M, true], [70 * M, false]]) {
+    const z = lz5(size, 4 * M, 'katta'), u = rarUnpacker();
+    assert.equal(u.file(new Bytes(z.packed), size, { dict: 128 * M }), size); assert.equal(!!u.state(), there, size / M + ' MB: the page would keep it for the next worker');
+  }
+});
+
 test('RAR5, solid: a window that grows and shrinks, from any file of it on; what a smaller window dropped does not come back', () => {
   let before = Buffer.alloc(0); const files = [];
   for (const [size, back, dict, opts] of [[3 * M + 7, 2 * M, 2 * M], [9 * M, 2 * M, 2 * M, { kept: true }], [2 * M + 1, 2 * M, 8 * M, { kept: true }], [5000, 4 * M, M / 8], [17 * M, 4 * M, 8 * M], [10, 5, 8 * M, { kept: true }]]) {
