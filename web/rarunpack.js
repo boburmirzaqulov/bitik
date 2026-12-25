@@ -1,14 +1,18 @@
-/* Unpacks what RAR 2.9 to 4.x packed ("RAR4"): LZ with a window of 4 MB, PPMd variant H, and the standard filters. Runs in rarworker.js.
+/* Unpacks what RAR packed: RAR5 (LZ with a window of up to 4 GB, four filters), and RAR 2.9 to 4.x, "RAR4" (LZ with a window of 4 MB, PPMd variant H,
+   six filters). Runs in rarworker.js.
 
-   Bitik's libarchive cannot be used for these: it refuses "solid" archives, where a file is packed as the continuation of the one before,
-   gives out wrong bytes each time its window of 4 MB begins again, and does not know the filters inside PPMd blocks.
+   Bitik's libarchive is not used for these. Of RAR4 it refuses "solid" archives, where a file is packed as the continuation of the one before,
+   gives out wrong bytes each time its window of 4 MB begins again, and does not know the filters inside PPMd blocks. Of RAR5 it refuses a solid
+   archive whose window changes its size and files that do not say how long they are, can go round for ever, and cannot go on in the middle.
 
      const u = rarUnpacker(state);                            // state: what a finished one gave, or nothing
-     u.file(data, size, { solid, max, out, total });           // the next file of the archive; answers how many bytes came out. data: Blob of its packed bytes; size: of what comes out,
-                                                              // or null when the archive does not say it; max: how much may come out then
+     u.file(data, size, { solid, max, out, total, dict });     // the next file of the archive; answers how many bytes came out.
+                                                              // data: Blob of its packed bytes; size: of what comes out, or null when the archive
+                                                              // does not say it; max: how much may come out then
                                                               // out(bytes): gets the file in pieces, which are only valid during the call; none: the file
                                                               // is only gone past, for the sake of the one after it
                                                               // total: at least so much comes out of all calls together (for the size of the window)
+                                                              // dict: RAR5, and the size of its window in bytes
      u.state()                                                // everything the next file needs, as typed arrays and numbers. The unpacker is used up
 
    Errors: 'arc damaged', 'arc method' (packed in a way this file does not know), 'toobig'. Nothing here compares a checksum: the caller does.
@@ -16,13 +20,18 @@
    The packed bytes may be hostile. What bounds the work: every step takes bits from the data or makes a byte of a file whose size is known,
    the data may be read a few bytes past its end and no further, and tables, filters and the memory of the model have limits of their own.
 
-   RAR's format has no published description. Written after libarchive's reader (BSD) and 7-Zip's Ppmd7.c (public domain), see licenses.html;
-   nothing is taken from UnRAR, whose licence is not a free one. */
+   The formats have no published description of this part. Written after libarchive's readers (BSD) and 7-Zip's Ppmd7.c (public domain), see
+   licenses.html; nothing is taken from UnRAR, whose licence is not a free one. */
 'use strict';
 self.rarUnpacker = saved => {
-  const WINDOW = 0x400000, ROOM = 0x400000, SPARE = 1024;      // SPARE: a match runs past the end of a piece by 260 bytes at most
+  /* The window. RAR4 looks back 4 MB, RAR5 as far as the archive says, up to 4 GB: here LOOK_MAX at most, and a file that does look back further is
+     'arc method'. What an archive only declares costs nothing: the window is never larger than what comes out. */
+  const LOOK4 = 0x400000, LOOK_MAX = 0x10000000;
+  const ROOM = 0x400000, STEP = 0x200000, SPARE = 4352;       // see make(). SPARE: a match runs past the end of a piece by 4100 bytes at most
   const MODEL_MAX = 128;                    // MB for PPMd. RAR itself goes up to 128; the format could ask for 256
-  const FILTER_MAX = 0x40000;               // the longest block of a filter: the memory of RAR's virtual machine
+  const FILTER4_MAX = 0x40000, FILTER_MAX = 0x400000;      // the longest block of a filter: the memory of RAR4's virtual machine; RAR5
+  const WORK_MAX = 0x1000000;               // what filters may do before anything comes out, in bytes
+  const KEPT_MAX = 0x4000000;               // of the window for the next worker, and half of it for the memory of PPMd
   const PROGRAMS_MAX = 1024, FILTERS_MAX = 8192;      // of different programs, and of filters that wait for their bytes
   const damaged = () => { throw new Error('arc damaged'); }, unknown = () => { throw new Error('arc method'); };
 
@@ -31,10 +40,11 @@ self.rarUnpacker = saved => {
   const inp = new Uint8Array(PIECE + 64), reader = new FileReaderSync();
   let data = null, dataAt = 0;              // what of the Blob is in inp already
   let ip = 0, end = 0, held = 0, bits = 0;  // inp[ip] is the next byte; `bits` bits of those before it are still in `held`
+  let limit = 0, blockEnd = 0;              // RAR5: where its block ends, counted from the beginning of inp in bits and in bytes
   function more() {                         // called when less than 32 bytes are left
     const left = Math.max(end - ip, 0);
     if (dataAt >= data.size) { if (ip >= end + OVER) damaged(); return; }
-    inp.copyWithin(0, ip, end);
+    inp.copyWithin(0, ip, end); limit -= ip * 8; blockEnd -= ip;
     const b = new Uint8Array(reader.readAsArrayBuffer(data.slice(dataAt, dataAt + PIECE - left)));
     inp.set(b, left); dataAt += b.length; end = left + b.length; ip = 0; inp.fill(0, end, end + 64);
   }
@@ -45,54 +55,65 @@ self.rarUnpacker = saved => {
   const align = () => { bits -= bits & 7; };
   const toBytes = () => { ip -= bits >> 3; bits = 0; };      // PPMd takes whole bytes
 
-  /* ---------- the window: what came out, before the filters ---------- */
-  let win = new Uint8Array(0), p = 0;       // win[p] is the next byte
-  let from = 0, given = 0;                  // where in win the file begins (below 0 once that has moved out), and up to where it was given to out()
+  /* ---------- the window: what came out, before the filters ----------
+     A ring: win[0] to win[ring - 1], and SPARE bytes for a match that runs past the end. Places in what came out are counted from the first file of
+     the chain on, over all of them ("solid" files are one stream); win[0] is the place `base`. */
+  let win = new Uint8Array(0), ring = 0, base = 0, p = 0;      // win[p] is the next byte
+  let look = 0, declared = 0, oldest = 0;   // how far back a match may reach; how far the archive says; the first byte that is still there
+  let from = 0, given = 0, due = 0;         // where the file begins, up to where it was given to out(), and where that is to be done again
   let out = null, waiting = [], work = 0, made = 0;      // work: of the filters, made: bytes of the files before this one. Both go on from file to file
-  function make(size) {                     // room for all that comes out, but no more than is needed to look back 4 MB
-    const n = Math.min(size + 1, WINDOW + ROOM) + SPARE;
-    if (win.length < n) { const w = new Uint8Array(n); w.set(win.subarray(0, p)); win = w; }
+  const here = () => base + p;
+  /* Room for `size` more bytes: for all of them, or for what can be looked back at and ROOM more. That is enough for what has not been given out: STEP
+     bytes and the block of one filter that waits for its end. */
+  function make(size) {
+    const kept = Math.min(here() - oldest, look), n = Math.min(kept + size + 1 + SPARE, Math.max(look, FILTER_MAX) + ROOM);
+    if (ring >= n) return;
+    const w = new Uint8Array(n + SPARE); let at = 0; each(here() - kept, here(), b => { w.set(b, at); at += b.length; });
+    base = oldest = here() - kept; p = kept; win = w; ring = n;
   }
-  /* The bytes up to p are there: gives them out, through the filters that begin in them. A filter whose bytes are not all there waits. */
+  /* the bytes from place a to place b, in one piece or in two */
+  function each(a, b, take) {
+    if (a < base) { const s = a - base + ring, n = Math.min(b - a, base - a); if (n > 0) take(win.subarray(s, s + n)); a += n; }
+    if (a < b) take(win.subarray(a - base, b - base));
+  }
+  function piece(a, b) { const r = new Uint8Array(b - a); let at = 0; each(a, b, x => { r.set(x, at); at += x.length; }); return r; }
+  const give = (a, b) => { if (out && a < b) each(a, b, out); };
+  /* Gives out what is there, through the filters that begin in it. A filter whose bytes are not all there waits. */
   function flush() {
-    let n = 0, to = p;
+    const now = here(); let n = 0, to = now; due = now + STEP;
     for (; n < waiting.length; n++) {
       const f = waiting[n], at = from + f.at;
       if (at < given) continue;             // it begins in what has been given out: no archive has that
-      if (at + f.size > p) { to = Math.min(at, p); break; }
-      give(win.subarray(given, at));
-      let b = f.run(win.slice(at, at + f.size), f);
+      if (at + f.size > now) { to = Math.min(at, now); break; }
+      give(given, at);
+      let b = f.run(piece(at, at + f.size), f);
       while (n + 1 < waiting.length && waiting[n + 1].at === f.at && waiting[n + 1].size === f.size) { n++; b = waiting[n].run(b, waiting[n]); }
-      give(b); given = at + f.size;
+      out(b); given = at + f.size;
     }
-    waiting.splice(0, n); give(win.subarray(given, to)); given = to;
+    waiting.splice(0, n); give(given, to); given = to;
   }
-  const give = b => { if (out && b.length) out(b); };
-  function slide() {                        // the window is full: the last 4 MB go to its beginning, and what has not been given out
-    flush();
-    const cut = Math.min(p - WINDOW, given); if (cut <= 0) return damaged();
-    win.copyWithin(0, cut, p); p -= cut; from -= cut; given -= cut;
-  }
-  const full = () => win.length - SPARE;
+  function turn() { win.copyWithin(0, ring, p); base += ring; p -= ring; }      // the ring is full: from its beginning again
   function copy(dist, len) {
-    if (dist > p) damaged();
-    if (dist >= len && len > 48) { win.copyWithin(p, p - dist, p - dist + len); p += len; return; }
-    for (let s = p - dist, e = s + len; s < e;) win[p++] = win[s++];
+    if (dist > look || dist > here() - oldest) { if (dist <= here() && declared > LOOK_MAX) unknown(); damaged(); }
+    let s = p - dist;
+    if (s < 0) { s += ring; if (s + len > ring) { for (; len; len--) { win[p++] = win[s++]; if (s === ring) s = 0; } return; } }
+    if (dist >= len && len > 48) { win.copyWithin(p, s, s + len); p += len; return; }
+    for (const e = s + len; s < e;) win[p++] = win[s++];
   }
 
   /* ---------- filters: they put back what RAR changed in programs, pictures and sound to pack them better ----------
-     A filter is a program for RAR's own virtual machine. RAR writes only the six below, always the same bytes, so they are known by their
-     length and checksum. b: the bytes; f.reg: its registers; f.at: where in the file it begins. */
+     In RAR4 a filter is a program for RAR's own virtual machine. RAR writes only the first six below, always the same bytes, so they are known by
+     their length and checksum. RAR5 has numbers for four. b: the bytes; f.reg: the registers; f.at: where in the file it begins. */
   const channels = f => { const n = f.reg[0]; if (!n || n > 1024) damaged(); return n; };
   function delta(b, f) {
     const r = new Uint8Array(b.length), n = channels(f);
     for (let c = 0, s = 0; c < n; c++) for (let i = c, last = 0; i < r.length; i += n) r[i] = last = last - b[s++] & 255;
     return r;
   }
-  const calls = both => (b, f) => {         // x86: the target of a call, written as a place in the file, is counted from the call again
+  const calls = (both, mask) => (b, f) => {      // x86: the target of a call, written as a place in the file, is counted from the call again
     for (let i = 0; i < b.length - 4;) {
       const op = b[i++]; if (op !== 0xE8 && !(both && op === 0xE9)) continue;
-      const at = f.at + i, to = b[i] | b[i + 1] << 8 | b[i + 2] << 16 | b[i + 3] << 24;
+      const at = mask ? f.at + i & mask : f.at + i, to = b[i] | b[i + 1] << 8 | b[i + 2] << 16 | b[i + 3] << 24;
       if (to < 0 ? to + at >= 0 : to < 0x1000000) { const v = to < 0 ? to + 0x1000000 : to - at; b[i] = v; b[i + 1] = v >> 8; b[i + 2] = v >> 16; b[i + 3] = v >> 24; }
       i += 4;
     }
@@ -142,6 +163,11 @@ self.rarUnpacker = saved => {
     }
     return r;
   }
+  function arm(b, f) {                      // the same for ARM's BL, which counts in instructions of 4 bytes
+    for (let i = 0; i < b.length - 3; i += 4) if (b[i + 3] === 0xEB) { const v = (b[i] | b[i + 1] << 8 | b[i + 2] << 16) - Math.floor((f.at + i) / 4); b[i] = v; b[i + 1] = v >> 8; b[i + 2] = v >> 16; }
+    return b;
+  }
+  const FILTERS5 = [delta, calls(false, 0xFFFFFF), calls(true, 0xFFFFFF), arm];
   const KNOWN = { '53:ad576887': calls(false), '57:3cd7e57e': calls(true), '120:3769893f': itanium, '29:e06077d': delta, '149:1c2c5dc8': rgb, '216:bc85e701': audio };
 
   let programs = [], program = 0;           // { id: of KNOWN, size: of its last block }; which one was used last
@@ -155,9 +181,9 @@ self.rarUnpacker = saved => {
     const number = () => { const kind = take(2); if (kind === 0) return take(4); if (kind === 2) return take(16); if (kind === 3) return take(32); const v = take(8); return v >= 16 ? v : (0xFFFFFF00 | v << 4 | take(4)) >>> 0; };
     if (flags & 0x80) { program = number(); if (program) program--; else { programs = []; waiting = []; } }
     if (program > programs.length || program >= PROGRAMS_MAX) damaged();
-    const fresh = program === programs.length, start = p - from + number() + (flags & 0x40 ? 258 : 0);
+    const fresh = program === programs.length, start = here() - from + number() + (flags & 0x40 ? 258 : 0);
     const len = flags & 0x20 ? number() : fresh ? 0 : programs[program].size;
-    if (len > FILTER_MAX) damaged();
+    if (len > FILTER4_MAX) damaged();
     const reg = [0, 0, 0, 0, len, 0, 0];
     if (flags & 0x10) { const mask = take(7); for (let i = 0; i < 7; i++) if (mask >> i & 1) reg[i] = number(); }
     if (fresh) {
@@ -167,16 +193,17 @@ self.rarUnpacker = saved => {
       programs.push({ id: k + ':' + crc32(b).toString(16) });
     }
     programs[program].size = len;           // what may follow, data for the program, is not used by any of the known ones
-    /* A filter takes work without a byte coming out, and PPMd can write thousands of them into one byte: they are all counted, also those that do
-       nothing and those of a file that is only gone past. RAR uses one or two for the same bytes, and they stand before their bytes. */
-    work += 32 + n + len; if (work > 4 * (made + p - from) + 64 * FILTER_MAX) damaged();
+    labour(n + len);
     if (!len || !out) return;
     const run = KNOWN[programs[program].id]; if (!run || reg[4] !== len) unknown();
-    if (waiting.length >= FILTERS_MAX) damaged();
-    waiting.push({ at: start, size: len, reg, run });
+    wait({ at: start, size: len, reg, run });
   }
+  /* A filter takes work without a byte coming out, and PPMd can write thousands of them into one byte: they are all counted, also those that do
+     nothing and those of a file that is only gone past. RAR uses one or two for the same bytes, and they stand before their bytes. */
+  function labour(n) { work += 32 + n; if (work > 4 * (made + here() - from) + WORK_MAX * (v5 ? 4 : 1)) damaged(); }
+  function wait(f) { if (waiting.length >= FILTERS_MAX) damaged(); waiting.push(f); }
 
-  /* ---------- LZ ---------- */
+  /* ---------- LZ, RAR4 ---------- */
   const LENGTHS = 299 + 60 + 17 + 28;       // the lengths of the codes: literals and matches, distances, their low bits, lengths of repeated matches
   const LEN = new Uint16Array(28), LEN_BITS = new Uint8Array(28), DIST = new Uint32Array(60), DIST_BITS = new Uint8Array(60);
   for (let i = 0, base = 0; i < 28; i++) { LEN[i] = base; LEN_BITS[i] = i < 8 ? 0 : (i >> 2) - 1; base += 1 << LEN_BITS[i]; }
@@ -270,6 +297,76 @@ self.rarUnpacker = saved => {
       }
       if (!dist) damaged();
       lastDist = dist; lastLen = len; copy(dist, len);
+    }
+  }
+
+  /* ---------- LZ, RAR5 ----------
+     The same idea with other codes. The data is a row of blocks, each with its size in front, so a block ends at a bit that is known, not with a symbol. */
+  const LENGTHS5 = 306 + 64 + 16 + 44, codes5 = [new Code(306, 11), new Code(64, 9), new Code(16, 7), new Code(44, 8)];
+  let lens5 = new Uint8Array(LENGTHS5), lastBlock = false;
+  function setCodes5() { for (let k = 0, at = 0; k < 4; at += codes5[k++].n) codes5[k].set(lens5, at); }
+  /* the next block. true: there is none */
+  function header5() {
+    align(); toBytes(); if (ip + 32 > end) more();
+    if (end - ip < 3) return true;
+    const flags = inp[ip], n = (flags >> 3 & 3) + 1, size = inp[ip + 2] | (n > 1 ? inp[ip + 3] << 8 : 0) | (n > 2 ? inp[ip + 4] << 16 : 0);
+    if (n > 3 || (0x5A ^ flags ^ size ^ size >> 8 ^ size >> 16) & 255 ^ inp[ip + 1]) damaged();
+    ip += 2 + n; blockEnd = ip + size; limit = (blockEnd - 1) * 8 + (flags & 7) + 1; lastBlock = !!(flags & 64);
+    if (!(flags & 128)) return tables ? false : damaged();
+    tables = false;
+    const own = new Uint8Array(20);
+    for (let i = 0; i < 20;) { const l = read(4); if (l !== 15) { own[i++] = l; continue; } const k = read(4); if (k) i += k + 2; else own[i++] = 15; }
+    short.set(own, 0);
+    for (let i = 0; i < LENGTHS5;) {
+      const s = symbol(short); if (s < 16) { lens5[i++] = s; continue; }
+      const k = Math.min(i + (s & 1 ? read(7) + 11 : read(3) + 3), LENGTHS5); if (s < 18 && !i) damaged();
+      lens5.fill(s < 18 ? lens5[i - 1] : 0, i, k); i = k;
+    }
+    setCodes5(); tables = true; return false;
+  }
+  function length5(s) { if (s < 8) return s + 2; const n = (s >> 2) - 1; return 2 + ((4 | s & 3) << n) + (n ? read(n) : 0); }
+  function filter5() {
+    const number = () => { let v = 0; for (let n = read(2) + 1, k = 0; k < n; k++) v += read(8) * 2 ** (8 * k); return v; };
+    const at = here() - from + number(), size = number(), kind = read(3), reg = [kind ? 0 : read(5) + 1];
+    if (size > FILTER_MAX) damaged();
+    labour(size); if (!size || !out) return;
+    wait({ at, size, reg, run: FILTERS5[kind] || unknown() });
+  }
+  /* The blocks, up to `stop` in the window. Answers true at the end of the file */
+  function lz5(stop) {
+    const [main, far, lowCode, rep] = codes5, quick = main.quick, w = win;
+    for (;;) {
+      if (p > stop) return false;
+      let q = p, h = held, n = bits, i = ip, e = 0; const last = end - 32, until = limit;
+      while (q <= stop && i < last && i * 8 - n < until) {
+        if (n < 15) { h = h << 16 | inp[i] << 8 | inp[i + 1]; i += 2; n += 16; }
+        const v = h >>> n - 15 & 0x7FFF; e = quick[v >> 4] || main.slow(v); n -= e & 15;
+        if (e >= 4096 || !e) break;
+        w[q++] = e >> 4; e = 0;
+      }
+      p = q; held = h; bits = n; ip = i;
+      if (!e) {
+        if (p > stop) return false;
+        if (ip * 8 - bits >= limit) { if (ip * 8 - bits > blockEnd * 8) damaged(); if (lastBlock || header5()) return true; continue; }
+        e = symbol(main) << 4; if (e < 4096) { w[p++] = e >> 4; continue; }
+      }
+      const s = e >> 4; let dist, len;
+      if (s >= 262) {
+        len = length5(s - 262); const d = symbol(far);
+        if (d < 4) dist = d + 1;
+        else {
+          const n = (d >> 1) - 1; dist = 1 + (2 | d & 1) * 2 ** n;
+          if (n < 4) dist += read(n); else { if (n > 20) dist += read(n - 20) * 0x100000; if (n > 4) dist += read(Math.min(n - 4, 16)) * 16; dist += symbol(lowCode); }
+        }
+        if (dist > 0x100) len += dist > 0x40000 ? 3 : dist > 0x2000 ? 2 : 1;
+        dists[3] = dists[2]; dists[2] = dists[1]; dists[1] = dists[0]; dists[0] = dist;
+      } else if (s >= 258) {
+        const k = s - 258; dist = dists[k]; for (let j = k; j; j--) dists[j] = dists[j - 1]; dists[0] = dist;
+        len = length5(symbol(rep));
+      } else if (s === 257) { if (!lastLen) continue; dist = dists[0]; len = lastLen; }
+      else { filter5(); continue; }
+      if (!dist) damaged();
+      lastLen = len; copy(dist, len);
     }
   }
 
@@ -541,39 +638,49 @@ self.rarUnpacker = saved => {
 
   /* ---------- files ---------- */
   if (saved) {
-    ({ win, p, programs, program, lens, tables, dists, lastDist, lastLen, low, lows, escape, alive } = saved);
-    if (tables) setCodes();
+    ({ win, look, declared, programs, program, lens, lens5, tables, dists, lastDist, lastLen, low, lows, escape, alive } = saved);
+    ring = p = win.length; base = oldest = saved.at - p;
+    if (tables) { if (saved.v5) setCodes5(); else setCodes(); }
     if (alive) { ({ u8, memory, free, bin, see, seeShift, seeCount } = saved); u16 = new Uint16Array(u8.buffer); u32 = new Uint32Array(u8.buffer);
       [text, units, lo, hi, glue, order, fall, run, firstRun, success, escFreq, highBits, minC, maxC, found] = saved.numbers; }
   }
-  let sound = true;
+  let sound = true, v5 = !!saved && saved.v5;
   return {
     file(blob, size, opts) {
-      if (!sound && opts.solid) damaged();
-      if (!opts.solid) { p = 0; programs = []; program = 0; lens.fill(0); tables = model = alive = false; dists = [0, 0, 0, 0]; lastDist = lastLen = 0; escape = 2; }
-      data = blob; dataAt = ip = end = held = bits = 0; from = given = p; waiting = []; out = opts.out || null;
+      if (opts.solid && (!sound || v5 !== !!opts.dict)) damaged();
+      v5 = !!opts.dict;
+      if (!opts.solid) {
+        p = base = oldest = look = declared = 0; programs = []; program = 0; lens.fill(0); tables = model = alive = false; dists = [0, 0, 0, 0]; lastDist = lastLen = 0; escape = 2;
+      }
+      oldest = Math.max(oldest, here() - look);                 // a larger window does not bring back what the smaller one had dropped
+      declared = Math.max(declared, opts.dict || LOOK4); look = Math.min(declared, LOOK_MAX);      // never smaller than for the file before
+      data = blob; dataAt = ip = end = held = bits = 0; waiting = []; out = opts.out || null;
       const known = size != null, max = known ? size : opts.max; sound = false;
-      make(p + (known ? Math.max(max, opts.total || 0) : max));
+      make(known ? Math.max(max, opts.total || 0) : max);
+      from = given = here(); due = from + STEP; const to = from + max;
       try {
-        if (!opts.solid || !tables) header(); else model = false;
-        for (let done = false; !done;) {
-          if (p - from > max) { if (!known) throw new Error('toobig'); break; }      // before anything is given out
-          if (p >= full()) slide();
-          const stop = Math.min(from + max, full() - 1);
-          done = model ? ppm(stop) : lz(stop);
+        let done = false; if (v5) done = header5(); else if (!opts.solid || !tables) header(); else model = false;
+        while (!done) {
+          if (here() > to) { if (!known) throw new Error('toobig'); break; }      // before anything is given out
+          if (here() >= due) flush();
+          if (p >= ring) turn();
+          const stop = Math.min(to - base, due - 1 - base, ring - 1);
+          done = v5 ? lz5(stop) : model ? ppm(stop) : lz(stop);
         }
+        if (!known && here() > to) throw new Error('toobig');
         sound = true;
-      } catch (e) { if (!known || p - from < max) throw e; }      // all of it is there: what is wrong comes after it
-      if (known && p - from > max) p = from + max;                  // never more than the archive says
-      if (known && p - from < max) damaged();
-      flush(); if (given < p) damaged();
-      made += p - from; return p - from;
+      } catch (e) { if (!known || here() < to) throw e; }      // all of it is there: what is wrong comes after it
+      if (known && here() > to) p = to - base;                  // never more than the archive says
+      if (known && here() < to) damaged();
+      flush(); if (given < here()) damaged();
+      made += here() - from; return here() - from;
     },
     /* Nothing when it cannot go on, or when that would keep too much memory for it. */
     state() {
-      if (!sound || alive && u8.length > 0x2000000 + 16) return null;
+      const kept = Math.min(here() - oldest, look);
+      if (!sound || kept > KEPT_MAX || alive && u8.length > KEPT_MAX / 2 + 16) return null;
       sound = false;
-      return { win, p, programs, program, lens, tables, dists, lastDist, lastLen, low, lows, escape, alive,
+      return { v5, win: piece(here() - kept, here()), at: here(), look, declared, programs, program, lens, lens5, tables, dists, lastDist, lastLen, low, lows, escape, alive,
         ...(alive ? { u8, memory, free, bin, see, seeShift, seeCount, numbers: [text, units, lo, hi, glue, order, fall, run, firstRun, success, escFreq, highBits, minC, maxC, found] } : {}) };
     }
   };
