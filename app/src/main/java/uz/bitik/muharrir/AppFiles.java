@@ -44,7 +44,10 @@ final class AppFiles extends ContextWrapper {
         FileRef(Uri u, String n, String m, long s) { uri = u; name = n; mime = m; size = s; }
     }
 
-    final Map<String, FileRef> files = new ConcurrentHashMap<>();
+    private final Map<String, FileRef> tokens = new ConcurrentHashMap<>();
+
+    /** null: no such token. */
+    FileRef get(String token) { return tokens.get(token); }
 
     /* ---------------- serving ---------------- */
 
@@ -82,7 +85,7 @@ final class AppFiles extends ContextWrapper {
     private static final Pattern RANGE = Pattern.compile("bytes=(\\d*)-(\\d*)");
 
     WebResourceResponse serveFile(String token, Map<String, String> reqHeaders) {
-        FileRef f = files.get(token);
+        FileRef f = get(token);
         Map<String, String> h = new HashMap<>();
         h.put("Accept-Ranges", "bytes");
         h.put("Cache-Control", "no-store");
@@ -222,7 +225,7 @@ final class AppFiles extends ContextWrapper {
             } catch (Exception ignored) { /* size stays unknown */ }
         }
         String token = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
-        files.put(token, new FileRef(uri, name, mime, size));
+        tokens.put(token, new FileRef(uri, name, mime, size));
         try {
             JSONObject o = new JSONObject();
             o.put("token", token);

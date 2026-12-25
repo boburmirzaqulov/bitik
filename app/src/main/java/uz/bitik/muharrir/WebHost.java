@@ -4,8 +4,7 @@ import android.annotation.TargetApi;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
-import android.os.SystemClock;
-import android.util.Log;
+import android.view.HapticFeedbackConstants;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -14,23 +13,38 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
 import org.json.JSONObject;
 
 import java.util.Locale;
 
-/** The WebView of a screen: how it is set up, what it may load and what it may not. */
+/**
+ * The WebView of a screen: how it is set up, what it may load and what it may not. Nobody else touches it: it may not be there, and the
+ * rest of the app speaks to the page through {@link PageQueue}.
+ */
 final class WebHost {
     private static final String HOST = "appassets.androidplatform.net";
-    static final String BASE = "https://" + HOST + "/";
+    private static final String BASE = "https://" + HOST + "/";
 
     private final MainActivity screen;
-    WebView web;
-    boolean webDead;
-    boolean indexReady;
-    ValueCallback<Uri[]> pickCallback;
+    /** Where the WebView stands, below everything else in it, and its margins: they outlive the WebView. */
+    private final FrameLayout room;
+    private final FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+    private WebView web;          // null: not made yet, or its renderer is gone
+    private ValueCallback<Uri[]> pickCallback;
+    /** The way to speak to the page, whether there is one or not. */
+    final PageQueue page = new PageQueue(BASE + "index.html", json -> "window.bitikIncoming && window.bitikIncoming(" + JSONObject.quote(json) + ")");
 
-    WebHost(MainActivity screen) { this.screen = screen; }
+    WebHost(MainActivity screen, FrameLayout room) { this.screen = screen; this.room = room; }
+
+    private static final class WebPage implements PageQueue.Page {
+        private final WebView web;
+        WebPage(WebView web) { this.web = web; }
+        @Override public void run(String script, ValueCallback<String> answer) { web.evaluateJavascript(script, answer); }
+        @Override public String url() { return web.getUrl(); }
+        @Override public void load(String url) { web.loadUrl(url); }
+    }
 
     /** The app's pages and files live on https://HOST with the default port only. */
     private static boolean isAppOrigin(Uri u) {
@@ -42,7 +56,12 @@ final class WebHost {
         return isAppOrigin(u) && "/editor.html".equals(u.getPath());
     }
 
+    /** Makes the WebView and loads the home page. */
     void start() {
+        web = new WebView(screen);
+        room.addView(web, 0, place);
+        final PageQueue.Page mine = new WebPage(web);
+        page.attach(mine);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -53,7 +72,7 @@ final class WebHost {
         s.setSupportZoom(false);
         s.setMediaPlaybackRequiresUserGesture(true);
 
-        web.addJavascriptInterface(new Bridge(screen), "BitikAndroid");
+        web.addJavascriptInterface(new Bridge(screen, mine), "BitikAndroid");
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -107,39 +126,58 @@ final class WebHost {
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 // A huge or hostile file can kill the WebView renderer; without this the whole app would crash.
                 // Every WebView that shared the dead renderer gets this call, each in its own activity.
-                if (view == web) webDead = true;
                 // the page dies with its renderer and cannot report this itself; the journal knows what it showed
                 if (view == web) Journal.note("renderer", detail != null && detail.didCrash() ? "renderer crashed" : "renderer killed by the system (memory)", null);
-                try { if (screen.root != null) screen.root.removeView(view); view.destroy(); } catch (Exception ignored) { /* teardown, best effort */ }
-                if (screen.isFinishing() || screen.isDestroyed()) return true;
-                if (screen.isExternalLaunch()) { screen.toastRenderGone(); screen.finish(); return true; }   // back to the app that sent the file
-                long now = SystemClock.elapsedRealtime();
-                boolean again = MainActivity.lastRenderGone != 0 && now - MainActivity.lastRenderGone < 15000;
-                MainActivity.lastRenderGone = now;
-                // the recreated screen shows the document again only if the system stopped the renderer (see reopenAfterGone)
-                boolean reopen = !again && screen.reopenAfterGone(detail);
-                Log.i("Bitik", "renderer gone: crashed=" + (detail != null && detail.didCrash()) + " again=" + again + " reopen=" + reopen);
-                if (!reopen) screen.toastRenderGone();
-                if (again) screen.finish(); else screen.recreate();                // a second crash in a row: do not loop
+                remove(view);
+                screen.rendererGone(detail);
                 return true;
             }
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
-                indexReady = false;
-                screen.shown = null;                  // a new page shows no document until it reports one
-                screen.onEditor = isEditorUrl(url);
+                page.started(mine);
+                screen.pageStarted(url);
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (screen.restoringEditor && isEditorUrl(url)) { screen.restoringEditor = false; screen.restoring = null; screen.leaveRestore(); }   // the draft is up
+                screen.pageFinished(url);
             }
         });
+        web.loadUrl(BASE + "index.html");
     }
 
-    void callback(String id, String json) {
-        // a background answer may come after the screen or its renderer is gone
-        screen.runOnUiThread(() -> { if (!webDead && !screen.isDestroyed()) web.evaluateJavascript("window.bitikCb && window.bitikCb(" + JSONObject.quote(id) + "," + JSONObject.quote(json) + ")", null); });
+    void stop() { if (web != null) remove(web); }
+
+    private void remove(WebView view) {
+        if (view == web) { web = null; page.detach(); }
+        try { room.removeView(view); view.destroy(); } catch (Exception ignored) { /* teardown, best effort */ }
+    }
+
+    void setMargins(int l, int t, int r, int b) {
+        if (place.leftMargin == l && place.topMargin == t && place.rightMargin == r && place.bottomMargin == b) return;
+        place.setMargins(l, t, r, b);
+        if (web != null) web.setLayoutParams(place);
+    }
+
+    /** false: there is no page to go back to. */
+    boolean goBack() {
+        if (web == null || !web.canGoBack()) return false;
+        web.goBack();
+        return true;
+    }
+
+    void haptic() { if (web != null) web.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK); }
+
+    /** The user's answer to the file chooser that the page asked for; null: none. */
+    void picked(Uri[] files) {
+        if (pickCallback == null) return;
+        pickCallback.onReceiveValue(files);
+        pickCallback = null;
+    }
+
+    /** From any thread. A background answer may come after the screen, its renderer or the page that asked is gone. */
+    void answer(PageQueue.Page to, String id, String json) {
+        screen.runOnUiThread(() -> page.answer(to, "window.bitikCb && window.bitikCb(" + JSONObject.quote(id) + "," + JSONObject.quote(json) + ")"));
     }
 }

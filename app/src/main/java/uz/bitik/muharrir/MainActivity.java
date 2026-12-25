@@ -15,6 +15,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcelable;
+import android.os.SystemClock;
 import android.util.Log;
 import android.graphics.Insets;
 import android.view.Gravity;
@@ -25,7 +26,6 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.webkit.RenderProcessGoneDetail;
-import android.webkit.WebView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -42,12 +42,11 @@ public class MainActivity extends Activity {
     WebHost host;
     byte[] pendingBytes;
     String pendingName;
-    String pendingIncoming;
     /* the file this screen was opened for (OpenActivity); re-shown when returning from the editor */
-    String lastIncoming;
+    private String lastIncoming;
 
     /* Only the main screen reads this (file screens and finished activities return earlier), so it survives recreate(). */
-    static long lastRenderGone;
+    private static long lastRenderGone;
     private AlertDialog linkDialog;
 
     /* ---- the phone's font size (TextSizes, web/textsize.js, docs/large-text.md) ----
@@ -75,10 +74,10 @@ public class MainActivity extends Activity {
     }
     private static final Shown EDITOR = new Shown(null, null, true);
     volatile Shown shown;          // reported by the page (setOpenDoc), on the bridge thread
-    boolean onEditor;              // the editor page is loaded: it keeps its own draft
-    Shown pendingRestore;          // from the saved state: handed to the page once it is ready
-    Shown restoring;               // handed over, the page has not answered yet
-    boolean restoringEditor;
+    private boolean onEditor;              // the editor page is loaded: it keeps its own draft
+    private Shown pendingRestore;          // from the saved state: handed to the page once it is ready
+    private Shown restoring;               // handed over, the page has not answered yet
+    private boolean restoringEditor;
     /* Only the main screen reads this; static, so it survives recreate(). */
     private static String goneReopened;
 
@@ -87,10 +86,7 @@ public class MainActivity extends Activity {
         try { if (linkDialog != null && linkDialog.isShowing()) linkDialog.dismiss(); } catch (Exception ignored) { /* window already gone */ }
         linkDialog = null;
         if (textWatch != null) { getApplicationContext().unregisterComponentCallbacks(textWatch); textWatch = null; }
-        if (host != null && host.web != null && !host.webDead) {
-            host.webDead = true;
-            try { if (root != null) root.removeView(host.web); host.web.destroy(); } catch (Exception ignored) { /* teardown, best effort */ }
-        }
+        host.stop();
         super.onDestroy();
     }
 
@@ -132,7 +128,7 @@ public class MainActivity extends Activity {
         return false;
     }
     /* edge-to-edge (required on Android 15+): the page sits between two painted strips for the system bars */
-    FrameLayout root;
+    private FrameLayout root;
     private View statusBg, navBg;
     boolean immersive;          // full screen reading: status and navigation bars hidden
     int barTop = Color.parseColor("#E4E8E6"), barBottom = Color.parseColor("#F8F9F8");
@@ -144,12 +140,10 @@ public class MainActivity extends Activity {
         // recreated: the Word landscape toggle is not restored (the system keeps the requested orientation)
         if (state != null) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         files = new AppFiles(this);
-        host = new WebHost(this);
-        host.web = new WebView(this);
         root = new FrameLayout(this);
+        host = new WebHost(this, root);
         statusBg = new View(this);
         navBg = new View(this);
-        root.addView(host.web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         root.addView(statusBg, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 0, Gravity.TOP));
         root.addView(navBg, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 0, Gravity.BOTTOM));
         setContentView(root);
@@ -162,15 +156,14 @@ public class MainActivity extends Activity {
             @Override public void onLowMemory() { }
         };
         getApplicationContext().registerComponentCallbacks(textWatch);
-        host.web.loadUrl(WebHost.BASE + "index.html");
         handleIntent(getIntent());
         Shown saved = readSaved(state);
         if (saved != null) {
             // Recreated after the process was stopped: the intent above is the old one again. What was on screen
             // is newer; in OpenActivity the intent's file stays the one the screen returns to after the editor.
             pendingRestore = saved;
-            if (isExternalLaunch()) lastIncoming = pendingIncoming;
-            pendingIncoming = null;
+            if (isExternalLaunch()) lastIncoming = host.page.getWaiting();
+            host.page.setWaiting(null);
         }
     }
 
@@ -195,22 +188,50 @@ public class MainActivity extends Activity {
         if (uri == null || isPrivatePath(uri)) return;
         pendingRestore = null;                 // a file handed over now is newer than a saved one
         try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { /* not every grant is persistable */ }
-        pendingIncoming = files.register(uri);
+        String json = files.register(uri);
         if (isExternalLaunch()) {
-            try { JSONObject o = new JSONObject(pendingIncoming); o.put("external", true); pendingIncoming = o.toString(); } catch (Exception ignored) { /* register() failed: "" */ }
+            try { JSONObject o = new JSONObject(json); o.put("external", true); json = o.toString(); } catch (Exception ignored) { /* register() failed: "" */ }
         }
+        host.page.setWaiting(json);
         deliverIncoming();
     }
 
-    void deliverIncoming() {
-        if (pendingIncoming == null) return;
-        String url = host.web.getUrl();
-        if (url != null && !url.contains("/index.html")) { host.web.loadUrl(WebHost.BASE + "index.html"); return; }
-        if (!host.indexReady) return;
-        String json = pendingIncoming;
-        pendingIncoming = null;
-        if (isExternalLaunch()) lastIncoming = json;
-        host.web.evaluateJavascript("window.bitikIncoming && window.bitikIncoming(" + JSONObject.quote(json) + ")", null);
+    private void deliverIncoming() {
+        String json = host.page.deliver();
+        if (json != null && isExternalLaunch()) lastIncoming = json;
+    }
+
+    /* ---------------- what WebHost and Bridge tell of the page ---------------- */
+
+    void pageStarted(String url) {
+        shown = null;                  // a new page shows no document until it reports one
+        onEditor = WebHost.isEditorUrl(url);
+    }
+
+    void pageFinished(String url) {
+        if (restoringEditor && WebHost.isEditorUrl(url)) { restoringEditor = false; restoring = null; leaveRestore(); }   // the draft is up
+    }
+
+    void pageReady() {
+        if (host.page.getWaiting() != null) pendingRestore = null;   // a file handed over is newer than a saved one
+        if (pendingRestore != null) { deliverRestore(); return; }
+        if (host.page.getWaiting() == null && isExternalLaunch() && lastIncoming != null) host.page.setWaiting(lastIncoming);
+        deliverIncoming();
+    }
+
+    /** The WebView is gone with its renderer. */
+    @TargetApi(26)   // Android reports this from API 26 on
+    void rendererGone(RenderProcessGoneDetail detail) {
+        if (isFinishing() || isDestroyed()) return;
+        if (isExternalLaunch()) { toastRenderGone(); finish(); return; }   // back to the app that sent the file
+        long now = SystemClock.elapsedRealtime();
+        boolean again = lastRenderGone != 0 && now - lastRenderGone < 15000;
+        lastRenderGone = now;
+        // the recreated screen shows the document again only if the system stopped the renderer (see reopenAfterGone)
+        boolean reopen = !again && reopenAfterGone(detail);
+        Log.i("Bitik", "renderer gone: crashed=" + (detail != null && detail.didCrash()) + " again=" + again + " reopen=" + reopen);
+        if (!reopen) toastRenderGone();
+        if (again) finish(); else recreate();                // a second crash in a row: do not loop
     }
 
     /* ---------------- restoring after the process was stopped ---------------- */
@@ -252,7 +273,7 @@ public class MainActivity extends Activity {
     }
 
     /** Hands the saved document to the page. The page opens it through openUri, with the same checks as the recent list. */
-    void deliverRestore() {
+    private void deliverRestore() {
         final Shown r = pendingRestore;
         pendingRestore = null;
         if (r == null) return;
@@ -273,7 +294,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             json = "{}";
         }
-        host.web.evaluateJavascript("window.bitikRestore ? window.bitikRestore(" + JSONObject.quote(json) + ") : 'gone'", v -> {
+        host.page.ask("window.bitikRestore ? window.bitikRestore(" + JSONObject.quote(json) + ") : 'gone'", v -> {
             if (restoring == r) restoring = null;
             Log.i("Bitik", "restore: " + v);                   // opened / editor / skip / gone (no file names in the log)
             if ("\"opened\"".equals(v)) return;                // restoreDone() lifts the guard once it is drawn
@@ -287,7 +308,7 @@ public class MainActivity extends Activity {
     /** The saved document cannot be shown: the main screen stays on home; a file screen shows its intent's file again
      *  (as before this existed: the viewer then says if that file can no longer be read, and Back returns to the sender). */
     private void restoreFailed() {
-        if (isExternalLaunch() && lastIncoming != null && pendingIncoming == null) { pendingIncoming = lastIncoming; deliverIncoming(); }
+        if (isExternalLaunch() && lastIncoming != null && host.page.getWaiting() == null) { host.page.setWaiting(lastIncoming); deliverIncoming(); }
     }
 
     /* Crash-loop guard: a mark on disk (no file name or address) while a restored document is being drawn. If the app
@@ -304,7 +325,7 @@ public class MainActivity extends Activity {
         getSharedPreferences(RESTORE_PREFS, MODE_PRIVATE).edit().remove("busy").apply();
     }
 
-    void toastRenderGone() {
+    private void toastRenderGone() {
         Toast.makeText(this, I18n.t(this, "render_gone"), Toast.LENGTH_LONG).show();
     }
 
@@ -312,7 +333,7 @@ public class MainActivity extends Activity {
      *  stopped the renderer (memory), not when it crashed, and only once per document, so a file that keeps killing
      *  the renderer cannot loop. Otherwise nothing is saved and the home page comes back. */
     @TargetApi(26)   // only called from onRenderProcessGone
-    boolean reopenAfterGone(RenderProcessGoneDetail detail) {
+    private boolean reopenAfterGone(RenderProcessGoneDetail detail) {
         Shown s = toSave();
         boolean reopen = detail != null && !detail.didCrash() && s != null && !s.key().equals(goneReopened);
         goneReopened = reopen ? s.key() : null;
@@ -326,11 +347,9 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
         if (req == REQ_PICK) {
-            if (host.pickCallback == null) return;
             Uri[] r = null;
             if (result == RESULT_OK && data != null && data.getData() != null) r = new Uri[]{data.getData()};
-            host.pickCallback.onReceiveValue(r);
-            host.pickCallback = null;
+            host.picked(r);
         } else if (req == REQ_OPEN) {
             if (result != RESULT_OK || data == null || data.getData() == null) return;
             Uri uri = data.getData();
@@ -339,8 +358,8 @@ public class MainActivity extends Activity {
             /* remember where the file came from, so Back can return to that folder in the picker */
             try { JSONObject o = new JSONObject(json); o.put("fromPicker", true); o.put("pickerAt", files.folderOf(uri)); json = o.toString(); } catch (Exception ignored) { /* register() failed: "" */ }
             pendingRestore = null;             // the user's new choice is newer than a saved document
-            if (host.indexReady) host.web.evaluateJavascript("window.bitikPicked && window.bitikPicked(" + JSONObject.quote(json) + ")", null);
-            else pendingIncoming = json;       // the process was stopped while the picker was open: the page is still loading
+            if (host.page.isReady()) host.page.tell("window.bitikPicked && window.bitikPicked(" + JSONObject.quote(json) + ")");
+            else host.page.setWaiting(json);       // the process was stopped while the picker was open: the page is still loading
         } else if (req == REQ_SAVE) {
             final String name = pendingName;
             final byte[] bytes = pendingBytes;
@@ -363,7 +382,7 @@ public class MainActivity extends Activity {
     }
 
     private void notifySaved(boolean ok, String name) {
-        host.web.evaluateJavascript("window.bitikSaved && window.bitikSaved(" + ok + "," + JSONObject.quote(name == null ? "" : name) + ")", null);
+        host.page.tell("window.bitikSaved && window.bitikSaved(" + ok + "," + JSONObject.quote(name == null ? "" : name) + ")");
     }
 
     /* ---------------- chrome ---------------- */
@@ -407,10 +426,7 @@ public class MainActivity extends Activity {
                     t = Math.max(t, insets.getDisplayCutout().getSafeInsetTop());
                 }
             }
-            FrameLayout.LayoutParams wp = (FrameLayout.LayoutParams) host.web.getLayoutParams();
-            if (wp.leftMargin != l || wp.topMargin != t || wp.rightMargin != r || wp.bottomMargin != bt) {
-                wp.setMargins(l, t, r, bt); host.web.setLayoutParams(wp);
-            }
+            host.setMargins(l, t, r, bt);
             FrameLayout.LayoutParams sp = (FrameLayout.LayoutParams) statusBg.getLayoutParams();
             if (sp.height != t) { sp.height = t; statusBg.setLayoutParams(sp); }
             FrameLayout.LayoutParams np = (FrameLayout.LayoutParams) navBg.getLayoutParams();
@@ -485,7 +501,7 @@ public class MainActivity extends Activity {
      * the emulator tests read them to say which step failed (tests/device).
      */
     private void syncText(String why, Configuration told) {
-        if (host == null || host.web == null || host.webDead) return;
+        if (!host.page.isThere()) return;
         float page = textTold;
         if (page == 0) return;                                 // no page has asked yet: it asks at its start
         float now = TextSizes.phone(this), app = TextSizes.phone(getApplicationContext());
@@ -496,7 +512,7 @@ public class MainActivity extends Activity {
                 + (ask ? ": asking the page" : now == page ? ": nothing new for this screen" : ": already asked"));
         if (!ask) return;
         textAsked = now;
-        host.web.evaluateJavascript(REFRESH_TEXT, v -> {
+        host.page.ask(REFRESH_TEXT, v -> {
             textAsked = 0;
             // the answer is the script's own, but it comes from a page that shows documents: only its known shape is written out
             boolean known = v != null && v.matches("\"(none|same|changed)( [0-9.]{1,8}){0,2}\"");
@@ -514,10 +530,11 @@ public class MainActivity extends Activity {
     }
 
     private void handleBack() {
-        host.web.evaluateJavascript("window.bitikBack ? window.bitikBack() : false", value -> {
+        if (!host.page.isReady()) Log.i("Bitik", "back: the home page is not ready");          // the emulator tests want to know that they were quick enough
+        host.page.ask("window.bitikBack ? window.bitikBack() : false", value -> {
             if ("true".equals(value)) return;
-            if (host.web.canGoBack()) host.web.goBack();
-            else if (isExternalLaunch()) finish();
+            if (host.goBack()) return;
+            if (isExternalLaunch()) finish();
             else { pendingRestore = null; moveTaskToBack(true); }   // left with Back (even before the page was up): home next time
         });
     }
@@ -528,8 +545,7 @@ public class MainActivity extends Activity {
         if (!night()) { barTop = Color.parseColor("#E4E8E6"); barBottom = Color.parseColor("#F8F9F8"); }
         else { barTop = Color.parseColor("#111816"); barBottom = Color.parseColor("#19211F"); }
         applyBarColors();
-        if (host.webDead) return;
-        host.web.evaluateJavascript("window.bitikSyncBars && window.bitikSyncBars()", null);
+        host.page.tell("window.bitikSyncBars && window.bitikSyncBars()");
         syncText("changed", c);          // the font size may be what changed
     }
 
@@ -537,14 +553,14 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         // a file screen opened by another app may have changed the favourites or the recent list meanwhile
-        if (host.web != null && !host.webDead && host.indexReady) host.web.evaluateJavascript("window.bitikResume && window.bitikResume()", null);
+        if (host.page.isReady()) host.page.tell("window.bitikResume && window.bitikResume()");
         syncText("resume", null);        // the font size may have been changed in the phone's settings meanwhile
     }
 
     @Override
     protected void onPause() {
         super.onPause();
-        if (host != null && host.web != null) host.web.evaluateJavascript("window.bitikFlush && window.bitikFlush()", null);
+        host.page.tell("window.bitikFlush && window.bitikFlush()");
     }
 
     @Override

@@ -14,7 +14,6 @@ import android.os.Build;
 import android.provider.DocumentsContract;
 import android.util.Base64;
 import android.util.Log;
-import android.view.HapticFeedbackConstants;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -35,7 +34,12 @@ import java.util.Locale;
 /** What a page can ask of the app: window.BitikAndroid. The methods are called by name from JavaScript, on a thread of the WebView's own. */
 final class Bridge {
     private final MainActivity screen;
-    Bridge(MainActivity screen) { this.screen = screen; }
+    private final PageQueue.Page page;
+    /** For one page: what it asked for is answered to it and to no other. */
+    Bridge(MainActivity screen, PageQueue.Page page) { this.screen = screen; this.page = page; }
+
+    /** Answers through window.bitikCb, from any thread. */
+    private void callback(String id, String json) { screen.host.answer(page, id, json); }
 
     @JavascriptInterface
     public void setBars(String top, String bottom) {
@@ -77,13 +81,7 @@ final class Bridge {
 
     @JavascriptInterface
     public void ready() {
-        screen.runOnUiThread(() -> {
-            screen.host.indexReady = true;
-            if (screen.pendingIncoming != null) screen.pendingRestore = null;   // a file handed over is newer than a saved one
-            if (screen.pendingRestore != null) { screen.deliverRestore(); return; }
-            if (screen.pendingIncoming == null && screen.isExternalLaunch() && screen.lastIncoming != null) screen.pendingIncoming = screen.lastIncoming;
-            screen.deliverIncoming();
-        });
+        screen.runOnUiThread(() -> { if (screen.host.page.ready(page)) screen.pageReady(); });
     }
 
     /** The page tells which document is on screen: the token of a file this screen handed out ("" for none) and,
@@ -91,7 +89,7 @@ final class Bridge {
      *  so the page cannot make it remember (and later open) any other file. */
     @JavascriptInterface
     public void setOpenDoc(String token, String path) {
-        AppFiles.FileRef f = token == null || token.isEmpty() ? null : screen.files.files.get(token);
+        AppFiles.FileRef f = token == null || token.isEmpty() ? null : screen.files.get(token);
         String u = f == null ? null : f.uri.toString();
         screen.shown = u == null || u.length() > 4096 ? null : new MainActivity.Shown(u, MainActivity.cleanPath(path), false);
     }
@@ -112,7 +110,7 @@ final class Bridge {
      *  touch feedback setting, so no VIBRATE permission is needed. */
     @JavascriptInterface
     public void haptic() {
-        screen.runOnUiThread(() -> { if (screen.host.web != null) screen.host.web.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK); });
+        screen.runOnUiThread(screen.host::haptic);
     }
 
     /** Full screen reading: hide (true) or show (false) the status and navigation bars. */
@@ -162,7 +160,7 @@ final class Bridge {
 
     @JavascriptInterface
     public void share(String token) {
-        final AppFiles.FileRef f = screen.files.files.get(token);
+        final AppFiles.FileRef f = screen.files.get(token);
         if (f == null) return;
         screen.runOnUiThread(() -> {
             Intent i = new Intent(Intent.ACTION_SEND);
@@ -176,7 +174,7 @@ final class Bridge {
 
     @JavascriptInterface
     public void openWith(String token) {
-        final AppFiles.FileRef f = screen.files.files.get(token);
+        final AppFiles.FileRef f = screen.files.get(token);
         if (f == null) return;
         screen.runOnUiThread(() -> {
             Intent i = new Intent(Intent.ACTION_VIEW);
@@ -189,7 +187,7 @@ final class Bridge {
 
     @JavascriptInterface
     public boolean playMedia(String token) {
-        final AppFiles.FileRef f = screen.files.files.get(token);
+        final AppFiles.FileRef f = screen.files.get(token);
         if (f == null) return false;
         screen.runOnUiThread(() -> {
             Intent i = new Intent(screen, PlayerActivity.class);
@@ -209,8 +207,8 @@ final class Bridge {
      */
     @JavascriptInterface
     public void favAdd(String token, String cb) {
-        final AppFiles.FileRef f = screen.files.files.get(token);
-        if (f == null) { screen.host.callback(cb, "{\"error\":\"gone\"}"); return; }
+        final AppFiles.FileRef f = screen.files.get(token);
+        if (f == null) { callback(cb, "{\"error\":\"gone\"}"); return; }
         new Thread(() -> {
             try {
                 JSONObject o = new JSONObject();
@@ -219,20 +217,20 @@ final class Bridge {
                 if (own || screen.files.isPersisted(f.uri)) {
                     o.put("uri", f.uri.toString()); o.put("copied", own);
                 } else {
-                    if (f.size > AppFiles.FAV_MAX) { screen.host.callback(cb, "{\"error\":\"toobig\"}"); return; }
+                    if (f.size > AppFiles.FAV_MAX) { callback(cb, "{\"error\":\"toobig\"}"); return; }
                     Uri copy;
                     try (InputStream in = screen.getContentResolver().openInputStream(f.uri)) {
                         if (in == null) throw new IOException("no stream");
                         copy = screen.files.saveCopy(f.name, in);
                     }
-                    if (copy == null) { screen.host.callback(cb, "{\"error\":\"toobig\"}"); return; }
+                    if (copy == null) { callback(cb, "{\"error\":\"toobig\"}"); return; }
                     o.put("uri", copy.toString()); o.put("copied", true);
                     o.put("size", FavProvider.fileFor(screen, copy).length());
                 }
-                screen.host.callback(cb, o.toString());
+                callback(cb, o.toString());
             } catch (Exception e) {
                 Journal.log("favAdd", e);
-                screen.host.callback(cb, "{\"error\":\"fail\"}");
+                callback(cb, "{\"error\":\"fail\"}");
             }
         }).start();
     }
@@ -244,13 +242,13 @@ final class Bridge {
             try {
                 byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
                 Uri copy = screen.files.saveCopy(name, new ByteArrayInputStream(bytes));
-                if (copy == null) { screen.host.callback(cb, "{\"error\":\"toobig\"}"); return; }
+                if (copy == null) { callback(cb, "{\"error\":\"toobig\"}"); return; }
                 JSONObject o = new JSONObject();
                 o.put("uri", copy.toString()); o.put("name", name); o.put("mime", mime); o.put("size", bytes.length); o.put("copied", true);
-                screen.host.callback(cb, o.toString());
+                callback(cb, o.toString());
             } catch (Exception e) {
                 Journal.log("favSaveBlob", e);
-                screen.host.callback(cb, "{\"error\":\"fail\"}");
+                callback(cb, "{\"error\":\"fail\"}");
             }
         }).start();
     }
@@ -268,7 +266,7 @@ final class Bridge {
                     out.put(ok);
                 }
             } catch (Exception e) { Journal.log("favCheck", e); }
-            screen.host.callback(cb, out.toString());
+            callback(cb, out.toString());
         }).start();
     }
 
@@ -293,7 +291,7 @@ final class Bridge {
      *  checked as if hostile: the id's form, the length before decoding, then the bytes themselves. */
     @JavascriptInterface
     public void thumbPut(String id, String b64, String cb) {
-        if (id == null || !AppFiles.THUMB_ID.matcher(id).matches() || b64 == null || b64.isEmpty() || b64.length() > AppFiles.THUMB_B64_MAX) { screen.host.callback(cb, "{\"error\":\"bad\"}"); return; }
+        if (id == null || !AppFiles.THUMB_ID.matcher(id).matches() || b64 == null || b64.isEmpty() || b64.length() > AppFiles.THUMB_B64_MAX) { callback(cb, "{\"error\":\"bad\"}"); return; }
         final File dir = screen.files.thumbDir();
         AppFiles.THUMB_IO.execute(() -> {
             String res;
@@ -318,7 +316,7 @@ final class Bridge {
                 //noinspection ResultOfMethodCallIgnored
                 tmp.delete();
             }
-            screen.host.callback(cb, res);
+            callback(cb, res);
         });
     }
 
@@ -364,7 +362,7 @@ final class Bridge {
                 if (AppFiles.THUMB_ID.matcher(f.getName()).matches()) { if (out.length() < 1000) out.put(new JSONArray().put(f.getName()).put(age)); }
                 else if (age > 60) AppFiles.deleteTree(f);
             }
-            screen.host.callback(cb, out.toString());
+            callback(cb, out.toString());
         });
     }
 
@@ -391,7 +389,7 @@ final class Bridge {
      *  Answers through window.bitikCb: {stores: {key: [records, fingerprint]}, snapshot: ms, failures: n} or {error}. */
     @JavascriptInterface
     public void mirrorState(String cb) {
-        MirrorHost.state(screen, json -> screen.host.callback(cb, json));
+        MirrorHost.state(screen, json -> callback(cb, json));
     }
 
     @JavascriptInterface
