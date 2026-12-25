@@ -25,6 +25,9 @@ class WebMirror internal constructor(private val store: MirrorStore, worker: Exe
     /** Answers on the background thread, after everything asked for before has been written; null if it could not be read. */
     fun state(answer: (MirrorState?) -> Unit) = queue.inOrder { answer(store.state()) }
 
+    /** Answers like [state]: the last whole list of favourites, if it was damaged or lost since; "" if not, null if that cannot be told. */
+    fun keptFavourites(answer: (String?) -> Unit) = queue.inOrder { answer(store.kept(WebKeys.FAVOURITES)) }
+
     companion object {
         // the application context only: nothing here outlives its owner
         @SuppressLint("StaticFieldLeak") @Volatile private var instance: WebMirror? = null

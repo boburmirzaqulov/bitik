@@ -198,6 +198,7 @@ npm test
 | `tests/design.test.js` | Dizayn tizimi brauzer bilan: matn qatorining eni va balandligi, ingichka chiziqlar, soyalar, bosilgan holat rangi Composeʼda ham vebdagidek |
 | `tests/icons.test.js` | Har bir ikonka va bayroq Composeʼda brauzerdagidek chizilishi (piksel boʻyicha), kichik oʻzgarish ham sezilishi |
 | `tests/mirror.test.js` | `web/mirror.js`: qaysi kalitlar native omborga yuboriladi (muharrir qoralamasi va xatolar jurnali yuborilmaydi), 1 MB chegarasi, koʻprik boʻlmasa yoki xato bersa sahifa ishlashda davom etishi |
+| `tests/stored.test.js` | Roʻyxat oʻqilmasa yoki yoʻq boʻlsa: tanlanganlarning shaxsiy nusxalari oʻchirilmaydi, buzilgan matn yangi yozuv ostida yoʻqolmaydi (`….bad` kaliti), sahifa ochilaveradi va hujjat ochadi. Native yarmi: `FavCopiesTest`, `MirrorStoreTest` |
 | `tests/data-parity.test.js` | Sahifa roʻyxatlarni qanday saralashi va tozalashi native ombor sinovlari kutgan javoblar bilan bir xil ekani (`core/data/src/test/resources/web-parity.json`) |
 | `tests/parity/` | Native komponent veb aslidek koʻrinishi (pastga qarang); `compare.test.js` — solishtirish vositasining oʻz sinovi |
 | `tests/textsize.test.js` | Katta shrift mexanizmi: har bir interfeys matni telefon bergan oʻlchamda, 100 % da hech narsa oʻrnatilmaydi, hujjatlar (PDF, Word, Excel, slayd, matn) 100 va 200 % da aynan bir xil, 200 % da saqlangan .docx, .xlsx, .html va .txt 100 % dagi bilan bir xil; manbada mexanizmni chetlab oʻtuvchi oʻlcham boʻlsa — xato. Android jadvallari: `tests/fixtures/font-scale.json` |

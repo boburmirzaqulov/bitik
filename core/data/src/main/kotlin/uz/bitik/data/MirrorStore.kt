@@ -22,6 +22,9 @@ data class MirrorState(
  * earlier (a lost call, a killed process, a full disk, rows derived by an older version of the app) is put right the
  * next time the key is written, and at the latest by the snapshot of the next page start.
  *
+ * Equal also when the page's list is damaged or gone. But then the text that was here is the best one left: it stays beside
+ * the new one ([kept]) until something heals the list with it. The page is never told of it, and no snapshot removes it.
+ *
  * Blocking and not thread-safe: WebMirror calls it on its one thread. Never throws: a failure is counted and reported
  * by place and exception, and the next call starts afresh.
  */
@@ -39,11 +42,11 @@ internal class MirrorStore(
     fun snapshot(values: String): Reconciled? = guarded("snapshot") {
         val now = requireNotNull(JsonText.fields(values)) { "values" }
         var written = 0
-        for (key in dao.keys()) if (key !in now || key !in WebKeys.ALL) guarded("snapshot.key") { if (put(key, null)) written++ }
+        for (key in keys()) if (key !in now || key !in WebKeys.ALL) guarded("snapshot.key") { if (put(key, null)) written++ }
         // each key by itself: one that cannot be written must not keep the others from being written
         for ((key, raw) in now) guarded("snapshot.key") { if (put(key, requireNotNull(JsonText.string(raw)) { "text" })) written++ }
         dao.putInfo(InfoRow(LAST_SNAPSHOT, clock()))
-        Reconciled(dao.keys().size, written)
+        Reconciled(keys().size, written)
     }
 
     fun set(key: String, text: String) { guarded("set") { put(key, text) } }
@@ -53,21 +56,38 @@ internal class MirrorStore(
     /** Reads the whole database: what it answers is what a restart would find. null if that failed. */
     fun state(): MirrorState? = guarded("state") {
         val stores = LinkedHashMap<String, MirrorState.StoreState>()
-        for (key in dao.keys()) dao.load(key)?.let { stores[key] = MirrorState.StoreState(it.count, digest(it.original())) }
+        for (key in keys()) dao.load(key)?.let { stores[key] = MirrorState.StoreState(it.count, digest(it.original())) }
         MirrorState(stores, dao.info(LAST_SNAPSHOT) ?: 0, failures.get())
     }
 
     /** The text of a key as the page stored it, null if there is none. */
     fun text(key: String): String? = guarded("text") { dao.load(key)?.original() }
 
+    /** The last whole text of a list ([WebKeys.KEPT]) that was damaged or lost since; "" if there is none, null if that cannot be told. */
+    fun kept(key: String): String? = guarded("kept") { dao.load(key + BESIDE)?.original() ?: "" }
+
     private val dao get() = database().mirror()
+    private fun keys() = dao.keys().filterNot { it.endsWith(BESIDE) }
+
+    /** [old] is about to give way to a text that is no whole list. Of two such texts the longer one stays: the shorter is a list begun anew. */
+    private fun keep(key: String, old: WebContent) {
+        val text = old.original()
+        if (!WebMapper.isWhole(key, text)) return
+        val had = dao.load(key + BESIDE)
+        if (had != null && had.original().length >= text.length) return
+        val stored = StoredText.of(text)
+        require(stored.stored.length <= WebKeys.MAX_TEXT) { "too long" }
+        dao.write(ContentChange(key + BESIDE, ValueRow(key + BESIDE, stored.stored, stored.quoted)))
+    }
 
     /** Makes the database hold this text (null: nothing) for the key; answers whether it had to be changed. */
     private fun put(key: String, text: String?): Boolean {
         // the page sends neither: a failure here means that the two lists of keys, or the two limits, have come apart
         require(text == null || key in WebKeys.ALL) { "key" }
         val new = text?.takeIf { it.length <= WebKeys.MAX_TEXT }?.let { WebMapper.map(key, it) }?.takeIf { (it.text?.stored?.length ?: 0) <= WebKeys.MAX_TEXT }
-        val change = ContentChange.between(key, dao.load(key), new)
+        val old = dao.load(key)
+        if (old != null && key in WebKeys.KEPT && (text == null || new == null || !WebMapper.isWhole(key, text, orEmpty = true))) keep(key, old)
+        val change = ContentChange.between(key, old, new)
         if (change != null) dao.write(change)
         require(text == null || new != null) { "too long" }          // an old text would be a wrong one: the key is gone, and it is a failure
         return change != null
@@ -82,5 +102,9 @@ internal class MirrorStore(
         null
     }
 
-    private companion object { const val LAST_SNAPSHOT = "lastSnapshot" }
+    private companion object {
+        const val LAST_SNAPSHOT = "lastSnapshot"
+        /** Added to a list's key in web_value. */
+        const val BESIDE = "#kept"
+    }
 }
