@@ -1233,19 +1233,10 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) { /* best-effort cleanup */ }
         }
 
-        /** Deletes copies that no favourite refers to any more (e.g. after an undo window was cut short). */
+        /** Copies that no favourite refers to any more (e.g. after an undo window was cut short): set aside, not deleted (FavCopies.kt). */
         @JavascriptInterface
         public void favPrune(String keepJson) {
-            try {
-                java.util.HashSet<String> keep = new java.util.HashSet<>();
-                JSONArray a = new JSONArray(keepJson);
-                for (int i = 0; i < a.length(); i++) {
-                    Uri u = Uri.parse(a.getString(i));
-                    if (FavProvider.AUTH.equals(u.getAuthority()) && u.getPathSegments().size() == 2) keep.add(u.getPathSegments().get(0));
-                }
-                File[] dirs = FavProvider.root(MainActivity.this).listFiles();
-                if (dirs != null) for (File d : dirs) if (!keep.contains(d.getName())) deleteTree(d);
-            } catch (Exception ignored) { /* best-effort cleanup */ }
+            MirrorHost.prune(MainActivity.this, keepJson);
         }
 
         /** Keeps a picture the page made (web/thumbs.js) under its id. Answers {ok:true} or {error}. The input is

@@ -29,7 +29,7 @@ const line = start => cut.line(page, start), block = start => cut.block(page, st
 function loadPage() {
   const ctx = { localStorage: new Storage(), logErr(where, e) { throw e; } };
   vm.createContext(ctx);
-  vm.runInContext([line('const RKEY ='), line('const TEMP_SOURCE ='), line('const isTempFile ='), line('const loadRecent ='), line('const FKEY ='), line('const loadFav ='), line('const favOf ='),
+  vm.runInContext([line('const BAD ='), block('function stored('), line('const RKEY ='), line('const TEMP_SOURCE ='), line('const isTempFile ='), line('const loadRecent ='), line('const FKEY ='), line('const loadFav ='), line('const favOf ='),
     line('const NBSP ='), block('function foldText('), line("let homeQ = "), line('const nameHit ='), line('const extOf ='), line('const posKey ='), line('const thumbKey ='),
     // the field's handler and the filters of renderFav() and renderRecent(): checked below to be still written like this
     `var api = { posKey, thumbKey, extOf, foldText, isTempFile,

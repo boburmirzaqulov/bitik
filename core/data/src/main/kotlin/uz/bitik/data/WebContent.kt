@@ -12,6 +12,9 @@ internal object WebKeys {
 
     val ALL: Set<String> = setOf(RECENT, FAVOURITES, POSITIONS, THUMBNAILS) + WebSetting.entries.map { it.key }
 
+    /** What only the user can make again: these are never given up for a text that cannot be read. The pictures can be drawn again. */
+    val KEPT: Set<String> = setOf(RECENT, FAVOURITES, POSITIONS)
+
     /**
      * The longest text that is taken, in UTF-16 units: 1 MB, as MAX in web/mirror.js. The page writes some 50 KB at
      * most (favourites have no limit of their own, but this is well over a thousand). At 3 bytes a unit in UTF-8 it still
@@ -102,6 +105,13 @@ internal object WebMapper {
             else -> return WebContent(key, null, StoredText.of(text))
         }
         return WebContent(key, rows, if (rows.text() == text) null else StoredText.of(text))
+    }
+
+    /** Is this text of one of the [WebKeys.KEPT] a list with something in it, all of it readable? The same question as stored() in web/index.html. */
+    fun isWhole(key: String, text: String, orEmpty: Boolean = false): Boolean {
+        val good = if (key == WebKeys.POSITIONS) JsonText.members(text)?.map { it.raw.startsWith("{") }
+            else JsonText.items(text)?.map { !JsonText.string(fieldsOf(it)["uri"]).isNullOrEmpty() }
+        return good != null && good.all { it } && (orEmpty || good.isNotEmpty())
     }
 
     private fun <R> list(text: String, row: (Int, String) -> R): List<R> =

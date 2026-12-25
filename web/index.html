@@ -841,14 +841,32 @@ const IC = {
   music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'
 };
 
+/* ---------- what is stored ----------
+   The recent files and the favourites are lists of records with a uri, the reading positions a map of records. A text that cannot be read, or not all
+   of it, is no empty list: what can be read is shown; the first save keeps the text beside the new one, under key + '.bad', so that it can be healed;
+   and nobody may conclude from such a list what is not needed any more. The journal hears of it once per page, without the text (JSON.parse quotes it). */
+const BAD = '.bad', BAD_MAX = 512 * 1024, badTold = new Set();
+function stored(key, map){
+  const text = localStorage.getItem(key); let v = null; try { v = JSON.parse(text); } catch { /* whole: false */ }
+  const fits = !!v && typeof v === 'object' && Array.isArray(v) === !map, good = x => !!x && typeof x === 'object' && (map || (typeof x.uri === 'string' && x.uri !== ''));
+  const whole = text !== null && fits && Object.values(v).every(good);
+  if (whole) return { v, text, whole };
+  if (text !== null && !badTold.has(key)) { badTold.add(key); logErr(key.split('.')[1] + '.load', { name: 'Damaged', message: `length ${text.length}, records ${fits ? Object.keys(v).length : -1}` }); }
+  return { v: !fits ? (map ? {} : []) : map ? Object.fromEntries(Object.entries(v).filter(e => good(e[1]))) : v.filter(good), text, whole };
+}
+function store(key, v, map){
+  const old = stored(key, map), bad = localStorage.getItem(key + BAD);
+  if (old.text !== null && !old.whole && (bad === null || old.text.length > bad.length)) localStorage.setItem(key + BAD, old.text.slice(0, BAD_MAX));          // fails: then nothing is written over it either
+  localStorage.setItem(key, JSON.stringify(v));
+}
 /* ---------- recent files ---------- */
 const RKEY = 'bitik.recent.v1';
 /* Files handed over by messengers live in their temporary cache: the app loses access to them later,
    so they are shown but never kept in the recent list (Telegram, Telegram X and Telegram-based clients). */
 const TEMP_SOURCE = /^content:\/\/([^/]*(telegram|challegram|nekogram|nekox|plus\.messenger)|uz\.bitik\.muharrir\.fav)/i;
 const isTempFile = f => !!f && TEMP_SOURCE.test(f.uri || '');
-const loadRecent = () => { try { return JSON.parse(localStorage.getItem(RKEY) || '[]').filter(x => !isTempFile(x)); } catch (e) { logErr('recent.load', e); return []; } };
-const saveRecent = list => { try { localStorage.setItem(RKEY, JSON.stringify(list.slice(0, 40))); } catch (e) { logErr('recent.save', e); } if (TH) TH.sync(); };          // TH: a photo's picture leaves with it
+const loadRecent = () => { try { return stored(RKEY).v.filter(x => !isTempFile(x)); } catch (e) { logErr('recent.load', e); return []; } };
+const saveRecent = list => { try { store(RKEY, list.slice(0, 40)); } catch (e) { logErr('recent.save', e); } if (TH) TH.sync(); };          // TH: a photo's picture leaves with it
 function addRecent(f){ if (!f.uri || isTempFile(f)) return; const list = loadRecent().filter(x => x.uri !== f.uri); list.unshift({ uri: f.uri, name: f.name, mime: f.mime, size: f.size, t: Date.now() }); saveRecent(list); }
 /* A row leaves a list: it slides aside and fades, then the rows below close the gap. `done` runs exactly once. */
 function animateOut(li, done){
@@ -993,8 +1011,8 @@ $('#recent').addEventListener('click', e => {
    temporary sources such as Telegram, a private copy kept inside the app. Entries that can no longer be
    opened stay in the list with a warning until the user removes them. */
 const FKEY = 'bitik.fav.v1';
-const loadFav = () => { try { return JSON.parse(localStorage.getItem(FKEY) || '[]'); } catch (e) { logErr('fav.load', e); return []; } };
-const saveFav = l => { try { localStorage.setItem(FKEY, JSON.stringify(l)); } catch (e) { logErr('fav.save', e); } if (TH) TH.sync(); };          // TH: an unstarred file's cover goes
+const loadFav = () => { try { return stored(FKEY).v; } catch (e) { logErr('fav.load', e); return []; } };
+const saveFav = l => { try { store(FKEY, l); } catch (e) { logErr('fav.save', e); } if (TH) TH.sync(); };          // TH: an unstarred file's cover goes
 const CB = new Map(); let cbN = 0;
 window.bitikCb = (id, json) => { const f = CB.get(id); CB.delete(id); if (f) { let v = null; try { v = JSON.parse(json); } catch (e) { logErr('bridge.cb', e); } f(v); } };
 const nativeCall = (method, ...args) => new Promise(res => { const id = 'cb' + (++cbN); CB.set(id, res); try { NATIVE[method](...args, id); } catch (e) { logErr('bridge.' + method, e); CB.delete(id); res(null); } });
@@ -1849,7 +1867,7 @@ const PKEY = 'bitik.pos.v1', POS_MAX = 150;
 const POS_KINDS = new Set(['image', 'pdf', 'docx', 'doc', 'rtf', 'odt', 'odp', 'pptx', 'ppt', 'csv', 'sheet', 'text', 'vsdx', 'xps']);
 // a .tgz was opened as the .tar in it up to 3.12.2, and the places in its files are kept under that name
 const posKey = f => (f.inArchive ? f.inArchive.replace(/\.tgz$/i, '.tar') + '/' : '') + f.name + '|' + (f.size || 0);
-const loadPos = () => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}') || {}; } catch (e) { logErr('pos.load', e); return {}; } };
+const loadPos = () => { try { return stored(PKEY, true).v; } catch (e) { logErr('pos.load', e); return {}; } };
 const posScroller = () => $('#sw') || vbody;          // a sheet scrolls inside its own box
 const posViewShown = () => !!cur && POS_KINDS.has(cur.d.kind) && !vbody.querySelector('.loading,.pw,.info-card');
 function savePos(){
@@ -1871,7 +1889,7 @@ function savePos(){
   else all[k] = rec;
   const keys = Object.keys(all);
   if (keys.length > POS_MAX) keys.sort((a, b) => all[a].t - all[b].t).slice(0, keys.length - POS_MAX).forEach(x => delete all[x]);
-  try { localStorage.setItem(PKEY, JSON.stringify(all)); } catch (e) { logErr('pos.save', e); }
+  try { store(PKEY, all, true); } catch (e) { logErr('pos.save', e); }
 }
 let posT = 0;
 vbody.addEventListener('scroll', () => { clearTimeout(posT); posT = setTimeout(savePos, 300); }, { capture: true, passive: true });
@@ -3862,7 +3880,9 @@ renderFav();
 renderRecent();
 syncBars();
 checkFav();
-try { NATIVE && NATIVE.favPrune && NATIVE.favPrune(JSON.stringify(loadFav().map(x => x.uri))); } catch (e) { logErr('bridge.favPrune', e); }
+/* Private copies that no favourite refers to (an undo window was cut short). Only a list that is there and whole may say so: "[]" is what is left after the
+   last favourite, no text at all is a list that was lost. Nor may a list that was begun anew after damage: it does not know the copies of the old one. */
+try { const f = stored(FKEY); if (NATIVE && NATIVE.favPrune && f.whole && localStorage.getItem(FKEY + BAD) === null) NATIVE.favPrune(JSON.stringify(f.v.map(x => x.uri))); } catch (e) { logErr('bridge.favPrune', e); }
 /* A file opened from another app (Telegram...) is shown by a second Bitik screen with its own page. When the user
    stars a file there, this page is still open with the old lists, so re-read them whenever the stored lists change
    or this screen comes back to the front. */

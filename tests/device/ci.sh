@@ -5,4 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p out && touch out/started        # the emulator booted: a failure from here on is a test failure, not a boot to retry
 (cd ../.. && ./gradlew --console=plain :core:data:connectedDebugAndroidTest)
-exec ./run.sh "$@"
+if [ $# -gt 0 ]; then exec ./run.sh "$@"; fi
+./run.sh
+# On the current Android also how long the app takes to start: a few starts of this build alone, for the job's summary. It
+# judges no number (the machines differ too much), it fails when it cannot measure. Two versions: start-time.yml.
+exec node start-time.js

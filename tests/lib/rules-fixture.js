@@ -25,7 +25,7 @@ function load(src, lang, clock) {
   vm.runInContext([
     'const T = window.I18N.T, logErr = (where, e) => { throw e; }, TH = null, paintThumb = () => {}, syncHome = () => {}; let favAvail = new Map(), favOpen = false;',
     block('const FAM = {', '};'), line('const EXT ='), line('const reg ='), ...page.split('\n').filter(l => l.startsWith("reg('")), block('const MIME = [', '];'), line('const KIND_FAM ='), line('const extOf ='),
-    block('function detect('), line('const tagFor ='), line('const esc ='), line('const fmtSize ='), line('const RKEY ='), line('const TEMP_SOURCE ='), line('const isTempFile ='), line('const loadRecent ='), line('const saveRecent ='), line('function addRecent('),
+    block('function detect('), line('const tagFor ='), line('const esc ='), line('const fmtSize ='), line('const BAD ='), block('function stored('), block('function store('), line('const RKEY ='), line('const TEMP_SOURCE ='), line('const isTempFile ='), line('const loadRecent ='), line('const saveRecent ='), line('function addRecent('),
     line('const WEEKDAYS ='), block('function dayLabel('), block('function recentMeta('), line('const thumbKey ='), line('const tint ='), line('const hhmm ='), line('const STAR_S ='), line('const WARN ='), block('function rowHtml('),
     line("let homeQ = "), line('const nameHit ='), line('let recentShown ='), block('function renderRecent('), line('const FKEY ='), line('const loadFav ='), line('const favOf ='), line('const baseName ='), line('const favLabel ='), line('const TITLE_MAX ='), line('const cleanTitle ='),
     line('const FAV_FOLD ='), block('function renderFav('), line('const PKEY ='), line('const posKey ='), line('const loadPos ='), line('const NBSP ='), block('function foldText('),
