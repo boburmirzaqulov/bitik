@@ -24,10 +24,15 @@ const NAME = (kind, n) => '--' + kind + String(n).replace('.', '-');
 const root = document.documentElement;
 let now = { scale: 1, phone: 1, px: SP };
 
-/* { scale: what the app uses, phone: what the phone is set to, px: one number for each of SP }, or null: nobody to ask */
+/* { scale: what the app uses, phone: what the phone is set to, px: one number for each of SP }, or null: nobody to ask.
+   window.bitikTextSizes is there for the tests: a phone's setting without the rest of a phone (a bridge would switch on what only
+   the app on a phone does). It is in what ships, and is no door for anybody else: under the pages' Content-Security-Policy only the
+   app's own script files run, so nothing that is opened can define a function; an element of a document named like it is an
+   element, not a function, and is not asked (tests/textsize.test.js opens such a document); and whatever answered here could do
+   no more than the phone's settings can: give the text another size, between half and three times its own. */
 function ask(){
   const b = window.BitikAndroid, arg = JSON.stringify(SP);
-  const s = typeof window.bitikTextSizes === 'function' ? window.bitikTextSizes(arg)          // tests only: a phone's setting without the rest of the phone
+  const s = typeof window.bitikTextSizes === 'function' ? window.bitikTextSizes(arg)
     : b && b.textSizes ? b.textSizes(arg) : null;          // the bridge is the WebView's own property of the window: no element takes its place
   if (typeof s !== 'string') return null;
   const a = JSON.parse(s), num = v => typeof v === 'number' && v > 0 && v < 1000;
@@ -35,6 +40,12 @@ function ask(){
      outside is a broken one, and letters of 0.001 or 999 px would be worse than the text as it is */
   const size = (v, i) => num(v) && v >= SP[i] * .5 && v <= SP[i] * 3;
   if (!a || !num(a.scale) || !num(a.phone) || !Array.isArray(a.px) || a.px.length !== SP.length || !a.px.every(size)) throw new Error('not an answer');
+  /* ... and the sizes are what the scale says: with larger text no size is under its sp and one at least is over it (since Android 14
+     the large ones stay while the small ones grow), with smaller text the other way round, and at 100 % each is its sp. The rules
+     go by the scale (data-text) and the letters by the sizes: an answer in which the two disagree would lay the page out for a
+     text that it does not have. Android gives none such. */
+  const way = Math.sign(a.scale - 1), ways = a.px.map((v, i) => Math.sign(v - SP[i]));
+  if (way ? !ways.includes(way) || ways.includes(-way) : ways.some(Boolean)) throw new Error('not an answer');
   return a;
 }
 /* answers whether anything changed. A failure leaves the text as it was (at first: 100 %) and goes to the journal. */
@@ -54,6 +65,9 @@ read();
 window.BitikText = {
   get scale(){ return now.scale; },
   get phone(){ return now.phone; },
+  /* every name that may be set on <html> here. A document that is shown inside the page has them taken away again at its root
+     (index.html, showWordHtml): they are the interface's, and a var() in a file must not find them. */
+  get names(){ return SP.flatMap(n => [NAME('sp', n), NAME('x', n)]); },
   /* answers whether anything changed (the Android side writes it into the log: MainActivity.syncText) */
   refresh(){ const changed = read(); if (changed) document.dispatchEvent(new CustomEvent('bitik:text', { detail: { scale: now.scale } })); return changed; }
 };

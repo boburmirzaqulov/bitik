@@ -50,8 +50,9 @@ Below 80 % the smallest letters (10 sp) would fall under 8 px, the least a WebVi
 | a word that is broken only if it must be | `overflow-wrap:break-word`. `anywhere` also lets a flex item shrink to one letter |
 
 - `@media` does not know the text size. A container query in `em` does: it counts in letters of the container's own size. "420 px, times what
-  14 sp grow by" is a container with `container-type:inline-size;font-size:var(--sp14,14px)` and `@container (max-width:29.99em)`
-  (30 × 14 = 420). Below 100 % it gives way earlier, so keep the `@media` rule beside it.
+  14 sp grow by" is `:root[data-text="larger"] .x{container:x/inline-size;font-size:var(--sp14,14px)}` and
+  `@container x (max-width:29.99em)` (30 × 14 = 420), with the `@media` rule beside it, which alone decides at 100 % and below. The
+  container stands behind the mark because its font size is inherited: give every child of it the body's size back, or a size of its own.
 - **Not** following: icons, switches, paddings, gaps, borders, radii, and everything inside a document. A document starts at
   `.zin` (viewer) and `.doc` (editor), which reset the inherited size to a plain px. What the app draws on the page itself (page number in
   the corner, column letters, slide number, page break) is part of the page.
@@ -60,9 +61,9 @@ Below 80 % the smallest letters (10 sp) would fall under 8 px, the least a WebVi
   `rem`, `text-size-adjust`, `<font>`, a `font-size` attribute, and a size that a script sets or puts together in any way.
 - **At 100 % the CSS is the text of 3.11.0.** Everything that is not behind a `data-text` mark, a container query in `em` that cannot
   match at 100 %, or a factor that is exactly 1 there, is what it was before large text, apart from the notation
-  `var(--spN,Npx)` and a `height` that became a `min-height` with the same number. `tests/lib/css-at-100.js` holds the editor, the
-  licences page, the language menu and Settings/Diagnostika to that, rule by rule, against `tests/fixtures/css-at-100/`; the home page
-  and the shared pieces are laid over `tests/fixtures/index-3.11.0.css` in `tests/largetext-home.test.js`. Why so strict: a
+  `var(--spN,Npx)` and a `height` that became a `min-height` with the same number. `tests/lib/css-at-100.js` holds every sheet, the
+  whole of `web/index.html` with its `style="…"` included, to that, rule by rule, against `tests/fixtures/css-at-100/` (the text of
+  3.11.0 as released, commit 22a5617); each allowed difference stands there with its reason. Why so strict: a
   `min-height:33px` read off a render at the test machine's pixel ratio of 1 made a tab 32.67 → 33 px on every real phone (their
   line boxes are fractions of a px), and `padding:max(…)` took every button's padding away on a WebView that cannot compute it.
 - **Older WebViews.** `@container` needs WebView 105: an older one drops the rule, so there the layout for large text rests on the
@@ -70,9 +71,11 @@ Below 80 % the smallest letters (10 sp) would fall under 8 px, the least a WebVi
   fall back to an earlier declaration of the same property: it becomes `unset`. Version 3.11.0 already needs `:has()` (105) and
   `color-mix` (111) elsewhere, so the oldest WebView on which the pages are right is what it was.
 - A document shown inside the page (Word saved as HTML) brings class names, ids and CSS variables of its own. `showWordHtml` gives
-  its class names and variables a prefix (`bd-`), so that a `class="note"` in a file does not take the app's rule for `.note`, and its
-  `var(--sp30,12px)` does not find the app's sizes; an id is renamed only where an element of the app has the same one. Write nothing
-  that relies on a class of a document.
+  its class names a prefix (`bd-`), so that a `class="note"` in a file does not take the app's rule for `.note`; the file's own
+  `[class…]` rules are pointed at the original value, kept in `data-bd-class`. The app's `--spN` and `--xN` are reset on `.zin`, so that no
+  `var(--sp30,12px)` of a file finds them. An id is renamed only where an element of the app has the same one. Write nothing that
+  relies on a class of a document. A rule for larger text that reaches into the viewer needs a class in its selector
+  (`.pgwrap #pgNow`).
 - `CssDriftTest` compares the CSS as it is at 100 %: `var(--sp15,15px)` counts as `15px`, `calc(36px * var(--x10,1))` as `36px`. A calc
   with something else in it (`vw`, `%`) stays as it is written and needs its line in `CssSizeMap.kt`. If a `height` becomes a
   `min-height`, its line moves too; a new selector or `@container` needs one.
@@ -95,7 +98,8 @@ Below 80 % the smallest letters (10 sp) would fall under 8 px, the least a WebVi
 **At 100 %, compare at a phone's pixel ratio, and with a second font.** A comparison of the boxes before and after at the test
 machine's ratio of 1 proves nothing about phones: 0 of 521 states differed there while 374 differed at 2.625 and 3
 (`--force-device-scale-factor`, `app.phoneArgs` in `tests/lib/app.js`), and as many with `--ui` forced to Roboto. `tests/lib/at-100.js`
-walks the states of a page and compares every box with another build's; each large-text test file keeps one such check.
+walks the states of a page (the viewer's too: `--part viewer`, `--sizes` for the font sizes) and compares every box with another
+build's; each large-text test file keeps one such check.
 
 ```js
 const L = require('./lib/textsize');

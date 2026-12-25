@@ -417,8 +417,10 @@ const innerWidth = page => page.viewportSize().width;
 const FILES = ['web/index.html', 'web/licenses.html', 'web/i18n-core.js'];
 
 test('at 100 % the rules of Settings, Diagnostika, the language menu and the licences page are those of the version before large text', () => {
-  // the sources are read: what is not behind :root[data-text="larger"] or "smaller" is the text of 8db2da0 (tests/lib/css-at-100.js
-  // says why the text is compared and not only the boxes, and lists the differences that are allowed, each with its reason)
+  // the sources are read: what is not behind :root[data-text="larger"] or "smaller" is the text of 3.11.0 (tests/lib/css-at-100.js
+  // says why the text is compared and not only the boxes, and lists the differences that are allowed, each with its reason).
+  // web/index.html is compared as a whole; what is broken below is its rules of Settings and Diagnostika (the viewer's are
+  // broken in tests/largetext-viewer.test.js)
   for (const file of FILES) assert.deepEqual(C.check(file), [], file);
   // ... and that comparison can fail: each of these was in the sources once, or could be written tomorrow
   const broken = [
@@ -438,16 +440,16 @@ test('at 100 % the rules of Settings, Diagnostika, the language menu and the lic
   }
 });
 
-/* The boxes, on a phone's screen. The rules above are equal to those of 8db2da0 up to what css-at-100.js allows (a height that
+/* The boxes, on a phone's screen. The rules above are equal to those of 3.11.0 up to what css-at-100.js allows (a height that
    became a least height, the mark, a rule for a container that is one only with larger text); here the pages are laid out with
-   exactly the rules of 8db2da0 in their place and compared, box by box, with themselves as they are. With 2.625 and 3 device px
+   exactly the rules of 3.11.0 in their place and compared, box by box, with themselves as they are. With 2.625 and 3 device px
    to the px and with Roboto as well as the interface's font, because that is where a rule that is "equal at 100 %" on this
    machine is not: tests/lib/at-100.js tells how a tab was a third of a px higher on such a phone and on no test machine. */
 test('at 100 % Settings, the language menu, Diagnostika and the licences page are laid out as with the rules before large text: 2.625 and 3 device px, two fonts', T, async () => {
   await browser.close();          // one browser at a time: each of these has its own window and pixel ratio
   try {
     // (Two of the twelve combinations of ratio, font and width that lib/at-100.js walks through when it is run by hand, where
-    // it also has the real build of 8db2da0 to compare with: these keep the suite short and have both ratios and both fonts.)
+    // it also has the real build of 3.11.0 to compare with: these keep the suite short and have both ratios and both fonts.)
     const base = A.baseVariants(), walked = [];
     for (const [dpr, width, font] of [[3, 320, 'golos'], [2.625, 360, 'roboto']]) {
       const now = {}, was = {}, opts = { dpr, width, font, langs: ['ru', 'kaa'], dark: false };

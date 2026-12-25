@@ -2,7 +2,8 @@
 /* The interface follows the phone's font size, the documents do not (web/textsize.js, docs/large-text.md):
    1. the sources: every font size of the interface is written so that it follows, and the documents' own are listed here;
    2. the sizes: exactly Android's on every screen, in the first frame, and after a change while the page is open;
-   3. the documents: the same at 100 % and 200 %, for every kind of file, and still open after the change;
+   3. the documents: the same at 100 % and 200 %, for every kind of file, and still open after the change; a file that is saved
+      is the same file;
    4. the judge that the screens' own tests use (tests/lib/textsize.js) finds what it is there to find. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -180,17 +181,42 @@ test('the guard notices a font size that bypasses the mechanism, wherever it is 
     + '<script>const size = getComputedStyle(e).fontSize, same = a.fontSize === b.fontSize;</script>'), []);
 });
 
-test('the Android side: no text zoom for the pages, a new font size does not restart the two screens, the page is told wherever a change can show', () => {
-  const manifest = read('app/src/main/AndroidManifest.xml'), main = read('app/src/main/java/uz/bitik/muharrir/MainActivity.java');
-  for (const name of ['MainActivity', 'OpenActivity']) assert.match(new RegExp(`android:name="\\.${name}"[^>]*android:configChanges="([^"]*)"`).exec(manifest)[1], /\|fontScale\b/, name);
-  assert.deepEqual(main.match(/setTextZoom\([^)]*\)/g), ['setTextZoom(100)'], 'a text zoom enlarges the documents too');
+/** Java without its comments: a call that stands in a comment is no call. Strings stay as they are, with what is in them. */
+const javaCode = s => s.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\/\/[^\n]*|\/\*[^]*?\*\//g, m => m[0] === '/' ? m.replace(/[^\n]/g, '') || ' ' : m);
+/** What is wrong with the Android side, read off its sources (the behaviour itself is tested on a device: tests/device). */
+function androidSide(manifestXml, mainJava) {
+  const bad = [], manifest = manifestXml.replace(/<!--[^]*?-->/g, ''), main = javaCode(mainJava);
+  const need = (ok, what) => { if (!ok) bad.push(what); };
+  for (const name of ['MainActivity', 'OpenActivity']) { const m = new RegExp(`android:name="\\.${name}"[^>]*android:configChanges="([^"]*)"`).exec(manifest); need(m && /\|fontScale\b/.test(m[1]), `${name}: a new font size restarts the screen`); }
+  need(JSON.stringify(main.match(/setTextZoom\([^)]*\)/g)) === '["setTextZoom(100)"]', 'setTextZoom(100), once: a text zoom enlarges the documents too');
   // Android 7 does not always call onConfigurationChanged for a new font size (MainActivity.syncText says why): the application's
   // callback, onResume and the window focus look too
-  const body = name => new RegExp(`\\n    (?:public |protected |private )?void ${name}\\([^]*?\\n    }\\n`).exec(main)[0];
-  for (const [name, call] of [['onConfigurationChanged', 'syncText("changed", c)'], ['onResume', 'syncText("resume", null)'], ['onWindowFocusChanged', 'syncText("focus", null)']]) assert.ok(body(name).includes(call), name);
-  assert.match(main, /registerComponentCallbacks\(textWatch\)/); assert.match(main, /unregisterComponentCallbacks\(textWatch\)/);
-  assert.match(main, /public void onConfigurationChanged\(Configuration c\) \{ syncText\("application", c\); \}/);
-  assert.match(body('syncText'), /web\.evaluateJavascript\(REFRESH_TEXT,/);
+  const body = name => (new RegExp(`\\n    (?:public |protected |private )?void ${name}\\([^]*?\\n    }\\n`).exec(main) || [''])[0];
+  for (const [name, call] of [['onConfigurationChanged', 'syncText("changed", c)'], ['onResume', 'syncText("resume", null)'], ['onWindowFocusChanged', 'syncText("focus", null)']]) need(body(name).includes(call), `${name} does not call ${call}`);
+  need(/(?<!un)registerComponentCallbacks\(textWatch\)/.test(main) && /unregisterComponentCallbacks\(textWatch\)/.test(main), 'the application\'s callback is not registered, or not taken away');
+  need(/public void onConfigurationChanged\(Configuration c\) \{ syncText\("application", c\); \}/.test(main), 'the application\'s callback does not call syncText("application", c)');
+  need(/web\.evaluateJavascript\(REFRESH_TEXT,/.test(body('syncText')), 'syncText does not ask the page');
+  return bad;
+}
+test('the Android side: no text zoom for the pages, a new font size does not restart the two screens, the page is told wherever a change can show', () => {
+  const manifest = read('app/src/main/AndroidManifest.xml'), main = read('app/src/main/java/uz/bitik/muharrir/MainActivity.java');
+  assert.deepEqual(androidSide(manifest, main), []);
+  /* ... and what is asked for must be code: each of these lines put into a comment (or taken out) is noticed. A source that
+     only names the call in a comment passed here once. */
+  const without = (text, piece, other) => { assert.equal(text.split(piece).length, 2, 'once in the source: ' + piece); return text.replace(piece, other); };
+  for (const [piece, other, message] of [
+    ['if (hasFocus) syncText("focus", null);', '// if (hasFocus) syncText("focus", null);', /onWindowFocusChanged does not call/],
+    ['syncText("resume", null);', '/* syncText("resume", null); */', /onResume does not call/],
+    ['syncText("changed", c);', '/* was:\n        syncText("changed", c);\n        */', /onConfigurationChanged does not call/],
+    ['s.setTextZoom(100);', '// s.setTextZoom(100);', /setTextZoom\(100\), once/],
+    ['s.setTextZoom(100);', 's.setTextZoom(100); s.setTextZoom(fontPercent);', /setTextZoom\(100\), once/],
+    ['getApplicationContext().registerComponentCallbacks(textWatch);', '// getApplicationContext().registerComponentCallbacks(textWatch);', /callback is not registered/],
+    ['{ syncText("application", c); }', '{ /* syncText("application", c); */ }', /does not call syncText\("application", c\)/],
+    ['web.evaluateJavascript(REFRESH_TEXT,', '// web.evaluateJavascript(REFRESH_TEXT,\n        web.evaluateJavascript("0",', /syncText does not ask the page/],
+  ]) assert.match(androidSide(manifest, without(main, piece, other)).join('\n'), message, other);
+  // a comment that names a call, or a string with "//" in it, is not taken for code or for a comment
+  assert.equal(javaCode('a("http://x"); // b();\nc(\'"\'); /* d();\n e(); */ f("/* g */");'), 'a("http://x");  \nc(\'"\'); \n f("/* g */");');
+  assert.match(androidSide(manifest.replace(/(android:name="\.MainActivity"[^>]*)\|fontScale"/, '$1"><!-- |fontScale" --'), main).join('\n'), /MainActivity: a new font size restarts the screen/);
   // what the Android side runs in the page, run here: it asks the page to fetch its sizes again and says what came of it
   const script = /REFRESH_TEXT = ("[^]*?");\n/.exec(main)[1].split(/"\s*\+\s*"/).join('').slice(1, -1);
   const run = BitikText => new Function('window', 'return ' + script)({ BitikText });
@@ -290,10 +316,30 @@ test('without a phone, and on a phone at 100 %, nothing is set; a phone that ans
   for (const answer of ['"{"', '"{}"', '"null"', 'JSON.stringify({ scale: 1.3, phone: 1.3, px: [1, 2] })', 'JSON.stringify({ scale: 1.3, phone: 1.3, px: JSON.parse(s).map(() => -1) })', 'JSON.stringify({ scale: 1.3, phone: 1.3, px: JSON.parse(s).map(() => "x;}*{display:none") })', '(() => { throw new Error("Java exception") })()',
     // sizes that are numbers and cannot be sizes: letters of a fraction of a px, or of several times what 200 % makes of them
     'JSON.stringify({ scale: 1.3, phone: 1.3, px: JSON.parse(s).map(n => .001) })', 'JSON.stringify({ scale: 1.3, phone: 1.3, px: JSON.parse(s).map(n => 999) })',
-    'JSON.stringify({ scale: 1.3, phone: 1.3, px: JSON.parse(s).map(n => n * .49) })', 'JSON.stringify({ scale: 1.3, phone: 1.3, px: JSON.parse(s).map((n, i) => i === 40 ? n * 3.01 : n * 1.3) })'])
-    assert.equal(await page.evaluate(a => { window.bitikTextSizes = new Function('s', 'return ' + a); BitikText.refresh(); return getComputedStyle(document.body).fontSize; }, answer), '27px', answer);
+    'JSON.stringify({ scale: 1.3, phone: 1.3, px: JSON.parse(s).map(n => n * .49) })', 'JSON.stringify({ scale: 1.3, phone: 1.3, px: JSON.parse(s).map((n, i) => i === 40 ? n * 3.01 : n * 1.3) })',
+    // a scale and sizes that say different things: larger text with the sizes of 100 % (the mark for the rules alone), 100 % or
+    // smaller text with larger sizes, larger text with one size under its sp, smaller text with the sizes of 100 %
+    'JSON.stringify({ scale: 2, phone: 2, px: JSON.parse(s) })', 'JSON.stringify({ scale: 1, phone: 1, px: JSON.parse(s).map(n => n * 1.3) })', 'JSON.stringify({ scale: .85, phone: .85, px: JSON.parse(s).map(n => n * 1.3) })',
+    'JSON.stringify({ scale: 1.3, phone: 1.3, px: JSON.parse(s).map((n, i) => i === 3 ? n * .9 : n * 1.3) })', 'JSON.stringify({ scale: .85, phone: .85, px: JSON.parse(s) })', 'JSON.stringify({ scale: 1, phone: 1, px: JSON.parse(s).map((n, i) => i === 3 ? n + .5 : n) })'])
+    assert.deepEqual(await page.evaluate(a => { window.bitikTextSizes = new Function('s', 'return ' + a); return [BitikText.refresh(), getComputedStyle(document.body).fontSize, document.documentElement.dataset.text, BitikText.scale]; }, answer), [false, '27px', 'larger', 2], answer);
   assert.ok((await page.evaluate(() => BitikErr.entries().map(e => e.w))).includes('textsize'), 'the journal says so');
   await page.context().close();
+  // the same at the start, on a page that has nothing yet: larger text with the sizes of 100 % leaves it at 100 %, without the mark
+  page = await app.open(browser, 'index.html', { ...PHONE, seed: 'window.bitikTextSizes = s => JSON.stringify({ scale: 2, phone: 2, px: JSON.parse(s) });' });
+  assert.deepEqual(await page.evaluate(() => [document.documentElement.getAttribute('style'), document.documentElement.getAttribute('data-text'), getComputedStyle(document.body).fontSize, BitikText.scale]), [null, null, '15px', 1]);
+  await page.context().close();
+});
+
+test('every answer of Android\'s own tables is one that the page takes: the scale and the sizes agree in each', () => {
+  // what web/textsize.js asks of an answer, asked of the fixture (made by Android's own classes: tests/lib/font-scale-fixture.js)
+  let n = 0;
+  for (const [android, tables] of Object.entries(L.FIXTURE.dp)) for (const [scale, px] of Object.entries(tables)) {
+    const way = Math.sign(scale - 1), ways = px.map((v, i) => Math.sign(v - L.FIXTURE.sp[i])); n++;
+    assert.ok(way ? ways.includes(way) && !ways.includes(-way) : !ways.some(Boolean), `Android ${android} at ${scale}`);
+  }
+  assert.ok(n >= 27, n + ' tables');
+  // since Android 14 the large sizes stay where they are while the small ones grow: "every size is larger" would refuse a real phone
+  assert.equal(L.table(1.15)[30], 30); assert.ok(L.table(1.15)[14] > 14);
 });
 
 test('the page asks the Android bridge, with its own object', T, async () => {
@@ -329,7 +375,7 @@ test('every size the page asks for is in Android\'s table of the tests, and the 
 
 /* sample, what of it is a document's content, and a place to scroll to */
 const FILES = [
-  ['qidiruv.pdf', '.pdfpage'], ['qidiruv.docx', '.docxhost'], ['oqish.docx', '.docxhost'], ['lex.doc', '.paper'], ['taqlid.doc', '.paper'], ['xat.rtf', '.paper'], ['normal.xlsx', 'table.grid'], ['kop-varaq.xlsx', 'table.grid'],
+  ['qidiruv.pdf', '.pdfpage'], ['qidiruv.docx', '.docxhost'], ['oqish.docx', '.docxhost'], ['lex.doc', '.paper'], ['taqlid.doc', '.paper'], ['qoida.doc', '.paper'], ['xat.rtf', '.paper'], ['normal.xlsx', 'table.grid'], ['kop-varaq.xlsx', 'table.grid'],
   ['qidiruv.txt', '.code,.paper'], ['data.json', '.code'], ['evil.pptx', '.pptxhost,.slides'], ['taqdimot.pptx', '.pptxhost,.slides'], ['foto-kichik.jpg', '.imgstage'], ['evil.html', 'html']          // a page of its own in a frame
 ];
 /** The document as drawn: every box and font size of its content relative to the document's own corner. */
@@ -396,6 +442,51 @@ test('a document that uses the app\'s own names keeps its own look: classes, CSS
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#vbody .paper [data-t="btn"]')).borderTopWidth), '0px', 'no frame of the app\'s button');
   assert.deepEqual(page.errors, []);
   await page.context().close();
+});
+
+test('a document whose rules ask for a class by attribute, hide a variable behind a comment or reach for the app\'s text sizes looks as it did in 3.11.0, at every font size', T, async () => {
+  const page = await L.openAt(browser, 'index.html', 1, PHONE);
+  await app.openFile(page, 'qoida.doc', 300); await page.waitForSelector('#vbody .paper [data-k="m1"]');
+  /* of each marked paragraph: the size and weight of its letters, whether they slant, the space between them, and its width where it is not the page's */
+  const look = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#vbody .paper [data-k]')].map(e => { const c = getComputedStyle(e), wide = e.getBoundingClientRect().width, all = e.parentNode.clientWidth - 44;
+    return [e.dataset.k, [c.fontSize, c.fontWeight, c.fontStyle === 'italic' ? 'italic' : '', c.letterSpacing === 'normal' ? '' : 'spaced ' + c.letterSpacing, wide < all - 1 ? 'wide ' + wide + 'px' : ''].filter(Boolean).join(' ')]; })));
+  /* What 3.11.0 shows (its build, the same screen), where the file's names were left alone and the app had no text sizes to find.
+     A paragraph's own 10 px where no rule of the file applies, 12 px where a var() of the file finds nothing and its fallback counts. */
+  const WAS = {
+    // [class^="Mso"], [class~="keep"], p[class="exact"], [class*="art"], [class$="oxirgi"], [class|="til"], [class="ikki  soz"] (two spaces), [class="KATTA" i]
+    starts: '20px 700', word: '22px 700', exact: '24px 700', part: '10px 700 spaced 3px', ends: '26px 700', dash: '28px 700', two: '30px 700', case: '32px 700',
+    // no rule for it: not [class*="d-"], [class$="-x"] or [class^="bd-"] either, which the new names of the classes would answer to;
+    // [class*="b"] is for the one class with a b in it; without a class: p:not([class]), no p[class]; class="": [class=""]
+    none: '10px 700', letter: '34px 700', bare: '10px 400 italic', empty: '38px 700',
+    // {/*c*/--pc:23px;font-size:var(--pc,12px)}: the file's own variable
+    x8: '23px 700',
+    // the app's --sp30, --x10, --sp20, --sp16, --x16 asked for as var(/**/--sp30,12px), \76 ar(...), VAR( ... ), through a variable of
+    // the file, in a calc(), in the short form `font`, and inherited on purpose (on the page: body{--sp20:inherit}; on the element)
+    v1: '12px 700', v2: '12px 700', v3: '12px 700', v4: '12px 700', v5: '10px 700 wide 100px', v6: '12px 700', inh: '12px 700', v7: '12px 700', v8: '10px 700 wide 50px',
+    // body{--sp24:21px}: a variable of the file with one of the app's names is the file's
+    own24: '21px 700',
+    // the same in style="...", and a variable of the element's own
+    i1: '12px 400 italic', i2: '12px 400 italic', i3: '12px 400 italic', i4: '13px 400 italic',
+    // 50cqw: half of the screen, whether the viewer is a container (larger text) or not; a rule in @media
+    cq: '10px 700 wide 180px', m1: '12px 700',
+  };
+  for (const [scale, android] of [[1, 15], [2, 15], [2, 13], [1.3, 15], [.85, 15]]) { await L.setPhone(page, scale, { android }); assert.deepEqual(await look(), WAS, `at ${scale} (Android ${android})`); }
+  /* Why no spelling of var() finds the app's sizes: at the root of the document none of them is there. Every name that the page
+     has on <html> at 200 % (and at 85 %) is one that BitikText.names lists, and is nothing on .zin; on the page and below there is
+     the one that the file itself gave a value (body{--sp24:21px}), with the file's value. */
+  for (const scale of [2, .85]) {
+    await L.setPhone(page, scale);
+    const names = await page.evaluate(() => { const set = [...document.documentElement.style].filter(n => n.startsWith('--')), of = sel => { const c = getComputedStyle(document.querySelector(sel)); return set.filter(n => c.getPropertyValue(n) !== '').map(n => n + ':' + c.getPropertyValue(n).trim()); };
+      return { set: set.length, unlisted: set.filter(n => !BitikText.names.includes(n)), body: of('#vbody').length, zin: of('#vbody .zin'), paper: of('#vbody .paper'), last: of('#vbody .paper p:last-child') }; });
+    assert.ok(names.set >= 100 && names.body === names.set, `at ${scale}: ${names.set} names on <html>, ${names.body} of them reach the viewer's body`);
+    assert.deepEqual([names.unlisted, names.zin, names.paper, names.last], [[], [], ['--sp24:21px'], ['--sp24:21px']], 'at ' + scale);
+  }
+  // opened at 200 % it is the same
+  const big = await L.openAt(browser, 'index.html', 2, PHONE);
+  await app.openFile(big, 'qoida.doc', 300); await big.waitForSelector('#vbody .paper [data-k="m1"]');
+  assert.deepEqual(await big.evaluate(() => Object.fromEntries([...document.querySelectorAll('#vbody .paper [data-k]')].map(e => [e.dataset.k, getComputedStyle(e).fontSize]))), Object.fromEntries(Object.entries(WAS).map(([k, v]) => [k, v.split(' ')[0]])));
+  assert.deepEqual([...page.errors, ...big.errors], []);
+  await page.context().close(); await big.context().close();
 });
 
 test('a document with an element named like a hook of the page cannot switch the font size off', T, async () => {
@@ -490,6 +581,57 @@ test('the cover picture of a favourite is drawn as at 100 %', T, async () => {
     const b = [...n.store.values()][0].bytes; await n.page.context().close(); return b;
   };
   assert.ok((await cover(1)).equals(await cover(2)), 'another picture at 200 %');
+});
+
+/* What is saved is a document: the same file at any font size of the phone. From the editor a Word file, a web page and plain
+   text; from the viewer a sheet that was edited. A .docx and an .xlsx are zip files: entry by entry, in their order, without the
+   moment of saving that is written into them. */
+const JSZip = require(path.join(app.ASSETS, 'jszip.min.js'));
+async function entries(bytes) {
+  const zip = await JSZip.loadAsync(bytes), out = [];
+  for (const name of Object.keys(zip.files)) out.push([name, (await zip.files[name].async('nodebuffer')).toString('latin1').replace(/(<dcterms:(created|modified)[^>]*>)[^<]*/g, '$1')]);
+  return out;
+}
+const WRITTEN = '<h1>Şartnoma</h1><p>Oddiy matn, <b>qalin</b>, <i>yotiq</i>, <span style="font-size:11pt">mayda</span> va <span style="font-size:20pt">katta</span>; <a href="https://example.uz/a">havola</a>.</p>'
+  + '<h2>Böl<span style="font-family:Arial">im</span></h2><ul><li>bir</li><li>ikki</li></ul><ol><li>birinçi</li></ol><blockquote>Iqtibos</blockquote>'
+  + '<table><tbody><tr><td>Katak</td><td style="text-align:right">12 000</td></tr><tr><td colspan="2">Jami</td></tr></tbody></table>'
+  + `<div class="pb" contenteditable="false"></div><p style="text-align:center"><img src="${'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}" style="width:120px;height:60px"></p><h3>Oxiri</h3><p>Sönggi xatboşi.</p>`;
+test('a saved file is the same at 200 % as at 100 %: .docx entry by entry, .html and .txt to the byte, and an edited sheet', T, async () => {
+  const saved = async (page, click) => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), click()]); return [d.suggestedFilename(), fs.readFileSync(await d.path())]; };
+  const all = {};
+  for (const scale of [1, 2]) {
+    const out = all[scale] = {};
+    const page = await L.openAt(browser, 'editor.html', scale, PHONE);
+    await page.evaluate(html => { const d = document.querySelector('#doc'); d.innerHTML = html; d.dispatchEvent(new Event('input', { bubbles: true })); }, WRITTEN);
+    await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => BitikText.scale), scale, 'the editor has the phone\'s font size');
+    await page.click('[data-tab="file"]');
+    for (const kind of ['Docx', 'Html', 'Txt']) { const [name, bytes] = await saved(page, () => page.click(`.big[data-act="save${kind}"]`)); assert.match(name, new RegExp('\\.' + kind.toLowerCase() + '$')); out[kind] = bytes; await page.waitForTimeout(300); }
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+    // the viewer: a cell of a sheet is changed and the sheet saved (420 dp: the button over the table says what it does)
+    const sheet = await L.openAt(browser, 'index.html', scale, { viewport: { width: 420, height: 860 } });
+    await app.openFile(sheet, 'normal.xlsx', 300); await sheet.waitForSelector('table.grid td[data-a]');
+    await sheet.click('#editBtn'); await sheet.waitForSelector('.editbar');
+    await sheet.locator('table.grid td[data-a]').first().click(); await sheet.waitForSelector('#cellIn');
+    await sheet.fill('#cellIn', 'Yangi qiymat'); await sheet.click('#cellOk');
+    const [name, bytes] = await saved(sheet, () => sheet.click('#editBtn')); assert.equal(name, 'normal.xlsx'); out.Xlsx = bytes;
+    assert.deepEqual(sheet.errors, []);
+    await sheet.context().close();
+  }
+  const [was, now] = [all[1], all[2]];
+  assert.ok(now.Txt.equals(was.Txt), 'the .txt'); assert.ok(now.Html.equals(was.Html), 'the .html');
+  assert.match(was.Txt.toString(), /Şartnoma[^]*12 000[^]*Sönggi xatboşi/); assert.match(was.Html.toString(), /<h1>Şartnoma<\/h1>[^]*font-size:11pt[^]*class="pb"/);
+  for (const kind of ['Docx', 'Xlsx']) {
+    const a = await entries(was[kind]), b = await entries(now[kind]);
+    assert.deepEqual(b.map(e => e[0]), a.map(e => e[0]), `the entries of the .${kind.toLowerCase()}`);
+    for (let i = 0; i < a.length; i++) assert.ok(a[i][1] === b[i][1], `${a[i][0]} of the .${kind.toLowerCase()} is another at 200 %`);
+  }
+  // ... and these are the files that were meant: the document's own sizes (half points), its picture, the cell that was typed
+  const docx = Object.fromEntries(await entries(was.Docx)), xlsx = Object.fromEntries(await entries(was.Xlsx));
+  assert.match(docx['word/document.xml'], /<w:sz w:val="22"\/>[^]*<w:sz w:val="40"\/>/); assert.ok(Object.keys(docx).some(n => /^word\/media\//.test(n)), Object.keys(docx).join());
+  assert.match(docx['docProps/core.xml'], /<dcterms:created[^>]*><\/dcterms:created>/, 'the moment of saving is what was left out');
+  assert.ok(Object.values(xlsx).some(x => x.includes('Yangi qiymat')), Object.keys(xlsx).join());
 });
 
 /* ================= Diagnostika ================= */
