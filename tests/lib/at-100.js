@@ -163,16 +163,9 @@ async function walk(see, { dpr = 1, width = 360, height = HIGH, font = 'golos', 
       });
       /* A document is drawn in steps (the slides of a presentation one after the other, a picture when it is decoded), and the page says
          "shown" before the last: the document is looked at when nothing has been added to it for a moment. */
-      /* The document before stays on the page until the next one takes its place, and to a slow machine that wait can look over
-         before it has begun: CI once measured the table in the place of the text after it (829 boxes, the table's). So what is on the
-         page is marked, and the next document is there when the mark is gone. */
-      const opened = async (file, opts) => {
-        await page.evaluate(() => { for (const e of document.querySelector('#vbody').children) e.setAttribute('data-before', ''); });
-        await n.open(file, opts);
-        await page.waitForFunction(() => !document.querySelector('#vbody > [data-before], #vbody .loading'));
-      };
+      const mark = () => page.evaluate(() => { for (const e of document.querySelector('#vbody').children) e.setAttribute('data-before', ''); });
       const show = async (file, opts) => {
-        await opened(file, opts);
+        await n.open(file, opts);
         await page.evaluate(async () => { const v = document.querySelector('#vbody'), count = () => v.getElementsByTagName('*').length + [...v.querySelectorAll('img')].filter(i => i.complete).length;
           for (let was = -1, same = 0, i = 0; same < 2 && i < 100; i++) { const now = count(); same = now === was ? same + 1 : 0; was = now; await new Promise(r => setTimeout(r, 60)); } });
       };
@@ -181,7 +174,7 @@ async function walk(see, { dpr = 1, width = 360, height = HIGH, font = 'golos', 
       const find = async q => { await row('find'); await page.fill('#findIn', q); await page.waitForTimeout(350); await page.evaluate(() => { const t = document.querySelector('.toast'); if (t) t.hidden = true; }); };
       // the page counter leaves by itself after 2.5 s: its timer is taken away, so it stays; the zoom percentage is shown as while zooming
       const counter = text => page.evaluate(t => { for (let i = setTimeout(() => {}); i > 0; i--) clearTimeout(i); const p = document.querySelector('#pgPill'); p.classList.add('show'); p.querySelector('#pgLbl').textContent = t; const h = document.querySelector('#zHud'); h.textContent = '125%'; h.classList.add('show'); }, text);
-      const card = async (file, name) => { await opened(file, { name }); await page.waitForSelector('.info-card,.audio-card,.pw'); };
+      const card = async (file, name) => { await n.open(file, { name }); await page.waitForSelector('.info-card,.audio-card,.pw'); };
       const cell = () => page.locator('table.grid td[data-a]').first().click();
       await each(page, async at => {
         const see = async (what, arrange) => { await tidy(); if (arrange) await arrange(); await look(page, `viewer: ${what} ${at}`); };
@@ -205,7 +198,9 @@ async function walk(see, { dpr = 1, width = 360, height = HIGH, font = 'golos', 
         await cell(); await page.waitForSelector('#cellIn'); await look(page, `viewer: sheet being edited, a cell typed in ${at}`);
         await page.fill('#cellIn', 'Yangi qiymat'); await page.click('#cellOk'); await page.click('#editDone'); await page.waitForSelector('.dlg');
         await look(page, `viewer: sheet, unsaved changes ${at}`);
-        await page.locator('.dlg .acts button').nth(1).click(); await page.waitForFunction(() => !document.querySelector('.editbar,.dlg,.loading') && document.querySelector('table.grid'));
+        // the table is opened again a moment after the dialog is gone: the one before is marked, or a slow machine opens the next file
+        // first and the table comes over it (CI once measured 829 boxes, the table's, in the place of a text)
+        await mark(); await page.locator('.dlg .acts button').nth(1).click(); await page.waitForFunction(() => !document.querySelector('.editbar,.dlg,.loading,#vbody > [data-before]') && document.querySelector('table.grid'));
         await show('qidiruv.txt', { name: LONG + '.txt' }); await see('text');
         await show('data.json'); await see('json');
         await show('evil.html'); await see('html');
