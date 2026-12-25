@@ -130,6 +130,9 @@ ws['A2'], ws['B2'] = 'Olma', 12000
 ws['B3'] = '=B2*2'
 ws['A4'] = 'havola'
 ws['A4'].hyperlink = js(50)
+# The app shows this file's size, and tests/parity compares the words "5,1 KB" with the native side's: the time of saving,
+# packed, made it 5273 or 5274 bytes, which is "5,1" one minute and "5,2" another. Without the author it is well below.
+wb.properties.creator = None
 wb.save(out('normal.xlsx'))
 
 c = canvas.Canvas(out('normal.pdf'))

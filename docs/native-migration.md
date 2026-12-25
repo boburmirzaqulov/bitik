@@ -107,9 +107,12 @@ Endi:
   yirik sarlavha kamroq kattalashadigan jadval. Native komponentlar ham telefondan soʻraydi, shuning uchun veb ekran va
   uning oʻrniga keladigan native qism har qanday sozlamada bir xil oʻlchamda chiqadi.
 - **Shrift oʻzgarsa, ochiq hujjat yopilmaydi.** Sahifa qayta yuklanmaydi, oʻqilayotgan joy saqlanadi.
-- **100 % da hech narsa oʻzgarmagan.** Bu ikki yoʻl bilan ushlab turiladi: 100 % da amal qiladigan CSS — 3.11.0 matnining oʻzi
-  (sinov manbani solishtiradi), va har bir ekranning har bir elementi telefon zichliklarida (2,625 va 3) 3.11.0 bilan
-  solishtirilgan.
+- **100 % da koʻrinish 3.11.0 niki, quyidagi tuzatishlardan tashqari.** Buni ikki sinov ushlab turadi: 100 % da amal qiladigan
+  CSS 3.11.0 matni bilan qator-qator solishtiriladi, tanlangan holatlardagi elementlarning oʻrni va oʻlchami esa telefon
+  zichliklarida (2,625 va 3) tekshiriladi. Ataylab oʻzgargan joylar: uzun nomli faylning amallar oynasi va uzun soʻzli
+  bildirishnoma endi ekrandan chiqmaydi; Diagnostika oynasi suriladi va unda shrift oʻlchami qatori bor; litsenziyalar
+  sahifasining sarlavhalari tarjima qilingan; HTML sifatida saqlangan `.doc` ichidagi `note`, `btn` kabi klass nomlari
+  ilovaning koʻrinishini olmaydi.
 - **Joylashuv qoidalari bitta.** Matn sigʻmaganda nima qayerga tushishi (roʻyxat qatoridagi vaqt, sozlama qiymati, dialog
   tugmalari, «Fayl oçiş» tugmasi va hokazo) veb va native uchun bitta roʻyxatda yozilgan: [large-text.md](large-text.md).
 - **Diagnostika** ishlatilayotgan shrift oʻlchamini koʻrsatadi.
