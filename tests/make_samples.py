@@ -433,6 +433,43 @@ with open(out('taqlid.doc'), 'w', encoding='utf-8') as f:
             + ''.join('<p class="MsoNormal">%d-band. Tomonlar öz majburiyatlarini bajaradi.</p>' % i for i in range(1, 31))
             + '</body></html>')
 
+# --- Word-HTML whose own rules ask in ways that a renaming of the file's names must not break, or try to get at the app's text
+#     sizes round it (textsize.test.js): a class asked for by attribute in every way CSS has, a variable declared behind a
+#     comment, var() spelt with a comment or an escape in it, the app's names inherited on purpose, a variable of the file's
+#     that has one of the app's names, and a length in parts of a container. The file must look as it did in 3.11.0, which
+#     knew none of these names, and the same at every font size of the phone.
+with open(out('qoida.doc'), 'w', encoding='utf-8') as f:
+    f.write('<html xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>'
+            'p{font-size:10px;margin:0 0 4px}'
+            '[class^="Mso"]{font-size:20px}[class~="keep"]{font-size:22px}p[class="exact"]{font-size:24px}[class*="art"]{letter-spacing:3px}'
+            '[class$="oxirgi"]{font-size:26px}[class|="til"]{font-size:28px}[class="ikki  soz"]{font-size:30px}[class="KATTA" i]{font-size:32px}'
+            # letters of the prefix that the classes are given (bd-): one class of the file has a b in it, none a d- or an -x
+            '[class*="b"]{font-size:34px}[class*="d-"]{font-size:35px}[class$="-x"]{font-size:36px}[class^="bd-"]{font-size:37px}'
+            'p:not([class]){font-style:italic}p[class]{font-weight:700}[class=""]{font-size:38px}'
+            '.x8{/*c*/--pc:23px;font-size:var(--pc,12px)}'
+            '.v1{font-size:var(/**/--sp30,12px)}.v2{font-size:\\76 ar(--sp30,12px)}.v3{font-size:VAR( --sp30 , 12px)}'
+            '.v4{--q:var(--sp30,12px);font-size:var(--q)}.v5{width:calc(100px * var(--x10,1));background:#ddd}.v6{font:var(--sp30,12px) serif}'
+            'body{--sp20:inherit;--sp24:21px}.inh{font-size:var(--sp20,12px)}.own24{font-size:var(--sp24,12px)}'
+            '.v7{--sp16:inherit;font-size:var(--sp16,12px)}.v8{--x16:unset;width:calc(50px * var(--x16,1));background:#ddd}'
+            '.cq{width:50cqw;background:#eee}@media screen{.m1{font-size:var(--sp30,12px)}}'
+            '</style></head><body>'
+            '<p class="MsoNormal" data-k="starts">Mso bilan boşlanadi</p><p class="a keep z2" data-k="word">keep sözi bor</p>'
+            '<p class="exact" data-k="exact">aynan exact</p><p class="particle" data-k="part">içida art bor</p>'
+            '<p class="soz oxirgi" data-k="ends">oxirgi bilan tugaydi</p><p class="til-uz" data-k="dash">til-uz</p>'
+            '<p class="ikki  soz" data-k="two">ikki boşliq</p><p class="katta" data-k="case">katta-kiçik harf</p>'
+            '<p class="zzz" data-k="none">hec qaysi qoida</p><p class="bob" data-k="letter">b harfi bor</p><p data-k="bare">sinfsiz</p><p class="" data-k="empty">boş sinf</p>'
+            '<p class="x8" data-k="x8">izohdan keyingi özgaruvçi</p>'
+            '<p class="v1" data-k="v1">izohli var</p><p class="v2" data-k="v2">qoçirilgan var</p><p class="v3" data-k="v3">VAR</p>'
+            '<p class="v4" data-k="v4">özgaruvçi orqali</p><p class="v5" data-k="v5">eni</p><p class="v6" data-k="v6">font</p>'
+            '<p class="inh" data-k="inh">meros</p><p class="own24" data-k="own24">özining --sp24</p>'
+            '<p class="v7" data-k="v7">meros, elementda</p><p class="v8" data-k="v8">unset</p>'
+            '<p style="font-size:var(/**/--sp30,12px)" data-k="i1">style: izohli var</p><p style="font-size:\\76 ar(--sp30,12px)" data-k="i2">style: qoçirilgan var</p>'
+            '<p style="--sp18:inherit;font-size:var(--sp18,12px)" data-k="i3">style: meros</p>'
+            '<p style="--mine:13px;font-size:var(--mine)" data-k="i4">style: öz özgaruvçisi</p>'
+            '<p class="cq" data-k="cq">konteyner ölçovi</p><p class="m1" data-k="m1">media</p>'
+            + ''.join('<p class="MsoNormal">%d-band. Tomonlar öz majburiyatlarini bajaradi.</p>' % i for i in range(1, 21))
+            + '</body></html>')
+
 # --- home page pictures (thumbs.test.js): a first page with a coloured picture, an ordinary deck, a small photo
 # stored on its side (EXIF 6, under the size the viewer shows as a plain <img>), an RTF letter
 def thumb_samples():

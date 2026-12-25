@@ -1,7 +1,7 @@
-/* web/i18n-core.js at 8db2da0: its style sheet. Written by "node tests/lib/css-at-100.js --write"; not edited by hand. */
+/* web/i18n-core.js in 3.11.0 (commit 22a5617): its style sheet. Written by "node tests/lib/css-at-100.js --write"; not edited by hand. */
 .bk-flag{display:inline-block;flex:none;border-radius:2px;vertical-align:middle}
-.bk-langbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--chrome);color:var(--ink);border-radius:9px;padding:6px 9px;font:500 var(--sp13,13px)/1 var(--ui,system-ui);cursor:pointer;white-space:nowrap;flex:none}
+.bk-langbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--chrome);color:var(--ink);border-radius:9px;padding:6px 9px;font:500 13px/1 var(--ui,system-ui);cursor:pointer;white-space:nowrap;flex:none}
 .bk-langmenu{position:fixed;z-index:70;background:var(--chrome);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.22);padding:6px;min-width:220px;display:flex;flex-direction:column}
-.bk-langmenu button{border:0;background:none;text-align:left;padding:11px 12px;border-radius:8px;cursor:pointer;display:flex;gap:12px;align-items:center;font:var(--sp15,15px) var(--ui,system-ui);color:inherit}
+.bk-langmenu button{border:0;background:none;text-align:left;padding:11px 12px;border-radius:8px;cursor:pointer;display:flex;gap:12px;align-items:center;font:15px var(--ui,system-ui);color:inherit}
 .bk-langmenu button:hover,.bk-langmenu button:focus-visible{background:var(--chrome-2)}
 .bk-langmenu button[aria-checked="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}

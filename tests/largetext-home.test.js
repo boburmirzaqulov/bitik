@@ -677,13 +677,14 @@ test('no max(), min() or clamp() outside a gate but those that 3.11.0 had: an ol
    `min-height` that happens to be what the box is high anyway) makes a control taller on every real phone. So the normal size is compared
    on a phone's pixels. */
 
-/* The page's style sheet as it was before the layout began to follow the font size: at 100 % the pixels of 3.11.0 (the fixture says how it
-   is made). Laid over the page in place of its own, it must move nothing, whatever is written otherwise today: a fixed height that holds
+/* The page's style sheet as it was before the layout began to follow the font size: that of 3.11.0 as it was released (the fixture of
+   tests/lib/css-at-100.js, which also compares its text with today's, rule by rule; this test lays it out). Laid over the page in place
+   of its own, it must move nothing, whatever is written otherwise today: a fixed height that holds
    text is a minimum height now, a tile is as large as its letters, and everything else stands behind a gate that is shut at 100 %.
    Two things are meant to differ at the normal size, and are put into the old sheet here (the tests after this one are about them): */
 const MENDED = [['.dlg.act-sheet{max-width:480px;', '.dlg.act-sheet{max-width:480px;min-width:0;'],          // a long name does not make the sheet wider than the screen
   ['box-shadow:0 6px 20px rgba(0,0,0,.25)}\n', 'box-shadow:0 6px 20px rgba(0,0,0,.25);overflow-wrap:break-word}\n']];          // .toast: a name without spaces is broken
-const BEFORE = MENDED.reduce((css, [from, to]) => { assert.equal(css.split(from).length, 2, `once in the fixture: ${from}`); return css.replace(from, to); }, fs.readFileSync(path.join(__dirname, 'fixtures', 'index-3.11.0.css'), 'utf8'));
+const BEFORE = MENDED.reduce((css, [from, to]) => { assert.equal(css.split(from).length, 2, `once in the fixture: ${from}`); return css.replace(from, to); }, require('./lib/css-at-100').fixture('web/index.html').css);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 /** The home page with its lists in a browser that has a phone's pixel ratio for its own (lib/app.js, phoneArgs: a context's
  *  deviceScaleFactor only enlarges a layout made at 1). The page takes its size from the window, so there is one browser for each. */

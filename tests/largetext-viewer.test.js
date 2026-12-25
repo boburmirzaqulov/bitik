@@ -7,8 +7,9 @@
       85 % and in the dark colours too, and at 200 % with the sizes of Android 7-13, which are the largest. Beside the judge runs a
       watcher for what it does not see: content wider than a box that scrolls, a new "…", a squeezed icon, letters on an icon.
    2. The layout rules, one test each: that a thing is where its rule puts it. Each fails when the rule's CSS is taken away.
-   3. What must not happen at 100 %: nothing is written into the document, and no control is higher than its words make it, whatever
-      font draws them.
+   3. What must not happen at 100 %: nothing is written into the document, no control is higher than its words make it, whatever
+      font draws them, and every rule that applies is the one of 3.11.0: the text of the style sheet is compared with it
+      (tests/lib/css-at-100.js), and at the end every state of the viewer is laid out with that sheet on a phone's screen (tests/lib/at-100.js).
    One page for the whole file: the font size, the language, the colours and the size of the screen change in place, as on a phone.
    LT_SHOTS=<folder> writes pictures (LT_SHOT_ONLY=<regular expression> says of what; default: Russian at 320 dp and Uzbek at 360 dp). */
 const { test, before, after } = require('node:test');
@@ -18,6 +19,8 @@ const path = require('path');
 const app = require('./lib/app');
 const { openNative } = require('./lib/native');
 const L = require('./lib/textsize');
+const C = require('./lib/css-at-100');
+const A = require('./lib/at-100');
 
 const SHOTS = process.env.LT_SHOTS, SHOT_ONLY = new RegExp(process.env.LT_SHOT_ONLY || 'ru-320-light|uz-360-light');
 const PHONES = [[320, 640], [360, 740]];
@@ -342,6 +345,16 @@ test('a menu row: the value goes under the text when the text has no room in one
   await pill('1024 / 2048'); await setScreen(240, 640); await L.setPhone(page, 1);
   b = await row();
   assert.ok(b.text.h > 30 && b.value.l >= b.text.r - 1 && b.value.t < b.text.b, `at 100 %: ${JSON.stringify(b)}`);
+  /* A value wider than a whole line (the count of a book of millions of pages; a common count in a window half a screen wide) is
+     under the text, and wraps there: it stays inside the row's paddings and the menu does not scroll sideways. At 100 % it does
+     not wrap, as it never did. */
+  const wide = () => page.evaluate(() => { const r = document.querySelector('.vs-row[data-row="page"]'), v = r.querySelector('.vs-val'), g = document.createRange(), list = document.querySelector('.vs-rows'); g.selectNodeContents(v);
+    return { lines: new Set([...g.getClientRects()].map(b => Math.round(b.top))).size, right: r.getBoundingClientRect().right - g.getBoundingClientRect().right, sideways: list.scrollWidth - list.clientWidth, wraps: getComputedStyle(v).whiteSpace }; });
+  await pill('1000000 / 2000000'); await setScreen(320, 640); await L.setPhone(page, 2, { android: 13 }); await openMenu();
+  let v = await wide();
+  assert.ok(v.lines === 2 && v.right >= 18 - .6 && v.sideways <= 0, `a value wider than the line at 200 %: ${JSON.stringify(v)}`);
+  await L.setPhone(page, 1); await openMenu(); v = await wide();
+  assert.deepEqual([v.lines, v.wraps], [1, 'nowrap'], 'at 100 %: ' + JSON.stringify(v));
   // a switch: at the right edge and in the middle of its row, whatever the text does
   await setScreen(320, 640); await n.open('qidiruv.docx'); await setLang('ru');
   for (const scale of [1, 2]) {
@@ -364,6 +377,15 @@ test('the bar: the edit button has its words from 420 dp times what 14 sp grow b
     await setScreen(Math.ceil(limit) - 2, 700); assert.equal(await words(), false, `${limit - 2} dp at ${scale} (Android ${android}): the icon alone`);
     assert.deepEqual(await page.evaluate(() => { const b = document.querySelector('#editBtn').getBoundingClientRect(); return [b.width, b.height]; }), [42, 42]);
   }
+  /* At 100 % and below the screen alone decides, as in 3.11.0: the viewer is no container then and has no font size of its own (one
+     that counted in the smaller letters of 85 % would give way at 357 dp, and decide nothing). From 420 dp the words, below it the icon. */
+  for (const scale of [1, .85]) {
+    await L.setPhone(page, scale);
+    for (const [width, want] of [[480, true], [450, true], [420, true], [419, false], [400, false], [357, false], [356, false], [320, false]]) { await setScreen(width, 700); assert.equal(await words(), want, `${width} dp at ${scale}`); }
+    assert.deepEqual(await page.evaluate(() => { const v = getComputedStyle(document.querySelector('#viewer')); return [v.containerType, v.containerName, v.fontSize === getComputedStyle(document.body).fontSize]; }), ['normal', 'none', true], 'at ' + scale);
+  }
+  await L.setPhone(page, 2);
+  assert.deepEqual(await page.evaluate(() => { const v = getComputedStyle(document.querySelector('#viewer')); return [v.containerType, v.containerName, v.fontSize]; }), ['inline-size', 'viewer', L.table(2)[14] + 'px'], 'with larger text: a container that counts in the letters of the edit button');
   /* The tag: there while the name keeps 8 em beside it, gone when it would not; what the name has then is all that the tag left. */
   const bar = () => page.evaluate(() => {
     const tag = document.querySelector('#vTag'), tt = document.querySelector('.v-top .tt'), em = parseFloat(getComputedStyle(document.querySelector('#vName')).fontSize);
@@ -452,8 +474,31 @@ test('the page counter and the zoom percentage: no fixed height, and the percent
   assert.ok(two.pill.h > 60 && two.label.t >= two.pill.t && two.label.b <= two.pill.b, JSON.stringify(two));
   await L.setPhone(page, 1);
   assert.equal(await page.evaluate(() => { document.querySelector('#pgLbl').textContent = '1 / 3'; return getComputedStyle(document.querySelector('#pgPill')).height; }), '44px');
-  // what a screen reader is told beside it is not seen, and has the size it always had: the body's, not the one #viewer has for its own sums
+  // what a screen reader is told beside it is not seen, and has the size it always had: the body's, also where #viewer has another for its own sums
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#pgNow')).fontSize), '15px');
+  await L.setPhone(page, 2); assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#pgNow')).fontSize), L.table(2)[15] + 'px');
+  await home();
+});
+
+test('with larger text no part of the viewer takes its size from #viewer: each has the body\'s, or one of its own', T, async () => {
+  /* #viewer is 14 sp while the text is larger, to be asked how many letters of the edit button it is wide. What is in it must not
+     inherit that: every direct child is named here with the size it has. A child that is not: give it the body's size in the list
+     of web/index.html (beside the container), or a size of its own, and a line here. */
+  const OWN = { 'v-top': 15, findbar: 15, vbody: 15, rdbar: 15, vfoot: 15, pgwrap: 15, editbar: 13.5, cellbar: 13.5, zhud: 17 };
+  const parts = () => page.evaluate(() => [...document.querySelector('#viewer').children].map(e => [e.classList[0], parseFloat(getComputedStyle(e).fontSize)]));
+  await home(); const seen = new Set();
+  for (const [file, arrange] of [['qidiruv.pdf', () => find('a')], ['qidiruv.docx', () => page.waitForSelector('.rdpill')], ['data.json', null],
+    ['kop-varaq.xlsx', async () => { await page.click('#editBtn'); await page.waitForSelector('.editbar'); await page.locator('table.grid td[data-a]').first().click(); await page.waitForSelector('#cellIn'); }]]) {
+    await L.setPhone(page, 1); await n.open(file); if (arrange) await arrange();
+    for (const [scale, android] of [[2, 15], [1.3, 13]]) {
+      await L.setPhone(page, scale, { android });
+      for (const [name, size] of await parts()) { seen.add(name); assert.equal(size, L.table(scale, android)[OWN[name]], `.${name} in ${file} at ${scale} (Android ${android})`); }
+    }
+    // ... and at 100 % and below, where #viewer has the body's size, the same sizes: none of this is needed, and none of it applies
+    for (const scale of [1, .85]) { await L.setPhone(page, scale); for (const [name, size] of await parts()) assert.equal(size, Math.max(L.SMALLEST, L.table(scale)[OWN[name]]), `.${name} in ${file} at ${scale}`); }
+    if (await page.$('#editDone')) { await page.click('#editDone'); await page.waitForFunction(() => !document.querySelector('.editbar')); }
+  }
+  assert.deepEqual([...seen].sort(), Object.keys(OWN).sort(), 'every part of the viewer was met');
   await home();
 });
 
@@ -767,9 +812,44 @@ async function wordsHigh() {
 test('the narrow bar is written twice in the CSS, for a narrow screen and for large text: both say the same', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'web', 'index.html'), 'utf8');
   const block = head => { const at = css.indexOf(head + '{'); assert.ok(at >= 0, head); let depth = 0, i = at + head.length; do { if (css[i] === '{') depth++; if (css[i] === '}') depth--; i++; } while (depth); return css.slice(at + head.length + 1, i - 1).trim().split('\n').map(l => l.trim()); };
-  const media = block('@media (max-width:419.98px)'), container = block('@container (max-width:29.99em)');
+  const media = block('@media (max-width:419.98px)'), container = block('@container viewer (max-width:29.99em)');
   assert.ok(media.length >= 7 && media.some(l => l.startsWith('#editBtn{')) && media.some(l => l.startsWith('#vTag{')), media.join('\n'));
   assert.deepEqual(container, media);
+});
+
+test('at 100 % the rules of the whole page (the viewer, the home page, Settings) and the style="..." that its scripts write are those of 3.11.0', () => {
+  /* The source is read: what is not behind :root[data-text="larger"] or "smaller" (or in a container query for a container that is
+     one with larger text only) is the text of 3.11.0. tests/lib/css-at-100.js says why the text is compared and not only the boxes,
+     and lists the differences that are allowed, each with its reason. */
+  assert.deepEqual(C.check('web/index.html'), []);
+  const text = C.read('web/index.html');
+  for (const [change, message] of [
+    // the two that the last review of 3.12.0 tried: they passed every test of the viewer then
+    [s => s.replace('.seg button{border:0;background:none;padding:7px 11px;', '.seg button{border:0;background:none;padding:7px 12px;'), /\.seg button: "padding:7px 12px" applies at 100 % and is not in 3\.11\.0 \(there: "padding:7px 11px"\)/],
+    [s => s.replace('.v-top .tt span{', '.v-top .tt span{padding-top:1px;'), /\.v-top \.tt span: "padding-top:1px" applies at 100 % and is not in 3\.11\.0/],
+    // what 3.12.0 had until its last round: the viewer a container, with a font size of its own, at every text size
+    [s => s.replace(':root[data-text="larger"] #viewer{container:viewer/inline-size;', '#viewer{container:viewer/inline-size;'), /the rule "#viewer \{container:viewer\/inline-size;font-size:var\(--sp14,14px\)\}" applies at 100 %[^]*@container viewer \(max-width:29\.99em\) #editBtn \{/],
+    [s => s.replace(':root[data-text="larger"] .v-top,:root[data-text="larger"] .findbar,', '.v-top,:root[data-text="larger"] .findbar,'), /the rule "\.v-top,:root\[data-text="larger"\] \.findbar,.* \{font-size:var\(--sp15,15px\)\}" applies at 100 %/],
+    // a container without a name is one that some rule may make at 100 %: its rules count
+    [s => s.replace('@container viewer (max-width:29.99em){', '@container (max-width:29.99em){'), /the rule "@container \(max-width:29\.99em\) #vTag \{[^"]*" applies at 100 %/],
+    // a rule for larger text without its mark, a least height read off a text, a sum that an old WebView cannot do
+    [s => s.replace(':root[data-text="larger"] .vs-row .vs-val{white-space:normal}', '.vs-row .vs-val{white-space:normal}'), /the rule "\.vs-row \.vs-val \{white-space:normal\}" applies at 100 %/],
+    [s => s.replace('.tabs button{border:1px solid var(--line);', '.tabs button{min-height:33px;border:1px solid var(--line);'), /\.tabs button: "min-height:33px" applies at 100 %/],
+    [s => s.replace('.pill{display:inline-flex;align-items:center;gap:6px;', '.pill{display:inline-flex;align-items:center;gap:max(6px,calc(6px * var(--x14,1)));'), /\.pill: "gap:max\(6px,6px\)" applies at 100 %/],
+    // a height that became a least height is allowed rule by rule, not as a kind; and a rule of 3.11.0 may not go
+    [s => s.replace('.vs-sw{flex:none;width:46px;height:28px;', '.vs-sw{flex:none;width:46px;min-height:28px;'), /\.vs-sw: "min-height:28px" applies at 100 %/],
+    [s => s.replace('.v-top .icon-btn{color:var(--ink)}\n', ''), /the rule "\.v-top \.icon-btn" of 3\.11\.0 is gone/],
+    [s => s.replace('#viewer{position:relative}', '#viewer{position:relative;isolation:isolate}'), /#viewer: "isolation:isolate" applies at 100 %/],
+    // the home page, which this comparison did not hold before
+    [s => s.replace('.h-fab>button{pointer-events:auto;min-height:52px;', '.h-fab>button{pointer-events:auto;min-height:53px;'), /\.h-fab>button: "min-height:53px" applies at 100 %/],
+    // what a script writes: a style in the HTML of a menu row, and of the page counter
+    [s => s.replace('<span class="vs-lbl">', '<span class="vs-lbl" style="padding-top:1px">'), /style="padding-top:1px" is in the markup 1 time\(s\) more than in 3\.11\.0/],
+    [s => s.replace('<button class="icon-btn" id="backBtn" aria-label="Orqaga" style="margin-left:-8px">', '<button class="icon-btn" id="backBtn" aria-label="Orqaga" style="margin-left:-7px">'), /style="margin-left:-8px" is in the markup 1 time\(s\) less than in 3\.11\.0/],
+  ]) {
+    const other = change(text);
+    assert.notEqual(other, text, 'this change changes nothing: ' + change);
+    assert.match(C.check('web/index.html', other).join('\n'), message);
+  }
 });
 
 test('full screen: at any font size the bars are gone and come back', T, async () => {
@@ -826,4 +906,39 @@ test('on the screens of phones (2.625 and 3 px for one): at 100 % a button is as
     assert.deepEqual(page.errors, []);
     await browser.close();
   }
+});
+
+/* ================= 100 %: the viewer with the style sheet of 3.11.0 =================
+   The rules that apply at 100 % are those of 3.11.0 up to what tests/lib/css-at-100.js allows (a height that became a least
+   height, the mark, a rule for a container that is one with larger text only: the test above). Here every state of the viewer is
+   laid out with exactly the style sheet of 3.11.0 in the place of today's and compared, box by box, with itself as it is: each
+   kind of file with its bars, the find bar, the ⋮ menu, the dialogs, a table being edited, the reading view, full screen. With
+   2.625 and 3 device px to the px and with Roboto as well as the interface's font: that is where a rule that is "equal at 100 %" on
+   this machine is not (tests/lib/at-100.js). A browser of its own for each walk: the file's own was closed by the test before. */
+test('at 100 % the viewer is laid out as with the style sheet of 3.11.0, in every state: 2.625 and 3 device px, two fonts', T, async () => {
+  // (Two of the combinations of ratio, font and width that lib/at-100.js walks through when it is run by hand, where it also has
+  // the real build of 3.11.0 to compare with: these keep the suite short and have both ratios and both fonts.)
+  const base = A.baseVariants(), walked = [];
+  for (const [dpr, width, font, lang] of [[2.625, 360, 'golos', 'uz'], [3, 320, 'roboto', 'ru']]) {
+    const opts = { dpr, width, font, langs: [lang], dark: false, part: 'viewer' };
+    const { now, was, differ } = await A.same(opts, { ...opts, variant: base });
+    assert.equal(Object.keys(now).length, 37, Object.keys(now).join());
+    assert.deepEqual(differ, [], `${width} px, ${dpr} device px to the px, ${font}`);
+    assert.ok(Object.values(now).some(b => b.some(l => /\.(33|67|38|62)( |$)/.test(l))), 'no box with a third or an eighth of a px: is the pixel ratio the browser\'s own?');
+    walked.push([opts, was]);
+  }
+  /* ... and the comparison notices the two rules that the last review of 3.12.0 changed, which no test of the viewer saw then:
+     a step of a footer's switch 1 px wider on each side, and the facts under a file's name 1 px lower */
+  const html = fs.readFileSync(path.join(app.ASSETS, 'index.html'), 'utf8');
+  const bad = html.replace('.seg button{border:0;background:none;padding:7px 11px;', '.seg button{border:0;background:none;padding:7px 12px;').replace('.v-top .tt span{', '.v-top .tt span{padding-top:1px;');
+  assert.ok(bad.length === html.length + 16, 'both rules are in the built page');
+  const now = {}, [opts, was] = walked[0];
+  await A.walk((n, b) => { now[n] = b; }, { ...opts, variant: { 'index.html': bad } });
+  const found = A.diff(was, now);
+  // the bar is there in every state but full screen (over a photo its words are there for a screen reader, in a box of 1 px); the
+  // switch is in the footers of a text and a JSON file, where more boxes differ than the bar's three
+  assert.equal(found.length, 36, found.join('\n') || 'nothing differs');
+  assert.ok(!found.some(l => /^viewer: word, full screen /.test(l)), found.join('\n'));
+  const count = name => +(/: (\d+) of /.exec(found.find(l => l.startsWith(`viewer: ${name} uz `)) || ': 0 of ')[1]);
+  assert.ok(count('pdf') === 3 && count('json') > 3 && count('text') > 3, found.join('\n'));
 });

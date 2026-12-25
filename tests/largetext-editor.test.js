@@ -499,7 +499,7 @@ test('Android 7-13 (everything twice as large at 200 %), a mouse instead of a fi
 
 test('at 100 % the rules of the editor are those of the version before large text', () => {
   // the source is read: what is not behind :root[data-text="larger"] or "smaller" (or in a container query for a container
-  // that is one with larger text only) is the text of 8db2da0. tests/lib/css-at-100.js says why the text is compared and not
+  // that is one with larger text only) is the text of 3.11.0. tests/lib/css-at-100.js says why the text is compared and not
   // only the boxes, and lists the differences that are allowed, each with its reason.
   assert.deepEqual(C.check('editor-src.html'), []);
   // ... and that comparison can fail. The first five were in the source when 3.12.0 was reviewed: least heights read off a text
@@ -510,10 +510,10 @@ test('at 100 % the rules of the editor are those of the version before large tex
     [s => s.replace('.tab{border:0;background:none;padding:7px 12px 8px', '.tab{border:0;background:none;padding:7px max(12px,calc(12px + (1 - var(--x13,1)) * 24px)) 8px'), /\.tab: "padding:7px max\(12px,calc\(12px \+ \(1 - 1\) \* 24px\)\) 8px" applies at 100 %/],
     [s => s.replace('.symgrid{display:grid;grid-template-columns:repeat(8,32px);gap:3px}', '.symgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(32px,calc(32px * var(--x16,1))),1fr));gap:3px}'), /\.symgrid: "grid-template-columns:repeat\(auto-fill/],
     [s => s.replace(':root[data-text="smaller"] .menu button{min-height:31px}', '.menu button{min-height:31px}'), /the rule "\.menu button \{min-height:31px\}" applies at 100 %|\.menu button: "min-height:31px"/],
-    [s => s.replace(':root[data-text="larger"] .app.finding .tabs,:root[data-text="larger"] .app.finding .ribbon{display:none}', ':root[data-text="larger"] .app:has(.find:not([hidden])) :is(.tabs,.ribbon),.app.finding .tabs{display:none}'), /applies at 100 % and is not in 8db2da0: put it behind/],
+    [s => s.replace(':root[data-text="larger"] .app.finding .tabs,:root[data-text="larger"] .app.finding .ribbon{display:none}', ':root[data-text="larger"] .app:has(.find:not([hidden])) :is(.tabs,.ribbon),.app.finding .tabs{display:none}'), /applies at 100 % and is not in 3\.11\.0: put it behind/],
     // a container query counts as "not at 100 %" only while its container is one with larger text only
     [s => s.replace(':root[data-text="larger"] .app{container:app/inline-size;', '.app{container:app/inline-size;'), /@container app \(max-width:45\.7em\) \.top \.bk-langbtn span \{display:none\}" applies at 100 %/],
-    [s => s.replace('.zoom .zv{min-width:38px;text-align:right}', '.zoom .zv{min-width:38px}'), /\.zoom \.zv: "text-align:right" of 8db2da0 is gone/],
+    [s => s.replace('.zoom .zv{min-width:38px;text-align:right}', '.zoom .zv{min-width:38px}'), /\.zoom \.zv: "text-align:right" of 3\.11\.0 is gone/],
     [s => s.replace('.rb{width:32px;height:30px;', '.rb{width:32px;min-height:30px;'), /\.rb: "min-height:30px" applies at 100 %/],          // a height that becomes a least height is allowed rule by rule, not as a kind
     [s => s.replace('min-height:24px">Ö<', 'min-height:26px">Ö<'), /style="[^"]*min-height:26px" is in the markup 1 time\(s\) more/],
   ]) {
@@ -523,7 +523,7 @@ test('at 100 % the rules of the editor are those of the version before large tex
   }
 });
 
-/* The boxes, on a phone's screen: the editor with exactly the rules of 8db2da0 in the place of its own, compared box by box with
+/* The boxes, on a phone's screen: the editor with exactly the rules of 3.11.0 in the place of its own, compared box by box with
    itself as it is. With 2.625 and 3 device px to the px and with Roboto as well as the interface's font: that is where a rule
    that is "equal at 100 %" on the machine of the tests is not (tests/lib/at-100.js tells how 374 of 521 states came to differ on a
    phone while none did here). Every tab, find and replace, the nine popovers, the language menu, the toast and the bar of a picture. */
@@ -531,7 +531,7 @@ test('at 100 % the editor is laid out as with the rules before large text: 2.625
   await browser.close();          // one browser at a time: each of these has its own window and pixel ratio
   try {
     // (Two of the twelve combinations of ratio, font and width that lib/at-100.js walks through when it is run by hand, where
-    // it also has the real build of 8db2da0 to compare with: these keep the suite short and have both ratios and both fonts.)
+    // it also has the real build of 3.11.0 to compare with: these keep the suite short and have both ratios and both fonts.)
     const base = A.baseVariants(), walked = [];
     for (const [dpr, width, font, pointer] of [[3, 360, 'golos', 'finger'], [2.625, 320, 'roboto', 'mouse']]) {
       const opts = { dpr, width, font, langs: ['ru'], dark: false, part: 'editor', pointer: [pointer] };

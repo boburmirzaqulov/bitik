@@ -288,7 +288,7 @@ svg.i{width:22px;height:22px;flex:none}
    and at the sides half of what a word of eight letters loses (a longer one is wide enough): the thing to tap is never smaller
    than at the normal size. */
 :root[data-text="smaller"] .toast .tact{padding:calc(4px + 14px * .67 - var(--sp14,14px) * .67) calc(2px + 14px * 2.1 - var(--sp14,14px) * 2.1)}
-.vbody{flex:1;min-height:0;overflow:auto;position:relative;-webkit-overflow-scrolling:touch;font-size:var(--sp15,15px)}          /* the body's size again: #viewer has another, to be asked in */
+.vbody{flex:1;min-height:0;overflow:auto;position:relative;-webkit-overflow-scrolling:touch}
 /* find in document */
 .findbar{flex:none;display:flex;align-items:center;gap:4px;background:var(--chrome);border-bottom:1px solid var(--line);padding-block:6px;min-width:0}
 .findbar[hidden]{display:none}
@@ -562,11 +562,15 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
   #vTag{min-width:36px;min-height:30px;padding:0 4px;font-size:var(--sp10,10px);letter-spacing:.02em}
 }
 /* The same on a wider screen while the text is larger: the 420 px grow as the words of the edit button do (14 sp). @media does not know
-   the text size, a container counts in letters of its own: 30 of 14 sp are those 420 px. Smaller text makes it give way earlier, so
-   the rule above stays. Nothing in the viewer takes its size from #viewer: the bars' parts have their own, and .vbody has the body's again.
+   the text size, a container counts in letters of its own: 30 of 14 sp are those 420 px. All of it behind the mark: at 100 % and below
+   the viewer is no container and has no size of its own, the rule above alone decides (smaller text would only make a container give
+   way earlier than the screen does), and every rule that applies is the one of before large text. With larger text nothing takes
+   its size from #viewer: each of its parts has the body's again, or one of its own (.editbar, .cellbar, .zhud). A new part of the
+   viewer goes into this list, or has a size of its own.
    The two blocks say the same and are changed together: tests/largetext-viewer.test.js holds them equal. */
-#viewer{container-type:inline-size;font-size:var(--sp14,14px)}
-@container (max-width:29.99em){
+:root[data-text="larger"] #viewer{container:viewer/inline-size;font-size:var(--sp14,14px)}
+:root[data-text="larger"] .v-top,:root[data-text="larger"] .findbar,:root[data-text="larger"] .vbody,:root[data-text="larger"] .rdbar,:root[data-text="larger"] .vfoot,:root[data-text="larger"] .pgwrap{font-size:var(--sp15,15px)}
+@container viewer (max-width:29.99em){
   #editBtn{width:42px;height:42px;padding:0;justify-content:center;border:0;border-radius:21px;background:none;color:var(--ink)}
   #editBtn svg{width:22px;height:22px}
   #editBtn.on{background:var(--accent);color:var(--on-accent)}
@@ -643,7 +647,6 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 .pgpill{min-height:44px;min-width:72px;padding:0 20px;border:0;border-radius:22px;background:var(--ink);color:var(--chrome);font:600 var(--sp15,15px) var(--ui);font-variant-numeric:tabular-nums;box-shadow:0 6px 20px rgba(0,0,0,.28);cursor:pointer;
   opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s linear .35s}
 .pgpill.show,.pgpill:focus-visible{opacity:.94;visibility:visible;pointer-events:auto;transition:opacity .15s ease}
-#pgNow{font-size:var(--sp15,15px)}          /* heard, not seen: the body's size, as before #viewer had one of its own */
 /* zoom percentage while zooming: under the top bar, away from the fingers. 72 px at 100 %, of which 18 and 15 are the bar's two lines of text:
    they grow, and the bar with them */
 .zhud{position:absolute;left:50%;top:calc(39px + 18px * var(--x15-5,1) + 15px * var(--x12,1));transform:translateX(-50%);z-index:4;pointer-events:none;background:rgba(20,26,24,.82);color:#fff;font:600 var(--sp17,17px) var(--ui);font-variant-numeric:tabular-nums;padding:9px 16px;border-radius:12px;
@@ -2598,34 +2601,46 @@ async function showWordHtml(kind, u8){
   let css = [...d.querySelectorAll('style')].map(x => x.textContent).join('\n');
   d.querySelectorAll('script,noscript,iframe,frame,frameset,object,embed,applet,link,meta,base,form,input,button,select,textarea,style,title,xml,template').forEach(e => e.remove());
   const tw = d.createTreeWalker(d.body, NodeFilter.SHOW_COMMENT); const cm = []; let c; while ((c = tw.nextNode())) cm.push(c); cm.forEach(x => x.remove());
-  /* The file's class names and CSS variables get names of their own. Left as they are, a class="note" or "btn primary" in the file takes
-     the app's rules for .note and .btn, and a var() in it that names one of the app's text sizes finds that size: text of a document
-     that follows the phone's font size, which no document may (docs/large-text.md). Ids stay, because links inside the file go to
-     them; only an id that an element of the app has too is renamed (the app's rule for it must not reach the file either). A rule of
-     the file that asks for a class by attribute ([class^="Mso"]) no longer matches: Word does not write such rules. */
-  const NS = 'bd-', taken = new Set();
-  const ownVars = t => t.replace(/(var\(\s*)--/gi, '$1--' + NS).replace(/(^|[;{]\s*)--(?=[^\s:;{}]+\s*:)/g, '$1--' + NS);
-  d.body.querySelectorAll('*').forEach(el => {
-    const cls = (el.getAttribute('class') || '').trim(), id = el.getAttribute('id'), st = el.getAttribute('style');
-    if (cls) el.setAttribute('class', cls.split(/\s+/).map(x => NS + x).join(' '));
-    if (id && document.getElementById(id)) { taken.add(id); el.setAttribute('id', NS + id); }
-    if (st && st.includes('--')) el.setAttribute('style', ownVars(st));
-  });
+  /* The file's class names get names of their own, and the app's text sizes end where the document begins.
+     Classes. Left as they are, a class="note" or "btn primary" in the file takes the app's rules for .note and .btn: a look that
+     is not the file's, and text of a document that follows the phone's font size, which no document may (docs/large-text.md).
+     Every class of this page's style sheet is such a name. Those that restyle an element by themselves and that a file may well
+     have: note, btn (with primary, small), tag, pill, toast, dlg, paper, code, tabs, seg, pages, slides, media, loading, spin,
+     screen, pane, vh, sr-only, grid on a table, i on an svg. An element with such a class is the one thing in a file that looks
+     other than it did before large text: it has lost a look that was never the file's own.
+     A rule of the file that asks for a class by attribute ([class^="Mso"], [class~="keep"], p[class="exact"]) is asked of the
+     attribute as the file wrote it, which a file with such a rule keeps beside the new names (data-bd-class): the same elements
+     as before, whatever the rule asks.
+     Ids stay, because links inside the file go to them; only an id that an element of the app has too is renamed (the app's rule
+     for it must not reach the file either).
+     Text sizes. The file's variables are the file's and keep their names. The app's (--sp8 ... --x40: web/textsize.js sets them on
+     <html>, so a document would inherit them) are taken away again on .zin, around the page, where no rule of the file reaches:
+     to a var() in the file that names one of them, however it is spelt, there is no such thing, and the value behind the comma
+     counts, as it did before the app had these names. */
+  const NS = 'bd-', OWN = 'data-bd-class', taken = new Set(), all = [...d.body.querySelectorAll('*')];
+  let byAttr = false;
+  all.forEach(el => { const id = el.getAttribute('id'); if (id && document.getElementById(id)) { taken.add(id); el.setAttribute('id', NS + id); } });
   if (taken.size) d.body.querySelectorAll('a[href^="#"]').forEach(a => { const to = a.getAttribute('href').slice(1); if (taken.has(to)) a.setAttribute('href', '#' + NS + to); });
   if (css.trim() && typeof CSSStyleSheet !== 'undefined') try {
-    /* the same names in the file's own rules: every .class, and #id where the id was renamed (not inside [...] or a string) */
+    /* the same names in the file's own rules: every .class, [class...] with a value, and #id where the id was renamed (not in a string) */
     const own = sel => { let out = '', q = '', deep = 0;
       for (let i = 0; i < sel.length; i++) { const ch = sel[i]; out += ch;
         if (q) { if (ch === '\\') out += sel[++i] || ''; else if (ch === q) q = ''; continue; }
-        if (ch === '"' || ch === "'") q = ch; else if (ch === '[') deep++; else if (ch === ']') deep--;
+        if (ch === '"' || ch === "'") q = ch; else if (ch === ']') deep--;
+        else if (ch === '[') { const m = /^\[\s*(?:\*?\|)?class(?=\s*[~|^$*]?=)/i.exec(sel.slice(i)); if (m) { out += OWN; i += m[0].length - 1; byAttr = true; } deep++; }
         else if (ch === '\\') out += sel[++i] || '';
         else if (!deep && ch === '.' && /[^\s\d.#:>+~,()[\]]/.test(sel[i + 1] || ' ')) out += NS;
         else if (!deep && ch === '#') { const m = /^(?:[\w-]|[^\x00-\x7f])+/.exec(sel.slice(i + 1)); if (m && taken.has(m[0])) out += NS; } }
       return out; };
-    const sheet = new CSSStyleSheet(); sheet.replaceSync(ownVars(css.replace(/@import[^;]+;/g, '')));
+    const sheet = new CSSStyleSheet(); sheet.replaceSync(css.replace(/@import[^;]+;/g, ''));
     const walk = rules => { for (const r of rules) { if (r.type === 1) r.selectorText = own(r.selectorText); else if (r.cssRules) walk(r.cssRules); } };
     walk(sheet.cssRules); css = [...sheet.cssRules].map(r => r.cssText).join('\n');
-  } catch { css = ''; }
+  } catch { css = ''; byAttr = false; }
+  all.forEach(el => {
+    const cls = el.getAttribute('class');
+    if (byAttr) { if (cls === null) el.removeAttribute(OWN); else el.setAttribute(OWN, cls); }
+    if (cls) el.setAttribute('class', cls.replace(/[^ \t\n\f\r]+/g, x => NS + x));
+  });
   d.body.querySelectorAll('*').forEach(el => {
     for (const a of [...el.attributes]) if (/^on/i.test(a.name)) el.removeAttribute(a.name);
     if (el.tagName === 'A') { const href = el.getAttribute('href') || ''; if (!/^(https?:|mailto:|tel:|#)/i.test(href.trim())) el.removeAttribute('href'); else el.setAttribute('rel', 'noopener'); }
@@ -2633,7 +2648,8 @@ async function showWordHtml(kind, u8){
   });
   const scoped = scopeCss(css, '.paper.wdoc');
   vbody.innerHTML = ZW('<div class="paper wdoc"></div>');
-  if (scoped) { const st = document.createElement('style'); st.textContent = scoped; vbody.prepend(st); }
+  const sizes = window.BitikText && window.BitikText.names;          // without web/textsize.js there are none to take away
+  const st = document.createElement('style'); st.textContent = `.zin{${(Array.isArray(sizes) ? sizes : []).map(n => n + ':initial').join(';')}}\n${scoped}`; vbody.prepend(st);
   const paper = vbody.querySelector('.wdoc');
   paper.append(...[...d.body.childNodes].map(n => document.adoptNode(n)));
   if (!paper.textContent.trim() && !paper.querySelector('img,table')) throw new Error('empty');

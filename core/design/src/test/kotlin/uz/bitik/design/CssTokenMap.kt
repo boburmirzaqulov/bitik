@@ -153,9 +153,9 @@ class TextUse(val token: String, vararg val rules: String)
 
 val TEXT = listOf(
     TextUse("type.body", "body"),
-    // #viewer is 14 sp only to be asked how many letters of the edit button it is wide; what is shown in it has the body's size back
-    TextUse("type.body", "body", "#viewer", ".vbody"),
-    TextUse("type.body", "body", "#viewer", "#pgNow"),          // the page counter's words for a screen reader, which stand beside .vbody
+    // larger text: #viewer is 14 sp only to be asked how many letters of the edit button it is wide; each of its parts has the body's size back
+    TextUse("type.body", "body", ":root[data-text=\"larger\"] #viewer",
+        ":root[data-text=\"larger\"] .v-top,:root[data-text=\"larger\"] .findbar,:root[data-text=\"larger\"] .vbody,:root[data-text=\"larger\"] .rdbar,:root[data-text=\"larger\"] .vfoot,:root[data-text=\"larger\"] .pgwrap"),
     TextUse("type.body", "body", "button,input,select"),
     TextUse("type.body", "body", ".s-row,.s-sw"),
     TextUse("type.body", "body", ".findbar input"),
@@ -358,7 +358,7 @@ val PRESSED = mapOf(
 val MEDIA: Map<String, String> = mapOf(
     "@media (max-width:419.98px)" to "@narrow",                    // dimens.narrowScreen
     // the same limit while the text is larger: 30 letters of the edit button's 14 sp (docs/large-text.md); CssDrift.mediaQueries holds the two together
-    "@container (max-width:29.99em)" to "@narrow-text",
+    "@container viewer (max-width:29.99em)" to "@narrow-text",
     "@container (max-width:16.99em)" to "@facts-narrow",            // file facts in a dialog narrower than 17 of its letters
     "@media (min-width:700px)" to "@wide",                         // dimens.wideScreen
     "@media (max-height:430px)" to "@low",                         // dimens.lowScreen
