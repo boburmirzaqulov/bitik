@@ -9,14 +9,12 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ComponentCallbacks;
 import android.content.ComponentName;
-import android.content.UriPermission;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.content.res.Configuration;
-import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -24,7 +22,6 @@ import android.os.Bundle;
 import android.os.Parcelable;
 import android.os.SystemClock;
 import android.provider.DocumentsContract;
-import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.util.Log;
 import android.graphics.Insets;
@@ -37,7 +34,6 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.webkit.JavascriptInterface;
-import android.webkit.MimeTypeMap;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -53,36 +49,19 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String BASE = "https://" + HOST + "/";
     private static final int REQ_PICK = 1, REQ_SAVE = 2, REQ_OPEN = 3;
 
-    /** A file the web page may read through https://HOST/__file/<token>. */
-    private static final class FileRef {
-        final Uri uri; final String name; final String mime; final long size;
-        FileRef(Uri u, String n, String m, long s) { uri = u; name = n; mime = m; size = s; }
-    }
-
-    private final Map<String, FileRef> files = new ConcurrentHashMap<>();
+    private AppFiles files;
     private WebView web;
     private ValueCallback<Uri[]> pickCallback;
     private byte[] pendingBytes;
@@ -195,6 +174,7 @@ public class MainActivity extends Activity {
         Journal.init(this);
         // recreated: the Word landscape toggle is not restored (the system keeps the requested orientation)
         if (state != null) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        files = new AppFiles(this);
         web = new WebView(this);
         root = new FrameLayout(this);
         statusBg = new View(this);
@@ -248,9 +228,9 @@ public class MainActivity extends Activity {
                 Uri u = req.getUrl();
                 if (!isAppOrigin(u)) return null;
                 String path = u.getPath() == null ? "/" : u.getPath();
-                if (path.startsWith("/__file/")) return serveFile(path.substring(8), req.getRequestHeaders());
-                if (path.startsWith("/__thumb/")) return serveThumb(path.substring(9));
-                return serveAsset(path);
+                if (path.startsWith("/__file/")) return files.serveFile(path.substring(8), req.getRequestHeaders());
+                if (path.startsWith("/__thumb/")) return files.serveThumb(path.substring(9));
+                return files.serveAsset(path);
             }
 
             @Override
@@ -317,280 +297,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    /* ---------------- serving ---------------- */
-
-    private static String mimeForPath(String p) {
-        String e = p.substring(p.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
-        switch (e) {
-            case "html": return "text/html";
-            case "js": case "mjs": return "application/javascript";
-            case "css": return "text/css";
-            case "json": return "application/json";
-            case "woff2": return "font/woff2";
-            case "svg": return "image/svg+xml";
-            case "png": return "image/png";
-            case "wasm": return "application/wasm";
-            default: return "application/octet-stream";
-        }
-    }
-
-    private WebResourceResponse serveAsset(String path) {
-        String p = path.equals("/") ? "index.html" : path.substring(1);
-        try {
-            InputStream in = getAssets().open(p);
-            String mime = mimeForPath(p);
-            String enc = mime.startsWith("text/") || mime.contains("javascript") || mime.contains("json") ? "UTF-8" : null;
-            WebResourceResponse r = new WebResourceResponse(mime, enc, in);
-            Map<String, String> h = new HashMap<>();
-            h.put("Cache-Control", "no-cache");
-            r.setResponseHeaders(h);
-            return r;
-        } catch (IOException e) {
-            return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", new HashMap<>(), new ByteArrayInputStream(new byte[0]));
-        }
-    }
-
-    private static final Pattern RANGE = Pattern.compile("bytes=(\\d*)-(\\d*)");
-
-    private WebResourceResponse serveFile(String token, Map<String, String> reqHeaders) {
-        FileRef f = files.get(token);
-        Map<String, String> h = new HashMap<>();
-        h.put("Accept-Ranges", "bytes");
-        h.put("Cache-Control", "no-store");
-        h.put("Content-Security-Policy", "sandbox");
-        h.put("X-Content-Type-Options", "nosniff");
-        if (f == null) return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", h, new ByteArrayInputStream(new byte[0]));
-        try {
-            InputStream in = getContentResolver().openInputStream(f.uri);
-            if (in == null) throw new IOException("no stream");
-            String range = null;
-            if (reqHeaders != null) for (Map.Entry<String, String> e : reqHeaders.entrySet())
-                if ("range".equalsIgnoreCase(e.getKey())) range = e.getValue();
-            if (range != null && f.size > 0) {
-                Matcher m = RANGE.matcher(range);
-                if (m.matches()) {
-                    long start, end;
-                    if (m.group(1).isEmpty()) { start = Math.max(0, f.size - Long.parseLong(m.group(2))); end = f.size - 1; }
-                    else { start = Long.parseLong(m.group(1)); end = m.group(2).isEmpty() ? f.size - 1 : Math.min(Long.parseLong(m.group(2)), f.size - 1); }
-                    if (start > end || start >= f.size) {
-                        in.close();
-                        h.put("Content-Range", "bytes */" + f.size);
-                        return new WebResourceResponse(f.mime, null, 416, "Range Not Satisfiable", h, new ByteArrayInputStream(new byte[0]));
-                    }
-                    boolean seeked = false;
-                    if (in instanceof java.io.FileInputStream) {
-                        try { ((java.io.FileInputStream) in).getChannel().position(start); seeked = true; } catch (Exception ignored) { /* skip() below */ }
-                    }
-                    if (!seeked) { long skipped = 0; while (skipped < start) { long k = in.skip(start - skipped); if (k <= 0) break; skipped += k; } }
-                    long len = end - start + 1;
-                    h.put("Content-Range", "bytes " + start + "-" + end + "/" + f.size);
-                    h.put("Content-Length", String.valueOf(len));
-                    return new WebResourceResponse(f.mime, null, 206, "Partial Content", h, new Limited(in, len));
-                }
-            }
-            if (f.size > 0) h.put("Content-Length", String.valueOf(f.size));
-            return new WebResourceResponse(f.mime, null, 200, "OK", h, in);
-        } catch (Exception e) {
-            Journal.log("serveFile", e);          // the page only sees a 404: the reason (permission gone, provider failed) is here
-            return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", h, new ByteArrayInputStream(new byte[0]));
-        }
-    }
-
-    private static final class Limited extends FilterInputStream {
-        private long left;
-        Limited(InputStream in, long n) { super(in); left = n; }
-        @Override public int read() throws IOException { if (left <= 0) return -1; int b = super.read(); if (b >= 0) left--; return b; }
-        @Override public int read(byte[] b, int off, int len) throws IOException {
-            if (left <= 0) return -1;
-            int n = super.read(b, off, (int) Math.min(len, left));
-            if (n > 0) left -= n;
-            return n;
-        }
-    }
-
-    /* ---------------- home page pictures (web/thumbs.js) ----------------
-       Covers of favourite documents and small pictures of recent photos, drawn by the page and kept here only to be
-       shown again: files in getNoBackupFilesDir()/thumbs (never in a backup or a device-to-device transfer; app-private),
-       each named by a random id the page chose (24 hex digits: nothing of the file's name), served at /__thumb/<id>.
-       The page holds the index and decides what may exist; this side only checks what it is given. All disk work runs
-       on one thread shared by every screen, so writes, deletes and listings happen in the order they were asked for. */
-    private static final Pattern THUMB_ID = Pattern.compile("[0-9a-f]{24}");
-    private static final int THUMB_MAX = 80 * 1024, THUMB_B64_MAX = (THUMB_MAX + 2) / 3 * 4 + 16, THUMB_FILES = 100;
-    private static final ExecutorService THUMB_IO = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "bitik-thumbs"); t.setDaemon(true); return t;
-    });
-
-    private File thumbDir() {
-        return new File(getNoBackupFilesDir(), "thumbs");
-    }
-
-    /** JPEG (FF D8 FF) or WebP (RIFF....WEBP): the only things kept or served. */
-    private static boolean isThumbImage(byte[] b, int n) {
-        if (n >= 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) return true;
-        return n >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P';
-    }
-
-    /** /__thumb/<id>: called on the WebView's own loader thread, so the small file is read right here. */
-    private WebResourceResponse serveThumb(String id) {
-        Map<String, String> h = new HashMap<>();
-        h.put("Cache-Control", "no-store");
-        h.put("X-Content-Type-Options", "nosniff");
-        h.put("Content-Security-Policy", "sandbox");
-        if (THUMB_ID.matcher(id).matches()) {
-            File f = new File(thumbDir(), id);
-            long len = f.length();
-            if (len > 0 && len <= THUMB_MAX) {
-                byte[] b = new byte[(int) len];
-                int off = 0;
-                try (InputStream in = new FileInputStream(f)) {
-                    int k;
-                    while (off < b.length && (k = in.read(b, off, b.length - off)) > 0) off += k;
-                } catch (IOException ignored) { off = 0; /* deleted meanwhile: 404 */ }
-                if (off == b.length && isThumbImage(b, off)) {
-                    h.put("Content-Length", String.valueOf(b.length));
-                    return new WebResourceResponse((b[0] & 0xFF) == 0xFF ? "image/jpeg" : "image/webp", null, 200, "OK", h, new ByteArrayInputStream(b));
-                }
-            }
-        }
-        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", h, new ByteArrayInputStream(new byte[0]));
-    }
-
-    /** At most THUMB_FILES pictures (the page keeps fewer; this only bounds what a confused page could leave). */
-    private static void trimThumbs(File dir) {
-        File[] fs = dir.listFiles((d, n) -> THUMB_ID.matcher(n).matches());
-        if (fs == null || fs.length <= THUMB_FILES) return;
-        Arrays.sort(fs, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
-        for (int i = 0; i < fs.length - THUMB_FILES; i++) //noinspection ResultOfMethodCallIgnored
-            fs[i].delete();
-    }
-
-    /* ---------------- file registry ---------------- */
-
-    private String register(Uri uri) {
-        String name = null; long size = -1;
-        try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE}, null, null, null)) {
-            if (c != null && c.moveToFirst()) {
-                if (!c.isNull(0)) name = c.getString(0);
-                if (!c.isNull(1)) size = c.getLong(1);
-            }
-        } catch (Exception ignored) { /* provider without metadata */ }
-        if (name == null) name = uri.getLastPathSegment();
-        if (name == null) name = "Fayl";
-        String mime = getContentResolver().getType(uri);
-        String ext = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
-        if (mime == null || mime.equals("application/octet-stream")) {
-            String m = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
-            if (m != null) mime = m;
-        }
-        if (mime == null) mime = "application/octet-stream";
-        if (ext.isEmpty()) {
-            String e = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
-            if (e != null) name = name + "." + e;
-        }
-        if (size < 0) {
-            try (android.content.res.AssetFileDescriptor afd = getContentResolver().openAssetFileDescriptor(uri, "r")) {
-                if (afd != null) size = afd.getLength();
-            } catch (Exception ignored) { /* size stays unknown */ }
-        }
-        String token = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
-        files.put(token, new FileRef(uri, name, mime, size));
-        try {
-            JSONObject o = new JSONObject();
-            o.put("token", token);
-            o.put("url", "/__file/" + token);
-            o.put("name", name);
-            o.put("mime", mime);
-            o.put("size", size);
-            o.put("uri", uri.toString());
-            return o.toString();
-        } catch (Exception e) {
-            return "";
-        }
-    }
-
-    /** Document URI of the folder containing a picked file; falls back to the file itself (the picker then opens near it). */
-    private String folderOf(Uri uri) {
-        try {
-            if (DocumentsContract.isDocumentUri(this, uri) && "com.android.externalstorage.documents".equals(uri.getAuthority())) {
-                String id = DocumentsContract.getDocumentId(uri);           // e.g. "primary:Download/Hujjatlar/buyruq.pdf"
-                int slash = id.lastIndexOf('/'), colon = id.indexOf(':');
-                String parent = slash > colon ? id.substring(0, slash) : (colon >= 0 ? id.substring(0, colon + 1) : null);
-                if (parent != null) return DocumentsContract.buildDocumentUri(uri.getAuthority(), parent).toString();
-            }
-        } catch (Exception ignored) { /* the picker opens near the file */ }
-        return uri.toString();
-    }
-
-    /* ---------------- favourites ---------------- */
-    private static final long FAV_MAX = 300L * 1024 * 1024;
-
-    private boolean isPersisted(Uri uri) {
-        try {
-            for (UriPermission p : getContentResolver().getPersistedUriPermissions())
-                if (p.isReadPermission() && p.getUri().equals(uri)) return true;
-        } catch (Exception ignored) { /* then a private copy is made */ }
-        return false;
-    }
-
-    private static String safeName(String n) {
-        String s = n == null ? "fayl" : n.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", "_").trim();
-        if (s.isEmpty() || s.equals(".") || s.equals("..")) s = "fayl";
-        return s.length() > 120 ? s.substring(s.length() - 120) : s;
-    }
-
-    private static void deleteTree(File f) {
-        File[] kids = f.listFiles();
-        if (kids != null) for (File k : kids) deleteTree(k);
-        //noinspection ResultOfMethodCallIgnored
-        f.delete();
-    }
-
-    /** Copies bytes into a new favourites folder; returns the provider URI, or null if too large / failed. */
-    private Uri saveCopy(String name, InputStream in) throws IOException {
-        String id = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
-        File dir = new File(FavProvider.root(this), id);
-        if (!dir.mkdirs() && !dir.isDirectory()) throw new IOException("mkdir");
-        String safe = safeName(name);
-        File out = new File(dir, safe);
-        long total = 0;
-        try (OutputStream os = new FileOutputStream(out)) {
-            byte[] buf = new byte[256 * 1024];
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                total += n;
-                if (total > FAV_MAX) { os.close(); deleteTree(dir); return null; }
-                os.write(buf, 0, n);
-            }
-        } catch (IOException e) {
-            deleteTree(dir);
-            throw e;
-        }
-        return FavProvider.uriFor(id, safe);
-    }
-
-    /** Can this URI still be opened? Uses a metadata query, so cloud files are not downloaded. */
-    private boolean available(Uri uri) {
-        if (FavProvider.AUTH.equals(uri.getAuthority())) {
-            try { FavProvider.fileFor(this, uri); return true; } catch (Exception e) { return false; }
-        }
-        try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-            return c != null && c.moveToFirst();
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
     private void callback(String id, String json) {
         // a background answer may come after the screen or its renderer is gone
         runOnUiThread(() -> { if (!webDead && !isDestroyed()) web.evaluateJavascript("window.bitikCb && window.bitikCb(" + JSONObject.quote(id) + "," + JSONObject.quote(json) + ")", null); });
-    }
-
-    private boolean readable(Uri uri) {
-        try (InputStream in = getContentResolver().openInputStream(uri)) {
-            return in != null;
-        } catch (Exception e) {
-            return false;
-        }
     }
 
     /* ---------------- incoming files ---------------- */
@@ -614,7 +323,7 @@ public class MainActivity extends Activity {
         if (uri == null || isPrivatePath(uri)) return;
         pendingRestore = null;                 // a file handed over now is newer than a saved one
         try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { /* not every grant is persistable */ }
-        pendingIncoming = register(uri);
+        pendingIncoming = files.register(uri);
         if (isExternalLaunch()) {
             try { JSONObject o = new JSONObject(pendingIncoming); o.put("external", true); pendingIncoming = o.toString(); } catch (Exception ignored) { /* register() failed: "" */ }
         }
@@ -759,9 +468,9 @@ public class MainActivity extends Activity {
             if (result != RESULT_OK || data == null || data.getData() == null) return;
             Uri uri = data.getData();
             try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { /* not every grant is persistable */ }
-            String json = register(uri);
+            String json = files.register(uri);
             /* remember where the file came from, so Back can return to that folder in the picker */
-            try { JSONObject o = new JSONObject(json); o.put("fromPicker", true); o.put("pickerAt", folderOf(uri)); json = o.toString(); } catch (Exception ignored) { /* register() failed: "" */ }
+            try { JSONObject o = new JSONObject(json); o.put("fromPicker", true); o.put("pickerAt", files.folderOf(uri)); json = o.toString(); } catch (Exception ignored) { /* register() failed: "" */ }
             pendingRestore = null;             // the user's new choice is newer than a saved document
             if (indexReady) web.evaluateJavascript("window.bitikPicked && window.bitikPicked(" + JSONObject.quote(json) + ")", null);
             else pendingIncoming = json;       // the process was stopped while the picker was open: the page is still loading
@@ -1041,7 +750,7 @@ public class MainActivity extends Activity {
          *  so the page cannot make it remember (and later open) any other file. */
         @JavascriptInterface
         public void setOpenDoc(String token, String path) {
-            FileRef f = token == null || token.isEmpty() ? null : files.get(token);
+            AppFiles.FileRef f = token == null || token.isEmpty() ? null : files.files.get(token);
             String u = f == null ? null : f.uri.toString();
             shown = u == null || u.length() > 4096 ? null : new Shown(u, cleanPath(path), false);
         }
@@ -1103,8 +812,8 @@ public class MainActivity extends Activity {
             try {
                 Uri uri = Uri.parse(s);
                 // the page may only reopen documents it was given (content:// with a grant), never raw paths
-                if (!"content".equals(uri.getScheme()) || !readable(uri)) return "";
-                return register(uri);
+                if (!"content".equals(uri.getScheme()) || !files.readable(uri)) return "";
+                return files.register(uri);
             } catch (Exception e) {
                 return "";
             }
@@ -1112,7 +821,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void share(String token) {
-            final FileRef f = files.get(token);
+            final AppFiles.FileRef f = files.files.get(token);
             if (f == null) return;
             runOnUiThread(() -> {
                 Intent i = new Intent(Intent.ACTION_SEND);
@@ -1126,7 +835,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void openWith(String token) {
-            final FileRef f = files.get(token);
+            final AppFiles.FileRef f = files.files.get(token);
             if (f == null) return;
             runOnUiThread(() -> {
                 Intent i = new Intent(Intent.ACTION_VIEW);
@@ -1139,7 +848,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean playMedia(String token) {
-            final FileRef f = files.get(token);
+            final AppFiles.FileRef f = files.files.get(token);
             if (f == null) return false;
             runOnUiThread(() -> {
                 Intent i = new Intent(MainActivity.this, PlayerActivity.class);
@@ -1159,21 +868,21 @@ public class MainActivity extends Activity {
          */
         @JavascriptInterface
         public void favAdd(String token, String cb) {
-            final FileRef f = files.get(token);
+            final AppFiles.FileRef f = files.files.get(token);
             if (f == null) { callback(cb, "{\"error\":\"gone\"}"); return; }
             new Thread(() -> {
                 try {
                     JSONObject o = new JSONObject();
                     o.put("name", f.name); o.put("mime", f.mime); o.put("size", f.size);
                     boolean own = FavProvider.AUTH.equals(f.uri.getAuthority());
-                    if (own || isPersisted(f.uri)) {
+                    if (own || files.isPersisted(f.uri)) {
                         o.put("uri", f.uri.toString()); o.put("copied", own);
                     } else {
-                        if (f.size > FAV_MAX) { callback(cb, "{\"error\":\"toobig\"}"); return; }
+                        if (f.size > AppFiles.FAV_MAX) { callback(cb, "{\"error\":\"toobig\"}"); return; }
                         Uri copy;
                         try (InputStream in = getContentResolver().openInputStream(f.uri)) {
                             if (in == null) throw new IOException("no stream");
-                            copy = saveCopy(f.name, in);
+                            copy = files.saveCopy(f.name, in);
                         }
                         if (copy == null) { callback(cb, "{\"error\":\"toobig\"}"); return; }
                         o.put("uri", copy.toString()); o.put("copied", true);
@@ -1193,7 +902,7 @@ public class MainActivity extends Activity {
             new Thread(() -> {
                 try {
                     byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
-                    Uri copy = saveCopy(name, new ByteArrayInputStream(bytes));
+                    Uri copy = files.saveCopy(name, new ByteArrayInputStream(bytes));
                     if (copy == null) { callback(cb, "{\"error\":\"toobig\"}"); return; }
                     JSONObject o = new JSONObject();
                     o.put("uri", copy.toString()); o.put("name", name); o.put("mime", mime); o.put("size", bytes.length); o.put("copied", true);
@@ -1214,7 +923,7 @@ public class MainActivity extends Activity {
                     JSONArray in = new JSONArray(urisJson);
                     for (int i = 0; i < in.length(); i++) {
                         boolean ok;
-                        try { ok = available(Uri.parse(in.getString(i))); } catch (Exception e) { ok = false; }
+                        try { ok = files.available(Uri.parse(in.getString(i))); } catch (Exception e) { ok = false; }
                         out.put(ok);
                     }
                 } catch (Exception e) { Journal.log("favCheck", e); }
@@ -1229,7 +938,7 @@ public class MainActivity extends Activity {
                 Uri u = Uri.parse(uri);
                 if (!FavProvider.AUTH.equals(u.getAuthority()) || u.getPathSegments().size() != 2) return;
                 File dir = new File(FavProvider.root(MainActivity.this), u.getPathSegments().get(0));
-                if (dir.getCanonicalPath().startsWith(FavProvider.root(MainActivity.this).getCanonicalPath() + File.separator)) deleteTree(dir);
+                if (dir.getCanonicalPath().startsWith(FavProvider.root(MainActivity.this).getCanonicalPath() + File.separator)) AppFiles.deleteTree(dir);
             } catch (Exception ignored) { /* best-effort cleanup */ }
         }
 
@@ -1243,19 +952,19 @@ public class MainActivity extends Activity {
          *  checked as if hostile: the id's form, the length before decoding, then the bytes themselves. */
         @JavascriptInterface
         public void thumbPut(String id, String b64, String cb) {
-            if (id == null || !THUMB_ID.matcher(id).matches() || b64 == null || b64.isEmpty() || b64.length() > THUMB_B64_MAX) { callback(cb, "{\"error\":\"bad\"}"); return; }
-            final File dir = thumbDir();
-            THUMB_IO.execute(() -> {
+            if (id == null || !AppFiles.THUMB_ID.matcher(id).matches() || b64 == null || b64.isEmpty() || b64.length() > AppFiles.THUMB_B64_MAX) { callback(cb, "{\"error\":\"bad\"}"); return; }
+            final File dir = files.thumbDir();
+            AppFiles.THUMB_IO.execute(() -> {
                 String res;
                 File tmp = new File(dir, id + ".tmp");
                 try {
                     byte[] b = Base64.decode(b64, Base64.DEFAULT);
-                    if (b.length == 0 || b.length > THUMB_MAX || !isThumbImage(b, b.length)) res = "{\"error\":\"type\"}";
+                    if (b.length == 0 || b.length > AppFiles.THUMB_MAX || !AppFiles.isThumbImage(b, b.length)) res = "{\"error\":\"type\"}";
                     else {
                         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("mkdir");
                         try (OutputStream os = new FileOutputStream(tmp)) { os.write(b); }
                         if (!tmp.renameTo(new File(dir, id))) throw new IOException("rename");
-                        trimThumbs(dir);
+                        AppFiles.trimThumbs(dir);
                         Log.i("Bitik", "thumb: saved " + b.length + " B");          // a size only: the emulator tests look for it
                         res = "{\"ok\":true}";
                     }
@@ -1278,11 +987,11 @@ public class MainActivity extends Activity {
             final ArrayList<String> ids = new ArrayList<>();
             try {
                 JSONArray a = new JSONArray(idsJson);
-                for (int i = 0; i < a.length() && i < 500; i++) { String s = a.optString(i, ""); if (THUMB_ID.matcher(s).matches()) ids.add(s); }
+                for (int i = 0; i < a.length() && i < 500; i++) { String s = a.optString(i, ""); if (AppFiles.THUMB_ID.matcher(s).matches()) ids.add(s); }
             } catch (Exception e) { return; }
             if (ids.isEmpty()) return;
-            final File dir = thumbDir();
-            THUMB_IO.execute(() -> {
+            final File dir = files.thumbDir();
+            AppFiles.THUMB_IO.execute(() -> {
                 int n = 0;
                 for (String s : ids) if (new File(dir, s).delete()) n++;
                 if (n > 0) Log.i("Bitik", "thumb: dropped " + n);
@@ -1292,10 +1001,10 @@ public class MainActivity extends Activity {
         /** Deletes every picture (the setting was switched off). */
         @JavascriptInterface
         public void thumbClear() {
-            final File dir = thumbDir();
-            THUMB_IO.execute(() -> {
+            final File dir = files.thumbDir();
+            AppFiles.THUMB_IO.execute(() -> {
                 File[] fs = dir.listFiles();
-                deleteTree(dir);
+                AppFiles.deleteTree(dir);
                 Log.i("Bitik", "thumb: cleared " + (fs == null ? 0 : fs.length));
             });
         }
@@ -1304,15 +1013,15 @@ public class MainActivity extends Activity {
          *  half-done delete. A write that was cut short (.tmp) is removed here once it is a minute old. */
         @JavascriptInterface
         public void thumbList(String cb) {
-            final File dir = thumbDir();
-            THUMB_IO.execute(() -> {
+            final File dir = files.thumbDir();
+            AppFiles.THUMB_IO.execute(() -> {
                 JSONArray out = new JSONArray();
                 File[] fs = dir.listFiles();
                 long now = System.currentTimeMillis();
                 if (fs != null) for (File f : fs) {
                     long age = Math.max(0, (now - f.lastModified()) / 1000);
-                    if (THUMB_ID.matcher(f.getName()).matches()) { if (out.length() < 1000) out.put(new JSONArray().put(f.getName()).put(age)); }
-                    else if (age > 60) deleteTree(f);
+                    if (AppFiles.THUMB_ID.matcher(f.getName()).matches()) { if (out.length() < 1000) out.put(new JSONArray().put(f.getName()).put(age)); }
+                    else if (age > 60) AppFiles.deleteTree(f);
                 }
                 callback(cb, out.toString());
             });
