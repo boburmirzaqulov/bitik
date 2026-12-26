@@ -23,6 +23,7 @@ lotin ↔ kirill oʻgirish, eski ↔ yangi alifboga oʻtkazish.
 | `core/i18n/` | Tarjimalar Kotlinʼda: lugʻat yigʻish vaqtida `web/i18n-dict.js` dan hosil qilinadi, lotin → kirill oʻgirish, sanalar. Android kerak emas (oddiy Kotlin/JVM) |
 | `core/rules/` | Bosh sahifa qoidalari, Android sinflarisiz: fayl turi, kunlar, qidiruv, nomlar, chegaralar, qaysi kichik rasm turishi mumkin, maʼlumotning ikki nusxasini birlashtirish. Sahifa javoblari bilan bir xil |
 | `core/design/` | Dizayn tizimi Jetpack Composeʼda: ranglar, shriftlar, oʻlchamlar, soyalar, ikonkalar (veb ilovaning oʻz SVGʼlaridan) va komponentlar (`components/`). Qiymatlar veb ilovaning CSSʼi bilan test orqali bogʻlangan. Batafsil: [core/design/README.md](core/design/README.md) |
+| `feature/home/` | Native bosh sahifa: `HomeScreen`, nom berish oynasi va amallar oynasi. Bitta oʻzgarmas `HomeState` dan chiziladi va `HomeEvent` bilan javob beradi. Hali ilovaga ulanmagan |
 | `core/data/` | Native ombor (Room): soʻnggi fayllar, tanlanganlar, oʻqish joylari, sozlamalar. Hozircha `localStorage` ning nusxasi (pastga qarang) |
 | `web/mirror.js` | Sahifadagi `localStorage` oʻzgarishlarini native omborga yuboradi |
 | `web/rarworker.js` | .rar arxivlar (RAR5 va RAR4), parolli va parolsiz: sarlavhalarni oʻqiydi, roʻyxatni tuzadi va shifrni ochadi, alohida oqimda; parol hech qayerga yozilmaydi. Siqilgan faylni `rarunpack.js` ochadi; har bir fayl arxivdagi nazorat yigʻindisi bilan solishtiriladi, mos kelmagani koʻrsatilmaydi. Sarlavhalari oxirigacha oʻqilmaydigan arxiv libarchive ga qoladi |
@@ -103,7 +104,7 @@ reliz imzolanmagan holda chiqadi. Debug APK boshqa kalit bilan imzolanadi, shuni
 ```bash
 ./gradlew :app:assembleDebug     # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:lintRelease       # Android lint
-./gradlew :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest    # modullarning oʻz sinovlari (qurilmasiz)
+./gradlew :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :feature:home:testDebugUnitTest :app:testDebugUnitTest    # modullarning oʻz sinovlari (qurilmasiz)
 ```
 
 Dizayn tizimidagi biror qiymat, ikonka yoki koʻrinish oʻzgarsa, rasmlarni qayta chizib, commit qiling (eski rasmlar avval
@@ -130,7 +131,7 @@ roʻyxatda yoʻq yoki mos kelmagan faylni Gradle rad etadi. `gradle/libs.version
 ```bash
 ./gradlew --gradle-user-home "$(mktemp -d)" --no-daemon --no-build-cache --rerun-tasks --continue --write-verification-metadata sha256 \
   help :app:bundleRelease :app:lintRelease :app:assembleDebug :app:lintDebug \
-  :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest \
+  :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :feature:home:testDebugUnitTest :app:testDebugUnitTest \
   :gallery:updateDebugScreenshotTestDefaultTestSuite :core:data:connectedDebugAndroidTest
 git diff gradle/verification-metadata.xml     # har bir yangi yozuvni koʻrib chiqing
 ```
