@@ -174,6 +174,9 @@ final class WebHost {
         return true;
     }
 
+    /** PROBE: 5, the window is drawn again and again until the page's picture is there. */
+    boolean keepDrawing;
+    private static void said(long t0, String who, boolean late) { android.util.Log.i("Bitik", "probe whenDrawn: " + who + (late ? " too late" : "") + " after " + (android.os.SystemClock.uptimeMillis() - t0) + " ms"); }
     WebView probeWeb() { return web; }
     void stop() { if (web != null) remove(web); }
 
@@ -184,9 +187,12 @@ final class WebHost {
     void whenDrawn(Runnable then) {
         if (web == null) return;
         final boolean[] done = {false};
+        final long t0 = android.os.SystemClock.uptimeMillis();
         final Runnable once = () -> { if (!done[0]) { done[0] = true; then.run(); } };
-        web.postVisualStateCallback(0, new WebView.VisualStateCallback() { @Override public void onComplete(long id) { once.run(); } });
-        room.postDelayed(once, 700);
+        final WebView w = web;
+        web.postVisualStateCallback(0, new WebView.VisualStateCallback() { @Override public void onComplete(long id) { said(t0, "page", done[0]); once.run(); } });
+        room.postDelayed(() -> { if (!done[0]) said(t0, "clock", false); once.run(); }, 700);
+        if (keepDrawing) new Runnable() { @Override public void run() { if (!done[0]) { w.invalidate(); w.postOnAnimation(this); } } }.run();
     }
 
     /** The page has asked for a file, and the phone's chooser is open. */

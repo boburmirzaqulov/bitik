@@ -204,7 +204,7 @@ public class MainActivity extends ComponentActivity {
     private WebRoom topRoom, bottomRoom;
     private View topView, bottomView;
     private int pl, pt, pr, pb;
-    private boolean visual;
+    private boolean visual, best;
     private void note(String s) { Log.i("Bitik", "probe " + SystemClock.uptimeMillis() + " " + s); }
 
     private kotlin.Unit heard(String s) { note(s); return kotlin.Unit.INSTANCE; }
@@ -251,8 +251,8 @@ public class MainActivity extends ComponentActivity {
             case "facts": try { JSONObject o = new JSONObject(c[1]); bars.facts(o.getString("name"), o.getString("meta")); } catch (Exception e) { note("bad facts"); } break;
             case "page": { String[] n = c[1].split("/"); bars.page(Integer.parseInt(n[0]), Integer.parseInt(n[1])); break; }
             case "strip": note("strip is " + c[1] + " px high"); break;
-            case "full": { boolean on = c[1].equals("true"); if (visual) host.whenDrawn(() -> barsGo(on)); else barsGo(on); break; }
-            case "way": visual = c[1].equals("visual"); break;
+            case "full": { boolean on = c[1].equals("true"); if (best ? on : visual) host.whenDrawn(() -> barsGo(on)); else barsGo(on); break; }
+            case "way": visual = c[1].equals("visual"); best = c[1].equals("best"); break;
             case "sample": probeSample(c[1], 5000); break;
             case "find": bars.find(c[1].equals("on")); break;
             case "word": note("word is " + bars.getText().length() + " long"); break;
@@ -389,7 +389,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showPage() {
-        host.setSeen(true);
+        host.setSeen(true); host.keepDrawing = probe == 5;
         if (probe == 1 || probe == 2) { probeBars(); if (getIntent().getBooleanExtra("look", false)) probeSample("open", 4000); }
         host.whenDrawn(() -> {
             if (front.getAt() != Front.At.PAGE || home.getView().getVisibility() != View.VISIBLE) return;

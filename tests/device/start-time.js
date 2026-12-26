@@ -224,6 +224,7 @@ async function run({ apks, rounds, count, compile, caller, first = firstStart, f
   const again = (cut, what) => { if (cut > 3) throw new Error(`${what}: the finished screen looks different every time`); };
 
   /** The file on Home, tapped as soon as that is there: 'tap', and 10 s after the start: 'later', counted from the tap. */
+  const drawn = (where, kind, ms) => log(`# ${where.apk} | ${kind} | ${Math.round(ms)} ms | ` + (sh('logcat -d -s Bitik', { allowFail: true }).match(/whenDrawn.*/g) || []).slice(-2).join('; '));
   async function tapped(where, count, known = new Set()) {
     const HOME = HOME0 + ' --ei probe ' + where.probe;
     let at, part, homes;
@@ -240,13 +241,13 @@ async function run({ apks, rounds, count, compile, caller, first = firstStart, f
       const r = watch(HOME, [...known], QUIET, { tap: `TAP='${at}' PART='${part}' HOMES=${homes} ` });
       if (r.tapped === null) { again(++cut, 'tap: Home'); await learn(); continue; }          // the day has changed, or the start hung
       if (!await finished(r, known, 'tap', screens.file)) { again(++cut, 'tap'); continue; }
-      got++; samples.push({ ...where, kind: 'tap', usable: r.ms, tapped: r.tapped, step: r.step, changes: r.changes });
+      got++; samples.push({ ...where, kind: 'tap', usable: r.ms, tapped: r.tapped, step: r.step, changes: r.changes }); drawn(where, 'tap', r.tapped);
     }
     for (let got = 0, cut = 0; got < (count.later || 0);) {
       await stop(); sh(HOME); await sleep(later);
       const r = watch(`input tap ${at}`, [...known]);
       if (!await finished(r, known, 'later', screens.file)) { again(++cut, 'later'); continue; }
-      got++; samples.push({ ...where, kind: 'later', tapped: r.ms, step: r.step, changes: r.changes });
+      got++; samples.push({ ...where, kind: 'later', tapped: r.ms, step: r.step, changes: r.changes }); drawn(where, 'later', r.ms);
     }
   }
   /** From the tap on the menu's button of a file of another app until the menu stands. */
@@ -355,7 +356,7 @@ async function main() {
   const files = positionals.length ? positionals : [path.join(ROOT, 'Bitik-sinov.apk')], rounds = +o.rounds;
   if (files.length > 2 || !(rounds >= 1) || (o.compile && !/^[a-z-]+$/.test(o.compile))) throw new Error('usage: start-time.js [--rounds N] [--compile MODE] [first.apk [second.apk]]');
   const began = Date.now(), use = files.length === 2 ? signAlike(files, path.join(d.OUT, 'start-time-apks')) : files;
-  const apks = (TRIAL === 'home' ? [[0, 'no bars'], [1, 'bars early'], [2, 'bars late']] : [[0, 'web alone'], [3, 'native parts after'], [4, 'native parts at the tap']]).map(([probe, label]) => ({ probe, label, file: files[0], bytes: fs.statSync(files[0]).size })); /*(({ label: files.length === 2 ? ['before', 'after'][i] : 'this build', file: use[i], bytes: fs.statSync(f).size }));*/
+  const apks = (TRIAL === 'home' ? [[0, 'no bars'], [5, 'no bars, kept drawing'], [1, 'bars early']] : [[0, 'web alone'], [3, 'native parts after'], [4, 'native parts at the tap']]).map(([probe, label]) => ({ probe, label, file: files[0], bytes: fs.statSync(files[0]).size })); /*(({ label: files.length === 2 ? ['before', 'after'][i] : 'this build', file: use[i], bytes: fs.statSync(f).size }));*/
   const count = TRIAL === 'home' ? { memory: 1, tap: 5, later: 5 } : TRIAL === 'open' ? { file: 6, menu: 3 } : files.length === 2 ? { home: 4, back: 3, file: 3, memory: 1, scroll: 2, tap: 3, later: 1 } : { home: 3, back: 2, file: 2, memory: 1, scroll: 1, tap: 1, later: 1 };
   const caller = process.env.CALLER_APK || path.join(d.OUT, 'caller.apk');
   if (!fs.existsSync(caller)) throw new Error(`missing ${caller}: tests/device/build-caller.sh`);
