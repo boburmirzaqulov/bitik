@@ -1,13 +1,13 @@
 'use strict';
-/* The native home page and Settings over the WebView (MainActivity, Front.kt, PhoneHome.kt), which are switched off in the package: what only a phone shows
-   of the two together. That the web home page works as ever is what smoke.test.js is for. Run: tests/device/run.sh native, on an emulator only. */
+/* The native home page and Settings over the WebView (MainActivity, Front.kt, PhoneHome.kt): what only a phone shows of the two together, and the way to the old
+   home page and back (HomeLook.kt). Run: tests/device/run.sh native, on an emulator only. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const d = require('./lib/device');
 const native = require('./lib/nativehome');
-const { PKG, MAIN, OPEN, CALLER } = d;
+const { PKG, MAIN, OPEN, CALLER, CALLER_PKG } = d;
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const BITIK_APK = process.env.BITIK_APK || path.join(ROOT, 'Bitik-sinov.apk');
@@ -19,15 +19,15 @@ const PDF = s => s.has('qidiruv.pdf') && s.has('1 / 3');
 const row = (s, file) => s.find(new RegExp('^' + file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w.])'));
 const notes = re => d.appNotes().filter(l => re.test(l));
 
-function scenario(name, fn) {
+/** crash: the scenario makes the app crash, once. */
+function scenario(name, fn, { crash = false } = {}) {
   test('native home: ' + name, { timeout: 240000 }, async t => {
     let log;
     try {
       await d.reset();
-      native.turnOn();
       await fn(t);
       log = d.readLog();
-      assert.deepEqual(d.problems(log), [], 'crash or ANR in the log');
+      if (!crash) assert.deepEqual(d.problems(log), [], 'crash or ANR in the log');
       assert.ok(d.pidof(PKG), 'Bitik\'s process is gone at the end of the scenario');
       assert.deepEqual(d.appNotes(log).filter(l => /(home|store): failed/.test(l)), [], 'the native side reported a failure');
       assert.ok(!d.appNotes(log).some(l => /qidiruv|content:/.test(l)), 'a name in the app\'s log lines');
@@ -162,12 +162,17 @@ scenario('memory is short: a text in the editor stays where it is; a page that s
   assert.equal(d.pidof(PKG), pid, 'the same process'); assert.equal(d.creations('MainActivity'), 1);
 });
 
-scenario('a favourite taken off in a document is brought back on the home page', async () => {
-  await open(await withFile());
-  const menu = async label => { await p.tapOn('the ⋮ button', ui('Boşqa amallar')); await p.tapOn('the document menu', ui(label)); };
+const menu = async label => { await p.tapOn('the ⋮ button', ui('Boşqa amallar')); await p.tapOn('the document menu', ui(label)); };
+/** The open document becomes a favourite, under its own name. */
+async function star() {
   await menu('Tanlanganlarga qöşiş');
   await p.tapOn('the name dialog', ui('Saqlaş'), s => s.has(ui('Nomi')));
   await d.waitScreen('the name dialog closed', s => !s.has(ui('Saqlaş')));
+}
+
+scenario('a favourite taken off in a document is brought back on the home page', async () => {
+  await open(await withFile());
+  await star();
   const isFavourite = s => p.isHome(s) && s.has(d.ci(ui('Tanlanganlar')));
   // It is offered for 5 s, and every look at the screen takes one or two of them: when this machine is too slow it is made a favourite and taken off again
   for (let i = 1; ; i++) {
@@ -180,9 +185,7 @@ scenario('a favourite taken off in a document is brought back on the home page',
     }
     assert.ok(i < 4, 'the home page never offered "Qaytariş" in time: ' + s);
     await open(await homeAgain());
-    await menu('Tanlanganlarga qöşiş');
-    await p.tapOn('the name dialog', ui('Saqlaş'), s => s.has(ui('Nomi')));
-    await d.waitScreen('the name dialog closed', s => !s.has(ui('Saqlaş')));
+    await star();
   }
   await d.sleep(7000);                    // the page has counted to its end by now
   assert.ok(isFavourite(d.screen() || await d.waitScreen('the home page', p.isHome)), 'and it stays');
@@ -203,3 +206,106 @@ scenario('a file tapped and Back before there is a page: the home page stays, no
   assert.ok(!PDF(t));
   await open(t);
 });
+
+/* Taken off, a favourite that Bitik had to copy loses the copy a few seconds later, and the page that took it off counts those seconds. "Qaytariş" on the home page has
+   to stop that as well. A shelf does not show it: the favourite is opened again. */
+scenario('a favourite that is a copy of Bitik\'s own: brought back on the home page, it can still be opened when the page has counted to its end', async () => {
+  const PAGES = s => s.has('1 / 3'), cover = s => s.find(/^qidiruv(?![\w.])/), isShelf = s => p.isHome(s) && s.has(d.ci(ui('Tanlanganlar'))) && s.onScreen(cover(s));
+  for (let i = 1; ; i++) {          // as above: the whole way once more when the machine is too slow
+    d.sendFromCaller('qidiruv.pdf', { source: 'telegram' });
+    await d.waitScreen('the PDF in the viewer', PDF);
+    await d.waitResumed(OPEN);
+    await star();
+    await d.sleep(1500);
+    d.back();
+    await d.waitResumed(CALLER);
+    await p.enter();
+    let s = await d.waitScreen('the favourite on the shelf', isShelf);
+    d.tap(s, cover(s));
+    await d.waitScreen('the copy, opened', s => PAGES(s) && !p.isHome(s));
+    await menu('Tanlanganlardan olib taşlaş');
+    d.back();
+    s = d.screen(); const undo = s && p.isHome(s) && s.find(ui('Qaytariş'));
+    if (undo && s.onScreen(undo)) {
+      d.tap(s, undo);
+      try { await d.waitScreen('the favourite on the shelf again', isShelf, { timeout: 8000 }); break; } catch (e) { if (i === 4) throw e; }
+    }
+    assert.ok(i < 4, 'the home page never offered "Qaytariş" in time: ' + s);
+    await d.sleep(7000);
+  }
+  await d.sleep(9000);
+  const s = await d.waitScreen('the shelf, later', isShelf);
+  d.tap(s, cover(s));
+  await d.waitScreen('the copy is still there', s => PAGES(s) && !p.isHome(s));
+});
+
+/* The app that has the file takes long to answer: the page is ready long before there is anything to show on it. */
+scenario('a file that is slow to come: Back leaves it, the home page works on, and nothing comes later', async () => {
+  const slow = async ms => { d.forceStop(CALLER_PKG); d.sh(`am start -W -n ${CALLER} --ei slow ${ms}`); await d.waitResumed(CALLER); };
+  const s = await withFile(), [x1, y1, x2, y2] = row(s, 'qidiruv.pdf').bounds, at = `${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`;
+  let looked = false;
+  for (const wait of ['0.6', '0.3', '0.9', '1.2', '0.1', '1.5']) {          // the list must be there already, the page not yet
+    d.forceStop(PKG); await slow(9000); d.clearLog();
+    d.sh(`${d.launchCmd(MAIN)}; sleep ${wait}; input tap ${at}`);
+    try { await d.waitFor('the page to be ready before the file is there', () => notes(/^home: the page is ready, a file is looked up$/).length === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))), { timeout: 6000, interval: 300 }); looked = true; break; } catch { /* another moment */ }
+  }
+  assert.ok(looked, 'the page was never ready while the file was looked up: this scenario has shown nothing');
+  d.back();
+  const t = await homeAgain('the home page, without the file');
+  await d.waitResumed(MAIN);                    // Back closed what was opening, not the app
+  await p.tapOn('a home page that hears', ui('Sozlamalar'), p.isHome); await d.waitScreen('Settings', p.isSettings);
+  d.back(); await homeAgain();
+  await d.sleep(10000);
+  assert.ok(!PDF(await homeAgain('the home page, when the answer has long been there')) && !PDF(t));
+  await d.waitResumed(MAIN);
+  await slow(0); d.launch(MAIN);
+  await open(await homeAgain());
+});
+
+/* ---- the old home page (HomeLook.kt), for one more version ---- */
+
+const chooses = async label => { await p.diagnosis(); await p.tapOn('the sheet', ui(label)); };
+const lastLook = () => notes(/^home: (native|the (old|new) one is chosen)$/).pop();
+
+scenario('"Eski boş sahifa" in Diagnostika: the old home page with the same files, now and at the next start; "Yangi boş sahifa" there leads back', async () => {
+  await withFile();
+  await chooses('Eski boş sahifa');
+  await homeAgain('the old home page with the file');
+  assert.equal(lastLook(), 'home: the old one is chosen', JSON.stringify(d.appNotes()));
+  d.forceStop(PKG); d.launch(MAIN);
+  const s = await homeAgain('the old home page at the next start');
+  assert.equal(lastLook(), 'home: the old one is chosen');
+  await open(s);
+  d.back();
+  await homeAgain('the old home page after a document');
+  await chooses('Yangi boş sahifa');
+  await d.waitFor('the native one', () => lastLook() === 'home: native' || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
+  await open(await homeAgain());
+});
+
+scenario('whoever has begun with the old home page is not asked for a language by the new one', async () => {
+  native.oldHome();
+  d.launch(MAIN);
+  assert.ok((await d.waitScreen('a home page', s => p.isHome(s) || p.isAsking(s))).has(ui('Birinçi faylni oçing')), 'the welcome of the old one, which has no question');
+  assert.deepEqual(notes(/^home: native$/), []);
+  await chooses('Yangi boş sahifa');
+  await d.waitFor('the native one', () => lastLook() === 'home: native' || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
+  assert.ok(p.isHome(await d.waitScreen('the native home page', s => p.isHome(s) || p.isAsking(s))), 'asked after all');
+});
+
+/* `am crash` throws on the app's main thread: for the app that is what a mistake in the first drawing is. */
+scenario('the native home page crashes as it comes up: the next start has the old one and says why in Diagnostika', async () => {
+  await withFile();
+  d.forceStop(PKG);
+  d.launch(MAIN); d.sh(`am crash ${PKG}`);
+  await d.waitFor('the crash to be noted', () => notes(/^home: failed as it came up, the old one is next$/).length === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
+  d.forceStop(PKG); d.clearLog();
+  d.launch(MAIN);
+  await homeAgain('the old home page with the file');
+  assert.deepEqual(notes(/^home: native$/), []);
+  await p.diagnosis();
+  await d.waitScreen('the journal\'s line', s => s.has({ contains: 'the native home page failed as it came up' }));
+  await p.tapOn('the sheet', ui('Yangi boş sahifa'));
+  await d.waitFor('the native one', () => lastLook() === 'home: native' || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
+  await homeAgain();
+}, { crash: true });

@@ -22,6 +22,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { parseArgs } = require('node:util');
 const d = require('./lib/device');
+const { pages } = require('./lib/nativehome');
 
 const { PKG, MAIN, OPEN, sh, adb, sleep } = d;
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -121,11 +122,16 @@ async function inPage(port, fn) {
   } finally { ws.close(); }
 }
 
-async function fillApp(isHome) {
-  d.launch(MAIN);
-  await d.waitScreen('the empty Home', isHome);
+/** Before anything is measured or filled: the first start of a new user, who is asked for a language there. */
+async function firstStart(locale) { await pages(locale).enter(); }
+
+async function fillApp() {
   const port = adb(['forward', 'tcp:0', 'localabstract:webview_devtools_remote_' + d.pidof(PKG)]).trim();
-  try { await inPage(port, fillHome); } finally { adb(['forward', '--remove', 'tcp:' + port], { allowFail: true }); }
+  try {
+    // the native home page has the page behind it a moment later
+    await d.waitFor('the page', async () => { try { return await inPage(port, () => document.readyState === 'complete' && !!window.bitikCb); } catch (e) { return new d.Miss(e.message); } }, { timeout: 60000, interval: 1000 });
+    await inPage(port, fillHome);
+  } finally { adb(['forward', '--remove', 'tcp:' + port], { allowFail: true }); }
   d.home();
   await sleep(8000);                    // WebView writes localStorage to the disk a few seconds later
 }
@@ -133,7 +139,7 @@ async function fillApp(isHome) {
 /* ---------------- measuring ---------------- */
 
 /** Measures the APKs in turns (A B, B A, A B...). Answers { env, samples }; one sample is one start. */
-async function run({ apks, rounds, count, compile, fill = fillApp, pause = 1500, log = console.log }) {
+async function run({ apks, rounds, count, compile, first = firstStart, fill = fillApp, pause = 1500, log = console.log }) {
   adb(['wait-for-device'], { timeout: 180000 });
   if (!d.isEmulator()) throw new Error('This is not an emulator: the measurement uninstalls Bitik and its data. It never runs on a phone.');
   const env = await d.prepareDevice({ bitikApk: apks[0].file });
@@ -189,7 +195,8 @@ async function run({ apks, rounds, count, compile, fill = fillApp, pause = 1500,
         for (const state of ['empty', 'full']) {
           adb(['uninstall', PKG], { allowFail: true });
           adb(['install', '-r', apks[0].file], { timeout: 180000 });
-          if (state === 'full') await fill(isHome);
+          await first(env.locale);
+          if (state === 'full') await fill();
           adb(['install', '-r', apk.file], { timeout: 180000 });          // also the first one over itself: all are treated alike
           if (compile) sh(`cmd package compile -f -m ${compile} ${PKG}`, { timeout: 180000 });
           apk.version = (sh(`dumpsys package ${PKG}`).match(/versionName=(\S+)/) || [])[1];

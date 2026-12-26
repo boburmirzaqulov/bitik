@@ -237,9 +237,9 @@ const clearLog = () => adb(['logcat', '-b', 'all', '-c'], { allowFail: true });
 const readLog = () => adb(['logcat', '-b', 'all', '-d', '-v', 'threadtime'], { allowFail: true, timeout: 60000 });
 
 /** How often an activity of the app was created since the scenario began (event log: wm_on_create_called, logged
- *  by the app's own process). A relaunch after a configuration change or process death creates it again. */
+ *  by the app's own process; before Android 9 only the system said so, under other names). A relaunch after a configuration change or process death creates it again. */
 function creations(activity, log = readLog()) {
-  const re = new RegExp(`wm_on_create_called: \\[\\d+,${PKG.replace(/\./g, '\\.')}\\.${activity},`);
+  const pk = PKG.replace(/\./g, '\\.'), re = new RegExp(`wm_on_create_called: \\[\\d+,${pk}\\.${activity},|am_(restart|relaunch|relaunch_resume)_activity: \\[[^\\]]*,${pk}/\\.${activity}\\]`);
   return log.split('\n').filter(l => re.test(l)).length;
 }
 
