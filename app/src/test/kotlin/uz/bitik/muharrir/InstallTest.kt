@@ -27,7 +27,7 @@ class InstallTest {
         "edit" -> { val new = HashMap<String, Boolean>(); stand(SharedPreferences.Editor::class.java) { what, b, me -> when (what) { "putBoolean" -> { new[b[0] as String] = b[1] as Boolean; me }; "commit" -> { if (!diskIsFull) kept += new; !diskIsFull }; else -> error(what) } } }
         else -> error(name)
     } }
-    private fun look() = Install.look(prefs(), data, noBackup)
+    private fun look(version: Int = 44) = Install.look(prefs(), data, noBackup, version)
     private fun put(name: String) = File(data, name).run { parentFile!!.mkdirs(); writeText("x") }
     /** What a first start leaves behind. */
     private fun run() = listOf("app_webview/Default/x", "databases/bitik.db", "files/bitik.db.copy", "shared_prefs/bitik.xml").forEach(::put)
@@ -37,6 +37,12 @@ class InstallTest {
         look().let { assertTrue(it.isNew && it.isFirstStart && it.asks) }
         run(); look().let { assertTrue(it.isNew && it.asks); assertFalse(it.isFirstStart) }
         look().answered(); look().let { assertTrue(it.isNew); assertFalse(it.asks) }
+    }
+
+    @Test fun `after an update nobody is asked, whether the question was ever shown or not`() {
+        look(); run(); look(45).let { assertTrue("the letters stay", it.isNew); assertFalse(it.asks) }
+        assertTrue("the version that was installed", look().asks)
+        kept.clear(); data.deleteRecursively(); data.mkdirs(); look(0).let { assertTrue(it.isNew); assertFalse("a version that is not known", it.asks) }
     }
 
     @Test fun `whoever had Bitik is not new, whatever is left of it`() {
@@ -55,6 +61,7 @@ class InstallTest {
 
     @Test fun `killed between the two notes the next start decides the same`() {
         File(noBackup, "ask.language").writeText(""); look().let { assertTrue(it.isNew && it.asks && it.isFirstStart) }
+        kept.clear(); look(45).let { assertTrue("and an update in between is a new installation still", it.isNew && it.asks) }
     }
 
     @Test fun `from a backup nobody is asked, and a new user keeps the letters`() {

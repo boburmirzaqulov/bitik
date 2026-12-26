@@ -39,7 +39,7 @@ internal object StoreHost {
         open ?: run {
             val app = context.applicationContext
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val install = Install.look(prefs, File(app.applicationInfo.dataDir), app.noBackupFilesDir)          // before anything of ours is there
+            val install = Install.look(prefs, File(app.applicationInfo.dataDir), app.noBackupFilesDir, version(app))          // before anything of ours is there
             if (install.isNew && !I18n.hasLang(app)) I18n.setLang(app, Lang.pick(null, Lang.phone(null, phone(), true)).code)          // a message may be shown before a page has asked
             val store = LibraryStore.open(app, onFailure = ::failed)
             store.onChange = ::tell
@@ -47,6 +47,9 @@ internal object StoreHost {
             Open(store, PageStore(store, thread("bitik-page"), thread("bitik-files"), { prefs.getBoolean(SLOW, false) }, { slow -> prefs.edit().putBoolean(SLOW, slow).apply(); Log.i(TAG, "store: ${if (slow) "slow, the page goes on without it" else "in time again"}") }), install)
         }.also { open = it }
     }
+
+    @Suppress("DEPRECATION")          // the long one came with Android 9, and ours is short
+    private fun version(app: Context): Int = quietly("version", 0) { app.packageManager.getPackageInfo(app.packageName, 0).versionCode }
 
     /** Before the WebView is made: the database is read while the WebView starts, and is usually there when the page asks. */
     @JvmStatic
