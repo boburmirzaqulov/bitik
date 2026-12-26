@@ -471,7 +471,6 @@ class HomeModel(
     /** A change in the store. false: it did not take it. */
     private suspend fun change(what: () -> Boolean): Boolean = attempt("change") { withContext(work) { what() } } == true
 
-    /** null: it failed, and the journal knows. */
     /** null: it failed, and the journal knows. A cancellation is one too, unless it is this work that is cancelled: the phone's side may give up something of its own (a page that is gone, a time limit). */
     private suspend inline fun <T> attempt(place: String, what: () -> T): T? = try { what() } catch (e: Throwable) {
         if (e is CancellationException) currentCoroutineContext().ensureActive()

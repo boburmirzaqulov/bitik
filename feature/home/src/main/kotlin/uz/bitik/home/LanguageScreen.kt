@@ -27,7 +27,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikSpace
 import uz.bitik.design.BitikText
@@ -52,8 +52,8 @@ fun LanguageScreen(state: LanguageState, onEvent: (LanguageEvent) -> Unit, modif
         ) {
             val chosen = remember { BringIntoViewRequester() }
             val scroll = rememberScrollState()
-            // once, when it has a place: what the user scrolls to afterwards stays where it is
-            LaunchedEffect(Unit) { snapshotFlow { scroll.viewportSize }.first { it > 0 }; chosen.bringIntoView() }
+            // when it has a place, and when that is another one because the phone was turned; what the user scrolls to in between stays where it is
+            LaunchedEffect(Unit) { snapshotFlow { scroll.viewportSize }.filter { it > 0 }.collect { chosen.bringIntoView() } }
             Column(Modifier.weight(1f, fill = false).verticalScroll(scroll), Arrangement.spacedBy(BitikSpace.gap20)) {
                 BitikText(title, BitikTheme.type.firstRunTitle, Modifier.fillMaxWidth().semantics { heading() })
                 LanguageCard(LANGUAGES, state.lang.ordinal, { say(LanguageEvent.Picked(Lang.entries[it])) }, ofChosen = Modifier.bringIntoViewRequester(chosen))

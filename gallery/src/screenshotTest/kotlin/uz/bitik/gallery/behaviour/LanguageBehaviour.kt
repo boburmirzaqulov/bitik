@@ -61,6 +61,10 @@ private fun Behaves(name: String) {
                 run(1_600)
                 if (find(Lang.EN.label).first().boundsInRoot.height < place(Lang.EN.label)!!.height - 1) wrong += "$wide × $high: the chosen one is not in sight: ${find(Lang.EN.label).first().boundsInRoot}"
             }
+            Living(view, width, height) { BitikTheme(dark = false) { LanguageScreen(LanguageState(Lang.EN), {}, insets = WindowInsets(0)) } }.use {
+                run(1_600); turn(height, width); run(1_600)
+                if (find(Lang.EN.label).first().boundsInRoot.height < place(Lang.EN.label)!!.height - 1) wrong += "$wide × $high, turned: the chosen one is not in sight: ${find(Lang.EN.label).first().boundsInRoot}"
+            }
         }
         check(wrong.isEmpty()) { "${wrong.size} things are wrong:\n${wrong.joinToString("\n")}".also { System.err.println("$name: $it") } }
     }) {}

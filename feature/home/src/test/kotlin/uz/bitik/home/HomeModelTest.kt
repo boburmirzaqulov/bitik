@@ -142,6 +142,12 @@ class HomeModelTest {
         assertEquals(listOf("home.open", "home.open", "home.available"), p.phone.failures); assertEquals(listOf("home.keep"), q.phone.failures)
     }
 
+    @Test fun `lists that newer ones overtake are no failure`() {
+        val p = Pretended(); p.stuck = true
+        p.store.library = three(); p.run(); p.store.library = shelf(); p.run(); p.stuck = false; p.run()
+        assertEquals(listOf("a", "b", "c"), p.shelf()); assertEquals(emptyList(), p.phone.failures)
+    }
+
     @Test fun `one thing that fails ends nothing else`() {
         val broken = object : AbstractList<uz.bitik.rules.RecentFile>() { override val size get() = 1; override fun get(index: Int) = error("content://secret") }
         val books = shelf().copy(pictures = mapOf("a.pdf|1000" to Thumbnail("a".repeat(24), false, 1, 1)))

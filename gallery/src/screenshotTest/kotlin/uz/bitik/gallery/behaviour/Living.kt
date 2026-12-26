@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
  * What it does not have: time for `delay` (a toast's three seconds, a finger held down), which is the machine's; windows (dialogs are drawn in
  * place, `LocalDialogsInPlace`); the keyboard. Those are for a device.
  */
-internal class Living(private val of: View, private val width: Int, private val height: Int, private val content: @Composable () -> Unit) {
+internal class Living(private val of: View, private var width: Int, private var height: Int, private val content: @Composable () -> Unit) {
     private val waiting = ArrayDeque<Runnable>()
     private val queue = object : CoroutineDispatcher() { override fun dispatch(context: CoroutineContext, block: Runnable) { synchronized(waiting) { waiting += block } } }
     private val clock = BroadcastFrameClock()
@@ -86,6 +86,9 @@ internal class Living(private val of: View, private val width: Int, private val 
         view.layout(0, 0, width, height)
         root.measureAndLayoutForTest()
     }
+
+    /** The phone is turned: the same activity in another window. */
+    fun turn(width: Int, height: Int) { this.width = width; this.height = height; frame() }
 
     /** The next frame, 16 ms later. */
     fun frame() { settle(); lay(); now += FRAME; clock.sendFrame(now * 1_000_000); settle(); lay(); settle() }
