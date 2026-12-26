@@ -1,6 +1,6 @@
 'use strict';
 /* The page under a native home page (HomeLook.kt, Front.kt): it has a document on it or nothing, says which, and never shows its own home page. What the
-   Android side makes of that is in FrontTest and, on a phone, in tests/device/smoke.test.js. */
+   Android side makes of that is in FrontTest and, on a phone, in tests/device/native.test.js. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('./lib/app');
@@ -58,6 +58,12 @@ test('"Qaytariş" goes along to the home page, once, with the time that is left'
   assert.equal(await page.evaluate(() => document.querySelector('.toast').hidden), true, 'not in two places');
   await open(page); await back(page);
   assert.equal((await front(page)).pop()[1], '', 'the next document has nothing to undo');
+  // undone in the document already: the home page must not offer it once more
+  await page.evaluate(f => localStorage.setItem('bitik.fav.v1', JSON.stringify([f])), FAV);
+  await open(page);
+  await page.click('#moreBtn'); await page.getByText('Tanlanganlardan olib taşlaş').click(); await page.getByText('Qaytariş', { exact: true }).click();
+  await back(page);
+  assert.equal((await front(page)).pop()[1], '');
   await page.context().close();
 });
 
@@ -71,6 +77,33 @@ test('what was opened too late is closed again without the folder it came from; 
   assert.equal(await idle(), true); assert.equal((await seen(page)).viewer, false);
   assert.equal(await page.evaluate(() => window.__calls.filter(c => c[0] === 'pickFileAt').length), 0);
   await page.context().close();
+});
+
+test('while a favourite is being made the page is not idle, although its document is closed', { timeout: 60000 }, async () => {
+  const page = await start();
+  const idle = () => page.evaluate(() => window.bitikIdle());
+  await page.evaluate(() => localStorage.removeItem('bitik.fav.v1'));
+  await open(page);
+  await page.click('#moreBtn'); await page.getByText('Tanlanganlarga qöşiş').click(); await page.getByText('Saqlaş', { exact: true }).click();
+  const asked = await page.waitForFunction(() => window.__calls.find(c => c[0] === 'favAdd')).then(h => h.jsonValue());
+  await back(page);
+  assert.equal((await seen(page)).viewer, false);
+  assert.equal(await idle(), false, 'given up now, the copy would be on no list');
+  await page.evaluate(id => window.bitikCb(id, JSON.stringify({ uri: 'content://uz.bitik.muharrir.fav/x1/a.txt', name: 'a.txt', copied: true })), asked[2]);
+  await page.waitForTimeout(100);
+  assert.equal(await idle(), true);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('bitik.fav.v1')).length), 1);
+  await page.context().close();
+});
+
+test('the picture of a favourite that the native home page has just taken off is not this page\'s to delete', { timeout: 60000 }, async () => {
+  for (const native of [true, false]) {
+    const page = await start(native);
+    await page.evaluate(() => localStorage.setItem('bitik.thumbs.v1', JSON.stringify({ 'gone.pdf|5': { id: '0123456789abcdef01234567', t: Date.now(), k: 'c', w: 9, h: 9 } })));
+    await page.reload(); await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => !!localStorage.getItem('bitik.thumbs.v1')), native, 'with a home page of its own it tidies up at the start');
+    await page.context().close();
+  }
 });
 
 test('the page hands its error journal over: what is there at the start, each new one, and that it was cleared', { timeout: 60000 }, async () => {

@@ -3919,7 +3919,7 @@ addEventListener('keydown', e => {
   if (e.key !== 'Escape' || dlgEl || document.querySelector('.bk-langmenu') || !$('#viewer').hidden) return;      // those close themselves
   if (closeSearch() || closeSettings()) e.preventDefault();
 }, true);
-if (TH) TH.init({ call: nativeCall, favs: loadFav, recents: loadRecent, favOf, kind: (n, m) => detect(n, m).kind, cur: () => $('#viewer').hidden ? null : cur });
+if (TH) TH.init({ keptElsewhere: NATIVE_HOME, call: nativeCall, favs: loadFav, recents: loadRecent, favOf, kind: (n, m) => detect(n, m).kind, cur: () => $('#viewer').hidden ? null : cur });
 saveRecent(loadRecent());
 if (NATIVE_HOME) { $('#home').hidden = true; if (window.BitikErr) BitikErr.keep(); }
 renderFav();
