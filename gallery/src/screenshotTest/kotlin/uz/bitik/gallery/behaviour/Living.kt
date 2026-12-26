@@ -134,7 +134,7 @@ internal class Living(private val of: View, private var width: Int, private var 
         settle()
     }
 
-    /** A key of a keyboard, down and up. [shift]: with Shift held. It goes where the focus is. */
+    /** A key of a keyboard, down and up. [shift]: with Shift held. It goes where the focus is. Only one that the piece takes before a text field does: that asks the machine what is written on the key, and there is no machine. */
     fun key(code: Int, shift: Boolean = false) {
         val now = SystemClock.uptimeMillis()
         for (what in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) view.dispatchKeyEvent(KeyEvent(now, now, what, code, 0, if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0))
@@ -144,9 +144,15 @@ internal class Living(private val of: View, private var width: Int, private var 
     /** What a screen reader does on a double tap. */
     fun click(text: String) = checkNotNull(find(text).first().config[SemanticsActions.OnClick].action)().also { settle() }
     fun type(text: String) = checkNotNull(nodes().first { SemanticsActions.SetText in it.config }.config[SemanticsActions.SetText].action)(androidx.compose.ui.text.AnnotatedString(text)).also { settle() }
+    /** The key of the phone's keyboard that ends the typing: search, go, done. */
+    fun enter() = checkNotNull(nodes().first { SemanticsActions.OnImeAction in it.config }.config[SemanticsActions.OnImeAction].action)().also { settle() }
     fun field(): Rect = nodes().first { SemanticsActions.SetText in it.config }.boundsInRoot
     /** The cursor is in a field. */
     fun isTyping(): Boolean = nodes().any { SemanticsActions.SetText in it.config && it.config.getOrNull(SemanticsProperties.Focused) == true }
+    /** What is selected in the field: the next letter takes its place. */
+    fun selected(): String = nodes().first { SemanticsActions.SetText in it.config }.config.let { val r = it[SemanticsProperties.TextSelectionRange]; it[SemanticsProperties.EditableText].text.substring(r.min, r.max) }
+    /** What a screen reader says is wrong with the field. */
+    fun error(): String? = nodes().first { SemanticsActions.SetText in it.config }.config.getOrNull(SemanticsProperties.Error)
     fun typed(): String = nodes().first { SemanticsActions.SetText in it.config }.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
 
     private companion object { const val FRAME = 16 }

@@ -19,9 +19,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
-import uz.bitik.design.BitikType
 import uz.bitik.design.components.ActionSheetPanel
 import uz.bitik.design.components.BitikToast
 import uz.bitik.design.components.DialogButtons
@@ -29,6 +27,8 @@ import uz.bitik.design.components.DialogPanel
 import uz.bitik.design.components.FavouriteCover
 import uz.bitik.design.components.FileFamily
 import uz.bitik.design.components.FileTile
+import uz.bitik.design.components.Fact
+import uz.bitik.design.components.FactsDialogContent
 import uz.bitik.design.components.FindBar
 import uz.bitik.design.components.FindCount
 import uz.bitik.design.components.FindWords
@@ -41,6 +41,8 @@ import uz.bitik.design.components.NameDialogWords
 import uz.bitik.design.components.NameField
 import uz.bitik.design.components.NewDocumentButton
 import uz.bitik.design.components.OpenFileButton
+import uz.bitik.design.components.PageDialogContent
+import uz.bitik.design.components.PageDialogWords
 import uz.bitik.design.components.PagePill
 import uz.bitik.design.components.PrimaryButton
 import uz.bitik.design.components.RecentCard
@@ -92,6 +94,20 @@ internal const val HYPHEN_TEXT = "Hisobotlarning 2026-yil uçun nusxasi topilmad
 internal fun NameDialogPanel(say: Say, name: String, modifier: Modifier = Modifier) {
     val words = NameDialogWords(say("Tanlanganlarga qöşiş"), say("Nomi"), say("Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi."), say("Tozalaş"), say("Bekor qiliş"), say("Saqlaş"))
     Box(Modifier.padding(horizontal = 16.dp)) { DialogPanel(words.title, modifier, screenWidth()) { NameDialogContent(words, remember { TextFieldState(name) }, LONG_NAME, {}, {}) } }
+}
+
+/** After a number that is none of the pages: with everything that can stand in it. */
+@Composable
+internal fun PageDialogPanel(say: Say) = Box(Modifier.padding(horizontal = 16.dp)) {
+    val words = PageDialogWords(say("Sahifaga ötiş"), say("Sahifa raqami") + " (1–2048)", say("1 dan {n} gaça raqam yozing.", "n" to 2048), say("Bekor qiliş"), say("Ötiş"))
+    DialogPanel(words.title, screen = screenWidth()) { PageDialogContent(words, remember { TextFieldState("999999") }, 2048, {}, {}, wrong = true) }
+}
+
+/** All the names that `fileFacts()` has, though no file has all of them. */
+@Composable
+internal fun FactsPanel(say: Say) = Box(Modifier.padding(horizontal = 16.dp)) {
+    val values = listOf("Nomi" to HYPHEN_TEXT, "Fayl nomi" to LONG_NAME, "Turi" to "Excel (XLSX)", "Hajmi" to "1 024,5 MB", "Sahifalar" to "2048", "Slaydlar" to "12", "Varaqlar" to "3", "Ölçamlari" to "4000 × 3000", "Davomiyligi" to "12:05", "Fayllar" to "1204")
+    DialogPanel(say("Fayl haqida"), screen = screenWidth()) { FactsDialogContent(values.map { (name, value) -> Fact(say(name), value) }, say("Yopiş"), {}) }
 }
 
 @Composable
@@ -188,16 +204,10 @@ internal val SAMPLES: List<Sample> = listOf(
     Sample("ActionSheetPanel on a low screen") { say -> Low(320.dp - 16.dp) { ActionsPanel(say) } },
     Sample("NameDialog, DialogPanel, NameField") { say -> NameDialogPanel(say, LONG_NAME) },
     Sample("NameDialog on a low screen") { say -> Low(320.dp - 32.dp) { NameDialogPanel(say, "") } },
-    // a TitledDialog that is not the naming dialog: the panel of "go to a page" with the texts it has on the web (`askPage`), without its field
-    Sample("DialogPanel of a TitledDialog") { say ->
-        Box(Modifier.padding(horizontal = 16.dp)) {
-            DialogPanel(say("Sahifaga ötiş"), screen = screenWidth()) {
-                BitikText(say("Sahifa raqami") + " (1–2048)", BitikType.secondary, color = BitikTheme.colors.muted)
-                BitikText(say("1 dan {n} gaça raqam yozing.", "n" to 2048), BitikType.small)
-                DialogButtons(say("Bekor qiliş"), {}, say("Ötiş"), {})
-            }
-        }
-    },
+    Sample("PageDialog") { say -> PageDialogPanel(say) },
+    Sample("PageDialog on a low screen") { say -> Low(320.dp - 32.dp) { PageDialogPanel(say) } },
+    Sample("FactsDialog") { say -> FactsPanel(say) },
+    Sample("FactsDialog on a low screen") { say -> Low(320.dp - 32.dp) { FactsPanel(say) } },
     Sample("DialogButtons") { say ->
         Box(Modifier.padding(horizontal = 34.dp).widthIn(max = 324.dp)) {
             Column {

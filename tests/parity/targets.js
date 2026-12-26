@@ -103,6 +103,8 @@ const DIAGNOSIS = {
 };
 const LONG = 'Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).pptx', HINT = 'Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi.';
 const FIND = [['open', 'qidiruv.txt'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="find"]']];
+const GOTO = [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="page"]'], ['wait', '.vdlg #pgIn']];
+const FACTS = [['open', 'qidiruv.pdf'], ['wait', '#pgPill.show'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="info"]'], ['wait', '.vdlg .vd-facts']];
 const STATES = {
   'home': { seed: 'lists', steps: [['wait', '#recent .rrow']] },
   'home-search': { seed: 'lists', keepFocus: true, steps: [['click', '#hq'], ['fill', '#hq', 'şartnoma']] },
@@ -149,6 +151,12 @@ const STATES = {
   'viewer-find-more': { seed: 'empty', steps: [...FIND, ['fill', '#findIn', 'a'], ['press', '#findIn', 'Enter'], ['text', '#findCnt', '99999 / 100000+']] },
   'viewer-find-long': { seed: 'empty', steps: [...FIND, ['fill', '#findIn', 'Faylda heç yöq va maydonga siğmaydigan juda uzun matn, yana bir neça söz'], ['press', '#findIn', 'Enter'], ['wait', '#findBar.none']] },
   'viewer-find-notext': { seed: 'empty', steps: [['open', 'skaner.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="find"]'], ['fill', '#findIn', 'zzzz'], ['wait', '.toast']] },
+  // "Go to page", "About the file"
+  'goto-page': { seed: 'empty', steps: [...GOTO] },
+  'goto-page-focus': { seed: 'empty', keepFocus: true, steps: [...GOTO, ['press', '#pgIn', 'End']] },          // End: the number is selected as it opens
+  'goto-page-wrong': { seed: 'empty', steps: [...GOTO, ['fill', '#pgIn', '99'], ['click', '.vdlg [data-a="go"]'], ['wait', '#pgErr:not([hidden])']] },
+  'file-info': { seed: 'empty', steps: [...FACTS] },
+  'file-info-long': { seed: 'empty', steps: [...FACTS, ['text', '.vd-facts dd:nth-of-type(1)', LONG], ['text', '.vd-facts dd:nth-of-type(2)', 'Buyruq_2026-yil_yanvar_fevral_mart_nusxasi_yakuniy.pdf']] },          // a value that wraps between words, and one that has nowhere to
   'viewer-photo': { seed: 'empty', steps: [['open', 'foto-kichik.jpg'], ['wait', '#viewer.photo #backBtn']] },
   'viewer-cells': { seed: 'empty', steps: [['open', 'normal.xlsx'], ['click', '#editBtn'], ['wait', '#editBtn.on']] },
   'viewer-menu-switch': { seed: 'empty', steps: [['open', 'qidiruv.docx'], ['click', '#moreBtn'], ['wait', '.vs-row[data-row="land"]']] },
@@ -243,6 +251,12 @@ const TARGETS = {
   'find-bar-more':    { native: true, state: 'viewer-find-more', sel: '#findBar', whole: '#viewer', expect: ['99999 / 100000+'] },          // the widest count there is
   'find-bar-none':    { native: true, state: 'viewer-find-long', sel: '#findBar', whole: '#viewer', expect: ['0'] },          // and a text wider than the field, seen from its beginning
   'find-bar-notext':  { native: true, state: 'viewer-find-notext', sel: '#findBar', whole: '#viewer', expect: ['0'], hide: ['.toast'] },          // a scanned document: as if nothing were found; the toast says why
+  // the viewer's dialogs
+  'page-dialog':      { native: true, small: true, wholeTop: true, state: 'goto-page', sel: '.vdlg', expect: ['Sahifaga ötiş', 'Bekor qiliş', 'Ötiş'], hide: DIALOG_ALONE, atEdge: true, langs: LANGS },
+  'page-dialog-focus': { native: true, wholeTop: true, state: 'goto-page-focus', sel: '.vdlg', expect: ['Sahifaga ötiş', 'Ötiş'], hide: DIALOG_ALONE, atEdge: true },
+  'page-dialog-wrong': { native: true, small: true, wholeTop: true, state: 'goto-page-wrong', sel: '.vdlg', expect: ['Sahifaga ötiş', 'Ötiş'], hide: DIALOG_ALONE, atEdge: true, langs: LANGS },
+  'facts-dialog':     { native: true, small: true, wholeTop: true, state: 'file-info', sel: '.vdlg', expect: ['Fayl haqida', 'qidiruv.pdf', 'Turi', 'Yopiş'], hide: DIALOG_ALONE, atEdge: true, langs: LANGS },
+  'facts-dialog-long': { native: true, wholeTop: true, state: 'file-info-long', sel: '.vdlg', expect: ['Fayl haqida', 'Hajmi', 'Yopiş'], hide: DIALOG_ALONE, atEdge: true },
   // home again: a favourite whose file is gone
   'fav-cover-missing': { native: true, whole: true, state: 'home-missing', sel: '#favList>li:nth-child(2) .cov', expect: ['PDF', 'Pasport nusxasi va boşqa hujjatlar', 'Oçib bölmaydi'], hide: ['.toast'], langs: LANGS },
   'fav-cover-narrow': { native: true, oneSize: NARROW, state: 'home', sel: '#favList>li:nth-child(3) .cov', expect: ['XLSX', 'Jadval'], move: { sel: '#favList>li:nth-child(3)', style: { marginLeft: '.19px' } } },          // fav-cover-table a hair before a whole pixel: painted 226 and 262 px wide instead of 227 and 263. Where the cover stands without a move its grid is 1 px further left as well, which no width of ours gives

@@ -1,7 +1,6 @@
 package uz.bitik.gallery.parity
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
@@ -184,6 +183,13 @@ fun NameDialog() = Naming()
 
 @Composable
 private fun Naming(field: Modifier = Modifier, cancel: String = words("Bekor qiliş"), save: String = words("Saqlaş")) {
+    val words = NameDialogWords(words("Tanlanganlarga qöşiş"), words("Nomi"), words("Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi."), words("Tozalaş"), cancel, save)
+    DialogOnScreen(words.title) { NameDialogContent(words, remember { TextFieldState("qidiruv") }, "qidiruv", {}, {}, field) }
+}
+
+/** The panel of a [TitledDialog][uz.bitik.design.components.TitledDialog] as the captures have it, with the room of its shadow around it. */
+@Composable
+internal fun DialogOnScreen(title: String, content: @Composable () -> Unit) {
     // `.dlg`: 360 dp at most, 16 dp from the edges of the screen; in the middle of it, and the capture is cut off where the screen ends
     val screen = screenWidth()
     val panel = panelWidth()
@@ -191,11 +197,8 @@ private fun Naming(field: Modifier = Modifier, cancel: String = words("Bekor qil
     val density = stageDensity()
     val left = (((screen - panel).value * density / 2 * 64).roundToInt() / 64f).roundToInt() / density
     val room = shadowRoom(BitikShadows.dialog)
-    val words = NameDialogWords(words("Tanlanganlarga qöşiş"), words("Nomi"), words("Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi."), words("Tozalaş"), cancel, save)
     Stage({ dimmed() }, room = PaddingValues(left.dp, room.calculateTopPadding(), screen - panel - left.dp, room.calculateBottomPadding())) {
-        DialogPanel(words.title, Modifier.requiredWidth(panel), screen) {
-            NameDialogContent(words, remember { TextFieldState("qidiruv") }, "qidiruv", {}, {}, field)
-        }
+        DialogPanel(title, Modifier.requiredWidth(panel), screen, content)
     }
 }
 
