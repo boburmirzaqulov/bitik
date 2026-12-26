@@ -12,6 +12,7 @@ const fs = require('node:fs');
 const d = require('./lib/device');
 const { inPage, fillHome, signAlike } = require('./start-time');
 const { pages } = require('./lib/nativehome');
+const png = require('../parity/lib/png');
 const { PKG, MAIN, sh, adb } = d;
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -22,6 +23,9 @@ const isHome = s => pages(speaks).isHome(s);
 const isFull = s => isHome(s) && s.has({ contains: 'Tanlangan 1' }) && s.has({ contains: 'Hujjat 1.' });
 const root = cmd => sh(`su 0 sh -c '${cmd}'`);
 const notes = re => d.appNotes().filter(l => re.test(l));
+
+/** What the native page is drawn on, beside its lists. */
+const isDark = () => { const p = png.decode(adb(['exec-out', 'screencap', '-p'], { binary: true })); return png.at(p, 4, p.h >> 1).slice(0, 3).every(c => c < 64); };
 
 /** Runs a function in the app's page, with values that JSON can carry. */
 async function page(fn, ...args) {
@@ -71,10 +75,11 @@ async function newHasAll(had, t, { restored = false } = {}) {
   if (restored) had = { ...had, [THUMBS]: null };
   d.clearLog();
   for (const start of ['first', 'second']) {
+    const before = notes(/^home: native$/).length;
     d.launch(MAIN);
     const s = await d.waitScreen(`the full Home at the ${start} start`, s => isFull(s) || (isHome(s) && s.has(d.ui('Birinçi faylni oçing', speaks))) || pages(env.locale).isAsking(s) || pages(env.locale).isHome(s) !== isHome(s));
     assert.ok(isFull(s), `the ${start} start shows an empty Home, another language or the question about it`);
-    assert.ok(notes(/^home: native$/).length > 0, 'the native one');
+    assert.ok(notes(/^home: native$/).length > before, 'the native one');
     await waitForPage();
     if (restored) await d.waitFor('an index without pictures', async () => (await lists())[THUMBS] === null || new d.Miss('still there'));
     assert.deepEqual(await lists(), had, `the ${start} start: a record is missing or another one`);
@@ -127,7 +132,9 @@ scenario('the update from a version without a database', async t => {
   root(`rm -rf ${DATA}/databases`);
   install(now);
   await newHasAll(had, t);
-  assert.deepEqual(await (async () => { d.launch(MAIN); await waitForPage(); return page(() => [I18N.lang, localStorage.getItem('bitik.lang'), localStorage.getItem('bitik.theme')]); })(), ['ru', 'ru', 'dark'], 'what was chosen');
+  d.launch(MAIN); await d.waitScreen('the full Home', isFull);
+  assert.ok(isDark(), 'the dark theme is drawn');
+  assert.deepEqual(await (async () => { await waitForPage(); return page(() => [I18N.lang, localStorage.getItem('bitik.lang'), localStorage.getItem('bitik.theme')]); })(), ['ru', 'ru', 'dark'], 'what was chosen');
 });
 
 /* The page changes the list as fast as it can and the process is shot in between, also in the foreground, where nobody was told to save. */

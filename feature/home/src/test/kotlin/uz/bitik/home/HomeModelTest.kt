@@ -115,6 +115,13 @@ class HomeModelTest {
         p.inFront(); p.on(HomeEvent.Open(p.file("b"))); assertEquals(2, p.phone.went.size)
     }
 
+    @Test fun `a file that Back was quicker than leaves the page free at once, and there is nothing to say`() {
+        val p = Pretended(three()); p.phone.wait = CompletableDeferred(); p.phone.left = true
+        p.on(HomeEvent.Open(p.file("a"))); p.inFront(); p.phone.wait!!.complete(Unit); p.run()
+        assertNull(p.toast); assertEquals(3, p.recent()!!.size); assertEquals(emptyList<String>(), p.phone.went)
+        p.phone.left = false; p.on(HomeEvent.Open(p.file("b"))); assertEquals(listOf("open b null"), p.phone.went)
+    }
+
     @Test fun `the page is never dead - a tap that comes later counts, whoever forgot to say that it is in front`() {
         val p = Pretended(three()); p.on(HomeEvent.Open(p.file("a"))); p.pass(1_900); p.on(HomeEvent.Open(p.file("b"))); assertEquals(1, p.phone.went.size)
         p.pass(200); p.on(HomeEvent.Open(p.file("b"))); assertEquals(2, p.phone.went.size); p.inFront()
@@ -348,6 +355,8 @@ class HomeModelTest {
     @Test fun `back to the old home page, once, and the sheet goes`() {
         val p = Pretended(); p.on(HomeEvent.Settings); p.on(SettingsEvent.Diagnosis); p.on(SettingsEvent.OldHome); p.on(SettingsEvent.OldHome)
         assertEquals(listOf("old"), p.phone.went); assertNull(p.now.settings.window)
+        p.inFront(); p.on(SettingsEvent.Diagnosis); assertTrue(assertIs<SettingsWindow.Diagnosis>(p.now.settings.window).oldHome); p.on(SettingsEvent.WindowClosed)
+        p.phone.old = false; p.on(SettingsEvent.Diagnosis); assertFalse(assertIs<SettingsWindow.Diagnosis>(p.now.settings.window).oldHome, "where it cannot be had it is not offered")
     }
     @Test fun `Diagnostika shows the phone at once and the copy when it answers, eight seconds at the most`() {
         val counts = StoreCheck.Counts(StoreCheck.Count(1, 1), StoreCheck.Count(1, 1), StoreCheck.Count(0, 0), StoreCheck.Count(0, 0), 0, 0)

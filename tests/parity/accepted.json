@@ -4,5 +4,11 @@
     "checks": { "text \"Qaytariş\" letters": 0.35 } },
   { "target": "screen-language", "variant": "w360-light-t200-uz", "native": "0bf24933c1e8023f", "piece": "ba21c5a6b7c5506a",
     "reason": "looked at: a stem of a letter of the page under the menu, cut lengthwise by the menu's left edge. What is left of it is half a pixel wide and is smoothed differently, 20 px one under the other; the edge and the letter stand where they do on the web",
-    "checks": { "largest lump": 26 } }
+    "checks": { "largest lump": 26 } },
+  { "target": "screen-diagnostics", "variant": "w394d325-light-t100-uz", "native": "e45ad7f68768c942", "piece": "ea516efae0ac0536",
+    "reason": "looked at: the letters are the same and stand one device pixel (0.3 dp) further to the right, 483 to 800 against 482 to 799, in the middle of a button as wide as its line. The button is there for one version (HomeLook.kt)",
+    "checks": { "text \"Eski boş sahifa\" position": 1.497 } },
+  { "target": "screen-diagnostics-clean", "variant": "w394d325-light-t100-uz", "native": "916ab5c641eb92cb", "piece": "6eda010f8a66ef70",
+    "reason": "looked at: the letters are the same and stand one device pixel (0.3 dp) further to the right, 483 to 800 against 482 to 799, in the middle of a button as wide as its line. The button is there for one version (HomeLook.kt)",
+    "checks": { "text \"Eski boş sahifa\" position": 1.497 } }
 ]

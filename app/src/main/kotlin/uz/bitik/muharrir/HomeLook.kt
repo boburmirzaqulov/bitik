@@ -13,6 +13,9 @@ import java.io.IOException
  * The old one is there for whoever chose it in Diagnostika ([OLD], until the new one is chosen there), and for this version if the native one failed as it came
  * up ([FAILED]): nobody is to be locked out by a page whose Settings cannot be reached. The next version tries again.
  *
+ * But only on a phone where the page has been seen to run ([PAGE]). Where it does not, with a WebView too old for it, the old home page is a blank screen, and the way
+ * back is on that.
+ *
  * Not in the preferences: a folder of those that is not empty means that Bitik has run here (Install), and a backup must not bring it to another phone.
  */
 internal class HomeLook(private val folder: File, /** The version code; 0: not known. */ private val version: Int, private val elapsed: () -> Long) {
@@ -20,9 +23,19 @@ internal class HomeLook(private val folder: File, /** The version code; 0: not k
 
     private fun failedHere() = try { File(folder, FAILED).readText() == "$version" } catch (_: IOException) { false }
 
-    /** false: it could not be noted, and everything stays as it is. */
+    /** Can the old one be had here? */
+    val hasOld: Boolean get() = File(folder, PAGE).exists()
+    @Volatile private var ran = false
+    /** The page has begun its work, on whatever screen. */
+    fun pageRuns() {
+        if (ran) return
+        ran = true
+        try { File(folder, PAGE).createNewFile() } catch (_: IOException) { ran = false }
+    }
+
+    /** false: it could not be noted, or there is no old one here; everything stays as it is. */
     fun choose(old: Boolean): Boolean = try {
-        if (old) File(folder, OLD).apply { createNewFile() }.exists()
+        if (old) hasOld && File(folder, OLD).apply { createNewFile() }.exists()
         else { File(folder, OLD).delete(); File(folder, FAILED).delete(); isNative }
     } catch (_: IOException) { false }
 
@@ -37,7 +50,7 @@ internal class HomeLook(private val folder: File, /** The version code; 0: not k
      * (Android has none while it updates it): the old home page needs that even more.
      */
     fun crashed(e: Throwable): Boolean {
-        if (elapsed() >= until || generateSequence(e) { it.cause }.take(8).any { c -> c.stackTrace.any { it.className.startsWith("android.webkit.") } }) return false
+        if (elapsed() >= until || !hasOld || generateSequence(e) { it.cause }.take(8).any { c -> c.stackTrace.any { it.className.startsWith("android.webkit.") } }) return false
         until = 0
         return try { File(folder, FAILED).writeText("$version"); true } catch (_: IOException) { false }
     }
@@ -45,6 +58,7 @@ internal class HomeLook(private val folder: File, /** The version code; 0: not k
     companion object {
         private const val OLD = "home.old"
         private const val FAILED = "home.failed"
+        private const val PAGE = "page.runs"
         /** Long enough for a slow phone to show the lists of somebody who has many. */
         const val COMES_UP_MS = 10_000L
 

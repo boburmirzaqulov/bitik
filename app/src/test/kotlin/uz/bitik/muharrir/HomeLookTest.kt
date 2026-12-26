@@ -4,6 +4,7 @@ import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -14,13 +15,15 @@ class HomeLookTest {
     private var now = 5_000L
     private fun look(version: Int = 50) = HomeLook(folder.root, version) { now }
     private val broken = IllegalStateException("x")
+    /** As on nearly every phone. */
+    @Before fun `the page has run here`() = look().pageRuns()
 
     @Test fun `the new one is there for everybody, who chose the old one keeps it after an update too, until the new one is chosen`() {
         assertTrue(look().isNative)
         assertTrue(look().choose(old = true)); assertTrue("again", look().choose(old = true))
         assertFalse(look().isNative); assertFalse(look(51).isNative)
         assertTrue(look(51).choose(old = false)); assertTrue(look(51).isNative)
-        assertEquals("nothing is left behind", emptyList<String>(), folder.root.list()!!.toList())
+        assertEquals("nothing else is left behind", listOf("page.runs"), folder.root.list()!!.toList())
     }
 
     @Test fun `a crash as it comes up brings the old one, in this version`() {
@@ -40,8 +43,16 @@ class HomeLookTest {
         assertTrue(look().isNative)
     }
 
+    @Test fun `where the page has never run nothing leads to the old one, which would be a blank screen`() {
+        folder.root.listFiles()!!.forEach { it.delete() }
+        look().run { assertFalse(hasOld); assertFalse(choose(old = true)); comesUp(); assertFalse(crashed(broken)) }
+        assertTrue(look().isNative)
+        look().run { pageRuns(); pageRuns(); assertTrue(hasOld) }
+        assertTrue("remembered", look(51).hasOld); assertTrue(look().choose(old = true)); assertFalse(look().isNative)
+    }
+
     @Test fun `what cannot be written changes nothing`() {
         val nowhere = HomeLook(File(folder.root, "none"), 50) { now }
-        assertFalse(nowhere.choose(old = true)); nowhere.comesUp(); assertFalse(nowhere.crashed(broken)); assertTrue(nowhere.isNative)
+        nowhere.pageRuns(); assertFalse(nowhere.hasOld); assertFalse(nowhere.choose(old = true)); nowhere.comesUp(); assertFalse(nowhere.crashed(broken)); assertTrue(nowhere.isNative)
     }
 }

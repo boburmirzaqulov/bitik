@@ -241,9 +241,10 @@ class HomeModel(
 
     /** openRecent() and the tap on a favourite in web/index.html: a file that is gone leaves the recent list, a favourite stays with a warning. */
     private suspend fun open(file: HomeFile): Boolean {
-        // three answers: no, for the file is gone; none, in all that time; and an error
+        // null: no answer in all that time, or an error
         val opened = attempt("open") { withTimeoutOrNull(OPEN_MS) { host.open(file.uri, file.id) } }
-        if (opened == true) { missing { this - file.uri }; return true }
+        if (opened == Opened.Yes) { missing { this - file.uri }; return true }
+        if (opened == Opened.Left) return false
         if (opened == null) { toast(t("Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.")); return false }
         if (file.shelf) {
             missing { this + file.uri }
@@ -436,7 +437,7 @@ class HomeModel(
     private suspend fun diagnose() {
         val about = about() ?: return
         if (!shown.value.inSettings || shown.value.settings.window != null) return
-        sheet(SettingsWindow.Diagnosis(about))
+        sheet(SettingsWindow.Diagnosis(about, oldHome = attempt("look") { host.hasOldHome() } == true))
         val check = checking?.takeIf { it.isActive } ?: scope.async { attempt("check") { withContext(reading) { store.check() } } }.also { checking = it }
         val answer = withTimeoutOrNull(CHECK_MS) { check.await() } ?: StoreCheck.Failed
         diagnosis { copy(store = answer) }

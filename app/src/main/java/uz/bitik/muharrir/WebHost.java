@@ -4,6 +4,7 @@ import android.annotation.TargetApi;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
+import android.util.Log;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.webkit.RenderProcessGoneDetail;
@@ -66,18 +67,21 @@ final class WebHost {
 
     boolean isThere() { return web != null; }
 
-    /** Makes the WebView and loads the home page. */
-    void start() { start("index.html"); }
+    /** Makes the WebView and loads the home page. false: Android has no WebView, it is missing or just being updated. */
+    boolean start() { return start("index.html"); }
 
-    /** Shows one of the app's own pages, with a new WebView if there is none. */
-    void open(String page) {
-        if (web == null) { start(page); return; }
+    /** Shows one of the app's own pages, with a new WebView if there is none. false: as for {@link #start()}. */
+    boolean open(String page) {
+        if (web == null) return start(page);
         this.page.leave();
         web.loadUrl(BASE + page);
+        return true;
     }
 
-    private void start(String first) {
-        web = new WebView(screen);
+    private boolean start(String first) {
+        // which exception it is depends on the version of Android; the next attempt looks for a WebView again
+        try { web = new WebView(screen); }
+        catch (RuntimeException | LinkageError e) { Journal.log("webview", e); Log.i("Bitik", "webview: there is none"); return false; }
         web.setVisibility(seen ? View.VISIBLE : View.INVISIBLE);
         room.addView(web, 0, place);
         final PageQueue.Page mine = new WebPage(web);
@@ -166,6 +170,7 @@ final class WebHost {
             }
         });
         web.loadUrl(BASE + first);
+        return true;
     }
 
     void stop() { if (web != null) remove(web); }

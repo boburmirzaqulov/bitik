@@ -13,12 +13,14 @@ interface HomeHost {
     /** The phone's file chooser; what is chosen is opened without the model. */
     fun pickFile(): Boolean
     fun newDocument(): Boolean
-    /** Shows the document. false: the file is gone or may not be read any more, and nothing has happened. Cancelled when it takes too long: nothing may come after that. [favouriteId]: it was opened from the shelf. */
-    suspend fun open(uri: String, favouriteId: String?): Boolean
+    /** Shows the document. Cancelled when it takes too long: nothing may come after that. [favouriteId]: it was opened from the shelf. */
+    suspend fun open(uri: String, favouriteId: String?): Opened
     /** Asks first whether to leave the app, as for every link. */
     fun openPrivacyPolicy(): Boolean
     fun openLicences(): Boolean
-    /** From now on the home page that the app had before, for as long as there is one: this screen goes. */
+    /** Can the home page that the app had before be had on this phone? */
+    fun hasOldHome(): Boolean
+    /** From now on that one, for as long as there is one: this screen goes. */
     fun oldHome(): Boolean
 
     /** What the phone says about the file at [uri]; null: it cannot be read any more. */
@@ -46,6 +48,12 @@ interface HomeHost {
 
     /** For the journal. [place]: a word of the app's own, [what]: the class of the error and the line of the app. */
     fun failed(place: String, what: String)
+}
+
+enum class Opened {
+    /** It is in front, or will be in a moment. */ Yes,
+    /** The file is gone or may not be read any more, and nothing has happened. */ Gone,
+    /** Back came first: nothing opens, there is nothing to say, and the next tap counts at once. */ Left,
 }
 
 data class FileFacts(val name: String, val mime: String, val size: Long?)

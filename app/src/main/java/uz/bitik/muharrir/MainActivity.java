@@ -171,7 +171,11 @@ public class MainActivity extends ComponentActivity {
         setupBack();
         StoreHost.start(this);
         if (!isExternalLaunch() && HomeLook.of(this).isNative()) startHome();
-        if (home == null) { if (!isExternalLaunch()) StoreHost.languageIsNotAsked(this); host.start(); }
+        if (home == null) {
+            if (host.start()) { if (!isExternalLaunch()) StoreHost.languageIsNotAsked(this); }
+            else if (!isExternalLaunch()) startHome();          // the old one was chosen, and there is no WebView for it now
+            if (home == null && !host.isThere()) { sayNoPage(); finish(); return; }
+        }
         // the application is told of every change of the phone's settings, this screen not always: see syncText
         textWatch = new ComponentCallbacks() {
             @Override public void onConfigurationChanged(Configuration c) { syncText("application", c); }
@@ -213,7 +217,7 @@ public class MainActivity extends ComponentActivity {
 
     /** From Diagnostika of the one home page to the other. false: it is not to be had. */
     boolean changeHome(boolean old) {
-        if (isExternalLaunch() || !HomeLook.of(this).choose(old)) return false;
+        if (isExternalLaunch() || !HomeLook.of(this).choose(old)) { Toast.makeText(this, I18n.t(this, "home_fail"), Toast.LENGTH_LONG).show(); return false; }
         Log.i("Bitik", old ? "home: the old one is chosen" : "home: the new one is chosen");
         recreate();
         return true;
@@ -271,8 +275,19 @@ public class MainActivity extends ComponentActivity {
 
     private void askForRestored() {
         front.restore();
-        if (!host.isThere()) host.start();
+        orHome(host.isThere() || host.start());
     }
+
+    /** Something was asked for that only the page can show, and there is no page to be had: the home page stays, and says so. Answers what it is given. */
+    private boolean orHome(boolean hasPage) {
+        if (hasPage) return true;
+        host.page.setWaiting(null); pendingRestore = null;
+        front.home();
+        sayNoPage();
+        return false;
+    }
+
+    private void sayNoPage() { Toast.makeText(this, I18n.t(this, "no_webview"), Toast.LENGTH_LONG).show(); }
 
     /** A file for the page, as AppFiles.register describes it. */
     void showFile(String json) {
@@ -281,7 +296,7 @@ public class MainActivity extends ComponentActivity {
         if (home != null) {
             home.openingLeft();                // and newer than one that is still being looked up
             front.document();
-            if (!host.isThere()) host.start();
+            if (!orHome(host.isThere() || host.start())) return;
         }
         deliverIncoming();
     }
@@ -289,7 +304,7 @@ public class MainActivity extends ComponentActivity {
     /** The editor or the licences, from the native pages. */
     void openOther(String page) {
         front.other();
-        host.open(page);
+        orHome(host.open(page));
     }
 
     void documentIsShown() { front.shown(); }
@@ -386,6 +401,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     void pageReady() {
+        HomeLook.of(this).pageRuns();
         if (host.page.getWaiting() != null) pendingRestore = null;   // a file handed over is newer than a saved one
         if (home != null) { Log.i("Bitik", "home: the page is ready" + (front.getAt() == Front.At.OPENING && !front.getNeedsPage() ? ", a file is looked up" : "")); clearedMeanwhile(); }
         if (pendingRestore != null) { deliverRestore(); return; }

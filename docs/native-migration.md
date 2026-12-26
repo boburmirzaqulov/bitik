@@ -403,8 +403,14 @@ oʻqiydi va unga yozadi (`store.js`), shuning uchun ular bir-biridan uzoqlasha o
   fayli bilan yangilanishdan keyin ham turadi.
 - **Ilovaning oʻzi.** Native bosh sahifa ochilayotganda (birinchi 10 soniya, undan biror narsa ochilguncha yoki ilovadan chiqilguncha) ilova xato bilan yopilsa, keyingi ochilishda eskisi chiqadi:
   Sozlamalarga yetib boʻlmaydigan sahifa odamni qamab qoʻymasin. `home.failed` ichida versiya raqami bor, keyingi versiya yana nativeʼdan boshlaydi. Jurnalda `the native home page failed as it came up`
-  qatori qoladi. WebView yaratilmagani uchun yopilsa, oʻtilmaydi: eskisi busiz umuman ishlamaydi. Bitta yopilish yetarli, chunki qaytishning zarari yoʻq.
+  qatori qoladi. WebView yaratilmagani uchun yopilsa, oʻtilmaydi: eskisi busiz umuman ishlamaydi. Bitta yopilish yetarli: roʻyxatlar oʻsha ombordan keladi, qaytish ham bitta tugma.
+- **Faqat sahifa bu telefonda ishlagan boʻlsa** (`page.runs`, sahifa birinchi marta tayyor boʻlganda yoziladi). WebView juda eski boʻlsa, eski bosh sahifa boʻsh ekran, undan qaytish tugmasi ham
+  oʻsha ekranda qolib ketardi. Bunday telefonda «Eski boş sahifa» tugmasi koʻrinmaydi va xatodan keyin ham eskisiga oʻtilmaydi.
+- **WebView yoʻq boʻlsa** (Android uni yangilayotganda yoki oʻchirib qoʻyilganda) bosh sahifa turaveradi, fayl bosilganda sababi aytiladi, keyingi bosishda yana urinib koʻriladi. Eskisi tanlangan
+  boʻlsa ham shu ochilishda nativeʼi chiqadi. Boshqa ilovadan kelgan faylda sababi aytiladi va oʻsha ilovaga qaytiladi.
 - **Nimani ushlamaydi:** qotib qolish (ANR), tizim kutubxonasidagi yopilish va xatosiz boʻsh ekran. U paytda Java kodi ishlamaydi, belgi qoʻyilmaydi.
+  Sozlamalar yoki Diagnostika 10 soniyadan keyin xato bilan yopilsa ham ushlanmaydi: bosh sahifa ishlaydi, lekin qaytish tugmasiga yetib boʻlmaydi. Android 11 dan boshlab bularni
+  `getHistoricalProcessExitReasons` aytishi mumkin edi; bir versiya yashaydigan sahifa uchun qilinmadi.
 - Native sahifa yaratilayotganda xato ushlansa (`PhoneHome.open`), eskisi shu zahoti chiqadi, keyingi ochilish yana nativeʼdan boshlaydi.
 
 Bir versiyadan keyin (3.15) olib tashlanadi: `HomeLook`, ikkala tugma va ularning soʻzlari, `Bridge.newHome`, sahifadagi bosh sahifa va Sozlamalar.
@@ -508,8 +514,9 @@ grep pg_map_id xarita.txt                                   # jurnaldagi r8-map-
 |---|---|
 | Ikkala bosh sahifa, til oynasi bilan | 7 922 842 |
 | shu, oʻz sinflarimizdagi Kotlin metadatasisiz (`NoKotlinMetadata`, `app/build.gradle.kts`: uni faqat boshqa kompilyator oʻqiydi) | **7 902 132** |
+| 2.10: eskisiga qaytish bilan | **7 906 228** |
 
-Zaxira 98 KB. Keyingi katta tejash 2.10 dan keyin: veb bosh sahifaning kodi paketdan chiqadi.
+Zaxira 93 KB. Keyingi katta tejash bir versiyadan keyin: veb bosh sahifaning kodi paketdan chiqadi.
 
 ### Ish tartibi
 
