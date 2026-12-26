@@ -111,6 +111,8 @@ test('a whole screen: the bands of a shadow may end elsewhere, a ground must be 
   bad(fills(page(103), page(105, { step: 4 })));          // the pixels themselves differ by more than two shadows may
   bad(fills(page(103), page(103, { ground: SCRIM.map(c => c + 1) })));          // everything one step lighter: nobody's rounding
   bad(fills(page(300, { high: 150 }), page(110, { high: 150 })));          // too large for a band
+  fine(fills(page(112, { high: 25 }), page(300, { high: 25 })));          // two shades of 3 % each, one step apart: the shadow of a dialog under its scrim
+  bad(fills(page(112, { high: 25, step: 2 }), page(300, { high: 25, step: 2 })));          // two steps: a shade that is missing
 });
 
 test('a whole screen: a box that cannot be measured still has its colour, and what is a little off over an area is seen', () => {
@@ -148,6 +150,15 @@ test('size: 1 px is rounding, more is a mistake and nothing else is judged then'
 test('radius and border thickness', () => {
   for (const r of [14, 10, 13, 11]) assert.equal(verdict(judge({ r }), /radius$/), 'FAIL', 'radius ' + r);
   assert.equal(verdict(judge({ px: 3 / DPR }), /border/), 'FAIL'); assert.equal(verdict(judge({ px: 1 / DPR }), /border/), 'FAIL');
+  // a border of 9 steps on its ground is too faint for the area it leaves empty: its corners are laid over each other
+  const FAINT = BEHIND.map(c => c - 9), sheet = JSON.parse(JSON.stringify(BUTTON)); sheet.spec.border.color = hex(FAINT);
+  const r = o => compare(button({ edge: FAINT }), button({ edge: FAINT, ...o }), sheet);
+  assert.ok(!r({}).checks.some(c => /radius$/.test(c.name))); assert.equal(verdict(r({}), / corner /), 'PASS'); assert.equal(verdict(r({ r: 18 }), / corner /), 'FAIL');
+});
+
+test('a drawing that looks the same wherever it is moved to, such as the stripes of a flag, has not moved when it is equal', () => {
+  const flag = () => { const img = button(); for (let y = 30; y < 110; y++) for (let x = 20; x < 90; x++) for (let k = 0; k < 3; k++) img.data[(y * W + x) * 4 + k] = (y < 70 ? [0, 60, 200] : [250, 250, 250])[k]; return img; };
+  const sheet = JSON.parse(JSON.stringify(BUTTON)); sheet.spec.children[0].manyColours = true; const r = compare(flag(), flag(), sheet); for (const c of find(r, /^icon (position|drawing)/)) assert.equal(c.verdict, 'PASS', c.name + ' ' + c.delta);
 });
 
 test('a hairline on the very edge of the picture: its presence, colour and thickness', () => {
