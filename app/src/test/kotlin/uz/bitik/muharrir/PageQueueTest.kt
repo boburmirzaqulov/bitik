@@ -79,4 +79,23 @@ class PageQueueTest {
         assertEquals("1", q.deliver()); assertEquals(listOf("show(1)"), new.said)
         q.detach(); assertFalse(q.isReady)
     }
+
+    @Test fun `when the page is gone for good every open question is answered with nothing, once`() {
+        val page = Page(); q.attach(page); q.ready(page)
+        val answers = ArrayList<String?>()
+        q.ask("a") { answers += it }; q.ask("b") { answers += it }
+        page.asked[0].onReceiveValue("1")
+        assertTrue(q.isCurrent(page))
+        q.abandon()
+        assertEquals(listOf("1", null), answers); assertFalse(q.isCurrent(page)); assertFalse(q.isReady)
+        page.asked[1].onReceiveValue("late")
+        assertEquals("its own answer comes too late", listOf("1", null), answers)
+    }
+
+    @Test fun `a question that is asked while the others are given up is for the next page`() {
+        val page = Page(); q.attach(page)
+        val answers = ArrayList<String?>()
+        q.ask("a") { q.ask("again") { a -> answers += a } }
+        q.abandon(); assertEquals(listOf<String?>(null), answers)
+    }
 }
