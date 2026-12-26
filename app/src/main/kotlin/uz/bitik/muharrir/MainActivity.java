@@ -242,7 +242,7 @@ public class MainActivity extends ComponentActivity {
     private void barsGo(boolean gone) { topRoom.setVisibility(gone ? View.GONE : View.VISIBLE); bottomRoom.setVisibility(gone ? View.GONE : View.VISIBLE); note("bars " + (gone ? "go" : "come")); }
 
     void probeSays(String cmd) {
-        if (cmd.equals("drawn")) { if (probe == 3 && topView == null) host.whenDrawn(() -> Looper.myQueue().addIdleHandler(() -> { probeParts(); return false; })); return; }
+        if (cmd.equals("drawn")) { note("a page of the PDF is drawn"); if (probe == 3 && topView == null) host.whenDrawn(() -> Looper.myQueue().addIdleHandler(() -> { probeParts(); return false; })); return; }
         if (cmd.equals("menu")) { probeParts(); bars.menu(); return; }
         if (probe != 1 && probe != 2) return;
         if (bars == null) bars = new uz.bitik.home.ProbeBars(this, this::heard);
@@ -280,7 +280,6 @@ public class MainActivity extends ComponentActivity {
      *  else), and "page" with a new number whenever what is under the bar has changed. "#7 41ms bar page2": the seventh picture, 41 ms after the first. */
     @TargetApi(26)
     private void probeSample(String label, int ms) {
-        if (topRoom == null) return;
         final float dp = getResources().getDisplayMetrics().density;
         final int y = pt + Math.round(28 * dp), x = root.getWidth() * 3 / 4, high = Math.round(300 * dp), under = Math.round(34 * dp);
         final android.graphics.Rect at = new android.graphics.Rect(x, y, x + 4, y + high);
@@ -306,7 +305,7 @@ public class MainActivity extends ComponentActivity {
                         is += " page" + n[1];
                     }
                     if (!is.equals(last[0])) { out.append(" #").append(n[0]).append(' ').append(now).append("ms ").append(is); last[0] = is; }
-                    if (now < ms) h.post(me); else note("sample " + label + ":" + out + " | end #" + n[0] + " " + now + "ms");
+                    if (now < ms) h.post(me); else note("sample " + label + " from " + t0 + ":" + out + " | end #" + n[0] + " " + now + "ms");
                 }, h);
             }
         }.run();
@@ -383,19 +382,20 @@ public class MainActivity extends ComponentActivity {
     private void showOpening(boolean cover) {
         HomeLook.of(this).works();
         home.getView().setVisibility(View.VISIBLE);
-        home.opening(true, cover);
+        home.opening(true, cover); note("opening"); if (getIntent().getBooleanExtra("look", false)) probeSample("open", 5000);
         host.setSeen(true);          // under the home page: it is drawn, so that it can be there at once
         applyBarColors();
     }
 
     private void showPage() {
         host.setSeen(true); host.keepDrawing = probe == 5;
-        if (probe == 1 || probe == 2) { probeBars(); if (getIntent().getBooleanExtra("look", false)) probeSample("open", 4000); }
+        if (probe == 1 || probe == 2) probeBars();
+        note("asked for the page");
         host.whenDrawn(() -> {
             if (front.getAt() != Front.At.PAGE || home.getView().getVisibility() != View.VISIBLE) return;
             Log.i("Bitik", "home: behind the page");
             home.opening(false, false);
-            home.getView().setVisibility(View.GONE);
+            home.getView().setVisibility(View.GONE); note("home is away");
             probeSeen(true);
             applyBarColors();
         });

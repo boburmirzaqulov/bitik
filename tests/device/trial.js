@@ -68,6 +68,19 @@ async function frames() {
   }
 }
 
+/** What happens when after the tap, in ms: 8 as it is today, 7 the page without its own bar and counter and nothing native, 1 the native bars. */
+async function timeline() {
+  const row = s => s.find(/^qidiruv\.pdf(?![\w.])/);
+  for (let i = 0; i < 6; i++) for (const mode of i % 2 ? [1, 7, 8] : [8, 7, 1]) {
+    d.home(); d.forceStop(PKG); await sleep(1500); d.clearLog();
+    sh(d.launchCmd(MAIN) + ` --ei probe ${mode} --ez look true`);
+    const s = await d.waitScreen('Home with the file', s => p.isHome(s) && s.onScreen(row(s)));
+    await sleep(7000); d.tap(s, row(s)); await sleep(8000);
+    const l = d.appNotes().map(x => x.match(/^probe (\d+) (.*)/)).filter(Boolean).map(m => [+m[1], m[2]]), t0 = (l.find(x => x[1] === 'opening') || [0])[0];
+    say(`timeline, mode ${mode}:`, l.filter(x => x[0] >= t0 && /^(asked|home is|a page of|sample|bar drawn)/.test(x[1])).map(x => `${x[0] - t0} ${x[1].replace(/ from (\d+)/, (a, n) => ' +' + (n - t0))}`).join('; '));
+  }
+}
+
 (async () => {
   const env = await d.prepareDevice({ bitikApk: process.env.BITIK_APK || path.join(ROOT, 'Bitik-sinov.apk'), callerApk: path.join(__dirname, 'out', 'caller.apk'), readerApk: path.join(__dirname, 'out', 'reader.apk') });
   p = pages(env.locale); dp = d.density();
@@ -76,8 +89,9 @@ async function frames() {
   await d.reset(); await p.enter();
   d.sendFromCaller(FILE, { persist: true });
   await d.waitScreen('the file from the other app', s => s.has(FILE) && s.has('1 / 3'));
+  d.back(); await d.waitResumed(d.CALLER);
   d.sendFromCaller('qidiruv.docx', { persist: true }); await d.waitScreen('the Word file from the other app', s => s.has('qidiruv.docx')); await sleep(5000);
   d.home(); await sleep(8000);
-  await part('touches', touches); await part('words', words); await part('frames', frames);
+  await part('touches', touches); await part('words', words); await part('frames', frames); d.readerOff(); await part('timeline', async () => { await timeline(); });
   say('problems in the log:', JSON.stringify(d.problems(d.readLog())).slice(0, 1500));
 })().catch(e => say('NOT CARRIED OUT: ' + e.stack)).finally(() => { try { d.readerOff(); } catch { /* the emulator goes anyway */ } });

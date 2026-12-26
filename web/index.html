@@ -1346,7 +1346,7 @@ if (window.BitikErr) BitikErr.setContext({
 const noteView = () => { if (window.BitikErr) BitikErr.noteView(); };
 const STACK = [];   /* parent views (an archive) to return to on Back */
 const vbody = $('#vbody'), vfoot = $('#vfoot');
-const PB = NATIVE && NATIVE.probeMode ? NATIVE.probeMode() : 0, PBARS = PB === 1 || PB === 2; if (PBARS) $('#viewer').classList.add('nb');
+const PB = NATIVE && NATIVE.probeMode ? NATIVE.probeMode() : 0, PBARS = PB === 1 || PB === 2 || PB === 7; if (PBARS) $('#viewer').classList.add('nb');
 function setMeta(extra){ if (!cur) return; if (PBARS) setTimeout(() => NATIVE.probe('facts:' + JSON.stringify({ name: $('#vName').textContent, meta: $('#vMeta').textContent }))); $('#vMeta').textContent = [cur.inArchive ? T('{s} içida', { s: cur.inArchive }) : FAM[cur.d.fam].name, fmtSize(cur.size), extra].filter(Boolean).join(' · '); }
 function loading(msg){ vbody.innerHTML = `<div class="loading"><div><span class="spin"></span>${esc(msg || 'Oçilmoqda…')}</div></div>`; }
 const FULL_LIMIT = 400 * 1024 * 1024;
