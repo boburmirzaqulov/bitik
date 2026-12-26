@@ -25,7 +25,7 @@ const FAKE_BRIDGE = `window.BitikAndroid = new Proxy({}, { get: (t, k) =>
   : k === 'openUri' ? () => '' : () => {} });`;
 
 /**
- * Opens an app page in a fresh browser context (opts: touch, lang, bridge, seed, reducedMotion, viewport, colorScheme or dark).
+ * Opens an app page in a fresh browser context (opts: before(context), touch, lang, bridge, seed, reducedMotion, viewport, colorScheme or dark).
  * The returned page carries what happened on it:
  *   page.hits   values a hostile payload reported (window.PWNED = n); must stay empty
  *   page.ext    addresses outside the app that the page tried to open (the phone asks the user first)
@@ -45,6 +45,7 @@ async function open(browser, pageName, opts = {}) {
     await ctx.addInitScript(`try { if (!localStorage.getItem('bitik.lang')) localStorage.setItem('bitik.lang', ${JSON.stringify(opts.lang || 'uz')}); } catch (e) {}
       Object.defineProperty(window, 'PWNED', { configurable: true, get() {}, set(v) { window.__bitikHit(v); } });
       ${opts.bridge ? FAKE_BRIDGE : ''}`);
+    if (opts.before) await opts.before(ctx);
     if (opts.seed) await ctx.addInitScript(opts.seed);
   }
   const page = await ctx.newPage();

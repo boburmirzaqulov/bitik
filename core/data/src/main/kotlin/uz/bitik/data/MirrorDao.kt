@@ -7,8 +7,8 @@ import androidx.room.Query
 import androidx.room.Transaction
 
 /**
- * Everything the mirror reads and writes, blocking: it is only called on the mirror's own thread. No decisions are made
- * here; what a record means is WebMapper's business, what changed is MirrorStore's.
+ * Everything the store reads and writes, blocking. No decisions are made here; what a record means is WebMapper's business,
+ * what changed is ContentChange's.
  */
 @Dao
 internal abstract class MirrorDao {
@@ -19,6 +19,8 @@ internal abstract class MirrorDao {
     @Query("SELECT * FROM reading_position ORDER BY ord") abstract fun positions(): List<PositionRow>
     @Query("SELECT * FROM thumbnail ORDER BY ord") abstract fun thumbnails(): List<ThumbnailRow>
     @Query("SELECT value FROM mirror_info WHERE name = :name") abstract fun info(name: String): Long?
+
+    @Query("SELECT * FROM mirror_info") abstract fun facts(): List<InfoRow>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) protected abstract fun putValue(row: ValueRow)
     @Insert protected abstract fun addRecent(rows: List<RecentRow>)
@@ -58,5 +60,13 @@ internal abstract class MirrorDao {
         change.dropThumbnails.forEach { dropThumbnail(it) }
         if (change.putThumbnails.isNotEmpty()) putThumbnails(change.putThumbnails)
         if (change.value == null) dropValue(key) else putValue(change.value)
+    }
+
+    /** Several keys and what is known about them, all or nothing. [step] as in StoreFiles. */
+    @Transaction
+    open fun writeAll(changes: List<ContentChange>, facts: List<InfoRow>, step: (String) -> Unit) {
+        for (change in changes) { write(change); step("change") }
+        facts.forEach(::putInfo)
+        step("commit")
     }
 }

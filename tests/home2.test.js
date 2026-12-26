@@ -348,7 +348,7 @@ test('settings: the language row opens the picker; the whole home page and Setti
   assert.ok(await visible(page, '#settings'), 'Back closed Settings together with the menu');
   await page.click('#langRow');
   await page.locator('.bk-langmenu button', { hasText: 'English' }).click();
-  assert.deepEqual((await calls(page, 'setLang')).pop(), ['en']);
+  assert.deepEqual((await calls(page, 'storeSet')).pop(), ['bitik.lang', 'uz', 'en']);
   assert.equal(await page.textContent('#langVal'), 'English');
   const set = await page.innerText('#settings');
   for (const w of ['Settings', 'App language', 'Appearance', 'System', 'Light', 'Dark', 'Night reading', 'Keep the screen on', 'File previews', 'Small pictures of favourites and photos', 'About the app', 'Privacy policy', 'Licenses', 'Diagnostics', 'never goes online']) assert.ok(set.includes(w), 'missing "' + w + '"');

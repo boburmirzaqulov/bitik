@@ -1,7 +1,7 @@
 'use strict';
 /* The native store (:core:data) must read the page's data as the page does: the same keys, the same fingerprint, the
    same file key ("name|size"), the same lists and the same search results. This file runs the page's own functions,
-   cut out of web/index.html and web/mirror.js, over a set of awkward data, and compares what they answer with the
+   cut out of web/index.html and web/store.js, over a set of awkward data, and compares what they answer with the
    committed core/data/src/test/resources/web-parity.json, which WebParityTest.kt holds the Kotlin side to.
    Fails when the page has changed: look at the difference, then write the file again with
        BITIK_UPDATE=1 node --test tests/data-parity.test.js
@@ -37,12 +37,12 @@ function loadPage() {
       recents(q) { homeQ = foldText(q.trim()); return loadRecent().filter(r => { const fv = favOf(r), title = (fv && fv.title) || ''; return !(homeQ && !nameHit(r.name, title)); }); } };`].join('\n'), ctx);
   return { api: ctx.api, storage: ctx.localStorage };
 }
-function loadMirror() {
+function loadStore() {
   const document = { readyState: 'complete', addEventListener() {} }, localStorage = new Storage();
-  const ctx = { document, localStorage, Storage, setTimeout, BitikAndroid: { mirrorSnapshot() {}, mirrorSet() {}, mirrorRemove() {} } };
+  const ctx = { document, localStorage, Storage, setTimeout, navigator: {}, BitikAndroid: { storeOpen: () => '' } };
   ctx.window = ctx; vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'web/mirror.js'), 'utf8'), ctx);
-  return ctx.BitikMirror;
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'web/store.js'), 'utf8'), ctx);
+  return ctx.BitikStore;
 }
 
 /* ---------- the data ---------- */
@@ -63,13 +63,13 @@ const QUERIES = ['', '   ', ' şartnoma ', 'ikkinçi', 'keyingi', '5287', "o'QUV
 const TEXTS = ['', 'bitik', 'Özbekça 😀 \ud83d', '\u0000\uffff\ufeff', 'x'.repeat(5000)];
 
 function answers() {
-  const { api, storage } = loadPage(), mirror = loadMirror(), uris = l => Array.from(l, r => r.uri);          // arrays of this realm
+  const { api, storage } = loadPage(), store = loadStore(), uris = l => Array.from(l, r => r.uri);          // arrays of this realm
   storage.setItem('bitik.recent.v1', JSON.stringify(RECENTS)); storage.setItem('bitik.fav.v1', JSON.stringify(FAVS));
   const fileKeys = [...SIZES.map(s => `{"uri":"u","name":"a.pdf","size":${s}}`), '{"uri":"u","name":"a.pdf"}', '{"uri":"u","size":1}', ...NAMES.map(n => JSON.stringify({ uri: 'u', name: n, size: 7 }))];
   return {
     about: 'Made by tests/data-parity.test.js from the page\'s own functions: do not edit by hand',
-    keys: Array.from(mirror.keys), max: mirror.max,
-    digests: TEXTS.map(t => [t, mirror.digest(t)]),
+    keys: Array.from(store.keys),
+    digests: TEXTS.map(t => [t, store.digest(t)]),
     fileKeys: fileKeys.map(raw => { const r = JSON.parse(raw), k = api.posKey(r); assert.equal(api.thumbKey(r), k); return [raw, k]; }),
     recents: JSON.stringify(RECENTS), favourites: JSON.stringify(FAVS),
     searches: QUERIES.map(q => ({ query: q, recents: uris(api.recents(q)), favourites: uris(api.favs(q)) }))

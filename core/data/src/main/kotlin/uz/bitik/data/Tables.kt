@@ -6,7 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /*
- * The schema, version 1. It mirrors what the web app keeps in the WebView's localStorage, key by key:
+ * The schema, version 1. It has what the web app keeps in the WebView's localStorage, key by key:
  *
  *   bitik.recent.v1   [record, ...]            -> recent_file, one row per record
  *   bitik.fav.v1      [record, ...]            -> favourite, one row per record
@@ -121,6 +121,6 @@ internal data class ValueRow(
     val quoted: Boolean,
 )
 
-/** Facts about the mirror itself: see MirrorStore. */
+/** Facts about the store itself, by name: see StoreFiles. (The table was called so when the database only followed the page.) */
 @Entity(tableName = "mirror_info")
 internal data class InfoRow(@PrimaryKey val name: String, val value: Long)

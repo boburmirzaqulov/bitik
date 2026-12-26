@@ -11,7 +11,7 @@ const FILE = path.join(ROOT, 'tests', 'fixtures', 'i18n.tsv');
 const sources = () => ['web/i18n-dict.js', 'web/i18n-core.js'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8'));
 
 function load([dict, core], saved, locale) {
-  const ctx = { navigator: { language: locale === null ? undefined : locale }, localStorage: { getItem: () => saved, setItem() {} },
+  const ctx = { addEventListener() {}, navigator: { language: locale === null ? undefined : locale }, localStorage: { getItem: () => saved, setItem() {} },
     document: { readyState: 'loading', addEventListener() {}, createElement: () => ({}), head: { appendChild() {} }, documentElement: {} } };
   ctx.window = ctx; vm.createContext(ctx);
   vm.runInContext(dict + '\n' + core, ctx);

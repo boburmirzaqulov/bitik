@@ -195,6 +195,7 @@ const R = [
 ['Oçib bölmaydi', 'Can’t be opened', 'Не открывается', 'Ashıw múmkin emes'],
 ['Fayl endi mavjud emas yoki unga ruxsat yöq. U tanlanganlarda qoladi — kerak bölmasa, uni bosib turib olib taşlang.', 'This file no longer exists or access to it was lost. It stays in favourites — press and hold it to remove it.', 'Файл больше недоступен или доступ к нему утрачен. Он останется в избранном — чтобы убрать его, нажмите на него и удерживайте.', 'Fayl endi joq yamasa oǵan ruqsat joq. Ol saylanǵanlarda qaladı — kerek bolmasa, onı basıp turıp alıp taslań.'],
 ['Saqlanmoqda…', 'Saving…', 'Сохранение…', 'Saqlanbaqta…'],
+['Tanlanganlar röyxatini saqlab bölmadi.', 'Couldn’t save the list of favourites.', 'Не удалось сохранить список избранного.', 'Saylanǵanlar dizimin saqlaw múmkin bolmadı.'],
 ['Tanlanganlarga qöşib bölmadi.', 'Couldn’t add to favourites.', 'Не удалось добавить в избранное.', 'Saylanǵanlarǵa qosıw múmkin bolmadı.'],
 ['Fayl juda katta: uni tanlanganlarga saqlab bölmaydi.', 'The file is too large to keep in favourites.', 'Файл слишком большой для избранного.', 'Fayl júdá úlken: onı saylanǵanlarǵa saqlaw múmkin emes.'],
 
