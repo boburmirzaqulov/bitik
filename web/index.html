@@ -1012,7 +1012,7 @@ $('#recent').addEventListener('click', e => {
    opened stay in the list with a warning until the user removes them. */
 const FKEY = 'bitik.fav.v1';
 const loadFav = () => { try { return stored(FKEY).v; } catch (e) { logErr('fav.load', e); return []; } };
-const saveFav = l => { try { store(FKEY, l); } catch (e) { logErr('fav.save', e); } if (TH) TH.sync(); };          // TH: an unstarred file's cover goes
+const saveFav = l => { let done = true; try { store(FKEY, l); } catch (e) { done = false; logErr('fav.save', e); } if (TH) TH.sync(); return done; };          // TH: an unstarred file's cover goes
 const CB = new Map(); let cbN = 0;
 window.bitikCb = (id, json) => { const f = CB.get(id); CB.delete(id); if (f) { let v = null; try { v = JSON.parse(json); } catch (e) { logErr('bridge.cb', e); } f(v); } };
 /* A late answer may find another page here than the one that asked, whose first call would have had the same number: every page has numbers of its own */
@@ -1046,7 +1046,8 @@ async function renameFav(e, ret){
   const again = rowFocus(ret), title = await askFavName({ name: e.name, title: e.title, ret }); if (title === undefined) return;
   const list = loadFav(), x = list.find(y => y.id === e.id); if (!x) return;
   if (title) x.title = title; else delete x.title;
-  saveFav(list); syncFavBtn(); renderFav(); renderRecent(); again();
+  if (!saveFav(list)) toast(T('Tanlanganlar röyxatini saqlab bölmadi.'));
+  syncFavBtn(); renderFav(); renderRecent(); again();
 }
 /* The lists are drawn again after a favourite changes, which destroys the row the keyboard focus was on:
    remember which file it was and give the focus to its new row. */
@@ -1070,24 +1071,44 @@ async function addFav(f, title){
     const list = loadFav().filter(x => x.uri !== r.uri);
     const e = { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), uri: r.uri, src: f.uri || (f.inArchive ? 'arc:' + f.inArchive + '/' + f.name : ''), name: (r.name || f.name).split('/').pop(), mime: r.mime || f.mime || '', size: r.size >= 0 ? r.size : f.size, t: Date.now(), copied: !!r.copied };
     title = cleanTitle(title, e.name); if (title) e.title = title;
-    list.unshift(e); saveFav(list);
+    list.unshift(e);
+    if (!saveFav(list)) {          // the copy that was just made is on no list
+      if (folderOf(r.uri) && r.uri !== f.uri && NATIVE.favRemove && !loadFav().some(x => x.uri === r.uri)) NATIVE.favRemove(r.uri);
+      toast(T('Tanlanganlarga qöşib bölmadi.')); return;
+    }
     if (cur && (cur === f || cur.uri === f.uri)) cur.favId = e.id;
     if (TH) TH.faved(e, f);          // the open document's cover, from its first page
     toast(T(e.copied ? 'Tanlanganlarga qöşildi — nusxasi ilova içida saqlandi' : 'Tanlanganlarga qöşildi'));
   } finally { favBusy = false; syncFavBtn(); renderFav(); renderRecent(); }
 }
 const pendingDelete = new Map();
+/* The private copy of a favourite is deleted only after the undo window. Until then the id of its folder is kept here, so that the next start finishes
+   it if the app is left before that: what the user took off is certain, unlike what a list does not name. */
+const GKEY = 'bitik.fav.gone', OWN = 'content://uz.bitik.muharrir.fav/', FOLDER = /^[\w-]{1,64}$/;
+const folderOf = uri => { const p = String(uri).startsWith(OWN) ? uri.slice(OWN.length).split('/') : []; return p.length === 2 && FOLDER.test(p[0]) ? p[0] : ''; };
+const goneIds = () => { try { const v = JSON.parse(localStorage.getItem(GKEY)); return Array.isArray(v) ? v.filter(x => typeof x === 'string' && FOLDER.test(x)) : []; } catch { return []; } };
+function setGone(id, on){
+  try { const l = goneIds().filter(x => x !== id); if (on) l.push(id); if (l.length) localStorage.setItem(GKEY, JSON.stringify(l)); else localStorage.removeItem(GKEY); return true; } catch (e) { logErr('fav.gone', e); return false; }
+}
+function finishGone(ids, unwritten){          // unwritten: only this page knows of them
+  try {
+    const f = stored(FKEY), now = goneIds(); if (!f.whole) return;          // a list that cannot be read may name it
+    for (const id of ids) if (unwritten || now.includes(id)) { setGone(id, false); if (NATIVE && NATIVE.favRemove && !f.v.some(x => folderOf(x.uri) === id)) NATIVE.favRemove(OWN + id + '/x'); }
+  } catch (e) { logErr('fav.gone', e); }
+}
 function removeFav(e){
   const list = loadFav(), idx = list.findIndex(x => x.id === e.id); if (idx < 0) return;
-  list.splice(idx, 1); saveFav(list); syncFavBtn(); renderRecent();
+  list.splice(idx, 1);
+  if (!saveFav(list)) { toast(T('Tanlanganlar röyxatini saqlab bölmadi.')); return; }
+  const folder = e.copied ? folderOf(e.uri) : '', written = !folder || setGone(folder, true);
+  syncFavBtn(); renderRecent();
   const row = $('#home').hidden ? null : [...$('#favList').children].find(li => li.dataset.id === e.id);
   animateOut(row, renderFav);
-  /* the private copy is deleted only after the undo window */
-  const timer = setTimeout(() => { pendingDelete.delete(e.id); if (e.copied && NATIVE && NATIVE.favRemove) NATIVE.favRemove(e.uri); }, 5500);
+  const timer = setTimeout(() => { pendingDelete.delete(e.id); if (folder) finishGone([folder], !written); }, 5500);
   pendingDelete.set(e.id, timer);
   toast(T('Tanlanganlardan olib taşlandi'), T('Qaytariş'), () => {
-    clearTimeout(pendingDelete.get(e.id)); pendingDelete.delete(e.id);
-    const l = loadFav(); if (!l.some(x => x.id === e.id)) { l.splice(Math.min(idx, l.length), 0, e); saveFav(l); }
+    clearTimeout(pendingDelete.get(e.id)); pendingDelete.delete(e.id); if (folder) setGone(folder, false);
+    const l = loadFav(); if (!l.some(x => x.id === e.id)) { l.splice(Math.min(idx, l.length), 0, e); if (!saveFav(l)) toast(T('Tanlanganlar röyxatini saqlab bölmadi.')); }
     syncFavBtn(); renderFav(); renderRecent();
   }, 5000);
 }
@@ -3882,9 +3903,15 @@ renderFav();
 renderRecent();
 syncBars();
 checkFav();
-/* Private copies that no favourite refers to (an undo window was cut short). Only a list that is there and whole may say so: "[]" is what is left after the
-   last favourite, no text at all is a list that was lost. Nor may a list that was begun anew after damage: it does not know the copies of the old one. */
-try { const f = stored(FKEY); if (NATIVE && NATIVE.favPrune && f.whole && localStorage.getItem(FKEY + BAD) === null) NATIVE.favPrune(JSON.stringify(f.v.map(x => x.uri))); } catch (e) { logErr('bridge.favPrune', e); }
+/* Private copies that no favourite refers to (the app died while one was made). Only a list that is there and whole may say so: "[]" is what is left after the
+   last favourite, no text at all is a list that was lost. Nor may a list that was begun anew after damage: it does not know the copies of the old one.
+   So a copy that was made before there was ever a list stays, if the app died before the list was saved: it looks like the copies of a lost one.
+   The copies of what was taken off are named too, or they would be set aside for a month; they go once no other screen can undo it any more. */
+try {
+  const f = stored(FKEY), gone = goneIds();
+  if (NATIVE && NATIVE.favPrune && f.whole && localStorage.getItem(FKEY + BAD) === null) NATIVE.favPrune(JSON.stringify(f.v.map(x => x.uri).concat(gone.map(id => OWN + id + '/x'))));
+  if (gone.length) setTimeout(finishGone, 6000, gone);
+} catch (e) { logErr('bridge.favPrune', e); }
 /* A file opened from another app (Telegram...) is shown by a second Bitik screen with its own page. When the user
    stars a file there, this page is still open with the old lists, so re-read them whenever the stored lists change
    or this screen comes back to the front. */

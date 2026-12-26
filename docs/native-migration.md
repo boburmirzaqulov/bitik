@@ -275,7 +275,8 @@ Ombor ochilganda tartib shunday: avval eski versiya belgisi (`lastSnapshot` bosh
   ishga tushishda umuman oʻtkazilmaydi.
 - **Buzilgan roʻyxatdan ikki narsa qoladi**, koʻchirish ikkalasidan ham yetishmayotgan yozuvlarni oladi: `localStorage` da uning matni
   (`<kalit>.bad`, 512 ming belgigacha), omborda oxirgi butun nusxasi (`web_value` dagi `<kalit>#kept`, `MirrorStore.kept`). Tiklangach ikkalasi
-  oʻchiriladi; ungacha ular nomlagan shaxsiy nusxalar joyida qoladi.
+  oʻchiriladi; ungacha ular nomlagan shaxsiy nusxalar joyida qoladi. Uchinchi kalit — `bitik.fav.gone`: olib tashlangan,
+  lekin nusxasi hali oʻchirilmagan tanlanganlarning papka raqamlari. U ham koʻchiriladi, aks holda nusxa bir oy chetda turadi.
 
 **1 MB dan katta yozuv.** Chegara texnik emas, oʻzimizniki: shu koʻprikdan `favSaveBlob` 50 MB li faylni oʻtkazadi. Unga yetish uchun mingdan
 ortiq tanlangan kerak, lekin boshqa ilova bergan juda uzun fayl nomi ham (`register`, `AppFiles.java`) soʻnggi fayllar roʻyxatini butunlay

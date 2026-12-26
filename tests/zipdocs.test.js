@@ -70,10 +70,38 @@ test('the editor refuses such a .docx too, and keeps what is open', { timeout: 1
   const page = await app.open(browser, 'editor.html', { seed: COUNT }), toast = () => page.evaluate(() => (document.querySelector('.toast') || {}).textContent || '');
   const open = async (buffer, end) => { await page.evaluate(() => { window.__made = 0; }); await page.setInputFiles('#fileIn', { name: 'x.docx', mimeType: 'application/octet-stream', buffer }); await page.waitForFunction(s => new RegExp(s).test((document.querySelector('.toast') || {}).textContent), end, { timeout: 60000 }); };
   await open(make('docx'), 'oçildi'); assert.match(await page.textContent('#doc'), /salom/);
-  for (const [what, o] of [['a lie', { fill: 150 * MB, main: { said: 1000 } }], ['too large', { main: { said: 401 * MB } }]]) {
-    await open(make('docx', o), 'bölmadi'); await page.waitForTimeout(400); const n = await made(page); assert.ok(n <= BOUND, `${what}: ${n / MB} MB were unpacked`); assert.match(await page.textContent('#doc'), /salom/, what);
+  // mammoth's older JSZip takes names as they are, and entries that ours does not: it is given what was looked at, and nothing else
+  const twice = (lies, good, { count, main = lies, last } = {}) => {          // count: how many entries the directory says it has
+    const d = DOC.docx, bad = { name: lies, data: Buffer.concat([Buffer.from(d.xml()), Buffer.alloc(150 * MB, 32), Buffer.from(d.end)]), deflate: true, said: 1000 }, b = zip([d.rest[0], { name: '_rels/.rels', data: rels('officeDocument', main) }, ...last ? [] : [bad], { name: good, data: d.xml().replace('salom', 'halol') + d.end }, ...last ? [bad] : []]);
+    if (count) for (const at of [8, 10]) b.writeUInt16LE(count, b.length - 22 + at);
+    return b;
+  }, W = 'word/document.xml', A = 'a/../' + W;
+  const junk = main => { const b = make('docx', { ...main, more: [{ name: 'junk', data: 'x' }] }), at = b.lastIndexOf('junk') - 46; assert.equal(b.readUInt32LE(at), 0x02014b50); b.writeUInt32LE(0x41ed0000, at + 38); return b; };          // the Unix mode of a folder, and no slash: our JSZip does not open that
+  const lie = { fill: 150 * MB, main: { said: 1000 } }, bound = async what => { await page.waitForTimeout(400); const n = await made(page); assert.ok(n <= BOUND, `${what}: ${n / MB} MB were unpacked`); };
+  for (const [what, buf] of [['a lie', make('docx', lie)], ['too large', make('docx', { main: { said: 401 * MB } })], ['two names, the lie counts', twice(A, W, { last: true })], ['what we cannot open', junk(lie)], ['no ZIP', Buffer.from('matn')],
+    ['a name that would be too long in the new archive', make('docx', { more: [{ name: 'é'.repeat(30000), data: 'x' }] })]]) {
+    await open(buf, 'bölmadi'); await bound(what); assert.match(await page.textContent('#doc'), /salom/, what);
   }
-  assert.match(await toast(), /Bu faylni oçib bölmadi/); quiet(page); await page.context().close();
+  assert.match(await toast(), /Bu faylni oçib bölmadi/);
+  for (const [what, buf] of [['hidden', twice(W, A)], ['hidden by a dot', twice(W, './' + W)], ['hidden, the other order', twice(A, W)], ['hidden, 3 entries said', twice(W, A, { count: 3 })], ['hidden, 1 entry said', twice(W, A, { count: 1 })]]) {
+    await open(make('docx'), 'oçildi'); await open(buf, 'oçildi'); await bound(what); assert.match(await page.textContent('#doc'), /halol/, what);
+  }
+  // one name twice, or written with a dot, is no reason
+  const d = DOC.docx, whole = { name: d.part, data: d.xml().replace('salom', 'butun') + d.end };
+  for (const list of [[whole, whole], [{ ...whole, name: './' + W }]]) { await open(make('docx'), 'oçildi'); await open(zip([...d.rest.slice(0, 1), { name: '_rels/.rels', data: rels('officeDocument', list[0].name) }, ...list]), 'oçildi'); assert.match(await page.textContent('#doc'), /butun/); }
+  quiet(page); await page.context().close();
+});
+
+test('the archive that mammoth gets has the same parts, each packed as it was', { timeout: 60000 }, async () => {
+  const page = await app.open(browser, 'editor.html'), open = async buffer => { await page.evaluate(() => { const t = document.querySelector('.toast'); if (t) t.textContent = ''; }); await page.setInputFiles('#fileIn', { name: 'x.docx', mimeType: 'application/octet-stream', buffer }); await page.waitForFunction(() => /oçildi|bölmadi/.test((document.querySelector('.toast') || {}).textContent), null, { timeout: 30000 }); };
+  await open(make('docx'));
+  await page.evaluate(() => { const was = mammoth.convertToHtml; mammoth.convertToHtml = function (o) { window.__got = o.arrayBuffer.slice(0); return was.apply(this, arguments); }; });
+  const noise = Buffer.from(crypto.createHash('shake256', { outputLength: 3e5 }).update('rasm').digest('hex')), png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  const a = '<w:p><w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:docPr id="1" name="a"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:blipFill><a:blip xmlns:r="' + R + '" r:embed="rId1"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+  const buf = make('docx', { fill: Buffer.from(a), more: [{ name: 'word/_rels/document.xml.rels', data: rels('image', 'media/1.png'), deflate: true }, { name: 'word/media/1.png', data: png }, { name: 'word/media/2.bin', data: noise, deflate: true }, { name: 'word/media/3.bin', data: noise }, { name: 'word/rasm şöğ.bin', data: 'x', deflate: true }, { name: 'word/bosh.bin', data: '' }, { name: 'word/papka/', data: '' }] });
+  await open(buf); assert.match(await page.textContent('.toast'), /oçildi/); assert.equal(await page.locator('#doc img[src^="data:image/png"]').count(), 1, 'the picture');
+  const [was, got, folders] = await page.evaluate(async bytes => { const list = async b => { const z = await JSZip.loadAsync(b), out = {}; for (const f of Object.values(z.files)) if (!f.dir) { const c = f._data.compressedContent; out[f.name] = [c ? f._data.compression.magic : '', c ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', c))].join() : '', f._data.uncompressedSize]; } return out; }; return [await list(new Uint8Array(bytes)), await list(window.__got), Object.values((await JSZip.loadAsync(window.__got)).files).filter(f => f.dir).length]; }, [...buf]);
+  assert.equal(Object.keys(was).length, 9); assert.deepEqual(got, was); assert.equal(folders, 0); quiet(page); await page.context().close();
 });
 
 test('a document that says itself that it is too large is refused, and one below the limit is not', { timeout: 240000 }, async () => {
@@ -128,6 +156,7 @@ test('XML over the limit: what is drawn counts in full, and what is not does not
     ['the data of a field', 'docx', make('docx', { fill: ten(p(`<w:fldChar w:fldCharType="begin"><w:fldData xml:space="preserve">${picture}</w:fldData></w:fldChar>`)) })],
     ['data of another program', 'docx', item(own)],
   ]) assert.match(await says(kind, buf), /salom/, what);
+  const header = Buffer.from(rels('header', '../customXml/item1.xml')), at = header.indexOf('Xml/item1'), over = Buffer.concat([header.subarray(0, at), Buffer.from([0xc1, 0x98]), header.subarray(at + 1)]);
   const many = x => make('docx', { fill: Buffer.alloc(70 * MB, p(x)) });
   for (const [what, buf] of [
     ['CDATA that begins like the end of a tag', many(`<w:t><![CDATA[><${words}]]></w:t>`)],
@@ -138,8 +167,17 @@ test('XML over the limit: what is drawn counts in full, and what is not does not
     // a library goes where a relationship leads, whatever the folder is called
     ['the part of another program as a header', item(rels('header', '../customXml/item1.xml'))],
     ['the same, written otherwise', item(rels('header', '../custom&#10;Xml/item1.xml'))],
+    // the bytes C1 98 are an "X" for JSZip and for no one else
+    ['the same, in bytes that are no UTF-8', item(over)], ['the same, in UTF-16', item(Buffer.from('\ufeff' + rels('header', '../customXml/item1.xml'), 'utf16le'))], ['the same, in UTF-16 without a byte order mark', item(Buffer.from(rels('header', '../customXml/item1.xml'), 'utf16le'))],
+    ['the same, after a byte order mark and with detours', item('\ufeff' + rels('header', 'x/../../customXml/./item1.xml'))],
+    // the library drops everything up to the last ?> of the line, and with it the beginning of this comment
+    ['a second <?...?> in a comment that is none', zip([...DOC.docx.rest, { name: 'word/document.xml', data: Buffer.concat([Buffer.from(X + '<!--<?x ?>' + DOC.docx.xml().slice(X.length)), Buffer.alloc(70 * MB, 32), Buffer.from('<!-- -->' + DOC.docx.end)]), deflate: true }])],
+    ['a first <?...?> with an end of a tag in it', zip([...DOC.docx.rest, { name: 'word/document.xml', data: Buffer.concat([Buffer.from('<?a ><b c="?>' + DOC.docx.xml().slice(X.length).replaceAll('"', "'")), Buffer.alloc(70 * MB, 32), Buffer.from(DOC.docx.end)]), deflate: true }])],
     ['the same, of two types', item(own.replace(' Type=', ` ${P} pkg:Type="${R}/header" Type=`))],
   ]) assert.match(await says('docx', buf), BIG, what);
+  // what does not count is still measured, wherever a relationship leads
+  const d = DOC.docx, lie = { name: 'customXml/item1.xml', data: Buffer.concat([Buffer.from(d.xml()), Buffer.alloc(150 * MB, 32), Buffer.from(d.end)]), deflate: true, said: 1000 };
+  assert.match(await says('docx', make('docx', { more: [{ name: 'word/_rels/document.xml.rels', data: own }, lie, { name: 'customXml/item2.xml', data: Buffer.alloc(65 * MB, 32), deflate: true }] })), BROKEN); assert.ok(await made(page) <= 65 * MB + BOUND, await made(page) / MB + ' MB');
   quiet(page); await page.context().close();
 });
 
