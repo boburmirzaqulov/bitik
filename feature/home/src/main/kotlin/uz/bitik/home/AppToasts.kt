@@ -39,6 +39,7 @@ fun AppToasts(toast: AppToast?, onEvent: (ToastEvent) -> Unit, modifier: Modifie
     // Not in an effect: that comes a frame later, and the pictures of the previews have only one.
     remember(toast?.id) {
         if (toast == null) toasts.hide() else toasts.show(toast.text, toast.action, toast.ms, onGone = { say(ToastEvent.Gone(toast.id)) }) { say(ToastEvent.Action(toast.id)) }
+        toast?.id          // lint: something has to be remembered
     }
     CompositionLocalProvider(LocalToasts provides toasts) {
         Box(modifier.fillMaxSize()) {
