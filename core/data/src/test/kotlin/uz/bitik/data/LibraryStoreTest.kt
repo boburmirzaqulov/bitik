@@ -312,8 +312,14 @@ class LibraryStoreTest {
         assertFalse(kept.moved()); assertTrue("content://oxirgi" in uris(kept.text(WebKeys.FAVOURITES)))
         kept.run(60_000); assertTrue(kept.aside.exists(), "there is no second file before the page has spoken"); kept.start(); assertFalse(kept.moved(), "still not"); assertTrue("content://oxirgi" in uris(kept.text(WebKeys.FAVOURITES)))
         kept.set(WebKeys.FAVOURITES, list(fav("a", 1))); kept.run(60_000); kept.start(); assertEquals(list(fav("a", 1)), kept.text(WebKeys.FAVOURITES), "removed, and no old file brings it back")
+        val r = kept.copy(File(root, "fuller")); kept.kill(); sql(r.main, "DELETE FROM web_value WHERE `key`='bitik.lang'", "UPDATE room_master_table SET identity_hash='x'")
+        r.start(); assertTrue(r.failed.first().startsWith("open")); assertEquals(list(fav("a", 1)), r.text(WebKeys.FAVOURITES), "the file set aside earlier is the fuller one and stays, this list is newer than its own"); assertEquals("uz", r.text("bitik.lang")); r.kill()
+        kept.start()
         assertEquals(Samples.THUMBNAILS, kept.store.move(page(*all))!![WebKeys.THUMBNAILS]!!.text)
-        kept.run(60_000); assertFalse(kept.aside.exists()); assertTrue(File(kept.asideKept, "bitik.db").exists(), "the pictures in it could not be read, and nobody had them"); kept.kill()
+        kept.run(60_000); assertFalse(kept.aside.exists()); assertTrue(File(kept.asideKept, "bitik.db").exists(), "the pictures in it could not be read, and nobody had them")
+        val day = 24 * 3600 * 1000L
+        kept.now += 29 * day; kept.start().run(); assertTrue(File(kept.asideKept, "bitik.db").exists(), "a month in which somebody may look at it")
+        kept.now += 2 * day; kept.start(); assertTrue(kept.asideKept.exists(), "not while the page waits for the lists"); kept.run(); assertFalse(kept.asideKept.exists(), "it holds file names"); assertTrue(kept.moved()); kept.kill()
         assertFalse(q.asideKept.exists(), "here the second file had them")
     }
 

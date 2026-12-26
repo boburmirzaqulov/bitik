@@ -21,7 +21,7 @@ internal class Found(val value: Value?, val text: String?, val sum: Long? = null
  */
 internal class StoreFiles(
     private val main: File, private val second: File, private val aside: File,
-    private val open: (File) -> BitikDatabase, private val plain: (File) -> PlainFile, private val step: (String) -> Unit = {},
+    private val open: (File) -> BitikDatabase, private val plain: (File) -> PlainFile, private val clock: () -> Long = System::currentTimeMillis, private val step: (String) -> Unit = {},
 ) {
     /** [source]: null: the database does not say; true: it is the source; false: a page has to speak first ([ASK_THE_PAGE], or an older version has written since). */
     class Main(val keys: Map<String, Found>, val source: Boolean?, val before: BeforeTheMove, val kept: Map<String, String>, val snapshot: Long)
@@ -102,12 +102,14 @@ internal class StoreFiles(
     /**
      * Puts the damaged file away, out of the backup because it holds file names. The log goes with it: it has the newest rows. The file itself
      * goes last, so whoever is interrupted here finds it damaged again and goes on. One that is there already is
-     * usually the fuller one, because the new one was only being filled from it; if not, it makes room.
+     * usually the fuller one, because the new one was only being filled from it; if not, it makes room. Fuller is not newer: what
+     * the file that has to go here knows for certain is remembered ([readAside]).
      */
     fun setAside() {
         try { close() } catch (_: Throwable) { /* it is broken */ }
         if (File(aside, main.name).exists() && hasAllOfAside()) retire()
         val used = File(aside, main.name).exists()
+        if (used) newer = try { readPlain(main).keys.filterValues { it.value != null } } catch (_: Exception) { newer }
         aside.mkdirs()
         for (end in listOf("-wal", "-shm", "-journal", "")) {
             val f = File(main.path + end)
@@ -117,8 +119,12 @@ internal class StoreFiles(
         lastSnapshot = 0
     }
 
+    private var newer: Map<String, Found> = emptyMap()
+
     /** The file that was set aside, as far as it can be read; null if there is none. */
-    fun readAside(): Main? = File(aside, main.name).takeIf { it.exists() }?.let(::readPlain)
+    fun readAside(): Main? = File(aside, main.name).takeIf { it.exists() }?.let(::readPlain)?.run {
+        Main(keys.mapValues { (key, f) -> newer[key]?.takeIf { it.value!!.revision > (f.value?.revision ?: -1) } ?: f }, source, before, kept, snapshot)
+    }
 
     /** Without Room, and each key by itself: neither a table that is not Room's nor a broken page keeps the others from being read. */
     private fun readPlain(file: File): Main {
@@ -177,7 +183,14 @@ internal class StoreFiles(
         if (!newer && !File(aside, KEEP).exists()) { aside.deleteRecursively(); return }
         val kept = File(aside.path + ".kept")          // one, the last
         kept.deleteRecursively()
+        aside.setLastModified(clock())          // its month begins now
         check(aside.renameTo(kept)) { "kept" }
+    }
+
+    /** What was kept because nobody could read it is full of file names: a month, as for the copies of lost favourites (FavCopies). */
+    fun dropKept() {
+        val kept = File(aside.path + ".kept")
+        if (kept.lastModified() in 1 until clock() - MONTH) kept.deleteRecursively()
     }
 
     /** Has the present file, whole, all that can be read in the one set aside earlier? Then it is the fuller one, although it is broken now. */
@@ -197,6 +210,7 @@ internal class StoreFiles(
         private const val SOURCE = "source"
         private const val WHOLE = "whole"
         private const val KEEP = "keep"
+        private const val MONTH = 30 * 24 * 3600 * 1000L
         private const val ASK_THE_PAGE = -1L
         private const val BEFORE = "#before"
         private const val TOGETHER = "1 together"

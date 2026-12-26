@@ -530,7 +530,7 @@ public class MainActivity extends Activity {
     }
 
     private void handleBack() {
-        if (!host.page.isReady()) Log.i("Bitik", "back: the home page is not ready");          // the emulator tests want to know that they were quick enough
+        if (!host.page.isReady() && !onEditor) Log.i("Bitik", "back: the home page is not ready");          // the emulator tests want to know that they were quick enough
         host.page.ask("window.bitikBack ? window.bitikBack() : false", value -> {
             if ("true".equals(value)) return;
             if (host.goBack()) return;

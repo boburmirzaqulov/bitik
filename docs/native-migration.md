@@ -257,14 +257,15 @@ Ombor ochilganda tartib shunday: avval eski versiya belgisi (`lastSnapshot` bosh
   Chetga olingan fayl yangisi yozilib, qayta oʻqilguncha **va zaxira nusxa ham yozilguncha** manba boʻlib qoladi (yozilgani tok oʻchsa hali yoʻqolishi
   mumkin), keyin oʻchiriladi: u hech kimga kerak emas, unda esa fayl nomlari bor. U bitta, `no_backup` da turadi. U Roomʼsiz, oddiy SQL bilan
   oʻqiladi (`PlainFile`), har bir kalit alohida: yigʻindisi toʻgʻri kalit toʻliq hisobga oʻtadi, notoʻgʻrisi faqat yetishmagan yozuvlarni beradi,
-  oʻqilmagani zaxira nusxadan keladi. Biror kaliti oʻqilmagan va zaxira nusxada ham yoʻq boʻlsa, fayl oʻchirilmaydi (`bitik.db.aside.kept`, bitta, oxirgisi).
+  oʻqilmagani zaxira nusxadan keladi. Biror kaliti oʻqilmagan va zaxira nusxada ham yoʻq boʻlsa, fayl bir oy saqlanadi (`bitik.db.aside.kept`, bitta, oxirgisi): unda fayl nomlari bor.
 - **Ombor ochilmagan paytda yozilgan zaxira nusxa buni oʻzi aytadi** (birinchi qatori): keyingi safar undagi katta raqam omborning koʻrilmagan
   oxirgi yozuvini bosib ketmaydi, ikkalasi birlashtiriladi.
 - **Biror kalitning butun nusxasi qolmasa**, oʻqilgani koʻrsatiladi, lekin belgi olib tashlanadi va sahifadan yana soʻraladi.
 - **`user_version` yoki jadval tavsifi buzilsa**, SQLite buni buzilish demaydi (500 tasodifiy bitdan bittasida), Room esa faylni rad etadi. Xatoning
   turiga qarab hal qilinmaydi: Room butun faylda ham xuddi shunday xato beradi (masalan, asosiy oqimda oʻqilsa). Faylning oʻziga Roomʼsiz qaraladi
   (`StoreFiles.isForeign`): `user_version`, Roomʼning belgisi, ustun nomlari. Biri notoʻgʻri boʻlsagina chetga olinadi, yozuvlari butun boʻlgani uchun hammasi undan
-  olinadi. `user_version` i biznikidan katta fayl yangiroq ilovaniki boʻlishi mumkin: tiklangandan keyin ham saqlanadi.
+  olinadi. `user_version` i biznikidan katta fayl yangiroq ilovaniki boʻlishi mumkin: u ham bir oy saqlanadi.
+  Qolgan teshik: hali biror marta yozilmagan kalitning jadvali buzilgan boʻlsa, ombor ochilaveradi, faqat shu kalitni yozish oʻtmaydi: u zaxira nusxada turadi, tozalash esa oʻtkazilmaydi.
 - **Keyingi versiya qoʻshgan kalit yoʻqolgan emas, boʻsh**: bir paytlar hamma kaliti bor boʻlgan omborda (`whole` belgisi) uning na matni, na raqami bor.
   Aks holda yangi sozlama qoʻshilgan har bir reliz hammani qaytadan koʻchirishga yuborar edi.
 - **Zaxira nusxadagi matnning buzilgan nusxasi hech narsa bermaydi**: yigʻindisi bir xil boʻlsa, u oʻsha matn, undagi «yangi» yozuv esa hech qachon boʻlmagan.
@@ -356,6 +357,10 @@ hozirgidek darhol hujjatni ochadi.
 | Litsenziyalar, maxfiylik havolasi | Litsenziyalar veb sahifa boʻlib qoladi va Back Sozlamalarga qaytaradi; havola hozirgi tasdiqlash oynasini ochadi |
 | Kichik rasmlar | Rasmni hozirgidek sahifa chizadi. Kimning rasmi turishi mumkinligini (tanlanganlar va soʻnggi suratlar) endi native tomon ham tekshiradi: roʻyxatdan chiqarilganda sahifa boʻlmasligi mumkin |
 
+**WebView oyna tirik turganda almashtirilsa** (2.4 va 2.9; hozir oyna qayta yaratiladi, shuning uchun bu shart emas), bitta «sahifa yoʻq boʻldi» joyi eski sahifadan
+qolganini tozalaydi: `pickCallback`, `restoring`, `restoringEditor` va diskdagi `busy` belgisi, `shown`, `onEditor`, `textTold`, `textAsked`; javobsiz `ask` lar `null` oladi.
+`Bridge.setOpenDoc` va `textSizes` esa soʻragan sahifa hozirgisi ekanini tekshiradi: eski sahifaning kechikkan chaqiruvi yangisining holatini buzmasin.
+
 Foydalanuvchi uchun boshqa hech narsa oʻzgarmaydi: tartib, yozuvlar, bosib turish, qidiruv, saralash, vazifalar roʻyxatidagi koʻrinish.
 
 ### Eski bosh sahifaga qaytish
@@ -411,7 +416,7 @@ Har bir qadam ishlaydigan ilova qoldiradi va alohida koʻrib chiqiladi.
 | 2.6 | Bosh sahifa ekrani, nom berish va amallar oynasi (sinov holati bilan) | 2.2 | Butun ekran parity, `LargeTextCheck` |
 | 2.7 | Sozlamalar, til menyusi, Diagnostika; jurnal nusxasi | 2.2, jurnal uchun 2.5 | Shu |
 | 2.8 | `HomeViewModel` va amallar: ochish, qoʻshish, nom, olib tashlash va qaytarish, tekshirish, rasmlar | 2.3, 2.6 | Birlik sinovlari |
-| 2.9 | Hammasi `MainActivity` da birlashadi; standart holatda oʻchirilgan | 2.4, 2.7, 2.8 | Qurilma ssenariylari ikkala bosh sahifada; hujjatda olib tashlab, bosh sahifada qaytarish; muharrirda matn bilan fonga oʻtish; sahifa tayyor boʻlmasdan fayl va Back |
+| 2.9 | Hammasi `MainActivity` da birlashadi, «sahifa yoʻq boʻldi» joyi bilan; standart holatda oʻchirilgan | 2.4, 2.7, 2.8 | Qurilma ssenariylari ikkala bosh sahifada; hujjatda olib tashlab, bosh sahifada qaytarish; muharrirda matn bilan fonga oʻtish; sahifa tayyor boʻlmasdan fayl va Back |
 | 2.10 | Native bosh sahifa yoqiladi, eskisiga qaytish; TalkBack yozuvlari, jarayon oʻlimi, API 24 da native ekranlar | 2.9 | API 35 va 24; 3.13.0 ni oʻtkazib yuborgan yangilanish: 3.12.4 dan va 3.11.0 dan eskisidan toʻgʻridan-toʻgʻri |
 | 2.11 | Oʻlchovlar solishtiriladi, telefonda sinov → **3.14.0** | 2.10 | Quyidagi sonlar |
 

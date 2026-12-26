@@ -143,7 +143,7 @@ class LibraryStore internal constructor(
 
     // ---------------------------------------------------------------- reading
 
-    internal fun load() { if (!loaded) synchronized(disk) { if (!loaded) { second = attemptTo("second") { files.readSecond() }; read(); loaded = true } } }
+    internal fun load() { if (!loaded) synchronized(disk) { if (!loaded) { second = attemptTo("second") { files.readSecond() }; read(); loaded = true; later(0) { files.dropKept() } } } }
 
     /** The database and what the second file held at the start become the state; what was changed in between is applied to that as a difference. */
     private fun read() {
