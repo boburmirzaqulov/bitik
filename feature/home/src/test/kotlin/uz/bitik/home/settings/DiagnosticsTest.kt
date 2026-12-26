@@ -66,9 +66,16 @@ class DiagnosticsTest {
         val with = lines(1.5f, 2f)
         assertEquals("Settings.System.FONT_SCALE: 200%", with[with.indexOf("Font size: 150%") + 1])
         assertEquals(lines(1.5f, null), with - "Settings.System.FONT_SCALE: 200%")
-        // a chosen size has nothing to do with it; the same number, or one that differs by a float's noise, is no line
-        assertTrue("Font size: 175% (the phone is set to 150%)" in lines(1.5f, 1f, used = 1.75f) && "Settings.System.FONT_SCALE: 100%" in lines(1.5f, 1f, used = 1.75f))
+        // the same number, or one that differs by a float's noise, is no line
         for (same in listOf(1.5f, 1.5000001f, 1.501f)) assertEquals(lines(1.5f, null), lines(1.5f, same))
+    }
+
+    @Test fun `a size that was chosen in Bitik is called so, also when the phone has the same`() {
+        val about = read(records.getValue("text")[1])
+        fun lines(used: Float, inSettings: Float? = null) = about.copy(look = about.look.copy(lang = Lang.EN, textScale = used, phoneTextScale = 1.5f, textIsChosen = true, settingsTextScale = inSettings)).text.lines()
+        for (n in listOf(100, 150, 175)) assertTrue("Font size: $n% (chosen in Bitik, the phone is set to 150%)" in lines(n / 100f), "$n")
+        assertTrue("Settings.System.FONT_SCALE: 200%" in lines(1f, 2f), "the choice has nothing to do with the phone's own number")
+        assertTrue("Settings.System.FONT_SCALE" !in lines(1f, 1.5f).joinToString())
     }
 
     @Test fun `every entry is a part by itself, and an app without errors says so`() {

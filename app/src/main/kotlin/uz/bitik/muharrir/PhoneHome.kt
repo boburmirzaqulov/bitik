@@ -180,7 +180,7 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
         val text = TextSizes.of(screen)
         val look = Diagnostics.Look(
             lang, (view.width / metrics.density).toInt(), (view.height / metrics.density).toInt(), metrics.density, screen.night(), theme,
-            textScale = text.used, phoneTextScale = text.phone,
+            textScale = text.used, phoneTextScale = text.phone, textIsChosen = text.choice != TextChoice.Phone,
         )
         return ask {
             val f = PhoneFacts(screen)

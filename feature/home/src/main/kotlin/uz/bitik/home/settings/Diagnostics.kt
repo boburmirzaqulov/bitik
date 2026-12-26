@@ -15,7 +15,7 @@ import uz.bitik.i18n.Words
  * (errlog.js, Journal.java), and the rest is numbers and the names of devices.
  *
  * [text] is, letter for letter, what diagText() of web/index.html writes (tests/fixtures/diag.tsv, held by the page's own functions),
- * but for two lines that the page does not have: [startMs] and [Look.settingsTextScale].
+ * but for what the page does not have: the lines of [startMs] and [Look.settingsTextScale], and the word that the text size was chosen here ([Look.textIsChosen]).
  */
 @Immutable
 data class Diagnostics(
@@ -47,6 +47,8 @@ data class Diagnostics(
         val lang: Lang, val widthDp: Int, val heightDp: Int, val density: Float, val dark: Boolean, val theme: ThemeChoice,
         /** The font size of the interface, and the one of the phone's setting, which it goes along with up to a limit (TextSizes.kt). */
         val textScale: Float, val phoneTextScale: Float,
+        /** [textScale] was chosen in Bitik's own Settings, whatever the phone's is. */
+        val textIsChosen: Boolean = false,
         /** The number in the phone's settings itself. Where a phone enlarges its own screens more than it tells the apps, it may be another one than [phoneTextScale]; only then there is a line for it. Null: not known. */
         val settingsTextScale: Float? = null,
     )
@@ -77,6 +79,7 @@ data class Diagnostics(
     private fun textSize(): String {
         val n = percent(look.textScale)
         val p = percent(look.phoneTextScale)
+        if (look.textIsChosen) return Words.t("Şrift ölçami: {n}% (Bitikda tanlangan, telefon sozlamasida {p}%)", look.lang, mapOf("n" to n, "p" to p))
         return if (n == p) Words.t("Şrift ölçami: {n}%", look.lang, mapOf("n" to n)) else Words.t("Şrift ölçami: {n}% (telefon sozlamasida {p}%)", look.lang, mapOf("n" to n, "p" to p))
     }
 
