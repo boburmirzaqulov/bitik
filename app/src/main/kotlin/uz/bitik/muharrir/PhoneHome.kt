@@ -13,7 +13,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -78,7 +77,7 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
     // the handler itself and not Dispatchers.Main, which is looked for by its name
     private val scope = CoroutineScope(SupervisorJob() + main.asCoroutineDispatcher().immediate)
     private val store = LibraryHomeStore(StoreHost.library(screen))
-    private var opening: CompletableDeferred<String?>? = null
+    private val lookUp = LookUp(ASKING)
     private var text = TextSizes.phone(screen)
 
     private val install = StoreHost.install(screen)
@@ -108,7 +107,7 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
     override fun colour(night: Boolean) = HomeView.colour(night)
     override fun inFront() = model.inFront()
     override fun opening(on: Boolean, cover: Boolean) { home.opening.value = if (!on) Opening.No else if (cover) Opening.Covered else Opening.Tapped }
-    override fun openingLeft() { opening?.complete(null) }
+    override fun openingLeft() = lookUp.leave()
     override fun back() = model.back()
 
     override fun removedInDocument(undo: String) {
@@ -150,20 +149,16 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
     override fun openPrivacyPolicy(): Boolean = screen.confirmExternal(Uri.parse(PRIVACY))
 
     override suspend fun open(uri: String, favouriteId: String?): Boolean {
-        val answer = CompletableDeferred<String?>()
-        opening = answer
-        ASKING.launch { answer.complete(try { screen.files.reopen(uri) } catch (_: Throwable) { "" }) }
         screen.front.lookUp()
         var settled = false
         try {
-            val file = answer.await()
+            val file = lookUp.ask { screen.files.reopen(uri) }
             if (file != null && file.isEmpty()) return false
             settled = true
             if (file == null) return true          // Back was quicker: there is nothing to say
             screen.showFile(if (favouriteId == null) file else JSONObject(file).put("favId", favouriteId).toString())
             return true
         } finally {
-            if (opening === answer) opening = null
             if (!settled) screen.front.notFound()          // gone, or it took too long
         }
     }
