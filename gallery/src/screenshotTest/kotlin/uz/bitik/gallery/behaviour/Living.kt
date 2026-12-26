@@ -114,6 +114,8 @@ internal class Living(private val of: View, private var width: Int, private var 
     fun choices(): List<String> = nodes().filter { it.config.getOrNull(SemanticsProperties.Role).let { r -> r == Role.RadioButton || r == Role.Tab || r == Role.Switch } }.map {
         "${it.config[SemanticsProperties.Role]} ${it.spoken()}" + if (it.config.getOrNull(SemanticsProperties.Selected) == true || it.config.getOrNull(SemanticsProperties.ToggleableState) == ToggleableState.On) " (on)" else ""
     }.toList()
+    /** How many windows a screen reader announces by this name. */
+    fun panes(title: String): Int = nodes().count { it.config.getOrNull(SemanticsProperties.PaneTitle) == title }
     /** Everything there is to read. */
     fun texts(): List<String> = nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }.toList()
 

@@ -1,16 +1,20 @@
 package uz.bitik.gallery.parity
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import com.android.tools.screenshot.PreviewTest
 import uz.bitik.design.components.Fact
 import uz.bitik.design.components.FactsDialogContent
 import uz.bitik.design.components.PageDialogContent
 import uz.bitik.design.components.PageDialogWords
+import uz.bitik.design.components.QuestionPanel
+import uz.bitik.design.components.QuestionWords
 
-// "Go to page" and "About the file", without their window.
+// "Go to page", "About the file" and the question about changes that are not saved, without their window.
 
 @Composable
 private fun GoTo(number: String, wrong: Boolean = false, source: MutableInteractionSource? = null) = DialogOnScreen(words("Sahifaga ötiş")) {
@@ -42,3 +46,18 @@ fun FactsDialog() = Facts("qidiruv.pdf", "PDF")
 @PreviewTest @Parity360 @Parity412 @ParityLargeText @ParityPhone
 @Composable
 fun FactsDialogLong() = Facts("Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).pptx", "Buyruq_2026-yil_yanvar_fevral_mart_nusxasi_yakuniy.pdf")
+
+@Composable
+private fun Unsaved(question: String, other: String) = QuestionOnScreen {
+    QuestionPanel(QuestionWords(words(question), words("Saqlaş"), words(other), words("Bekor qiliş")), {}, {}, {}, Modifier.requiredWidth(panelWidth()), screenWidth())
+}
+
+/** Leaving a table that was changed. */
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParitySmallText @ParityLargeText @ParityPhone
+@Composable
+fun QuestionLeave() = Unsaved("Jadvaldagi özgarişlar saqlanmagan.", "Saqlamasdan çiqiş")
+
+/** "Tugatiş" of the same table. */
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText @ParityPhone
+@Composable
+fun QuestionFinish() = Unsaved("Özgarişlar saqlanmagan.", "Saqlamasdan tugatiş")

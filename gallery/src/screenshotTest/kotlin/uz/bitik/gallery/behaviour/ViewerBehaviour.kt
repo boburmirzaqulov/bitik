@@ -34,6 +34,8 @@ import uz.bitik.design.components.ForPreviews
 import uz.bitik.design.components.HtmlFoot
 import uz.bitik.design.components.PageDialog
 import uz.bitik.design.components.PageDialogWords
+import uz.bitik.design.components.QuestionDialog
+import uz.bitik.design.components.QuestionWords
 import uz.bitik.design.components.ReaderPill
 import uz.bitik.design.components.ReaderView
 import uz.bitik.design.components.ReaderWords
@@ -225,5 +227,24 @@ private fun <T> MutableList<String>.same(what: String, right: T, is_: T) { if (i
         said("Escape with the size closed") { key(KeyEvent.KEYCODE_ESCAPE) }
         view = null; run(48)
         wrong.same("a document with one view", emptyList(), choices()); wrong.same("its buttons", listOf("Matn ölçami"), buttons())
+    }
+}
+
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun QuestionBehaves() {
+    val heard = ArrayList<String>()
+    val question = "Özgarişlar saqlanmagan."
+    Alive("QuestionBehaves", {
+        QuestionDialog(QuestionWords(question, "Saqlaş", "Saqlamasdan çiqiş", "Bekor qiliş"), { heard += "save" }, { heard += "leave" }, { heard += "cancel" })
+    }) { wrong ->
+        fun said(what: String, vararg right: String, act: () -> Unit) { heard.clear(); act(); run(48); wrong.same(what, right.toList(), heard.toList()) }
+        wrong.same("what is read", listOf(question, "Saqlaş", "Saqlamasdan çiqiş", "Bekor qiliş"), texts())
+        wrong.same("the buttons", listOf("Saqlaş", "Saqlamasdan çiqiş", "Bekor qiliş"), buttons())
+        wrong.same("the name of the dialog", 1, panes(question))
+        wrong.same("where the keys are", null, focusedText())
+        said("Saqlaş", "save") { tap(place("Saqlaş")!!.center) }
+        said("Saqlamasdan çiqiş", "leave") { tap(place("Saqlamasdan çiqiş")!!.center) }
+        said("Bekor qiliş", "cancel") { tap(place("Bekor qiliş")!!.center) }
+        said("the question") { tap(place(question)!!.center) }
+        said("beside the dialog", "cancel") { tap(Offset(400f, 60f)) }
     }
 }

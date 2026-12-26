@@ -19,7 +19,7 @@ sahifa ustida, `LanguageMenu` va `DiagnosticsDialog` Sozlamalar ustida butun ekr
 | Bosh sahifa | `SectionTitle`, `ShelfCaption`, `FavouriteCover`, `FileTile`, `RecentCard`, `RecentRow`, `SearchField` |
 | Bosh sahifaning joylashuvi | `HomePane` (sarlavha, qidiruv, roʻyxat, suzuvchi tugmalar), `HomeHeader`, `HomeSearch`, `HomeRow` / `HomeRows`, `CoverStrip`, `CoverRow`, `FloatingButtons`, `NothingFound`, `FirstRun` |
 | Koʻrish oynasi | `ViewerTopBar`, `ViewerPhotoBar`, `FindBar`, `TextFoot` / `HtmlFoot` / `SheetTabs` (pastki panel), `ReaderPill` (oʻqish tugmalari), `PagePill`, `MenuSheet` / `MenuPanel`, `MenuRow` |
-| Pastki oyna va dialog | `ActionSheet` / `ActionSheetPanel`, `SheetRow`, `TitledDialog` / `DialogPanel`, `DialogButtons`, `NameDialog`, `NameField`, `PageDialog` (sahifaga oʻtish), `FactsDialog` (fayl haqida) |
+| Pastki oyna va dialog | `ActionSheet` / `ActionSheetPanel`, `SheetRow`, `TitledDialog` / `DialogPanel`, `DialogButtons`, `NameDialog`, `NameField`, `PageDialog` (sahifaga oʻtish), `FactsDialog` (fayl haqida), `QuestionDialog` (saqlanmagan oʻzgarishlar) |
 | Sozlamalar | `SettingsPane`, `SettingsCard`, `SettingsRow`, `SwitchRow`, `SettingsSwitch`, `LanguageMenu` (`MenuAnchor` ostida), uning qatorlari sahifa ichida — `LanguageCard` (vebda yoʻq), `DiagnosticsDialog`, `SmallButton` |
 | Bildirishnoma | `BitikToast`, `ToastHost` |
 

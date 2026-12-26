@@ -86,8 +86,9 @@ private fun Label(text: String, look: ButtonText, color: Color) {
 private class LabelLayout(private val line: Int) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val fits = line <= constraints.maxWidth
-        // the letters may need the fraction that the rounding took: they get it, the button does not see it
-        val room = if (fits) Constraints(maxHeight = constraints.maxHeight) else constraints.copy(minWidth = 0, minHeight = 0)
+        // the letters may need the fraction that the rounding took: they get it, the button does not see it. In height too: a button
+        // whose layout adds before it rounds (QuestionDialog) can be a pixel lower than its line and its paddings, each rounded by itself
+        val room = if (fits) Constraints() else constraints.copy(minWidth = 0, minHeight = 0)
         val text = measurables[if (fits) 0 else 1].measure(room)
         return layout(constraints.constrainWidth(if (fits) line else text.width), constraints.constrainHeight(text.height)) { text.place(0, 0) }
     }

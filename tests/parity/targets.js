@@ -110,6 +110,7 @@ const DIAGNOSIS = {
 const LONG = 'Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).pptx', HINT = 'Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi.';
 const FIND = [['open', 'qidiruv.txt'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="find"]']];
 const GOTO = [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="page"]'], ['wait', '.vdlg #pgIn']];
+const CHANGED = [['open', 'kop-varaq.xlsx'], ['click', '#editBtn'], ['click', '#vbody table.grid td[data-a="A1"]'], ['fill', '#cellIn', 'Yangi'], ['click', '#cellOk']];
 const FACTS = [['open', 'qidiruv.pdf'], ['wait', '#pgPill.show'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="info"]'], ['wait', '.vdlg .vd-facts']];
 const STATES = {
   'home': { seed: 'lists', steps: [['wait', '#recent .rrow']] },
@@ -173,6 +174,9 @@ const STATES = {
   'foot-sheets': { seed: 'empty', steps: [['open', 'kop-varaq.xlsx'], ['wait', '#stabs [aria-pressed="true"]']] },
   'foot-sheets-many': { seed: 'empty', steps: [['open', 'varaqlar.xlsx'], ['wait', '#stabs [aria-pressed="true"]']] },
   'foot-sheets-keys': { seed: 'empty', keepFocus: true, steps: [['open', 'kop-varaq.xlsx'], ['wait', '#stabs [aria-pressed="true"]'], ['focus', '#stabs button:nth-child(2)']] },
+  // a changed cell, and then away from the table: with Back, and with "Tugatiş"
+  'question-leave': { seed: 'empty', steps: [...CHANGED, ['click', '#backBtn'], ['wait', '.dlg .acts']] },
+  'question-finish': { seed: 'empty', steps: [...CHANGED, ['click', '#editDone'], ['wait', '.dlg .acts']] },
   // the reading buttons
   'reader-page': { seed: 'empty', steps: [['open', 'oqish.docx'], ['click', '.rdseg [data-m="page"]'], ['wait', '.rdseg [data-m="page"][aria-pressed="true"]']] },
   'reader-read': { seed: 'empty', steps: [['open', 'oqish.docx'], ['click', '.rdseg [data-m="read"]'], ['wait', '.rdseg [data-m="read"][aria-pressed="true"]']] },
@@ -286,6 +290,8 @@ const TARGETS = {
   'page-dialog':      { native: true, small: true, wholeTop: true, state: 'goto-page', sel: '.vdlg', expect: ['Sahifaga ötiş', 'Bekor qiliş', 'Ötiş'], hide: DIALOG_ALONE, atEdge: true, langs: LANGS },
   'page-dialog-focus': { native: true, wholeTop: true, state: 'goto-page-focus', sel: '.vdlg', expect: ['Sahifaga ötiş', 'Ötiş'], hide: DIALOG_ALONE, atEdge: true },
   'page-dialog-wrong': { native: true, small: true, wholeTop: true, state: 'goto-page-wrong', sel: '.vdlg', expect: ['Sahifaga ötiş', 'Ötiş'], hide: DIALOG_ALONE, atEdge: true, langs: LANGS },
+  'question-leave':   { native: true, small: true, wholeTop: true, state: 'question-leave', sel: '.dlg', expect: ['Jadvaldagi özgarişlar saqlanmagan.', 'Saqlaş', 'Saqlamasdan çiqiş', 'Bekor qiliş'], hide: ['#viewer'], atEdge: true, langs: LANGS, systemFont: KAA },
+  'question-finish':  { native: true, wholeTop: true, state: 'question-finish', sel: '.dlg', expect: ['Özgarişlar saqlanmagan.', 'Saqlaş', 'Saqlamasdan tugatiş', 'Bekor qiliş'], hide: ['#viewer'], atEdge: true, langs: LANGS, systemFont: KAA },
   'facts-dialog':     { native: true, small: true, wholeTop: true, state: 'file-info', sel: '.vdlg', expect: ['Fayl haqida', 'qidiruv.pdf', 'Turi', 'Yopiş'], hide: DIALOG_ALONE, atEdge: true, langs: LANGS },
   'facts-dialog-long': { native: true, wholeTop: true, state: 'file-info-long', sel: '.vdlg', expect: ['Fayl haqida', 'Hajmi', 'Yopiş'], hide: DIALOG_ALONE, atEdge: true },
   // the bar under the document

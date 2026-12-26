@@ -46,6 +46,8 @@ import uz.bitik.design.components.PageDialogContent
 import uz.bitik.design.components.PageDialogWords
 import uz.bitik.design.components.PagePill
 import uz.bitik.design.components.PrimaryButton
+import uz.bitik.design.components.QuestionPanel
+import uz.bitik.design.components.QuestionWords
 import uz.bitik.design.components.ReaderPill
 import uz.bitik.design.components.ReaderView
 import uz.bitik.design.components.ReaderWords
@@ -103,7 +105,6 @@ internal fun NameDialogPanel(say: Say, name: String, modifier: Modifier = Modifi
     Box(Modifier.padding(horizontal = 16.dp)) { DialogPanel(words.title, modifier, screenWidth()) { NameDialogContent(words, remember { TextFieldState(name) }, LONG_NAME, {}, {}) } }
 }
 
-/** After a number that is none of the pages: with everything that can stand in it. */
 @Composable
 private fun Texts(say: Say, pretty: Boolean?) =
     TextFoot(TextFootWords(say("Çiroyli"), say("Asl"), say("Qatorni öraş"), say("Nusxa")), pretty, true, {}, {}, {}, insets = WindowInsets(0))
@@ -113,6 +114,13 @@ private fun Reading(say: Say, view: ReaderView?, open: Boolean) = ReaderPill(
     ReaderWords(say("Öqiş"), say("Sahifa"), say("Hujjat körinişi"), say("Matn ölçami"), say("Kiçikroq matn"), say("Kattaroq matn")), view, 100, open, {}, {}, {},
 )
 
+/** With the longest answers there are: "Tugatiş" of a table that was changed. */
+@Composable
+internal fun QuestionSample(say: Say) = Box(Modifier.padding(horizontal = 16.dp)) {
+    QuestionPanel(QuestionWords(say("Jadvaldagi özgarişlar saqlanmagan."), say("Saqlaş"), say("Saqlamasdan tugatiş"), say("Bekor qiliş")), {}, {}, {}, screen = screenWidth())
+}
+
+/** After a number that is none of the pages: with everything that can stand in it. */
 @Composable
 internal fun PageDialogPanel(say: Say) = Box(Modifier.padding(horizontal = 16.dp)) {
     val words = PageDialogWords(say("Sahifaga ötiş"), say("Sahifa raqami") + " (1–2048)", say("1 dan {n} gaça raqam yozing.", "n" to 2048), say("Bekor qiliş"), say("Ötiş"))
@@ -229,6 +237,8 @@ internal val SAMPLES: List<Sample> = listOf(
     Sample("ReaderPill of a document with one view", wide = true) { say -> Reading(say, null, true) },
     Sample("PageDialog") { say -> PageDialogPanel(say) },
     Sample("PageDialog on a low screen") { say -> Low(320.dp - 32.dp) { PageDialogPanel(say) } },
+    Sample("QuestionDialog") { say -> QuestionSample(say) },
+    Sample("QuestionDialog on a low screen") { say -> Low(320.dp - 32.dp) { QuestionSample(say) } },
     Sample("FactsDialog") { say -> FactsPanel(say) },
     Sample("FactsDialog on a low screen") { say -> Low(320.dp - 32.dp) { FactsPanel(say) } },
     Sample("DialogButtons") { say ->

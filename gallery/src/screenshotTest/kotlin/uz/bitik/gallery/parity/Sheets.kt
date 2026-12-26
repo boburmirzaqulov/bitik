@@ -139,7 +139,7 @@ fun BtnSecondary() = Stage({ chrome }) {
 
 /** `.dlg`: 360 dp at most, 16 dp from the edges of the screen. */
 @Composable
-private fun panelWidth() = min(BitikDimens.dialog.maxWidth, screenWidth() - BitikDimens.dialog.screenPadding * 2)
+internal fun panelWidth() = min(BitikDimens.dialog.maxWidth, screenWidth() - BitikDimens.dialog.screenPadding * 2)
 
 /**
  * As wide as the dialog leaves it, between the pixels on which a browser paints the edges of the dialog's content: the dialog stands
@@ -189,16 +189,20 @@ private fun Naming(field: Modifier = Modifier, cancel: String = words("Bekor qil
 
 /** The panel of a [TitledDialog][uz.bitik.design.components.TitledDialog] as the captures have it, with the room of its shadow around it. */
 @Composable
-internal fun DialogOnScreen(title: String, content: @Composable () -> Unit) {
+internal fun DialogOnScreen(title: String, content: @Composable () -> Unit) = QuestionOnScreen { DialogPanel(title, Modifier.requiredWidth(panelWidth()), screenWidth(), content) }
+
+/** The same for a [panel] that is no [DialogPanel]. */
+@Composable
+internal fun QuestionOnScreen(panel: @Composable () -> Unit) {
     // `.dlg`: 360 dp at most, 16 dp from the edges of the screen; in the middle of it, and the capture is cut off where the screen ends
     val screen = screenWidth()
-    val panel = panelWidth()
+    val wide = panelWidth()
     // the part of a pixel in the middle goes to the left: 55.5 px on both sides are 56 and 55, not 55 and 55, which is a narrower screen
     val density = stageDensity()
-    val left = (((screen - panel).value * density / 2 * 64).roundToInt() / 64f).roundToInt() / density
+    val left = (((screen - wide).value * density / 2 * 64).roundToInt() / 64f).roundToInt() / density
     val room = shadowRoom(BitikShadows.dialog)
-    Stage({ dimmed() }, room = PaddingValues(left.dp, room.calculateTopPadding(), screen - panel - left.dp, room.calculateBottomPadding())) {
-        DialogPanel(title, Modifier.requiredWidth(panel), screen, content)
+    Stage({ dimmed() }, room = PaddingValues(left.dp, room.calculateTopPadding(), screen - wide - left.dp, room.calculateBottomPadding())) {
+        panel()
     }
 }
 
