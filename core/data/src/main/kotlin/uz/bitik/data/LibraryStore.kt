@@ -12,9 +12,10 @@ import java.util.concurrent.TimeUnit
 
 /**
  * All the store holds at one moment. [moved]: the store is the source. Until then the lists are the best that could be found
- * and may lack something: an empty one must not be shown as "no files yet".
+ * and may lack something: an empty one must not be shown as "no files yet". [read]: the files have been looked at; before that
+ * nothing is known at all, not even the settings.
  */
-class Library internal constructor(internal val values: Map<String, Value>, val moved: Boolean) {
+class Library internal constructor(internal val values: Map<String, Value>, val moved: Boolean, val read: Boolean = true) {
     private fun rows(key: String) = values[key]?.text?.let { WebMapper.map(key, it).rows }
 
     val recentFiles by lazy { (rows(WebKeys.RECENT) as Rows.Recent?)?.rows.orEmpty().mapNotNull { it.toModel() }.filterNot { isTemporaryFile(it.uri) } }
@@ -43,7 +44,7 @@ class LibraryStore internal constructor(
     private val disk = Any()
     /** Held while the state changes. */
     private val lock = Any()
-    private val state = MutableStateFlow(Library(emptyMap(), false))
+    private val state = MutableStateFlow(Library(emptyMap(), moved = false, read = false))
     val library: StateFlow<Library> get() = state
 
     /** Hears which keys of the source have changed, with their new revisions. Called under [lock]: it may only pass that on. */
