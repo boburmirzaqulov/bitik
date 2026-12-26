@@ -139,7 +139,7 @@ const trim = () => d.waitFor('Android to pass on that memory is short', () => { 
 scenario('memory is short: a text in the editor stays where it is; a page that shows nothing is given up and comes back for the next file', async () => {
   await withFile();
   await p.tapOn('the home page', ui('Yangi hujjat yoziş'), p.isHome);
-  const e = await d.waitScreen('the editor', s => !p.isHome(s) && s.has({ contains: ui('Hujjat') }));
+  const e = await d.waitScreen('the editor', s => !p.isHome(s) && s.has(ui('Word fayli sifatida saqlaş (Ctrl+S)')));
   const [, , w, h] = e.nodes[0].bounds;
   d.sh(`input tap ${w >> 1} ${Math.round(h * .4)}`);
   await d.sleep(1000);
