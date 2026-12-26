@@ -49,11 +49,14 @@ final class Journal {
         try { version = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception e) { version = ""; }
         final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            boolean oldHome = false;          // on its own and first: whatever fails after it, the next start must not end like this one
+            try { oldHome = HomeLook.processCrashed(e); } catch (Throwable ignored) { /* as below */ }
             try {
                 JSONObject o = entry(t == Looper.getMainLooper().getThread() ? "crash.main" : "crash.thread", "crash", e, view);
                 synchronized (Journal.class) {          // synchronously: the process is about to die
-                    load(); takePending(); merge(o); save();
-                    if (HomeLook.processCrashed(e)) { merge(entry("home", "event", null, "").put("m", "the native home page failed as it came up: the old one from the next start on")); save(); }
+                    load(); takePending(); merge(o);
+                    if (oldHome) merge(entry("home", "event", null, "").put("m", "the native home page failed as it came up: the old one from the next start on"));
+                    save();
                 }
             } catch (Throwable ignored) { /* the crash itself must still reach the system */ }
             if (prev != null) prev.uncaughtException(t, e);
