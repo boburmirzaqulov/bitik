@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import uz.bitik.design.BitikDialog
 import uz.bitik.design.BitikDimens
@@ -84,7 +85,7 @@ private fun DiagnosticsPanel(words: DiagnosticsWords, text: List<String>, line: 
             }
         },
         Modifier.panel(words.title, BitikDimens.dialog.diagnosticsMaxWidth, screen, DialogRoom.Usual, exact),
-        remember(panel) { DiagnosticsLayout(panel) },
+        BitikTheme.type.diagnostics.let { remember(panel, it) { DiagnosticsLayout(panel, it) } },
     )
 }
 
@@ -97,7 +98,7 @@ private fun BrowserText(text: String, style: TextStyle, color: Color, room: Exac
  * `flex-direction:column` with one thing that gives way: the journal's box, the last but one, is as high as its text or as what the
  * others leave of the screen, and 96 dp at least. The others are as high as they are. All lengths are added before they are rounded.
  */
-private class DiagnosticsLayout(private val panel: ExactHeight) : FillsWidth() {
+private class DiagnosticsLayout(private val panel: ExactHeight, private val journal: TextStyle) : FillsWidth() {
     override fun Density.wide(things: List<IntrinsicMeasurable>, each: (IntrinsicMeasurable) -> Int): Float = things.maxOf(each).toFloat()
 
     override fun MeasureScope.fill(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
@@ -110,20 +111,29 @@ private class DiagnosticsLayout(private val panel: ExactHeight) : FillsWidth() {
         for (i in measurables.indices) if (i != box) placed[i] = measurables[i].measure(room).also { high[i] = measurables[i].exact(it) }
         val others = high.sum() + (measurables.size - 1) * gap + 2 * sizes.padding.toPx()
         val most = max(sizes.diagnosticsMinHeight.toPx(), (panel.room ?: Constraints.Infinity) - others)
-        // where it is cut its lower edge is rounded from where that really is
-        val top = sizes.padding.toPx() + (0 until box).sumOf { (high[it] + gap).toDouble() }.toFloat()
-        val text = measurables[box].measure(room.copy(maxHeight = (top + most).roundToInt() - top.roundToInt()))
-        val natural = measurables[box].exact(text)
-        placed[box] = text
-        high[box] = if (natural < most && text.height < (top + most).roundToInt() - top.roundToInt()) natural else most
+        high[box] = min(most, journalHeight(measurables[box], constraints.maxWidth, journal))
         val all = others + high[box]
+        // in the middle of the screen the panel itself may begin on a part of a pixel, and what is in it is counted from there
+        val begins = panel.room?.let { val top = max(0f, (it - all) / 2); top - top.roundToInt() } ?: 0f
+        val tops = IntArray(measurables.size)
+        var y = begins + sizes.padding.toPx()
+        for (i in measurables.indices) {
+            tops[i] = y.roundToInt()
+            measurables[i].told?.putAt(y, tops[i])
+            // the box after it is told where it begins: its lines are counted from there, and so is the lower edge, where it is cut
+            if (i == box) placed[i] = measurables[i].measure(room.copy(maxHeight = (y + high[i]).roundToInt() - tops[i]))
+            y += high[i] + gap
+        }
         val height = panel.painted(all)
         panel.tell(all, height)
-        val tops = IntArray(measurables.size)
-        var y = sizes.padding.toPx()
-        for (i in measurables.indices) { tops[i] = y.roundToInt(); measurables[i].told?.putAt(y, tops[i]); y += high[i] + gap }
         return layout(constraints.maxWidth, height) { placed.forEachIndexed { i, it -> it!!.place(0, tops[i]) } }
     }
+}
+
+/** How high the journal's box would like to be, before rounding: its lines, paddings and borders. */
+private fun Density.journalHeight(box: Measurable, width: Int, style: TextStyle): Float {
+    val around = 2 * (BitikDimens.Dialog.diagnosticsPaddingV.toPx() + cssBorder(BitikDimens.hairline).roundToPx())
+    return around + exactLines((box.maxIntrinsicHeight(width) - around).roundToInt(), style)
 }
 
 /** `.diag-text`: the text on a ground of its own, with a border round it, inside of which it scrolls. It can be selected, a part of it too. */

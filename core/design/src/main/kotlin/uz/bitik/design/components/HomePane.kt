@@ -231,9 +231,11 @@ fun FloatingButtons(modifier: Modifier = Modifier, create: @Composable () -> Uni
     Layout(listOf(create, open), modifier) { (first, second), constraints ->
         val home = BitikDimens.Home
         val right = constraints.maxWidth - BitikDimens.gutter.toPx()
-        val round = first[0].measure(Constraints())
         val taken = (home.fabNewWidth + BitikSpace.gap10).toPx()
-        val main = second[0].measure(Constraints(maxWidth = (right - BitikDimens.gutter.toPx() - taken).toInt().coerceAtLeast(0)))
+        val room = (right - BitikDimens.gutter.toPx() - taken).toInt().coerceAtLeast(0)
+        // no narrower than from its rounded left edge to its rounded right one; its own rounding can be a pixel short of that
+        val narrowest = (second[0].parentData as? ExactSize)?.width?.toPx()?.let { right.roundToInt() - (right - it).roundToInt() } ?: 0
+        val main = second[0].measure(Constraints(minWidth = narrowest.coerceAtMost(room), maxWidth = room))
         // the heights before rounding: 52 dp unless two lines need more
         val least = home.fabHeight.toPx()
         val mainHeight = if (main.height > least.roundToInt()) main.height.toFloat() else least
@@ -241,8 +243,11 @@ fun FloatingButtons(modifier: Modifier = Modifier, create: @Composable () -> Uni
         val bottom = constraints.maxHeight - home.fabBottom.toPx()
         // back from the right edge by its exact width, unless the label had to wrap or was cut: then it has all the room there is
         val left = right - second[0].exactWidth(main, this).let { if (abs(it - main.width) < 1) it else main.width.toFloat() }
+        // from its rounded left edge to its rounded right one: 52 dp are 136 or 137 px
+        val from = (left - taken).roundToInt()
+        val round = first[0].measure(Constraints.fixedWidth((left - taken + home.fabNewWidth.toPx()).roundToInt() - from))
         layout(constraints.maxWidth, constraints.maxHeight) {
-            round.place((left - taken).roundToInt(), (bottom - (high + least) / 2).roundToInt())
+            round.place(from, (bottom - (high + least) / 2).roundToInt())
             main.place(left.roundToInt(), (bottom - (high + mainHeight) / 2).roundToInt())
         }
     }
