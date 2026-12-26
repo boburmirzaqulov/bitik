@@ -3,6 +3,7 @@ package uz.bitik.data
 import uz.bitik.rules.BeforeTheMove
 import uz.bitik.rules.Entry
 import uz.bitik.rules.LibraryCopy
+import uz.bitik.rules.NAME_MAX
 import uz.bitik.rules.PICTURES_MAX
 import uz.bitik.rules.POSITIONS_MAX
 import uz.bitik.rules.RECENT_MAX
@@ -74,7 +75,14 @@ internal object Records {
     }
 
     private fun byKey(text: String?): Map<String, Entry<String>> =
-        JsonText.readable(text.orEmpty(), '{').filter { it.raw.startsWith("{") }.associate { (name, raw) -> name to Entry(raw, time = JsonText.long(JsonText.fields(raw)?.get("t"))) }
+        JsonText.readable(text.orEmpty(), '{').filter { it.raw.startsWith("{") }.associate { (name, raw) -> withShortName(name) to Entry(raw, time = JsonText.long(JsonText.fields(raw)?.get("t"))) }
+
+    /** "name|size" or "archive/name|size" (fileKey in :core:rules): it is cut where the name of the file is, or the place and the picture would no longer be found. */
+    private fun withShortName(key: String): String {
+        if (key.length <= NAME_MAX) return key
+        val end = key.indexOf('/').takeIf { it >= 0 } ?: key.lastIndexOf('|').takeIf { it >= 0 } ?: key.length
+        return limitedName(key.substring(0, end)) + key.substring(end)
+    }
 
     /** Another app may give a file a name of any length, and one such record would make the whole list too long to keep. */
     private fun withShortName(raw: String, name: String?): String {
