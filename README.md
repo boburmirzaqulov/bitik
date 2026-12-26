@@ -293,8 +293,9 @@ node tests/device/start-time.js --rounds 5 eski.apk yangi.apk  # ikki versiya na
 «Tayyor» — ekran oxirgi koʻrinishiga kelgan va boshqa oʻzgarmagan payt: qurilmaning oʻzida ekran ketma-ket suratga
 olinadi, shuning uchun bu son veb va native bosh sahifa uchun bir narsani anglatadi va eski versiyada ham oʻlchanadi. Natija —
 jadval (CIʼda ishning «Summary» sahifasida) va `tests/device/out/start-time.json`. Sonlar faqat bitta oʻlchov ichida
-solishtiriladi: CI mashinalari har xil. Ikki versiyani solishtirish uchun GitHubʼda «Start time of two versions»
-ish jarayoni qoʻlda ishga tushiriladi. Bu oʻlchov haqiqiy telefonda ishlamaydi (`BITIK_DEVICE_WIPE` ham yoqmaydi).
+solishtiriladi: CI mashinalari har xil. Toʻla roʻyxat bilan yana oʻlchanadi: soʻnggi faylni bosh sahifa chiqishi bilan va 10 soniyadan
+keyin bosib ochish, 10 soniyadan keyingi va fondagi xotira, dastlabki soniyalarda surilganda eng uzun kadr.
+Ikki versiyani solishtirish uchun GitHubʼda «Start time of two versions» ish jarayoni qoʻlda ishga tushiriladi. Bu oʻlchov haqiqiy telefonda ishlamaydi (`BITIK_DEVICE_WIPE` ham yoqmaydi).
 
 ## Litsenziya
 

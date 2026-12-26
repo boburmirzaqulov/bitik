@@ -133,9 +133,6 @@ scenario('the page\'s renderer dies: the document is there again on the same scr
   await open(await homeAgain());
 });
 
-/** Android asks an app in the background for memory. */
-const trim = () => d.waitFor('Android to pass on that memory is short', () => { const out = d.sh(`am send-trim-memory ${PKG} BACKGROUND 2>&1`, { allowFail: true }); return !/rror|xception/.test(out) || new d.Miss(out.slice(0, 200)); }, { interval: 1000 });
-
 scenario('memory is short: a text in the editor stays where it is; a page that shows nothing is given up and comes back for the next file', async () => {
   await withFile();
   await p.tapOn('the home page', ui('Yangi hujjat yoziş'), p.isHome);
@@ -147,7 +144,7 @@ scenario('memory is short: a text in the editor stays where it is; a page that s
   await d.waitScreen('the text', s => s.has({ contains: 'Salomlar7' }));
   const pid = d.pidof(PKG);
   d.home(); await d.waitResumed(d.launcher());
-  await trim(); await d.sleep(2000);
+  await d.trim(PKG); await d.sleep(2000);
   assert.deepEqual(notes(/given up/), [], 'the editor is no idle page');
   d.launch(MAIN);
   await d.waitScreen('the text is still there', s => s.has({ contains: 'Salomlar7' }));
@@ -155,7 +152,7 @@ scenario('memory is short: a text in the editor stays where it is; a page that s
   await homeAgain();
   await d.sleep(2000);                    // the page is loaded once more, for the next document
   d.home(); await d.waitResumed(d.launcher());
-  await trim();
+  await d.trim(PKG);
   await d.waitFor('the page to be given up', () => notes(/^home: the page is given up$/).length === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
   d.launch(MAIN);
   await open(await homeAgain());
