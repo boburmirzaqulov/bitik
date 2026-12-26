@@ -180,8 +180,8 @@ function pidof(pkg) {
 }
 
 const home = () => sh('input keyevent KEYCODE_HOME');
-/** Back at a person's pace, when nothing on the screen moves any more. A page hears a tap later than it hears Back: a tap goes through its queue of touches first, so with a Back a few
- *  hundredths of a second behind it on a busy machine, Back closes the menu and the tap on its row is lost (seen in CI). Whoever wants to be quick sends the key itself. */
+/** Back at a person's pace, when nothing on the screen moves any more. In CI, with a Back a few hundredths of a second behind it on a busy machine, a tap on the row of a menu was lost.
+ *  Probably Back overtook it, because a tap goes through the page's queue of touches first; a later run did not show it. Whoever wants to be quick sends the key itself. */
 const back = () => { if (listens) look(); sh((listens ? '' : 'sleep 0.4; ') + 'input keyevent KEYCODE_BACK'); };
 /** Starts an app exactly as the launcher icon does (brings its task to the front if it exists). */
 const launchCmd = component => `am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n ${component}`;
