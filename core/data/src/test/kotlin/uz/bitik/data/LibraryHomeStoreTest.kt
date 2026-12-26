@@ -109,6 +109,7 @@ class LibraryHomeStoreTest {
             override fun copy(text: String) = true
             override fun phoneLanguage() = "uz-UZ"
             override fun pageIsLate() {}
+            override fun oldHome() = true
             override fun languageIsChosen() {}
             override fun failed(place: String, what: String) { wrong += "$place $what" }
         }
