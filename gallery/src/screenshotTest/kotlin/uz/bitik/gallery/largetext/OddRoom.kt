@@ -82,6 +82,7 @@ private val ENDLESS: List<Sample> = listOf(
     Sample("HomeScreen, odd names", whole = true) { OddPage(oddNames()) },
     Sample("HomeScreen, odd names among all favourites", whole = true) { OddPage(oddNames().copy(shelfOpen = true)) },
     Sample("HomeScreen, odd names found", whole = true) { OddPage(oddNames(query = ".")) },
+    Sample("SettingsScreen, an odd journal", whole = true) { OddSettings() },
     Sample("ActionSheetPanel, 10,000 letters") { ActionSheetPanel(ENDLESS_NAME) { SheetRow(BitikIcons.X, ENDLESS_NAME, {}) } },
 )
 
@@ -94,13 +95,13 @@ private fun Density.answer(piece: Measurable, ask: Density.(Measurable) -> Strin
     val wrong = ArrayList<String>()
     var asked = 0
     Unseen({
-        check(asked >= (SAMPLES.size * QUESTIONS.size + HOME_SAMPLES.size * (QUESTIONS.size - 1)) * 2 + ENDLESS.size + 2) { "only $asked answers were asked for".also { System.err.println("NothingBreaksInOddRoom: $it") } }
+        check(asked >= (SAMPLES.size * QUESTIONS.size + (HOME_SAMPLES + SETTINGS_SAMPLES).size * (QUESTIONS.size - 1)) * 2 + ENDLESS.size + 2) { "only $asked answers were asked for".also { System.err.println("NothingBreaksInOddRoom: $it") } }
         check(wrong.isEmpty()) { "${wrong.size} answers are wrong:\n${wrong.distinct().joinToString("\n")}".also { System.err.println("NothingBreaksInOddRoom: $it") } }
     }) {
         for (sample in SAMPLES) if (sample.name.startsWith("BitikToast")) key(sample.name, "written") { Sized(TextSize(200)) { OnScreen(360) {
             Box(Modifier.layout { piece, _ -> asked++; written(piece)?.let { wrong += "${sample.name}: $it" }; layout(0, 0) { } }) { sample.content(say) }
         } } }
-        for (sample in SAMPLES + HOME_SAMPLES) for (size in listOf(TextSize(100), TextSize(200))) for ((what, ask) in QUESTIONS) if (!(sample.whole && what == LIKES)) key(sample.name, size.percent, what) {
+        for (sample in SAMPLES + HOME_SAMPLES + SETTINGS_SAMPLES) for (size in listOf(TextSize(100), TextSize(200))) for ((what, ask) in QUESTIONS) if (!(sample.whole && what == LIKES)) key(sample.name, size.percent, what) {
             Sized(size) { OnScreen(360) {
                 Box(Modifier.layout { piece, _ ->
                     asked++

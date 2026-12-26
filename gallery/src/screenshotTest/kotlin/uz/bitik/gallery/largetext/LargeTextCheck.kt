@@ -117,6 +117,20 @@ private val ALLOWED_AT_HOME = listOf(
     Allowed("HomeScreen", "touch") { _, what -> "things to tap" in what },
 )
 
+/** And for Settings ([SETTINGS_SAMPLES]). */
+private val ALLOWED_IN_SETTINGS = listOf(
+    // the scrim, or what takes the taps beside the menu: as large as the screen
+    Allowed("DiagnosticsDialog", "over each other") { _, what -> Regex("a thing of 3[26]0×").containsMatchIn(what) }, Allowed("LanguageMenu", "over each other") { _, what -> Regex("a thing of 3[26]0×").containsMatchIn(what) },
+    // the journal goes on under the lower edge of its box, where it scrolls and is not drawn
+    Allowed("DiagnosticsDialog on a low screen", "over each other") { _, _ -> true },
+    // the parts of the journal are measured in whole pixels a line and drawn where a browser has their lines (summedLines), which are up to half a pixel lower
+    Allowed("DiagnosticsDialog", "over each other") { piece, what -> piece.percent == 200 && Regex(", \\d+×[123] dp$").containsMatchIn(what) },
+    // as on the web, in Karakalpak at 320 dp: a long word runs on under the flag (KDoc of SettingsRow)
+    Allowed("SettingsScreen", "over each other") { piece, what -> piece.percent == 100 && "kaa, 320 dp" in piece.key && Regex("a thing of 22×1[45] dp").containsMatchIn(what) },
+    // the web's `.btn.small`: higher with larger text, but no longer as wide as the line
+    Allowed("DiagnosticsDialog", "touch") { _, what -> what.endsWith("×34 dp at 100 %") || what.endsWith("×39 dp at 100 %") },
+)
+
 /** How many letters a cut text still shows, from "«name» shows 7 letters". */
 private fun shown(what: String): Int = Regex("""shows (\d+) letters$""").find(what)!!.groupValues[1].toInt()
 
@@ -164,6 +178,10 @@ private class Screen(val width: Int, val pixels: Int? = null) {
 /** The parts of the home page together: nothing of one over another, at the narrowest phone too. Fewer sizes and languages, for the parts are checked above. */
 @PreviewTest @Preview(name = "uz", device = CHECKED, locale = "uz", heightDp = 8) @Preview(name = "ru", device = CHECKED, locale = "ru", heightDp = 8)
 @Composable fun CheckHome() = CheckAll(listOf(Screen(320), Screen(360)), FEW, HOME_SAMPLES, ALLOWED_AT_HOME)
+
+/** Settings, the language menu and Diagnostika; in Karakalpak too, whose words for the three themes are the longest. */
+@PreviewTest @Preview(name = "uz", device = CHECKED, locale = "uz", heightDp = 8) @Preview(name = "kaa", device = CHECKED, locale = "kaa", heightDp = 8) @Preview(name = "ru", device = CHECKED, locale = "ru", heightDp = 8)
+@Composable fun CheckSettings() = CheckAll(listOf(Screen(320), Screen(360)), FEW, SETTINGS_SAMPLES, ALLOWED_IN_SETTINGS)
 
 @Composable
 private fun CheckAll(screens: List<Screen>, sizes: List<TextSize>, samples: List<Sample> = SAMPLES, allowed: List<Allowed> = ALLOWED) {
