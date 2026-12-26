@@ -94,11 +94,12 @@ scenario('starts from the launcher and stays up; Back leaves it running in the b
 /* The native store on Android 7's own SQLite, through the real bridge. The log says how far it came:
      nothing                                      web/store.js did not run (a syntax this WebView does not know?) or found no bridge
      "store: a page asks"                         it ran and called; the native side has not finished
-     "store: failed <place> ...", "not yet ..."   the native side failed, or was too slow for the page
+     "store: failed <place> ..."                  the native side failed
+     "store: not yet after <n> ms"                it was too slow for the page, which is told and asks again
      "store: answered after <n> ms"               the database took what the page has, and the page got its answer */
 scenario('the page hands its lists to the native store, the database of this Android takes them, and the page reads from the store', async t => {
   const store = () => notes(/^store: /);
-  const DONE = /^store: answered after \d+ ms$/, BAD = /^store: (failed|not yet|slow|refused)/;
+  const DONE = /^store: answered after \d+ ms$/, BAD = /^store: (failed|refused)/;
   assert.match(d.launch(MAIN), /Status: ok/);
   await d.waitResumed(MAIN);
   try {

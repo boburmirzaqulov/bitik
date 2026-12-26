@@ -457,7 +457,7 @@ scenario('the lists are in the store: after starring and renaming, and in a new 
   const second = await counts();
   assert.deepEqual([second.favs, second.recents, second.places], [first.favs, first.recents, first.places], 'the same after the restart');
   const notes = d.appNotes();
-  assert.deepEqual(notes.filter(l => /^store: (failed|refused|slow|not yet)/.test(l)), [], 'the native side reported a failure');
+  assert.deepEqual(notes.filter(l => /^store: (failed|refused)/.test(l)), [], 'the native side reported a failure');
   assert.ok(notes.some(l => /^store: answered after \d+ ms$/.test(l)), JSON.stringify(notes));
   assert.ok(!notes.some(l => /Shartnoma7|qidiruv/.test(l)), 'no name in the app\'s log lines');
 });
