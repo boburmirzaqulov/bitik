@@ -152,11 +152,11 @@ private fun FieldBox(state: TextFieldState, focused: State<Boolean>, placeholder
     Layout(
         content = {
             Box(propagateMinConstraints = true) {
-                if (empty) CutText(placeholder, BitikTheme.type.field, color = Placeholder, room = room)
+                if (empty) CutText(placeholder, BitikTheme.type.field, color = Placeholder, room = room, typed = true)
                 // A text field of Compose cannot end in "…" (`text-overflow`). While the focus is elsewhere, a plain text is drawn in
                 // place of the field's own, which stays where it is for the tap and for the screen reader.
                 Box(Modifier.drawWithContent { if (focused.value) drawContent() }) { inner() }
-                if (!empty) CutText(state.text.toString(), BitikTheme.type.field, Modifier.drawWithContent { if (!focused.value) drawContent() }.clearAndSetSemantics { }, room = room)
+                if (!empty) CutText(state.text.toString(), BitikTheme.type.field, Modifier.drawWithContent { if (!focused.value) drawContent() }.clearAndSetSemantics { }, room = room, typed = true)
             }
             if (!empty) clear()
         },

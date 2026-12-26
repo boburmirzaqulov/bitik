@@ -21,6 +21,7 @@ import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.Role
@@ -78,6 +79,8 @@ fun RecentCard(rowCount: Int, modifier: Modifier = Modifier, content: @Composabl
  * @param longClickLabel what a hold does, for a screen reader ("Boşqa amallar")
  * @param onLongClick after half a second, or sooner if the phone is set so. It gives no tick by itself: the web's is
  *   `HapticFeedbackConstants.CONTEXT_CLICK`, which the screen gives here
+ * @param wholeMeta with larger text the [meta] wraps instead of ending in "…": for a favourite whose file is gone (`.rmain.missing .rm`),
+ *   where "Oçib bölmaydi" at its end is what matters
  */
 @Composable
 fun RecentRow(
@@ -94,6 +97,7 @@ fun RecentRow(
     longClickLabel: String? = null,
     onLongClick: (() -> Unit)? = null,
     interactionSource: MutableInteractionSource? = null,
+    wholeMeta: Boolean = false,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val colors = BitikTheme.colors
@@ -108,7 +112,8 @@ fun RecentRow(
             content = {
                 FileTile(tag, family, Modifier, picture, tileAt)
                 CutText(name, BitikTheme.type.bodyStrong, room = room)
-                CutText(meta, BitikTheme.type.fineNumeric, color = colors.muted, room = room)
+                if (wholeMeta && LocalDensity.current.isTextLarger) WrappingText(meta, BitikTheme.type.fineNumeric, color = colors.muted)
+                else CutText(meta, BitikTheme.type.fineNumeric, color = colors.muted, room = room)
                 if (favouriteLabel != null) BitikIcon(BitikIcons.RowStar, Modifier.semantics { contentDescription = favouriteLabel }, colors.accent, BitikDimens.Icon.rowState)
                 if (time != null) BitikText(time, BitikTheme.type.fineNumeric, color = colors.muted, maxLines = 1)
             },

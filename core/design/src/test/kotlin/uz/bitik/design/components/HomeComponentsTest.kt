@@ -22,6 +22,50 @@ import kotlin.test.assertTrue
 private val DENSITIES = listOf(2f, 2.5f, 2.625f, 2.75f, 3f, 3.5f)
 
 class HomeComponentsTest {
+    /** 507.375 px in the middle of 1200 are painted from 346 to 854: 508. What does not know where it will stand is painted by its height alone. */
+    @Test fun `a panel in the middle of the window is painted from edge to edge`() {
+        val panel = ExactHeight()
+        assertEquals(507, panel.painted(507.375f))
+        panel.room = 1200
+        assertEquals(508, panel.painted(507.375f))
+        assertEquals(741 + 1, panel.painted(741.3125f))
+        assertEquals(740, panel.painted(740f))
+        panel.room = 1201
+        assertEquals(507, panel.painted(507.375f))
+    }
+
+    /** The rows of a lazy list stand on whole pixels; a browser adds the fractions. A hundred rows may not drift from it. */
+    @Test fun `rows begin where the sum of those before them is`() {
+        val rows = HomeRows()
+        rows.show(List(100) { it })
+        rows.begins = .25f
+        for (i in 0 until 100) rows.tell(i, 157.5f)
+        assertEquals(.25f + 99 * 157.5f, rows.top(99))
+        assertEquals(.25f, rows.top(0))
+        // a row that goes takes its height with it, one that is not known yet begins the sum anew, and none may ask for a place that is not there
+        rows.show(listOf(0, 2, 200, 3))
+        assertEquals(.25f + 2 * 157.5f, rows.top(2))
+        assertEquals(0f, rows.top(3))
+        assertEquals(0f, rows.top(50))
+    }
+
+    @Test fun `a text in one line has no line breaks and no double spaces, as in a browser`() {
+        for ((text, shown) in listOf("a\nb" to "a b", "a \t\r\n b" to "a b", "  a  b " to "a b", "\n" to "", "" to "", "a\u00A0\u00A0b" to "a\u00A0\u00A0b"))
+            assertEquals(shown, asOneLine(text))
+        val usual = "Hisobot.xlsx"
+        assertSame(usual, asOneLine(usual))
+    }
+
+    /** The drawing on a cover that begins on a part of a pixel: read off the browser's picture at 2.625. */
+    @Test fun `the lines of a cover are where its exact beginning puts them`() {
+        with(Density(2.625f)) {
+            val whole = coverText(258.5f).lines.map { it.top }
+            assertTrue(coverText(258.5f, 0f, .49f).lines[0].top - whole[0] in 0f..1f)
+            assertTrue(whole[0] - coverText(258.5f, 0f, -.49f).lines[0].top in 0f..1f)
+            assertTrue(DENSITIES.any { d -> with(Density(d)) { coverText(258.5f, 0f, -.49f).lines[0].top != coverText(258.5f, 0f, .49f).lines[0].top } })
+        }
+    }
+
     @Test fun `a tag is the extension in capitals, five letters at most`() {
         for ((name, tag) in listOf(
             "Hisobot.xlsx" to "XLSX", "a.b.PdF" to "PDF", "data.geojson" to "GEOJS", ".env" to "ENV",

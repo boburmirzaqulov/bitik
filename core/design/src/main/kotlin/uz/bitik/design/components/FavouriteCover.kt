@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -26,6 +27,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
@@ -49,6 +51,7 @@ import uz.bitik.design.BitikType
 import uz.bitik.design.cssBorder
 import uz.bitik.design.icons.BitikIcon
 import uz.bitik.design.icons.BitikIcons
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -82,7 +85,7 @@ fun Density.allCoversWidth(width: Dp): Dp = allCoversColumns(width).let { n -> (
  *
  * @param width [shelfCoverWidth] in the strip, [allCoversWidth] in "Hammasi". It is not said with `Modifier.width`, which rounds it to
  *   whole pixels: the height of the page follows from the width, and grows by the error. A browser paints a cover of 226.5 px 226 or
- *   227 px wide, by the part of a pixel it starts at; here all are 227, so one in the strip can be 1 px wider than the web's
+ *   227 px wide, by the part of a pixel it starts at: so do [CoverStrip] and [CoverRow], and one that stands alone is 227
  * @param name [coverName]; two lines, cut with "…". The room is two lines high even for one, so that the covers of a row are equal
  * @param tag the type in big letters on the drawn page, in small ones on a picture: [fileTag]
  * @param family its colours; a [FileFamily.Sheet] has a grid drawn on its page, all others a few lines of text
@@ -113,20 +116,24 @@ fun FavouriteCover(
     val nameAt = remember { SubPixel() }
     val nameRoom = remember { ExactRoom() }
     val warningAt = remember { SubPixel() }
+    val told = remember { ExactHeight() }
+    // a browser rounds edges, not letters: these begin on the part of a pixel where the cover does
+    val aside = Modifier.drawWithContent { translate(left = told.aside) { this@drawWithContent.drawContent() } }
     WebHold {
         Layout(
             content = {
-                CoverPage(tag, family, picture, missing, source, width)
-                ClampedText(name, style, if (missing) colors.muted else colors.ink, lines = if (missing) 1 else 2, Modifier.summedLines(BitikTheme.type.coverName) { nameAt.y }, nameRoom)
+                CoverPage(tag, family, picture, missing, source, width, told)
+                ClampedText(name, style, if (missing) colors.muted else colors.ink, lines = if (missing) 1 else 2, aside.summedLines(BitikTheme.type.coverName) { nameAt.y }, nameRoom)
                 if (missingLabel != null) {
                     BitikIcon(BitikIcons.Warn, tint = colors.danger, size = BitikDimens.Icon.warning)
-                    WrappingText(missingLabel, style, Modifier.summedLines(BitikTheme.type.coverName) { warningAt.y }, colors.danger)
+                    WrappingText(missingLabel, style, aside.summedLines(BitikTheme.type.coverName) { warningAt.y }, colors.danger)
                 }
             },
             modifier = modifier
+                .inPixelRows(told)
                 .focusRing(BitikTheme.shapes.cover)
                 .combinedClickable(source, BitikPress.none, role = Role.Button, onLongClickLabel = longClickLabel, onLongClick = onLongClick, hapticFeedbackEnabled = false, onClick = onClick),
-            measurePolicy = remember(width, nameAt, warningAt, nameRoom) { CoverLayout(width, nameAt, warningAt, nameRoom) },
+            measurePolicy = remember(width, nameAt, warningAt, nameRoom, told) { CoverLayout(width, nameAt, warningAt, nameRoom, told) },
         )
     }
 }
@@ -135,11 +142,11 @@ fun FavouriteCover(
 private val PageRadius = 6.dp
 
 /** `.cov`. Not a Column: the height of the page and the gap are added before they are rounded, as a browser does. */
-private class CoverLayout(private val asked: Dp, private val nameAt: SubPixel, private val warningAt: SubPixel, private val nameRoom: ExactRoom) : MeasurePolicy {
+private class CoverLayout(private val asked: Dp, private val nameAt: SubPixel, private val warningAt: SubPixel, private val nameRoom: ExactRoom, private val told: ExactHeight) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
-        val width = asked.toPx().roundToInt()
+        // The strip and the rows of covers say how many whole pixels it has where it stands; anybody else gets the nearest number.
+        val width = if (constraints.hasFixedWidth && abs(constraints.maxWidth - asked.toPx()) < 1) constraints.maxWidth else asked.toPx().roundToInt()
         val pageHeight = asked.toPx() / BitikDimens.Home.coverAspectRatio
-        val page = measurables[0].measure(Constraints.fixed(width, pageHeight.roundToInt()))
         nameRoom.px = asked.toPx()
         val name = measurables[1].measure(Constraints(maxWidth = width))
         val icon = measurables.getOrNull(2)?.measure(Constraints())
@@ -148,10 +155,15 @@ private class CoverLayout(private val asked: Dp, private val nameAt: SubPixel, p
         // the gap between covers). Larger, it would reach into the next cover, and is broken.
         val room = (width - textX).toInt()
         val warning = measurables.getOrNull(3)?.let { it.measure(Constraints(maxWidth = if (isTextLarger) room else max(room, it.minIntrinsicWidth(Constraints.Infinity)))) }
-        val y = coverLines(pageHeight, exactLine(BitikTheme.type.coverName), name.height, warning?.height, icon?.height ?: 0)
+        // from where it really begins; the page stands on its pixel
+        val begins = told.begins
+        val page = measurables[0].measure(Constraints.fixed(width, (begins + pageHeight).roundToInt()))
+        val y = coverLines(begins + pageHeight, exactLine(BitikTheme.type.coverName), name.height, warning?.height, icon?.height ?: 0)
+        val height = (y.exact - begins).roundToInt()
+        told.tell(y.exact - begins, height)
         nameAt.set(0f, 0, y.nameExact, y.name)
         warningAt.set(0f, 0, y.warningExact, y.warning)
-        return layout(width, y.height) {
+        return layout(width, height) {
             page.placeRelative(0, 0)
             name.placeRelative(0, y.name)
             icon?.placeRelative(0, y.icon)
@@ -160,8 +172,9 @@ private class CoverLayout(private val asked: Dp, private val nameAt: SubPixel, p
     }
 }
 
-/** The height of a cover with its texts, and where these start, the texts before rounding. [icon] and the warning mean nothing when the file is there. */
-internal data class CoverLines(val height: Int, val nameExact: Float, val icon: Int, val warningExact: Float) {
+/** The height of a cover with its texts ([exact]: before rounding), and where these start, the texts before rounding. [icon] and the warning mean nothing when the file is there. */
+internal data class CoverLines(val exact: Float, val nameExact: Float, val icon: Int, val warningExact: Float) {
+    val height: Int get() = exact.roundToInt()
     val name: Int get() = nameExact.roundToInt()
     val warning: Int get() = warningExact.roundToInt()
 }
@@ -172,15 +185,15 @@ internal fun Density.coverLines(page: Float, line: Float, name: Int, warning: In
     val gap = BitikSpace.gap6.toPx()
     val nameTop = page + gap
     val nameEnd = nameTop + exact(name)
-    if (warning == null) return CoverLines(nameEnd.roundToInt(), nameTop, 0, 0f)
+    if (warning == null) return CoverLines(nameEnd, nameTop, 0, 0f)
     val top = nameEnd + gap
     val height = exact(warning)
-    return CoverLines((top + height).roundToInt(), nameTop, (top + (height - icon) / 2).roundToInt(), top)
+    return CoverLines(top + height, nameTop, (top + (height - icon) / 2).roundToInt(), top)
 }
 
 /** `.cov-pg`: a sheet of paper, light in both themes. Silent for a screen reader, as on the web. */
 @Composable
-private fun CoverPage(tag: String, family: FileFamily, picture: ImageBitmap?, missing: Boolean, source: InteractionSource, width: Dp) {
+private fun CoverPage(tag: String, family: FileFamily, picture: ImageBitmap?, missing: Boolean, source: InteractionSource, width: Dp, at: ExactHeight) {
     val colors = BitikTheme.colors
     val line = BitikTheme.hairline
     val shape = BitikTheme.shapes.coverPage
@@ -198,13 +211,13 @@ private fun CoverPage(tag: String, family: FileFamily, picture: ImageBitmap?, mi
             .padding(line),
         propagateMinConstraints = true,
     ) {
-        if (picture == null) DrawnPage(tag, family, width) else PicturePage(tag, family, picture, Modifier.clip(remember(line) { RoundedCornerShape(PageRadius - line) }))
+        if (picture == null) DrawnPage(tag, family, width, at) else PicturePage(tag, family, picture, Modifier.clip(remember(line) { RoundedCornerShape(PageRadius - line) }))
     }
 }
 
 /** `.cov-gen`: no picture yet: faint lines of text, or a grid for tables, and the type in a big soft tag. */
 @Composable
-private fun DrawnPage(tag: String, family: FileFamily, width: Dp) {
+private fun DrawnPage(tag: String, family: FileFamily, width: Dp, at: ExactHeight) {
     val colors = BitikTheme.colors
     val heading = colors.coverHeading
     val lines = colors.sheetLine
@@ -218,13 +231,13 @@ private fun DrawnPage(tag: String, family: FileFamily, width: Dp) {
             BitikText(tag, style, color = files.coverTagInk, maxLines = 1, softWrap = false)
         },
         modifier = Modifier.drawWithCache {
-            val drawing = if (family == FileFamily.Sheet) coverGrid(size.width) else coverText(size.width)
+            val drawing = if (family == FileFamily.Sheet) coverGrid(size.width, at.aside, at.begins) else coverText(size.width, at.aside, at.begins)
             onDrawBehind {
                 drawing.heading?.let { drawRect(heading, it.topLeft, it.size) }
                 for (i in drawing.lines.indices) drawing.lines[i].let { drawRect(lines, it.topLeft, it.size) }
             }
         },
-        measurePolicy = remember(word, width) { CoverTagLayout(word, width) },
+        measurePolicy = remember(word, width, at) { CoverTagLayout(word, width, at) },
     )
 }
 
@@ -233,7 +246,7 @@ private fun DrawnPage(tag: String, family: FileFamily, width: Dp) {
  * that adds before it rounds: as paddings, a least size and three alignments around the letters, each rounded by itself, the letters
  * stood 1.3 px to the right and a pixel low at 200 %.
  */
-private class CoverTagLayout(private val word: Float, private val cover: Dp) : MeasurePolicy {
+private class CoverTagLayout(private val word: Float, private val cover: Dp, private val begins: ExactHeight) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val letters = measurables[1].measure(Constraints())
         // The paper inside the page's border as it is before rounding: the cover's width, and the height that follows from it. The whole
@@ -242,7 +255,7 @@ private class CoverTagLayout(private val word: Float, private val cover: Dp) : M
         val border = 2 * cssBorder(BitikDimens.hairline).roundToPx()
         val paperWidth = cover.toPx() - border
         val paperHeight = cover.toPx() / BitikDimens.Home.coverAspectRatio - border
-        val at = coverTagPlaces(paperWidth, paperHeight, word, letters.height)
+        val at = coverTagPlaces(paperWidth, paperHeight, word, letters.height, begins.aside, begins.begins)
         val box = measurables[0].measure(Constraints.fixed(at.right - at.left, at.bottom - at.top))
         return layout(if (constraints.hasBoundedWidth) constraints.maxWidth else paperWidth.roundToInt(), if (constraints.hasBoundedHeight) constraints.maxHeight else paperHeight.roundToInt()) {
             box.place(at.left, at.top)
@@ -259,17 +272,18 @@ internal data class CoverTagPlaces(val left: Int, val top: Int, val right: Int, 
  * wide letters may be wider than the page: then they stick out on both sides. It is as high as the letters' size (`line-height:1`) and
  * the paddings, added before they are rounded: 71 px at 2.625, not 18 + 34 + 18. [letters] is how high the letters are by their font,
  * more than that line: they begin above it by a whole number of pixels ([halfLeading]).
+ * [x] and [y]: where the page begins, from its pixel.
  */
-internal fun Density.coverTagPlaces(width: Float, height: Float, word: Float, letters: Int): CoverTagPlaces {
+internal fun Density.coverTagPlaces(width: Float, height: Float, word: Float, letters: Int, x: Float = 0f, y: Float = 0f): CoverTagPlaces {
     val home = BitikDimens.Home
     val wide = tagWidth(word, home.coverTagMinWidth.toPx(), home.coverTagPaddingH.toPx())
     val line = exactLine(BitikType.coverTag)
     val high = line + 2 * home.coverTagPaddingV.toPx()
-    val left = (width - wide) / 2
-    val top = height - home.coverPaddingBottom.toPx() - high
+    val left = x + (width - wide) / 2
+    val top = y + height - home.coverPaddingBottom.toPx() - high
     return CoverTagPlaces(
         left.roundToInt(), top.roundToInt(), (left + wide).roundToInt(), (top + high).roundToInt(),
-        letters = ((width - word) / 2).roundToInt(), lettersTop = tagTop(high, line, letters, top),
+        letters = (x + (width - word) / 2).roundToInt(), lettersTop = tagTop(high, line, letters, top),
     )
 }
 
@@ -305,29 +319,29 @@ private fun tileEnd(end: Float): Float = floor(end).let { if (end - it < .5f) it
 private fun firstPixel(from: Float): Float = floor(from + .5f)
 private fun lastPixel(to: Float): Float = ceil(to - .5f)
 
-/** `.cov-gen`: a darker first line, then four lines of text. [width] is that of the paper inside the border. */
-internal fun Density.coverText(width: Float): CoverDrawing {
+/** `.cov-gen`: a darker first line, then four lines of text. [width] is that of the paper inside the border, which begins [x] and [y] of a pixel from its whole one. */
+internal fun Density.coverText(width: Float, x: Float = 0f, y: Float = 0f): CoverDrawing {
     val home = BitikDimens.Home
-    val left = firstPixel(home.coverPaddingH.toPx())
+    val left = firstPixel(x + home.coverPaddingH.toPx())
     val right = tileEnd(left + width - home.coverPatternInset.toPx())
-    val headTop = firstPixel(home.coverPaddingTop.toPx())
+    val headTop = firstPixel(y + home.coverPaddingTop.toPx())
     val heading = Rect(left, headTop, tileEnd(left + width * home.coverHeadingWidth), tileEnd(headTop + home.coverHeadingHeight.toPx()))
-    val top = firstPixel(home.coverTextTop.toPx())
+    val top = firstPixel(y + home.coverTextTop.toPx())
     val lines = stripes(top, home.coverTextGap.toPx(), home.coverTextStep.toPx(), home.coverTextStep.toPx(), home.coverTextHeight.toPx())
     return CoverDrawing(heading, lines.map { (from, to) -> Rect(left, from, right, to) })
 }
 
 /** `.cov-gen.grid`: a line on top and four rows under it, crossed by the lines of three columns. */
-internal fun Density.coverGrid(width: Float): CoverDrawing {
+internal fun Density.coverGrid(width: Float, x: Float = 0f, y: Float = 0f): CoverDrawing {
     val home = BitikDimens.Home
     val line = home.coverGridLine.toPx()
-    val left = firstPixel(home.coverPaddingH.toPx())
-    val top = firstPixel(home.coverGridTop.toPx())
+    val left = firstPixel(x + home.coverPaddingH.toPx())
+    val top = firstPixel(y + home.coverGridTop.toPx())
     val inner = width - home.coverPatternInset.toPx()
     val right = tileEnd(left + inner)
     val bottom = tileEnd(top + home.coverGridHeight.toPx())
     val step = (inner - line) / home.coverGridColumns
-    val rows = stripes(firstPixel(home.coverGridRowsTop.toPx()), home.coverGridGap.toPx(), home.coverGridStep.toPx(), home.coverGridStep.toPx(), home.coverGridRowsHeight.toPx())
+    val rows = stripes(firstPixel(y + home.coverGridRowsTop.toPx()), home.coverGridGap.toPx(), home.coverGridStep.toPx(), home.coverGridStep.toPx(), home.coverGridRowsHeight.toPx())
     val columns = stripes(left, 0f, line, step, inner)
     return CoverDrawing(
         heading = null,

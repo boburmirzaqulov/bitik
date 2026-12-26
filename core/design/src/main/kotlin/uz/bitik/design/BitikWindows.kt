@@ -1,12 +1,18 @@
 package uz.bitik.design
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import uz.bitik.design.components.ForPreviews
 
 // Use these and never Compose's own Dialog and Popup: those are windows of their own that start again from Compose's density of the
 // phone, while the colours do come through. Without the theme inside, text in them would have another size than on the screen below:
@@ -16,12 +22,24 @@ import androidx.compose.ui.window.PopupProperties
  * A dialog in the theme it is opened from. Its window is as wide as the screen, because the CSS decides the width of a
  * dialog ([BitikDimens.Dialog]), and the screen behind is dimmed as much as [BitikColors.dialogScrim] does.
  */
+@OptIn(ForPreviews::class)
 @Composable
 fun BitikDialog(
     onDismissRequest: () -> Unit,
     properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false, scrimAlpha = BitikTheme.colors.dialogScrim.alpha),
     content: @Composable () -> Unit,
-) = Dialog(onDismissRequest, properties, inheritedTheme(content))
+) = if (LocalDialogsInPlace.current) InPlace(content) else Dialog(onDismissRequest, properties, inheritedTheme(content))
+
+/**
+ * Only for the gallery's pictures of a whole screen with a dialog over it. The renderer draws the dialog's window with a shadow that Compose
+ * makes invisible on a phone (up to 11 steps darker than the scrim), and as large as the renderer's own screen. So there a dialog lies over what
+ * was drawn before it in the same box, dimmed by the same colour.
+ */
+@ForPreviews
+val LocalDialogsInPlace = staticCompositionLocalOf { false }
+
+@Composable
+private fun InPlace(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize().background(BitikTheme.colors.dialogScrim)) { content() }
 
 /** A popup in the theme it is opened from. */
 @Composable

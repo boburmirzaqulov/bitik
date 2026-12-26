@@ -58,13 +58,31 @@ internal fun DialogStage(onDismissRequest: () -> Unit, place: Alignment, margin:
 @Composable
 private fun DialogLayer(onDismissRequest: () -> Unit, place: Alignment, margin: Dp, content: @Composable () -> Unit) {
     val dismiss by rememberUpdatedState(onDismissRequest)
+    val panel = remember { ExactHeight() }
     Box(Modifier.fillMaxSize()) {
         // Filling the window, the content leaves no "outside" for Compose's own dismissal. Silent: a screen reader has Back
         Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { dismiss() } })
-        Box(Modifier.align(place).padding(margin).pointerInput(Unit) { }) { content() }          // a tap on the content stops here
+        // a tap on the content stops here
+        Box((if (place == Alignment.Center) Modifier.fillMaxSize().padding(margin).inTheMiddle(panel) else Modifier.align(place).padding(margin)).pointerInput(Unit) { }) {
+            CompositionLocalProvider(LocalPanelHeight provides panel, content = content)
+        }
         ToastOver()
     }
 }
+
+/**
+ * In the middle of the room by the height before rounding, as a browser does it: a panel of 741.3 px in 1200 begins at 229.3, on pixel 229.
+ * By its 741 whole pixels it would begin at 229.5, which is one lower.
+ */
+private fun Modifier.inTheMiddle(panel: ExactHeight) = layout { measurable, constraints ->
+    panel.room = constraints.maxHeight
+    val placed = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+    val height = placed.height + panel.spare
+    layout(constraints.maxWidth, constraints.maxHeight) { placed.place(((constraints.maxWidth - placed.width) / 2f).roundToInt(), ((constraints.maxHeight - height) / 2).roundToInt()) }
+}
+
+/** Where a [DialogPanel] tells the window around it how high it is before rounding. */
+private val LocalPanelHeight = compositionLocalOf<ExactHeight?> { null }
 
 /** What a dialog leaves free around and inside itself; `@media (max-height:430px)` packs it tighter. */
 internal class DialogRoom private constructor(val margin: Dp, val paddingH: Dp, val paddingV: Dp, val gap: Dp) {
@@ -109,7 +127,7 @@ private fun DialogPanel(title: String, modifier: Modifier, room: DialogRoom, scr
             .bitikShadow(BitikTheme.shadows.dialog, shape).background(colors.chrome, shape)
             .clip(shape).verticalScroll(rememberScrollState())          // clip: what scrolls must not show in the corners
             .then(if (screen == Dp.Unspecified) Modifier.padding(horizontal = room.paddingH) else Modifier.betweenEdges(screen, room, exact)),
-        gap = room.gap, top = room.paddingV, bottom = room.paddingV,
+        gap = room.gap, top = room.paddingV, bottom = room.paddingV, told = LocalPanelHeight.current,
     ) {
         WrappingText(title, BitikTheme.type.dialogTitle, Modifier.semantics { heading() })
         CompositionLocalProvider(LocalExactWidth provides exact, content = content)

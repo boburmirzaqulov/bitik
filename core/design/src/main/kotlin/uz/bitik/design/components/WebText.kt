@@ -104,17 +104,19 @@ private fun Char.isAsciiLetterOrDigit() = code < 128 && isLetterOrDigit()
  * Text that may take several lines, broken where a browser breaks it. Every such text of this package goes through here; one that is
  * cut with "…" is a [ClampedText] or, with a single line, a [CutText]. A screen reader gets [text] itself.
  *
+ * [centred]: every line in the middle of the width it is given, which must be a fixed one (`text-align:center`).
+ *
  * The marks of [withWebBreaks] are only used to find the breaks, and are not in what is drawn: the app's font has no letter for them,
  * so the line gets the height of another font (1 px more, where the style has no line height of its own), and the pair they stand
  * between loses its kerning ("-y": 1 px).
  */
 @Composable
-internal fun WrappingText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = BitikTheme.colors.ink, last: LastLine? = null) {
+internal fun WrappingText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = BitikTheme.colors.ink, last: LastLine? = null, centred: Boolean = false) {
     val marked = remember(text) { withWebBreaks(text) }
-    if (marked == text && last == null) return BitikText(text, style, modifier, color)          // nearly every text
+    if (marked == text && last == null && !centred) return BitikText(text, style, modifier, color)          // nearly every text
     val measurer = rememberTextMeasurer(cacheSize = 4)
     val drawn = style.browserAscent()
-    val lines = remember(measurer, text, marked, drawn, last) { WebLines(measurer, text, marked, drawn, last = last).also { last?.of(it) } }
+    val lines = remember(measurer, text, marked, drawn, last, centred) { WebLines(measurer, text, marked, drawn, last = last, centred = centred).also { last?.of(it) } }
     Spacer(modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }.drawBehind { lines.draw(this, color) }.then(WebLinesElement(lines)))
 }
 
@@ -141,9 +143,21 @@ internal class LastLine {
 
     private fun place(text: TextLayoutResult): At {
         val line = text.lineCount - 1
-        return At(text.letters(line).maxOfOrNull { text.getBoundingBox(it).right } ?: 0f, text.getLineTop(line).roundToInt(), text.getLineBaseline(line).roundToInt(), text.size.height)
+        return At(text.lineEnd(line), text.getLineTop(line).roundToInt(), text.getLineBaseline(line).roundToInt(), text.size.height)
     }
 }
+
+/**
+ * [text] as `white-space:normal` and `nowrap` have it: line breaks, tabs and several spaces are one space, and there is none at its ends.
+ * Another app may call a file what it likes, a name of two lines too: the web shows a space there, Compose began a new line.
+ */
+internal fun asOneLine(text: String): String {
+    if (text.none { it == '\n' || it == '\t' || it == '\r' } && "  " !in text && !text.startsWith(' ') && !text.endsWith(' ')) return text          // nearly every text
+    return buildString(text.length) { for (c in text) if (c !in " \n\t\r") append(c) else if (isNotEmpty() && last() != ' ') append(' ') }.removeSuffix(" ")
+}
+
+/** The right edge of the last letter of a line. */
+private fun TextLayoutResult.lineEnd(line: Int): Float = letters(line).maxOfOrNull { getBoundingBox(it).right } ?: 0f
 
 /** The letters of a line, without the spaces at its end. */
 private fun TextLayoutResult.letters(line: Int): IntRange = getLineStart(line) until getLineEnd(line, visibleEnd = true)
@@ -170,7 +184,7 @@ private class WebLinesNode(var lines: WebLines) : Modifier.Node(), LayoutModifie
  * (`-webkit-line-clamp`): what does not fit into them is not shown, and the last line ends in "…" ([ClampedText]).
  */
 @Stable
-internal class WebLines(private val measurer: TextMeasurer, private val text: String, private val marked: String, private val style: TextStyle, private val most: Int = Int.MAX_VALUE, private val last: LastLine? = null, private val room: ExactRoom? = null) {
+internal class WebLines(private val measurer: TextMeasurer, private val text: String, private val marked: String, private val style: TextStyle, private val most: Int = Int.MAX_VALUE, private val last: LastLine? = null, private val room: ExactRoom? = null, private val centred: Boolean = false) {
     /** A text laid out, and where the "…" after its last line goes, if it has more lines than it may show. */
     class Laid(val text: TextLayoutResult, val dots: TextLayoutResult? = null, val dotsAt: Offset = Offset.Zero)
 
@@ -183,7 +197,13 @@ internal class WebLines(private val measurer: TextMeasurer, private val text: St
     fun draw(scope: DrawScope, color: Color) {
         val it = laid ?: return
         val lower = last?.lower ?: 0
-        if (lower == 0) scope.drawText(it.text, color) else with(scope) {
+        if (centred) with(scope) {
+            // Each line by itself: Android centres with whole pixels, and cuts the line's width down to an even number of them first, which
+            // puts it up to a pixel too far right.
+            for (line in 0 until it.text.lineCount) translate(left = (size.width - it.text.lineEnd(line)) / 2) {
+                clipRect(left = -size.width, top = it.text.getLineTop(line), right = 2 * size.width, bottom = it.text.getLineBottom(line)) { drawText(it.text, color) }
+            }
+        } else if (lower == 0) scope.drawText(it.text, color) else with(scope) {
             // two parts, each cut out at the boxes of its lines, which are as high as the font says its letters are
             val from = it.text.getLineTop(it.text.lineCount - 1)
             clipRect(left = -size.width, right = 2 * size.width, bottom = from) { drawText(it.text, color) }
@@ -311,7 +331,7 @@ internal fun ExactRoom?.or(whole: Int): Float = this?.px?.takeIf { abs(it - whol
  */
 @Composable
 internal fun ClampedText(text: String, style: TextStyle, color: Color, lines: Int, modifier: Modifier = Modifier, room: ExactRoom? = null) {
-    val shown = asMuchAsIsSeen(text, style, lines)
+    val shown = asMuchAsIsSeen(asOneLine(text), style, lines)
     val marked = remember(shown) { withWebBreaks(shown) }
     val drawn = style.browserAscent()
     val leftToRight = remember(drawn) { drawn.copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.Left) }
@@ -335,12 +355,14 @@ internal fun ClampedText(text: String, style: TextStyle, color: Color, lines: In
  *
  * Of a text without an end only the beginning is laid out, and it ends in "…" too: [asMuchAsIsSeen].
  *
+ * [typed]: what stands in a field keeps all its spaces.
+ *
  * A screen reader reads the whole text, as on the web. The gallery's layout check cannot ask a drawing where a text was cut: it
  * finds [CutLineNode] by its name and reads [CutLine].
  */
 @Composable
-internal fun CutText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = BitikTheme.colors.ink, room: ExactRoom? = null) {
-    val shown = asMuchAsIsSeen(text, style, lines = 1)
+internal fun CutText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = BitikTheme.colors.ink, room: ExactRoom? = null, typed: Boolean = false) {
+    val shown = asMuchAsIsSeen(if (typed) text else asOneLine(text), style, lines = 1)
     CutLineOf(shown, style, if (shown == text) modifier else modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }, color, room)
 }
 
@@ -597,13 +619,14 @@ internal fun tagStyle(style: TextStyle): TextStyle = remember(style) { style.cop
 
 /** How wide the word is in a browser, not rounded: with the space after its last letter. */
 @Composable
-internal fun tagWord(text: String, style: TextStyle): Float {
+internal fun tagWord(text: String, style: TextStyle): Float = exactWidth(text, style) + with(LocalDensity.current) { style.letterSpacing.value * style.fontSize.toPx() }
+
+/** How wide [text] is in one line, not rounded: the place after the last letter. Every width that Compose tells is rounded up already. */
+@Composable
+internal fun exactWidth(text: String, style: TextStyle): Float {
     val measurer = rememberTextMeasurer(cacheSize = 1)
     val density = LocalDensity.current
-    // the place after the last letter: every width that Compose tells is rounded up already
-    return remember(measurer, text, style, density) {
-        measurer.measure(text, style, density = density).getHorizontalPosition(text.length, true) + with(density) { style.letterSpacing.value * style.fontSize.toPx() }
-    }
+    return remember(measurer, text, style, density) { measurer.measure(text, style, density = density).getHorizontalPosition(text.length, true) }
 }
 
 internal fun tagWidth(word: Float, least: Float, padding: Float): Float = max(least, word + 2 * padding)
