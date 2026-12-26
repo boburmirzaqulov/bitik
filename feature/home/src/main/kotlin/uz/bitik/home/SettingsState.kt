@@ -1,0 +1,60 @@
+package uz.bitik.home
+
+import androidx.compose.runtime.Immutable
+import uz.bitik.i18n.Lang
+
+/** All that Settings show. As with [HomeState]: the screen knows nothing else and says what the user does as a [SettingsEvent]. */
+@Immutable
+data class SettingsState(
+    val lang: Lang,
+    val theme: ThemeChoice = ThemeChoice.System,
+    /** "Tungi öqiş": a document's page is dimmed in the dark theme. */
+    val nightReading: Boolean = false,
+    val keepAwake: Boolean = false,
+    /** "Fayl körinişlari": small pictures of favourites and photos. */
+    val filePictures: Boolean = true,
+    /** The app's version name. */
+    val version: String,
+    val window: SettingsWindow? = null,
+    /** "Nusxa olindi" and "Jurnal tozalandi" over the Diagnostika sheet. */
+    val toast: HomeToast? = null,
+)
+
+/** [code] is what is stored under `bitik.theme` (web/theme.js). */
+enum class ThemeChoice(val code: String) { System("system"), Light("light"), Dark("dark") }
+
+/** What lies over Settings; one at a time. */
+@Immutable
+sealed interface SettingsWindow {
+    data object Languages : SettingsWindow
+
+    /** [store] is null until the store has answered: there is no row for it then. */
+    data class Diagnosis(val about: Diagnostics, val store: StoreCheck? = null) : SettingsWindow {
+        /** All that the sheet says, for "Nusxalaş". */
+        fun copied(lang: Lang): String = about.text + if (store == null) "" else "\n\n" + store.line(lang)
+    }
+}
+
+/** What the user did in Settings. */
+sealed interface SettingsEvent {
+    data object Back : SettingsEvent
+    /** The language row: [SettingsWindow.Languages]. */
+    data object Languages : SettingsEvent
+    /** Also the one that is chosen already; the menu goes in any case. */
+    data class LanguagePicked(val lang: Lang) : SettingsEvent
+    data class ThemePicked(val theme: ThemeChoice) : SettingsEvent
+    data class NightReading(val on: Boolean) : SettingsEvent
+    data class KeepAwake(val on: Boolean) : SettingsEvent
+    data class FilePictures(val on: Boolean) : SettingsEvent
+    /** A page outside of the app: it is asked first whether to open it, as for every link. */
+    data object PrivacyPolicy : SettingsEvent
+    /** `licenses.html`, which stays a web page; Back comes back to Settings. */
+    data object Licences : SettingsEvent
+    /** The Diagnostika row: [SettingsWindow.Diagnosis]. */
+    data object Diagnosis : SettingsEvent
+    /** [text] goes to the clipboard, and nowhere else. */
+    data class CopyDiagnosis(val text: String) : SettingsEvent
+    data object ClearJournals : SettingsEvent
+    data object WindowClosed : SettingsEvent
+    data class ToastGone(val id: Long) : SettingsEvent
+}

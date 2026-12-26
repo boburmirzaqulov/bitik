@@ -150,5 +150,5 @@ function build(src = sources()) {
   return out.join('\n') + '\n';
 }
 
-module.exports = { FILE, sources, build };
+module.exports = { FILE, sources, build, esc, inZone, LANGS };
 if (require.main === module) { fs.writeFileSync(FILE, build()); console.log('written: ' + path.relative(process.cwd(), FILE)); }

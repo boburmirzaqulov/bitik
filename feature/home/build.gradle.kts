@@ -14,6 +14,12 @@ android {
     buildFeatures { compose = true }
 }
 
+class DiagFixture(
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) val fixture: RegularFile,
+) : CommandLineArgumentProvider {
+    override fun asArguments() = listOf("-Dbitik.diag.fixture=${fixture.asFile.path}")
+}
+
 java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
 
 dependencies {
@@ -25,5 +31,7 @@ dependencies {
 }
 
 tasks.withType<Test>().configureEach {
+    // what the page writes (tests/lib/diag-fixture.js): a new fixture must run the tests again
+    jvmArgumentProviders.add(DiagFixture(rootProject.layout.projectDirectory.file("tests/fixtures/diag.tsv")))
     testLogging { events("passed", "failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
