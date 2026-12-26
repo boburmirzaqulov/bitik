@@ -19,7 +19,7 @@ function load(src, phone) {
   class Now extends Date { constructor(...a) { if (a.length) super(...a); else super(phone.now); } static now() { return phone.now; } }
   const ctx = { navigator: { language: 'uz', userAgent: '' }, localStorage: { getItem: () => phone.lang, setItem() {} }, Date: Now,
     document: { readyState: 'loading', addEventListener() {}, createElement: () => ({}), head: { appendChild() {} }, documentElement: {} } };
-  ctx.window = ctx; vm.createContext(ctx);
+  ctx.window = ctx; ctx.addEventListener = () => {}; vm.createContext(ctx);
   vm.runInContext(src['i18n-dict.js'] + '\n' + src['i18n-core.js'], ctx);
   Object.defineProperties(ctx, { innerWidth: { get: () => phone.width }, innerHeight: { get: () => phone.height }, devicePixelRatio: { get: () => phone.density } });
   ctx.BitikErr = { entries: () => phone.page };
