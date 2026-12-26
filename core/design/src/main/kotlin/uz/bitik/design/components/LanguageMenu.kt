@@ -70,9 +70,12 @@ import uz.bitik.design.icons.BitikFlag
 import uz.bitik.design.icons.BitikFlags
 import uz.bitik.design.icons.BitikSvg
 
-/** A language as the menu shows it: its name in itself, and a flag. [tag] (BCP 47): in which language a screen reader is to say the name. */
+/**
+ * A language as the menu shows it: its name in itself, and a flag. [tag] (BCP 47): in which language a screen reader is to say the name.
+ * Settings let choose the size of the text in the same menu: none of these has a flag, and the names begin where the flags would.
+ */
 @Immutable
-data class LanguageChoice(val name: String, val flag: BitikSvg, val tag: String? = null)
+data class LanguageChoice(val name: String, val flag: BitikSvg?, val tag: String? = null)
 
 /** Where the row stands that opens a menu ([SettingsRow]), and where the page is that both lie on. Read when the menu is placed. */
 @Stable
@@ -130,7 +133,7 @@ fun LanguageMenu(label: String, choices: List<LanguageChoice>, chosen: Int, onCh
                 val most = page.width - 2 * edge
                 val corner = anchor.corner(page.width)
                 // The page counts with `offsetWidth` and `offsetHeight`, which are whole CSS pixels.
-                val wide = inWholeDp(menuWidth(longest).coerceAtMost(most))
+                val wide = inWholeDp(menuWidth(longest, choices.haveFlags).coerceAtMost(most))
                 val left = max(edge, min(corner.x - wide, page.width - wide - edge))
                 begins.floatValue = left - left.roundToInt()
                 val panel = it.measure(Constraints(maxWidth = ceil(most).toInt().coerceAtLeast(0), maxHeight = (page.height - 2 * edge).toInt().coerceAtLeast(0)))
@@ -158,7 +161,7 @@ internal fun LanguagePanel(label: String, choices: List<LanguageChoice>, chosen:
         modifier.inPixelRows(told).semantics { paneTitle = label }.selectableGroup().bitikShadow(BitikTheme.shadows.languageMenu, shape).background(colors.chrome, shape).border(line, colors.line, shape)
             .borderRoom(),
     ) {
-        PixelRows(Modifier.menuWidth(longest, begins).verticalScroll(rememberScrollState()), top = BitikDimens.dialog.languageMenuPadding, bottom = BitikDimens.dialog.languageMenuPadding, told = told) {
+        PixelRows(Modifier.menuWidth(longest, choices.haveFlags, begins).verticalScroll(rememberScrollState()), top = BitikDimens.dialog.languageMenuPadding, bottom = BitikDimens.dialog.languageMenuPadding, told = told) {
             choices.forEachIndexed { i, it -> LanguageRow(it, i == chosen, { onChoose(i) }, if (i == max(0, chosen)) Modifier.focusRequester(first) else Modifier) }
         }
     }
@@ -189,21 +192,23 @@ private fun Modifier.borderRoom() = layout { content, constraints ->
 @Composable
 private fun longest(choices: List<LanguageChoice>, chosen: Int): Float = choices.indices.maxOf { exactWidth(choices[it].name, if (it == chosen) BitikTheme.type.bodyStrong else BitikTheme.type.body) }
 
+private val List<LanguageChoice>.haveFlags get() = any { it.flag != null }
+
 /** With its borders: as wide as the [longest] name in one line needs it, 220 dp at least. */
-private fun Density.menuWidth(longest: Float): Float =
-    max(BitikDimens.Dialog.languageMenuMinWidth.toPx(), beforeName() + longest + (BitikDimens.Dialog.languageRowPaddingH + BitikDimens.Dialog.languageMenuPadding * 2).toPx() + 2 * cssBorder(BitikDimens.hairline).roundToPx())
+private fun Density.menuWidth(longest: Float, flags: Boolean): Float =
+    max(BitikDimens.Dialog.languageMenuMinWidth.toPx(), beforeName(flags) + longest + (BitikDimens.Dialog.languageRowPaddingH + BitikDimens.Dialog.languageMenuPadding * 2).toPx() + 2 * cssBorder(BitikDimens.hairline).roundToPx())
 
 /** Between the borders, and no wider than there is room. [begins]: of the menu's left edge, from its pixel. */
-private fun Modifier.menuWidth(longest: Float, begins: FloatState) = layout { rows, constraints ->
+private fun Modifier.menuWidth(longest: Float, flags: Boolean, begins: FloatState) = layout { rows, constraints ->
     val padding = BitikDimens.Dialog.languageMenuPadding.toPx()
     val from = begins.floatValue
-    val wide = from + (menuWidth(longest) - 2 * cssBorder(BitikDimens.hairline).roundToPx()).coerceAtMost(constraints.maxWidth.toFloat())
+    val wide = from + (menuWidth(longest, flags) - 2 * cssBorder(BitikDimens.hairline).roundToPx()).coerceAtMost(constraints.maxWidth.toFloat())
     val x = (from + padding).roundToInt()
     val placed = rows.measure(Constraints(maxHeight = constraints.maxHeight).let { val w = ((wide - padding).roundToInt() - x).coerceAtLeast(0); it.copy(minWidth = w, maxWidth = w) })
     layout(wide.roundToInt(), placed.height) { placed.place(x, 0) }
 }
 
-/** `.bk-langmenu button`: the flag and the name; no arrow, no tick. */
+/** `.bk-langmenu button`: the flag, if there is one, and the name; no arrow, no tick. */
 @Composable
 private fun LanguageRow(choice: LanguageChoice, chosen: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val colors = BitikTheme.colors
@@ -213,13 +218,13 @@ private fun LanguageRow(choice: LanguageChoice, chosen: Boolean, onClick: () -> 
     val told = remember { ExactHeight() }
     Layout(
         {
-            BitikFlag(choice.flag, size = BitikFlags.menu)
+            if (choice.flag != null) BitikFlag(choice.flag, size = BitikFlags.menu)
             WrappingText(choice.name, if (chosen) BitikTheme.type.bodyStrong else BitikTheme.type.body, if (choice.tag == null) Modifier else Modifier.spokenIn(choice.name, choice.tag), if (chosen) colors.accent else colors.ink)
         },
         modifier.inPixelRows(told).focusRing(shape)
             .background(if (chosen) colors.accentSoft else if (focused) colors.chrome2 else Color.Transparent, shape)
             .selectable(chosen, source, if (chosen) BitikPress.none else RowPress, role = Role.RadioButton, onClick = onClick),
-        remember(told) { LanguageRowLayout(told) },
+        remember(told, choice.flag != null) { LanguageRowLayout(told, choice.flag != null) },
     )
 }
 
@@ -229,24 +234,24 @@ private fun Modifier.spokenIn(name: String, tag: String) = clearAndSetSemantics 
 private val RowPress = BitikPress.fill(BitikShapes.languageMenuRow)
 
 /** Where a name begins in its row. */
-private fun Density.beforeName() = (BitikDimens.Dialog.languageRowPaddingH + BitikFlags.menu.width + BitikSpace.gap12).toPx()
+private fun Density.beforeName(flag: Boolean) = (if (flag) BitikDimens.Dialog.languageRowPaddingH + BitikFlags.menu.width + BitikSpace.gap12 else BitikDimens.Dialog.languageRowPaddingH).toPx()
 
-private class LanguageRowLayout(private val told: ExactHeight) : FillsWidth() {
-    override fun Density.wide(things: List<IntrinsicMeasurable>, each: (IntrinsicMeasurable) -> Int): Float = beforeName() + each(things[1]) + BitikDimens.Dialog.languageRowPaddingH.toPx()
+private class LanguageRowLayout(private val told: ExactHeight, private val flagged: Boolean) : FillsWidth() {
+    override fun Density.wide(things: List<IntrinsicMeasurable>, each: (IntrinsicMeasurable) -> Int): Float = beforeName(flagged) + each(things.last()) + BitikDimens.Dialog.languageRowPaddingH.toPx()
 
     override fun MeasureScope.fill(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val sizes = BitikDimens.Dialog
-        val flag = measurables[0].measure(Constraints())
+        val flag = if (flagged) measurables[0].measure(Constraints()) else null
         // the longest name has just the room it needs, and the menu, its row and it are rounded one after the other: not less for it
-        val text = measurables[1].measure(Constraints(maxWidth = ceil(constraints.maxWidth - beforeName() - sizes.languageRowPaddingH.toPx() + 1).toInt().coerceAtLeast(0)))
+        val text = measurables.last().measure(Constraints(maxWidth = ceil(constraints.maxWidth - beforeName(flagged) - sizes.languageRowPaddingH.toPx() + 1).toInt().coerceAtLeast(0)))
         val high = max(BitikFlags.menu.height.toPx(), text.height.toFloat())
         val top = told.begins + sizes.languageRowPaddingV.toPx()
         val exact = high + 2 * sizes.languageRowPaddingV.toPx()
         val height = (told.begins + exact).roundToInt()
         told.tell(exact, height)
         return layout(constraints.maxWidth, height) {
-            flag.placeRelative(sizes.languageRowPaddingH.toPx().roundToInt(), (top + (high - BitikFlags.menu.height.toPx()) / 2).roundToInt())
-            text.placeRelative(beforeName().roundToInt(), (top + (high - text.height) / 2).roundToInt())
+            flag?.placeRelative(sizes.languageRowPaddingH.toPx().roundToInt(), (top + (high - BitikFlags.menu.height.toPx()) / 2).roundToInt())
+            text.placeRelative(beforeName(flagged).roundToInt(), (top + (high - text.height) / 2).roundToInt())
         }
     }
 }
