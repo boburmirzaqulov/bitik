@@ -1,4 +1,4 @@
-package uz.bitik.home
+package uz.bitik.home.settings
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -34,9 +34,9 @@ import uz.bitik.i18n.Words
 
 /**
  * Settings with all that can lie over them: `#settings` of web/index.html, the language menu, the Diagnostika sheet. Drawn from [state]
- * alone, and answers with [onEvent]. Inside [AppToasts] and a `BitikTheme`, whose colours are [SettingsState.theme]'s; it fills the window.
+ * alone, and answers with [onEvent]. Inside [AppToasts][uz.bitik.home.AppToasts] and a `BitikTheme`, whose colours are [SettingsState.theme]'s; it fills the window.
  *
- * [insets]: as in [HomeScreen]. [scroll]: whoever takes the page away for another one (the licences) and wants to come back to the same place
+ * [insets]: as in [HomeScreen][uz.bitik.home.HomeScreen]. [scroll]: whoever takes the page away for another one (the licences) and wants to come back to the same place
  * keeps it; opened from the home page, it begins at its top.
  *
  * Back is not its business but for what lies over it: the menu and the sheet are windows of their own and say [SettingsEvent.WindowClosed].

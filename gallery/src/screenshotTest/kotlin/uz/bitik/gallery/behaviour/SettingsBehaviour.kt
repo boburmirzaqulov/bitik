@@ -17,11 +17,11 @@ import uz.bitik.design.components.ForPreviews
 import uz.bitik.gallery.largetext.Unseen
 import uz.bitik.gallery.parity.IN_STEP
 import uz.bitik.gallery.parity.WITH_ERRORS
-import uz.bitik.home.SettingsEvent
-import uz.bitik.home.SettingsScreen
-import uz.bitik.home.SettingsState
-import uz.bitik.home.SettingsWindow
-import uz.bitik.home.ThemeChoice
+import uz.bitik.home.settings.SettingsEvent
+import uz.bitik.home.settings.SettingsScreen
+import uz.bitik.home.settings.SettingsState
+import uz.bitik.home.settings.SettingsWindow
+import uz.bitik.home.settings.ThemeChoice
 import uz.bitik.i18n.Lang
 
 /** What is tapped in Settings and over it, and what the screen says then: as [HomeBehaves]. */

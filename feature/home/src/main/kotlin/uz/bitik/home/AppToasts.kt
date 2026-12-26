@@ -26,7 +26,7 @@ sealed interface ToastEvent {
 }
 
 /**
- * The one place for toasts, over whichever [screen] is shown: [HomeScreen] or [SettingsScreen]. A toast has its time once and stays in sight when
+ * The one place for toasts, over whichever [screen] is shown: [HomeScreen] or [SettingsScreen][uz.bitik.home.settings.SettingsScreen]. A toast has its time once and stays in sight when
  * the screen under it changes, as on the web, where "Qaytariş" can still be tapped in Settings: so no screen has a host of its own, and the
  * toast is in neither's state. The windows that a screen opens show it above themselves.
  *

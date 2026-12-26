@@ -1,4 +1,4 @@
-package uz.bitik.home
+package uz.bitik.home.language
 
 import androidx.compose.runtime.Immutable
 import uz.bitik.i18n.Lang

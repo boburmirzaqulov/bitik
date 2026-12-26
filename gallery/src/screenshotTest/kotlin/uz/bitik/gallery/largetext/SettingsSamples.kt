@@ -22,13 +22,13 @@ import uz.bitik.gallery.parity.IN_STEP
 import uz.bitik.gallery.parity.WITH_ERRORS
 import uz.bitik.gallery.parity.parityLang
 import uz.bitik.gallery.parity.settings
-import uz.bitik.home.Diagnostics
-import uz.bitik.home.JournalEntry
-import uz.bitik.home.LanguageScreen
-import uz.bitik.home.LanguageState
-import uz.bitik.home.SettingsScreen
-import uz.bitik.home.SettingsState
-import uz.bitik.home.SettingsWindow
+import uz.bitik.home.language.LanguageScreen
+import uz.bitik.home.language.LanguageState
+import uz.bitik.home.settings.Diagnostics
+import uz.bitik.home.settings.JournalEntry
+import uz.bitik.home.settings.SettingsScreen
+import uz.bitik.home.settings.SettingsState
+import uz.bitik.home.settings.SettingsWindow
 import uz.bitik.i18n.Lang
 
 // Settings and, without the page under them, what lies over it: the check would find every word of the page under the sheet. Higher than a phone

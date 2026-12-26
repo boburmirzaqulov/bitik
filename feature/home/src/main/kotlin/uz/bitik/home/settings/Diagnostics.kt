@@ -1,4 +1,4 @@
-package uz.bitik.home
+package uz.bitik.home.settings
 
 import androidx.compose.runtime.Immutable
 import java.math.BigDecimal

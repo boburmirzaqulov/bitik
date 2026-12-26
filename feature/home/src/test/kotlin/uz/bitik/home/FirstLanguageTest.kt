@@ -6,6 +6,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Test
+import uz.bitik.home.language.LanguageEvent
+import uz.bitik.home.language.LanguageState
 import uz.bitik.i18n.Lang
 
 /** The window in which a new user chooses a language: once, and nobody else ever sees it. */

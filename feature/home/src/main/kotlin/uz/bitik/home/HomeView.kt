@@ -38,6 +38,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import uz.bitik.design.BitikColors
 import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
+import uz.bitik.home.language.LanguageScreen
+import uz.bitik.home.settings.SettingsScreen
+import uz.bitik.home.settings.ThemeChoice
 import uz.bitik.i18n.Lang
 import uz.bitik.i18n.Words
 

@@ -1,9 +1,9 @@
-package uz.bitik.home
+package uz.bitik.home.settings
 
 import androidx.compose.runtime.Immutable
 import uz.bitik.i18n.Lang
 
-/** All that Settings show. As with [HomeState]: the screen knows nothing else and says what the user does as a [SettingsEvent]. */
+/** All that Settings show. As with [HomeState][uz.bitik.home.HomeState]: the screen knows nothing else and says what the user does as a [SettingsEvent]. */
 @Immutable
 data class SettingsState(
     val lang: Lang,
@@ -33,7 +33,7 @@ sealed interface SettingsWindow {
     }
 }
 
-/** What the user did in Settings. What leads away from it ([Back], [PrivacyPolicy], [Licences], [OldHome]) is taken once by the view model, as in [HomeEvent]; all else may come twice and means the same. */
+/** What the user did in Settings. What leads away from it ([Back], [PrivacyPolicy], [Licences], [OldHome]) is taken once by the view model, as in [HomeEvent][uz.bitik.home.HomeEvent]; all else may come twice and means the same. */
 sealed interface SettingsEvent {
     data object Back : SettingsEvent
     /** The language row: [SettingsWindow.Languages]. */

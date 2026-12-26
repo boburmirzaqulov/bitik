@@ -32,11 +32,11 @@ import uz.bitik.home.HomePlace
 import uz.bitik.home.HomeScreen
 import uz.bitik.home.HomeState
 import uz.bitik.home.HomeWindow
-import uz.bitik.home.SettingsScreen
-import uz.bitik.home.SettingsState
 import uz.bitik.home.ToastEvent
 import uz.bitik.home.homeLists
 import uz.bitik.home.rememberHomePlace
+import uz.bitik.home.settings.SettingsScreen
+import uz.bitik.home.settings.SettingsState
 import uz.bitik.i18n.Lang
 import uz.bitik.rules.Favourite
 import uz.bitik.rules.RecentFile

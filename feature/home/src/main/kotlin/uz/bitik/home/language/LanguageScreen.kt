@@ -1,4 +1,4 @@
-package uz.bitik.home
+package uz.bitik.home.language
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -34,12 +34,13 @@ import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.components.LanguageCard
 import uz.bitik.design.components.PrimaryButton
+import uz.bitik.home.settings.LANGUAGES
 import uz.bitik.i18n.Lang
 import uz.bitik.i18n.Words
 
 /**
  * The first window of a new user: a title, the five languages as the menu of Settings has them, one button. It has no page on the web. In the middle of
- * the window; when that is too low, title and languages scroll, the chosen one into sight, and the button stays where it can be reached. It fills the window like [HomeScreen],
+ * the window; when that is too low, title and languages scroll, the chosen one into sight, and the button stays where it can be reached. It fills the window like [HomeScreen][uz.bitik.home.HomeScreen],
  * in whose place it stands. Back is not its business: whoever shows it leaves the app.
  */
 @Composable

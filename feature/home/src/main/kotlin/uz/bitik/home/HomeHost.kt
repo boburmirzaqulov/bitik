@@ -1,5 +1,7 @@
 package uz.bitik.home
 
+import uz.bitik.home.settings.Diagnostics
+import uz.bitik.home.settings.ThemeChoice
 import uz.bitik.i18n.Lang
 
 /**
@@ -81,7 +83,7 @@ class HomeStart(
     val lang: Lang, val theme: ThemeChoice,
     /** There has never been a page here whose storage could know of files: an empty store is really empty. */
     val isNew: Boolean,
-    /** A new user has not chosen a language yet: that comes before everything else ([LanguageState]). false for whoever had Bitik before, and when it is not known. */
+    /** A new user has not chosen a language yet: that comes before everything else ([LanguageState][uz.bitik.home.language.LanguageState]). false for whoever had Bitik before, and when it is not known. */
     val asksLanguage: Boolean,
     /** A page was late once ([HomeHost.pageIsLate]). */
     val pageWasLate: Boolean,

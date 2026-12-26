@@ -18,6 +18,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import uz.bitik.home.language.LanguageEvent
+import uz.bitik.home.settings.Diagnostics
+import uz.bitik.home.settings.JournalEntry
+import uz.bitik.home.settings.SettingsEvent
+import uz.bitik.home.settings.StoreCheck
+import uz.bitik.home.settings.ThemeChoice
 import uz.bitik.i18n.Lang
 import uz.bitik.rules.Favourite
 import uz.bitik.rules.ReadingPosition

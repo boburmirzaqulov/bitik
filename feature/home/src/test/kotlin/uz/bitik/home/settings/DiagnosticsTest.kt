@@ -1,4 +1,4 @@
-package uz.bitik.home
+package uz.bitik.home.settings
 
 import java.io.File
 import java.util.TimeZone
