@@ -63,7 +63,7 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
         private val ASKING by lazy { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
 
         private const val LATE = "page.late"
-        /** As in web/index.html (#privRow); tests/check_package.py compares them. */
+        /** As in web/index.html (#privRow): PrivacyPolicyTest compares them. */
         private const val PRIVACY = "https://claude.ai/artifact/63eks6HrSmFnH6pBCbfmTt"
     }
 

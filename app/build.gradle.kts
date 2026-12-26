@@ -124,6 +124,7 @@ dependencies {
 // Android's text sizes, the same file that the browser tests read (tests/lib/font-scale-fixture.js)
 tasks.withType<Test>().configureEach {
     inputs.file(rootProject.file("tests/fixtures/font-scale.json")).withPropertyName("fontScale").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(rootProject.file("web/index.html")).withPropertyName("webHome").withPathSensitivity(PathSensitivity.RELATIVE)          // PrivacyPolicyTest
     testLogging { events("passed", "failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 

@@ -3849,7 +3849,7 @@ function tellFront(shown){
   try {
     if (shown) { NATIVE.documentIsShown(); return; }
     const u = lastUndo, left = u ? Math.round(u.end - performance.now()) : 0; lastUndo = null;
-    if (left > 0) { clearTimeout(toastT); $('#toast').hidden = true; }
+    if (left > 0) { clearTimeout(toastT); const t = $('.toast'); if (t) t.hidden = true; }
     NATIVE.homeIsWanted(left > 0 ? JSON.stringify({ r: JSON.stringify(u.e), i: u.i, left }) : '');
   } catch (e) { logErr('bridge.front', e); }
 }
