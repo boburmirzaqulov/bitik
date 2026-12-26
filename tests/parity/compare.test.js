@@ -131,6 +131,15 @@ test('what lies over a page may have its corners a little off, not its place', (
   assert.equal(v({ r: 13 }, /radius$/), 'PASS'); assert.equal(v({ r: 15 }, /radius$/), 'FAIL');
 });
 
+test('the native pictures are out of date when a screen, the design system or a preview has changed', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'parity-sources-')), put = (f, text) => { fs.mkdirSync(path.join(root, path.dirname(f)), { recursive: true }); fs.writeFileSync(path.join(root, f), text); };
+  for (const f of ['feature/home/src/main/kotlin/HomeScreen.kt', 'core/design/src/main/kotlin/Buttons.kt', 'gallery/src/screenshotTest/kotlin/Screens.kt', 'feature/home/src/test/kotlin/HomeTest.kt']) put(f, 'a');
+  const was = fresh.nativeHash(root), after = f => { put(f, 'b'); const now = fresh.nativeHash(root); put(f, 'a'); return now !== was; };
+  assert.ok(after('feature/home/src/main/kotlin/HomeScreen.kt'), 'a screen'); assert.ok(after('core/design/src/main/kotlin/Buttons.kt')); assert.ok(after('gallery/src/screenshotTest/kotlin/Screens.kt'));
+  assert.ok(!after('feature/home/src/test/kotlin/HomeTest.kt'), 'its tests draw nothing');
+  fs.rmSync(root, { recursive: true });
+});
+
 test('size: 1 px is rounding, more is a mistake and nothing else is judged then', () => {
   assert.equal(verdict(judge({ w: 100.4 }), /^size/), 'PASS');
   for (const o of [{ w: 101 }, { h: 54.4 }, { w: 99 }, { w: 40 }]) { const r = judge(o); assert.equal(r.verdict, 'FAIL'); assert.equal(r.score, 0); assert.deepEqual(r.checks.map(c => c.name), ['size']); }

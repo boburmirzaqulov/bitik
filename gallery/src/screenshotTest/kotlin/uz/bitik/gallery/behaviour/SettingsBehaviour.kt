@@ -1,0 +1,51 @@
+package uz.bitik.gallery.behaviour
+
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.tooling.preview.Preview
+import com.android.tools.screenshot.PreviewTest
+import uz.bitik.design.BitikTheme
+import uz.bitik.design.LocalDialogsInPlace
+import uz.bitik.design.components.ForPreviews
+import uz.bitik.gallery.largetext.Unseen
+import uz.bitik.gallery.parity.IN_STEP
+import uz.bitik.gallery.parity.WITH_ERRORS
+import uz.bitik.home.SettingsEvent
+import uz.bitik.home.SettingsScreen
+import uz.bitik.home.SettingsState
+import uz.bitik.home.SettingsWindow
+import uz.bitik.home.ThemeChoice
+import uz.bitik.i18n.Lang
+
+/** What is tapped in Settings and over it, and what the screen says then: as [HomeBehaves]. */
+@OptIn(ForPreviews::class)
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun SettingsBehave() {
+    val view = LocalView.current
+    Unseen({
+        val wrong = ArrayList<String>()
+        var state by mutableStateOf(SettingsState(Lang.UZ, version = "1"))
+        val events = ArrayList<SettingsEvent>()
+        Living(view, 945, 2100) { BitikTheme(dark = false) { CompositionLocalProvider(LocalDialogsInPlace provides true) { SettingsScreen(state, { events += it }, insets = WindowInsets(0)) } } }.use {
+            fun says(what: String, vararg right: SettingsEvent, act: () -> Unit) { events.clear(); act(); run(32); if (events != right.toList()) wrong += "$what: $events" }
+            says("the language row", SettingsEvent.Languages) { tap(place("Ilova tili")!!.center) }
+            says("a theme", SettingsEvent.ThemePicked(ThemeChoice.Dark)) { tap(place("Tungi")!!.center) }
+            state = state.copy(window = SettingsWindow.Languages); run(48)
+            val english = find(Lang.EN.label)
+            if (english.size != 1) wrong += "the menu has ${english.size} rows for ${Lang.EN.label}"
+            else says("a language", SettingsEvent.LanguagePicked(Lang.EN)) { tap(place(Lang.EN.label)!!.center) }
+            says("beside the menu", SettingsEvent.WindowClosed) { tap(Offset(40f, 1900f)) }
+            val sheet = SettingsWindow.Diagnosis(WITH_ERRORS, IN_STEP)
+            state = state.copy(window = sheet); run(48)
+            says("Nusxalaş", SettingsEvent.CopyDiagnosis(sheet.about.text + "\n\n" + IN_STEP.line(Lang.UZ))) { tap(place("Nusxalaş")!!.center) }
+            says("Tozalaş", SettingsEvent.ClearJournals) { tap(place("Tozalaş")!!.center) }
+            says("Yopiş", SettingsEvent.WindowClosed) { tap(place("Yopiş")!!.center) }
+        }
+        check(wrong.isEmpty()) { "${wrong.size} things are wrong:\n${wrong.joinToString("\n")}".also { System.err.println("SettingsBehave: $it") } }
+    }) {}
+}

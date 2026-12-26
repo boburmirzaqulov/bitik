@@ -339,4 +339,12 @@ class ComponentsTest {
         val html = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "web/index.html") }.first { it.isFile }.readText()
         assertEquals(NAME_MAX, Regex("""TITLE_MAX = (\d+)""").find(html)!!.groupValues[1].toInt())
     }
+
+    /** `flex-wrap` of the small buttons: by their widths before rounding, and one too wide for a line has a line of its own. */
+    @Test fun `things go on in the next line where one has no room`() {
+        assertEquals(listOf(0..1, 2..2), wrapped(listOf(100f, 92f, 10f), 8f, 200f))
+        assertEquals(listOf(0..0, 1..2), wrapped(listOf(100f, 92.1f, 10f), 8f, 200f))
+        assertEquals(listOf(0..0, 1..1, 2..2), wrapped(listOf(10f, 300f, 10f), 8f, 200f))
+        assertEquals(emptyList(), wrapped(emptyList(), 8f, 200f))
+    }
 }

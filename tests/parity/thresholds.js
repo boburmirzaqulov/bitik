@@ -58,7 +58,8 @@ module.exports = {
   // A corner too faint to be measured that way is laid over the other like a drawing. Noise 0.22, error 0.49.
   cornerRest: { pass: 0.27, review: 0.4 },
   // The corners of what lies over a whole screen have its letters, or the shadow of a neighbour, behind them, which are up to a part of a pixel elsewhere.
-  // Noise 0.94 and 0.30, error (2 dp) 1.9 and 0.6. To half a dp they are measured on a flat ground, in the target of the piece itself.
+  // Noise 0.94 and 0.30, error (2 dp) 2.0 and 0.5 to 0.7. To half a dp they are measured on a flat ground, in the target of the piece itself; the menu of
+  // languages has none.
   // And their edges: a light button with a light border in two shadows has them up to 1.3 px off by this measure, 2 px are an error.
   pageBoxPx: { pass: 1.4, review: 1.4 },
   pageRadiusDp: { pass: 1.1, review: 1.5 },
