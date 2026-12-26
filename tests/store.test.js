@@ -198,6 +198,20 @@ test('a store that is not ready before the process ends: what was written meanwh
   }
 });
 
+test('two pages while the store is not ready, and the process ends: what each of them wrote is there at the next start', T, async () => {
+  const n = await openNative(browser, { seed: seed(OLD) }), p = n.page, ctx = p.context(); await same(n);
+  const real = n.lib.handle; n.lib.ready = false; n.lib.handle = function(page, op, ...a) { return op === 'set' ? '' : real.call(this, page, op, ...a); };
+  await p.reload(); await p.waitForTimeout(500);
+  const q = (await openNative(browser, { context: ctx, lib: n.lib })).page;
+  // in turn, each page after the other has written another key (a new record: the stand-in does not merge names, the real store does)
+  await p.evaluate(x => { const k = 'bitik.fav.v1'; localStorage.setItem(k, JSON.stringify([x, ...JSON.parse(localStorage.getItem(k))])); }, fav(3, 1766500000009, 'Birinçi oynada')); await q.evaluate(() => BitikTheme.set('dark')); await p.evaluate(() => localStorage.setItem('bitik.night', '1'));
+  assert.equal(JSON.parse(n.lib.text(FAV)).length, 2, 'the store has heard of nothing');
+  await q.close(); n.lib.handle = real; n.lib.ready = true; await p.reload(); await p.waitForTimeout(500);
+  assert.equal((await labels(p)).length, 3); assert.equal((await labels(p))[0], 'Birinçi oynada'); assert.deepEqual(['bitik.theme', 'bitik.night'].map(k => n.lib.text(k)), ['dark', '1']);
+  await same(n); assert.deepEqual([...p.errors, ...q.errors], []);
+  await ctx.close();
+});
+
 test('a store that took the change after all, or refused it: its word stands at the next start', T, async () => {
   const n = await openNative(browser, { seed: seed(OLD) }), p = n.page;
   n.lib.ready = false; await p.reload(); await p.waitForTimeout(300);
