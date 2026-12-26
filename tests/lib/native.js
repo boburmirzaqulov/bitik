@@ -16,7 +16,7 @@ const MIME = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-off
 
 const BRIDGE = `(() => {
   const files = {}, nat = (...a) => window.__nat ? window.__nat(...a) : new Promise(() => {}), cb = (id, v) => setTimeout(() => window.bitikCb && window.bitikCb(id, JSON.stringify(v)), 5);
-  const ask = (...a) => { const x = new XMLHttpRequest(); x.open('POST', '/__store', false); x.send(JSON.stringify(a)); return x.responseText; };
+  const ask = (...a) => { if (window.__leaving) return ''; const x = new XMLHttpRequest(); x.open('POST', '/__store', false); x.send(JSON.stringify(a)); return x.responseText; };
   const own = {
     favAdd(token, id) { const f = files[token]; cb(id, f ? { uri: f.uri, name: f.name, mime: f.mime, size: f.size, copied: false } : { error: 'gone' }); },
     favCheck(json, id) { cb(id, JSON.parse(json).map(() => true)); },
@@ -148,6 +148,8 @@ async function openNative(browser, opts = {}) {
     });
   };
   const page = await app.open(browser, 'index.html', { ...opts, before, seed: BRIDGE + (opts.seed || '') });
+  // a request of the page's script that is still being answered when the page is left can stop the browser for good: the last thing the old page does is to ask no more
+  for (const go of ['reload', 'goto']) { const real = page[go].bind(page); page[go] = async (...a) => { await page.evaluate(() => { window.__leaving = true; }); return real(...a); }; }
   let n = 0;
   async function open(file, { wait = true, name, uri } = {}) {
     const p = app.sample(file), token = (++n).toString(16).padStart(16, '0'), nm = name || file, ext = path.extname(file).slice(1);
