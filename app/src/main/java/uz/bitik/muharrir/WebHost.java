@@ -30,17 +30,19 @@ final class WebHost {
     private static final String BASE = "https://" + HOST + "/";
 
     private final MainActivity screen;
-    /** Where the WebView stands, below everything else in it, and its margins: they outlive the WebView. */
-    private final FrameLayout room;
+    /** Where the WebView stands, below everything else on the screen, and its margins: they outlive the WebView. */
+    private final WebRoom room;
     private final FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
     private WebView web;          // null: not made yet, or its renderer is gone
-    /** With a native home page the WebView is invisible while that is in front: nothing of it is drawn, touched or read out. */
-    private boolean seen = true;
     private ValueCallback<Uri[]> pickCallback;
     /** The way to speak to the page, whether there is one or not. */
     final PageQueue page = new PageQueue(BASE + "index.html", json -> "window.bitikIncoming && window.bitikIncoming(" + JSONObject.quote(json) + ")");
 
-    WebHost(MainActivity screen, FrameLayout room) { this.screen = screen; this.room = room; }
+    WebHost(MainActivity screen, FrameLayout root) {
+        this.screen = screen;
+        room = new WebRoom(screen);
+        root.addView(room, 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
 
     private static final class WebPage implements PageQueue.Page {
         private final WebView web;
@@ -82,7 +84,6 @@ final class WebHost {
         // which exception it is depends on the version of Android; the next attempt looks for a WebView again
         try { web = new WebView(screen); }
         catch (RuntimeException | LinkageError e) { Journal.log("webview", e); Log.i("Bitik", "webview: there is none"); return false; }
-        web.setVisibility(seen ? View.VISIBLE : View.INVISIBLE);
         room.addView(web, 0, place);
         final PageQueue.Page mine = new WebPage(web);
         page.attach(mine);
@@ -175,10 +176,8 @@ final class WebHost {
 
     void stop() { if (web != null) remove(web); }
 
-    void setSeen(boolean on) {
-        seen = on;
-        if (web != null) web.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
-    }
+    /** With a native home page: is the page in front, or that? */
+    void setSeen(boolean on) { room.setSeen(on); }
 
     /** Runs then when what the page shows now can be drawn, so that nobody sees what it showed before; but does not wait for ever. */
     void whenDrawn(Runnable then) {

@@ -1399,6 +1399,7 @@ async function openFile(f, opts = {}){
   noteView();
   if (!f.inArchive && !opts.restore) addRecent(f);
   $('#viewer').classList.toggle('photo', d.kind === 'image');          // set before syncBars: the system bars go black
+  if (warmSheet) warmSheet.remove();
   $('#home').hidden = true; $('#viewer').hidden = false; syncBars();
   reportOpen(opts.child || opts.restore ? null : f); tellFront(true);
   syncAwake();
@@ -2098,14 +2099,16 @@ function zoomFluid(){ if (ZM) ZM.destroy(); ZM = zoomable(vbody, $('#zin'), { fl
 const VIEW = {};
 
 /* ---------- PDF ---------- */
+let warmWorker = null;          // the worker for the next PDF, made while nobody waited (bitikWarmUp)
+async function pdfLib(){ await need('pdfjs/pdf.min.js'); const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = 'pdfjs/pdf.worker.min.js'; return lib; }
 VIEW.pdf = async function(password){
   const me = cur;
-  await need('pdfjs/pdf.min.js');
-  const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = 'pdfjs/pdf.worker.min.js';
+  const lib = await pdfLib();
   const data = new Uint8Array((await getBuf()).slice(0));
+  const worker = warmWorker; warmWorker = null;          // for this document alone, like the one that pdf.js would make itself
   let pdf;
-  try { pdf = await lib.getDocument({ data, password, cMapUrl: 'pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: 'pdfjs/standard_fonts/', isEvalSupported: false }).promise; }
-  catch (e) { if (e && e.name === 'PasswordException') return askPassword(e.code === 2); throw e; }
+  try { pdf = await lib.getDocument({ ...(worker && { worker }), data, password, cMapUrl: 'pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: 'pdfjs/standard_fonts/', isEvalSupported: false }).promise; }
+  catch (e) { if (worker) worker.destroy(); if (e && e.name === 'PasswordException') return askPassword(e.code === 2); throw e; }
   const n = pdf.numPages; setMeta(`${n} sahifa`);
   me.thumbPdf = password == null ? pdf : null;          // thumbs.js draws page 1 for a favourite's cover; a locked PDF never gets one
   const first = await pdf.getPage(1); const base = first.getViewport({ scale: 1 });
@@ -2233,7 +2236,7 @@ VIEW.pdf = async function(password){
     empty(){ return this.noText ? T('Bu PDF skanerlangan: unda qidiriladigan matn yöq.') : ''; },
     clear(){ fnd = null; host.querySelectorAll('.pdfhl').forEach(x => x.remove()); }
   };
-  return () => { io.disconnect(); vbody.removeEventListener('scroll', onScroll); pages.forEach(release); pdf.destroy(); pill.remove(); };
+  return () => { io.disconnect(); vbody.removeEventListener('scroll', onScroll); pages.forEach(release); pdf.destroy().finally(() => { if (worker) worker.destroy(); }); pill.remove(); };
 };
 function askPassword(wrong){
   vbody.innerHTML = `<form class="pw" id="pwForm"><b>PDF parol bilan himoyalangan</b><input id="pwIn" type="password" placeholder="Parol" autocomplete="off">${wrong ? '<span style="color:var(--danger);font-size:var(--sp13-5,13.5px)">Parol notöğri. Qayta kiriting.</span>' : ''}<button class="btn primary" type="submit">Oçiş</button></form>`;
@@ -3860,6 +3863,25 @@ function tellFront(shown){
 /* The user went back before the document was here: it is closed again, and nothing of it is left. */
 window.bitikHome = () => { clearStack(); if (cur) cur.fromPicker = false; if (!$('#viewer').hidden) closeViewer(true); };
 /* May the app do without this page, to give its memory back? Only when nothing is open and nothing is on its way. */
+/* The web home page had paid for a part of the first document before anybody tapped one: the letters were loaded, something had been drawn. Behind a native home page
+   nothing is, and the first PDF took a second longer. So the page gets ready while that home page is at rest (WarmUp.kt says when): once with an empty sheet, which nobody
+   sees or hears, and for each next PDF with pdf.js and a worker, if there is a PDF in the lists at all. No file of the user's is read for it. */
+let warmDrawn = false, warmSheet = null;
+function drawOnce(){
+  if (warmDrawn) return; warmDrawn = true;
+  const c = $('#viewer').cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+  c.className = 'screen warm'; c.inert = true; c.setAttribute('aria-hidden', 'true'); c.hidden = false;
+  c.querySelector('.tt b').textContent = 'PDF'; c.querySelector('.vbody').innerHTML = '<div class="loading"><div><span class="spin"></span>Oçilmoqda…</div></div>';
+  document.body.appendChild(c); warmSheet = c;
+  const gone = () => { c.remove(); warmSheet = null; }; setTimeout(gone, 1500);          // should no frame come
+  requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(gone), 50));
+}
+window.bitikWarmUp = async () => {
+  if (!NATIVE_HOME || cur) return;
+  drawOnce();
+  if (warmWorker || ![...loadRecent(), ...loadFav()].some(f => detect(f.name, f.mime).kind === 'pdf')) return;
+  try { const lib = await pdfLib(); if (!cur && !warmWorker) warmWorker = new lib.PDFWorker(); } catch (e) { logErr('pdf.warm', e); }
+};
 window.bitikIdle = () => $('#viewer').hidden && !favBusy;
 /* r: {uri, path, external} or {editor: true}. Answers 'opened', 'editor', 'skip' (something newer is already on
    screen) or 'gone' (the file can no longer be read: the home page stays, without a message). */

@@ -2,6 +2,7 @@ package uz.bitik.muharrir;
 
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
@@ -23,6 +24,7 @@ import android.provider.DocumentsContract;
 import android.util.Log;
 import android.graphics.Insets;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import android.view.Window;
@@ -202,7 +204,9 @@ public class MainActivity extends ComponentActivity {
         home = PhoneHome.open(this);
         if (home == null) { look.works(); return; }          // the old one is there already
         Log.i("Bitik", "home: native");
-        root.addView(home.getView(), 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        ActivityManager memory = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        if (memory != null && memory.isLowRamDevice()) warmUp.memoryIsShort();
+        root.addView(home.getView(), 1, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         host.setSeen(false);
         applyBarColors();
         // the first thing to be seen, then the page: making a WebView takes long
@@ -223,6 +227,21 @@ public class MainActivity extends ComponentActivity {
         return true;
     }
 
+    /** The page behind the home page gets ready for its first document: WarmUp says when. */
+    private final WarmUp warmUp = new WarmUp(new WarmUp.Stage() {
+        @Override public long now() { return SystemClock.uptimeMillis(); }
+        @Override public void later(long ms) { root.postDelayed(warmUpIsDue, ms); }
+        @Override public boolean isCalm() { return home != null && isStarted && !isDestroyed() && front.getAt() == Front.At.HOME && host.page.isReady(); }
+        @Override public void warmUp() { host.page.tell("window.bitikWarmUp && window.bitikWarmUp()"); }
+    });
+    private final Runnable warmUpIsDue = () -> MainActivity.this.warmUp.due();
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        warmUp.touched();
+        return super.dispatchTouchEvent(e);
+    }
+
     /** Makes the page before anybody needs it, when the app has nothing else to do. */
     void pageWhenIdle() {
         if (home == null || pageComes || host.isThere()) return;
@@ -241,7 +260,7 @@ public class MainActivity extends ComponentActivity {
         host.setSeen(false);
         applyBarColors();
         home.inFront();
-        if (isStarted) pageWhenIdle();
+        if (isStarted) { pageWhenIdle(); warmUp.wanted(); }
     }
 
     private void showOpening(boolean cover) {
@@ -333,7 +352,9 @@ public class MainActivity extends ComponentActivity {
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
-        if (home == null || level < TRIM_MEMORY_BACKGROUND || !mayGiveUpPage()) return;
+        if (home == null) return;
+        if (level >= TRIM_MEMORY_RUNNING_LOW && level != TRIM_MEMORY_UI_HIDDEN) warmUp.memoryIsShort();
+        if (level < TRIM_MEMORY_BACKGROUND || !mayGiveUpPage()) return;
         host.page.ask("window.bitikIdle ? window.bitikIdle() : false", v -> {
             if (!"true".equals(v) || !mayGiveUpPage()) return;
             host.stop();
@@ -406,7 +427,7 @@ public class MainActivity extends ComponentActivity {
         if (host.page.getWaiting() != null) pendingRestore = null;   // a file handed over is newer than a saved one
         if (home != null) { Log.i("Bitik", "home: the page is ready" + (front.getAt() == Front.At.OPENING && !front.getNeedsPage() ? ", a file is looked up" : "")); clearedMeanwhile(); }
         if (pendingRestore != null) { deliverRestore(); return; }
-        if (home != null && host.page.getWaiting() == null) { front.nothingToShow(); return; }
+        if (home != null && host.page.getWaiting() == null) { front.nothingToShow(); warmUp.wanted(); return; }
         if (host.page.getWaiting() == null && isExternalLaunch() && lastIncoming != null) host.page.setWaiting(lastIncoming);
         deliverIncoming();
     }
@@ -832,7 +853,7 @@ public class MainActivity extends ComponentActivity {
     protected void onStart() {
         super.onStart();
         isStarted = true;
-        if (home != null) { home.started(); if (front.getAt() == Front.At.HOME && !home.getView().isLayoutRequested()) pageWhenIdle(); }
+        if (home != null) { home.started(); if (front.getAt() == Front.At.HOME && !home.getView().isLayoutRequested()) { pageWhenIdle(); warmUp.wanted(); } }
     }
 
     @Override

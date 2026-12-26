@@ -3,6 +3,8 @@
    Android side makes of that is in FrontTest and, on a phone, in tests/device/native.test.js. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const app = require('./lib/app');
 
 let browser;
@@ -138,5 +140,41 @@ test('the page hands its error journal over: what is there at the start, each ne
   assert.equal(frames.length, 2); for (const f of frames) assert.match(f, FRAME);
   await page.evaluate(() => window.BitikErr.clear());
   assert.deepEqual((await kept()).pop(), []);
+  await page.context().close();
+});
+
+/* The first PDF after a start took a second longer than on the web home page, which had loaded and drawn things by then (tests/device/start-time.js: "Recent PDF tapped"). */
+test('while the native home page rests the page gets ready for a PDF: pdf.js and one worker for one document, no file read, nothing left on the screen', { timeout: 90000 }, async () => {
+  const PDF = { ...FAV, id: 'f2', uri: 'content://test.files/q.pdf', src: 'content://test.files/q.pdf', name: 'q.pdf', mime: 'application/pdf' };
+  const pdf = 'data:application/pdf;base64,' + fs.readFileSync(path.join(__dirname, '.samples', 'qidiruv.pdf')).toString('base64');
+  const workers = `{ const W = window.Worker; window.__workers = []; window.Worker = class extends W { constructor(u, o) { super(u, o); this.is = { url: String(u), ended: false }; window.__workers.push(this.is); } terminate() { this.is.ended = true; super.terminate(); } }; }`;
+  const begin = async (native, favs) => {
+    const page = await app.open(browser, 'index.html', { seed: `localStorage.setItem('bitik.fav.v1', ${JSON.stringify(JSON.stringify(favs))}); ${workers}` + bridge(native) });
+    page.asked = []; page.on('request', r => page.asked.push(r.url().replace(/^.*\/(?=[^/]+$)/, '').slice(0, 40)));
+    return page;
+  };
+  const warm = async page => { await page.evaluate(() => window.bitikWarmUp()); await page.waitForTimeout(700); return page.evaluate(() => ({ workers: window.__workers.map(w => w.ended), sheets: document.querySelectorAll('.screen').length })); };
+  const show = page => page.evaluate(([f, url]) => window.bitikIncoming(JSON.stringify({ url, name: f.name, mime: f.mime, size: 2400, uri: f.uri, token: '0123456789abcdef' })), [PDF, pdf]);
+
+  let page = await begin(true, [PDF]); const screens = await page.evaluate(() => document.querySelectorAll('.screen').length);
+  assert.deepEqual(await warm(page), { workers: [false], sheets: screens }, 'one worker, and the empty sheet is gone');
+  assert.deepEqual(page.asked.filter(u => /pdf/.test(u)).sort(), ['pdf.min.js', 'pdf.worker.min.js'], 'nothing else is loaded');
+  assert.deepEqual(await front(page), [], 'the home page hears nothing of it'); assert.equal(await page.evaluate(() => window.bitikIdle()), true, 'and it can still be given up');
+  assert.deepEqual((await warm(page)).workers, [false], 'asked twice, it is ready already');
+  await show(page); await page.waitForSelector('.pdfpage canvas');
+  assert.deepEqual(await page.evaluate(() => window.__workers.length), 1, 'the document takes the worker that is there');
+  assert.deepEqual((await warm(page)).workers, [false], 'nothing is made ready behind a document');
+  await back(page); await page.waitForTimeout(500);
+  assert.deepEqual((await warm(page)).workers, [true, false], 'the next one gets a new worker, that of a closed document has ended');
+  await show(page); await page.waitForSelector('.pdfpage canvas'); assert.deepEqual(page.errors, []);
+  await page.context().close();
+
+  page = await begin(true, [FAV]);
+  assert.deepEqual((await warm(page)).workers, [], 'no PDF in the lists'); assert.deepEqual(page.asked.filter(u => /pdf/.test(u)), []);
+  await show(page); await page.waitForSelector('.pdfpage canvas'); assert.deepEqual(page.errors, [], 'a PDF opens without it as ever');
+  await page.context().close();
+
+  page = await begin(false, [PDF]);
+  assert.deepEqual((await warm(page)).workers, [], 'with its own home page the page does as before');
   await page.context().close();
 });
