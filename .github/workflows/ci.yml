@@ -44,9 +44,11 @@ jobs:
       - name: Sample files (hostile and ordinary)
         run: python3 tests/make_samples.py
 
+      # Every file of `npm test`, in two halves side by side: one after the other they took 51 of the job's 60 minutes. Inside a
+      # half it is still one file at a time, because the tests look at times and at what a page does while it waits.
       - name: Run the tests
         working-directory: tests
-        run: npm test
+        run: node lib/in-parts.js 2
 
   # "Nobody may notice": every native piece is laid over a picture of the web piece it replaces, on the same
   # machine, without a device (tests/parity/README.md). Chromium draws the web side, the Compose preview renderer
