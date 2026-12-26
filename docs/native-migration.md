@@ -379,8 +379,12 @@ qolganini tozalaydi: `pickCallback`, `restoring`, `restoringEditor` va diskdagi 
 
 **Qaysi biri oldinda** — bitta joyda, `Front.kt` da hal qilinadi (`HOME`, `OPENING`, `PAGE`). Unda Android yoʻq, shuning uchun sahifa kech javob bergan, oʻlgan yoki
 ikki marta gapirgan tartiblar oddiy sinovda koʻriladi (`FrontTest`, 3000 ta tasodifiy ketma-ketlik ham). Qoida: sahifada soʻralgan narsa turgan boʻlsa — u, aks holda native bosh sahifa.
-- Native bosh sahifa oldinda turganda WebView `INVISIBLE`. Hujjat soʻralganda u native sahifaning ostida koʻrinadigan qilinadi, native sahifa esa WebView
-  chizib boʻlgach olinadi (`postVisualStateCallback`, koʻpi bilan 700 ms): orada boʻsh kadr yoʻq. 400 ms dan uzoq ochilsa, «Oçilmoqda…» chiqadi.
+- WebView native bosh sahifaning ostida `VISIBLE` turadi, bosh sahifa uni toʻliq yopadi; barmoq, klaviatura va ekran oʻquvchi unga yetmaydi (`WebRoom`). Avval
+  `INVISIBLE` edi: bunday WebView hech narsani oldindan chizmaydi.
+- Orqadagi sahifa birinchi hujjatga oldindan tayyorlanadi (`bitikWarmUp`): eski bosh sahifa oʻz-oʻzidan shriftlarni yuklab, biror narsa chizib qoʻygan edi, native ostidagi
+  sahifa esa boʻsh va birinchi PDF ~1 soniya kech ochilardi. Sahifa tayyor boʻlgach, bosh sahifaga oxirgi tegishdan 1 soniya oʻtgan boʻlsa (`WarmUp.kt`), bir marta boʻsh varaq chiziladi, roʻyxatlarda PDF boʻlsa, pdf.js va bitta
+  ishchi oqim tayyor turadi (har hujjatga yangisi). Foydalanuvchi fayli oʻqilmaydi. Xotirasi kam telefonda va Android xotira soʻraganidan keyin bu qilinmaydi.
+- Hujjat soʻralganda native sahifa WebView chizib boʻlgach olinadi (`postVisualStateCallback`, koʻpi bilan 700 ms): orada boʻsh kadr yoʻq. 400 ms dan uzoq ochilsa, «Oçilmoqda…» chiqadi.
 - Sahifa oʻz bosh sahifasini umuman koʻrsatmaydi (`nativeHome`), faqat `documentIsShown()` va `homeIsWanted(…)` deydi. Kechikib ochilgan hujjatni `bitikHome()` yopadi;
   sahifani olib qoʻyish mumkinligini uning oʻzi aytadi (`bitikIdle()`).
 
@@ -546,6 +550,22 @@ PDFʼni ochish vaqti, bosh sahifada va fonda xotira (ilova va WebView jarayoni b
 sekinlashmagan. WebView qachon yaratilishi shu sonlarga qarab oʻzgarishi mumkin. Ochilish vaqti Diagnostikada ham koʻrinadi (faqat son):
 egasining telefonidagi natija shundan olinadi.
 
+CI emulyatorida (API 35, 2026-12-26), 3.13.0 va shu holat, mediana. Toʻliq uch oʻlchov (`start-time.yml`) hali oldinda:
+
+| Oʻlchov (roʻyxatlar toʻla) | 3.13.0 | Native bosh sahifa |
+|---|---|---|
+| Bosh sahifa tayyor | 4,9 s | **2,6 s** |
+| PDF, bosh sahifa chiqishi bilan bosilsa: ishga tushirishdan | 7,3 s | **6,0 s** |
+| shu, bosishdan | **2,0 s** | 2,8 s |
+| PDF, 10 soniyadan keyin bosilsa, bosishdan (orqadagi sahifa tayyorlanmasa 2,7 s) | 1,8 s | **1,6 s** |
+| Bosh sahifa darrov surilsa, eng uzun kadr | 1,7 s | **0,35 s** |
+| shu, birinchi kadrgacha | **0,06 s** | 0,42 s |
+| Xotira, bosh sahifada 10 soniyadan keyin (ilova va WebView) | **115 MB** | 125 MB |
+| Xotira, fonda, Android soʻraganidan keyin | 113 MB | **76 MB** |
+
+Bosh sahifa 2 soniyadan koʻproq oldin chiqadi, shuning uchun darrov bosgan odam orqadagi sahifa hali yuklanayotganda bosadi: bosgandan keyin koʻproq kutadi, hujjatni esa
+baribir oldinroq koʻradi. Tinch turganda protsessor oldingidek: ilova bir daqiqada 20–40 ms ishlaydi.
+
 ### Hali isbotlanmagani
 
 | Nima | Qayerda bilinadi |
@@ -559,6 +579,7 @@ egasining telefonidagi natija shundan olinadi.
 | WebView papkasi hamma ishlab chiqaruvchida bir xil nomda ekani | Bilib boʻlmaydi: shuning uchun qaror unga tayanmaydi, papka faqat kutmaslik uchun qaraladi |
 | WebView yoʻq qilinganda muharrir va boshlangan ishlar yoʻqolmasligi | 2.9, `native.test.js`, API 35 da xotira soʻralgan ssenariy (`am send-trim-memory`) |
 | Native bosh sahifa va WebView almashganda miltillash yoʻqligi, klaviatura va chetki boʻshliqlar, haqiqiy telefonda | 2.10 va 2.11, telefon (emulyator sinovlari ekranda nima borligini koʻradi, orada nima chaqnaganini emas) |
+| WebView yoʻq telefonda bosh sahifa ishlab turishi, faylni bosganda shuni aytishi, WebView qaytgach ochilishi | 2.11, `native.test.js`, API 35 (`pm disable-user`) |
 | Dialog va menyuning haqiqiy oynasi: qorongʻilashishi, oʻlchami, chetki boʻshliqlari, klaviatura (rasmlarda ular ekranning ichida chiziladi); TalkBack ovoz bilan (nomlar emulyator sinovlarida koʻrinadi) | 2.11, telefon |
 
 ### Loyiha egasi hal qiladigan savollar (2-bosqich)

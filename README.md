@@ -20,7 +20,7 @@ lotin ↔ kirill oʻgirish, eski ↔ yangi alifboga oʻtkazish.
 | `web/i18n-dict.js`, `web/i18n-core.js` | Tarjimalar: manba til — oʻzbek lotin (yangi alifbo), kirill avtomatik hosil qilinadi |
 | `app/` | Android moduli: `build.gradle.kts`, R8 qoidalari (`proguard-rules.pro`), manifest va resurslar (`src/main/`) |
 | `app/src/main/java/`, `app/src/main/kotlin/` | Android qismining Java va Kotlin kodi: WebView, fayl koʻprigi, video pleyer, tanlanganlar |
-| `Front.kt`, `PhoneHome.kt`, `HomeLook.kt` (`app/src/main/kotlin/`) | Native bosh sahifa WebView ustida: qaysi biri oldinda, native ekranlar telefondan nima soʻraydi, eski (veb) bosh sahifa qachon chiqadi. Eskisi yana bir versiya turadi: Diagnostikadagi «Eski boş sahifa» yoki yangisi ochilishda xato bilan yopilsa ([reja](docs/native-migration.md)) |
+| `Front.kt`, `PhoneHome.kt`, `HomeLook.kt`, `WarmUp.kt` (`app/src/main/kotlin/`), `WebRoom.java` | Native bosh sahifa WebView ustida: qaysi biri oldinda, native ekranlar telefondan nima soʻraydi, eski (veb) bosh sahifa qachon chiqadi, orqadagi sahifa birinchi hujjatga qachon tayyorlanadi va unga hech kim (barmoq, klaviatura, TalkBack) yetmasligi. Eskisi yana bir versiya turadi: Diagnostikadagi «Eski boş sahifa» yoki yangisi ochilishda xato bilan yopilsa ([reja](docs/native-migration.md)) |
 | `core/i18n/` | Tarjimalar Kotlinʼda: lugʻat yigʻish vaqtida `web/i18n-dict.js` dan hosil qilinadi, lotin → kirill oʻgirish, sanalar. Android kerak emas (oddiy Kotlin/JVM) |
 | `core/rules/` | Bosh sahifa qoidalari, Android sinflarisiz: fayl turi, kunlar, qidiruv, nomlar, chegaralar, qaysi kichik rasm turishi mumkin, maʼlumotning ikki nusxasini birlashtirish. Sahifa javoblari bilan bir xil |
 | `core/design/` | Dizayn tizimi Jetpack Composeʼda: ranglar, shriftlar, oʻlchamlar, soyalar, ikonkalar (veb ilovaning oʻz SVGʼlaridan) va komponentlar (`components/`). Qiymatlar veb ilovaning CSSʼi bilan test orqali bogʻlangan. Batafsil: [core/design/README.md](core/design/README.md) |
@@ -217,7 +217,7 @@ npm test
 | `tests/archive-password.test.js` | Parolli arxivlar: RAR5, RAR4, ZIP, 7z; toʻgʻri va notoʻgʻri parol, aralash va buzilgan arxivlar, notoʻgʻri paroldan keyingi xabar, arxiv oʻqilayotganda orqaga qaytish, parolning hech qayerda qolmasligi; parolsiz .rar dagi, .zip va .7z dagi buzilgan yoki notoʻgʻri ochilgan fayl koʻrsatilmasligi; «solid» RAR4 va RAR5, 4 MB dan katta fayllar, libarchive toʻxtamay aylanadigan arxiv, bir xil nomli ikki fayl. Namunalar va ularning litsenziyasi: `tests/fixtures/rar/README.md` |
 | `tests/rarunpack.test.js` | `web/rarunpack.js` brauzersiz: RAR ning oʻzi siqqan arxivlar, filtrlar, RAR4 ning 4 MB lik va RAR5 ning oʻzgaruvchan oynasi, «solid» arxivni istalgan fayldan davom ettirish, eʼlon qilingan hajmdan ortiq bayt chiqmasligi, buzilgan maʼlumotda xato bilan (osilib qolmasdan) tugashi |
 | `tests/device/smoke.test.js` | Androidʼda (emulyatorda, pastga qarang): ishga tushish, boshqa ilovadan ochish (VIEW, SEND, MediaStore URI), Ortga chaqirgan ilovaga qaytishi, soʻnggi fayllar (Telegram vaqtinchalik fayli kirmasligi), HOME va qaytish, ekran burilishi, tizim ilovani fonda toʻxtatgandan keyin ochiq hujjatga qaytish (oʻz oynasida va boshqa ilova vazifasida), Sozlamalar va «Diagnostika» oynasi; crash/ANR yoʻqligi |
-| `tests/device/native.test.js` | Native bosh sahifa: til oynasi, Sozlamalar, hujjat va qaytish, burish, jarayon oʻlimi, xotira soʻralganda muharrir, sahifa tayyor boʻlmasdan Back, sekin keladigan fayl; eski bosh sahifaga oʻtish va qaytish, ochilishda xato bilan yopilsa eskisi chiqishi |
+| `tests/device/native.test.js` | Native bosh sahifa: til oynasi, Sozlamalar, hujjat va qaytish, burish, jarayon oʻlimi, xotira soʻralganda muharrir, sahifa tayyor boʻlmasdan Back, sekin keladigan fayl, WebViewʼsiz telefon, TalkBack nimani eshitishi; eski bosh sahifaga oʻtish va qaytish, ochilishda xato bilan yopilsa eskisi chiqishi |
 | `tests/device/upgrade.test.js` | Foydalanuvchi maʼlumoti (emulyatorda): 3.12.5 dan va ombori yoʻq (3.11.0 dan oldingi) versiyadan toʻgʻridan-toʻgʻri native bosh sahifaga yangilash, tanlangan til va mavzu bilan, yozish paytida oʻldirish, oʻzbek kirill telefonda til (yangilanganda oʻzgarmaydi, yangi oʻrnatilganda kirillcha), Android zaxirasidan tiklash |
 | `tests/device/oldest.test.js` | Eng eski Androidʼda (7.0, API 24 emulyatori) ilovaning Android qismi: oʻrnatilishi, sinflarning eski tizimda yuklanishi, launcherdan va boshqa ilovadan (VIEW, SEND) ishga tushishi, toʻgʻri vazifaga (task) tushishi, Ortga, ekran burilishi; crash yoʻqligi. Sahifaning oʻzi bu yerda tekshirilmaydi (pastga qarang) |
 | `tests/device/start-time.js` | Ochilish vaqti (pastga qarang): sovuq ishga tushish va qaytish — bosh sahifa yoki PDF toʻliq koʻringuncha, ilova va WebView xotirasi, APK hajmi; boʻsh va toʻla ilovada; bitta yoki ikki versiya navbatma-navbat |
@@ -261,13 +261,14 @@ Play Marketʼdan yangisi keladi), u ilova sahifalarini ishga tushira olmaydi. Sh
 tekshiradi: paket oʻrnatiladi, sinflar eski tizimda yuklanadi, ekranlar ochiladi va toʻgʻri vazifaga tushadi, Ortga va
 ekran burilishi ishlaydi, crash yoʻq. Native bosh sahifaga WebView kerak emas, u shu yerda ham koʻriladi: Ortga, menyu, oyna, shrift. Kompilyator, R8 yoki kutubxona oʻzgarganda eski tizimda aynan shu buzilishi mumkin.
 
-- Ekran `uiautomator dump` bilan oʻqiladi: WebView sahifadagi matn va tugma nomlarini accessibility daraxtida beradi.
+- Ekranni ikkinchi kichik ilova oʻqiydi (`tests/device/reader/`, TalkBack oʻrnidagi xizmat): WebView sahifadagi matn va tugma nomlarini accessibility daraxtida beradi. U doim
+  ulangan turadi; `uiautomator dump` har qarashda ulanib-uziladi, WebView esa shunda baʼzan sahifaning bir qisminigina aytadi. `uiautomator` API 24 da va ochilish vaqtini oʻlchashda qoldi.
   Qaysi oyna ochiqligi va vazifalar `dumpsys activity` dan olinadi. Har bir kutish — muddatli soʻrov, qatʼiy `sleep` yoʻq.
 - Fayl ilovaga ikki yoʻl bilan beriladi: `tests/device/caller/` — faqat sinov uchun kichik ilova («boshqa ilova»:
   Telegram, fayl menejeri), namunani oʻz `content://` provayderidan oʻqish ruxsati bilan VIEW yoki SEND qilib yuboradi;
   yoki `adb push` + MediaStore URI + `am start --grant-read-uri-permission`.
 - Har bir ssenariydan oldin ilova toʻxtatiladi va maʼlumotlari tozalanadi (`pm clear`), oxirida logcatʼda
-  ilovaning crash yoki ANRʼi yoʻqligi tekshiriladi. Yiqilgan ssenariyning skrinshoti, `uiautomator` XML,
+  ilovaning crash yoki ANRʼi yoʻqligi tekshiriladi. Yiqilgan ssenariyning skrinshoti, ekran daraxti (XML),
   `dumpsys` va logcat `tests/device/out/failures/` ga yoziladi (CIʼda artefakt sifatida yuklanadi).
 - Interfeys tili tizim tiliga ergashadi; kutilgan yozuvlar shu til uchun `web/i18n-dict.js` dan olinadi.
 
