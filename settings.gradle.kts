@@ -37,6 +37,6 @@ include(":app")
 include(":core:i18n")     // the app's words in Kotlin: the same dictionary and alphabets as the web side
 include(":core:rules")    // lists, search, days, limits, names, merging: what the home screen decides, without Android
 include(":core:design")   // colours, type, sizes and components in Compose
-include(":feature:home")   // the home page as one screen: what it shows and what it says back, without a store
+include(":feature:home")   // the home page and Settings: what they show, what they say back, and the model behind them
 include(":gallery")         // not shipped: components laid out for screenshots
 include(":core:data")     // favourites, recent files, reading positions and settings in a native store

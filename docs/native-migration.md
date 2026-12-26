@@ -62,7 +62,7 @@ Shuning uchun:
 | Soha | Tanlov |
 |---|---|
 | Til va interfeys | Kotlin, Jetpack Compose; Activityʼlar hozirgidek qoladi (`MainActivity`, boshqa ilovadan ochilgan fayl uchun `OpenActivity`, `PlayerActivity`) |
-| Holat | ViewModel + StateFlow, coroutines |
+| Holat | oddiy sinf (`HomeModel`) + StateFlow, coroutines |
 | Maʼlumotlar | Room — soʻnggi fayllar, tanlanganlar, oʻqish joylari va sozlamalar (bitta ombor; DataStore kerak boʻlmadi) |
 | Office va muharrir | Hozirgi veb dvigatel, alohida modulda |
 | Yigʻish | Gradle, R8, sha256 yigʻindisi bilan tekshiriladigan bogʻliqliklar |
@@ -385,14 +385,21 @@ koʻrinishda ham bor. Native bosh sahifa ketma-ket ikki marta ochilishda xato bi
 |---|---|---|
 | `:core:rules` (oddiy Kotlin) | Fayl turlari, roʻyxat tartibi va kunlar, qidiruv, «betda qolgansiz» qatori, hajm, nomlar, chegaralar (40, 150, 80), qaysi rasm turishi mumkin, birlashtirish qoidalari | Sahifaning oʻzi hosil qilgan `tests/fixtures/rules.tsv` (`tests/rules.test.js` sahifani, `FixtureTest` Kotlinʼni ushlaydi); birlashtirish — tasodifiy ketma-ketliklar bilan |
 | `:core:data` | Xotiradagi holat, ombor, zaxira nusxa, tuzatish, koʻchirish | JVMʼda haqiqiy SQLite; Androidʼning oʻz SQLiteʼi — emulyatorda (`PhoneDatabaseTest`, API 24 va 35) |
-| `:feature:home` (yangi, Compose) | `HomeScreen`, `SettingsScreen`, `DiagnosticsDialog`; `HomeViewModel` bitta `StateFlow<HomeState>` beradi, ekran undan boshqa narsani bilmaydi. Bildirishnoma ikkala ekranning ustida (`AppToasts`); roʻyxatlar qaysi qidiruv uchun tuzilganini oʻzi aytadi (`HomeLists.query`); yangi roʻyxat holatga `HomeState.with` orqali kiradi; ikki marta bosishni kim toʻxtatishi `HomeEvent` da yozilgan | Birlik sinovlari; bosilgandagi javob — `gallery` ning `behaviour` qismi; butun ekran `tests/parity` da |
+| `:feature:home` (yangi, Compose) | `HomeScreen`, `SettingsScreen`, `DiagnosticsDialog`; `HomeModel` bitta `StateFlow<AppState>` beradi (ikkala ekran va bildirishnoma), ekranlar undan boshqa narsani bilmaydi. Bildirishnoma ikkala ekranning ustida (`AppToasts`); roʻyxatlar qaysi qidiruv uchun tuzilganini oʻzi aytadi (`HomeLists.query`); yangi roʻyxat holatga `HomeState.with` orqali kiradi; ikki marta bosishni kim toʻxtatishi `HomeEvent` da yozilgan | Birlik sinovlari; bosilgandagi javob — `gallery` ning `behaviour` qismi; butun ekran `tests/parity` da |
 | `:app` | `MainActivity` (qaysi ekran koʻrinadi), `WebHost`, `Bridge`, `AppFiles` (fayl tokenlari) — bitta 1400 qatorli sinfdan ajratildi | Qurilma ssenariylari |
 
 **Diagnostika.** Sahifaning xatolar jurnali `localStorage` da, sahifasiz uni oʻqib boʻlmaydi: `errlog.js` har yozganda nusxasini native tomonga
 beradi, u hajmini cheklab va qaytadan tozalab (`Journal.scrub`) saqlaydi. «Maʼlumotlar nusxasi mos» qatori endi ombor bilan zaxira nusxani solishtiradi (yozuvi oʻzgarmadi).
 
-**Bogʻliqliklar.** Bitta yangi qator: `androidx.activity` — Compose uni baribir olib keladi, biz versiyasini aniq yozamiz (`ComponentActivity`,
-ViewModel). Navigatsiya, DI va rasm yuklash kutubxonalari kerak emas: uchta ekran va 80 KB gacha fayllar.
+**`HomeModel`** Androidning `ViewModel` idan yasalmagan: oyna burilganda qayta yaratilmaydi, jarayon oʻlsa bosh sahifa boshidan ochiladi, demak saqlaydigan narsa yoʻq.
+Qoidalari Android sinflariga bogʻlanmagan, iOS da ham shu mantiq kerak boʻladi.
+- Ekranda doim ombordagi holat turadi: amal omborga boradi, natija ombordan qaytadi. Ombor rad etsa, vebdagi soʻzlar chiqadi; faylni roʻyxatdan
+  olib tashlash va sozlamalar uchun vebda ham soʻz yoʻq — yozuv yoki tugma joyida qoladi.
+- `HomeHost` ni 2.9 da `MainActivity` amalga oshiradi. Sahifa yana oldinga chiqqanda `inFront()` chaqirilishi shart: ungacha boshqa bosish qabul qilinmaydi.
+- Kichik rasmlar: faqat koʻrinib turganlari oʻqiladi, koʻzdan ketganlaridan 7 MB gacha xotirada qoladi.
+- Yangi oʻrnatilgan ilovada (`HomeStart.isNew`) sahifa kutilmaydi. Manba hali aniq boʻlmasa va roʻyxat boʻsh boʻlsa, salomlashuv oʻrniga boʻsh joy turadi.
+
+**Bogʻliqliklar.** Bitta yangi qator: `androidx.activity` — Compose uni baribir olib keladi, biz versiyasini aniq yozamiz (`ComponentActivity`). Navigatsiya, DI va rasm yuklash kutubxonalari kerak emas: uchta ekran va 80 KB gacha fayllar.
 
 **Manifest.** Compose bilan keladigan ruxsat (`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`), tashqariga ochiq `ProfileInstallReceiver`, `androidx.window`
 yozuvlari, emoji2 va lifecycle ishga tushiruvchilari `tools:node="remove"` bilan olib tashlanadi (sinab koʻrildi). `InitializationProvider` faqat profil
@@ -425,7 +432,7 @@ Har bir qadam ishlaydigan ilova qoldiradi va alohida koʻrib chiqiladi.
 | 2.4 | `ComponentActivity`, Compose (`:app` ham `compileSdk` 37.1 ga oʻtadi), R8 va manifest; koʻrinish oʻzgarmaydi | 2.5 | Hamma mavjud sinov, `check_package.py` |
 | 2.6 | Bosh sahifa ekrani, nom berish va amallar oynasi (sinov holati bilan) — tayyor: `:feature:home` | 2.2 | Butun ekran parity, `LargeTextCheck` |
 | 2.7 | Sozlamalar, til menyusi, Diagnostika — tayyor: `:feature:home`; jurnal nusxasi 2.5 da | 2.2, jurnal uchun 2.5 | Shu; Diagnostika matni — `tests/fixtures/diag.tsv` |
-| 2.8 | `HomeViewModel` va amallar: ochish, qoʻshish, nom, olib tashlash va qaytarish, tekshirish, rasmlar | 2.3, 2.6 | Birlik sinovlari |
+| 2.8 | `HomeModel` va amallar: ochish, qoʻshish, nom, olib tashlash va qaytarish, tekshirish, rasmlar | 2.3, 2.6 | Birlik sinovlari |
 | 2.9 | Hammasi `MainActivity` da birlashadi, «sahifa yoʻq boʻldi» joyi bilan; standart holatda oʻchirilgan | 2.4, 2.7, 2.8 | Qurilma ssenariylari ikkala bosh sahifada; hujjatda olib tashlab, bosh sahifada qaytarish; muharrirda matn bilan fonga oʻtish; sahifa tayyor boʻlmasdan fayl va Back |
 | 2.10 | Native bosh sahifa yoqiladi, eskisiga qaytish; TalkBack yozuvlari, jarayon oʻlimi, API 24 da native ekranlar | 2.9 | API 35 va 24; 3.13.0 ni oʻtkazib yuborgan yangilanish: 3.12.4 dan va 3.11.0 dan eskisidan toʻgʻridan-toʻgʻri |
 | 2.11 | Oʻlchovlar solishtiriladi, telefonda sinov → **3.14.0** | 2.10 | Quyidagi sonlar |
