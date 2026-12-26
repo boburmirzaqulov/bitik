@@ -104,19 +104,20 @@ private fun Char.isAsciiLetterOrDigit() = code < 128 && isLetterOrDigit()
  * Text that may take several lines, broken where a browser breaks it. Every such text of this package goes through here; one that is
  * cut with "…" is a [ClampedText] or, with a single line, a [CutText]. A screen reader gets [text] itself.
  *
- * [centred]: every line in the middle of the width it is given, which must be a fixed one (`text-align:center`).
+ * [centred]: every line in the middle of the width it is given, which must be a fixed one (`text-align:center`). [room]: how wide its place
+ * is before rounding, said by the layout before it measures the text: a line of 619.1 px goes into 619.5, not into 619.
  *
  * The marks of [withWebBreaks] are only used to find the breaks, and are not in what is drawn: the app's font has no letter for them,
  * so the line gets the height of another font (1 px more, where the style has no line height of its own), and the pair they stand
  * between loses its kerning ("-y": 1 px).
  */
 @Composable
-internal fun WrappingText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = BitikTheme.colors.ink, last: LastLine? = null, centred: Boolean = false) {
+internal fun WrappingText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = BitikTheme.colors.ink, last: LastLine? = null, centred: Boolean = false, room: ExactRoom? = null) {
     val marked = remember(text) { withWebBreaks(text) }
-    if (marked == text && last == null && !centred) return BitikText(text, style, modifier, color)          // nearly every text
+    if (marked == text && last == null && !centred && room == null) return BitikText(text, style, modifier, color)          // nearly every text
     val measurer = rememberTextMeasurer(cacheSize = 4)
     val drawn = style.browserAscent()
-    val lines = remember(measurer, text, marked, drawn, last, centred) { WebLines(measurer, text, marked, drawn, last = last, centred = centred).also { last?.of(it) } }
+    val lines = remember(measurer, text, marked, drawn, last, centred, room) { WebLines(measurer, text, marked, drawn, last = last, room = room, centred = centred).also { last?.of(it) } }
     Spacer(modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }.drawBehind { lines.draw(this, color) }.then(WebLinesElement(lines)))
 }
 
@@ -212,9 +213,22 @@ internal class WebLines(private val measurer: TextMeasurer, private val text: St
         if (it.dots != null) scope.drawText(it.dots, color, it.dotsAt)
     }
 
-    fun at(width: Int, least: Int, density: Density): Laid {
-        val room = Constraints(maxWidth = width)
-        val found = measurer.measure(marked, style, constraints = room, density = density)
+    /**
+     * How wide the text is laid out in a place of [whole] pixels, which are rounded: a pixel or two more, if it then has no line that is longer than
+     * the place really is. By [HAIR] a line may be: the widths of its letters are not rounded alike here and in a browser.
+     */
+    private fun Density.withRoom(whole: Int): Int {
+        if (room == null || most != Int.MAX_VALUE || whole == Constraints.Infinity) return whole
+        val real = room.or(whole) + HAIR
+        val more = ceil(real).toInt()
+        if (more <= whole) return whole
+        val found = measurer.measure(marked, style, constraints = Constraints(maxWidth = more), density = this)
+        return if ((0 until found.lineCount).all { found.lineEnd(it) <= real }) more else whole
+    }
+
+    fun at(place: Int, least: Int, density: Density): Laid {
+        val width = density.withRoom(place)
+        val found = measurer.measure(marked, style, constraints = Constraints(maxWidth = width), density = density)
         if (found.lineCount == 1) return Laid(measurer.measure(text, style, constraints = Constraints(minWidth = least.coerceAtMost(width), maxWidth = width), density = density))
         // As wide as its room, like every text that needs more than one line. Asked how wide it would like to be (no room
         // given: a toast asks), it has several lines only because the text itself has line breaks, and is as wide as the
@@ -239,6 +253,9 @@ internal class WebLines(private val measurer: TextMeasurer, private val text: St
     /** As high as [most] lines, when that is said: the covers of a row are equal. Not `minLines`: Compose keeps that height for the whole app without looking at the font scale, and takes its own sp for it. */
     fun leastHeight(density: Density): Int = if (most == Int.MAX_VALUE) 0 else measurer.measure("\n".repeat(most - 1), style, density = density).size.height
 }
+
+/** By how many pixels a long line comes out longer than in a browser, seen at 49 letters: .29. */
+private const val HAIR = .35f
 
 /** [text] with a line break where [marked], the same text with the marks of [withWebBreaks], begins a line ([starts]). */
 internal fun withHardBreaks(text: String, marked: String, starts: List<Int>): String = buildString(text.length + starts.size) {
@@ -533,7 +550,7 @@ internal fun letterHeight(style: TextStyle): Int {
  * [begins]: where the text really begins, from the pixel it was put on; read while drawing. Every line of a sum that ends in .4 may be
  * rounded otherwise than one that ends in .0.
  *
- * Lines that are not moved alike are drawn one by one, each cut out at its box: with a `line-height` of 1.25 and more, which all texts
+ * Lines that are not moved alike are drawn apart, each run of them cut out at its boxes: with a `line-height` of 1.25 and more, which all texts
  * of more than one line here have, no letter reaches out of that.
  */
 @Composable
@@ -548,8 +565,13 @@ internal fun Modifier.summedLines(style: TextStyle, begins: () -> Float = { 0f }
         val shifts = FloatArray(lines) { lineShift(it, exact, whole, letters, from) }
         if (shifts.all { it == 0f }) drawContent()
         else if (shifts.all { it == shifts[0] }) translate(top = shifts[0]) { this@drawWithContent.drawContent() }
-        else for (i in shifts.indices) translate(top = shifts[i]) {
-            clipRect(left = -size.width, top = i * whole, right = 2 * size.width, bottom = (i + 1) * whole) { this@drawWithContent.drawContent() }
+        else {
+            var i = 0
+            while (i < lines) {          // those next to each other that are moved alike at once: a journal has hundreds of lines
+                val first = i
+                while (i < lines && shifts[i] == shifts[first]) i++
+                translate(top = shifts[first]) { clipRect(left = -size.width, top = first * whole, right = 2 * size.width, bottom = i * whole) { this@drawWithContent.drawContent() } }
+            }
         }
     }
 }
@@ -570,10 +592,11 @@ internal fun Modifier.browserLines(style: TextStyle): Modifier {
 
 /**
  * How many pixels line [line] (from 0) of a text with lines [whole] pixels apart is moved, to stand where a browser rounds it to with lines
- * [exact] apart round [letters] pixels of letters, in a text that begins [begins] of a pixel behind the pixel it was put on.
+ * [exact] apart round [letters] pixels of letters, in a text that begins [begins] of a pixel behind the pixel it was put on. Lines lower than their
+ * letters reach out of the text above it in a browser; Compose makes the first one so much higher.
  */
 internal fun lineShift(line: Int, exact: Float, whole: Float, letters: Int, begins: Float = 0f): Float =
-    (begins + line * exact + halfLeading(exact, letters)).roundToInt() - (line * whole + halfLeading(whole, letters))
+    (begins + line * exact + halfLeading(exact, letters)).roundToInt() - (line * whole + halfLeading(whole, letters).coerceAtLeast(0))
 
 /** The height of a line of [style] in pixels, with its fraction: what a browser adds up, cut down to the 64ths of a pixel it counts in. */
 internal fun Density.exactLine(style: TextStyle): Float = floor(style.lineHeight.value * style.fontSize.toPx() * 64 + .01f) / 64

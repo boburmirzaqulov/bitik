@@ -56,7 +56,7 @@ internal fun DialogStage(onDismissRequest: () -> Unit, place: Alignment, margin:
 
 /** What is in the window: the way out, the content over it, and toasts over both. */
 @Composable
-private fun DialogLayer(onDismissRequest: () -> Unit, place: Alignment, margin: Dp, content: @Composable () -> Unit) {
+internal fun DialogLayer(onDismissRequest: () -> Unit, place: Alignment, margin: Dp, content: @Composable () -> Unit) {
     val dismiss by rememberUpdatedState(onDismissRequest)
     val panel = remember { ExactHeight() }
     Box(Modifier.fillMaxSize()) {
@@ -82,7 +82,7 @@ private fun Modifier.inTheMiddle(panel: ExactHeight) = layout { measurable, cons
 }
 
 /** Where a [DialogPanel] tells the window around it how high it is before rounding. */
-private val LocalPanelHeight = compositionLocalOf<ExactHeight?> { null }
+internal val LocalPanelHeight = compositionLocalOf<ExactHeight?> { null }
 
 /** What a dialog leaves free around and inside itself; `@media (max-height:430px)` packs it tighter. */
 internal class DialogRoom private constructor(val margin: Dp, val paddingH: Dp, val paddingV: Dp, val gap: Dp) {
@@ -117,21 +117,26 @@ fun DialogPanel(title: String, modifier: Modifier = Modifier, screen: Dp = Dp.Un
 
 @Composable
 private fun DialogPanel(title: String, modifier: Modifier, room: DialogRoom, screen: Dp, content: @Composable () -> Unit) {
-    val colors = BitikTheme.colors
-    val shape = BitikTheme.shapes.dialog
     // Not a Column with paddings and `spacedBy`: the paddings above and below and the gaps (18 and 12 dp: 47.25 and 31.5 px at 2.625)
     // are added to the parts before anything is rounded, as a browser does it. A part that knows its height before rounding says so.
     val exact = remember { ExactRoom() }
     PixelRows(
-        modifier.semantics { paneTitle = title }.widthIn(max = BitikDimens.dialog.maxWidth).fillMaxWidth()
-            .bitikShadow(BitikTheme.shadows.dialog, shape).background(colors.chrome, shape)
-            .clip(shape).verticalScroll(rememberScrollState())          // clip: what scrolls must not show in the corners
-            .then(if (screen == Dp.Unspecified) Modifier.padding(horizontal = room.paddingH) else Modifier.betweenEdges(screen, room, exact)),
+        modifier.panel(title, BitikDimens.dialog.maxWidth, screen, room, exact),
         gap = room.gap, top = room.paddingV, bottom = room.paddingV, told = LocalPanelHeight.current,
     ) {
         WrappingText(title, BitikTheme.type.dialogTitle, Modifier.semantics { heading() })
         CompositionLocalProvider(LocalExactWidth provides exact, content = content)
     }
+}
+
+/** `.dlg`: how wide a panel is, what it looks like, that it scrolls, and its horizontal paddings. */
+@Composable
+internal fun Modifier.panel(title: String, most: Dp, screen: Dp, room: DialogRoom, exact: ExactRoom): Modifier {
+    val shape = BitikTheme.shapes.dialog
+    return semantics { paneTitle = title }.widthIn(max = most).fillMaxWidth()
+        .bitikShadow(BitikTheme.shadows.dialog, shape).background(BitikTheme.colors.chrome, shape)
+        .clip(shape).verticalScroll(rememberScrollState())          // clip: what scrolls must not show in the corners
+        .then(if (screen == Dp.Unspecified) Modifier.padding(horizontal = room.paddingH) else Modifier.betweenEdges(screen, most, room, exact))
 }
 
 /**
@@ -151,22 +156,22 @@ annotation class ForPreviews
 fun DialogContentRoom(screen: Dp, content: @Composable () -> Unit) {
     val exact = remember { ExactRoom() }
     Layout({ CompositionLocalProvider(LocalExactWidth provides exact, content = content) }) { measurables, _ ->
-        val (from, to) = panelContent(screen.toPx(), DialogRoom.Usual, exact)
+        val (from, to) = panelContent(screen.toPx(), BitikDimens.dialog.maxWidth, DialogRoom.Usual, exact)
         val placed = measurables.map { it.measure(Constraints.fixedWidth(to - from)) }
         layout(to - from, placed.sumOf { it.height }) { var y = 0; for (p in placed) { p.place(0, y); y += p.height } }
     }
 }
 
-/** [contentEdges] of a dialog in a [window] so many pixels wide; tells [exact] how far they are apart before rounding. */
-private fun Density.panelContent(window: Float, room: DialogRoom, exact: ExactRoom): Pair<Int, Int> {
-    val panel = min(BitikDimens.dialog.maxWidth.toPx(), window - 2 * room.margin.toPx())
+/** [contentEdges] of a dialog in a [window] so many pixels wide, [most] wide itself at most; tells [exact] how far they are apart before rounding. */
+private fun Density.panelContent(window: Float, most: Dp, room: DialogRoom, exact: ExactRoom): Pair<Int, Int> {
+    val panel = min(most.toPx(), window - 2 * room.margin.toPx())
     exact.px = panel - 2 * room.paddingH.toPx()
     return contentEdges(window, panel, room.paddingH.toPx())
 }
 
 /** The horizontal paddings of the panel, with the place of the panel's edge in mind. */
-private fun Modifier.betweenEdges(screen: Dp, room: DialogRoom, exact: ExactRoom) = layout { measurable, constraints ->
-    val (from, to) = panelContent(screen.toPx(), room, exact)
+private fun Modifier.betweenEdges(screen: Dp, most: Dp, room: DialogRoom, exact: ExactRoom) = layout { measurable, constraints ->
+    val (from, to) = panelContent(screen.toPx(), most, room, exact)
     if (constraints.hasBoundedWidth) {
         val content = measurable.measure(constraints.offset(horizontal = -(constraints.maxWidth - (to - from))))
         layout(constraints.maxWidth, content.height) { content.place(from, 0) }

@@ -107,7 +107,7 @@ internal class ExactHeight {
     /** For the panel of a dialog, whose place follows from its height: the room in whose middle it will stand. Its parent says it before it measures the panel. */
     var room: Int? = null
     /** How many pixels a thing [exact] pixels high is painted: from its rounded upper edge to its rounded lower one, if it knows them. */
-    fun painted(exact: Float): Int = room?.let { val top = (it - exact) / 2; (top + exact).roundToInt() - top.roundToInt() } ?: exact.roundToInt()
+    fun painted(exact: Float): Int = room?.let { val top = (it - exact) / 2; (top + exact).roundToInt() - top.roundToInt() } ?: (begins + exact).roundToInt()
 
     fun tell(exact: Float, measured: Int) { spare = exact - measured }
     fun putAt(exact: Float, pixel: Int) { begins = (exact - pixel).coerceIn(-.5f, .5f) }
@@ -220,7 +220,9 @@ private class PixelRowsLayout(private val gap: Dp, private val aboveBottom: Dp?,
 
     override fun MeasureScope.fill(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val upwards = aboveBottom != null
-        val places = RowPlaces(gap.toPx(), if (aboveBottom != null) aboveBottom.toPx() else top.toPx(), upwards)
+        // rows in rows (a card on a page) begin where those around them say, which may be a part of a pixel behind this layout's own
+        val from = if (upwards) 0f else told?.begins ?: 0f
+        val places = RowPlaces(gap.toPx(), if (aboveBottom != null) aboveBottom.toPx() else from + top.toPx(), upwards)
         val begin = if (upwards) places.edge else 0
         val tops = IntArray(measurables.size)
         val placed = arrayOfNulls<Placeable>(measurables.size)
@@ -237,7 +239,7 @@ private class PixelRowsLayout(private val gap: Dp, private val aboveBottom: Dp?,
             tops[i] = if (upwards) places.end else edge
         }
         val topEdge = if (upwards) places.end else 0
-        val exact = if (upwards) abs(places.exactEnd - begin) else places.exactEnd + bottom.toPx()
+        val exact = if (upwards) abs(places.exactEnd - begin) else places.exactEnd + bottom.toPx() - from
         val height = if (upwards) abs(places.end - begin) else told?.painted(exact) ?: exact.roundToInt()
         told?.tell(exact, height)
         return layout(constraints.maxWidth, constraints.constrainHeight(height)) { placed.forEachIndexed { i, row -> row!!.place(0, tops[i] - topEdge) } }

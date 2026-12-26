@@ -154,9 +154,8 @@ private fun SheetsBeside() {
         val high = max(home.firstRunTileHeight.toPx(), 6 * BitikType.firstRunTile.fontSize.toPx())
         val inside = line.roundToPx() + home.firstRunTilePadding.toPx()
         val wide = words.map { max(home.firstRunTileWidth.toPx(), tagWidth(it, 0f, home.firstRunTagPaddingH.toPx()) + 2 * inside).coerceAtMost(constraints.maxWidth.toFloat()) }
-        val lines = mutableListOf(mutableListOf(0))
+        val lines = wrapped(wide, gap, constraints.maxWidth.toFloat()).map { it.toList() }
         fun long(line: List<Int>) = line.sumOf { wide[it].toDouble() }.toFloat() + gap * (line.size - 1)
-        for (i in 1..sheets.lastIndex) if (long(lines.last() + i) <= constraints.maxWidth) lines.last() += i else lines += mutableListOf(i)
         val all = lines.size * high + (lines.size - 1) * gap
         told.tell(all, all.roundToInt())
         val placed = lines.flatMapIndexed { n, line ->

@@ -41,14 +41,15 @@ val LocalDialogsInPlace = staticCompositionLocalOf { false }
 @Composable
 private fun InPlace(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize().background(BitikTheme.colors.dialogScrim)) { content() }
 
-/** A popup in the theme it is opened from. */
+/** A popup in the theme it is opened from. In [LocalDialogsInPlace] it fills the screen, whatever its [positionProvider] says: all of the app's do that, and place what is in them. */
+@OptIn(ForPreviews::class)
 @Composable
 fun BitikPopup(
     positionProvider: PopupPositionProvider,
     onDismissRequest: (() -> Unit)? = null,
     properties: PopupProperties = PopupProperties(),
     content: @Composable () -> Unit,
-) = Popup(positionProvider, onDismissRequest, properties, inheritedTheme(content))
+) = if (LocalDialogsInPlace.current) Box(Modifier.fillMaxSize()) { content() } else Popup(positionProvider, onDismissRequest, properties, inheritedTheme(content))
 
 @Composable
 private fun inheritedTheme(content: @Composable () -> Unit): @Composable () -> Unit {
