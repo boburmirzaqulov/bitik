@@ -34,9 +34,9 @@ import uz.bitik.rules.limitedName
 import uz.bitik.rules.ownCopyAddress
 import uz.bitik.rules.ownCopyFolder
 
-/** Everything that is on the screen: one of the two pages, and the toast above both. */
+/** Everything that is on the screen: one of the two pages, and the toast above both. [language]: before all that; while it is there, it stands in the place of the pages. */
 @Immutable
-data class AppState(val home: HomeState, val settings: SettingsState, val inSettings: Boolean = false, val toast: AppToast? = null)
+data class AppState(val home: HomeState, val settings: SettingsState, val inSettings: Boolean = false, val toast: AppToast? = null, val language: LanguageState? = null)
 
 /**
  * What the home page and Settings do: between the store ([HomeStore]), the phone ([HomeHost]) and the two screens, which draw [state] and answer with events.
@@ -53,7 +53,7 @@ class HomeModel(
 ) {
     /** One thing that fails does not end the others. It ends with the scope that was given. */
     private val scope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
-    private val shown = MutableStateFlow(AppState(HomeState(start.lang), SettingsState(start.lang, start.theme, version = start.version)))
+    private val shown = MutableStateFlow(AppState(HomeState(start.lang), SettingsState(start.lang, start.theme, version = start.version), language = if (start.asksLanguage) LanguageState(start.lang, ready = false) else null))
     val state: StateFlow<AppState> get() = shown
 
     /** What the lists are made of besides the store. [round] is another one when the day may have changed. */
@@ -86,8 +86,10 @@ class HomeModel(
         val lists = if (!known) null else (attempt("lists") {
             withContext(reading) { homeLists(library.recent, library.favourites, library.positions, asked.missing, asked.query, clock.now(), clock.zone(), lang) }
         } ?: return).takeUnless { it.firstRun && !library.isSource && !start.isNew }          // not known is not "no files": no welcome
+        val window = languageWindow(library, lang)
         show {
             copy(
+                language = window,
                 // the words change with the lists, all at once
                 home = home.copy(lang = lang).let { if (lists == null) it.copy(lists = null) else it.with(lists) },
                 settings = settings.copy(
@@ -95,6 +97,32 @@ class HomeModel(
                     nightReading = stored.nightReading, keepAwake = stored.keepAwake, filePictures = stored.filePictures,
                 ),
             )
+        }
+    }
+
+    // ---------------------------------------------------------------- the first question
+
+    private var asksLanguage = start.asksLanguage
+    private var picked: Lang? = null
+    private var answering = false
+
+    /** There until a language is stored, whoever stores it: the editor of a document that was opened first has a menu too. It goes together with the words of the page under it. */
+    private fun languageWindow(library: HomeLibrary, lang: Lang): LanguageState? {
+        if (!asksLanguage) return null
+        if (Lang.ofCode(library.settings.language) == null) return if (library.isWhole) LanguageState(picked ?: lang) else shown.value.language
+        asksLanguage = false
+        attempt("language") { host.languageIsChosen() }
+        return null
+    }
+
+    /** Not this time: the store cannot be read, or did not take the answer, and nobody is to stand before a door that does not open. The next start asks again. */
+    private fun notAsked() { asksLanguage = false; show { copy(language = null) } }
+
+    fun on(event: LanguageEvent) {
+        val now = shown.value.language?.takeIf { it.ready && !answering } ?: return
+        when (event) {
+            is LanguageEvent.Picked -> { picked = event.lang; show { copy(language = now.copy(lang = event.lang)) } }
+            LanguageEvent.Continue -> { answering = true; scope.launch { if (!change { store.choose(Choice.Language(now.lang.code)) }) notAsked() } }
         }
     }
 
@@ -109,7 +137,7 @@ class HomeModel(
     /** The phone's language, clock or time zone is another one. */
     fun phoneChanged() { asked.value = asked.value.copy(round = asked.value.round + 1) }
 
-    /** Back closes what is uppermost. false: nothing is, and the app goes to the background. */
+    /** Back closes what is uppermost. false: nothing is, and the app goes to the background; so it does from [LanguageState], where leaving chooses nothing. */
     fun back(): Boolean {
         val s = shown.value
         when {
@@ -171,7 +199,7 @@ class HomeModel(
             is HomeEvent.PictureInSight -> pictures.inSight(event.key)
             is HomeEvent.PictureOutOfSight -> pictures.outOfSight(event.key)
             is HomeEvent.Searching -> searching = event.on
-            else -> if (!shown.value.inSettings) onPage(event)          // a finger that was still down when the page went
+            else -> if (!shown.value.inSettings && shown.value.language == null) onPage(event)          // a finger that was still down when the page went
         }
     }
 
@@ -452,6 +480,7 @@ class HomeModel(
     // Last: on a scope that begins at once (Dispatchers.Main.immediate) these run now, and need all of the above.
     init {
         scope.launch { waitForPage() }
+        if (asksLanguage) scope.launch { delay(STORE_COMES_MS); if (shown.value.language?.ready == false) notAsked() }
         scope.launch { combine(store.changes, asked, ::Pair).conflate().collectLatest { (library, asked) -> makeLists(library, asked) } }
         scope.launch { store.changes.collectLatest(::indexPictures) }
         scope.launch { store.changes.collectLatest { keepPictures() } }
@@ -466,6 +495,8 @@ class HomeModel(
         const val AWAY_MS = 2_000L
         /** A file in the cloud may never come. */
         const val OPEN_MS = 20_000L
+        /** Longer than PageStore gives it for a page: after that the home page comes without a question. */
+        const val STORE_COMES_MS = 4_000L
         const val UNDO_MS = 5_000L
         /** As on the web: a little longer than the toast is seen. */
         const val UNDO_OVER_MS = 5_500L

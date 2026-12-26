@@ -24,6 +24,8 @@ import uz.bitik.gallery.parity.parityLang
 import uz.bitik.gallery.parity.settings
 import uz.bitik.home.Diagnostics
 import uz.bitik.home.JournalEntry
+import uz.bitik.home.LanguageScreen
+import uz.bitik.home.LanguageState
 import uz.bitik.home.SettingsScreen
 import uz.bitik.home.SettingsState
 import uz.bitik.home.SettingsWindow
@@ -47,6 +49,7 @@ private fun Sheet(say: Say, about: Diagnostics, height: Dp) = InPlace(height) {
 
 internal val SETTINGS_SAMPLES = listOf(
     Sample("SettingsScreen", whole = true) { Page(settings()) },
+    Sample("LanguageScreen", whole = true) { InPlace(1000.dp) { LanguageScreen(LanguageState(checkNotNull(Lang.ofCode(parityLang()))), {}, insets = WindowInsets()) } },
     Sample("LanguageMenu", whole = true) { say -> InPlace(800.dp) { LanguageMenu(say("Ilova tili"), Lang.entries.map { LanguageChoice(it.label, BitikFlags.Uz) }, 3, {}, {}, remember { MenuAnchor() }, WindowInsets()) } },
     Sample("DiagnosticsDialog", whole = true) { say -> Sheet(say, HEALTHY, 2400.dp) },
     Sample("DiagnosticsDialog on a low screen", whole = true) { say -> Sheet(say, WITH_ERRORS, 320.dp) },

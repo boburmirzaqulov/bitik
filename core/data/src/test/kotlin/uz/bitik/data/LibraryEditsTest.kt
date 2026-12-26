@@ -128,6 +128,15 @@ class LibraryEditsTest {
 
     @Test fun `nothing is known before the files are read`() {
         val s = LibraryStore(StoreFiles(File(root, "n.db"), File(root, "n.copy"), File(root, "n.aside"), { testDatabase(it) }, ::TestPlainFile), { _, _ -> }, { 1L }) { _, _ -> }
-        assertFalse(s.library.value.read); s.load(); assertTrue(s.library.value.read); assertFalse(s.library.value.moved)
+        assertFalse(s.library.value.read); s.load(); assertTrue(s.library.value.read && s.library.value.whole); assertFalse(s.library.value.moved)
+        val ill = LibraryStore(StoreFiles(File(root, "i.db"), File(root, "i.copy"), File(root, "i.aside"), { error("no disk") }, ::TestPlainFile), { _, _ -> }, { 1L }) { _, _ -> }
+        ill.load(); assertTrue(ill.library.value.read); assertFalse(ill.library.value.whole)
+        LibraryEdits(ill).set(WebSetting.THEME, "dark"); assertFalse(ill.library.value.whole)
+    }
+
+    @Test fun `a language that is chosen before the first page has spoken stays when it does`() {
+        assertFalse(p.moved()); assertTrue(edits.set(WebSetting.LANGUAGE, "kaa")); assertTrue(p.store.library.value.whole)
+        p.store.move(emptyMap()); assertTrue(p.moved()); assertEquals("kaa", p.store.library.value.setting(WebSetting.LANGUAGE)); assertTrue(p.store.library.value.whole)
+        p.run(); assertTrue(p.start().store.library.value.whole); assertEquals("kaa", p.store.library.value.setting(WebSetting.LANGUAGE))
     }
 }

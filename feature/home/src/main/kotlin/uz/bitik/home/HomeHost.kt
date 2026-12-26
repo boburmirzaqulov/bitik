@@ -34,10 +34,13 @@ interface HomeHost {
     /** false: the clipboard did not take it. */
     fun copy(text: String): Boolean
 
-    /** The phone's language now, a BCP 47 tag. */
+    /** The phone's language now, as `Lang.phone` of :core:i18n has it. */
     fun phoneLanguage(): String?
     /** The page did not come in time: the next start need not wait for it. To be remembered. */
     fun pageIsLate()
+
+    /** The language is chosen: nobody is to be asked any more ([HomeStart.asksLanguage]). To be remembered. */
+    fun languageIsChosen()
 
     /** For the journal. [place]: a word of the app's own, [what]: the class of the error and the line of the app. */
     fun failed(place: String, what: String)
@@ -68,6 +71,8 @@ class HomeStart(
     val lang: Lang, val theme: ThemeChoice,
     /** There has never been a page here whose storage could know of files: an empty store is really empty. */
     val isNew: Boolean,
+    /** A new user has not chosen a language yet: that comes before everything else ([LanguageState]). false for whoever had Bitik before, and when it is not known. */
+    val asksLanguage: Boolean,
     /** A page was late once ([HomeHost.pageIsLate]). */
     val pageWasLate: Boolean,
 )

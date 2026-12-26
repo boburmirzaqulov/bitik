@@ -13,9 +13,10 @@ import java.util.concurrent.TimeUnit
 /**
  * All the store holds at one moment. [moved]: the store is the source. Until then the lists are the best that could be found
  * and may lack something: an empty one must not be shown as "no files yet". [read]: the files have been looked at; before that
- * nothing is known at all, not even the settings.
+ * nothing is known at all, not even the settings. [whole]: the database is among what was read. Without it a value that is missing may only
+ * not be known.
  */
-class Library internal constructor(internal val values: Map<String, Value>, val moved: Boolean, val read: Boolean = true) {
+class Library internal constructor(internal val values: Map<String, Value>, val moved: Boolean, val read: Boolean = true, val whole: Boolean = false) {
     private fun rows(key: String) = values[key]?.text?.let { WebMapper.map(key, it).rows }
 
     val recentFiles by lazy { (rows(WebKeys.RECENT) as Rows.Recent?)?.rows.orEmpty().mapNotNull { it.toModel() }.filterNot { isTemporaryFile(it.uri) } }
@@ -223,7 +224,7 @@ class LibraryStore internal constructor(
                 before += main.before
             }
             val all = found.values + own
-            state.value = Library(all, found.moved)
+            state.value = Library(all, found.moved, whole = reachable)
             if (found.moved) onChange(all.mapValues { it.value.revision })
             // what 3.12 left is not touched before the page has spoken, but what was put together from a damaged file is written down
             if (main != null) dirty += if (found.moved || aside != null) all.keys.filter { main.keys.getValue(it).value != all[it] } else own.keys
@@ -305,7 +306,7 @@ class LibraryStore internal constructor(
     // ---------------------------------------------------------------- small things
 
     private fun put(new: Map<String, Value>, moved: Boolean) {
-        state.value = Library(state.value.values + new, moved)
+        state.value = Library(state.value.values + new, moved, whole = reachable)
         dirty += new.keys
         behind = true
         if (moved) onChange(new.mapValues { it.value.revision })

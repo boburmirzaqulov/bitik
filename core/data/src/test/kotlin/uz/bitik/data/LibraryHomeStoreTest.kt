@@ -109,6 +109,7 @@ class LibraryHomeStoreTest {
             override fun copy(text: String) = true
             override fun phoneLanguage() = "uz-UZ"
             override fun pageIsLate() {}
+            override fun languageIsChosen() {}
             override fun failed(place: String, what: String) { wrong += "$place $what" }
         }
         private val pictures = object : PictureFiles {
@@ -117,7 +118,7 @@ class LibraryHomeStoreTest {
             override fun clear() { files.clear() }
         }
         val model = HomeModel(
-            LibraryHomeStore(p.store), host, pictures, HomeStart("1", Lang.UZ, ThemeChoice.System, isNew = false, pageWasLate = false),
+            LibraryHomeStore(p.store), host, pictures, HomeStart("1", Lang.UZ, ThemeChoice.System, isNew = false, asksLanguage = false, pageWasLate = false),
             CoroutineScope(StandardTestDispatcher(time) + Job()), StandardTestDispatcher(time), StandardTestDispatcher(time),
             object : HomeClock { override fun now() = began + time.currentTime; override fun elapsed() = time.currentTime; override fun zone(): TimeZone = TimeZone.getTimeZone("Asia/Tashkent") },
         )
