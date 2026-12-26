@@ -8,7 +8,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Private copies of favourites that the page no longer names: none is deleted at its word, and none stays for ever. */
+/** Private copies of favourites that no list names any longer: none is deleted for that alone, and none stays for ever. */
 class FavCopiesTest {
     @get:Rule val folder = TemporaryFolder()
     private lateinit var root: File
@@ -20,7 +20,7 @@ class FavCopiesTest {
 
     private fun copy(id: String, age: Long = 8 * day) = File(root, id).let { d -> d.mkdirs(); File(d, "Maxfiy.pdf").writeText("matn $id"); d.setLastModified(now - age) }
     private fun names(dir: File) = dir.list().orEmpty().sorted()
-    private fun prune(vararg keep: String, known: String = "") = FavCopies.prune(root, aside, keep.toSet(), known, now)
+    private fun prune(vararg keep: String) = FavCopies.prune(root, aside, keep.joinToString("") { "[content://uz.bitik.muharrir.fav/$it/Maxfiy.pdf]" }, now)
 
     @Test fun `what is not named is set aside, and deleted a month later`() {
         for (id in listOf("a1", "b2", "c3")) copy(id)
@@ -40,11 +40,9 @@ class FavCopiesTest {
         assertEquals(FavCopies.Pruned(0, 0, 1), prune("a1", "b2")); assertEquals(listOf("a1", "b2"), names(root)); assertEquals(emptyList<String>(), names(aside))
     }
 
-    @Test fun `copies of the last good list stay where they are, however long`() {
-        copy("a1"); copy("b2"); copy("c3"); prune("a1", "b2"); now += 60 * day
-        val known = """[{"uri":"content://uz.bitik.muharrir.fav/b2/Maxfiy.pdf"},{"uri":"content://uz.bitik.muharrir.fav/c3/Maxfiy.pdf"}]"""
-        assertEquals("c3 was set aside before", FavCopies.Pruned(0, 1, 0), prune("a1", known = known))
-        assertEquals(listOf("a1", "b2", "c3"), names(root))
+    @Test fun `a name is a whole name`() {
+        for (id in listOf("a1", "a12", "1")) copy(id)
+        assertEquals(FavCopies.Pruned(2, 0, 0), prune("a12")); assertEquals(listOf("a12"), names(root))
     }
 
     @Test fun `a copy that is being made is left alone`() {
@@ -56,12 +54,5 @@ class FavCopiesTest {
         assertEquals(FavCopies.Pruned(0, 0, 0), prune("a1"))
         copy("a1"); aside.parentFile!!.mkdirs(); aside.writeText("not a folder")
         assertEquals(FavCopies.Pruned(0, 0, 0), prune()); assertTrue(File(root, "a1/Maxfiy.pdf").isFile)
-    }
-
-    @Test fun `ids are read from whole addresses only`() {
-        val own = "content://uz.bitik.muharrir.fav/"
-        assertEquals(setOf("00ff", "a1"), FavCopies.ids(listOf(own + "00ff/Maxfiy%20nom.pdf", "content://docs/1", own + "a1/a.pdf")))
-        for (bad in listOf(null, "", 5, own, own + "00ff", own + "/a.pdf", own + "a/b/c.pdf")) assertEquals("$bad", null, FavCopies.ids(listOf(own + "a1/a.pdf", bad)))
-        assertEquals(emptySet<String>(), FavCopies.ids(emptyList<Any>()))
     }
 }

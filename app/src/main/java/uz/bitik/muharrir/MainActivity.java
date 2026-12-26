@@ -149,6 +149,7 @@ public class MainActivity extends Activity {
         setContentView(root);
         setupEdgeToEdge();
         setupBack();
+        StoreHost.start(this);
         host.start();
         // the application is told of every change of the phone's settings, this screen not always: see syncText
         textWatch = new ComponentCallbacks() {
@@ -530,7 +531,7 @@ public class MainActivity extends Activity {
     }
 
     private void handleBack() {
-        if (!host.page.isReady()) Log.i("Bitik", "back: the home page is not ready");          // the emulator tests want to know that they were quick enough
+        if (!host.page.isReady() && !onEditor) Log.i("Bitik", "back: the home page is not ready");          // the emulator tests want to know that they were quick enough
         host.page.ask("window.bitikBack ? window.bitikBack() : false", value -> {
             if ("true".equals(value)) return;
             if (host.goBack()) return;
@@ -561,6 +562,12 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         host.page.tell("window.bitikFlush && window.bitikFlush()");
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        StoreHost.flush();
     }
 
     @Override

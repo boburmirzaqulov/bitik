@@ -11,9 +11,9 @@ import android.widget.TextView;
  * "The other app". Started by the test harness with extras, it hands one bundled sample to Bitik the way
  * a messenger does: an implicit VIEW or SEND intent limited to Bitik's package, with a read grant and
  * without FLAG_ACTIVITY_NEW_TASK, so Bitik's screen lands in this task.
- *   am start -n uz.bitik.devtest/.Caller --es file qidiruv.pdf [--es action send] [--es source telegram] [--ez persist true]
+ *   am start -n uz.bitik.devtest/.Caller --es file qidiruv.pdf [--es action send] [--es source telegram] [--ez persist true] [--ei long 1200]
  * "telegram" serves the file from an authority Bitik treats as a temporary source; "persist" lets Bitik keep
- * the permission, as the system file picker does.
+ * the permission, as the system file picker does; "long" gives the file a display name with that many letters before its own.
  */
 public class Caller extends Activity {
     static String mimeOf(String n) {
@@ -47,7 +47,7 @@ public class Caller extends Activity {
         String file = in.getStringExtra("file");
         if (file == null) return;                         // started from the launcher: just show this screen
         String auth = "telegram".equals(in.getStringExtra("source")) ? "uz.bitik.devtest.telegram" : "uz.bitik.devtest.files";
-        Uri uri = Uri.parse("content://" + auth + "/" + Uri.encode(file));
+        Uri uri = Uri.parse("content://" + auth + "/" + Uri.encode(file) + (in.hasExtra("long") ? "?long=" + in.getIntExtra("long", 0) : ""));
         String mime = mimeOf(file);
         Intent i;
         if ("send".equals(in.getStringExtra("action"))) {

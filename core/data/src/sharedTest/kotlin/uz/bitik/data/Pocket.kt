@@ -19,7 +19,7 @@ internal class Pocket(val dir: File, private val plain: (File) -> PlainFile, pri
     fun start(): Pocket {
         kill()
         failed = ArrayList()
-        val f = StoreFiles(main, second, aside, { if (it == main) onStep("open"); open(it) }, plain, { onStep(it) })
+        val f = StoreFiles(main, second, aside, { if (it == main) onStep("open"); open(it) }, plain, { now }, { onStep(it) })
         files = f
         store = LibraryStore(f, { ms, work -> synchronized(waiting) { waiting += (now + ms) to work } }, { now }) { place, e -> synchronized(failed) { failed += "$place ${e.message?.take(120)}" } }
         store.load()

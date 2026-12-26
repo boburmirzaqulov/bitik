@@ -1,11 +1,12 @@
 package uz.bitik.muharrir;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 
 import java.util.HashMap;
 import java.util.Map;
 
-/** Native-side strings. The language is chosen in the web UI and stored here via the bridge. */
+/** Native-side strings. Their language is not a choice of its own: StoreHost writes here what Lang.pick made of the user's. */
 final class I18n {
     private I18n() { }
 
@@ -49,6 +50,7 @@ final class I18n {
     }
 
     static void setLang(Context c, String lang) {
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("lang", lang).apply();
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (!lang.equals(p.getString("lang", ""))) p.edit().putString("lang", lang).apply();
     }
 }

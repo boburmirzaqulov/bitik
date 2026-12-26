@@ -332,10 +332,9 @@ test('index and files out of step after a crash: missing files forgotten, old or
   const pic = Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10, 0x4A, 0x46, 0x49, 0x46]);
   const A = 'a'.repeat(24), B = 'b'.repeat(24), C = 'c'.repeat(24), D = 'd'.repeat(24);
   const idx = { [keyOf('qidiruv.pdf')]: { id: A, t: 1, k: 'c' }, [keyOf('normal.pdf')]: { id: B, t: 1, k: 'c' } };
-  const n = await openNative(browser, { seed: EVENTS + favJs(['qidiruv.pdf', 'normal.pdf']) + `localStorage.setItem('bitik.thumbs.v1', ${JSON.stringify(JSON.stringify(idx))});` });
-  // (the stand-in's disk is filled before the page asks: the start-up sweep runs a moment after load)
-  n.put(B, pic, 300); n.put(C, pic, 300); n.put(D, pic, 1);
-  await n.page.reload(); await n.page.waitForTimeout(1000);
+  const n = await openNative(browser, { seed: EVENTS + favJs(['qidiruv.pdf', 'normal.pdf']) + `localStorage.setItem('bitik.thumbs.v1', ${JSON.stringify(JSON.stringify(idx))});`,
+    disk: [[B, pic, 300], [C, pic, 300], [D, pic, 1]] });
+  await n.page.waitForTimeout(1000);          // the start-up sweep runs a moment after load
   assert.equal(await src(n.page, keyOf('qidiruv.pdf')), '', 'its file is gone: forgotten');
   assert.equal(await src(n.page, keyOf('normal.pdf')), '/__thumb/' + B);
   assert.ok(n.calls.some(c => c[0] === 'drop' && c[1].includes(C) && !c[1].includes(D) && !c[1].includes(B)), JSON.stringify(n.calls));

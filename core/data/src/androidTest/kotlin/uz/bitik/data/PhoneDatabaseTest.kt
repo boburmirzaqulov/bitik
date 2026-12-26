@@ -17,7 +17,7 @@ import java.io.File
 import java.io.RandomAccessFile
 
 /**
- * The mirror over the phone's own SQLite, opened as the app opens it. The tests in src/test use another build of SQLite
+ * The database over the phone's own SQLite, opened as the app opens it: as 3.12 wrote it (MirrorStore), and as the store does (Pocket). The tests in src/test use another build of SQLite
  * and another way to it, and what differs is just what matters here: Android binds texts as UTF-16, reads them back
  * through a CursorWindow of 2 MB, and its SQLite is as old as the phone (3.9 on Android 7).
  *
@@ -84,7 +84,7 @@ class PhoneDatabaseTest {
 
     private fun withPocket(test: (Pocket) -> Unit) {
         val dir = File(context.cacheDir, "store").also { it.deleteRecursively(); it.mkdirs() }
-        val p = Pocket(dir, ::PhonePlainFile) { file -> BitikDatabase.open(context, file.path, keepDamaged = true).also { opened = it } }
+        val p = Pocket(dir, ::PhonePlainFile) { file -> BitikDatabase.open(context, file.path).also { opened = it } }
         try {
             p.start(); assertTrue(p.store.move(page(*all)) != null); p.run(60_000); p.start(); assertEquals(full, p.texts())
             test(p)

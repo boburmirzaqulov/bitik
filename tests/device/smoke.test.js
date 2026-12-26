@@ -400,13 +400,11 @@ scenario('starring a PDF and a Word file keeps a cover for each; unstarring dele
   assert.ok(!d.appNotes().some(l => /qidiruv/.test(l)), 'no file name in the app\'s log lines');
 });
 
-/* The native copy of what the page stores (web/mirror.js -> the bridge -> the Room database of :core:data), on a real
-   device: Diagnostika compares the page's localStorage with what is read back from the database, count by count and by
-   fingerprint, and says "in step" only if all of it agrees. That alone would not show that anything survived the
-   process: the new page sends everything again before it asks. The log line does: "mirror: N keys, M written" says how
-   many of the keys the database had to change to agree with the page, and after a restart that must be none. */
-scenario('the native copy of the lists is in step: after starring and renaming, and again in a new process', async () => {
-  const TAKEN = /^mirror: (\d+) keys, (\d+) written$/;
+/* What the user has is kept by the native store (web/store.js -> the bridge -> the Room database of :core:data), on a real device:
+   Diagnostika compares the store with both of its files and says "in step" only if all of it agrees. That alone would not show that the
+   lists come from there: the page has a copy of them in localStorage. So the WebView's folder is deleted after the process, and what
+   the next one shows can only come from the store. */
+scenario('the lists are in the store: after starring and renaming, and in a new process without the page\'s own copy', async () => {
   const plain = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const line = new RegExp(ui('Maʼlumotlar nusxasi mos: tanlanganlar {f}, sönggi fayllar {r}, öqiş joylari {p}, boşqalar {o}').split(/\{\w\}/).map(plain).join('(\\d+)'));
   const tapOn = async (what, label, ready = () => true) => {
@@ -451,20 +449,15 @@ scenario('the native copy of the lists is in step: after starring and renaming, 
   const first = await counts();
   assert.deepEqual([first.favs, first.recents], [1, 1], JSON.stringify(first));
 
-  const snapshots = () => d.appNotes().map(l => l.match(TAKEN)).filter(Boolean).map(m => ({ keys: +m[1], written: +m[2] }));
-  const starts = snapshots().length;
-  assert.ok(starts >= 1, 'the database took the snapshot of the first start: ' + JSON.stringify(d.appNotes()));
   await d.killInBackground(PKG);
+  if (d.isEmulator()) { d.sh(`su 0 rm -rf /data/data/${PKG}/app_webview`); assert.equal(d.sh(`su 0 ls /data/data/${PKG}`).includes('app_webview'), false, 'the page\'s own copy is gone'); }
   d.launch(MAIN);
   await d.waitScreen('the favourite after the restart', s => isHome(s) && s.has({ contains: 'Shartnoma7' }));
   assert.notEqual(d.pidof(PKG), pid, 'a new process');
-  await d.waitFor('the snapshot of the new process', () => snapshots().length > starts || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
-  const again = snapshots()[starts];
-  assert.ok(again.keys >= 2, 'at least the favourites and the recent files: ' + JSON.stringify(again));
-  assert.equal(again.written, 0, 'the database of the first process already held all that the page has: ' + JSON.stringify(again));
   const second = await counts();
   assert.deepEqual([second.favs, second.recents, second.places], [first.favs, first.recents, first.places], 'the same after the restart');
   const notes = d.appNotes();
-  assert.ok(!notes.some(l => /^mirror: failed/.test(l)), 'the native side reported a failure: ' + JSON.stringify(notes));
+  assert.deepEqual(notes.filter(l => /^store: (failed|refused)/.test(l)), [], 'the native side reported a failure');
+  assert.ok(notes.some(l => /^store: answered after \d+ ms$/.test(l)), JSON.stringify(notes));
   assert.ok(!notes.some(l => /Shartnoma7|qidiruv/.test(l)), 'no name in the app\'s log lines');
 });

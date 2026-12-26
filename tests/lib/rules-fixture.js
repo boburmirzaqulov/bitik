@@ -18,7 +18,7 @@ function load(src, lang, clock) {
   const line = s => cut.line(page, s), block = (s, end) => cut.block(page, s, end), tline = s => cut.line(thumbs, s), tblock = s => cut.block(thumbs, s);
   const nodes = {}, node = sel => nodes[sel] || (nodes[sel] = { hidden: false, innerHTML: '', textContent: '', querySelectorAll: () => [], setAttribute() {} });
   class Now extends Date { constructor(...a) { if (a.length) super(...a); else super(clock.now); } static now() { return clock.now; } }
-  const ctx = { navigator: { language: 'uz' }, localStorage: { getItem: k => values.has(k) ? values.get(k) : null, setItem: (k, v) => values.set(k, String(v)), removeItem: k => values.delete(k) },
+  const ctx = { addEventListener() {}, navigator: { language: 'uz' }, localStorage: { getItem: k => values.has(k) ? values.get(k) : null, setItem: (k, v) => values.set(k, String(v)), removeItem: k => values.delete(k) },
     document: { readyState: 'loading', addEventListener() {}, createElement: () => ({}), head: { appendChild() {} }, documentElement: {} }, Date: Now, $: node };
   ctx.window = ctx; vm.createContext(ctx);
   vm.runInContext(src['i18n-dict.js'] + '\n' + src['i18n-core.js'], ctx);

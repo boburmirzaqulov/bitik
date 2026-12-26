@@ -48,11 +48,6 @@ final class Bridge {
         });
     }
 
-    @JavascriptInterface
-    public void setLang(String code) {
-        I18n.setLang(screen, code);
-    }
-
     /** "system" | "light" | "dark" (web/theme.js): known before the page loads, so a cold start has the right bars. */
     @JavascriptInterface
     public void setTheme(String mode) {
@@ -270,21 +265,10 @@ final class Bridge {
         }).start();
     }
 
-    /** Deletes the private copy of a removed favourite (references are left alone). */
+    /** Deletes the private copy of a removed favourite, if no list needs it any more (references are left alone). */
     @JavascriptInterface
     public void favRemove(String uri) {
-        try {
-            Uri u = Uri.parse(uri);
-            if (!FavProvider.AUTH.equals(u.getAuthority()) || u.getPathSegments().size() != 2) return;
-            File dir = new File(FavProvider.root(screen), u.getPathSegments().get(0));
-            if (dir.getCanonicalPath().startsWith(FavProvider.root(screen).getCanonicalPath() + File.separator)) AppFiles.deleteTree(dir);
-        } catch (Exception ignored) { /* best-effort cleanup */ }
-    }
-
-    /** Copies that no favourite refers to any more (e.g. after an undo window was cut short): set aside, not deleted (FavCopies.kt). */
-    @JavascriptInterface
-    public void favPrune(String keepJson) {
-        MirrorHost.prune(screen, keepJson);
+        StoreHost.removeCopy(screen, uri);
     }
 
     /** Keeps a picture the page made (web/thumbs.js) under its id. Answers {ok:true} or {error}. The input is
@@ -366,30 +350,34 @@ final class Bridge {
         });
     }
 
-    /* The native copy of the page's localStorage (web/mirror.js, MirrorHost.kt, :core:data). Each call only puts its
-       work into a queue and returns; what fails there is in the journal and never reaches the page. */
+    /* The user's lists and settings (web/store.js, StoreHost.kt, PageStore in :core:data). The page waits for these answers; how long at most, PageStore says. */
 
-    /** At every page start: all copied values, {key: text}. Which keys are copied: KEYS in web/mirror.js. */
+    /** At every page start: what localStorage has, answered with what holds from now on and the language to start in. */
     @JavascriptInterface
-    public void mirrorSnapshot(String values) {
-        MirrorHost.snapshot(screen, values);
+    public String storeOpen(String said) {
+        return StoreHost.open(screen, said);
+    }
+
+    /** The page had read old and wants text. */
+    @JavascriptInterface
+    public String storeSet(String key, String old, String text) {
+        return StoreHost.set(screen, key, old, text == null ? "" : text);
     }
 
     @JavascriptInterface
-    public void mirrorSet(String key, String text) {
-        MirrorHost.set(screen, key, text);
+    public String storeRemove(String key, String old) {
+        return StoreHost.set(screen, key, old, null);
     }
 
     @JavascriptInterface
-    public void mirrorRemove(String key) {
-        MirrorHost.remove(screen, key);
+    public String storeGet(String key) {
+        return StoreHost.get(screen, key);
     }
 
-    /** Diagnostika: what the copy holds, in counts and fingerprints, once all calls before this one are written.
-     *  Answers through window.bitikCb: {stores: {key: [records, fingerprint]}, snapshot: ms, failures: n} or {error}. */
+    /** Diagnostika: the store against its two files, in counts. Answers through window.bitikCb. */
     @JavascriptInterface
-    public void mirrorState(String cb) {
-        MirrorHost.state(screen, json -> callback(cb, json));
+    public void storeState(String cb) {
+        StoreHost.state(screen, json -> callback(cb, json));
     }
 
     @JavascriptInterface

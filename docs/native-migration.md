@@ -186,7 +186,7 @@ Foydalanuvchi koʻradigan hech narsa oʻzgarmadi (Diagnostikadagi bitta yangi qa
 |---|---|---|
 | `:core:i18n` | Lugʻat, lotin → kirill oʻgirish, sanalar. Oddiy Kotlin, Android kerak emas | Lugʻat yigʻish vaqtida `web/i18n-dict.js` dan hosil boʻladi; sahifa hosil qilgan `tests/fixtures/i18n.tsv` dagi har bir javobni Kotlin ham aynan shunday berishi shart |
 | `:core:design` | Ranglar, shriftlar, oʻlchamlar, soyalar, ikonkalar, komponentlar (Compose, Materialʼsiz) | `CssDriftTest` va `IconDriftTest`: CSSʼdagi qiymat yoki SVG oʻzgarsa, sinov yiqiladi; koʻrinish — `tests/parity` |
-| `:core:data` | Room ombori va veb nusxasini qabul qiluvchi qism | `tests/mirror.test.js`, `tests/data-parity.test.js`, emulyatorda `PhoneDatabaseTest` va qurilma ssenariysi (ilova oʻldirilgandan keyin ham nusxa mos) |
+| `:core:data` | Room ombori va veb nusxasini qabul qiluvchi qism | `tests/store.test.js`, `tests/data-parity.test.js`, emulyatorda `PhoneDatabaseTest` va qurilma ssenariylari (`upgrade.test.js`) |
 | `:gallery` | Rasmlar chiziladigan modul, ilovaga kirmaydi | — |
 
 - **Compose foundation, Materialʼsiz.** Bitikning koʻrinishi Material emas; Material komponentlarini qayta boʻyashdan koʻra
@@ -225,7 +225,7 @@ Bosh sahifa, Sozlamalar va Diagnostika native boʻladi, maʼlumotning asosiy man
 
 **Bitta xotiradagi holat, uning ostida ikki fayl.** Ilovaning hamma oynasi bitta jarayonda ishlaydi, shuning uchun `:core:data` hamma yozuvni
 bir marta oʻqib, xotirada tutadi. Ekranlar uni `StateFlow` orqali koʻradi, koʻprik esa kutmasdan javob oladi. Har bir oʻzgarish avval
-xotiraga, keyin bitta fon oqimida diskka yoziladi (`LibraryStore.kt`, fayllar `StoreFiles.kt`, birlashtirish `Records.kt`; **hali yoqilmagan**):
+xotiraga, keyin bitta fon oqimida diskka yoziladi (`LibraryStore.kt`, fayllar `StoreFiles.kt`, birlashtirish `Records.kt`, sahifalar bilan gaplashuvi `PageStore.kt`, ilovada `StoreHost.kt`; 3.13.0 dan beri manba shu):
 
 1. `databases/bitik.db` — asosiy fayl. Har bir oʻzgarish bitta tranzaksiya: yozuvning oʻzi va shu kalitning tartib raqami bilan nazorat yigʻindisi.
 2. `files/` dagi zaxira nusxa — oʻsha maʼlumot, oʻsha raqamlar va yigʻindilar bilan. Omborga yozilgach, 2 soniya ichida va ilova fonga
@@ -257,14 +257,15 @@ Ombor ochilganda tartib shunday: avval eski versiya belgisi (`lastSnapshot` bosh
   Chetga olingan fayl yangisi yozilib, qayta oʻqilguncha **va zaxira nusxa ham yozilguncha** manba boʻlib qoladi (yozilgani tok oʻchsa hali yoʻqolishi
   mumkin), keyin oʻchiriladi: u hech kimga kerak emas, unda esa fayl nomlari bor. U bitta, `no_backup` da turadi. U Roomʼsiz, oddiy SQL bilan
   oʻqiladi (`PlainFile`), har bir kalit alohida: yigʻindisi toʻgʻri kalit toʻliq hisobga oʻtadi, notoʻgʻrisi faqat yetishmagan yozuvlarni beradi,
-  oʻqilmagani zaxira nusxadan keladi. Biror kaliti oʻqilmagan va zaxira nusxada ham yoʻq boʻlsa, fayl oʻchirilmaydi (`bitik.db.aside.kept`, bitta, oxirgisi).
+  oʻqilmagani zaxira nusxadan keladi. Biror kaliti oʻqilmagan va zaxira nusxada ham yoʻq boʻlsa, fayl bir oy saqlanadi (`bitik.db.aside.kept`, bitta, oxirgisi): unda fayl nomlari bor.
 - **Ombor ochilmagan paytda yozilgan zaxira nusxa buni oʻzi aytadi** (birinchi qatori): keyingi safar undagi katta raqam omborning koʻrilmagan
   oxirgi yozuvini bosib ketmaydi, ikkalasi birlashtiriladi.
 - **Biror kalitning butun nusxasi qolmasa**, oʻqilgani koʻrsatiladi, lekin belgi olib tashlanadi va sahifadan yana soʻraladi.
 - **`user_version` yoki jadval tavsifi buzilsa**, SQLite buni buzilish demaydi (500 tasodifiy bitdan bittasida), Room esa faylni rad etadi. Xatoning
   turiga qarab hal qilinmaydi: Room butun faylda ham xuddi shunday xato beradi (masalan, asosiy oqimda oʻqilsa). Faylning oʻziga Roomʼsiz qaraladi
   (`StoreFiles.isForeign`): `user_version`, Roomʼning belgisi, ustun nomlari. Biri notoʻgʻri boʻlsagina chetga olinadi, yozuvlari butun boʻlgani uchun hammasi undan
-  olinadi. `user_version` i biznikidan katta fayl yangiroq ilovaniki boʻlishi mumkin: tiklangandan keyin ham saqlanadi.
+  olinadi. `user_version` i biznikidan katta fayl yangiroq ilovaniki boʻlishi mumkin: u ham bir oy saqlanadi.
+  Qolgan teshik: hali biror marta yozilmagan kalitning jadvali buzilgan boʻlsa, ombor ochilaveradi, faqat shu kalitni yozish oʻtmaydi: u zaxira nusxada turadi, tozalash esa oʻtkazilmaydi.
 - **Keyingi versiya qoʻshgan kalit yoʻqolgan emas, boʻsh**: bir paytlar hamma kaliti bor boʻlgan omborda (`whole` belgisi) uning na matni, na raqami bor.
   Aks holda yangi sozlama qoʻshilgan har bir reliz hammani qaytadan koʻchirishga yuborar edi.
 - **Zaxira nusxadagi matnning buzilgan nusxasi hech narsa bermaydi**: yigʻindisi bir xil boʻlsa, u oʻsha matn, undagi «yangi» yozuv esa hech qachon boʻlmagan.
@@ -274,31 +275,40 @@ Ombor ochilganda tartib shunday: avval eski versiya belgisi (`lastSnapshot` bosh
   (`FavCopies.kt`: bir haftadan eski ortiqcha nusxa bir oyga `no_backup/fav.old` ga olinadi) tuzatish, koʻchirish yoki yozish xatosi boʻlgan
   ishga tushishda umuman oʻtkazilmaydi.
 - **Buzilgan roʻyxatdan ikki narsa qoladi**, koʻchirish ikkalasidan ham yetishmayotgan yozuvlarni oladi: `localStorage` da uning matni
-  (`<kalit>.bad`, 512 ming belgigacha), omborda oxirgi butun nusxasi (`web_value` dagi `<kalit>#kept`, `MirrorStore.kept`). Tiklangach ikkalasi
+  (`<kalit>.bad`, 512 ming belgigacha), omborda oxirgi butun nusxasi (`web_value` dagi `<kalit>#kept`, uni 3.12 yozgan). Tiklangach ikkalasi
   oʻchiriladi; ungacha ular nomlagan shaxsiy nusxalar joyida qoladi. Uchinchi kalit — `bitik.fav.gone`: olib tashlangan,
-  lekin nusxasi hali oʻchirilmagan tanlanganlarning papka raqamlari. U ham koʻchiriladi, aks holda nusxa bir oy chetda turadi.
+  lekin nusxasi hali oʻchirilmagan tanlanganlarning papka raqamlari. U ham koʻchiriladi, aks holda nusxa bir oy chetda turadi; ombor uni
+  toʻplam deb biladi: koʻchirishda ikkala tomonniki qoʻshiladi, keyin faqat farq qoʻllanadi.
+- **Sahifadagi tushunib boʻlmagan matn ham yoʻqolmaydi**: koʻchirishda u yoki uning `.bad` nusxasi (uzunrogʻi) `web_value` da `<kalit>#unread` nomi bilan bir oy turadi.
+- **Tozalashni native tomonning oʻzi hal qiladi**: har jarayonda bir marta, birinchi javobdan 3 soniya keyin; roʻyxatni sahifadan emas, ombordan soʻraydi.
 
 **1 MB dan katta yozuv.** Chegara texnik emas, oʻzimizniki: shu koʻprikdan `favSaveBlob` 50 MB li faylni oʻtkazadi. Unga yetish uchun mingdan
 ortiq tanlangan kerak, lekin boshqa ilova bergan juda uzun fayl nomi ham (`register`, `AppFiles.java`) soʻnggi fayllar roʻyxatini butunlay
-nusxadan tushirib qoldiradi (`mirror.js:38`). Qaror: kalit `localStorage` sigʻdiradigan hajmgacha (5 million belgi) qabul qilinadi va qatorlarga
+nusxadan tushirib qoldirar edi (3.12.4 dagi `mirror.js:38`). Qaror: kalit `localStorage` sigʻdiradigan hajmgacha (5 million belgi) qabul qilinadi va qatorlarga
 boʻlinadi (sinovda 4900 ta tanlangan, 3,5 million belgi, aynan qaytdi); fayl nomi koʻchirishda ham, yangi yozuvda ham oxirgi 1000 belgigacha
 qisqaradi, kengaytma qoladi (`limitedName`). Shunda ham qatorga sigʻmagan matn faqat zaxira nusxada turadi.
 
 **Til.** Tanlov ombordagi `bitik.lang` da turadi; yozuv yoʻq boʻlsa — telefon tili. Androidʼning `lang` sozlamasi tanlov emas (sahifa uni har
-ochilganda qayta yozadi, `i18n-core.js:257`): u Java tomondagi yozuvlar uchun hosila boʻlib qoladi va uni endi native tomon yozadi. Tilni bitta
-joy — `Lang.pick` — aniqlaydi va sahifaga tayyor aytadi, shunda native ekran va hujjat oynasi har xil tilda chiqmaydi.
+ochilganda qayta yozar edi): u Java tomondagi yozuvlar uchun hosila boʻlib qoladi va uni endi native tomon yozadi. Tilni bitta
+joy — `Lang.pick` — aniqlaydi va sahifaga tayyor aytadi, shunda native ekran va hujjat oynasi har xil tilda chiqmaydi. Telefon tilini hozircha sahifa
+aytadi (`navigator.language`): 3.12.4 ham shunga qarar edi, foydalanuvchi koʻrgan til oʻzgarmasin. Ikkalasi mosligi jurnal qatorida koʻrinadi.
 
 ### Manba qanday almashadi
 
 **Nusxaga koʻr-koʻrona ishonilmaydi.** 3.12.4 dagi ombor toʻgʻriligini oʻzi bilmaydi: xatolar soni faqat xotirada (`MirrorStore.kt:33`), uzun
 kalit unda yoʻq, 3.11.0 dan eski versiyadan yangilaganda esa ombor umuman yoʻq. Shuning uchun **yangilanishdan keyingi birinchi ochilishda
-sahifa bir marta kutiladi**: `web/store.js` (hozirgi `mirror.js` oʻrnida) hamma yozuvni bitta chaqiruvda beradi, ombor uni birlashtirib, bitta
+sahifa bir marta kutiladi**: `web/store.js` hamma yozuvni bitta chaqiruvda beradi, ombor uni birlashtirib, bitta
 tranzaksiyada qabul qiladi va «manba» belgisini qoʻyadi, birlashgan qiymatlar esa oʻsha chaqiruvning javobi boʻlib qaytadi. Hammasi bitta qulf
 ostida: ikki oynaning sahifasi baravar ochilsa ham, ikkinchisi tayyor omborni oladi.
 
 - **Belgi faqat sahifa gapirgandan keyin qoʻyiladi.** `localStorage` oʻqilmasa, sahifa «boʻsh» emas, «oʻqilmadi» deydi va belgi qoʻyilmaydi. WebView papkasi
   yoʻq boʻlsa (yangi oʻrnatilgan), kutilmaydi, lekin belgi ham qoʻyilmaydi: papka nomi hamma telefonda bir xil ekani isbotlanmagan.
-- **Kutish koʻpi bilan 10 soniya va faqat bir marta.** 3.14.0 ga toʻgʻridan-toʻgʻri oʻtganda bu paytda sarlavha va tugmalar koʻrinadi, roʻyxatlar oʻrni
+- **Bosh sahifa veb ekan, teskarisi: sahifa omborni kutadi, koʻpi bilan 3 soniya va faqat bir marta** (`PageStore`). Rejada 10 soniya edi; oʻzgardi, chunki sahifada
+  koʻrsatadigan narsa bor — yangilanishgacha manba boʻlgan `localStorage` ning oʻzi, 10 soniya boʻsh ekran esa undan yomon. Kechiksa, sahifa shu bilan ochiladi, yozganlari farq
+  boʻlib boradi, ish navbati bilan tugaydi va sahifaga xabar beriladi. Bir marta kechikkan telefonda keyingi ochilishlar 0,3 soniya kutadi, ombor oʻz vaqtida javob bergunicha.
+  Kutish paytida ekranda har bir sovuq ochilishdagi narsa turadi: oynaning foni va panellar. Skript `<head>` da, birinchi chizishdan oldin kutadi, shuning uchun boʻsh
+  yoki eski roʻyxat bir lahza ham chizilmaydi. Omborni oʻqish esa WebView yaratilishidan oldin boshlanadi (`StoreHost.start`).
+- **3.14.0 da native bosh sahifa sahifani kutganda** (oldingi relizlarni oʻtkazib yuborganlar): koʻpi bilan 10 soniya, bir marta; sarlavha va tugmalar koʻrinadi, roʻyxatlar oʻrni
   boʻsh turadi. Sahifa kelmasa, roʻyxatlar ombordagi nusxadan chiqadi, keyingi ochilishlar kutmaydi, koʻchirish sahifa gapirganda oʻtadi.
 - Belgi qoʻyilguncha bosh sahifada qilingan ish (olib tashlangan va qayta nomlangan yozuvlar) alohida saqlanadi va birlashtirishdan keyin ham kuchda
   qoladi; bu vaqtda shaxsiy nusxa oʻchirilmaydi.
@@ -315,18 +325,19 @@ ostida: ikki oynaning sahifasi baravar ochilsa ham, ikkinchisi tayyor omborni ol
 beradi; koʻrish oynasi va muharrir kodi oʻzgarmaydi. `localStorage` ga ham yozadi, lekin undan hech kim oʻqimaydi. Unga yozib, undan oʻqish
 yetarli emas: muharrir qoralamasi joyni toʻldirganda sahifa 3 ta tanlangandan 1 tasini koʻrdi (sinovda), `getItem` bilan — uchalasini.
 
-- Ombor hali tayyor boʻlmasa, javob shuni aytadi: sahifa `localStorage` bilan ishlaydi, yozuvlari farq boʻlib boradi.
+- Ombor hali tayyor boʻlmasa, javob shuni aytadi: sahifa `localStorage` bilan ishlaydi, yozuvlari farq boʻlib boradi. Kechikkan ish tugagach sahifaga yana bir marta aytiladi:
+  u tugamasdan soʻrab, javobsiz qolgan boʻlishi mumkin. Ombor tayyor boʻlgandan keyin bunday xabar yoʻq, aks holda juda sekin telefon toʻxtovsiz soʻrar edi.
 - Sahifaga faqat butun yozuvlar beriladi (`uri` si bor obyektlar roʻyxati). Manzili yoʻq yozuvni ochib boʻlmaydi: u koʻchirishda olinmaydi. Oʻqilmaydigan yangi matn rad etiladi. Yangi maydon qoʻshiladi, eskisi oʻzgarmaydi.
 - Native oʻzgarish haqidagi xabarda faqat **kalit** boradi, qiymatni sahifa oʻzi soʻraydi: navbatda turib qolgan eski qiymat yangisining ustidan yozilmaydi.
   Sahifa ichida u `storage` hodisasi boʻladi (`index.html`, `theme.js`, `thumbs.js` uni eshitadi); til uchun `I18N.setLang` kerak.
-- **`localStorage` ga avval matn, keyin raqam yoziladi, raqam faqat matn sigʻsa.** Eng yaxshisi — ikkalasi bitta yozuvda. Eski matn yonida yangi raqam tursa,
+- **`localStorage` ga avval matn, keyin raqam yoziladi, raqam faqat matn sigʻsa.** Raqam yonida matnning yigʻindisi turadi (`bitik.store`): matnga mos kelmagan raqam hisobga olinmaydi, yaʼni ikkalasi bitta yozuvdek. Eski matn yonida yangi raqam tursa,
   olib tashlanganlar qaytib chiqadi (sinovda ikkitasi qaytdi); `localStorage` toʻlganda aynan shunday boʻladi.
 - **`change()` ning `null` javobi «rad etildi» degani**, «olib tashlandi» emas: sahifa oʻz matnini saqlab qoladi.
 - **Ombor asosiy oqimda oʻqilmaydi** (Room rad etadi): `change`, `mayPrune`, `removeCopy` va birinchi koʻrsatish ishchi oqim omborni oʻqib boʻlguncha kutadi (2.9 da ham).
   Aks holda bir lahza eski roʻyxat koʻrinadi va shu ochilishda tozalash oʻtmaydi.
 - **`register()` nomni oʻzi qisqartiradi** (`limitedName`). Roʻyxat qisqa nomni, oʻqish joyi uzunini eslab qolsa, bosh sahifa qaysi betda toʻxtaganini
   aytolmaydi; yuz minglab belgili nom esa joylar matnini omborga sigʻdirmaydi va tozalash har ochilishda toʻxtaydi.
-- `licenses.html` da ham `store.js` `theme.js` dan oldin turadi: hozir u eski mavzu va tilni Android sozlamasiga qaytarib yozishi mumkin.
+- `licenses.html` da ham `store.js` `theme.js` dan oldin turadi: usiz u eski mavzuni Android sozlamasiga qaytarib yozar edi.
 - Ikki omborga yozish reja boʻyicha: shu maʼlumotni koʻrsatadigan oxirgi veb ekran almashtirilgan relizdan keyin yana bitta reliz. Keyin faqat shu kalitlar
   oʻchiriladi: qoralama va xatolar jurnali ham `localStorage` da.
 
@@ -356,6 +367,10 @@ hozirgidek darhol hujjatni ochadi.
 | Litsenziyalar, maxfiylik havolasi | Litsenziyalar veb sahifa boʻlib qoladi va Back Sozlamalarga qaytaradi; havola hozirgi tasdiqlash oynasini ochadi |
 | Kichik rasmlar | Rasmni hozirgidek sahifa chizadi. Kimning rasmi turishi mumkinligini (tanlanganlar va soʻnggi suratlar) endi native tomon ham tekshiradi: roʻyxatdan chiqarilganda sahifa boʻlmasligi mumkin |
 
+**WebView oyna tirik turganda almashtirilsa** (2.4 va 2.9; hozir oyna qayta yaratiladi, shuning uchun bu shart emas), bitta «sahifa yoʻq boʻldi» joyi eski sahifadan
+qolganini tozalaydi: `pickCallback`, `restoring`, `restoringEditor` va diskdagi `busy` belgisi, `shown`, `onEditor`, `textTold`, `textAsked`; javobsiz `ask` lar `null` oladi.
+`Bridge.setOpenDoc` va `textSizes` esa soʻragan sahifa hozirgisi ekanini tekshiradi: eski sahifaning kechikkan chaqiruvi yangisining holatini buzmasin.
+
 Foydalanuvchi uchun boshqa hech narsa oʻzgarmaydi: tartib, yozuvlar, bosib turish, qidiruv, saralash, vazifalar roʻyxatidagi koʻrinish.
 
 ### Eski bosh sahifaga qaytish
@@ -374,7 +389,7 @@ koʻrinishda ham bor. Native bosh sahifa ketma-ket ikki marta ochilishda xato bi
 | `:app` | `MainActivity` (qaysi ekran koʻrinadi), `WebHost`, `Bridge`, `AppFiles` (fayl tokenlari) — bitta 1400 qatorli sinfdan ajratildi | Qurilma ssenariylari |
 
 **Diagnostika.** Sahifaning xatolar jurnali `localStorage` da, sahifasiz uni oʻqib boʻlmaydi: `errlog.js` har yozganda nusxasini native tomonga
-beradi, u hajmini cheklab va qaytadan tozalab (`Journal.scrub`) saqlaydi. «Maʼlumotlar nusxasi mos» qatori endi ombor bilan zaxira nusxani solishtiradi.
+beradi, u hajmini cheklab va qaytadan tozalab (`Journal.scrub`) saqlaydi. «Maʼlumotlar nusxasi mos» qatori endi ombor bilan zaxira nusxani solishtiradi (yozuvi oʻzgarmadi).
 
 **Bogʻliqliklar.** Bitta yangi qator: `androidx.activity` — Compose uni baribir olib keladi, biz versiyasini aniq yozamiz (`ComponentActivity`,
 ViewModel). Navigatsiya, DI va rasm yuklash kutubxonalari kerak emas: uchta ekran va 80 KB gacha fayllar.
@@ -404,14 +419,14 @@ Har bir qadam ishlaydigan ilova qoldiradi va alohida koʻrib chiqiladi.
 |---|---|---|---|
 | 2.1 | Oʻlchov: ochilish vaqti va xotira CIʼda (`tests/device/start-time.js`); 3.12.4 ustiga yangilash sinovi (ikkalasi bitta vaqtinchalik kalit bilan yigʻiladi); `favPrune` tuzatiladi | — | Brauzer va qurilma sinovlari |
 | 2.2 | `:core:rules` (tayyor) | — | Sahifa bilan umumiy javoblar, birlashtirishning tasodifiy sinovlari |
-| 2.3 | Ombor manba boʻla oladi (tayyor, `LibraryStore`): xotiradagi holat, har bir kalitning raqami va yigʻindisi, zaxira nusxa, tuzatish, koʻchirish, `favRemove` tekshiruvi (`removeCopy`). Hali yoqilmagan: ilova uni 2.5 da chaqira boshlaydi | 2.2 | Har bir yozish bosqichida uzilish; buzilgan bitlar; disk toʻla: katta yozuv oʻtmay, kichigi oʻtgan; ombor vaqtincha ochilmagan; uchala faylni chetga olish; begona jadval va versiya; API 24 va 35 |
+| 2.3 | Ombor manba boʻla oladi (tayyor, `LibraryStore`): xotiradagi holat, har bir kalitning raqami va yigʻindisi, zaxira nusxa, tuzatish, koʻchirish, `favRemove` tekshiruvi (`removeCopy`) | 2.2 | Har bir yozish bosqichida uzilish; buzilgan bitlar; disk toʻla: katta yozuv oʻtmay, kichigi oʻtgan; ombor vaqtincha ochilmagan; uchala faylni chetga olish; begona jadval va versiya; API 24 va 35 |
 | 2.5a | `MainActivity` dan `WebHost` (WebView va sahifa navbati, `PageQueue`), `Bridge` va `AppFiles` (fayl tokenlari) ajratildi (tayyor); javob faqat soʻragan sahifaga boradi; koʻrinish va kutubxonalar oʻzgarmadi | 2.1 | Hamma mavjud sinov, `PageQueueTest`; qurilmada: sahifa tayyor boʻlmasdan Back, bosh sahifada va faylda |
-| 2.5 | `store.js`: manba almashadi, bosh sahifa hali veb, Compose va R8 oʻzgarishi hali yoʻq → **3.13.0** | 2.3, 2.5a | `mirror.test.js` oʻrniga `store.test.js`: `localStorage` toʻla (matn sigʻmasa raqam ham yozilmaydi), rad etilgan yozuv, 1200 belgili nom, ikki sahifa baravar ochilgan, eskirgan sahifa birini olib tashlaydi, native boshqasini qayta nomlaydi, soat oldinga va orqaga. Qurilmada: 3.12.4 dan va 3.11.0 dan eskisidan maʼlumot bilan yangilash, yozish paytida oʻldirish |
+| 2.5 | `store.js`: manba almashadi, bosh sahifa hali veb, Compose va R8 oʻzgarishi hali yoʻq (tayyor, qurilma ssenariylari CIʼda birinchi marta oʻtadi) → **3.13.0** | 2.3, 2.5a | `mirror.test.js` oʻrniga `store.test.js`: `localStorage` toʻla (matn sigʻmasa raqam ham yozilmaydi), rad etilgan yozuv, 1200 belgili nom, ikki sahifa baravar ochilgan, eskirgan sahifa birini olib tashlaydi, native boshqasini qayta nomlaydi. Uzun nom va soat oldinga-orqaga — Kotlin tomonda (`LibraryStoreTest`, `:core:rules`), qoidalar oʻsha yerda. Qurilmada (`upgrade.test.js`): 3.12.4 dan va omborsiz (3.11.0 dan eski) maʼlumot bilan yangilash, yozish paytida oʻldirish, `uz-Cyrl`, `bmgr` |
 | 2.4 | `ComponentActivity`, Compose (`:app` ham `compileSdk` 37.1 ga oʻtadi), R8 va manifest; koʻrinish oʻzgarmaydi | 2.5 | Hamma mavjud sinov, `check_package.py` |
 | 2.6 | Bosh sahifa ekrani, nom berish va amallar oynasi (sinov holati bilan) | 2.2 | Butun ekran parity, `LargeTextCheck` |
 | 2.7 | Sozlamalar, til menyusi, Diagnostika; jurnal nusxasi | 2.2, jurnal uchun 2.5 | Shu |
 | 2.8 | `HomeViewModel` va amallar: ochish, qoʻshish, nom, olib tashlash va qaytarish, tekshirish, rasmlar | 2.3, 2.6 | Birlik sinovlari |
-| 2.9 | Hammasi `MainActivity` da birlashadi; standart holatda oʻchirilgan | 2.4, 2.7, 2.8 | Qurilma ssenariylari ikkala bosh sahifada; hujjatda olib tashlab, bosh sahifada qaytarish; muharrirda matn bilan fonga oʻtish; sahifa tayyor boʻlmasdan fayl va Back |
+| 2.9 | Hammasi `MainActivity` da birlashadi, «sahifa yoʻq boʻldi» joyi bilan; standart holatda oʻchirilgan | 2.4, 2.7, 2.8 | Qurilma ssenariylari ikkala bosh sahifada; hujjatda olib tashlab, bosh sahifada qaytarish; muharrirda matn bilan fonga oʻtish; sahifa tayyor boʻlmasdan fayl va Back |
 | 2.10 | Native bosh sahifa yoqiladi, eskisiga qaytish; TalkBack yozuvlari, jarayon oʻlimi, API 24 da native ekranlar | 2.9 | API 35 va 24; 3.13.0 ni oʻtkazib yuborgan yangilanish: 3.12.4 dan va 3.11.0 dan eskisidan toʻgʻridan-toʻgʻri |
 | 2.11 | Oʻlchovlar solishtiriladi, telefonda sinov → **3.14.0** | 2.10 | Quyidagi sonlar |
 
@@ -433,7 +448,7 @@ egasining telefonidagi natija shundan olinadi.
 | Telefondagi WebView `localStorage` ni qachon diskka yozishi (fonga oʻtgandan keyin yozilgani mavjud qurilma sinovidan koʻrinadi) | 2.5, oldingi planda oʻldirish ssenariysi |
 | Oʻzbek kirill telefonda sahifa va `Lang.pick` bir xil tilni topishi | 2.5, API 35 da `uz-Cyrl` |
 | Android zaxirasidan tiklangach ombor, zaxira nusxa va `localStorage` birga qaytishi | 2.5, emulyatorda `bmgr` bilan (yangi ssenariy) |
-| Android 7 emulyatorida koʻchirish (sahifalar u yerda ishlamaydi, `store.js` esa, `getItem` ga javob berishi bilan birga, ishlashi shart) | 2.5, `oldest.test.js` |
+| Android 7 emulyatorida koʻchirish (sahifalar u yerda ishlamaydi, `store.js` esa, `getItem` ga javob berishi bilan birga, ishlashi shart; `getItem` DevTools orqali soʻraladi, u boʻlmasa sinov «NOT CHECKED» deydi) | 2.5, `oldest.test.js` |
 | WebView papkasi hamma ishlab chiqaruvchida bir xil nomda ekani | Bilib boʻlmaydi: shuning uchun qaror unga tayanmaydi, papka faqat kutmaslik uchun qaraladi |
 | WebView yoʻq qilinganda muharrir va boshlangan ishlar yoʻqolmasligi | 2.9, API 35 da xotira soʻralgan ssenariy (`am send-trim-memory`) |
 | Butun ekran parity chegaralarga sigʻishi (veb tomonini suratga olish sinaldi, native tomoni hali yoʻq) | 2.6 |

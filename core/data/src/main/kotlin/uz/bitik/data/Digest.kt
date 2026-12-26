@@ -1,8 +1,8 @@
 package uz.bitik.data
 
 /**
- * A short fingerprint of a text, computed the same way by digest() in web/mirror.js: the page and the native store
- * compare what they hold without sending it. Two 32-bit multiplicative hashes over the UTF-16 units. It only has to notice
+ * A short fingerprint of a text, computed the same way by digest() in web/store.js, which notices with it that a
+ * text in localStorage is not the one its revision was written for; here it guards every key in both files. Two 32-bit multiplicative hashes over the UTF-16 units. It only has to notice
  * a difference, not to resist somebody who looks for a collision: both sides are the app itself.
  */
 internal fun digest(text: String): String {

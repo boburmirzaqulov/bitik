@@ -87,7 +87,7 @@ class LibraryStoreTest {
         p.start()
         assertTrue(p.moved()); assertEquals(answer, p.store.library.value.values)
         p.store.move(null)
-        val db = testDatabase(p.main); assertNull(db.mirror().load(WebKeys.FAVOURITES + MirrorStore.BESIDE), "used up"); db.close()
+        val db = testDatabase(p.main); assertNull(db.mirror().load(WebKeys.FAVOURITES + StoreFiles.BESIDE), "used up"); db.close()
     }
 
     @Test fun `what was done before the page spoke holds, also after a restart`() {
@@ -114,6 +114,38 @@ class LibraryStoreTest {
         assertTrue(answer.all { (key, v) -> v.revision > was[key]!!.revision })
         assertFalse(p.store.mayPrune())
         p.start(); assertTrue(p.moved()); assertEquals(answer, p.store.library.value.values)
+    }
+
+    @Test fun `what a page had and nobody can read is put away for a month, the rest of it is taken`() {
+        val key = WebKeys.FAVOURITES; val text = "[" + fav("a", 1) + ",null,{\"nom\":1}]"; val day = 24 * 3600 * 1000L
+        p.store.move(page(key to text, WebKeys.RECENT to Samples.RECENT), mapOf(WebKeys.RECENT to "[{\"uri\":", key to "[")); p.run(60_000)
+        assertEquals(list(fav("a", 1)), p.text(key))
+        fun away() = WebKeys.KEPT.mapNotNull { k -> opened!!.mirror().load(k + StoreFiles.UNREAD)?.let { k to it.original() } }.toMap()
+        assertEquals(mapOf(key to text, WebKeys.RECENT to "[{\"uri\":"), away(), "of two the longer one; the places were whole")
+        p.now += 29 * day; p.start(); p.set("bitik.night", "0"); p.run(); assertEquals(2, away().size, "no other writing takes it away")
+        p.now += 2 * day; p.start().run(); assertEquals(emptyMap(), away()); assertEquals(emptyList(), p.failed)
+        p.now += 90 * day; p.start().run(); assertTrue(p.moved()); assertEquals(list(fav("a", 1)), p.text(key))
+    }
+
+    @Test fun `which copies are still needed is told only when the lists are certain, and a record that is not shown counts`() {
+        val nameless = """{"id":"n","uri":"content://uz.bitik.muharrir.fav/n1/x.pdf","t":5}"""
+        p.store.move(page(WebKeys.FAVOURITES to list(nameless), WebKeys.GONE to """["g1"]"""))
+        assertNull(p.store.namedCopies(), "not in the session of the move"); p.run(60_000); p.start()
+        assertTrue(p.store.library.value.favourites.isEmpty())
+        val named = assertNotNull(p.store.namedCopies()); assertTrue("/n1/" in named && "/g1/" in named)
+        assertFalse(p.store.removeCopy("content://uz.bitik.muharrir.fav/n1/x") { error("deleted") }); var done = false
+        assertTrue(p.store.removeCopy("content://uz.bitik.muharrir.fav/g1/x") { done = true }); assertTrue(done)
+    }
+
+    @Test fun `Diagnostika compares what is shown with both files`() {
+        assertNull(p.store.check(), "nothing to compare yet")
+        settled()
+        fun check(differ: Int) = p.store.check()!!.also { assertEquals(differ, it.differ) }
+        val counted = check(0).here; assertEquals(counted, check(0).copy); assertTrue(counted.favourites > 0 && counted.recent > 0 && counted.places > 0); assertEquals(3, counted.other, "two settings and the pictures"); assertEquals(0, check(0).failures)
+        p.set("bitik.lang", "ru"); check(0)          // what waits is written first
+        sql(p.main, "DELETE FROM web_value WHERE `key`='bitik.lang'"); check(1).also { assertEquals(it.here.other - 1, it.copy.other, "the file that lacks something is the one that is shown") }
+        p.second.writeText(p.second.readText().lines().filterNot { it.startsWith(WebKeys.FAVOURITES) }.joinToString("\n")); check(2).also { assertEquals(0, it.copy.favourites); assertEquals(counted, it.here) }
+        p.onStep = { if (it == "begin") throw IOException("full") }; p.set("bitik.night", "0"); assertTrue(check(2).failures > 0)
     }
 
     @Test fun `a move that cannot be written has not happened`() {
@@ -146,7 +178,7 @@ class LibraryStoreTest {
 
     @Test fun `a text that cannot be read is refused and changes nothing`() {
         settled()
-        for (key in WebKeys.ALL - WebSetting.entries.map { it.key }.toSet()) for (bad in listOf("", "null", "[{", "5", if (key == WebKeys.RECENT || key == WebKeys.FAVOURITES) "{}" else "[]", if (key == WebKeys.RECENT || key == WebKeys.FAVOURITES) """[{"name":"a"}]""" else """{"a|1":5}"""))
+        for (key in WebKeys.KEPT + WebKeys.THUMBNAILS) for (bad in listOf("", "null", "[{", "5", if (key == WebKeys.RECENT || key == WebKeys.FAVOURITES) "{}" else "[]", if (key == WebKeys.RECENT || key == WebKeys.FAVOURITES) """[{"name":"a"}]""" else """{"a|1":5}"""))
             assertNull(p.store.change(key, null, bad), "$key $bad")
         assertNull(p.store.change("bitik.doc.v1", null, "x")); assertNull(p.store.change("bitik.lang", null, "x".repeat(LibraryStore.MAX_LENGTH + 1)))
         assertEquals(full, p.texts())
@@ -312,8 +344,14 @@ class LibraryStoreTest {
         assertFalse(kept.moved()); assertTrue("content://oxirgi" in uris(kept.text(WebKeys.FAVOURITES)))
         kept.run(60_000); assertTrue(kept.aside.exists(), "there is no second file before the page has spoken"); kept.start(); assertFalse(kept.moved(), "still not"); assertTrue("content://oxirgi" in uris(kept.text(WebKeys.FAVOURITES)))
         kept.set(WebKeys.FAVOURITES, list(fav("a", 1))); kept.run(60_000); kept.start(); assertEquals(list(fav("a", 1)), kept.text(WebKeys.FAVOURITES), "removed, and no old file brings it back")
+        val r = kept.copy(File(root, "fuller")); kept.kill(); sql(r.main, "DELETE FROM web_value WHERE `key`='bitik.lang'", "UPDATE room_master_table SET identity_hash='x'")
+        r.start(); assertTrue(r.failed.first().startsWith("open")); assertEquals(list(fav("a", 1)), r.text(WebKeys.FAVOURITES), "the file set aside earlier is the fuller one and stays, this list is newer than its own"); assertEquals("uz", r.text("bitik.lang")); r.kill()
+        kept.start()
         assertEquals(Samples.THUMBNAILS, kept.store.move(page(*all))!![WebKeys.THUMBNAILS]!!.text)
-        kept.run(60_000); assertFalse(kept.aside.exists()); assertTrue(File(kept.asideKept, "bitik.db").exists(), "the pictures in it could not be read, and nobody had them"); kept.kill()
+        kept.run(60_000); assertFalse(kept.aside.exists()); assertTrue(File(kept.asideKept, "bitik.db").exists(), "the pictures in it could not be read, and nobody had them")
+        val day = 24 * 3600 * 1000L
+        kept.now += 29 * day; kept.start().run(); assertTrue(File(kept.asideKept, "bitik.db").exists(), "a month in which somebody may look at it")
+        kept.now += 2 * day; kept.start(); assertTrue(kept.asideKept.exists(), "not while the page waits for the lists"); kept.run(); assertFalse(kept.asideKept.exists(), "it holds file names"); assertTrue(kept.moved()); kept.kill()
         assertFalse(q.asideKept.exists(), "here the second file had them")
     }
 

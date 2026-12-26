@@ -21,25 +21,29 @@ internal class Found(val value: Value?, val text: String?, val sum: Long? = null
  */
 internal class StoreFiles(
     private val main: File, private val second: File, private val aside: File,
-    private val open: (File) -> BitikDatabase, private val plain: (File) -> PlainFile, private val step: (String) -> Unit = {},
+    private val open: (File) -> BitikDatabase, private val plain: (File) -> PlainFile, private val clock: () -> Long = System::currentTimeMillis, private val step: (String) -> Unit = {},
 ) {
     /** [source]: null: the database does not say; true: it is the source; false: a page has to speak first ([ASK_THE_PAGE], or an older version has written since). */
     class Main(val keys: Map<String, Found>, val source: Boolean?, val before: BeforeTheMove, val kept: Map<String, String>, val snapshot: Long)
 
     private var database: BitikDatabase? = null
     private var lastSnapshot = 0L
+    /** Texts of a page that this version could not read, by key, and when they were put away ([write]). */
+    private var unread: Map<String, Long> = emptyMap()
     private val dao get() = (database ?: open(main).also { database = it }).mirror()
 
     fun close() { val d = database; database = null; d?.close() }
 
     fun read(): Main {
-        val main = read(dao.facts().associate { it.name to it.value }) { key -> dao.load(key)?.original() }
+        val facts = dao.facts().associate { it.name to it.value }
+        val main = read(facts) { key -> dao.load(key)?.original() }
         lastSnapshot = main.snapshot
+        unread = WebKeys.KEPT.mapNotNull { key -> facts["unread:$key"]?.takeIf { it > 0 }?.let { key to it } }.toMap()
         return main
     }
 
     private fun read(facts: Map<String, Long>, load: (key: String) -> String?): Main {
-        val snapshot = facts[MirrorStore.LAST_SNAPSHOT] ?: 0
+        val snapshot = facts[LAST_SNAPSHOT] ?: 0
         val source = facts[SOURCE]?.let { it == snapshot }
         val keys = WebKeys.ALL.associateWith { key ->
             val text = load(key); val sum = facts["sum:$key"]; val revision = facts["rev:$key"]
@@ -47,22 +51,25 @@ internal class StoreFiles(
             if (source == true && facts[WHOLE] == 1L && text == null && sum == null && revision == null) Found(Value(0, null), null)
             else Found(revision?.let { Value(it, text) }?.takeIf { sum == sum(key, it) }, text, sum)
         }
-        val kept = WebKeys.KEPT.mapNotNull { key -> load(key + MirrorStore.BESIDE)?.let { key to it } }.toMap()
+        val kept = WebKeys.KEPT.mapNotNull { key -> load(key + BESIDE)?.let { key to it } }.toMap()
         return Main(keys, source, before(load(BEFORE)), kept, snapshot)
     }
 
     /**
      * All or nothing. [before] is there only until the page has spoken; after that nothing beside the lists is needed any more.
-     * [whole]: with this the file has every key.
+     * [whole]: with this the file has every key. [strange]: what a page had under a key and could not be read, not all of it at least:
+     * put away as it is for a month, a later version may make something of it.
      */
-    fun write(values: Map<String, Value>, isSource: Boolean, before: BeforeTheMove, whole: Boolean) {
+    fun write(values: Map<String, Value>, isSource: Boolean, before: BeforeTheMove, whole: Boolean, strange: Map<String, String> = emptyMap()) {
         val changes = values.map { (key, v) -> ContentChange.between(key, dao.load(key), v.text?.let { content(key, it) }) } +
-            if (isSource) (WebKeys.KEPT.map { it + MirrorStore.BESIDE } + BEFORE).map { ContentChange(it, null) } else listOf(ContentChange(BEFORE, ValueRow(BEFORE, text(before), false)))
+            (if (isSource) (WebKeys.KEPT.map { it + BESIDE } + BEFORE).map { ContentChange(it, null) } else listOf(ContentChange(BEFORE, ValueRow(BEFORE, text(before), false)))) +
+            strange.map { (key, text) -> StoredText.of(text.take(WebKeys.MAX_TEXT)).let { ContentChange(key + UNREAD, ValueRow(key + UNREAD, it.stored, it.quoted)) } }
         val facts = values.flatMap { (key, v) -> listOf(InfoRow("rev:$key", v.revision), InfoRow("sum:$key", sum(key, v))) } +
-            if (whole) listOf(InfoRow(WHOLE, 1)) else emptyList()
+            (if (whole) listOf(InfoRow(WHOLE, 1)) else emptyList()) + strange.keys.map { InfoRow("unread:$it", clock()) }
         step("begin")
         dao.writeAll(changes.filterNotNull(), facts + InfoRow(SOURCE, if (isSource) lastSnapshot else ASK_THE_PAGE), step)
         step("committed")
+        unread = unread + strange.mapValues { clock() }
     }
 
     /** null if the text fits neither into rows nor beside them: then only the second file has it, and the digest here says that something is missing. */
@@ -102,12 +109,14 @@ internal class StoreFiles(
     /**
      * Puts the damaged file away, out of the backup because it holds file names. The log goes with it: it has the newest rows. The file itself
      * goes last, so whoever is interrupted here finds it damaged again and goes on. One that is there already is
-     * usually the fuller one, because the new one was only being filled from it; if not, it makes room.
+     * usually the fuller one, because the new one was only being filled from it; if not, it makes room. Fuller is not newer: what
+     * the file that has to go here knows for certain is remembered ([readAside]).
      */
     fun setAside() {
         try { close() } catch (_: Throwable) { /* it is broken */ }
         if (File(aside, main.name).exists() && hasAllOfAside()) retire()
         val used = File(aside, main.name).exists()
+        if (used) newer = try { readPlain(main).keys.filterValues { it.value != null } } catch (_: Exception) { newer }
         aside.mkdirs()
         for (end in listOf("-wal", "-shm", "-journal", "")) {
             val f = File(main.path + end)
@@ -117,8 +126,12 @@ internal class StoreFiles(
         lastSnapshot = 0
     }
 
+    private var newer: Map<String, Found> = emptyMap()
+
     /** The file that was set aside, as far as it can be read; null if there is none. */
-    fun readAside(): Main? = File(aside, main.name).takeIf { it.exists() }?.let(::readPlain)
+    fun readAside(): Main? = File(aside, main.name).takeIf { it.exists() }?.let(::readPlain)?.run {
+        Main(keys.mapValues { (key, f) -> newer[key]?.takeIf { it.value!!.revision > (f.value?.revision ?: -1) } ?: f }, source, before, kept, snapshot)
+    }
 
     /** Without Room, and each key by itself: neither a table that is not Room's nor a broken page keeps the others from being read. */
     private fun readPlain(file: File): Main {
@@ -177,7 +190,17 @@ internal class StoreFiles(
         if (!newer && !File(aside, KEEP).exists()) { aside.deleteRecursively(); return }
         val kept = File(aside.path + ".kept")          // one, the last
         kept.deleteRecursively()
+        aside.setLastModified(clock())          // its month begins now
         check(aside.renameTo(kept)) { "kept" }
+    }
+
+    /** What was kept because nobody could read it is full of file names: a month, as for the copies of lost favourites (FavCopies). */
+    fun dropKept() {
+        val kept = File(aside.path + ".kept")
+        if (kept.lastModified() in 1 until clock() - MONTH) kept.deleteRecursively()
+        val old = unread.filterValues { it < clock() - MONTH }.keys
+        if (old.isNotEmpty()) dao.writeAll(old.map { ContentChange(it + UNREAD, null) }, old.map { InfoRow("unread:$it", 0) }) {}
+        unread = unread - old
     }
 
     /** Has the present file, whole, all that can be read in the one set aside earlier? Then it is the fuller one, although it is broken now. */
@@ -197,8 +220,14 @@ internal class StoreFiles(
         private const val SOURCE = "source"
         private const val WHOLE = "whole"
         private const val KEEP = "keep"
+        private const val MONTH = 30 * 24 * 3600 * 1000L
         private const val ASK_THE_PAGE = -1L
         private const val BEFORE = "#before"
+        const val UNREAD = "#unread"
+        /** Written by 3.11 and 3.12, whose database only followed the page: when a page last sent everything it had, */
+        const val LAST_SNAPSHOT = "lastSnapshot"
+        /** and, added to a list's key, the last whole text of a list that was damaged or lost since. */
+        const val BESIDE = "#kept"
         private const val TOGETHER = "1 together"
 
         fun sum(key: String, v: Value): Long = digest("$key ${v.revision} " + if (v.text == null) "" else "=" + v.text).toULong(16).toLong()
