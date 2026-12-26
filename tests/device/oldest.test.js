@@ -14,6 +14,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const d = require('./lib/device');
+const native = require('./lib/nativehome');
 const { inPage } = require('./start-time');
 const { PKG, MAIN, OPEN, CALLER, CALLER_PKG } = d;
 
@@ -274,4 +275,49 @@ scenario('Home and back to the app from the launcher while a file from another a
   await d.waitResumed(MAIN);
   await staysUp(MAIN, pid);
   assert.deepEqual(d.activities(PKG).map(a => a.component).sort(), [MAIN, OPEN].sort(), 'both screens live, each in its task');
+});
+
+/* The native home page (switched off in the package, lib/nativehome.js) is Compose on the runtime of Android 7, and needs no WebView: here it can be looked at. */
+scenario('the native home page: the language, Settings with a menu and a sheet; Back closes what is uppermost, one thing at a time', async () => {
+  native.turnOn();
+  const p = native.pages(env.locale), { ui } = p;
+  d.launch(MAIN);
+  await d.waitScreen('the question about the language', p.isAsking);
+  d.back();
+  await d.waitResumed(d.launcher());
+  assert.ok((await p.enter()).has(ui('Birinçi faylni oçing')), 'the welcome');
+  await p.tapOn('the home page', ui('Sozlamalar'), p.isHome);
+  await p.tapOn('Settings', { contains: ui('Ilova tili') }, p.isSettings);
+  const isMenu = s => s.has({ contains: 'Русский' }) && s.has({ contains: 'Qaraqalpaqsha' });
+  await d.waitScreen('the menu of languages', isMenu);
+  d.back();
+  await p.tapOn('Settings without the menu', ui('Diagnostika'), s => p.isSettings(s) && !isMenu(s));
+  await d.waitScreen('the diagnostics', s => s.has({ contains: `(API ${env.sdk})` }));
+  d.back();
+  await d.waitScreen('Settings without the sheet', s => p.isSettings(s) && !s.has({ contains: `(API ${env.sdk})` }));
+  d.back();
+  await d.waitScreen('the home page after Settings', p.isHome);
+  d.back();
+  await d.waitResumed(d.launcher());
+  assert.equal(d.creations('MainActivity'), 1, 'one screen all the time');
+  assert.deepEqual(notes(/(home|store): failed/), []);
+});
+
+scenario('the native Settings follow the phone\'s font size, also back to 100 %, of which this Android tells no screen', async () => {
+  native.turnOn();
+  const p = native.pages(env.locale), { ui } = p;
+  const title = s => { const n = s.find(ui('Sozlamalar')); return n ? n.bounds[3] - n.bounds[1] : 0; };
+  try {
+    await d.setFontScale(1.3);
+    await p.enter();
+    await p.tapOn('the home page', ui('Sozlamalar'), p.isHome);
+    const large = title(await d.waitScreen('Settings at 130 %', s => p.isSettings(s) && title(s) > 0));
+    await d.setFontScale(1);
+    const small = title(await d.waitScreen('a smaller title at 100 %', s => p.isSettings(s) && title(s) > 0 && title(s) < large * .87));
+    await d.setFontScale(1.3);
+    await d.waitScreen('the title of 130 % again', s => p.isSettings(s) && Math.abs(title(s) - large) <= 2);
+    assert.ok(small > 0); assert.equal(d.creations('MainActivity'), 1);
+  } finally {
+    await d.setFontScale(1);
+  }
 });
