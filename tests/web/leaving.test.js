@@ -113,7 +113,7 @@ const screen = () => {
   const s = { home: !q('#home').hidden, viewer: !v.hidden };
   if (v.hidden) return { ...s, body: box.innerHTML, foot: q('#vfoot').innerHTML, bars: all('.rdbar,.cellbar,.editbar,.pgwrap') };
   const shape = {}; box.querySelectorAll('*').forEach(e => { const k = e.tagName + '.' + e.className; shape[k] = (shape[k] || 0) + 1; });
-  q('#moreBtn').click(); const menu = [...document.querySelectorAll('.vmenu button, .dm button, [role^="menuitem"]')].map(b => b.textContent.trim()); window.bitikBack();
+  q('#moreBtn').click(); const menu = [...document.querySelectorAll('.vsheet [data-row]')].map(b => b.textContent.trim()); window.bitikBack();
   return { ...s, name: q('#vName').textContent, facts: q('#vMeta').textContent, tag: q('#vTag').textContent, photo: v.classList.contains('photo'), full: v.classList.contains('full'),
     edit: [q('#editBtn').hidden, q('#editBtn').className, q('#editLbl').textContent], foot: [q('#vfoot').hidden, q('#vfoot').innerHTML], bars: all('.rdbar,.cellbar,.editbar,.pgwrap'), dialogs: all('.dlg-back'),
     shape, text: box.innerText.slice(0, 3000), zoom: __bitikViewer.zoom(), scale: q('#zin') && q('#zin').style.zoom, menu };
@@ -123,9 +123,11 @@ const journal = page => page.evaluate(() => { const e = window.BitikErr ? BitikE
 const left = page => page.evaluate(() => ({ urls: __held.urls.size, workers: [...__held.workers] }));
 const goHome = async page => { for (let i = 0; i < 4 && await page.evaluate(() => !document.querySelector('#viewer').hidden && (window.bitikBack(), true)); i++) await page.waitForTimeout(60); await page.waitForTimeout(60); };
 
+const openHeld = (seed = '') => app.open(browser, 'index.html', { seed: SEED + seed, before: ctx => ctx.route(/\/index\.html$/, r => r.fulfill({ status: 200, body: held, headers: { 'content-type': 'text/html; charset=utf-8' } })) });
+
 async function leaveEverywhere(kind) {
   const [name, make, drawn, then] = KINDS[kind], file = { name, mimeType: '', buffer: make() }, wrong = [];
-  const page = await app.open(browser, 'index.html', { seed: SEED, before: ctx => ctx.route(/\/index\.html$/, r => r.fulfill({ status: 200, body: held, headers: { 'content-type': 'text/html; charset=utf-8' } })) });
+  const page = await openHeld();
   const open = async stop => {
     await page.evaluate(s => { __held.stop = s; __held.on = false; __held.hits.length = 0; }, stop);
     await page.setInputFiles('#fileIn', file);
@@ -137,7 +139,7 @@ async function leaveEverywhere(kind) {
     await journal(page); page.errors.length = 0;          // what went wrong while it was on the screen is told rightly
     return on;
   };
-  await page.setInputFiles('#fileIn', NEXT); await settled(page); const alone = await page.evaluate(screen); await goHome(page); const home = await page.evaluate(screen);
+  await page.setInputFiles('#fileIn', NEXT); await settled(page); const alone = await page.evaluate(screen); assert.ok(alone.menu.length > 3, 'the menu is not read'); await goHome(page); const home = await page.evaluate(screen);
   await open(null); if (drawn.includes('canvas')) await page.waitForSelector(drawn, { timeout: 20000 }); assert.ok(await page.locator(drawn).count(), `${kind}: not drawn at all: ` + await app.text(page));
   await goHome(page);
   const rest = await left(page); if (rest.urls || rest.workers.length) wrong.push(`${kind}, closed when it was drawn: ${JSON.stringify(rest)}`);
@@ -195,11 +197,11 @@ test('the editor is given the text of the document whose name it gets', { timeou
 test('an answer that a file was saved is about that file: the next one keeps its unsaved changes and stays open', { timeout: 60000 }, async () => {
   const { page, give } = await twoFiles(), edit = async v => { await page.click('td[data-a="B2"]'); await page.fill('#cellIn', v); await page.click('#cellOk'); };
   await give('birinchi.csv', table('BIRINCHI')); await settled(page); await page.click('#editBtn'); await edit('7'); await page.evaluate(() => window.bitikBack()); await page.locator('.dlg-back .btn.primary').click(); await page.waitForFunction(() => window.__said.length);
-  await give('ikkinchi.csv', table('IKKINCHI')); await settled(page); await page.click('#editBtn'); await edit('9');
+  await give('ikkinchi.csv', table('IKKINCHI')); await page.getByText('Saqlamasdan çiqiş').click(); await settled(page); await page.click('#editBtn'); await edit('9');
   await page.evaluate(() => window.bitikSaved(true, 'birinchi.csv')); await page.waitForTimeout(100);
   assert.equal(await page.locator('#viewer').isVisible(), true); assert.equal(await page.textContent('#vName'), 'ikkinchi.csv');
   await page.evaluate(() => window.bitikBack()); assert.match(await page.textContent('.dlg-back'), /saqlanmagan/);
-  await give('uchinchi.csv', table('UCHINCHI')); await settled(page); assert.equal(await page.locator('.dlg-back').count(), 0, 'the question goes with the document it is about');
+  await give('uchinchi.csv', table('UCHINCHI')); await page.getByText('Saqlamasdan çiqiş').click(); await settled(page); assert.equal(await page.locator('.dlg-back').count(), 0, 'the question goes with the document it is about');
   await page.context().close();
 });
 test('the reading position and the cover that are kept are those of the document itself', { timeout: 60000 }, async () => {
@@ -225,11 +227,69 @@ test('a favourite that is still being made is not the next file of the archive',
   await page.click('#moreBtn'); assert.equal(await page.getByText('Tanlanganlarga qöşiş').count(), 1, 'the second file is no favourite');
   await page.context().close();
 });
+test('a Word document that was left takes nothing from the one that is still being drawn', { timeout: 60000 }, async () => {
+  const page = await app.open(browser, 'index.html', { seed: `{ let d, own; window.__ends = []; Object.defineProperty(window, 'docx', { configurable: true, set(v) { d = v; }, get() { if (!own && d && d.renderAsync) { const draw = d.renderAsync; own = { ...d, renderAsync: async (...a) => { const r = await draw(...a), no = window.__n = (window.__n || 0) + 1; setTimeout(Object.assign(() => { (window.__ran = window.__ran || []).push(no); }, { toString: () => '100pt' }), 500); await new Promise(ok => { window.__ends[no] = ok; }); return r; } }; } return own || d; } }); }` });
+  const file = name => ({ name, mimeType: '', buffer: S('qidiruv.docx') }), drawn = n => page.waitForFunction(n => window.__ends[n], n);
+  await page.setInputFiles('#fileIn', file('a.docx')); await drawn(1); await back(page); await page.setInputFiles('#fileIn', file('b.docx')); await drawn(2);
+  await page.evaluate(() => window.__ends[1]()); await page.waitForTimeout(100); await page.evaluate(() => window.__ends[2]()); await settled(page);
+  assert.ok((await page.evaluate(() => window.__ran || [])).includes(2), 'its tab stops are measured');
+  await page.context().close();
+});
 test('two Word documents drawn at once: the tab stops of the one that stays are measured, and the clock is given back', { timeout: 60000 }, async () => {
   const page = await app.open(browser, 'index.html', { seed: `window.__clock = window.setTimeout; { let d, own; Object.defineProperty(window, 'docx', { configurable: true, set(v) { d = v; }, get() { if (!own && d && d.renderAsync) { const draw = d.renderAsync; own = { ...d, renderAsync: async (...a) => { const r = await draw(...a), f = Object.assign(() => { (window.__ran = window.__ran || []).push(f.no); }, { no: window.__n = (window.__n || 0) + 1, toString: () => '100pt' }); setTimeout(f, 500); if (f.no === 1) await new Promise(ok => { window.__first = ok; }); return r; } }; } return own || d; } }); }` });
   const file = name => ({ name, mimeType: '', buffer: S('qidiruv.docx') });
   await page.setInputFiles('#fileIn', file('a.docx')); await page.waitForFunction(() => window.__first); await page.evaluate(() => window.bitikBack());
   await page.setInputFiles('#fileIn', file('b.docx')); await settled(page); assert.ok((await page.evaluate(() => window.__ran)).includes(2));
   await page.evaluate(() => window.__first()); await page.waitForTimeout(100); assert.equal(await page.evaluate(() => window.setTimeout === window.__clock), true); assert.equal(await page.locator('.docxhost').count(), 1);
+  await page.context().close();
+});
+
+/* ---------- one wait each, by its place in the page ---------- */
+/** The page, held at the wait that the only line with this text has: arm() before what leads there, there() when it has come, go() lets it go on. */
+async function heldAt(text, seed) {
+  const lines = held.split('\n'), n = lines.findIndex(l => l.includes(text)) + 1; assert.ok(n && lines.filter(l => l.includes(text)).length === 1, text);
+  const label = /__at\('([\d.]+)'/.exec(lines[n - 1])[1], page = await openHeld(seed);
+  const give = (name, buffer) => page.setInputFiles('#fileIn', { name, mimeType: '', buffer });
+  return { page, give, arm: () => page.evaluate(l => { __held.stop = l; __held.on = false; }, label), there: () => page.waitForFunction(() => __held.on, null, { timeout: 15000 }), go: async () => { await page.evaluate(() => __held.go()); await page.waitForTimeout(300); } };
+}
+const back = page => page.evaluate(() => window.bitikBack());
+test('an entry that comes out of the archive late does not open over the folder or the entry that the reader went on to', { timeout: 120000 }, async () => {
+  const entries = [{ name: 'papka/ichki.txt', data: 'ichki matn' }, { name: 'papka/buzuq.txt', data: 'buzuq '.repeat(99), deflate: true, spoil: b => { b[4] ^= 255; return b; } }, { name: 'ikki.txt', data: 'ikkinchi matn' }];
+  for (const [entry, next] of [['ichki.txt', null], ['ichki.txt', 'ikki.txt'], ['buzuq.txt', null], ['buzuq.txt', 'ikki.txt']]) {
+    const { page, give, arm, there, go } = await heldAt("', f.get()); } catch (err) {"), what = `${entry}, then ${next || 'Back'}: `;
+    await give('a.zip', zip(entries)); await settled(page); await tap('papka')(page); await arm(); await tap(entry)(page); await there();
+    await back(page); assert.equal(await page.locator('.arc-list li', { hasText: 'ikki.txt' }).count(), 1, what + 'Back leads to the list above');
+    if (next) { await tap(next)(page); await settled(page); }
+    await go();
+    if (next) { assert.equal(await page.textContent('#vName'), 'ikki.txt', what); assert.match(await page.textContent('#vbody'), /ikkinchi matn/, what); await back(page); await settled(page); }
+    assert.equal(await page.textContent('#vName'), 'a.zip', what); assert.equal(await page.locator('.arc-list li', { hasText: 'ikki.txt' }).count(), 1, what + 'the same folder');
+    await page.context().close();
+  }
+});
+test('an entry that turns out to be locked after Back does not ask for its password over the list', { timeout: 60000 }, async () => {
+  const { page, give, arm, there, go } = await heldAt("', f.get()); } catch (err) {"); await give('a.rar', rar5([{ name: 'papka/ichki.txt', data: 'ichki matn', pw: 'sir' }, { name: 'ikki.txt', data: 'ikkinchi matn' }]));
+  await settled(page); await tap('papka')(page); await arm(); await tap('ichki.txt')(page); await there(); await back(page); await go();
+  assert.equal(await page.locator('#pwForm').count(), 0); assert.equal(await page.locator('.arc-list li', { hasText: 'ikki.txt' }).count(), 1);
+  await tap('papka')(page); await tap('ichki.txt')(page); await page.waitForSelector('#pwForm');          // when it is asked for again
+  await page.context().close();
+});
+test('a file on its way to the editor that was closed meanwhile does not take the page along', { timeout: 60000 }, async () => {
+  const { page, give, arm, there, go } = await heldAt("', idb())"); await page.route(/editor\.html/, r => { page.went = true; return r.fulfill({ status: 204, body: '' }); });
+  await give('a.docx', S('qidiruv.docx')); await settled(page); await arm(); await page.click('#editBtn'); await there(); await back(page); await go();
+  assert.ok(!page.went, 'the home page is there, and the editor comes over it');
+  await give('a.docx', S('qidiruv.docx')); await settled(page); await page.click('#editBtn'); await page.waitForTimeout(500); assert.ok(page.went, 'and otherwise it does go there');
+  await page.context().close();
+});
+test('a search in a PDF that was closed is no error', { timeout: 60000 }, async () => {
+  const { page, give, arm, there, go } = await heldAt("', pdf.getPage(i + 1)), vp1"); await give('a.pdf', S('kitob.pdf')); await settled(page); await page.waitForSelector('.pdfpage canvas');
+  await arm(); await page.keyboard.press('Control+f'); await page.locator('#findIn').fill('a'); await there();
+  await page.evaluate(() => { while (!document.querySelector('#viewer').hidden) window.bitikBack(); }); await go();
+  assert.deepEqual(await journal(page), []); assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
+test('slides that are closed while they are drawn are taken apart by their library', { timeout: 60000 }, async () => {
+  const { page, give, arm, there, go } = await heldAt("', pv.preview(buf))", `{ let d, own; Object.defineProperty(window, 'pptxPreview', { configurable: true, set(v) { d = v; }, get() { if (!own && d && d.init) own = { ...d, init: (...a) => { const pv = d.init(...a), end = pv.destroy; window.__made = (window.__made || 0) + 1; pv.destroy = function () { window.__ended = (window.__ended || 0) + 1; return end && end.apply(this, arguments); }; return pv; } }; return own || d; } }); }`);
+  await arm(); await give('a.pptx', S('taqdimot.pptx')); await there(); await back(page);
+  assert.deepEqual(await page.evaluate(() => [window.__made, window.__ended]), [1, 1], 'at once, not when the drawing ends'); await go();
   await page.context().close();
 });

@@ -51,8 +51,8 @@ public class MainActivity extends ComponentActivity {
     WebHost host;
     byte[] pendingBytes;
     String pendingName;
-    /* the file this screen was opened for (OpenActivity); re-shown when returning from the editor */
-    private String lastIncoming;
+    /* the files this screen was opened for (OpenActivity); the one on the page is shown again when returning from the editor */
+    private final SentFiles<Intent> sent = new SentFiles<>(i -> { setIntent(i); return kotlin.Unit.INSTANCE; });
 
     /* Only the main screen reads this (file screens and finished activities return earlier), so it survives recreate(). */
     private static long lastRenderGone;
@@ -190,7 +190,6 @@ public class MainActivity extends ComponentActivity {
             // Recreated after the process was stopped: the intent above is the old one again. What was on screen
             // is newer; in OpenActivity the intent's file stays the one the screen returns to after the editor.
             pendingRestore = saved;
-            if (isExternalLaunch()) lastIncoming = host.page.getWaiting();
             host.page.setWaiting(null);
             if (home != null) askForRestored();
         }
@@ -318,7 +317,7 @@ public class MainActivity extends ComponentActivity {
             front.document();
             if (!orHome(host.isThere() || host.start())) return false;
         }
-        deliverIncoming();
+        host.page.deliver();
         return true;
     }
 
@@ -329,6 +328,9 @@ public class MainActivity extends ComponentActivity {
     }
 
     void documentIsShown() { front.shown(); }
+
+    /** With every change on the page: the token of the file that its document comes from. */
+    void openDocIs(String token) { if (isExternalLaunch()) sent.isShown(token); }
 
     void homeIsWanted(String undo) {
         boolean closed = front.getAt() == Front.At.PAGE;
@@ -401,14 +403,11 @@ public class MainActivity extends ComponentActivity {
         try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { /* not every grant is persistable */ }
         String json = files.register(uri);
         if (isExternalLaunch()) {
-            try { JSONObject o = new JSONObject(json); o.put("external", true); json = o.toString(); } catch (Exception ignored) { /* register() failed: "" */ }
+            String token = "";
+            try { JSONObject o = new JSONObject(json); o.put("external", true); token = o.getString("token"); json = o.toString(); } catch (Exception ignored) { /* register() failed: "" */ }
+            sent.came(token, json, intent);
         }
         showFile(json);
-    }
-
-    private void deliverIncoming() {
-        String json = host.page.deliver();
-        if (json != null && isExternalLaunch()) lastIncoming = json;
     }
 
     /* ---------------- what WebHost and Bridge tell of the page ---------------- */
@@ -429,8 +428,8 @@ public class MainActivity extends ComponentActivity {
         if (home != null) { Log.i("Bitik", "home: the page is ready" + (front.getAt() == Front.At.OPENING && !front.getNeedsPage() ? ", a file is looked up" : "")); clearedMeanwhile(); }
         if (pendingRestore != null) { deliverRestore(); return; }
         if (home != null && host.page.getWaiting() == null) { front.nothingToShow(); warmUp.wanted(); return; }
-        if (host.page.getWaiting() == null && isExternalLaunch() && lastIncoming != null) host.page.setWaiting(lastIncoming);
-        deliverIncoming();
+        if (host.page.getWaiting() == null && sent.getJson() != null) host.page.setWaiting(sent.getJson());
+        host.page.deliver();
     }
 
     /** The WebView is gone with its renderer. */
@@ -541,7 +540,7 @@ public class MainActivity extends ComponentActivity {
      *  (as before this existed: the viewer then says if that file can no longer be read, and Back returns to the sender). */
     private void restoreFailed() {
         if (home != null) front.notRestored();
-        if (isExternalLaunch() && lastIncoming != null && host.page.getWaiting() == null) { host.page.setWaiting(lastIncoming); deliverIncoming(); }
+        if (sent.getJson() != null && host.page.getWaiting() == null) { host.page.setWaiting(sent.getJson()); host.page.deliver(); }
     }
 
     /* Crash-loop guard: a mark on disk (no file name or address) while a restored document is being drawn. If the app

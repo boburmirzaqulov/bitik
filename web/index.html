@@ -1323,7 +1323,14 @@ addEventListener('storage', e => { if ((e.key === NKEY || e.key === AKEY || e.ke
 $('#openBtn').onclick = () => { if (NATIVE) NATIVE.pickFile(); else $('#fileIn').click(); };
 $('#newBtn').onclick = () => { location.href = 'editor.html'; };
 $('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; openFile({ url: URL.createObjectURL(f), name: f.name, mime: f.type, size: f.size }); });
-window.bitikPicked = json => { if (json) openFile(typeof json === 'string' ? JSON.parse(json) : json); };
+window.bitikPicked = json => {
+  if (!json) return;
+  const f = typeof json === 'string' ? JSON.parse(json) : json;
+  if (!cur || !cur.dirty) { openFile(f); return; }
+  /* The table stays the open document until the question is answered, and the phone hears so: it has covered the page for the new file, and what it would show again
+     after a restart is the table. Of the new file nothing has been read or noted yet. */
+  closeMenu(true); reportOpen(); tellFront(true); askUnsaved(() => openFile(f));
+};
 window.bitikIncoming = window.bitikPicked;
 window.bitikBack = () => { if (dlgEl) { closeDlg(); return true; } if (menuEl) { closeMenu(); return true; } if (closeFind()) return true; if (full) { setFull(false); return true; } if (window.bitikBackArchive && window.bitikBackArchive()) return true; if (!$('#viewer').hidden) { closeViewer(); return true; } return false; };
 
@@ -1363,16 +1370,14 @@ async function getHead(me, n){
 async function getBuf(me){
   if (!me.buf && me.blob) me.buf = await me.blob.arrayBuffer();
   if (!me.buf && me.size > FULL_LIMIT) throw new Error('toobig'); if (!me.buf) { const r = here(me, await fetch(me.url)); if (!r.ok) throw new Error('read ' + r.status); me.buf = await r.arrayBuffer(); } return me.buf; }
+/* The table on the screen has changes that are in no file. then: what was to happen, once they are saved or given up. */
+function askUnsaved(then){
+  const me = cur;
+  return dialog('Jadvaldagi özgarişlar saqlanmagan.', [['Saqlaş', 'primary', () => me.save(then)], ['Saqlamasdan çiqiş', '', then], ['Bekor qiliş', '', null]]);
+}
 function closeViewer(force){
   savePos();
-  if (!force && cur && cur.dirty) {
-    const me = cur;
-    return dialog('Jadvaldagi özgarişlar saqlanmagan.', [
-      ['Saqlaş', 'primary', () => me.save && me.save(true)],
-      ['Saqlamasdan çiqiş', '', () => closeViewer(true)],
-      ['Bekor qiliş', '', null]
-    ]);
-  }
+  if (!force && cur && cur.dirty) return askUnsaved(() => closeViewer(true));
   closeFind(); closeViewerOverlays();
   if (!STACK.length) setFull(false);          // back in an archive keeps full screen; leaving the viewer does not
   if (ZM) { ZM.destroy(); ZM = null; }
@@ -3016,7 +3021,7 @@ function showWorkbook(me, wb, enc){
     const rg = ws['!ref'] ? XLSX.utils.decode_range(ws['!ref']) : { s: { r: pos.r, c: pos.c }, e: { r: pos.r, c: pos.c } };
     rg.s.r = Math.min(rg.s.r, pos.r); rg.s.c = Math.min(rg.s.c, pos.c); rg.e.r = Math.max(rg.e.r, pos.r); rg.e.c = Math.max(rg.e.c, pos.c);
     ws['!ref'] = XLSX.utils.encode_range(rg);
-    me.dirty = true; $('#editLbl').textContent = 'Saqlaş';
+    me.dirty = true; me.edits = (me.edits || 0) + 1; $('#editLbl').textContent = 'Saqlaş';
   }
   function select(td){
     szin.querySelectorAll('td.sel').forEach(x => x.classList.remove('sel'));
@@ -3039,13 +3044,13 @@ function showWorkbook(me, wb, enc){
   sw.addEventListener('click', e => { const td = e.target.closest('td[data-a]'); select(td || null); });
   vfoot.onclick = e => { const b = e.target.closest('[data-i]'); if (b) { select(null); show(+b.dataset.i); } };
 
-  async function save(thenClose){
+  async function save(then){
     const isCsv = me.d.kind === 'csv';
     const base = me.name.split('/').pop().replace(/\.[^.]+$/, ''), outName = base + (isCsv ? '.csv' : '.xlsx');
     let data, mime;
     if (isCsv) { data = new Blob(['﻿' + XLSX.utils.sheet_to_csv(wb.Sheets[names[0]], { FS: /;/.test(XLSX.utils.sheet_to_csv(wb.Sheets[names[0]]).split('\n')[0]) ? ';' : ',' })], { type: 'text/csv' }); mime = 'text/csv'; }
     else { data = new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true })]); mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; }
-    pendingSave = { me, thenClose };
+    saves.push({ me, edits: me.edits, then });
     if (NATIVE) { const b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(data); }); NATIVE.saveFile(outName, mime, b64); }
     else { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = outName; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); window.bitikSaved(true, outName); }
   }
@@ -3064,17 +3069,22 @@ function showWorkbook(me, wb, enc){
     if (me.dirty) return dialog('Özgarişlar saqlanmagan.', [['Saqlaş', 'primary', () => save(false).then(done)], ['Saqlamasdan tugatiş', '', () => { me.dirty = false; reloadOriginal(); done(); }], ['Bekor qiliş', '', null]]);
     done();
   }
-  async function reloadOriginal(){ /* drop edits: reopen the same file */ const f = { url: me.url, name: me.name, mime: me.mime, size: me.size, token: me.token, uri: me.uri }; setTimeout(() => { if (cur === me) openFile(f); }, 0); }
+  async function reloadOriginal(){ /* drop edits: reopen the same file */ const { url, name, mime, size, token, uri, blob, way, inArchive, external, fromPicker, pickerAt } = me, f = { url, name, mime, size, token, uri, blob, way, inArchive, external, fromPicker, pickerAt }; setTimeout(() => { if (cur === me) openFile(f, { child: !!inArchive }); }, 0); }          // child: Back goes on leading to the archive
   me.onEdit = startEdit;
-  me.save = thenClose => save(thenClose);
+  me.save = save;
   show(0);
   return () => { cellbar.remove(); if (editbar) editbar.remove(); };
 }
-let pendingSave = null;          // { me, thenClose }: the sheet that waits to hear whether it was saved
+/* The saves that the phone has not answered yet: { me, edits, then }. The table can be changed while its file is being written, so an answer is about the changes there
+   were when it was saved: with more of them the table still has unsaved ones, and stays. The answer does not say which save it is about. With several under way it is
+   taken for the oldest, which had the fewest changes: at worst the question is asked once more. */
+const saves = [];
 window.bitikSaved = (ok, name) => {
   toast(ok ? `«${name}» saqlandi` : 'Saqlaş bekor qilindi');
-  const ps = pendingSave; pendingSave = null;
-  if (ok && ps && cur === ps.me) { ps.me.dirty = false; if (!$('#editBtn').classList.contains('on')) $('#editLbl').textContent = 'Tahrirlaş'; if (ps.thenClose) closeViewer(true); }
+  const s = saves[0], only = saves.length === 1; saves.pop();
+  if (!ok || !s || cur !== s.me || s.me.edits !== s.edits) return;
+  s.me.dirty = false; if (!$('#editBtn').classList.contains('on')) $('#editLbl').textContent = 'Tahrirlaş';
+  if (only && s.then) s.then();
 };
 
 /* ---------- text, JSON, code ---------- */
@@ -3710,7 +3720,7 @@ async function tryPassword(sums, files){
   if (unsure > 1 || damaged) sums.trust();
 }
 function renderArchive(me){
-  const a = me.arc; let node = a.tree;
+  const a = me.arc; me.arcList = {}; let node = a.tree;          // arcList: this drawing of the list, which a slow entry belongs to
   for (const d of a.folder) node = node.dirs.get(d) || node;
   const total = a.files.length, bytes = a.files.reduce((s2, f) => s2 + (f.size || 0), 0);
   setMeta(me, T('{n} ta fayl', { n: total }));
@@ -3729,17 +3739,18 @@ function renderArchive(me){
     const f = files[+li.dataset.file]; if (!f) return;
     // a "zip bomb" entry would exhaust memory; very large entries are not unpacked inside the app
     if (f.size > ENTRY_LIMIT) { toast(T('Fayl juda katta: uni arxiv içida oçib bölmaydi. Arxivni boşqa ilovada oçing.')); return; }
-    a.scroll = vbody.scrollTop;
+    a.scroll = vbody.scrollTop; const list = me.arcList;
     loading(T('Arxivdan çiqarilmoqda…'));
     let blob;
     try { blob = await f.get(); } catch (err) {
       if (cur !== me) return;
       const text = entryError(a, err);
+      if (me.arcList !== list) { if (text) arcToast(text); return; }          // Back to the list, or another row: only said
       if (asksPassword(a, err)) { me.arcPath = [entryKey(a, f)]; askArchivePassword(me, text, f); reportOpen(); return; }          // then the file itself opens
       if (!text) console.error(err);
       logOpenErr('archive.extract', err); renderArchive(me); if (text) arcToast(text); else toast(T('Bu faylni arxivdan çiqarib bölmadi.')); return;
     }
-    if (cur !== me) return;
+    if (cur !== me || me.arcList !== list) return;
     STACK.push({ f: stripped(me), arc: a });
     openFile({ url: URL.createObjectURL(blob), name: [...a.folder, f.name].join('/'), way: entryKey(a, f), size: blob.size, blob, inArchive: a.name }, { child: true });
   };
@@ -3881,7 +3892,8 @@ function tellFront(shown){
   } catch (e) { logErr('bridge.front', e); }
 }
 /* The user went back before the document was here: it is closed again, and nothing of it is left. */
-window.bitikHome = () => { clearStack(); if (cur) cur.fromPicker = false; if (!$('#viewer').hidden) closeViewer(true); };
+/* Back came before the page had said what it shows. A table with unsaved changes is not thrown away for that: it stays here, and is asked about when the next file comes. */
+window.bitikHome = () => { if (cur && cur.dirty) { closeDlg(); return; } clearStack(); if (cur) cur.fromPicker = false; if (!$('#viewer').hidden) closeViewer(true); };
 /* May the app do without this page, to give its memory back? Only when nothing is open and nothing is on its way. */
 /* The web home page had paid for a part of the first document before anybody tapped one: the letters were loaded, something had been drawn. Behind a native home page
    nothing is, and the first PDF took a second longer. So the page gets ready while that home page is at rest (WarmUp.kt says when): once with an empty sheet, which nobody

@@ -118,6 +118,7 @@ final class Bridge {
         AppFiles.FileRef f = token == null || token.isEmpty() ? null : screen.files.get(token);
         String u = f == null ? null : f.uri.toString();
         screen.shown = u == null || u.length() > 4096 ? null : new MainActivity.Shown(u, MainActivity.cleanPath(path), false);
+        if (f != null) screen.runOnUiThread(() -> { if (screen.host.page.isCurrent(page)) screen.openDocIs(token); });
     }
 
     /** A restored document has been drawn without a crash: lift the crash-loop guard. */
