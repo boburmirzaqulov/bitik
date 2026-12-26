@@ -19,12 +19,11 @@ const inside = (img, x, y) => x >= 0 && y >= 0 && x < img.w && y < img.h;
 /* ---------- flat colours ---------- */
 /** Colours of areas where a pixel and its eight neighbours are equal: fills, never smoothed edges. Map colour -> pixels. */
 function flats(img, a, skip) {
-  const m = new Map(), { w, data: d } = img;
-  for (let y = a.y + 1; y < a.y + a.h - 1; y++) for (let x = a.x + 1; x < a.x + a.w - 1; x++) {
-    if (skip && skip(x - a.x, y - a.y)) continue;
-    const k = key(d, (y * w + x) * 4); let same = true;
-    for (let j = -1; j <= 1 && same; j++) for (let i = -1; i <= 1; i++) if (key(d, ((y + j) * w + x + i) * 4) !== k) { same = false; break; }
-    if (same) m.set(k, (m.get(k) || 0) + 1);
+  const m = new Map(), { data: d } = img, w = Math.max(0, a.w), h = Math.max(0, a.h), K = new Int32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0, o = ((y + a.y) * img.w + a.x) * 4; x < w; x++, o += 4) K[y * w + x] = key(d, o);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const o = y * w + x, k = K[o];
+    if (K[o + 1] === k && K[o - 1] === k && K[o - w] === k && K[o + w] === k && K[o - w - 1] === k && K[o - w + 1] === k && K[o + w - 1] === k && K[o + w + 1] === k && !(skip && skip(x, y))) m.set(k, (m.get(k) || 0) + 1);
   }
   return m;
 }
@@ -119,11 +118,21 @@ function roomAround(W, a, c) {
 /** Two coverage maps of the same region with b moved by (dx, dy): the sum of the squared differences, and the largest mean
  *  difference of any 3 × 3 pixels. Two renderers smooth an edge differently, but one pixel's too much stands next to
  *  another's too little and the mean stays small; a missing dot, tail or bar is one-sided over 3 × 3 pixels and more.
- *  Each map is moved by half the way, so that both are softened alike. win: only this part ({ x, y, w, h } in the maps). */
-function differ(a, b, dx, dy, win, full) {
-  const { x: X, y: Y, w, h } = win, D = new Float32Array(w * h); let sum = 0;
-  const sample = (m, sx, sy) => { const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0; const g = (x, y) => x < 0 || y < 0 || x >= m.w || y >= m.h ? 0 : m.v[y * m.w + x]; return (g(x0, y0) * (1 - fx) + (fx ? g(x0 + 1, y0) * fx : 0)) * (1 - fy) + (fy ? (g(x0, y0 + 1) * (1 - fx) + (fx ? g(x0 + 1, y0 + 1) * fx : 0)) * fy : 0); };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const d = sample(b, X + x + dx / 2, Y + y + dy / 2) - sample(a, X + x - dx / 2, Y + y - dy / 2); D[y * w + x] = d; sum += d * d; }
+ *  Each map is moved by half the way, so that both are softened alike. win: only this part ({ x, y, w, h } in the maps).
+ *  enough: a sum beyond this is of no interest. (Half of the time of a comparison is spent here.) */
+const shift = (dx, dy) => { const x = Math.floor(dx), y = Math.floor(dy), fx = dx - x, fy = dy - y; return { x, y, p: (1 - fx) * (1 - fy), q: fx * (1 - fy), r: (1 - fx) * fy, s: fx * fy }; };
+function sampleAt(m, x, y, by) {
+  const { v, w, h } = m, l = x + by.x, t = y + by.y, o = t * w + l;
+  if (l >= 0 && t >= 0 && l + 1 < w && t + 1 < h) return v[o] * by.p + v[o + 1] * by.q + v[o + w] * by.r + v[o + w + 1] * by.s;
+  const left = l >= 0 && l < w, right = l + 1 >= 0 && l + 1 < w, up = t >= 0 && t < h, down = t + 1 >= 0 && t + 1 < h;          // outside: nothing
+  return (left && up ? v[o] * by.p : 0) + (right && up ? v[o + 1] * by.q : 0) + (left && down ? v[o + w] * by.r : 0) + (right && down ? v[o + w + 1] * by.s : 0);
+}
+function differ(a, b, dx, dy, win, full, enough = Infinity) {
+  const { x: X, y: Y, w, h } = win, D = full ? new Float32Array(w * h) : null, A = shift(-dx / 2, -dy / 2), B = shift(dx / 2, dy / 2); let sum = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) { const d = sampleAt(b, X + x, Y + y, B) - sampleAt(a, X + x, Y + y, A); if (D) D[y * w + x] = d; sum += d * d; }
+    if (sum > enough) return { sum };          // it only grows: this place is not the best one any more
+  }
   if (!full) return { sum };
   let max = 0, where = [0, 0];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let j = Math.max(0, y - 1); j <= Math.min(h - 1, y + 1); j++) for (let i = Math.max(0, x - 1); i <= Math.min(w - 1, x + 1); i++) s += D[j * w + i]; s = Math.abs(s) / 9; if (s > max) { max = s; where = [x, y]; } }
@@ -131,7 +140,7 @@ function differ(a, b, dx, dy, win, full) {
 }
 /** The place where b fits a best, near (dx, dy), in quarters of a pixel, and what is left of the difference there. */
 function fit(a, b, dx, dy, win, reach = 0.75) {
-  let best = null; const near = (cx, cy, r, step) => { for (let j = -r; j <= r + 1e-9; j += step) for (let i = -r; i <= r + 1e-9; i += step) { const { sum } = differ(a, b, cx + i, cy + j, win); if (!best || sum < best.sum - 1e-9) best = { sum, dx: cx + i, dy: cy + j }; } };
+  let best = null; const near = (cx, cy, r, step) => { for (let j = -r; j <= r + 1e-9; j += step) for (let i = -r; i <= r + 1e-9; i += step) { const { sum } = differ(a, b, cx + i, cy + j, win, false, best ? best.sum : Infinity); if (!best || sum < best.sum - 1e-9) best = { sum, dx: cx + i, dy: cy + j }; } };
   near(dx, dy, reach, 0.75); const c = best; near(c.dx, c.dy, 0.5, 0.25);
   return { ...best, ...differ(a, b, best.dx, best.dy, win, true) };
 }
@@ -405,8 +414,8 @@ function channel(img, c, w, h) {
 }
 function range(v, w, h, top) {
   const t = new Float32Array(w * h), o = new Float32Array(w * h), s = top ? 1 : -1;          // the least is the greatest of the negated
-  for (let y = 0; y < h; y++) { const r = y * w; for (let x = 0; x < w; x++) { let m = v[r + x] * s; if (x && v[r + x - 1] * s > m) m = v[r + x - 1] * s; if (x < w - 1 && v[r + x + 1] * s > m) m = v[r + x + 1] * s; t[r + x] = m; } }
-  for (let y = 0; y < h; y++) { const r = y * w; for (let x = 0; x < w; x++) { let m = t[r + x]; if (y && t[r + x - w] > m) m = t[r + x - w]; if (y < h - 1 && t[r + x + w] > m) m = t[r + x + w]; o[r + x] = m * s; } }
+  for (let y = 0; y < h; y++) { const r = y * w, end = r + w - 1; let before = v[r] * s, here = before; for (let i = r; i <= end; i++) { const next = i < end ? v[i + 1] * s : here; let m = before > here ? before : here; if (next > m) m = next; t[i] = m; before = here; here = next; } }
+  for (let y = 0; y < h; y++) { const r = y * w, u = y ? r - w : r, l = y < h - 1 ? r + w : r; for (let x = 0; x < w; x++) { const p = t[u + x], q = t[l + x]; let m = t[r + x]; if (p > m) m = p; if (q > m) m = q; o[r + x] = m * s; } }
   return o;
 }
 /** The first w × h values of a picture that is `from` wide. */
