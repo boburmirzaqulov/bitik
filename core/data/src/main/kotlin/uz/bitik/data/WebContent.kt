@@ -41,9 +41,11 @@ internal sealed interface Rows {
         is Thumbnails -> obj(rows, { it.fileKey }, { it.json })
     }
 
-    private fun <R> list(rows: List<R>, json: (R) -> String) = rows.joinToString(",", "[", "]") { json(it) }
-    private fun <R> obj(rows: List<R>, key: (R) -> String, json: (R) -> String) =
-        rows.joinToString(",", "{", "}") { JsonText.quote(key(it)) + ":" + json(it) }
+    companion object {
+        fun <R> list(rows: List<R>, json: (R) -> String) = rows.joinToString(",", "[", "]") { json(it) }
+        fun <R> obj(rows: List<R>, key: (R) -> String, json: (R) -> String) =
+            rows.joinToString(",", "{", "}") { JsonText.quote(key(it)) + ":" + json(it) }
+    }
 }
 
 /**

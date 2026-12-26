@@ -32,7 +32,7 @@ class LibraryStoreTest {
         WebKeys.THUMBNAILS to Samples.THUMBNAILS, "bitik.lang" to "uz", "bitik.night" to "1")
     private val full: Map<String, String?> = WebKeys.ALL.associateWith { all.toMap()[it] }
 
-    private fun pocket(name: String = "p") = Pocket(File(root, name).also { it.mkdirs() }) { file -> testDatabase(file).also { opened = it } }
+    private fun pocket(name: String = "p") = Pocket(File(root, name).also { it.mkdirs() }, ::TestPlainFile) { file -> testDatabase(file).also { opened = it } }
     @Before fun start() { p = pocket().start() }
     @After fun clean() { p.kill(); root.deleteRecursively() }
 
@@ -262,7 +262,8 @@ class LibraryStoreTest {
             if (!db || both) repeat(if (both) 3 else 1) { flip(q.second, random) }
             q.start()
             val damagedDb = q.failed.any { it.startsWith("open") }
-            seen.merge(if (damagedDb) (if (q.failed.any { "code: 11" in it || "code: 26" in it }) "set aside" else "not openable: " + q.failed.first().take(60)) else if (q.store.mayPrune()) "harmless" else "healed", 1, Int::plus)
+            assertEquals(damagedDb, q.aside.exists(), "seed $n ${q.failed}")
+            seen.merge(if (damagedDb) "set aside" else if (q.store.mayPrune()) "harmless" else "healed", 1, Int::plus)
             for ((key, text) in truth) {
                 val now = q.text(key)
                 val newest = key == "bitik.theme" || key == WebKeys.FAVOURITES
@@ -312,7 +313,8 @@ class LibraryStoreTest {
         kept.run(60_000); assertTrue(kept.aside.exists(), "there is no second file before the page has spoken"); kept.start(); assertFalse(kept.moved(), "still not"); assertTrue("content://oxirgi" in uris(kept.text(WebKeys.FAVOURITES)))
         kept.set(WebKeys.FAVOURITES, list(fav("a", 1))); kept.run(60_000); kept.start(); assertEquals(list(fav("a", 1)), kept.text(WebKeys.FAVOURITES), "removed, and no old file brings it back")
         assertEquals(Samples.THUMBNAILS, kept.store.move(page(*all))!![WebKeys.THUMBNAILS]!!.text)
-        kept.run(60_000); assertFalse(kept.aside.exists()); kept.kill()
+        kept.run(60_000); assertFalse(kept.aside.exists()); assertTrue(File(kept.asideKept, "bitik.db").exists(), "the pictures in it could not be read, and nobody had them"); kept.kill()
+        assertFalse(q.asideKept.exists(), "here the second file had them")
     }
 
     private fun sql(file: File, vararg statements: String): Long? {
@@ -335,6 +337,68 @@ class LibraryStoreTest {
         p.start(); check(); p.onStep = {}
         p.run(1000); assertTrue(p.aside.exists()); p.run(60_000); assertFalse(p.aside.exists())
         for (lost in listOf(p.main, p.second)) { p.kill(); lost.delete(); p.start(); check(); p.run(60_000) }
+    }
+
+    @Test fun `a file whose tables are not ours goes aside, lends all it has, and a newer app's file is kept`() {
+        val newest = list(fav("oxirgi", 9), fav("a", 1))
+        fun renamed(from: String, to: String) = arrayOf("PRAGMA writable_schema=1", "UPDATE sqlite_master SET sql=replace(sql,'`$from`','`$to`') WHERE name='favourite'")
+        for ((what, damage) in listOf("a column" to renamed("titleFold", "titleFnld"), "a table" to arrayOf("ALTER TABLE thumbnail RENAME TO thumbnails"), "the mark" to arrayOf("UPDATE room_master_table SET identity_hash='x'"),
+            "no mark" to arrayOf("DELETE FROM room_master_table"), "the mark's table" to arrayOf("ALTER TABLE room_master_table RENAME COLUMN identity_hash TO x"), "version 3" to arrayOf("PRAGMA user_version=3"), "version -5" to arrayOf("PRAGMA user_version=-5"))) {
+            val q = pocket("foreign $what").start(); q.store.move(page(*all)); q.run(60_000)
+            q.set(WebKeys.FAVOURITES, newest); q.run(); q.kill()          // nowhere else
+            sql(q.main, *damage)
+            q.start(); assertTrue(q.failed.first().startsWith("open"), "$what ${q.failed}")
+            val pictures = if (what == "a table") Samples.THUMBNAILS else full[WebKeys.THUMBNAILS]
+            fun check() { assertTrue(q.moved(), what); assertEquals(full + (WebKeys.FAVOURITES to newest) + (WebKeys.THUMBNAILS to pictures), q.texts(), what) }
+            check(); q.run(60_000); assertFalse(q.aside.exists(), what)
+            assertEquals(what == "version 3", q.asideKept.exists(), what)
+            for (lost in listOf(q.second, q.main)) { q.kill(); lost.delete(); q.start(); check(); assertEquals(emptyList(), q.failed, what); q.run(60_000) }
+            if (what == "version 3") assertEquals(listOf(listOf<String?>("3")), TestPlainFile(File(q.asideKept, "bitik.db")).use { it.rows("PRAGMA user_version") })
+            q.kill()
+        }
+    }
+
+    @Test fun `a whole file that Room cannot use now is left alone, whatever the exception`() {
+        settled(); p.set("bitik.night", "0"); p.run(); p.kill()
+        p.onStep = { if (it == "open") throw IllegalStateException("Cannot access database on the main thread since it may potentially lock the UI for a long period of time.") }
+        p.start(); p.run(60_000); assertTrue(p.moved()); assertFalse(p.aside.exists()); assertEquals(full, p.texts())
+        p.onStep = {}; p.run(60_000); assertEquals(full + ("bitik.night" to "0"), p.texts())
+        // not foreign either: one that is only being made, and one that Room finishes by itself
+        fun foreign(name: String, vararg damage: String): Boolean { val f = File(root, name); if (damage.isNotEmpty()) { p.main.copyTo(f); sql(f, *damage) } else empty(f); return StoreFiles(f, File(root, "-"), File(root, "--"), ::testDatabase, ::TestPlainFile).isForeign() }
+        p.start(); p.kill()
+        assertFalse(foreign("empty")); assertFalse(foreign("version 0", "PRAGMA user_version=0")); assertFalse(foreign("no table of Room's", "DROP TABLE room_master_table"))
+        assertTrue(foreign("version 0, a table missing", "DROP TABLE thumbnail", "PRAGMA user_version=0"))
+        assertFalse(StoreFiles(File(root, "none"), File(root, "-"), File(root, "--"), ::testDatabase, ::TestPlainFile).isForeign())
+    }
+    private fun empty(f: File) = f.writeBytes(ByteArray(0))
+
+    @Test fun `the file set aside is read without Room to the letter, and what cannot be read is said to be so`() {
+        val db = testDatabase(p.main)
+        val mirror = MirrorStore({ db }, { 1 }) { place, e -> error("$place $e") }
+        val f = StoreFiles(p.main, p.second, p.aside, ::testDatabase, ::TestPlainFile)
+        val positions = """{"a'|1":{"t":3},"b|1":{"t":2}}"""          // the first one written last
+        mirror.set(WebKeys.POSITIONS, """{"a'|1":{"t":1},"b|1":{"t":2}}"""); mirror.set(WebKeys.POSITIONS, positions)
+        db.close(); p.kill()
+        for (text in Samples.ODD + Samples.RECENT) {
+            val d = testDatabase(p.main); MirrorStore({ d }, { 1 }) { place, e -> error("$place $e") }.let { it.set(WebKeys.RECENT, text); it.set("bitik.read", text) }; d.close()
+            f.setAside(); val read = f.readAside()!!.keys
+            assertEquals(text, read[WebKeys.RECENT]!!.text); assertEquals(text, read["bitik.read"]!!.text); assertEquals(positions, read[WebKeys.POSITIONS]!!.text)
+            assertTrue(read.values.all { it.isRead }); assertNull(read[WebKeys.FAVOURITES]!!.text)
+            File(p.aside, p.main.name).renameTo(p.main); p.aside.deleteRecursively()
+        }
+        sql(p.main, "ALTER TABLE recent_file RENAME TO x"); f.setAside()
+        assertEquals(setOf(WebKeys.RECENT), f.readAside()!!.keys.filter { !it.value.isRead }.keys)
+    }
+
+    @Test fun `when the new database breaks too, the fuller of the two files set aside stays`() {
+        settled(); p.start(); p.onStep = { if (it == "new") throw IOException("full") }
+        p.set("bitik.night", "0"); p.run(); p.kill(); breakPictures(p, pageOf("thumbnail", p.main))
+        p.start(); p.run(); assertTrue(p.aside.exists())
+        p.set("bitik.lang", "ru"); p.set(WebKeys.FAVOURITES, list(fav("oxirgi", 9))); p.run(); p.kill()          // only in the new one
+        breakPictures(p, pageOf("thumbnail", p.main))
+        p.start(); assertTrue(p.moved())
+        assertEquals(full + ("bitik.night" to "0") + ("bitik.lang" to "ru") + (WebKeys.FAVOURITES to list(fav("oxirgi", 9))), p.texts())
+        p.onStep = {}; p.run(60_000); assertFalse(p.aside.exists()); p.second.delete(); p.start(); assertEquals("ru", p.text("bitik.lang"))
     }
 
     @Test fun `a key that a later version adds is empty, not lost, but only in a file that once had every key`() {
@@ -517,7 +581,7 @@ class LibraryStoreTest {
 
     @Test fun `many threads, one real worker`() {
         val worker = Executors.newSingleThreadScheduledExecutor()
-        val files = StoreFiles(File(root, "t.db"), File(root, "t.copy"), File(root, "t.aside"), ::testDatabase)
+        val files = StoreFiles(File(root, "t.db"), File(root, "t.copy"), File(root, "t.aside"), ::testDatabase, ::TestPlainFile)
         val failed = java.util.Collections.synchronizedList(ArrayList<String>())
         val store = LibraryStore(files, { ms, work -> worker.schedule(work, ms / 100, TimeUnit.MILLISECONDS) }, { 1000 }) { place, e -> failed += "$place $e" }
         List(4) { i -> thread { store.move(page()); repeat(50) { n ->
@@ -527,7 +591,7 @@ class LibraryStoreTest {
         worker.shutdownNow(); files.close(); assertEquals(emptyList(), failed)
         val was = store.library.value.values
         assertEquals(200, uris(was[WebKeys.FAVOURITES]!!.text).size)
-        val again = LibraryStore(StoreFiles(File(root, "t.db"), File(root, "none"), File(root, "t.aside"), ::testDatabase), { _, _ -> }, { 1000 }) { _, e -> throw e }
+        val again = LibraryStore(StoreFiles(File(root, "t.db"), File(root, "none"), File(root, "t.aside"), ::testDatabase, ::TestPlainFile), { _, _ -> }, { 1000 }) { _, e -> throw e }
         again.load(); assertEquals(was, again.library.value.values)
     }
 }

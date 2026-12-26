@@ -84,7 +84,7 @@ class PhoneDatabaseTest {
 
     private fun withPocket(test: (Pocket) -> Unit) {
         val dir = File(context.cacheDir, "store").also { it.deleteRecursively(); it.mkdirs() }
-        val p = Pocket(dir) { file -> BitikDatabase.open(context, file.path, keepDamaged = true).also { opened = it } }
+        val p = Pocket(dir, ::PhonePlainFile) { file -> BitikDatabase.open(context, file.path, keepDamaged = true).also { opened = it } }
         try {
             p.start(); assertTrue(p.store.move(page(*all)) != null); p.run(60_000); p.start(); assertEquals(full, p.texts())
             test(p)
@@ -114,6 +114,25 @@ class PhoneDatabaseTest {
             assertTrue(q.failed.toString(), q.failed.first().startsWith("open")); assertTrue(q.moved())
             assertTrue(q.store.library.value.favourites.any { it.uri == "content://oxirgi" }); assertEquals(Samples.THUMBNAILS, q.text(WebKeys.THUMBNAILS))
         } finally { q.kill(); q.dir.deleteRecursively() }
+    }
+
+    /** Room refuses such a file, and its rows are whole: they are read without Room. The newest favourite is nowhere else. */
+    @Test fun tablesThatAreNotOursGoAsideAndLendEverything() {
+        for ((what, damage) in listOf("a table" to "ALTER TABLE thumbnail RENAME TO thumbnails", "the mark" to "UPDATE room_master_table SET identity_hash='x'", "a newer version" to "PRAGMA user_version=3")) withPocket { p ->
+            val newest = list(fav("oxirgi", 9)); p.set(WebKeys.FAVOURITES, newest); p.run(); p.kill()
+            android.database.sqlite.SQLiteDatabase.openDatabase(p.main.path, null, 0).run { execSQL(damage); close() }
+            p.start(); assertTrue("$what ${p.failed}", p.failed.first().startsWith("open"))
+            assertTrue(what, p.moved()); assertEquals(what, full + (WebKeys.FAVOURITES to newest), p.texts())
+            p.run(60_000); assertTrue(what, !p.aside.exists()); assertEquals(what, what == "a newer version", p.asideKept.exists()); p.second.delete()
+            p.start(); assertEquals(what, emptyList<String>(), p.failed); assertTrue(what, p.moved()); assertEquals(what, full + (WebKeys.FAVOURITES to newest), p.texts())
+        }
+    }
+
+    @Test fun aWholeFileThatRoomCannotUseNowStays() = withPocket { p ->
+        p.set("bitik.night", "1"); p.run(); p.kill()
+        p.onStep = { if (it == "open") throw IllegalStateException("Cannot access database on the main thread") }
+        p.start(); assertTrue(!p.aside.exists()); assertEquals(full, p.texts())
+        p.onStep = {}; p.run(60_000); assertEquals(full + ("bitik.night" to "1"), p.texts())
     }
 
     @Test fun aFullDiskIsNoDamageAndShortTextsStillPass() = withPocket { p ->

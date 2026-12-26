@@ -77,6 +77,14 @@ class MigrationTest {
         assertEquals(shipped, (1..BitikDatabase.VERSION).associateWith { JsonText.string(database(it)["identityHash"]) })
     }
 
+    @Test fun `what tells a foreign file from ours is what the schema says`() {
+        val db = database(BitikDatabase.VERSION)
+        assertEquals(BitikDatabase.IDENTITY, JsonText.string(db["identityHash"]))
+        assertEquals(BitikDatabase.TABLES, JsonText.items(db.getValue("entities"))!!.map { JsonText.fields(it)!! }.associate { e ->
+            JsonText.string(e["tableName"])!! to JsonText.items(e.getValue("fields"))!!.map { JsonText.string(JsonText.fields(it)!!["columnName"])!! }.toSet()
+        })
+    }
+
     @Test fun `every version opens with today's code and keeps its data`() {
         for (version in 1..BitikDatabase.VERSION) {
             val file = File(folder.root, "v$version.db")

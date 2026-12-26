@@ -28,6 +28,18 @@ internal abstract class BitikDatabase : RoomDatabase() {
     companion object {
         const val VERSION = 1
 
+        /** What Room writes into a file of this version, and the columns it needs there: so that a file whose tables are damaged can be told
+         *  from one that only cannot be opened now (StoreFiles.isForeign). MigrationTest compares both with the schema file. */
+        const val IDENTITY = "817e947d9afa2ef639cff1b41ad1c332"
+        val TABLES: Map<String, Set<String>> = mapOf(
+            "recent_file" to "rowId ord uri name nameFold ext mime size openedAt fileKey json",
+            "favourite" to "rowId ord favId uri src name nameFold title titleFold ext mime size addedAt copied fileKey json",
+            "reading_position" to "fileKey ord savedAt y x zoom page pageOffset pageCount sheet rotation json",
+            "thumbnail" to "fileKey ord thumbId kind madeAt width height json",
+            "web_value" to "key text quoted",
+            "mirror_info" to "name value",
+        ).mapValues { it.value.split(' ').toSet() }
+
         /** Every step from one version to the next, in order. */
         val MIGRATIONS: Array<Migration> = arrayOf()
 

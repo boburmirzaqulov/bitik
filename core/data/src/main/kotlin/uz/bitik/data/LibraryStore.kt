@@ -59,6 +59,8 @@ class LibraryStore internal constructor(
     @Volatile private var trouble = false
     private var secondWaits = false
     private var retryWaits = false
+    /** false: the file set aside has something that nobody could read, and that could not even be noted. Only under [disk]. */
+    private var mayDrop = true
 
     /**
      * A page, or a native screen, had read [old] (null: not known, "": nothing was there) and wants [new] (null: removed). Answers
@@ -146,10 +148,16 @@ class LibraryStore internal constructor(
     /** The database and what the second file held at the start become the state; what was changed in between is applied to that as a difference. */
     private fun read() {
         var main = attemptTo("open") { files.read() }
-        if (main == null && damaged) main = attemptTo("aside") { files.setAside(); files.read() }
+        if (main == null && (damaged || files.isForeign())) main = attemptTo("aside") { files.setAside(); files.read() }
         if (main == null) try { files.close() } catch (_: Throwable) { /* opened anew the next time */ }
         if (main == null && loaded) return
-        val aside = if (main == null || main.keys.values.all { it.value != null }) null else attemptTo("aside") { files.readAside() }
+        var aside: StoreFiles.Main? = null
+        if (main != null && main.keys.values.any { it.value == null }) {
+            val known = attempt("aside") { aside = files.readAside() } && WebKeys.ALL.all { key ->
+                aside?.keys?.get(key)?.isRead != false || main.keys.getValue(key).value != null || second?.first?.get(key)?.value != null
+            }
+            mayDrop = known || attempt("aside") { files.keepAside() }
+        }
         synchronized(lock) {
             val now = clock()
             val found = best(main, aside, now)
@@ -229,7 +237,7 @@ class LibraryStore internal constructor(
     }
 
     /** The file that was set aside goes only when both files have everything: what was just committed may still be lost with the power. */
-    private fun dropAside() { if (reachable && synchronized(lock) { dirty.isEmpty() && !behind }) attempt("aside") { files.dropAside(state.value.values) } }
+    private fun dropAside() { if (mayDrop && reachable && synchronized(lock) { dirty.isEmpty() && !behind }) attempt("aside") { files.dropAside(state.value.values) } }
 
     /** Not before the move: until then the file, if there is one, is the last thing that was certain. */
     private fun writeSecond() {
@@ -279,7 +287,7 @@ class LibraryStore internal constructor(
             val worker = Executors.newSingleThreadScheduledExecutor { work ->
                 Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); work.run() }, "bitik-store").apply { isDaemon = true }
             }
-            val files = StoreFiles(app.getDatabasePath(name), File(app.filesDir, "$name.copy"), File(app.noBackupFilesDir, "$name.aside"), { BitikDatabase.open(app, it.path, keepDamaged = true) })
+            val files = StoreFiles(app.getDatabasePath(name), File(app.filesDir, "$name.copy"), File(app.noBackupFilesDir, "$name.aside"), { BitikDatabase.open(app, it.path, keepDamaged = true) }, ::PhonePlainFile)
             return LibraryStore(files, { ms, work -> worker.schedule(work, ms, TimeUnit.MILLISECONDS) }, System::currentTimeMillis, onFailure)
                 .also { store -> worker.execute { store.load() } }
         }

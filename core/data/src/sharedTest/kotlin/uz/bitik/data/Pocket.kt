@@ -6,8 +6,8 @@ import java.io.File
  * The store's folder on a phone, and one process after another over it. Nothing runs by itself: [run] does the waiting work, [ms] later at the latest.
  * [kill] forgets the process without closing anything; [copy] is the folder as a process killed at this moment leaves it.
  */
-internal class Pocket(val dir: File, private val open: (File) -> BitikDatabase) {
-    val main = File(dir, "bitik.db"); val second = File(dir, "bitik.db.copy"); val aside = File(dir, "aside")
+internal class Pocket(val dir: File, private val plain: (File) -> PlainFile, private val open: (File) -> BitikDatabase) {
+    val main = File(dir, "bitik.db"); val second = File(dir, "bitik.db.copy"); val aside = File(dir, "aside"); val asideKept = File(dir, "aside.kept")
     var now = 1_766_500_000_000L
     var failed = ArrayList<String>()
     /** Called before every stage of writing, and before the database is opened ("open"); what it throws is what the disk says. */
@@ -19,7 +19,7 @@ internal class Pocket(val dir: File, private val open: (File) -> BitikDatabase) 
     fun start(): Pocket {
         kill()
         failed = ArrayList()
-        val f = StoreFiles(main, second, aside, { if (it == main) onStep("open"); open(it) }, { onStep(it) })
+        val f = StoreFiles(main, second, aside, { if (it == main) onStep("open"); open(it) }, plain, { onStep(it) })
         files = f
         store = LibraryStore(f, { ms, work -> synchronized(waiting) { waiting += (now + ms) to work } }, { now }) { place, e -> synchronized(failed) { failed += "$place ${e.message?.take(120)}" } }
         store.load()
@@ -39,7 +39,7 @@ internal class Pocket(val dir: File, private val open: (File) -> BitikDatabase) 
         now = end
     }
 
-    fun copy(to: File): Pocket { to.deleteRecursively(); dir.copyRecursively(to); return Pocket(to, open).also { it.now = now } }
+    fun copy(to: File): Pocket { to.deleteRecursively(); dir.copyRecursively(to); return Pocket(to, plain, open).also { it.now = now } }
 
     fun text(key: String) = store.library.value.values[key]?.text
     fun texts(): Map<String, String?> = WebKeys.ALL.associateWith(::text)

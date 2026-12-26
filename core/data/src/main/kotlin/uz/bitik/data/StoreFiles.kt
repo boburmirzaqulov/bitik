@@ -8,8 +8,9 @@ import java.io.FileOutputStream
 /** One key's text (null: there is none) and how many times it has been changed. */
 data class Value(val revision: Long, val text: String?)
 
-/** What a file says about a key. [value] only if its digest is right; [text] is what could be read, right or not; [sum] the digest as it stands there. */
-internal class Found(val value: Value?, val text: String?, val sum: Long? = null)
+/** What a file says about a key. [value] only if its digest is right; [text] is what could be read, right or not; [sum] the digest as it stands there.
+ *  [isRead] false: the file could not be read here, so nobody knows what it has. */
+internal class Found(val value: Value?, val text: String?, val sum: Long? = null, val isRead: Boolean = true)
 
 /**
  * The two files of [LibraryStore], and the one that was set aside: how they are read and written, no decisions. Every value
@@ -20,7 +21,7 @@ internal class Found(val value: Value?, val text: String?, val sum: Long? = null
  */
 internal class StoreFiles(
     private val main: File, private val second: File, private val aside: File,
-    private val open: (File) -> BitikDatabase, private val step: (String) -> Unit = {},
+    private val open: (File) -> BitikDatabase, private val plain: (File) -> PlainFile, private val step: (String) -> Unit = {},
 ) {
     /** [source]: null: the database does not say; true: it is the source; false: a page has to speak first ([ASK_THE_PAGE], or an older version has written since). */
     class Main(val keys: Map<String, Found>, val source: Boolean?, val before: BeforeTheMove, val kept: Map<String, String>, val snapshot: Long)
@@ -100,11 +101,12 @@ internal class StoreFiles(
 
     /**
      * Puts the damaged file away, out of the backup because it holds file names. The log goes with it: it has the newest rows. The file itself
-     * goes last, so whoever is interrupted here finds it damaged again and goes on. One that is there already has not been
-     * used up yet and is the fuller one: the new one was only being filled from it.
+     * goes last, so whoever is interrupted here finds it damaged again and goes on. One that is there already is
+     * usually the fuller one, because the new one was only being filled from it; if not, it makes room.
      */
     fun setAside() {
         try { close() } catch (_: Throwable) { /* it is broken */ }
+        if (File(aside, main.name).exists() && hasAllOfAside()) retire()
         val used = File(aside, main.name).exists()
         aside.mkdirs()
         for (end in listOf("-wal", "-shm", "-journal", "")) {
@@ -116,26 +118,85 @@ internal class StoreFiles(
     }
 
     /** The file that was set aside, as far as it can be read; null if there is none. */
-    fun readAside(): Main? {
-        val file = File(aside, main.name)
-        if (!file.exists()) return null
-        val db = open(file)
+    fun readAside(): Main? = File(aside, main.name).takeIf { it.exists() }?.let(::readPlain)
+
+    /** Without Room, and each key by itself: neither a table that is not Room's nor a broken page keeps the others from being read. */
+    private fun readPlain(file: File): Main {
         fun <T> orNull(read: () -> T): T? = try { read() } catch (_: Exception) { null }
-        try {
-            return read(orNull { db.mirror().facts() }.orEmpty().associate { it.name to it.value }) { key -> orNull { db.mirror().load(key)?.original() } }
-        } finally { db.close() }
+        val db = try { plain(file) } catch (e: Exception) { if (isDamage(e)) null else throw e }
+        db.use {
+            fun rows(sql: String) = checkNotNull(db).rows(sql)
+            val unread = HashSet<String>()
+            val facts = orNull { rows("SELECT name, value FROM mirror_info") }.orEmpty().mapNotNull { (name, value) -> value?.toLongOrNull()?.let { name.orEmpty() to it } }.toMap()
+            val main = read(facts) { key ->
+                try {
+                    rows("SELECT text, quoted FROM web_value WHERE `key` = '$key'").firstOrNull()?.let { (text, quoted) ->
+                        if (text != null) StoredText(quoted == "1", text).text()
+                        else when (key) {
+                            WebKeys.RECENT -> Rows.list(rows("SELECT json FROM recent_file ORDER BY rowid")) { it[0]!! }          // written whole, in their order
+                            WebKeys.FAVOURITES -> Rows.list(rows("SELECT json FROM favourite ORDER BY rowid")) { it[0]!! }
+                            WebKeys.POSITIONS -> Rows.obj(rows("SELECT fileKey, json FROM reading_position ORDER BY ord"), { it[0]!! }) { it[1]!! }
+                            WebKeys.THUMBNAILS -> Rows.obj(rows("SELECT fileKey, json FROM thumbnail ORDER BY ord"), { it[0]!! }) { it[1]!! }
+                            else -> error("no content")
+                        }
+                    }
+                } catch (_: Exception) { unread += key; null }
+            }
+            return Main(main.keys.mapValues { (key, f) -> if (key in unread) Found(null, null, f.sum, isRead = false) else f }, main.source, main.before, main.kept, main.snapshot)
+        }
     }
+
+    /**
+     * Room could not use the file, and SQLite did not call it damaged: are its tables not the ones Room needs? Asked of the file itself: the
+     * exception would not tell, Room has the same one for a file that is quite whole ("cannot access database on the main thread"). false also if
+     * the file cannot be looked at now, and for an older version, whose migration may pass the next time.
+     */
+    fun isForeign(): Boolean = try {
+        plain(main).use { db ->
+            fun columns(table: String) = db.rows("PRAGMA table_info(`$table`)").mapTo(HashSet()) { it[1] }
+            val version = db.rows("PRAGMA user_version").single()[0]!!.toInt()
+            val room = columns("room_master_table")
+            when {
+                version !in 0..BitikDatabase.VERSION -> true
+                version in 1 until BitikDatabase.VERSION -> false
+                version == 0 && BitikDatabase.TABLES.keys.all { columns(it).isEmpty() } -> false          // killed while it was being made
+                BitikDatabase.TABLES.any { (table, needed) -> columns(table) != needed } -> true
+                version == 0 || room.isEmpty() -> false          // Room looks at the tables and writes this itself
+                else -> room != setOf("id", "identity_hash") || db.rows("SELECT identity_hash FROM room_master_table WHERE id = 42") != listOf(listOf(BitikDatabase.IDENTITY))
+            }
+        }
+    } catch (_: Exception) { false }
+
+    /** What the file set aside has is not all known: it is never deleted. A mark beside it, because later nobody will read it again. */
+    fun keepAside() { File(aside, KEEP).createNewFile() }
+
+    /** Nobody needs the file that was set aside any more. It is deleted, unless it may have something that nobody could read or is a newer app's. */
+    private fun retire() {
+        val file = File(aside, main.name)
+        val newer = file.exists() && try { plain(file).use { it.rows("PRAGMA user_version").single()[0]!!.toInt() > BitikDatabase.VERSION } } catch (e: Exception) { !isDamage(e) }
+        if (!newer && !File(aside, KEEP).exists()) { aside.deleteRecursively(); return }
+        val kept = File(aside.path + ".kept")          // one, the last
+        kept.deleteRecursively()
+        check(aside.renameTo(kept)) { "kept" }
+    }
+
+    /** Has the present file, whole, all that can be read in the one set aside earlier? Then it is the fuller one, although it is broken now. */
+    private fun hasAllOfAside(): Boolean = try {
+        val now = readPlain(main).keys; val old = checkNotNull(readAside()).keys
+        WebKeys.ALL.all { now.getValue(it).value != null || old.getValue(it).text == null }
+    } catch (_: Exception) { false }
 
     /** The file that was set aside goes once the new one, read back, holds [values]. */
     fun dropAside(values: Map<String, Value>) {
         if (!aside.exists()) return
         val now = read().keys
-        if (values.all { (key, v) -> now.getValue(key).value == v || (v.text != null && content(key, v.text) == null) }) aside.deleteRecursively()
+        if (values.all { (key, v) -> now.getValue(key).value == v || (v.text != null && content(key, v.text) == null) }) retire()
     }
 
     companion object {
         private const val SOURCE = "source"
         private const val WHOLE = "whole"
+        private const val KEEP = "keep"
         private const val ASK_THE_PAGE = -1L
         private const val BEFORE = "#before"
         private const val TOGETHER = "1 together"
