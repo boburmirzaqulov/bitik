@@ -349,7 +349,7 @@ yetarli emas: muharrir qoralamasi joyni toʻldirganda sahifa 3 ta tanlangandan 1
 - Ikki omborga yozish reja boʻyicha: shu maʼlumotni koʻrsatadigan oxirgi veb ekran almashtirilgan relizdan keyin yana bitta reliz. Keyin faqat shu kalitlar
   oʻchiriladi: qoralama va xatolar jurnali ham `localStorage` da.
 
-**Zaxiradan tiklash.** Ombor, zaxira nusxa va `localStorage` Android zaxirasiga birga kiradi. Belgi bor boʻlsa — ombor manba, 3.12.4 da olingan
+**Zaxiradan tiklash.** Ombor, zaxira nusxa va `localStorage` Android zaxirasiga birga kiradi; kichik rasmlar kirmaydi (`no_backup`), sahifa ularning roʻyxatini boʻshatadi va hujjat ochilganda qayta chizadi. Belgi bor boʻlsa — ombor manba, 3.12.4 da olingan
 zaxirada belgi yoʻq — birinchi ochilishdagi yoʻl. **Eski versiyaga qaytish**: Android maʼlumotni saqlab eskisini oʻrnatishga yoʻl qoʻymaydi. Shunda
 ham ombor sxemasi 1-versiyada qoladi (yangi faktlar `mirror_info` ga sigʻadi), eski versiya oʻzgartirgan `lastSnapshot` esa birinchi boʻlib tekshiriladi.
 

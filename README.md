@@ -208,7 +208,7 @@ npm test
 | `tests/archive-password.test.js` | Parolli arxivlar: RAR5, RAR4, ZIP, 7z; toʻgʻri va notoʻgʻri parol, aralash va buzilgan arxivlar, notoʻgʻri paroldan keyingi xabar, arxiv oʻqilayotganda orqaga qaytish, parolning hech qayerda qolmasligi; parolsiz .rar dagi, .zip va .7z dagi buzilgan yoki notoʻgʻri ochilgan fayl koʻrsatilmasligi; «solid» RAR4 va RAR5, 4 MB dan katta fayllar, libarchive toʻxtamay aylanadigan arxiv, bir xil nomli ikki fayl. Namunalar va ularning litsenziyasi: `tests/fixtures/rar/README.md` |
 | `tests/rarunpack.test.js` | `web/rarunpack.js` brauzersiz: RAR ning oʻzi siqqan arxivlar, filtrlar, RAR4 ning 4 MB lik va RAR5 ning oʻzgaruvchan oynasi, «solid» arxivni istalgan fayldan davom ettirish, eʼlon qilingan hajmdan ortiq bayt chiqmasligi, buzilgan maʼlumotda xato bilan (osilib qolmasdan) tugashi |
 | `tests/device/smoke.test.js` | Androidʼda (emulyatorda, pastga qarang): ishga tushish, boshqa ilovadan ochish (VIEW, SEND, MediaStore URI), Ortga chaqirgan ilovaga qaytishi, soʻnggi fayllar (Telegram vaqtinchalik fayli kirmasligi), HOME va qaytish, ekran burilishi, tizim ilovani fonda toʻxtatgandan keyin ochiq hujjatga qaytish (oʻz oynasida va boshqa ilova vazifasida), Sozlamalar va «Diagnostika» oynasi; crash/ANR yoʻqligi |
-| `tests/device/upgrade.test.js` | Foydalanuvchi maʼlumoti (emulyatorda): 3.12.4 dan va ombori yoʻq (3.11.0 dan oldingi) versiyadan yangilash, yozish paytida oʻldirish, oʻzbek kirill telefonda til, Android zaxirasidan tiklash |
+| `tests/device/upgrade.test.js` | Foydalanuvchi maʼlumoti (emulyatorda): 3.12.5 dan va ombori yoʻq (3.11.0 dan oldingi) versiyadan yangilash, yozish paytida oʻldirish, oʻzbek kirill telefonda til, Android zaxirasidan tiklash |
 | `tests/device/oldest.test.js` | Eng eski Androidʼda (7.0, API 24 emulyatori) ilovaning Android qismi: oʻrnatilishi, sinflarning eski tizimda yuklanishi, launcherdan va boshqa ilovadan (VIEW, SEND) ishga tushishi, toʻgʻri vazifaga (task) tushishi, Ortga, ekran burilishi; crash yoʻqligi. Sahifaning oʻzi bu yerda tekshirilmaydi (pastga qarang) |
 | `tests/device/start-time.js` | Ochilish vaqti (pastga qarang): sovuq ishga tushish va qaytish — bosh sahifa yoki PDF toʻliq koʻringuncha, ilova va WebView xotirasi, APK hajmi; boʻsh va toʻla ilovada; bitta yoki ikki versiya navbatma-navbat |
 | `tests/start-time.test.js` | Oʻsha oʻlchovning oʻz sinovi, telefonsiz: hisob-kitob, namunaviy roʻyxatlarning haqiqiy sahifaga tushishi, soxta telefonda (`fixtures/pretended-phone.sh`) toʻliq oʻlchov, haqiqiy telefonda ishlashdan bosh tortishi |
@@ -266,7 +266,7 @@ Oʻz kompyuterida (emulyator yoki sinov telefoni `adb devices` da koʻrinib turs
 ```bash
 ./build.sh && python3 tests/make_samples.py
 tests/device/run.sh                           # ANDROID_SERIAL=... bir nechta qurilma boʻlsa
-tests/device/run.sh upgrade                   # faqat emulyatorda; eski versiya (3.12.4) `Bitik-old.apk` nomi bilan yonida tursin
+tests/device/run.sh upgrade                   # faqat emulyatorda; eski versiya (3.12.5) `Bitik-old.apk` nomi bilan yonida tursin
 ```
 
 Testlar Bitikni oʻchirib qayta oʻrnatadi va maʼlumotlarini tozalaydi, shuning uchun haqiqiy telefonda faqat

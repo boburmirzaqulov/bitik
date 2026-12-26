@@ -1,7 +1,7 @@
 'use strict';
 /* The lists and settings of a user, through what a browser and a JVM cannot show: the update from a released version, a kill in the middle of
    writing, a phone set to Uzbek in Cyrillic, Android's own backup. Run: tests/device/run.sh upgrade, on an emulator only: it needs the old
-   version's APK beside the new one (BITIK_OLD_APK, else Bitik-old.apk: 3.12.4, built by CI) and "su". Both are signed again with one
+   version's APK beside the new one (BITIK_OLD_APK, else Bitik-old.apk: 3.12.5, built by CI) and "su". Both are signed again with one
    throwaway key, so that the new one is installed over the old one's data, as an update is.
    The data goes in, and is asked for, through the page itself (start-time.js: fillHome, inPage). */
 const { test, before, after } = require('node:test');
@@ -14,7 +14,7 @@ const { PKG, MAIN, sh, adb } = d;
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const NEW = process.env.BITIK_APK || path.join(ROOT, 'Bitik-sinov.apk'), OLD = process.env.BITIK_OLD_APK || path.join(ROOT, 'Bitik-old.apk');
-const DATA = `/data/data/${PKG}`, FAV = 'bitik.fav.v1', LISTS = [FAV, 'bitik.recent.v1', 'bitik.pos.v1', 'bitik.thumbs.v1'];
+const DATA = `/data/data/${PKG}`, FAV = 'bitik.fav.v1', THUMBS = 'bitik.thumbs.v1', LISTS = [FAV, 'bitik.recent.v1', 'bitik.pos.v1', THUMBS];
 let env, old, now;
 const isHome = s => s.has(d.ui('Fayl oçiş', env.locale)) && s.has(d.ui('Sozlamalar', env.locale));
 const isFull = s => isHome(s) && s.has({ contains: 'Tanlangan 1' }) && s.has({ contains: 'Hujjat 1.' });
@@ -35,36 +35,45 @@ const state = () => page(() => new Promise(ok => {
   window.BitikAndroid.storeState('upgrade');
 }));
 const inStep = s => assert.deepEqual([s.differ, s.failures], [0, 0], 'the store and its files: ' + JSON.stringify(s));
+/** The files of the pictures: names and checksums. The index alone would also name pictures that are gone. */
+const pictures = () => root(`cd ${DATA}/no_backup/thumbs 2>/dev/null && md5sum * 2>/dev/null; true`).trim();
 const copies = () => +root(`ls ${DATA}/files/fav | wc -l`).trim();
 const install = apk => adb(['install', '-r', apk], { timeout: 180000 });
 const fresh = apk => { adb(['uninstall', PKG], { allowFail: true }); install(apk); };
 
 /** The old version with 12 favourites (private copies) and 40 recent files, and what its page has. */
-async function oldWithData() {
+let hadPictures = '';
+async function oldWithData({ damaged = false } = {}) {
   fresh(old);
   d.launch(MAIN);
   await d.waitScreen('the empty Home of the old version', isHome);
   await page(fillHome);
   await page(() => { const l = JSON.parse(localStorage.getItem('bitik.fav.v1')); l[2].title = 'Ijara şartnomasi'; localStorage.setItem('bitik.fav.v1', JSON.stringify(l)); localStorage.setItem('bitik.readsize', '130'); return 1; });
-  const had = await lists();
-  assert.deepEqual([had[FAV].length, had['bitik.recent.v1'].length], [12, 40]);
+  const had = await lists(); hadPictures = pictures();
+  assert.deepEqual([had[FAV].length, had['bitik.recent.v1'].length, hadPictures.split('\n').length], [12, 40, 20], 'the data of the old version');
+  // 3.12.5 puts a damaged list beside the new one: the new version has to give back what is whole in it
+  const lost = { ...had[FAV][11], id: 'yoqolgan', uri: had['bitik.recent.v1'][6].uri, copied: false, t: had[FAV][11].t - 1000 };
+  if (damaged) { await page(t => { localStorage.setItem('bitik.fav.v1.bad', t); return 1; }, JSON.stringify([lost, lost]).slice(0, -9)); had[FAV].push(lost); }
   d.home();
   await d.sleep(8000);                  // WebView writes localStorage to the disk a few seconds later
   d.forceStop(PKG);
   return had;
 }
-/** The new version over it: everything is there at the first start, and again at the next one. */
-async function newHasAll(had, t) {
+/** The new version over it: everything is there at the first start, and again at the next one. restored: from a backup, which leaves the pictures
+ *  out (they are in no_backup and can be drawn again): the page then empties their index a moment after its start. */
+async function newHasAll(had, t, { restored = false } = {}) {
+  if (restored) had = { ...had, [THUMBS]: null };
   d.clearLog();
   for (const start of ['first', 'second']) {
     d.launch(MAIN);
     const s = await d.waitScreen(`the full Home at the ${start} start`, s => isHome(s) && (s.has({ contains: 'Tanlangan 1' }) || s.has(d.ui('Birinçi faylni oçing', env.locale))));
     assert.ok(isFull(s), `the ${start} start shows an empty Home`);
+    if (restored) await d.waitFor('an index without pictures', async () => (await lists())[THUMBS] === null || new d.Miss('still there'));
     assert.deepEqual(await lists(), had, `the ${start} start: a record is missing or another one`);
     assert.equal(await page(() => localStorage.getItem('bitik.readsize')), '130');
-    const c = await state(); inStep(c); assert.deepEqual([c.favs, c.recents], [[12, 12], [40, 40]]);
+    const c = await state(); inStep(c); const favs = had[FAV].length; assert.deepEqual([c.favs, c.recents], [[favs, favs], [40, 40]]);
     await d.sleep(6000);                // the private copies are tidied up 3 s after the start
-    assert.equal(copies(), 12, 'the private copies');
+    assert.equal(copies(), 12, 'the private copies'); assert.equal(pictures(), restored ? '' : hadPictures, `the ${start} start: the files of the pictures`);
     t.diagnostic(`${start} start: ${notes(/^store: (answered|not yet)/).join(', ')}`);          // "not yet": this machine is slow, and the page showed its own lists meanwhile
     d.home(); await d.waitResumed(d.launcher()); d.forceStop(PKG);
   }
@@ -98,7 +107,7 @@ before(async () => {
 after(() => { adb(['uninstall', PKG], { allowFail: true }); });
 
 scenario('the update from the released version keeps every favourite, recent file, reading position and picture', async t => {
-  const had = await oldWithData();
+  const had = await oldWithData({ damaged: true });
   install(now);
   await newHasAll(had, t);
 });
@@ -137,9 +146,14 @@ scenario('killed in the middle of writing: the lists are whole, and all but the 
   assert.deepEqual(notes(/^store: (failed|refused)/), []);
 });
 
+/* What a WebView tells its page has no script: Chromium makes the tag of the language and the country alone (LocaleUtils.toLanguageTag), so the page hears
+   "uz-UZ" and Bitik speaks Uzbek in Latin letters on such a phone, as every version did. The Android side sees two other things: the phone's list
+   starts with uz-Cyrl-UZ, and Locale.getDefault() is English, as this app has no words of its own in Uzbek among its resources. Whoever decides by one of
+   those changes the language of the app. */
 scenario('a phone in Uzbek Cyrillic: the update does not change the language the app speaks', async t => {
   fresh(old);
   sh(`cmd locale set-app-locales ${PKG} --user 0 --locales uz-Cyrl-UZ`);
+  assert.match(sh(`cmd locale get-app-locales ${PKG} --user 0`), /uz-Cyrl-UZ/); assert.doesNotMatch(env.locale, /^uz/, 'the setting has to change something');
   const speaks = () => ({ lang: I18N.lang, chosen: localStorage.getItem('bitik.lang'), tag: navigator.language });
   d.launch(MAIN);
   const was = await pageSoon('the page of the old version', speaks);
@@ -149,8 +163,9 @@ scenario('a phone in Uzbek Cyrillic: the update does not change the language the
   const is = await pageSoon('the page of the new version', speaks), line = notes(/^store: language /).pop() || '';
   t.diagnostic(`old: ${JSON.stringify(was)}, new: ${JSON.stringify(is)}, ${line}`);
   assert.equal(was.chosen, null, 'nobody chose a language: it is the phone\'s'); assert.deepEqual(is, was);
-  assert.match(line, new RegExp(`^store: language ${was.lang}, the phone's, page ${was.tag}, phone uz-Cyrl`), 'the setting took effect, and both sides speak one language');
-  assert.equal(was.lang, 'uzc');
+  assert.match(was.tag, /^uz\b/, 'the page does not see the setting: this test would prove nothing');
+  assert.equal(was.lang, /cyrl/i.test(was.tag) ? 'uzc' : 'uz');
+  assert.equal(line, `store: language ${was.lang}, the phone's, page ${was.tag}, phone uz-Cyrl-UZ`, 'the app sees the setting, and both sides speak one language');
 });
 
 /* Any app may hand over a name of any length. It is cut before anybody remembers it: the list and the reading position know the file by one name. */
@@ -185,7 +200,7 @@ scenario('restored from Android\'s backup: everything is there', async t => {
     const back = sh(`bmgr restore 1 ${PKG}`, { timeout: 180000 });
     assert.match(back, /restoreFinished: 0/, back);
     t.diagnostic('restored: ' + root(`ls ${DATA} ${DATA}/databases ${DATA}/files`).trim().split(/\s+/).join(' '));
-    await newHasAll(had, t);
+    await newHasAll(had, t, { restored: true });
   } finally {
     if (used) sh(`bmgr transport ${used}`, { allowFail: true });
     if (!was) sh('bmgr enable false', { allowFail: true });

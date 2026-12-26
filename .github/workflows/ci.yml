@@ -166,7 +166,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-      # The released version that the update test starts from (tests/device/upgrade.test.js): 3.12.4, whose lists still live in
+      # The released version that the update test starts from (tests/device/upgrade.test.js): 3.12.5, whose lists still live in
       # the page. Built once and kept in the cache under its commit; it never changes. Its key is another throwaway one, the
       # test signs both again. A failed build of it says so here, not on the emulator.
       - name: The released version for the update test, from the cache
@@ -174,12 +174,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: Bitik-old.apk
-          key: bitik-old-c770add9e4bfbaea6a1211aaf17917db5e5f0ca9
+          key: bitik-old-a07571d2aea949cb36323d20defd39d25de1f0a0
 
       - name: Build it (not in the cache)
         if: steps.old.outputs.cache-hit != 'true'
         env:
-          OLD: c770add9e4bfbaea6a1211aaf17917db5e5f0ca9
+          OLD: a07571d2aea949cb36323d20defd39d25de1f0a0
         run: |
           git fetch --no-tags --depth 1 origin "$OLD"
           git worktree add --detach "$RUNNER_TEMP/old" "$OLD"
