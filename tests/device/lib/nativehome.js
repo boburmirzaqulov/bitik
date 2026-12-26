@@ -40,7 +40,17 @@ function pages(locale) {
     await tapOn('Settings', ui('Diagnostika'), isSettings);
     return d.waitScreen('the diagnostics', s => s.has({ contains: '(API ' }));
   };
-  return { ui, isAsking, isHome, isSettings, tapOn, enter, diagnosis };
+  /** In Settings: the menu of languages opens under its row, and Back closes it. It is a window of its own, over the phone's bars too, while the page stands
+   *  between them: counted from the wrong one of the two it is as much too high as the status bar is. */
+  const languageMenu = async () => {
+    const row = await tapOn('Settings', { contains: ui('Ilova tili') }, isSettings), under = row.find({ contains: ui('Ilova tili') }).bounds[3];
+    const first = s => s.find('Özbekça'), isMenu = s => first(s) && s.has('English');
+    const top = first(await d.waitScreen('the menu of languages', isMenu)).bounds[1];
+    assert.ok(top >= under && top < under + 60 * d.density(), `the first language at ${top}, the row ends at ${under}`);
+    d.back();
+    await d.waitScreen('Settings without the menu', s => isSettings(s) && !isMenu(s));
+  };
+  return { ui, isAsking, isHome, isSettings, tapOn, enter, diagnosis, languageMenu };
 }
 
 module.exports = { oldHome, pages };

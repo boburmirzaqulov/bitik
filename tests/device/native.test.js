@@ -19,15 +19,14 @@ const PDF = s => s.has('qidiruv.pdf') && s.has('1 / 3');
 const row = (s, file) => s.find(new RegExp('^' + file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w.])'));
 const notes = re => d.appNotes().filter(l => re.test(l));
 
-/** crash: the scenario makes the app crash, once. */
-function scenario(name, fn, { crash = false } = {}) {
+function scenario(name, fn) {
   test('native home: ' + name, { timeout: 240000 }, async t => {
     let log;
     try {
       await d.reset();
       await fn(t);
       log = d.readLog();
-      if (!crash) assert.deepEqual(d.problems(log), [], 'crash or ANR in the log');
+      assert.deepEqual(d.problems(log), [], 'crash or ANR in the log');
       assert.ok(d.pidof(PKG), 'Bitik\'s process is gone at the end of the scenario');
       assert.deepEqual(d.appNotes(log).filter(l => /(home|store): failed/.test(l)), [], 'the native side reported a failure');
       assert.ok(!d.appNotes(log).some(l => /qidiruv|content:/.test(l)), 'a name in the app\'s log lines');
@@ -74,7 +73,8 @@ scenario('a new user chooses the language first; Back leaves and chooses nothing
   await p.tapOn('the home page', ui('Sozlamalar'), p.isHome);
   const t = await d.waitScreen('Settings', p.isSettings);
   assert.ok(t.has({ contains: `Bitik ${VERSION}` }));
-  await p.tapOn('Settings', ui('Diagnostika'), p.isSettings);
+  await p.languageMenu();
+  await p.tapOn('Settings without the menu', ui('Diagnostika'), p.isSettings);
   await d.waitScreen('the diagnostics', s => s.has({ contains: `Bitik ${VERSION}` }) && s.has({ contains: `(API ${env.sdk})` }));
   d.back();
   await p.tapOn('Settings without the sheet', ui('Litsenziyalar'), s => p.isSettings(s) && !s.has({ contains: `(API ${env.sdk})` }));
@@ -299,7 +299,9 @@ scenario('the native home page crashes as it comes up: the next start has the ol
   d.forceStop(PKG);
   d.launch(MAIN); d.sh(`am crash ${PKG}`);
   await d.waitFor('the crash to be noted', () => notes(/^home: failed as it came up, the old one is next$/).length === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
-  d.forceStop(PKG); d.clearLog();
+  d.forceStop(PKG);
+  assert.equal(d.readLog().split('\n').filter(l => l.includes(`Process: ${PKG}, PID`)).length, 1, 'one crash');
+  d.clearLog();                           // any other one is found at the end, as in every scenario
   d.launch(MAIN);
   await homeAgain('the old home page with the file');
   assert.deepEqual(notes(/^home: native$/), []);
@@ -308,4 +310,41 @@ scenario('the native home page crashes as it comes up: the next start has the ol
   await p.tapOn('the sheet', ui('Yangi boş sahifa'));
   await d.waitFor('the native one', () => lastLook() === 'home: native' || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
   await homeAgain();
-}, { crash: true });
+});
+
+/* ---- no WebView: Android has none for a while when it updates it, and none at all when somebody has turned it off ---- */
+
+/** Turns it off; false: this Android turns it on again by itself. */
+async function withoutWebView(name) {
+  for (let i = 0; i < 3; i++) {
+    d.sh(`pm disable-user --user 0 ${name}`);
+    await d.sleep(3000);
+    if (/Current WebView package is null/.test(d.sh('dumpsys webviewupdate'))) return true;
+  }
+  return false;
+}
+
+scenario('without a WebView the home page is there and stays; a tapped file says so and opens when there is one again', async t => {
+  const name = (env.webview.match(/^[\w.]+/) || [])[0];
+  await withFile();
+  d.forceStop(PKG);
+  try {
+    if (!name || !await withoutWebView(name)) return t.skip(`NOT CHECKED: this Android keeps its WebView (${env.webview})`);
+    d.clearLog();
+    d.launch(MAIN);
+    let s = await homeAgain('the home page without a WebView');
+    const none = () => notes(/^webview: there is none$/).length, noted = n => d.waitFor(`${n} attempts to have a WebView`, () => none() >= n || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
+    await noted(1);                       // behind the home page, when the app has nothing else to do
+    const pid = d.pidof(PKG), before = none();
+    d.tap(s, row(s, 'qidiruv.pdf'));
+    await noted(before + 1);
+    await d.sleep(1500);
+    s = await homeAgain('the home page after the tap');
+    await p.tapOn('a home page that hears', ui('Sozlamalar'), p.isHome); await d.waitScreen('Settings', p.isSettings);
+    d.back(); await homeAgain();
+    assert.equal(d.pidof(PKG), pid, 'the same process'); assert.equal(d.creations('MainActivity'), 1, 'and the same screen');
+  } finally { d.sh(`pm enable ${name}`, { allowFail: true }); }
+  await d.waitFor('the WebView to be back', () => !/Current WebView package is null/.test(d.sh('dumpsys webviewupdate')) || new d.Miss('null'));
+  d.forceStop(PKG); d.launch(MAIN);
+  await open(await homeAgain());
+});
