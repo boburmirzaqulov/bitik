@@ -3882,6 +3882,8 @@ window.bitikWarmUp = async () => {
   if (warmWorker || ![...loadRecent(), ...loadFav()].some(f => detect(f.name, f.mime).kind === 'pdf')) return;
   try { const lib = await pdfLib(); if (!cur && !warmWorker) warmWorker = new lib.PDFWorker(); } catch (e) { logErr('pdf.warm', e); }
 };
+/* The phone is short of memory: what no document has taken yet goes. */
+window.bitikCoolDown = () => { if (warmWorker) warmWorker.destroy(); warmWorker = null; };
 window.bitikIdle = () => $('#viewer').hidden && !favBusy;
 /* r: {uri, path, external} or {editor: true}. Answers 'opened', 'editor', 'skip' (something newer is already on
    screen) or 'gone' (the file can no longer be read: the home page stays, without a message). */

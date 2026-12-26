@@ -166,7 +166,10 @@ test('while the native home page rests the page gets ready for a PDF: pdf.js and
   assert.deepEqual((await warm(page)).workers, [false], 'nothing is made ready behind a document');
   await back(page); await page.waitForTimeout(500);
   assert.deepEqual((await warm(page)).workers, [true, false], 'the next one gets a new worker, that of a closed document has ended');
+  await page.evaluate(() => window.bitikCoolDown());
+  assert.deepEqual((await page.evaluate(() => window.__workers.map(w => w.ended))), [true, true], 'the phone needs its memory');
   await show(page); await page.waitForSelector('.pdfpage canvas'); assert.deepEqual(page.errors, []);
+  await page.evaluate(() => window.bitikCoolDown()); assert.equal(await page.evaluate(() => window.__workers.at(-1).ended), false, 'not the worker of an open document');
   await page.context().close();
 
   page = await begin(true, [FAV]);

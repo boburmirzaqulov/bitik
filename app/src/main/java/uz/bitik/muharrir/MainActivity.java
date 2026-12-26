@@ -233,6 +233,7 @@ public class MainActivity extends ComponentActivity {
         @Override public void later(long ms) { root.postDelayed(warmUpIsDue, ms); }
         @Override public boolean isCalm() { return home != null && isStarted && !isDestroyed() && front.getAt() == Front.At.HOME && host.page.isReady(); }
         @Override public void warmUp() { host.page.tell("window.bitikWarmUp && window.bitikWarmUp()"); }
+        @Override public void coolDown() { host.page.tell("window.bitikCoolDown && window.bitikCoolDown()"); }
     });
     private final Runnable warmUpIsDue = () -> MainActivity.this.warmUp.due();
 
@@ -353,7 +354,7 @@ public class MainActivity extends ComponentActivity {
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
         if (home == null) return;
-        if (level >= TRIM_MEMORY_RUNNING_LOW && level != TRIM_MEMORY_UI_HIDDEN) warmUp.memoryIsShort();
+        warmUp.trimmed(level);
         if (level < TRIM_MEMORY_BACKGROUND || !mayGiveUpPage()) return;
         host.page.ask("window.bitikIdle ? window.bitikIdle() : false", v -> {
             if (!"true".equals(v) || !mayGiveUpPage()) return;
