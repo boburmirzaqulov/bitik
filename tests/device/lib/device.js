@@ -33,6 +33,22 @@ function adb(args, { timeout = 60000, allowFail = false, binary = false } = {}) 
   return binary ? r.stdout : String(r.stdout).replace(/\r\n/g, '\n');
 }
 const sh = (cmd, opts) => adb(['shell', cmd], opts);
+/** What a question to the phone brings, for questions whose empty answer means something ("no such process", "no such line"). An answer that never came looks the same,
+ *  and on CI's machines some do not come: a process was "gone" that was there, a line "missing" that stood in the log since seconds. whole says whether all of it has
+ *  arrived; if not it is asked again, a question changes nothing, and in the end it is a failure of the line and not of the app. */
+function ask(args, whole, opts) {
+  for (let i = 1; ; i++) {
+    const r = spawnSync('adb', args, { encoding: 'utf8', timeout: 60000, maxBuffer: 256 << 20, ...opts }), out = String(r.stdout || '').replace(/\r\n/g, '\n');
+    if (!r.error && whole(out, r.status)) return out;
+    const how = `${args.slice(0, 2).join(' ').slice(0, 60)}: status ${r.status}, ${out.length} letters, ${String(r.error ? r.error.message : r.stderr).trim().slice(0, 200) || 'nothing said'}`;
+    if (i === 5) throw new Error(`adb has no answer, five times: ${how}`);
+    console.log(`# adb: an answer did not arrive (${how})`);
+    spawnSync('adb', ['wait-for-device'], { timeout: 60000 }); spawnSync('sleep', ['0.5']);
+  }
+}
+const END = '-- all of it --';
+/** The same for a command in the phone's shell, also one that fails: the last line proves that everything before it is there. */
+const shAsk = cmd => ask(['shell', `${cmd}; echo; echo '${END}'`], out => out.trimEnd().endsWith(END)).trimEnd().slice(0, -END.length).trimEnd();
 
 /** Polls fn until it returns something truthy; on timeout the error says what was awaited and what was last seen. */
 async function waitFor(what, fn, { timeout = 30000, interval = 400, show = v => String(v) } = {}) {
@@ -172,23 +188,17 @@ function activities(pkg = PKG) {
 /* Old systems have no pidof, and their `ps` lists every process (the new one needs -A): the name is the last column. */
 let hasPidof = null;
 function pidof(pkg) {
-  if (hasPidof === null) hasPidof = /pidof/.test(sh('ls /system/bin/pidof', { allowFail: true }));
-  if (hasPidof) return sh(`pidof ${pkg}`, { allowFail: true }).trim();
-  let rows = sh('ps -A', { allowFail: true }).split('\n');
-  if (rows.length < 5) rows = sh('ps', { allowFail: true }).split('\n');
+  if (hasPidof === null) hasPidof = /^\/system\/bin\/pidof$/m.test(shAsk('ls /system/bin/pidof'));
+  if (hasPidof) return shAsk(`pidof ${pkg}`).trim();
+  let rows = shAsk('ps -A').split('\n');
+  if (rows.length < 5) rows = shAsk('ps').split('\n');
   return rows.map(l => l.trim().split(/\s+/)).filter(c => c[c.length - 1] === pkg).map(c => c[1]).join(' ');
 }
-/** The end of a scenario: the app's process must still be there. Once, on Android 7, pidof answered nothing right after Back from another app's file, and the log had been
- *  read before that: nobody could say whether the app had died or the question had (334 more such ends in CI had no other like it). So an empty answer is asked again in
- *  another way, and the log is read anew: what ended the process stands there. */
-async function processIsThere(pkg = PKG) {
+/** The end of a scenario: the app's process must still be there. If not, the log is read anew: what ended the process stands there. */
+function processIsThere(pkg = PKG) {
   if (pidof(pkg)) return;
-  await sleep(1000);
-  const has = cmd => sh(cmd, { allowFail: true }).split('\n').some(l => l.trim().split(/\s+/).pop() === pkg), alive = has('ps -A') || has('ps');
   const name = pkg.replace(/\./g, '\\.'), end = readLog().split('\n').filter(l => new RegExp(`(am_proc_died|am_kill|am_crash).*[,: ]${name}\\b|Process ${name} .*has died|Killing \\d+:${name}\\b|>>> ${name} <<<|Fatal signal`).test(l));
-  const said = `the log: ${end.slice(-8).join('\n           ') || '(says nothing of its end)'}`;
-  if (!alive) throw new Error(`Bitik's process is gone at the end of the scenario\n  ${said}`);
-  console.log(`# pidof said nothing of a process that is there; ${said}`);
+  throw new Error(`Bitik's process is gone at the end of the scenario\n  the log: ${end.slice(-8).join('\n           ') || '(says nothing of its end)'}`);
 }
 
 const home = () => sh('input keyevent KEYCODE_HOME');
@@ -293,7 +303,8 @@ async function backBeforeReady(cmd) {
 /* ---------------- logs, health, artifacts ---------------- */
 
 const clearLog = () => adb(['logcat', '-b', 'all', '-c'], { allowFail: true });
-const readLog = () => adb(['logcat', '-b', 'all', '-d', '-v', 'threadtime'], { allowFail: true, timeout: 60000 });
+/* never empty: each buffer that holds a line begins with "beginning of", and the system writes all the time */
+const readLog = () => ask(['logcat', '-b', 'all', '-d', '-v', 'threadtime'], (out, status) => status === 0 && /^-+ beginning of /m.test(out) && out.endsWith('\n'));
 
 /** Android asks an app in the background for memory. It asks each process only for more than the last time: BACKGROUND, then MODERATE, then COMPLETE. */
 const trim = (pkg, level = 'BACKGROUND') => waitFor('Android to pass on that memory is short', () => { const out = sh(`am send-trim-memory ${pkg} ${level} 2>&1`, { allowFail: true }); return !/rror|xception/.test(out) || new Miss(out.slice(0, 200)); }, { interval: 1000 });
@@ -329,7 +340,7 @@ function capture(name, log) {
   save('screen.png', () => adb(['exec-out', 'screencap', '-p'], { binary: true }));
   save('ui.xml', () => { const s = screen(); return s ? s.xml : '(uiautomator could not dump)'; });
   save('activities.txt', () => sh('dumpsys activity activities'));
-  log = log || readLog();
+  try { log = log || readLog(); } catch (e) { log = String(e); }          // the scenario's own failure must stay the one that is told
   save('logcat-app.txt', () => appLog(log));
   save('logcat.txt', () => log);
   return dir;

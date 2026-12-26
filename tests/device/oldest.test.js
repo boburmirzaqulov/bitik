@@ -41,7 +41,7 @@ function scenario(name, fn) {
       log = d.readLog();
       assert.deepEqual(d.problems(log), [], 'crash or ANR in the log');
       assert.deepEqual(d.appLog(log).split('\n').filter(l => LINKAGE.test(l) && !WEBVIEW_OWN.test(l)).slice(0, 5), [], 'a class or method of the app did not load on this Android');
-      await d.processIsThere();
+      d.processIsThere();
       if (process.env.BITIK_DEVICE_EVIDENCE) d.capture('passed/' + name, log);
     } catch (e) {
       t.diagnostic(`evidence: ${path.relative(ROOT, d.capture('failures/' + name, log))}`);

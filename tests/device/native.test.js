@@ -27,7 +27,7 @@ function scenario(name, fn) {
       await fn(t);
       log = d.readLog();
       assert.deepEqual(d.problems(log), [], 'crash or ANR in the log');
-      await d.processIsThere();
+      d.processIsThere();
       assert.deepEqual(d.appNotes(log).filter(l => /(home|store): failed/.test(l)), [], 'the native side reported a failure');
       assert.ok(!d.appNotes(log).some(l => /qidiruv|content:/.test(l)), 'a name in the app\'s log lines');
     } catch (e) {
