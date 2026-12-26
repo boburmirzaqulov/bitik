@@ -5,6 +5,7 @@
   "bitik.recent.v1",
   "bitik.pos.v1",
   "bitik.thumbs.v1",
+  "bitik.fav.gone",
   "bitik.lang",
   "bitik.theme",
   "bitik.night",
@@ -14,7 +15,6 @@
   "bitik.readsize",
   "bitik.fullHint"
  ],
- "max": 524288,
  "digests": [
   [
    "",

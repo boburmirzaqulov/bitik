@@ -24,6 +24,8 @@ touching text sizes or layout read `docs/large-text.md`, before the native compo
 
 - Interface strings are in the reformed Uzbek Latin alphabet (ş, ç, ö, ğ), in five languages, in `web/i18n-dict.js`; after a change run
   `node tests/lib/i18n-fixture.js`.
+- What Home decides (order, search, days, limits) is in `web/index.html` and in `:core:rules` alike; after a change on the page run
+  `node tests/lib/rules-fixture.js`.
 - Comments and commit messages are in English and say why. The README and `docs/native-migration.md` are in Uzbek.
 - A new asset or bridge method needs its line in `tests/check_package.py`: the guard pins what is in the package.
 - An important test must be able to fail: break the code, see it fail, put it back.
@@ -37,7 +39,7 @@ bash build.sh --assets                # the web part alone, needed before browse
 python3 tests/make_samples.py         # test files
 (cd tests && npm install && npx playwright install chromium)       # once
 (cd tests && node --test --test-concurrency=1 textsize.test.js)    # one browser test file
-./gradlew :core:i18n:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest
+./gradlew :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest
 node tests/parity/run.js              # web against Compose: must end in 0 REVIEW, 0 FAIL
 ./build.sh && python3 tests/check_package.py Bitik-sinov.apk Bitik.aab    # without keys/ it is signed with a throwaway key
 ```

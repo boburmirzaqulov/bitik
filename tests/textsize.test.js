@@ -195,11 +195,11 @@ function androidSide(manifestXml, mainJava) {
   for (const [name, call] of [['onConfigurationChanged', 'syncText("changed", c)'], ['onResume', 'syncText("resume", null)'], ['onWindowFocusChanged', 'syncText("focus", null)']]) need(body(name).includes(call), `${name} does not call ${call}`);
   need(/(?<!un)registerComponentCallbacks\(textWatch\)/.test(main) && /unregisterComponentCallbacks\(textWatch\)/.test(main), 'the application\'s callback is not registered, or not taken away');
   need(/public void onConfigurationChanged\(Configuration c\) \{ syncText\("application", c\); \}/.test(main), 'the application\'s callback does not call syncText("application", c)');
-  need(/web\.evaluateJavascript\(REFRESH_TEXT,/.test(body('syncText')), 'syncText does not ask the page');
+  need(/host\.page\.ask\(REFRESH_TEXT,/.test(body('syncText')), 'syncText does not ask the page');
   return bad;
 }
 test('the Android side: no text zoom for the pages, a new font size does not restart the two screens, the page is told wherever a change can show', () => {
-  const manifest = read('app/src/main/AndroidManifest.xml'), main = read('app/src/main/java/uz/bitik/muharrir/MainActivity.java');
+  const manifest = read('app/src/main/AndroidManifest.xml'), main = ['MainActivity', 'WebHost'].map(n => read(`app/src/main/java/uz/bitik/muharrir/${n}.java`)).join('\n');          // the screen and its WebView
   assert.deepEqual(androidSide(manifest, main), []);
   /* ... and what is asked for must be code: each of these lines put into a comment (or taken out) is noticed. A source that
      only names the call in a comment passed here once. */
@@ -212,7 +212,7 @@ test('the Android side: no text zoom for the pages, a new font size does not res
     ['s.setTextZoom(100);', 's.setTextZoom(100); s.setTextZoom(fontPercent);', /setTextZoom\(100\), once/],
     ['getApplicationContext().registerComponentCallbacks(textWatch);', '// getApplicationContext().registerComponentCallbacks(textWatch);', /callback is not registered/],
     ['{ syncText("application", c); }', '{ /* syncText("application", c); */ }', /does not call syncText\("application", c\)/],
-    ['web.evaluateJavascript(REFRESH_TEXT,', '// web.evaluateJavascript(REFRESH_TEXT,\n        web.evaluateJavascript("0",', /syncText does not ask the page/],
+    ['host.page.ask(REFRESH_TEXT,', '// host.page.ask(REFRESH_TEXT,\n        host.page.ask("0",', /syncText does not ask the page/],
   ]) assert.match(androidSide(manifest, without(main, piece, other)).join('\n'), message, other);
   // a comment that names a call, or a string with "//" in it, is not taken for code or for a comment
   assert.equal(javaCode('a("http://x"); // b();\nc(\'"\'); /* d();\n e(); */ f("/* g */");'), 'a("http://x");  \nc(\'"\'); \n f("/* g */");');

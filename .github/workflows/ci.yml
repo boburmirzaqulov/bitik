@@ -166,6 +166,34 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+      # The released version that the update test starts from (tests/device/upgrade.test.js): 3.12.5, whose lists still live in
+      # the page. Built once and kept in the cache under its commit; it never changes. Its key is another throwaway one, the
+      # test signs both again. A failed build of it says so here, not on the emulator.
+      - name: The released version for the update test, from the cache
+        id: old
+        uses: actions/cache@v4
+        with:
+          path: Bitik-old.apk
+          key: bitik-old-a07571d2aea949cb36323d20defd39d25de1f0a0
+
+      - name: Build it (not in the cache)
+        if: steps.old.outputs.cache-hit != 'true'
+        env:
+          OLD: a07571d2aea949cb36323d20defd39d25de1f0a0
+        run: |
+          git fetch --no-tags --depth 1 origin "$OLD"
+          git worktree add --detach "$RUNNER_TEMP/old" "$OLD"
+          (cd "$RUNNER_TEMP/old" && ./setup-libs.sh && ./build.sh)
+          mv "$RUNNER_TEMP/old/Bitik-sinov.apk" Bitik-old.apk
+          git worktree remove --force "$RUNNER_TEMP/old"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bitik-old-apk
+          path: Bitik-old.apk
+          retention-days: 7
+          if-no-files-found: error
+
       # What compiles can still be wrong inside: a permission a library brought along, a method the page calls
       # that R8 removed. After the upload, so that a package that fails here can be downloaded and looked at
       # (the device tests do not start then: they need this whole job to pass).
@@ -237,6 +265,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: bitik-sinov-apk
+
+      # the version that the update test starts from
+      - uses: actions/download-artifact@v4
+        with:
+          name: bitik-old-apk
 
       - name: Enable KVM
         run: |

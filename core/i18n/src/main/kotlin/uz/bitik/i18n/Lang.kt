@@ -24,8 +24,8 @@ enum class Lang(val code: String, val label: String, val short: String, val tag:
          * - [saved] must be the user's EXPLICIT choice, null when there is none. The web side keeps that only in
          *   localStorage "bitik.lang". The Android preference "lang" is NOT it: the page rewrites it at every start
          *   with the language in effect, so passing it here would ignore every later change of the phone's language.
-         * - [systemLocaleTag] must be derived the way the WebView derives `navigator.language`. The two can differ: a
-         *   phone set to Uzbek Cyrillic may tell the page "uz-UZ" while `Locale.toLanguageTag()` says "uz-Cyrl-UZ", and
+         * - [systemLocaleTag] must be derived the way the WebView derives `navigator.language`. The two differ: a
+         *   phone set to Uzbek Cyrillic tells the page "uz-UZ" (Chromium leaves the script out) while its list of languages starts with "uz-Cyrl-UZ", and
          *   then the native screen would be in Cyrillic and the page in Latin.
          */
         fun pick(saved: String?, systemLocaleTag: String?): Lang {

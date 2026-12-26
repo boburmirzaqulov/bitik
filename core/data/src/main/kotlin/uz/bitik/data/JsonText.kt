@@ -28,6 +28,13 @@ internal object JsonText {
         return if (r.document('{')) out else null
     }
 
+    /** The children of an array ([open] is '[', the names are empty) or object ('{'); of a damaged text those before the damage. */
+    fun readable(text: String, open: Char): List<Member> {
+        val out = ArrayList<Member>()
+        Reader(text) { name, from, to -> out.add(Member(name, text.substring(from, to))) }.document(open)
+        return out
+    }
+
     /** The members by name; of a repeated name the last one counts, as in JSON.parse. */
     fun fields(text: String): Map<String, String>? = members(text)?.associate { it.name to it.raw }
 

@@ -12,6 +12,8 @@ const LANGS = [
 const KEY = 'bitik.lang';
 function pick(){
   try { const s = localStorage.getItem(KEY); if (s && LANGS.some(l => l.code === s)) return s; } catch {}
+  const told = window.BitikStore && BitikStore.lang;          // in the app the Android side decides, for its own screens and for this one (Lang.pick)
+  if (LANGS.some(l => l.code === told)) return told;
   const n = (navigator.language || '').toLowerCase();
   if (n.startsWith('uz-cyrl')) return 'uzc';
   if (n.startsWith('kaa')) return 'kaa';
@@ -210,7 +212,6 @@ function outside(e){ if (menu && !menu.contains(e.target) && !e.target.closest('
 function setLang(code){
   if (!LANGS.some(l => l.code === code) || code === lang) return;
   try { localStorage.setItem(KEY, code); } catch {}
-  try { window.BitikAndroid && window.BitikAndroid.setLang && window.BitikAndroid.setLang(code); } catch {}
   lang = code; build();
   document.documentElement.lang = (LANGS.find(l => l.code === lang) || LANGS[0]).html;
   if (observer) observer.takeRecords();       // changes not yet handled are walked below anyway
@@ -254,7 +255,8 @@ function button(){
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
 document.addEventListener('bitik:text', () => { if (menu) placeMenu(); });          // the phone's font size changed while it was open
-try { window.BitikAndroid && window.BitikAndroid.setLang && window.BitikAndroid.setLang(lang); } catch {}
+/* chosen on another screen of the app */
+addEventListener('storage', e => { if (e.key === KEY || e.key === null) setLang(pick()); });
 
 /* openMenu(anchor): the same picker for any control (Settings › language row); closeMenu() answers whether one was open */
 window.I18N = { get lang(){ return lang; }, langs: LANGS, T, tr, cyrUI, longDate, shortDate, dayMonth, flag, button, start, setLang, openMenu, closeMenu, get months(){ return MONTHS[lang]; } };

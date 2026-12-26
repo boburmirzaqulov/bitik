@@ -264,7 +264,7 @@ test('Diagnostika: the texts, the journal and the buttons at every size; a dialo
   const { page, n } = await openDiag();
   // the longest form of every text: errors of the page and of the phone, and a copy of the data that differs
   await page.evaluate(() => { logErr('viewer.pdf', new Error('Invalid PDF structure: the cross-reference table could not be read')); logErr('thumbs.draw', new TypeError('Cannot read properties of undefined')); });
-  n.mirror.drop = () => true; await page.click('#nightSw'); await page.click('#nightSw');
+  n.lib.onState = a => ({ ...a, differ: 1, failures: 2 });
   await matrix(page, async (name, { lang }) => {
     await page.click('#diagBtn'); await page.waitForSelector('[data-sync]:not([hidden])', { timeout: 12000 });
     if (lang === 'uz') assert.match(await page.textContent('[data-sync]'), /^Maʼlumotlar nusxasi farq qiladi/);

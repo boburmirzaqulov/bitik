@@ -811,7 +811,8 @@ class Case:
 INTERNET = '<uses-permission android:name="android.permission.INTERNET"/>'
 MANIFEST_CHECKS = ('version', 'permissions', 'components', 'manifest flags', 'asset sources')   # that need the manifest, after "identity"
 INDEX, EDITOR = 'assets/index.html', 'assets/editor.html'
-MAIN_JAVA = 'java/%s/MainActivity.java' % APP
+BRIDGE_JAVA = 'java/%s/Bridge.java' % APP
+WEBHOST_JAVA = 'java/%s/WebHost.java' % APP
 NEW_KOTLIN = 'kotlin/%s/New.kt' % APP
 MAIN, OPEN, PLAYER, FAV = (PKG + '.' + n for n in ('MainActivity', 'OpenActivity', 'PlayerActivity', 'FavProvider'))
 OBJECT = 'package %s; public class %s { %s }'
@@ -1102,14 +1103,14 @@ CASES = [
     Case('a new Kotlin bridge method that is not in the dex', {'JavaScript bridge': PKG + '.New.fresh() from'},
          lambda w: ([w.apk], {'guard': w.other_guard(sources={NEW_KOTLIN: 'package %s\nclass New {\n  @JavascriptInterface\n  fun fresh(a: String) {}\n}\n' % PKG})})),
     Case('sources without any bridge method', {'JavaScript bridge': 'found no @JavascriptInterface method'},
-         lambda w: ([w.apk], {'guard': w.other_guard(sources={MAIN_JAVA: lambda s: s.replace('@JavascriptInterface', '')})})),
+         lambda w: ([w.apk], {'guard': w.other_guard(sources={BRIDGE_JAVA: lambda s: s.replace('@JavascriptInterface', '')})})),
     Case('a method in the dex that the sources do not have', {'JavaScript bridge': 'is not in the sources'},
-         lambda w: ([w.apk], {'guard': w.other_guard(sources={MAIN_JAVA: lambda s: s.replace('@JavascriptInterface', '', 1)})})),
+         lambda w: ([w.apk], {'guard': w.other_guard(sources={BRIDGE_JAVA: lambda s: s.replace('@JavascriptInterface', '', 1)})})),
     Case('one overload missing', {'JavaScript bridge': 'Bridge.ready() from'},
-         lambda w: ([w.apk], {'guard': w.other_guard(sources={MAIN_JAVA: lambda s: s.replace(
+         lambda w: ([w.apk], {'guard': w.other_guard(sources={BRIDGE_JAVA: lambda s: s.replace(
              '@JavascriptInterface\n', '@JavascriptInterface public void ready(int x) {}\n@JavascriptInterface\n', 1)})})),
     Case('an anonymous bridge missing, though Bridge has a method of that name', {'JavaScript bridge': '(anonymous).ready()'},
-         lambda w: ([w.apk], {'guard': w.other_guard(sources={MAIN_JAVA: lambda s: s.replace(
+         lambda w: ([w.apk], {'guard': w.other_guard(sources={WEBHOST_JAVA: lambda s: s.replace(
              'web.addJavascriptInterface(', 'web.addJavascriptInterface(new Object() { @JavascriptInterface public void ready() {} }, "Y"); web.addJavascriptInterface(', 1)})})),
     Case('review B1: @JvmName on a bridge method', {'JavaScript bridge': '@JvmName together with @JavascriptInterface is not supported'},
          lambda w: ([w.apk], {'guard': w.other_guard(sources={NEW_KOTLIN: 'package %s\nclass New {\n  @JvmName("renamed") @JavascriptInterface fun x() {}\n}\n' % PKG})})),

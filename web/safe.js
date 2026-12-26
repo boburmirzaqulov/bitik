@@ -226,19 +226,24 @@ async function unread(parts, stopped){
     return true;
   } catch { return false; }          // whatever is wrong with it, the look or the library says
 }
-/* The ZIP as JSZip reads it. a/../x and x are one part here, of which the last one counts; mammoth's older JSZip has both, and we would look at the wrong one.
-   JSZip calls file() for every entry it finds, whatever the directory says about their number: that is where a part with a second name is seen. */
-async function loadZip(buf){
-  const z = new window.JSZip(), put = z.file, had = [];
-  z.file = function(name){ if (arguments.length > 1 && this.files[name]) had.push([name, this.files[name].unsafeOriginalName]); return put.apply(this, arguments); };
-  await z.loadAsync(buf); delete z.file;
-  if (had.some(([name, was]) => was !== z.files[name].unsafeOriginalName)) throw new Error('zip damaged');
-  return z;
-}
 /* A .docx or .pptx before its library has it, which holds all of its XML at once: throws 'toobig', or 'zip damaged' when a part is larger than it says.
    Whatever else is wrong with it, the library says. */
 async function checkZip(buf, stopped, slides){
-  let z; try { z = await loadZip(buf); } catch (e) { if (e.message === 'zip damaged') throw e; return; }          // the libraries have the same JSZip
+  let z; try { z = await window.JSZip.loadAsync(buf); } catch (e) { return; }          // the viewer's libraries have the same JSZip, and read it the same way
+  await measure(z, stopped, slides);
+}
+/* The same for a library whose JSZip is another one (mammoth): that finds parts in the file which ours does not, or not under that name. So it gets a new
+   archive, of the parts that were measured and nothing else, each packed as it was. What our JSZip cannot open is refused. */
+async function measuredZip(buf){
+  let z; try { z = await window.JSZip.loadAsync(buf); } catch (e) { throw new Error('zip damaged'); }
+  await measure(z); z.comment = null;
+  for (const [name, f] of Object.entries(z.files)) {
+    if (name.length > 9999) throw new Error('zip damaged');          // JSZip writes the length of a name in 16 bits: the rest of a longer one would be read as entries
+    if (f.dir) delete z.files[name]; else { f.comment = null; f.options.compression = f._data.compressedContent && deflated(f) ? 'DEFLATE' : 'STORE'; }
+  }
+  return z.generateAsync({ type: 'arraybuffer' });
+}
+async function measure(z, stopped, slides){
   const parts = Object.values(z.files).filter(f => !f.dir && f._data && f._data.compressedContent), said = f => f._data.uncompressedSize;
   const most = slides ? SLIDES_MAX : XML_MAX; let xml = 0, media = 0, free = FREE, idle = () => false;
   for (const f of parts) if (isXml(f.name)) xml += said(f); else media += said(f);
@@ -306,5 +311,5 @@ function checkSheet(u8){
   for (const e of all) if (e.lacks) { if (e.said) v.setUint32(e.at + 22, e.said, true); else v.setUint16(e.at + 8, 0, true); }          // 0: stored, so nothing
 }
 
-window.BitikSafe = { classify, clean, cleanHtml, openExternal, unzip, checkZip, partText, partBlob, checkSheet, tooBig, XML_MAX };
+window.BitikSafe = { classify, clean, cleanHtml, openExternal, unzip, checkZip, measuredZip, partText, partBlob, checkSheet, tooBig, XML_MAX };
 })();

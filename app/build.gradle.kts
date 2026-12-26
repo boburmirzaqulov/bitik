@@ -93,6 +93,7 @@ java {
 dependencies {
     // the native store that shadows the page's localStorage (Room and coroutines come with it)
     implementation(project(":core:data"))
+    implementation(project(":core:i18n"))          // which language, for the pages and for this side
 
     // TextSizesTest: the part of the text sizes that needs no phone
     testImplementation(libs.junit)

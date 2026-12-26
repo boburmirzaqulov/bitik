@@ -3,24 +3,29 @@ package uz.bitik.data
 import uz.bitik.rules.extensionOf
 import uz.bitik.rules.foldForSearch
 
-/** The localStorage keys that are copied: these and no others, the same list as KEYS in web/mirror.js (the tests compare them). */
+/** The localStorage keys that are kept here: these and no others, the same list as KEYS in web/store.js (the tests compare them). */
 internal object WebKeys {
     const val RECENT = "bitik.recent.v1"
     const val FAVOURITES = "bitik.fav.v1"
     const val POSITIONS = "bitik.pos.v1"
     const val THUMBNAILS = "bitik.thumbs.v1"
+    /** The folders of private copies whose favourite was taken off and that are not deleted yet: a list of ids (GKEY in web/index.html). */
+    const val GONE = "bitik.fav.gone"
 
-    val ALL: Set<String> = setOf(RECENT, FAVOURITES, POSITIONS, THUMBNAILS) + WebSetting.entries.map { it.key }
+    val ALL: Set<String> = setOf(RECENT, FAVOURITES, POSITIONS, THUMBNAILS, GONE) + WebSetting.entries.map { it.key }
 
     /** What only the user can make again: these are never given up for a text that cannot be read. The pictures can be drawn again. */
     val KEPT: Set<String> = setOf(RECENT, FAVOURITES, POSITIONS)
 
     /**
-     * The longest text that is taken, in UTF-16 units: 1 MB, as MAX in web/mirror.js. The page writes some 50 KB at
-     * most (favourites have no limit of their own, but this is well over a thousand). At 3 bytes a unit in UTF-8 it still
-     * fits into the 2 MB in which Android reads a row.
+     * The longest text that goes into one row, in UTF-16 units: 1 MB. At 3 bytes a unit in UTF-8 it still fits into the 2 MB in which
+     * Android reads a row. A list may be longer, up to LibraryStore.MAX_LENGTH: its records have rows of their own.
      */
     const val MAX_TEXT = 512 * 1024
+
+    /** What is taken from a page, in UTF-16 units. A list: what localStorage itself can hold. A setting is a word or a number. */
+    fun longest(key: String) = if (key in KEPT || key == THUMBNAILS || key == GONE) LibraryStore.MAX_LENGTH else MAX_SETTING
+    const val MAX_SETTING = 1000
 }
 
 /** The rows of one typed key. */
@@ -41,9 +46,11 @@ internal sealed interface Rows {
         is Thumbnails -> obj(rows, { it.fileKey }, { it.json })
     }
 
-    private fun <R> list(rows: List<R>, json: (R) -> String) = rows.joinToString(",", "[", "]") { json(it) }
-    private fun <R> obj(rows: List<R>, key: (R) -> String, json: (R) -> String) =
-        rows.joinToString(",", "{", "}") { JsonText.quote(key(it)) + ":" + json(it) }
+    companion object {
+        fun <R> list(rows: List<R>, json: (R) -> String) = rows.joinToString(",", "[", "]") { json(it) }
+        fun <R> obj(rows: List<R>, key: (R) -> String, json: (R) -> String) =
+            rows.joinToString(",", "{", "}") { JsonText.quote(key(it)) + ":" + json(it) }
+    }
 }
 
 /**
@@ -107,9 +114,9 @@ internal object WebMapper {
         return WebContent(key, rows, if (rows.text() == text) null else StoredText.of(text))
     }
 
-    /** Is this text of one of the [WebKeys.KEPT] a list with something in it, all of it readable? The same question as stored() in web/index.html. */
+    /** Is this text of a typed key a list with something in it, all of it readable? The same question as stored() in web/index.html. */
     fun isWhole(key: String, text: String, orEmpty: Boolean = false): Boolean {
-        val good = if (key == WebKeys.POSITIONS) JsonText.members(text)?.map { it.raw.startsWith("{") }
+        val good = if (key == WebKeys.POSITIONS || key == WebKeys.THUMBNAILS) JsonText.members(text)?.map { it.raw.startsWith("{") }
             else JsonText.items(text)?.map { !JsonText.string(fieldsOf(it)["uri"]).isNullOrEmpty() }
         return good != null && good.all { it } && (orEmpty || good.isNotEmpty())
     }
