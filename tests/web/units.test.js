@@ -86,3 +86,11 @@ test('safe.js: link classification', () => {
     '#top': 'hash', 'licenses.html': 'self', '': 'self', 'editor.html?open=data:text/html,x': 'self', '/__file/0123456789abcdef': 'self' };
   for (const [url, kind] of Object.entries(expected)) assert.equal(c(url), kind, JSON.stringify(url));
 });
+
+test('every test file here is in the "test" script of tests/package.json, which alone says what runs', () => {
+  const script = JSON.parse(read('tests/package.json')).scripts.test.split(' ').filter(x => x.endsWith('.test.js'));
+  const files = ['web', 'parity'].flatMap(d => fs.readdirSync(path.join(ROOT, 'tests', d)).filter(f => f.endsWith('.test.js')).map(f => `${d}/${f}`));
+  assert.ok(files.length > 30, `only ${files.length} test files found`);
+  assert.deepEqual(files.filter(f => !script.includes(f)), [], 'never run: add them to the script');
+  assert.equal(new Set(script).size, script.length, 'named twice');
+});

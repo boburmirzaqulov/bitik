@@ -15,7 +15,7 @@ Nima qayerda turadi, qaysi modul qaysisiga tayanishi mumkin va yangi fayl qayerg
 | `core/data/` | Native ombor (Room) |
 | `core/rules/`, `core/i18n/` | Qoidalar va tarjimalar, oddiy Kotlin: Android kerak emas |
 | `gallery/` | Ilovaga kirmaydi: Compose qismlarini rasmga oladi |
-| `tests/` | Brauzer sinovlari (`web/`), paket tekshiruvi (`check_package.py`), veb va Composeʼni solishtirish (`parity/`), qurilma sinovlari va ularning ikkita yordamchi ilovasi (`device/`), kutilgan javoblar (`fixtures/`), umumiy yordamchilar (`lib/`). Kotlin sinovlari oʻz moduli ichida |
+| `tests/` | Brauzer sinovlari (`tests/web/`), paket tekshiruvi (`check_package.py`), veb va Composeʼni solishtirish (`parity/`), qurilma sinovlari va ularning ikkita yordamchi ilovasi (`device/`), kutilgan javoblar (`fixtures/`), umumiy yordamchilar (`lib/`). Kotlin sinovlari oʻz moduli ichida |
 
 ## Kim kimga tayanadi
 
@@ -45,8 +45,9 @@ Nima qayerda turadi, qaysi modul qaysisiga tayanishi mumkin va yangi fayl qayerg
 | Saqlanadigan maʼlumot | `core/data`; jadval oʻzgarsa, yangi sxema va koʻchirish sinovi bilan |
 | `Context`, `Uri`, `Intent` yoki WebView kerak boʻlgan kod | `app` |
 | Veb skript | `web/`; yoniga `build.sh` va `tests/check_package.py` dagi qatori |
+| Brauzer sinovi | `tests/web/<nom>.test.js`; nomi `tests/package.json` dagi `test` qatorida, aks holda u ishga tushmaydi (`units.test.js` unutilganini aytadi) |
 | Matn | `web/i18n-dict.js`; `app` ning oʻz xabarlari (ulashish, WebView yoʻqligi, pleyer xatosi) hozircha `I18n.java` da |
-| Kutubxona, yigʻish vositasi yoki SDK versiyasi | `gradle/libs.versions.toml` |
+| Kutubxona, Gradle plagini, `compileSdk`, `minSdk` va `targetSdk` versiyasi | `gradle/libs.versions.toml`. Istisnolar yigʻish fayllarida: `buildToolsVersion` (`app`), Java versiyasi (har modulda), `:core:data` ning oʻz `compileSdk` i |
 
 Kotlin fayli paketiga mos papkada, `src/main/kotlin` ostida turadi. `:app` dagi Java fayllar ham shu yerda, Kotlin fayllar yonida; oxirgisi
 Kotlinʼga oʻtganda `app/build.gradle.kts` dagi `java.directories` qatori oʻchiriladi.
