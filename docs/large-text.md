@@ -1,6 +1,7 @@
 # Large text: how the interface follows the phone's font size
 
-The interface has the size the user chose in the phone's settings; documents keep their own zoom. This page is for
+The interface has the size the user chose in the phone's settings, or another one that they chose in Bitik's own
+([below](#the-users-own-choice)); documents keep their own zoom. This page is for
 whoever writes or changes a web screen. The numbers come from the phone, never from a formula of ours.
 
 ## How it works
@@ -24,14 +25,42 @@ whoever writes or changes a web screen. The numbers come from the phone, never f
 
 `setTextZoom(100)` stays: a text zoom would enlarge the documents too.
 
-The native link dialog ("open this address?") is Android's own and has Android's text; one that is open while the font size changes
+The native link dialog ("open this address?") is Android's own and has Android's text (at a chosen size: `TextSizes.forAndroid`); one that is open while the font size changes
 keeps its size until it is opened again. The player screen is recreated for a new font size.
 
-**Range: 80 % to 200 %** (`TextSizes.MIN`, `MAX`); beyond it the text has the size of the nearest end. 200 % is the most Android's own
+**Range: 80 % to 200 %** (`TextSetting.LEAST`, `MOST`); beyond it the text has the size of the nearest end. 200 % is the most Android's own
 settings offer and the end of its table: above, Android returns to the plain factor and a 30 sp title would jump from 38 to 60 dp and more.
 Below 80 % the smallest letters (10 sp) would fall under 8 px, the least a WebView draws. For the same reason 9 sp is
 8 px, not 7.65, at 85 %: in the WebView, and in a test browser started with `L.launch()`, which has the same limit. A browser from
 `app.launch()` has none and lays such a text out at 7.65 px. Diagnostika shows the size in use, and the phone's where it is another.
+
+## The user's own choice
+
+Settings › "Yozuv kattaligi": "Telefondagidek" (as on the phone, the default), 100, 115, 130, 150, 175 or 200 %. It holds for everything
+that otherwise follows the phone: the native pages, the web bars and dialogs, the editor, the licences, files opened from another app, and
+what Android draws for us (the link dialog, the player). Documents do not change. Toasts of Android's own and its file chooser go by the phone.
+
+- **One place decides**: `TextSizes.of` (`:app`) makes a `TextSetting` (`:core:rules`) of the phone's font size and the choice, and
+  `TextSetting.used` is what counts. Nobody else reads `fontScale` (`TextSizesTest` looks for it in the sources). What a size makes of a text of
+  N sp is still Android's answer, asked of a context with that font size, by both sides in the same way: the pages get it from `textSizes` as
+  `scale` beside `phone`, the native screens by `BitikTheme(dark, fontScale)`. `web/textsize.js` knows nothing of the choice and need not.
+- **Kept** in the small settings file (`shared_prefs/bitik.xml`, key `text`, the per cent as a number) with the language and the theme:
+  read before the first frame, whatever the database does, and part of Android's backup. Nothing there means the phone's size, so an update changes nothing;
+  so does anything that is not one of the six numbers. It is not in the store: no page has this setting.
+- **A new choice** reaches every open screen of the app through a listener on that file, which calls `syncText("chosen", …)`: the way
+  that a change of the phone's font size takes. The `font:` lines of the log then also say `chosen 150`, or `none chosen` when it is taken back.
+- The menu stays open after a choice. So one size after the other can be looked at, and at 200 % the way back is still under the finger.
+- The old web home page follows, but has no row for it. Neither have the pictures of `tests/parity`: `SettingsState.text` is null there.
+
+### Xiaomi
+
+Known: on Xiaomi phones the largest step of the font size looks about twice as large on the phone's own screens, while an app is told 1.5
+(`Configuration.fontScale`). Bitik goes along up to 200 % and cuts nothing there: 150 % is all it hears. Hence the choice above.
+
+Not known: whether `Settings.System.FONT_SCALE`, which an app may read without a permission, holds the larger number on these phones. So
+nothing goes by it. Diagnostika has a line for it (`Settings.System.FONT_SCALE: 200%`) when it is not the number the app is told; without
+that line the two are the same, or there is none to read. Should it turn out to be the larger one, "as on the phone" could follow it: that is a decision to take
+then, for it would change the text of everybody who has such a phone.
 
 ## Writing CSS
 
@@ -150,7 +179,7 @@ Test 360 and 320 px, the five languages, and Android 13 as well as 15: on Androi
 
 Sizes in the tests come from `tests/fixtures/font-scale.json`, made by Android's own classes (`node tests/lib/font-scale-fixture.js`) for
 three behaviours: 13 (7-13), 14, 15 (15 and 16). `FontScaleFixtureTest` holds Compose against the same file, `TextSizesTest` (`:app`) the
-answer that the Android side gives the page.
+answer that the Android side gives the page, and what is a choice and what is not.
 Parity: `node tests/parity/run.js` compares every native piece with text at 100 % and 130 %; `--large-text` adds 200 % (both sides with the
 sizes of Android 15 and later; the run says so), `--phone` adds the owner's phone (394 dp at 3.25 px per dp) and 360 dp at 3 at 100 %, for
 every piece, and both together also 130 and 200 % on those two phones: 941 pairs, the run of CI. The home page and Settings as a whole (`screen-…`) are among them,
