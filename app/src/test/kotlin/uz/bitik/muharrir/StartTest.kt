@@ -39,7 +39,7 @@ class StartTest {
     private fun ourClasses(folder: String = "uz/bitik/muharrir/"): Map<String, ByteArray> {
         return System.getProperty("java.class.path").orEmpty().split(File.pathSeparator).map(::File).flatMap { place ->
             when {
-                place.isDirectory -> place.resolve(folder).listFiles { f -> f.extension == "class" }.orEmpty().map { it.nameWithoutExtension to it.readBytes() }
+                place.isDirectory -> place.resolve(folder).walk().filter { it.extension == "class" }.map { it.relativeTo(place.resolve(folder)).path.removeSuffix(".class") to it.readBytes() }.toList()
                 place.extension == "jar" -> ZipFile(place).use { zip ->
                     zip.entries().asSequence().filter { it.name.startsWith(folder) && it.name.endsWith(".class") }
                         .map { it.name.removePrefix(folder).removeSuffix(".class") to zip.getInputStream(it).readBytes() }.toList()

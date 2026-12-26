@@ -40,12 +40,12 @@ Nima qayerda turadi, qaysi modul qaysisiga tayanishi mumkin va yangi fayl qayerg
 |---|---|
 | Yangi native ekran, bosh sahifadan ochiladi va uning modelidan foydalanadi | `feature/home`, oʻz paketi (`uz.bitik.home.<ekran>`): ekran va uning holati |
 | Oʻz modeli bor katta qism (masalan, koʻruvchi) | yangi `feature/<nom>` moduli |
-| Bir nechta ekranga kerak boʻladigan qism: tugma, qator, oyna | `core/design`, `components/`, har komponentga bitta fayl; juftligi `tests/parity/targets.js` da |
+| Veb bilan solishtiriladigan qism: tugma, qator, oyna, ekranning toʻliq paneli | `core/design`, `components/`, har komponentga bitta fayl; juftligi `tests/parity/targets.js` da |
 | Androidʼsiz hal boʻladigan qoida | `core/rules` |
 | Saqlanadigan maʼlumot | `core/data`; jadval oʻzgarsa, yangi sxema va koʻchirish sinovi bilan |
 | `Context`, `Uri`, `Intent` yoki WebView kerak boʻlgan kod | `app` |
 | Veb skript | `web/`; yoniga `build.sh` va `tests/check_package.py` dagi qatori |
-| Matn | faqat `web/i18n-dict.js` |
+| Matn | `web/i18n-dict.js`; `app` ning oʻz xabarlari (ulashish, WebView yoʻqligi, pleyer xatosi) hozircha `I18n.java` da |
 | Kutubxona, yigʻish vositasi yoki SDK versiyasi | `gradle/libs.versions.toml` |
 
 Kotlin fayli paketiga mos papkada, `src/main/kotlin` ostida turadi. `:app` dagi Java fayllar ham shu yerda, Kotlin fayllar yonida; oxirgisi
@@ -77,6 +77,7 @@ Paket nomi kodda ham yozilgan. Paket koʻchirilsa, shu joylar qaraladi: `package
 
 ## iOS
 
-`web/` ning hammasi, lugʻat ham, Androidga bogʻliq emas: iOS ilovasi veb qism va shriftlarni shu papkadan oladi va oʻz papkasida (`ios/`),
-`app/` yonida turadi. Ekranlar har tizimda native boʻladi. `core/rules` va `core/i18n` oddiy Kotlin boʻlgani uchun ularni ulashish yoʻli ochiq
+iOS ilovasi alohida repozitoriyda, Swiftʼda yoziladi ([native-migration.md](native-migration.md), 4-qaror) va `web/` ni shu yerdan oladi: lugʻat, shriftlar va sahifalar
+mantiqining koʻp qismi Androidga bogʻliq emas. Oʻz koʻprigi esa kerak: sahifalar `window.BitikAndroid` ni chaqiradi, `errlog.js` va `build.sh` dagi CSP ga Androiddagi
+manzil (`appassets.androidplatform.net`) yozilgan. Ekranlar har tizimda native boʻladi. `core/rules` va `core/i18n` oddiy Kotlin boʻlgani uchun ularni ulashish yoʻli ochiq
 qoladi; bu qaror hali qabul qilinmagan.

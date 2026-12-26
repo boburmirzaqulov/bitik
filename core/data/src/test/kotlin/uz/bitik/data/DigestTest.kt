@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 
 class DigestTest {
-    /** The same pairs are checked against digest() of web/mirror.js in tests/mirror.test.js: change both or none. */
+    /** The same pairs are checked against digest() of web/store.js in tests/web/store.test.js: change both or none. */
     @Test fun `the fingerprint is the one the page computes`() {
         for ((text, want) in VECTORS) assertEquals(want, digest(text), text)
         assertNotEquals(digest("ab"), digest("ba"))
