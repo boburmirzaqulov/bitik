@@ -132,13 +132,13 @@ ishlab chiqaruvchilarning oʻz shrift sozlamalari, TalkBack. Native komponentlar
 3,25 zichlikda, katta shrift shu zichliklarning har birida ham solishtirilgan: 772 juftlik, REVIEW ham, FAIL ham yoʻq
 (`node tests/parity/run.js --large-text --phone`). Yetti juftlik solishtirilmaydi: qoraqalpoqcha «ǵ» ilova shriftida yoʻq. Bittasi
 sababi yozilib qabul qilingan (`tests/parity/accepted.json`): 394 dp, 130 % da bildirishnomadagi tagchizigʻining bitta piksel ustuni.
-Komponentlar hali ilovaga kirmagan.
+Ilovada ular hali koʻrinmaydi: 2.9 gacha bosh sahifa veb boʻlib turadi.
 
 ### 5-bosqich: PDF boʻyicha qaror
 
 Jetpack PDF (`androidx.pdf`) 2026-yil avgustda 1.0.0-beta01 ga yetdi. Uning oʻqish va chizish qismi Android 9 (API 28) gacha
 qoʻllab-quvvatlanadi, ayrim imkoniyatlari esa yangiroq tizimni talab qiladi; Bitik Android 7 (API 24) dan boshlab ishlaydi.
-Compose bilan ishlatish uchun compileSdk 37 kerak (hozir 36).
+Compose bilan ishlatish uchun compileSdk 37 kerak (hozir 37.1).
 
 Sinov uch xil faylda (parolli, 200 MB li va skanerlangan PDF) hamda API 28 va API 35 emulyatorlarida oʻtkaziladi. Oʻtish sharti:
 hozirgi imkoniyatlarning hammasi (qidiruv, burish, sahifaga oʻtish, tungi oʻqish, oʻqish joyi, muqova) ishlaydi, ochilish vaqti va
@@ -158,17 +158,15 @@ oʻzgarmadi. Veb qismi joyida qoldi; uni avvalgidek `build.sh --assets` yigʻadi
 | Android Gradle plugin | 9.5.3 | Kotlinʼni oʻzi kompilyatsiya qiladi, alohida Kotlin plugini ulanmagan |
 | Kotlin | 2.5.0 | Plugin bilan keladigan kompilyator eskiroq, shuning uchun yangisi `build.gradle.kts` da ulangan (versiya — `gradle/libs.versions.toml` da) |
 | JDK | 25 | Gradle, kompilyator, R8 va lint JDK 25 da ishlaydi (`gradle/gradle-daemon-jvm.properties` va toolchain; CI ham shunda). Kodning til darajasi Java 17: Android vositalari hujjatida koʻrsatilgan eng yuqori daraja shu |
-| compileSdk / targetSdk | 36 | |
+| compileSdk / targetSdk | 37.1 / 36 | 2.4 gacha ikkalasi ham 36 edi. Compose yangi Android bilan kompilyatsiya qilishni talab qiladi; ilova oʻzini qanday tutishini esa targetSdk belgilaydi |
 | minSdk | 24 | Android 7: qoʻllab-quvvatlanadigan telefonlar doirasi oʻzgarmadi |
 
 - **Versiya bitta joyda.** `version.properties` ni `build.sh` ham, Gradle ham oʻqiydi: veb qismidagi va paketdagi
   versiya bir-biridan farq qilmaydi.
-- **R8 kodni birlashtirmaydi va nomlarni oʻzgartirmaydi.** U ishlatilmaydigan kodni olib tashlaydi va metod ichidagi kodni
-  soddalashtiradi (oʻzgarmas qiymatlarni oldindan hisoblaydi, `private` aʼzolarni ochiq qiladi), lekin metodlarni bir-biriga
-  qoʻshmaydi: sinf, metod va fayl nomlari hamda qator raqamlari joyida qoladi. `-dontobfuscate`: manba kodi ochiq, nomlarni yashirish hech narsani
-  himoya qilmaydi, «Diagnostika» jurnali esa haqiqiy sinf nomlari bilan foydali. `-dontoptimize`: optimizatsiya qator
-  raqamlari va fayl nomlarini oʻzgartiradi, xato izini mapping faylisiz oʻqib boʻlmay qoladi. Compose qoʻshilganda bu
-  oʻzgaradi: kutubxonalar optimallashtiriladi, ilovaning oʻz kodi hozirgidek qoladi («2-bosqich qarorlari», APK hajmi).
+- **R8 oʻz kodimizga tegmaydi.** `-dontobfuscate`: manba kodi ochiq, nomlarni yashirish hech narsani himoya qilmaydi, «Diagnostika» jurnali
+  esa haqiqiy sinf nomlari bilan foydali. Optimallashtirish qator raqamlari va fayl nomlarini oʻzgartiradi, xato izini mapping faylisiz oʻqib
+  boʻlmay qoladi; shuning uchun 2.4 gacha u umuman oʻchiq edi (`-dontoptimize`), Compose bilan esa faqat kutubxonalar va chizadigan kodga
+  yoqildi («2-bosqich qarorlari», APK hajmi).
 - **JS koʻprigi saqlanadi.** Sahifa `@JavascriptInterface` metodlarini nomi bilan chaqiradi; `app/proguard-rules.pro`
   ularni olib tashlash va nomini oʻzgartirishni taqiqlaydi.
 - **Bogʻliqliklar tekshiriladi.** `gradle/verification-metadata.xml` dagi sha256 ga mos kelmagan faylni Gradle rad etadi.
@@ -409,10 +407,16 @@ Qoidalari Android sinflariga bogʻlanmagan, iOS da ham shu mantiq kerak boʻladi
 
 **Bogʻliqliklar.** Bitta yangi qator: `androidx.activity` — Compose uni baribir olib keladi, biz versiyasini aniq yozamiz (`ComponentActivity`). Navigatsiya, DI va rasm yuklash kutubxonalari kerak emas: uchta ekran va 80 KB gacha fayllar.
 
-**Manifest.** Compose bilan keladigan ruxsat (`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`), tashqariga ochiq `ProfileInstallReceiver`, `androidx.window`
-yozuvlari, emoji2 va lifecycle ishga tushiruvchilari `tools:node="remove"` bilan olib tashlanadi (sinab koʻrildi). `InitializationProvider` faqat profil
-oʻrnatish uchun qoladi (ochiq emas): usiz birinchi ochilishlar sekinroq. `check_package.py` ga shu provayder, `assets/dexopt/` va toʻrtta kichik
-`libandroidx.graphics.path.so` (jami 36 KB) qoʻshiladi.
+`:app` ga Compose kompilyatori ulanmagan: `ComposeView` ni toʻldiradigan funksiya `:feature:home` da boʻladi. Kompilyator ulansa, `:app` ning har bir
+sinfiga Compose nomi yoziladi va «Compose kerak boʻlguncha yuklanmaydi» degan sinov (`StartTest`) maʼnosini yoʻqotadi.
+
+**Manifest.** Kutubxonalar qoʻshgan hamma narsa `tools:node="remove"` bilan olib tashlandi, paketda bitta ham yangi komponent yoki ruxsat yoʻq:
+`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, tashqariga ochiq `ProfileInstallReceiver`, `androidx.window` yozuvlari, `appComponentFactory` va
+`InitializationProvider`. Oxirgisi dastlab profil oʻrnatish uchun qoldirilmoqchi edi; u har bir ochilishda birinchi ekrandan oldin ishlaydi, Compose esa hali
+koʻrinmaydi. Play profilni oʻzi oʻrnatadi (`assets/dexopt/`, 1 KB; Compose bilan 4 KB). Fayldan oʻrnatilgan ilovada native bosh sahifaning birinchi
+ochilishlari sekin chiqsa, provayder 2.10 da oʻlchab koʻriladi.
+Olib tashlangan narsa kerak boʻlib qolsa, `check_package.py` («code found by name») toʻxtatadi: ruxsatni soʻraydigan `ContextCompat.registerReceiver`
+(Android 7–12 da xato beradi) yoki `Path` boʻylab yurish (`libandroidx.graphics.path.so`) dex faylida paydo boʻlsa, yigʻish oʻtmaydi.
 
 **APK hajmi.** Tashlab yuboriladigan nusxada haqiqiy komponentlar va ombor bilan oʻlchandi (chegara 8 000 000 bayt):
 
@@ -423,8 +427,20 @@ oʻrnatish uchun qoladi (ochiq emas): usiz birinchi ochilishlar sekinroq. `check
 | R8 hamma kodni optimallashtiradi | 7 746 227 |
 | R8 faqat kutubxonalar, `:core:design` va `:core:i18n` ni | **7 845 299** |
 
-Oxirgisi olinadi (`packageScope`): `uz.bitik.muharrir` va `uz.bitik.data` dagi qator raqamlari jurnalda haqiqiy boʻlib qoladi, toʻliq
-optimallashtirishda esa ular yoʻqoladi (ikkalasi ham dex faylida tekshirildi). Zaxira atigi 0,15 MB.
+Oxirgisi olindi (`packageScope`): `uz.bitik.muharrir`, `uz.bitik.data` va `uz.bitik.rules` dagi qator raqamlari jurnalda haqiqiy boʻlib qoladi, toʻliq
+optimallashtirishda esa ular yoʻqoladi (`-keep` qoidasi ham ularni saqlamaydi: sinab koʻrildi). `check_package.py` raqamlarni manba bilan solishtiradi.
+
+2.4 da haqiqiy ilovada oʻlchandi:
+
+| Yigʻish | Bayt |
+|---|---|
+| 3.13.0, Composeʼsiz | 6 627 820 |
+| 2.4: native ekranlar ulanmagan, R8 ularni Compose bilan birga olib tashlaydi | **6 652 712** |
+| Bosh sahifa va Sozlamalar ulangan (sinov uchun, 2.9 dan keyingi holatga yaqin) | 8 050 091 |
+| shu, `libandroidx.graphics.path.so` (36 KB) va AndroidX matnlarining 80 ta ortiqcha tili (60 KB) siz | **7 922 770** |
+
+Zaxira 77 KB. Yana kerak boʻlsa: oʻz sinflarimizdan Kotlin metadatasini olib tashlash 20 KB beradi (oʻlchandi). Asosiysi 2.10 dan keyin:
+veb bosh sahifaning kodi paketdan chiqadi.
 
 ### Ish tartibi
 
@@ -437,7 +453,7 @@ Har bir qadam ishlaydigan ilova qoldiradi va alohida koʻrib chiqiladi.
 | 2.3 | Ombor manba boʻla oladi (tayyor, `LibraryStore`): xotiradagi holat, har bir kalitning raqami va yigʻindisi, zaxira nusxa, tuzatish, koʻchirish, `favRemove` tekshiruvi (`removeCopy`) | 2.2 | Har bir yozish bosqichida uzilish; buzilgan bitlar; disk toʻla: katta yozuv oʻtmay, kichigi oʻtgan; ombor vaqtincha ochilmagan; uchala faylni chetga olish; begona jadval va versiya; API 24 va 35 |
 | 2.5a | `MainActivity` dan `WebHost` (WebView va sahifa navbati, `PageQueue`), `Bridge` va `AppFiles` (fayl tokenlari) ajratildi (tayyor); javob faqat soʻragan sahifaga boradi; koʻrinish va kutubxonalar oʻzgarmadi | 2.1 | Hamma mavjud sinov, `PageQueueTest`; qurilmada: sahifa tayyor boʻlmasdan Back, bosh sahifada va faylda |
 | 2.5 | `store.js`: manba almashadi, bosh sahifa hali veb, Compose va R8 oʻzgarishi hali yoʻq (tayyor, qurilma ssenariylari CIʼda birinchi marta oʻtadi) → **3.13.0** | 2.3, 2.5a | `mirror.test.js` oʻrniga `store.test.js`: `localStorage` toʻla (matn sigʻmasa raqam ham yozilmaydi), rad etilgan yozuv, 1200 belgili nom, ikki sahifa baravar ochilgan, eskirgan sahifa birini olib tashlaydi, native boshqasini qayta nomlaydi. Uzun nom va soat oldinga-orqaga — Kotlin tomonda (`LibraryStoreTest`, `:core:rules`), qoidalar oʻsha yerda. Qurilmada (`upgrade.test.js`): 3.12.4 dan va omborsiz (3.11.0 dan eski) maʼlumot bilan yangilash, yozish paytida oʻldirish, `uz-Cyrl`, `bmgr` |
-| 2.4 | `ComponentActivity`, Compose (`:app` ham `compileSdk` 37.1 ga oʻtadi), R8 va manifest; koʻrinish oʻzgarmaydi | 2.5 | Hamma mavjud sinov, `check_package.py` |
+| 2.4 | `ComponentActivity`, Compose (`:app` ham `compileSdk` 37.1 ga oʻtadi), R8 va manifest; koʻrinish oʻzgarmaydi (tayyor) | 2.5 | Hamma mavjud sinov, `check_package.py` («code found by name»), `StartTest`: `:app` da hech narsa Composeʼni nomlamaydi |
 | 2.6 | Bosh sahifa ekrani, nom berish va amallar oynasi (sinov holati bilan) — tayyor: `:feature:home` | 2.2 | Butun ekran parity, `LargeTextCheck` |
 | 2.7 | Sozlamalar, til menyusi, Diagnostika — tayyor: `:feature:home`; jurnal nusxasi 2.5 da | 2.2, jurnal uchun 2.5 | Shu; Diagnostika matni — `tests/fixtures/diag.tsv` |
 | 2.8 | `HomeModel` va amallar: ochish, qoʻshish, nom, olib tashlash va qaytarish, tekshirish, rasmlar | 2.3, 2.6 | Birlik sinovlari |
@@ -491,7 +507,7 @@ egasining telefonidagi natija shundan olinadi.
 |---|---|
 | Koʻchirishda tanlanganlar yoʻqolishi | Ikkala omborga yozish, native omborning zaxira nusxasi va nazorat yigʻindisi («2-bosqich qarorlari») |
 | Jetpack PDF yetarli boʻlmasligi | 5-bosqichdagi sinov; hozirgi PDF dvigateli olib tashlanmaydi |
-| APK hajmi oshishi | 3.12.4 da 6,57 MB. Compose bilan 7,85 MB (tashlab yuboriladigan nusxada oʻlchangan, «2-bosqich qarorlari»): 8 MB chegaraga 0,15 MB qoladi. Chegara faqat koʻrib chiqilgan qaror bilan koʻtariladi |
+| APK hajmi oshishi | 3.12.4 da 6,57 MB. Native ekranlar ulanganda 7,92 MB (2.4 da oʻlchangan, «2-bosqich qarorlari»): 8 MB chegaraga 0,08 MB qoladi. Chegara faqat koʻrib chiqilgan qaror bilan koʻtariladi |
 | Ekran aynan bir xil chiqmasligi | Qotib turgan koʻrinish oʻlchanadi va chegaralar ichida bir xil (`tests/parity`). Oʻlchanmaydigani: surish inersiyasi, animatsiyalar, bosishga javob, haqiqiy telefonning zichligi — bular har bir ekran almashtirilganda qurilmada qoʻlda solishtiriladi |
 | Kompyuterdagi rasm telefondagidan farq qilishi | Etalon ham, native rasm ham kompyuterda chiziladi (Chromium va Android Studio renderi). Birinchi native ekran chiqqanda telefondagi skrinshot bilan bir marta solishtiriladi va farq boʻlsa chegaralar qayta koʻriladi |
 | Kutubxonalar manifestga ruxsat yoki komponent qoʻshishi (masalan, AndroidX core, Media3) | `tests/check_package.py` buni ushlaydi; ortiqcha yozuv `tools:node="remove"` bilan olib tashlanadi, zarur komponent esa koʻrib chiqilgach tekshiruv roʻyxatiga qoʻshiladi. «Ruxsat yoʻq» sharti oʻzgarmaydi |
