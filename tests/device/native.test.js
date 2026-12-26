@@ -27,7 +27,7 @@ function scenario(name, fn) {
       await fn(t);
       log = d.readLog();
       assert.deepEqual(d.problems(log), [], 'crash or ANR in the log');
-      assert.ok(d.pidof(PKG), 'Bitik\'s process is gone at the end of the scenario');
+      d.processIsThere();
       assert.deepEqual(d.appNotes(log).filter(l => /(home|store): failed/.test(l)), [], 'the native side reported a failure');
       assert.ok(!d.appNotes(log).some(l => /qidiruv|content:/.test(l)), 'a name in the app\'s log lines');
     } catch (e) {
@@ -242,9 +242,11 @@ scenario('a file that is slow to come: Back leaves it, the home page works on, a
   const slow = async ms => { d.forceStop(CALLER_PKG); d.sh(`am start -W -n ${CALLER} --ei slow ${ms}`); await d.waitResumed(CALLER); };
   const s = await withFile(), [x1, y1, x2, y2] = row(s, 'qidiruv.pdf').bounds, at = `${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`;
   let looked = false;
-  for (const wait of ['0.6', '0.3', '0.9', '1.2', '0.1', '1.5']) {          // the list must be there already, the page not yet
+  // the list must be there already, the page not yet: some half a second, counted from the app's own word that its home page comes up and not from the start, which takes as long as the machine likes.
+  // Without -W: that waits until the screen is drawn and answers late, when half of the half second is over.
+  for (const wait of ['0.3', '0.6', '0.1', '0.8', '0.45', '1.1', '0', '0.7', '0.2', '1.4']) {
     d.forceStop(PKG); await slow(9000); d.clearLog();
-    d.sh(`${d.launchCmd(MAIN)}; sleep ${wait}; input tap ${at}`);
+    d.sh(`${d.launchCmd(MAIN).replace(' -W', '')}; timeout 15 logcat -s -m 1 -e '^home: native$' Bitik:I > /dev/null; sleep ${wait}; input tap ${at}`);
     try { await d.waitFor('the page to be ready before the file is there', () => notes(/^home: the page is ready, a file is looked up$/).length === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))), { timeout: 6000, interval: 300 }); looked = true; break; } catch { /* another moment */ }
   }
   assert.ok(looked, 'the page was never ready while the file was looked up: this scenario has shown nothing');
