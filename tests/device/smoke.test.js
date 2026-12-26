@@ -298,7 +298,7 @@ scenario('font size: changed while a file from another app is on the screen; a s
   }
 });
 
-/* Beyond 200 % the interface stays at 200 % (TextSizes.MAX). The sizes of 200 % then come from a context that the app makes for
+/* Beyond 200 % the interface stays at 200 % (TextSetting.MOST). The sizes of 200 % then come from a context that the app makes for
    that font size: another way through Android than the one the scenarios above take, and the phone's own setting is said too. */
 scenario('font size: on a phone set to 250 % the interface has the text of 200 %', async () => {
   const want = `text: phone 2.5, used 2.0, 14 sp = ${sp14(2)} dp`;
@@ -311,6 +311,73 @@ scenario('font size: on a phone set to 250 % the interface has the text of 200 %
   } finally {
     await d.setFontScale(1);
   }
+});
+
+/* "Yozuv kattaligi" in Settings: the size of the app's text, whatever the phone is set to (TextSizes.kt). The page is told both numbers. */
+const chosenNote = (used, phone = 1) => `text: phone ${phone.toFixed(1)}, used ${used.toFixed(1)}, 14 sp = ${sp14(used)} dp`;
+const toldLast = (what, want) => d.waitFor(what, () => textNotes().pop() === want || new d.Miss(`expected "${want}"; ${show(fontNotes())}`), { timeout: 30000, interval: 700 });
+const intoSettings = () => p.tapOn('the home page', ui('Sozlamalar'), isHome);
+
+scenario('text size: chosen in Settings it shows at once; the next start, a document and its return after process death have it; the document itself stays', async t => {
+  await openInMain('qidiruv.docx', DOCX);
+  const was = wordSizes(await d.waitScreen('the Word file, laid out', s => DOCX(s) && !!wordSizes(s)));
+  d.back();
+  await intoSettings();
+  const title = await p.titleOfSettings();
+  const largest = await p.chooseText('200%');
+  assert.ok(largest > title * 1.4, `the title of Settings is ${largest} px high at 200 %, ${title} at 100 %`);
+  await toldLast('the page behind Settings to be told of 200 %', chosenNote(2));
+  const chosen = await p.chooseText('130%');          // from 200 %, and without scrolling
+  assert.ok(chosen < largest && chosen > title * 1.05, `the title of Settings is ${chosen} px high at 130 %, ${largest} at 200 %, ${title} at 100 %`);
+  await toldLast('the page behind Settings to be told of 130 %', chosenNote(1.3));
+  assert.equal(d.creations('MainActivity'), 1, 'the same screen all the time');
+
+  // a cold start: right from the first, not corrected afterwards
+  d.forceStop(PKG); d.clearLog();
+  d.launch(MAIN);
+  const s = await d.waitScreen('the home page of the next start', s => isHome(s) && s.onScreen(fileRow(s, 'qidiruv.docx')));
+  d.tap(s, fileRow(s, 'qidiruv.docx'));
+  report(t, was, await waitText('a larger name over the unchanged document', was, grown(was)));
+  assert.deepEqual([...new Set(textNotes())], [chosenNote(1.3)], 'no page was ever told another size');
+  assert.deepEqual(d.appNotes().filter(l => l.startsWith('font: ')), [], 'and nothing had to be told again');
+
+  d.home(); await d.waitResumed(d.launcher());
+  await d.killInBackground(PKG);
+  d.launch(MAIN);
+  await waitText('the document restored, under a name as large as before', was, grown(was));
+  assert.equal(textNotes().pop(), chosenNote(1.3));
+  d.back();
+  await intoSettings();
+  assert.ok(Math.abs(await p.titleOfSettings() - chosen) <= 2, 'Settings after process death are as large as they were');
+});
+
+scenario('text size: a file from another app has the chosen one, whatever becomes of the phone\'s; "as on the phone" takes it back', async t => {
+  const send = async () => { d.sendFromCaller('qidiruv.docx'); await d.waitResumed(OPEN); };
+  const leave = async () => { d.back(); await d.waitResumed(CALLER); };
+  await send();
+  const was = wordSizes(await d.waitScreen('the Word file, laid out', s => DOCX(s) && !!wordSizes(s)));
+  await leave();
+  await p.enter(); await intoSettings();
+  await p.chooseText('130%');
+  await send();
+  const now = await waitText('a larger name over the unchanged document', was, grown(was));
+  report(t, was, now);
+  assert.equal(textNotes().pop(), chosenNote(1.3));
+  try {
+    await d.setFontScale(1.5);
+    await toldLast('the page to be told of the phone\'s new font size, and to keep the chosen one', chosenNote(1.3, 1.5));
+    await waitText('the text as it was chosen', was, n => Math.abs(n.name - now.name) <= 2);
+    await leave();
+    d.launch(MAIN);
+    await d.waitScreen('Settings again', s => s.has({ contains: ui('Yozuv kattaligi') }));
+    await p.chooseText('Telefondagidek');
+    await toldLast('the page to be told of the phone\'s own size', textNote(1.5));
+  } finally {
+    await d.setFontScale(1);
+  }
+  await send();
+  await waitText('the text as it was at first', was, n => Math.abs(n.name - was.name) <= 2);
+  assert.equal(textNotes().pop(), textNote(1));
 });
 
 /* What Android does to a background app when memory is short: the process dies, the task and the screen's saved
