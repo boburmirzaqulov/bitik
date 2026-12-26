@@ -29,8 +29,9 @@ internal object Records {
     /** [current] after somebody who had read [old] (null: that is not known; "": there was nothing) wrote [new], null for removed. */
     fun changed(key: String, current: String?, old: String?, new: String?, now: Long): String? {
         val before = old?.takeIf { it.isEmpty() || isReadable(key, it) }
+        val here = if (key in LISTS) list(current) else emptyList()          // read once if nobody else changed it, as nearly always: the page stands still meanwhile
         val text = when (key) {
-            in LISTS -> text(withChange(list(current), before?.let(::list), list(new), now, if (key == WebKeys.RECENT) RECENT_MAX else Int.MAX_VALUE))
+            in LISTS -> text(withChange(here, if (before == current) here else before?.let(::list), list(new), now, if (key == WebKeys.RECENT) RECENT_MAX else Int.MAX_VALUE))
             in OBJECTS -> text(withChange(byKey(current), before?.let(::byKey), byKey(new), now, if (key == WebKeys.POSITIONS) POSITIONS_MAX else PICTURES_MAX))
             WebKeys.GONE -> { val had = ids(before); val has = ids(new); return idsText(ids(current) - (had - has) + (has - had)) }
             else -> return new

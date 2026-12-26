@@ -87,6 +87,9 @@ class LibraryStore internal constructor(
         return next
     }
 
+    /** Loads what a change needs, and changes nothing. In a cold process that is most of the time of the first one, for which the page stands still: a file that was just tapped is put on the recent list before it is drawn. */
+    internal fun rehearse() { Records.isReadable(WebKeys.RECENT, REHEARSAL); Records.changed(WebKeys.RECENT, "[]", "", REHEARSAL, clock()) }
+
     /**
      * A page says at its start what it has: [page] by key, with the revisions it knows (0: none), null if its storage could not be read; [bad]: the texts
      * of damaged lists it has put beside. The first time that makes this store the source, in one transaction. Answers what holds from now on;
@@ -324,6 +327,7 @@ class LibraryStore internal constructor(
     companion object {
         /** What localStorage itself can hold, in UTF-16 units. */
         const val MAX_LENGTH = 5_000_000
+        private const val REHEARSAL = """[{"uri":"a","name":"a.pdf","t":1}]"""
         private const val SECOND_AFTER = 2_000L
         private const val RETRY_AFTER = 30_000L
 

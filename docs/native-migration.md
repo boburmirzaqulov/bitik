@@ -341,6 +341,8 @@ yetarli emas: muharrir qoralamasi joyni toʻldirganda sahifa 3 ta tanlangandan 1
 - **Ombor hali tayyor boʻlmaganda yozilgan matn ham eski raqami bilan yangi yigʻindi oladi** (`pass`, `store.js`): jarayon ombor oʻqilguncha oʻldirilsa, keyingi
   ochilish sahifa koʻproq bilishini koʻradi va birlashtiradi. Raqamsiz matn raqamsiz qoladi.
 - **Fayllar ishi (Diagnostika, nusxalarni tozalash) alohida oqimda** (`bitik-files`): shu payt ochilgan sahifa uni kutmaydi, aks holda eski roʻyxat bilan qolar edi.
+- Sovuq jarayonda birinchi oʻzgarish kodni yuklagani uchun sekin (bu yerda 50 ms), sahifa esa uni kutadi: birinchi ochilishdan keyin ombor oʻsha kodni bir marta
+  bekorga yurgizib qoʻyadi (`rehearse`).
 - `licenses.html` da ham `store.js` `theme.js` dan oldin turadi: usiz u eski mavzuni Android sozlamasiga qaytarib yozar edi.
 - Ikki omborga yozish reja boʻyicha: shu maʼlumotni koʻrsatadigan oxirgi veb ekran almashtirilgan relizdan keyin yana bitta reliz. Keyin faqat shu kalitlar
   oʻchiriladi: qoralama va xatolar jurnali ham `localStorage` da.

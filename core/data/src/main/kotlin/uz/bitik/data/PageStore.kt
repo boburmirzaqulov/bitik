@@ -22,6 +22,7 @@ class PageStore(private val store: LibraryStore, private val line: ExecutorServi
 
     /** The work that kept somebody waiting too long: until it is done nobody waits behind it. What was asked for after it does not count, that is only a queue. */
     @Volatile private var late: Future<*>? = null
+    @Volatile private var rehearsed = false
 
     /**
      * The start of a page. [said]: {"lang": navigator.language, "values": {key: [revision, text]}, "bad": {key: text}}; `values` is null if the page could not
@@ -35,6 +36,7 @@ class PageStore(private val store: LibraryStore, private val line: ExecutorServi
         // a text that would be refused as a change is not taken here either: nothing is, and the page goes on with what it has, as if it could not be read
         val fits = (page.orEmpty().entries.map { it.key to it.value.text.orEmpty() } + bad.toList()).all { (key, text) -> text.length <= WebKeys.longest(key) }
         val answer = within(if (slow) AGAIN else FIRST) { store.move(page.takeIf { fits }, bad) }
+        if (answer != null && !rehearsed) { rehearsed = true; line.execute(store::rehearse) }          // while the page goes on loading
         if (late == null && slow) setSlow(false) else if (late != null && !slow) setSlow(true)
         return Opened(answer?.let(::json), (answer ?: page)?.get(WebSetting.LANGUAGE.key)?.text, JsonText.string(f["lang"]))
     }
