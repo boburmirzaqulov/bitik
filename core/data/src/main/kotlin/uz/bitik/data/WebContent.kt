@@ -1,6 +1,7 @@
 package uz.bitik.data
 
-import java.util.Locale
+import uz.bitik.rules.extensionOf
+import uz.bitik.rules.foldForSearch
 
 /** The localStorage keys that are copied: these and no others, the same list as KEYS in web/mirror.js (the tests compare them). */
 internal object WebKeys {
@@ -10,6 +11,9 @@ internal object WebKeys {
     const val THUMBNAILS = "bitik.thumbs.v1"
 
     val ALL: Set<String> = setOf(RECENT, FAVOURITES, POSITIONS, THUMBNAILS) + WebSetting.entries.map { it.key }
+
+    /** What only the user can make again: these are never given up for a text that cannot be read. The pictures can be drawn again. */
+    val KEPT: Set<String> = setOf(RECENT, FAVOURITES, POSITIONS)
 
     /**
      * The longest text that is taken, in UTF-16 units: 1 MB, as MAX in web/mirror.js. The page writes some 50 KB at
@@ -103,6 +107,13 @@ internal object WebMapper {
         return WebContent(key, rows, if (rows.text() == text) null else StoredText.of(text))
     }
 
+    /** Is this text of one of the [WebKeys.KEPT] a list with something in it, all of it readable? The same question as stored() in web/index.html. */
+    fun isWhole(key: String, text: String, orEmpty: Boolean = false): Boolean {
+        val good = if (key == WebKeys.POSITIONS) JsonText.members(text)?.map { it.raw.startsWith("{") }
+            else JsonText.items(text)?.map { !JsonText.string(fieldsOf(it)["uri"]).isNullOrEmpty() }
+        return good != null && good.all { it } && (orEmpty || good.isNotEmpty())
+    }
+
     private fun <R> list(text: String, row: (Int, String) -> R): List<R> =
         JsonText.items(text).orEmpty().take(MAX_ROWS).mapIndexed { i, raw -> row(i, raw) }
 
@@ -174,13 +185,6 @@ internal object WebMapper {
         return buildString(s.length) { for (i in s.indices) append(if (isLost(s, i)) '\uFFFD' else s[i]) }
     }
 
-    /** extOf() of web/index.html. */
-    fun extensionOf(name: String?): String {
-        val dot = name?.lastIndexOf('.') ?: return ""
-        val ext = if (dot < 0) "" else name.substring(dot + 1)
-        return if (ext.isNotEmpty() && ext.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }) ext.lowercase(Locale.ROOT) else ""
-    }
-
     /**
      * name + '|' + (size || 0): posKey(), thumbKey() and recentMeta() of web/index.html. The app writes whole numbers;
      * for them, and for everything JavaScript takes for false, this is exactly what the page makes. For any other size
@@ -189,6 +193,6 @@ internal object WebMapper {
     private fun fileKey(name: String?, size: String?): String? {
         val n = exact(name) ?: return null
         val s = if (size == null || size == "null" || size == "false" || size == "\"\"") 0 else JsonText.long(size) ?: return null
-        return "$n|$s"
+        return uz.bitik.rules.fileKey(n, s)
     }
 }

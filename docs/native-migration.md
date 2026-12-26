@@ -12,11 +12,11 @@ Interfeysning deyarli hammasi — bosh sahifa, Sozlamalar, koʻrish oynasi, muha
 libarchive.js, JSZip). Android qismi — uning atrofidagi yupqa qobiq; faqat video pleyer allaqachon native (`PlayerActivity`).
 
 - Bosh sahifa ham WebView ichida: u veb sahifa yuklangandan keyingina koʻrinadi. Native ekran tezroq ochilishi kutiladi;
-  bu 2-bosqichda oʻlchanadi.
+  bu 2-bosqichda oʻlchanadi (`tests/device/start-time.js`).
 - Tanlanganlar, soʻnggi fayllar va oʻqish joylari WebViewʼning `localStorage` ida turadi, native omborda emas.
 - Katta rasm, video va PDF uchun Androidʼning oʻz vositalari bor (4- va 5-bosqichlar).
 
-## Uchta qaror
+## Toʻrtta qaror
 
 ### 1. Qismma-qism, birdaniga emas
 
@@ -46,6 +46,17 @@ yangidan olinadi, shuning uchun eskirib qolmaydi. Farq chegaralari oʻlchab belg
 yozilgan: masalan, matn qatori 0,65 pikseldan, quti chegarasi 1 pikseldan ortiq farq qilmasligi, tekis rang esa aynan bir xil boʻlishi kerak
 (yarim shaffof joylarda bir pogʻona farqqa ruxsat bor).
 
+### 4. Har bir tizimda oʻzining native interfeysi
+
+iPhone ilovasi ham rejada. Loyiha egasining talabi: ilova Androidʼda ham, iPhoneʼda ham shu tizimning oʻz ilovasidek ishlashi kerak.
+Shuning uchun:
+
+- **Ekranlar umumiy emas.** Androidʼda Jetpack Compose, iPhoneʼda SwiftUI (Swift, alohida repozitoriy). Compose Multiplatform
+  ishlatilmaydi: u iPhoneʼda ham ekranni oʻzi chizadi, surish, matn tanlash va tizim odatlari esa iPhoneʼniki boʻlmay qoladi.
+- **Umumiy boʻladigani:** veb dvigatel (Office hujjatlari, muharrir, arxivlarni ochish) va lugʻat (`web/i18n-dict.js`).
+- **Mantiq ekrandan ajratiladi.** 2-bosqichdan boshlab saralash, qidiruv, oʻqish joylari va shunga oʻxshash qoidalar Android sinflarisiz,
+  oddiy Kotlinʼda yoziladi. Shunda ularni telefonsiz tez sinash mumkin, iPhone ilovasi esa shu qoidalar va sinovlarga tayanadi.
+
 ## Texnik tanlovlar
 
 | Soha | Tanlov |
@@ -66,7 +77,7 @@ Muddatlar bitta tajribali (senior) dasturchi uchun taxmin, sana emas. Jami 23 ha
 | 0 | Poydevor | Gradle va Kotlin, ilovaning oʻzi oʻzgarmaydi; CI va imzolash yangi yigʻishda | 1 hafta | bajarildi |
 | 1 | Dizayn tizimi va maʼlumotlar | Composeʼda ranglar, shriftlar, ikonkalar va komponentlar; tarjimalar bitta manbadan; native ombor (hozircha `localStorage` ning nusxasi); veb bilan solishtirish vositasi | 3 hafta | bajarildi (3.11.0; telefonda sinalgan) |
 | 1a | Katta shrift | Ilovaning oʻz interfeysi telefon sozlamasidagi shrift oʻlchamiga ergashadi (80–200 %); hujjatning oʻzi ergashmaydi; hamma ekran 85, 130 va 200 % da tekshirilgan; 100 % da hech narsa oʻzgarmaydi | 1 hafta | bajarildi (3.12.0; telefonda sinalgan) |
-| 2 | Bosh sahifa, Sozlamalar, Diagnostika | Tokcha, roʻyxat, qidiruv, nom berish oynasi; ochilish vaqti shu bosqichdan oldin va keyin oʻlchanadi | 4 hafta | rejada |
+| 2 | Bosh sahifa, Sozlamalar, Diagnostika | Tokcha, roʻyxat, qidiruv, nom berish oynasi; ochilish vaqti shu bosqichdan oldin va keyin oʻlchanadi | 4 hafta | boshlandi |
 | 3 | Koʻrish oynasining panellari | Yuqori panel, ⋮ menyusi, qidiruv, toʻliq ekran, burish | 3 hafta | rejada |
 | 4 | Rasm, matn, JSON, video, arxivlar | Katta rasmlar boʻlaklab chiziladi; video pleyer `VideoView` dan Media3ʼga oʻtadi; arxiv roʻyxati native, ochish hozirgi dvigatelda | 3 hafta | rejada |
 | 5 | PDF | Jetpack PDF sinovi va qaror (pastga qarang) | 3 hafta | rejada |
@@ -90,9 +101,8 @@ Tanlanganlar va oʻqish joylari — foydalanuvchining yoʻqotib boʻlmaydigan ma
    koʻrsatadigan oxirgi veb ekran almashtirilgan relizdan keyin yana bitta reliz davom etadi. `localStorage` dagi eski nusxa
    undan keyin yana ikki reliz saqlanadi va faqat shundan soʻng oʻchiriladi.
 
-Ikkinchi qadamdan oldin hal qilinishi shart: ombor fayli buzilgan holatda nima boʻlishi (hozir u shunchaki qaytadan
-toʻldiriladi, chunki manba sahifada); 1 MB dan katta yozuv (hozir u koʻprikdan oʻtmaydi va nusxada boʻlmaydi); tanlangan
-tilning qayerda saqlanishi (Android tomondagi `lang` sozlamasi har ishga tushishda qayta yoziladi, uni «tanlov» deb oʻqib boʻlmaydi).
+Ikkinchi qadamdan oldin hal qilinishi kerak boʻlgan savollar — buzilgan ombor, 1 MB dan katta yozuv, til tanlovi — va almashish tartibi
+«2-bosqich qarorlari» boʻlimida.
 
 ### 1a-bosqich: katta shrift (3.12.0)
 
@@ -157,8 +167,8 @@ oʻzgarmadi. Veb qismi joyida qoldi; uni avvalgidek `build.sh --assets` yigʻadi
   soddalashtiradi (oʻzgarmas qiymatlarni oldindan hisoblaydi, `private` aʼzolarni ochiq qiladi), lekin metodlarni bir-biriga
   qoʻshmaydi: sinf, metod va fayl nomlari hamda qator raqamlari joyida qoladi. `-dontobfuscate`: manba kodi ochiq, nomlarni yashirish hech narsani
   himoya qilmaydi, «Diagnostika» jurnali esa haqiqiy sinf nomlari bilan foydali. `-dontoptimize`: optimizatsiya qator
-  raqamlari va fayl nomlarini oʻzgartiradi, xato izini mapping faylisiz oʻqib boʻlmay qoladi. Compose tezligi R8
-  optimizatsiyasiga bogʻliq, shuning uchun Compose qoʻshilganda bu qaror qayta koʻriladi.
+  raqamlari va fayl nomlarini oʻzgartiradi, xato izini mapping faylisiz oʻqib boʻlmay qoladi. Compose qoʻshilganda bu
+  oʻzgaradi: kutubxonalar optimallashtiriladi, ilovaning oʻz kodi hozirgidek qoladi («2-bosqich qarorlari», APK hajmi).
 - **JS koʻprigi saqlanadi.** Sahifa `@JavascriptInterface` metodlarini nomi bilan chaqiradi; `app/proguard-rules.pro`
   ularni olib tashlash va nomini oʻzgartirishni taqiqlaydi.
 - **Bogʻliqliklar tekshiriladi.** `gradle/verification-metadata.xml` dagi sha256 ga mos kelmagan faylni Gradle rad etadi.
@@ -206,6 +216,215 @@ koʻrinadigan oʻzgarish boʻladi:
 - Bildirishnoma (toast) ekran enining yarmidan oshmaydi, CSSʼda esa kengroq boʻlishiga ruxsat berilgan.
 - Tugmaning oʻchirilgan (disabled) koʻrinishi vebda yoʻq: u yoqilgandek koʻrinadi.
 
+## 2-bosqich qarorlari
+
+Bosh sahifa, Sozlamalar va Diagnostika native boʻladi, maʼlumotning asosiy manbai — native ombor. Quyida qarorlar va sabablari
+(`fayl:qator` — 3.12.4 dagi joylar). Telefonsiz tekshirib boʻlmagan narsalar oxirida alohida yozilgan.
+
+### Ombor: buzilish, katta yozuv, til
+
+**Bitta xotiradagi holat, uning ostida ikki fayl.** Ilovaning hamma oynasi bitta jarayonda ishlaydi, shuning uchun `:core:data` hamma yozuvni
+bir marta oʻqib, xotirada tutadi. Ekranlar uni `StateFlow` orqali koʻradi, koʻprik esa kutmasdan javob oladi. Har bir oʻzgarish avval
+xotiraga, keyin bitta fon oqimida (hozirgi `MirrorQueue`) diskka yoziladi:
+
+1. `databases/bitik.db` — asosiy fayl. Har bir oʻzgarish bitta tranzaksiya: yozuvning oʻzi va shu kalitning tartib raqami bilan nazorat yigʻindisi.
+2. `files/` dagi zaxira nusxa — oʻsha maʼlumot, oʻsha raqamlar va yigʻindilar bilan. Omborga yozilgach, 2 soniya ichida va ilova fonga
+   oʻtganda yangilanadi: yangi fayl toʻliq yozilib (`fsync`), keyin eskisining nomini oladi.
+
+**Raqam har bir kalitniki, butun omborniki emas.** Disk toʻlganda katta yozuv (tanlanganlar) oʻtmay, keyingi kichigi (oʻqish joyi) oʻtishi
+mumkin (sinovda shunday boʻldi): umumiy raqam bilan eski tanlanganlar «yangi» koʻrinar edi. Har bir kalit boʻyicha yigʻindisi toʻgʻri va
+raqami katta nusxa olinadi. Raqam teng, matn har xil boʻlsa, ikki nusxa birlashtiriladi.
+
+Uchinchi nusxa — sahifaning `localStorage` i, u ham har bir kalitning raqamini biladi. U ishonchsizroq: WebView kerak va u diskka kech
+yoziladi. Kompyuterdagi Chromiumʼda oʻlchandi: ketma-ket ikkinchi oʻzgarish 45 soniyadan keyin ham diskda yoʻq edi, 75 soniyada bor edi.
+
+Ombor ochilganda tartib shunday: avval eski versiya belgisi (`lastSnapshot` boshqa boʻlsa — koʻchirish qaytadan), keyin yigʻindilar.
+
+| Nima boʻldi | Qanday bilinadi | Nima qilinadi |
+|---|---|---|
+| Ombor buzilgan | `SQLITE_CORRUPT`, `SQLITE_NOTADB`; `onCorruption` **oʻchirmaydi** | `-wal` va `-shm` bilan birga chetga olinadi; oʻqiladigan yozuvlari va zaxira nusxadan yangisi yoziladi |
+| Disk toʻla, oʻqish-yozish yoki ochish xatosi, band | Boshqa SQLite xatolari | **Bu buzilish emas**: fayl joyida qoladi, ilova xotiradan (ochilmagan boʻlsa, zaxira nusxadan) ishlaydi va yozishni takrorlaydi |
+| Bitta kalit jimgina buzilgan | Yigʻindi mos emas | Zaxira nusxadagi kalit, unga ombordagi oʻqiladigan yozuvlardan yetishmayotganlari qoʻshiladi |
+| Ombor yoʻq yoki boʻsh, zaxira bor | Omborda «manba» belgisi yoʻq | Zaxira nusxa |
+| Yozish oʻrtasida oʻldirildi | Tranzaksiya yo toʻliq bor, yo yoʻq; zaxirada eski yoki yangi butun fayl | Raqami kattasi |
+| Zaxira nusxa buzilgan | Oʻz yigʻindisi | Ombordan qayta yoziladi |
+| `localStorage` dagi raqam ombornikidan katta | Sahifa ochilganda yuboradi | Ustidan yozilmaydi, birlashtiriladi |
+| Ikkala fayl ham yoʻq | Ikkalasi ham oʻqilmadi | `localStorage`, birinchi koʻchirishdagi yoʻl bilan |
+
+- **Yigʻindi shart.** Tajriba: ombor nusxasida 400 marta bittadan bit oʻzgartirildi; 203 holatda notoʻgʻri matn xatosiz oʻqildi, `quick_check`
+  ulardan faqat bittasini, `integrity_check` 14 tasini topdi. Nol bilan toʻlgan yoki kesilgan sahifalarni SQLite oʻzi sezdi.
+- **Room hozir buzilgan faylni oʻchiradi** (`BitikDatabase.kt:44`; 2.8.5 kodida tekshirildi): `openHelperFactory` orqali oʻz ishlovchimiz beriladi.
+  Chetga olingan fayl yangisi yozilib, qayta oʻqilguncha manba boʻlib qoladi. U bitta, `no_backup` da turadi (unda fayl nomlari bor) va bir
+  oydan keyin oʻchiriladi.
+- **Nomaʼlum «boʻsh» degani emas.** Hech bir nusxa oʻqilmasa, «Birinçi faylni oçing» koʻrsatilmaydi va hech narsa oʻchirilmaydi.
+- **Tanlanganlarning shaxsiy nusxasi ombordan soʻramasdan oʻchirilmaydi.** `favRemove` roʻyxat bilan bitta qulf ostida tekshiradi: biror tanlangan
+  unga ishora qilsa, rad etadi (bosh sahifada «Qaytariş» bosilgan, eski sahifaning taymeri esa hali ishlayotgan boʻlishi mumkin). Tozalash
+  (`FavCopies.kt`: bir haftadan eski ortiqcha nusxa bir oyga `no_backup/fav.old` ga olinadi) tuzatish, koʻchirish yoki yozish xatosi boʻlgan
+  ishga tushishda umuman oʻtkazilmaydi.
+- **Buzilgan roʻyxatdan ikki narsa qoladi**, koʻchirish ikkalasidan ham yetishmayotgan yozuvlarni oladi: `localStorage` da uning matni
+  (`<kalit>.bad`, 512 ming belgigacha), omborda oxirgi butun nusxasi (`web_value` dagi `<kalit>#kept`, `MirrorStore.kept`). Tiklangach ikkalasi
+  oʻchiriladi; ungacha ular nomlagan shaxsiy nusxalar joyida qoladi. Uchinchi kalit — `bitik.fav.gone`: olib tashlangan,
+  lekin nusxasi hali oʻchirilmagan tanlanganlarning papka raqamlari. U ham koʻchiriladi, aks holda nusxa bir oy chetda turadi.
+
+**1 MB dan katta yozuv.** Chegara texnik emas, oʻzimizniki: shu koʻprikdan `favSaveBlob` 50 MB li faylni oʻtkazadi. Unga yetish uchun mingdan
+ortiq tanlangan kerak, lekin boshqa ilova bergan juda uzun fayl nomi ham (`register`, `MainActivity.java:469`) soʻnggi fayllar roʻyxatini butunlay
+nusxadan tushirib qoldiradi (`mirror.js:38`). Qaror: kalit `localStorage` sigʻdiradigan hajmgacha (5 million belgi) qabul qilinadi va qatorlarga
+boʻlinadi (sinovda 4900 ta tanlangan, 3,5 million belgi, aynan qaytdi); fayl nomi koʻchirishda ham, yangi yozuvda ham oxirgi 1000 belgigacha
+qisqaradi, kengaytma qoladi (`limitedName`). Shunda ham qatorga sigʻmagan matn faqat zaxira nusxada turadi.
+
+**Til.** Tanlov ombordagi `bitik.lang` da turadi; yozuv yoʻq boʻlsa — telefon tili. Androidʼning `lang` sozlamasi tanlov emas (sahifa uni har
+ochilganda qayta yozadi, `i18n-core.js:257`): u Java tomondagi yozuvlar uchun hosila boʻlib qoladi va uni endi native tomon yozadi. Tilni bitta
+joy — `Lang.pick` — aniqlaydi va sahifaga tayyor aytadi, shunda native ekran va hujjat oynasi har xil tilda chiqmaydi.
+
+### Manba qanday almashadi
+
+**Nusxaga koʻr-koʻrona ishonilmaydi.** 3.12.4 dagi ombor toʻgʻriligini oʻzi bilmaydi: xatolar soni faqat xotirada (`MirrorStore.kt:33`), uzun
+kalit unda yoʻq, 3.11.0 dan eski versiyadan yangilaganda esa ombor umuman yoʻq. Shuning uchun **yangilanishdan keyingi birinchi ochilishda
+sahifa bir marta kutiladi**: `web/store.js` (hozirgi `mirror.js` oʻrnida) hamma yozuvni bitta chaqiruvda beradi, ombor uni birlashtirib, bitta
+tranzaksiyada qabul qiladi va «manba» belgisini qoʻyadi, birlashgan qiymatlar esa oʻsha chaqiruvning javobi boʻlib qaytadi. Hammasi bitta qulf
+ostida: ikki oynaning sahifasi baravar ochilsa ham, ikkinchisi tayyor omborni oladi.
+
+- **Belgi faqat sahifa gapirgandan keyin qoʻyiladi.** `localStorage` oʻqilmasa, sahifa «boʻsh» emas, «oʻqilmadi» deydi va belgi qoʻyilmaydi. WebView papkasi
+  yoʻq boʻlsa (yangi oʻrnatilgan), kutilmaydi, lekin belgi ham qoʻyilmaydi: papka nomi hamma telefonda bir xil ekani isbotlanmagan.
+- **Kutish koʻpi bilan 10 soniya va faqat bir marta.** 3.14.0 ga toʻgʻridan-toʻgʻri oʻtganda bu paytda sarlavha va tugmalar koʻrinadi, roʻyxatlar oʻrni
+  boʻsh turadi. Sahifa kelmasa, roʻyxatlar ombordagi nusxadan chiqadi, keyingi ochilishlar kutmaydi, koʻchirish sahifa gapirganda oʻtadi.
+- Belgi qoʻyilguncha bosh sahifada qilingan ish (olib tashlangan va qayta nomlangan yozuvlar) alohida saqlanadi va birlashtirishdan keyin ham kuchda
+  qoladi; bu vaqtda shaxsiy nusxa oʻchirilmaydi.
+
+**Birlashtirish qoidalari** `:core:rules` da (`Merge.kt`), tasodifiy ketma-ketliklar bilan sinalgan:
+
+| Qachon | Qoida |
+|---|---|
+| Koʻchirishda, ikki nusxa (`migrate`) | Har bir yozuv alohida: bir tomonda bori qoladi, ikkalasida bori — yangisi. Nom, sozlama va tartib oxirgi yozuvi yangiroq tomondan, teng boʻlsa — sahifadan; nomsizdan nomlisi ustun. Eng yomoni — endigina olib tashlangani qaytib chiqadi |
+| Keyin, har bir yozishda, uch matn (`withChange`) | Sahifa oʻqigan eski matnini ham yuboradi, faqat **farq** qoʻllanadi. Olib tashlangani olib tashlanganicha qoladi, nomi oʻzgargani uni qaytarmaydi; faqat qayta ochilgan yoki qayta tanlangani (vaqti boshqa) qaytadi. Eski matn oʻqilmasa, faqat qoʻshilganlar olinadi |
+| Ikkalasida | Bir kundan ortiq kelajakdagi vaqt eng eski hisoblanadi: bir marta notoʻgʻri yurgan soat yillab yutib turmaydi. Roʻyxat 40 yoki 150 da kesilgani olib tashlash emas. Bir xil oʻzgarish ikkinchi marta hech narsani oʻzgartirmaydi |
+
+**Almashgandan keyin yoʻnalish teskari: sahifa ombor javobidan oʻqiydi.** `store.js` ochilishda qiymatlarni oladi va shu kalitlar uchun `getItem` ga oʻzi javob
+beradi; koʻrish oynasi va muharrir kodi oʻzgarmaydi. `localStorage` ga ham yozadi, lekin undan hech kim oʻqimaydi. Unga yozib, undan oʻqish
+yetarli emas: muharrir qoralamasi joyni toʻldirganda sahifa 3 ta tanlangandan 1 tasini koʻrdi (sinovda), `getItem` bilan — uchalasini.
+
+- Ombor hali tayyor boʻlmasa, javob shuni aytadi: sahifa `localStorage` bilan ishlaydi, yozuvlari farq boʻlib boradi.
+- Sahifaga faqat butun yozuvlar beriladi (`uri` si bor obyektlar roʻyxati); boshqasi native tomonda chetda saqlanadi. Yangi maydon qoʻshiladi, eskisi oʻzgarmaydi.
+- Native oʻzgarish haqidagi xabarda faqat **kalit** boradi, qiymatni sahifa oʻzi soʻraydi: navbatda turib qolgan eski qiymat yangisining ustidan yozilmaydi.
+  Sahifa ichida u `storage` hodisasi boʻladi (`index.html`, `theme.js`, `thumbs.js` uni eshitadi); til uchun `I18N.setLang` kerak.
+- `licenses.html` da ham `store.js` `theme.js` dan oldin turadi: hozir u eski mavzu va tilni Android sozlamasiga qaytarib yozishi mumkin.
+- Ikki omborga yozish reja boʻyicha: shu maʼlumotni koʻrsatadigan oxirgi veb ekran almashtirilgan relizdan keyin yana bitta reliz. Keyin faqat shu kalitlar
+  oʻchiriladi: qoralama va xatolar jurnali ham `localStorage` da.
+
+**Zaxiradan tiklash.** Ombor, zaxira nusxa va `localStorage` Android zaxirasiga birga kiradi. Belgi bor boʻlsa — ombor manba, 3.12.4 da olingan
+zaxirada belgi yoʻq — birinchi ochilishdagi yoʻl. **Eski versiyaga qaytish**: Android maʼlumotni saqlab eskisini oʻrnatishga yoʻl qoʻymaydi. Shunda
+ham ombor sxemasi 1-versiyada qoladi (yangi faktlar `mirror_info` ga sigʻadi), eski versiya oʻzgartirgan `lastSnapshot` esa birinchi boʻlib tekshiriladi.
+
+### Bitta oynada bosh sahifa va WebView
+
+`MainActivity` qoladi (`singleTask`, manifestdagi tartib oʻzgarmaydi), lekin `ComponentActivity` dan meros oladi: Compose shuni talab qiladi. Uning ildizida
+WebView va ustida `ComposeView`; chetki boʻshliqlarni ikkalasi hozirgi bitta joydan oladi. `OpenActivity` da native bosh sahifa yoʻq: u
+hozirgidek darhol hujjatni ochadi.
+
+| Holat | Qaror |
+|---|---|
+| Belgidan ochilish | Bosh sahifa birinchi chiqadi. WebView undan keyin, ilova boʻsh turganda yaratiladi, hujjat hozirgidan sekin ochilmasligi uchun. Xotirasi kam telefonda (`isLowRamDevice`) — faqat kerak boʻlganda |
+| Fonga oʻtganda | Tizim xotira soʻraganda (`TRIM_MEMORY_BACKGROUND`) WebView faqat sahifaning oʻzi «bosh sahifa kerak» degan va undan keyin hech narsa boshlanmagan boʻlsa yoʻq qilinadi. `shown` boʻshligi yetarli belgi emas: u muharrirda, litsenziyalarda va tokensiz faylda ham boʻsh. Muharrir ochiq, fayl ochilayotgan, tiklanayotgan, tanlanayotgan, saqlanayotgan yoki tanlanganlarga qoʻshilayotgan boʻlsa — hech qachon |
+| Fayl ochish | Manzil native tomonda, fon oqimida tekshiriladi va token oladi. WebView ga faqat `WebHost` tegadi, navbat ham uning ichida: WebView hali yoʻq yoki sahifa tayyor boʻlmasa, fayl kutadi va «Oçilmoqda…» koʻrinadi, Back ham yiqitmaydi |
+| Hujjat yopilganda | Sahifa oʻz bosh sahifasini emas, «bosh sahifa kerak» deb aytadi. Umumiy qoida: hujjatsiz `index.html` = native bosh sahifa. Muharrirdan qaytish ham shunga tushadi |
+| Back | Native: oyna → til menyusi → qidiruv → Sozlamalar → ilova fonga. Hujjatda hozirgi `handleBack` |
+| Burish, tungi rejim, shrift | Oyna qayta yaratilmaydi. Android 7 shrift oʻzgarganini aytmasligi mumkin, shuning uchun `syncText` tekshiradigan joylarda Composeʼga ham yangi sozlama beriladi |
+| Jarayon oʻldirilgan | Hujjat ochiq boʻlgan boʻlsa — bosh sahifa koʻrinmasdan hujjat tiklanadi (hozirgi `ST_URI`, qayta-qayta yiqilishdan himoya bilan). Aks holda bosh sahifaning boshi: qidiruv va Sozlamalar hozir ham tiklanmaydi |
+| Fayl tanlash oynasi | Hozirgi `REQ_OPEN` yoʻli; hujjat yopilganda oʻsha papkaga qaytish ham qoladi |
+| Arxiv | Oddiy hujjat kabi ochiladi, ichida yurish sahifada qoladi |
+| Chizuvchi jarayon oʻlganda | Oyna qayta yaratilmaydi, WebView almashtiriladi. Eski sahifaga kechikkan javob yangisiga tushmaydi: javob oʻz WebViewʼiga bogʻlanadi, raqamida esa sahifaning tasodifiy belgisi bor (hozir har bir sahifada `cb1`, `cb2`…). Hujjat ochiq boʻlmagan boʻlsa, «oçib bölmadi» yozuvi chiqmaydi (hozir chiqadi) |
+| Bildirishnoma | Hujjatda tanlangan olib tashlanib, 5 soniya ichida bosh sahifaga qaytilsa, «Qaytariş» native bildirishnomaga oʻtadi; sahifaning taymeri nusxani oʻchira olmaydi (`favRemove`, yuqorida) |
+| Litsenziyalar, maxfiylik havolasi | Litsenziyalar veb sahifa boʻlib qoladi va Back Sozlamalarga qaytaradi; havola hozirgi tasdiqlash oynasini ochadi |
+| Kichik rasmlar | Rasmni hozirgidek sahifa chizadi. Kimning rasmi turishi mumkinligini (tanlanganlar va soʻnggi suratlar) endi native tomon ham tekshiradi: roʻyxatdan chiqarilganda sahifa boʻlmasligi mumkin |
+
+Foydalanuvchi uchun boshqa hech narsa oʻzgarmaydi: tartib, yozuvlar, bosib turish, qidiruv, saralash, vazifalar roʻyxatidagi koʻrinish.
+
+### Eski bosh sahifaga qaytish
+
+Veb bosh sahifa yana bitta versiya paketda turadi. **Qaytish faqat koʻrinishni almashtiradi, manbani emas**: ikkala bosh sahifa ham bitta ombordan
+oʻqiydi va unga yozadi (`store.js`), shuning uchun ular bir-biridan uzoqlasha olmaydi. Yoqish — Diagnostikadagi bitta qator, ikkala
+koʻrinishda ham bor. Native bosh sahifa ketma-ket ikki marta ochilishda xato bilan yopilsa, ilova oʻzi vebga oʻtadi va jurnalga yozadi.
+
+### Modullar
+
+| Modul | Nima | Sinov |
+|---|---|---|
+| `:core:rules` (oddiy Kotlin) | Fayl turlari, roʻyxat tartibi va kunlar, qidiruv, «betda qolgansiz» qatori, hajm, nomlar, chegaralar (40, 150, 80), qaysi rasm turishi mumkin, birlashtirish qoidalari | Sahifaning oʻzi hosil qilgan `tests/fixtures/rules.tsv` (`tests/rules.test.js` sahifani, `FixtureTest` Kotlinʼni ushlaydi); birlashtirish — tasodifiy ketma-ketliklar bilan |
+| `:core:data` | Xotiradagi holat, ombor, zaxira nusxa, tuzatish, koʻchirish | JVMʼda haqiqiy SQLite; Androidʼning oʻz SQLiteʼi — emulyatorda (`PhoneDatabaseTest`, API 24 va 35) |
+| `:feature:home` (yangi, Compose) | `HomeScreen`, `SettingsScreen`, `DiagnosticsDialog`; `HomeViewModel` bitta `StateFlow<HomeState>` beradi, ekran undan boshqa narsani bilmaydi | Birlik sinovlari; butun ekran `tests/parity` da |
+| `:app` | `MainActivity` (qaysi ekran koʻrinadi), `WebHost`, `Bridge`, fayl tokenlari — bitta 1400 qatorli sinfdan ajratiladi | Qurilma ssenariylari |
+
+**Diagnostika.** Sahifaning xatolar jurnali `localStorage` da, sahifasiz uni oʻqib boʻlmaydi: `errlog.js` har yozganda nusxasini native tomonga
+beradi, u hajmini cheklab va qaytadan tozalab (`Journal.scrub`) saqlaydi. «Maʼlumotlar nusxasi mos» qatori endi ombor bilan zaxira nusxani solishtiradi.
+
+**Bogʻliqliklar.** Bitta yangi qator: `androidx.activity` — Compose uni baribir olib keladi, biz versiyasini aniq yozamiz (`ComponentActivity`,
+ViewModel). Navigatsiya, DI va rasm yuklash kutubxonalari kerak emas: uchta ekran va 80 KB gacha fayllar.
+
+**Manifest.** Compose bilan keladigan ruxsat (`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`), tashqariga ochiq `ProfileInstallReceiver`, `androidx.window`
+yozuvlari, emoji2 va lifecycle ishga tushiruvchilari `tools:node="remove"` bilan olib tashlanadi (sinab koʻrildi). `InitializationProvider` faqat profil
+oʻrnatish uchun qoladi (ochiq emas): usiz birinchi ochilishlar sekinroq. `check_package.py` ga shu provayder, `assets/dexopt/` va toʻrtta kichik
+`libandroidx.graphics.path.so` (jami 36 KB) qoʻshiladi.
+
+**APK hajmi.** Tashlab yuboriladigan nusxada haqiqiy komponentlar va ombor bilan oʻlchandi (chegara 8 000 000 bayt):
+
+| Yigʻish | Bayt |
+|---|---|
+| 3.12.4 | 6 574 573 |
+| Compose, R8 hozirgidek (`-dontoptimize`) | 8 938 161 |
+| R8 hamma kodni optimallashtiradi | 7 746 227 |
+| R8 faqat kutubxonalar, `:core:design` va `:core:i18n` ni | **7 845 299** |
+
+Oxirgisi olinadi (`packageScope`): `uz.bitik.muharrir` va `uz.bitik.data` dagi qator raqamlari jurnalda haqiqiy boʻlib qoladi, toʻliq
+optimallashtirishda esa ular yoʻqoladi (ikkalasi ham dex faylida tekshirildi). Zaxira atigi 0,15 MB.
+
+### Ish tartibi
+
+Har bir qadam ishlaydigan ilova qoldiradi va alohida koʻrib chiqiladi.
+
+| № | Qadam | Nimadan keyin | Nima ushlab turadi |
+|---|---|---|---|
+| 2.1 | Oʻlchov: ochilish vaqti va xotira CIʼda (`tests/device/start-time.js`); 3.12.4 ustiga yangilash sinovi (ikkalasi bitta vaqtinchalik kalit bilan yigʻiladi); `favPrune` tuzatiladi | — | Brauzer va qurilma sinovlari |
+| 2.2 | `:core:rules` (tayyor) | — | Sahifa bilan umumiy javoblar, birlashtirishning tasodifiy sinovlari |
+| 2.3 | Ombor manba boʻla oladi: xotiradagi holat, har bir kalitning raqami va yigʻindisi, zaxira nusxa, tuzatish, koʻchirish, `favRemove` tekshiruvi. Hali yoqilmagan | 2.2 | Har bir yozish bosqichida uzilish; buzilgan bitlar; disk toʻla: katta yozuv oʻtmay, kichigi oʻtgan; ombor vaqtincha ochilmagan; uchala faylni chetga olish; API 24 va 35 |
+| 2.5a | `MainActivity` dan `WebHost` va `Bridge` ajratiladi, javoblar oʻz sahifasiga bogʻlanadi; koʻrinish va kutubxonalar oʻzgarmaydi | 2.1 | Hamma mavjud sinov |
+| 2.5 | `store.js`: manba almashadi, bosh sahifa hali veb, Compose va R8 oʻzgarishi hali yoʻq → **3.13.0** | 2.3, 2.5a | `mirror.test.js` oʻrniga `store.test.js`: `localStorage` toʻla, ikki sahifa baravar ochilgan, eskirgan sahifa birini olib tashlaydi, native boshqasini qayta nomlaydi, soat oldinga va orqaga. Qurilmada: 3.12.4 dan va 3.11.0 dan eskisidan maʼlumot bilan yangilash, yozish paytida oʻldirish |
+| 2.4 | `ComponentActivity`, Compose (`:app` ham `compileSdk` 37.1 ga oʻtadi), R8 va manifest; koʻrinish oʻzgarmaydi | 2.5 | Hamma mavjud sinov, `check_package.py` |
+| 2.6 | Bosh sahifa ekrani, nom berish va amallar oynasi (sinov holati bilan) | 2.2 | Butun ekran parity, `LargeTextCheck` |
+| 2.7 | Sozlamalar, til menyusi, Diagnostika; jurnal nusxasi | 2.2, jurnal uchun 2.5 | Shu |
+| 2.8 | `HomeViewModel` va amallar: ochish, qoʻshish, nom, olib tashlash va qaytarish, tekshirish, rasmlar | 2.3, 2.6 | Birlik sinovlari |
+| 2.9 | Hammasi `MainActivity` da birlashadi; standart holatda oʻchirilgan | 2.4, 2.7, 2.8 | Qurilma ssenariylari ikkala bosh sahifada; hujjatda olib tashlab, bosh sahifada qaytarish; muharrirda matn bilan fonga oʻtish; sahifa tayyor boʻlmasdan fayl va Back |
+| 2.10 | Native bosh sahifa yoqiladi, eskisiga qaytish; TalkBack yozuvlari, jarayon oʻlimi, API 24 da native ekranlar | 2.9 | API 35 va 24; 3.13.0 ni oʻtkazib yuborgan yangilanish: 3.12.4 dan va 3.11.0 dan eskisidan toʻgʻridan-toʻgʻri |
+| 2.11 | Oʻlchovlar solishtiriladi, telefonda sinov → **3.14.0** | 2.10 | Quyidagi sonlar |
+
+Parallel: 2.1, 2.2; keyin 2.3, 2.5a, 2.6; keyin 2.5, 2.7, 2.8; 2.4 — 3.13.0 dan keyin. `MainActivity` ga tegadigan qadamlar (2.1, 2.5a, 2.5, 2.4, 2.9)
+ketma-ket. Manba va koʻrinish ataylab ikki relizga boʻlingan: maʼlumotga oid xato bosh sahifa oʻzgarmasdan turib bilinadi. Shu sababli 3.13.0 da
+R8 ham Roomʼni optimallashtirmaydi.
+
+**Oʻlchanadi:** 40 soʻnggi fayl va 10 tanlangan bilan 10 ta sovuq ochilishning medianasi (bosh sahifa toʻliq chizilguncha), bosh sahifadan bitta
+PDFʼni ochish vaqti, bosh sahifada va fonda xotira (ilova va WebView jarayoni birga), APK hajmi. Shart: bosh sahifa oldingidan tez, hujjat ochish
+sekinlashmagan. WebView qachon yaratilishi shu sonlarga qarab oʻzgarishi mumkin. Ochilish vaqti Diagnostikada ham koʻrinadi (faqat son):
+egasining telefonidagi natija shundan olinadi.
+
+### Hali isbotlanmagani
+
+| Nima | Qayerda bilinadi |
+|---|---|
+| Ochilish vaqti va xotiradagi foyda; WebView yaratilishi bosh sahifani qotirib qoʻymasligi | 2.1 va 2.11, CI emulyatori va telefon |
+| Android SQLiteʼida buzilgan faylning chetga olinishi va disk toʻlgandagi xatolar shu nomlar bilan kelishi | 2.3, `PhoneDatabaseTest`, API 24 va 35 |
+| Telefondagi WebView `localStorage` ni qachon diskka yozishi (fonga oʻtgandan keyin yozilgani mavjud qurilma sinovidan koʻrinadi) | 2.5, oldingi planda oʻldirish ssenariysi |
+| Oʻzbek kirill telefonda sahifa va `Lang.pick` bir xil tilni topishi | 2.5, API 35 da `uz-Cyrl` |
+| Android zaxirasidan tiklangach ombor, zaxira nusxa va `localStorage` birga qaytishi | 2.5, emulyatorda `bmgr` bilan (yangi ssenariy) |
+| Android 7 emulyatorida koʻchirish (sahifalar u yerda ishlamaydi, `store.js` esa, `getItem` ga javob berishi bilan birga, ishlashi shart) | 2.5, `oldest.test.js` |
+| WebView papkasi hamma ishlab chiqaruvchida bir xil nomda ekani | Bilib boʻlmaydi: shuning uchun qaror unga tayanmaydi, papka faqat kutmaslik uchun qaraladi |
+| WebView yoʻq qilinganda muharrir va boshlangan ishlar yoʻqolmasligi | 2.9, API 35 da xotira soʻralgan ssenariy (`am send-trim-memory`) |
+| Butun ekran parity chegaralarga sigʻishi (veb tomonini suratga olish sinaldi, native tomoni hali yoʻq) | 2.6 |
+
+### Loyiha egasi hal qiladigan savollar (2-bosqich)
+
+1. Ikki reliz: avval 3.13.0 (faqat maʼlumot, koʻrinish oʻzgarmaydi), keyin 3.14.0 (native bosh sahifa). Tavsiya: ha.
+2. «Eski bosh sahifa» qatori Diagnostikada turadi va bir versiyadan keyin olib tashlanadi. Tavsiya: ha.
+3. APK 8 MB dan oshsa, chegarani 8,5 MB ga koʻtarish. Tavsiya: faqat haqiqiy yigʻish oshsa.
+
 ## Bosqich qachon tugagan hisoblanadi
 
 - brauzer sinovlari oʻtgan (`npm test`);
@@ -221,9 +440,9 @@ koʻrinadigan oʻzgarish boʻladi:
 
 | Xavf | Chora yoki izoh |
 |---|---|
-| Koʻchirishda tanlanganlar yoʻqolishi | Ikkala omborga yozish va eski omborning zaxira nusxasi (1-bosqich) |
+| Koʻchirishda tanlanganlar yoʻqolishi | Ikkala omborga yozish, native omborning zaxira nusxasi va nazorat yigʻindisi («2-bosqich qarorlari») |
 | Jetpack PDF yetarli boʻlmasligi | 5-bosqichdagi sinov; hozirgi PDF dvigateli olib tashlanmaydi |
-| APK hajmi oshishi | 3.11.0 da 6,5 MB (Room va coroutines qoʻshildi, +0,2 MB). Compose ilovaga 2-bosqichda kiradi: yana taxminan 2–3 MB kutiladi (oʻlchanmagan). Bu paket tekshiruvidagi 8 MB chegaradan oshishi mumkin: chegara faqat koʻrib chiqilgan qaror bilan koʻtariladi |
+| APK hajmi oshishi | 3.12.4 da 6,57 MB. Compose bilan 7,85 MB (tashlab yuboriladigan nusxada oʻlchangan, «2-bosqich qarorlari»): 8 MB chegaraga 0,15 MB qoladi. Chegara faqat koʻrib chiqilgan qaror bilan koʻtariladi |
 | Ekran aynan bir xil chiqmasligi | Qotib turgan koʻrinish oʻlchanadi va chegaralar ichida bir xil (`tests/parity`). Oʻlchanmaydigani: surish inersiyasi, animatsiyalar, bosishga javob, haqiqiy telefonning zichligi — bular har bir ekran almashtirilganda qurilmada qoʻlda solishtiriladi |
 | Kompyuterdagi rasm telefondagidan farq qilishi | Etalon ham, native rasm ham kompyuterda chiziladi (Chromium va Android Studio renderi). Birinchi native ekran chiqqanda telefondagi skrinshot bilan bir marta solishtiriladi va farq boʻlsa chegaralar qayta koʻriladi |
 | Kutubxonalar manifestga ruxsat yoki komponent qoʻshishi (masalan, AndroidX core, Media3) | `tests/check_package.py` buni ushlaydi; ortiqcha yozuv `tools:node="remove"` bilan olib tashlanadi, zarur komponent esa koʻrib chiqilgach tekshiruv roʻyxatiga qoʻshiladi. «Ruxsat yoʻq» sharti oʻzgarmaydi |

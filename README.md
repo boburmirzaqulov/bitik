@@ -21,6 +21,7 @@ lotin ↔ kirill oʻgirish, eski ↔ yangi alifboga oʻtkazish.
 | `app/` | Android moduli: `build.gradle.kts`, R8 qoidalari (`proguard-rules.pro`), manifest va resurslar (`src/main/`) |
 | `app/src/main/java/`, `app/src/main/kotlin/` | Android qismining Java va Kotlin kodi: WebView, fayl koʻprigi, video pleyer, tanlanganlar |
 | `core/i18n/` | Tarjimalar Kotlinʼda: lugʻat yigʻish vaqtida `web/i18n-dict.js` dan hosil qilinadi, lotin → kirill oʻgirish, sanalar. Android kerak emas (oddiy Kotlin/JVM) |
+| `core/rules/` | Bosh sahifa qoidalari, Android sinflarisiz: fayl turi, kunlar, qidiruv, nomlar, chegaralar, qaysi kichik rasm turishi mumkin, maʼlumotning ikki nusxasini birlashtirish. Sahifa javoblari bilan bir xil |
 | `core/design/` | Dizayn tizimi Jetpack Composeʼda: ranglar, shriftlar, oʻlchamlar, soyalar, ikonkalar (veb ilovaning oʻz SVGʼlaridan) va komponentlar (`components/`). Qiymatlar veb ilovaning CSSʼi bilan test orqali bogʻlangan. Batafsil: [core/design/README.md](core/design/README.md) |
 | `core/data/` | Native ombor (Room): soʻnggi fayllar, tanlanganlar, oʻqish joylari, sozlamalar. Hozircha `localStorage` ning nusxasi (pastga qarang) |
 | `web/mirror.js` | Sahifadagi `localStorage` oʻzgarishlarini native omborga yuboradi |
@@ -102,7 +103,7 @@ reliz imzolanmagan holda chiqadi. Debug APK boshqa kalit bilan imzolanadi, shuni
 ```bash
 ./gradlew :app:assembleDebug     # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:lintRelease       # Android lint
-./gradlew :core:i18n:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest    # modullarning oʻz sinovlari (qurilmasiz)
+./gradlew :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest    # modullarning oʻz sinovlari (qurilmasiz)
 ```
 
 Dizayn tizimidagi biror qiymat, ikonka yoki koʻrinish oʻzgarsa, rasmlarni qayta chizib, commit qiling (eski rasmlar avval
@@ -129,7 +130,7 @@ roʻyxatda yoʻq yoki mos kelmagan faylni Gradle rad etadi. `gradle/libs.version
 ```bash
 ./gradlew --gradle-user-home "$(mktemp -d)" --no-daemon --no-build-cache --rerun-tasks --continue --write-verification-metadata sha256 \
   help :app:bundleRelease :app:lintRelease :app:assembleDebug :app:lintDebug \
-  :core:i18n:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest \
+  :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest \
   :gallery:updateDebugScreenshotTestDefaultTestSuite :core:data:connectedDebugAndroidTest
 git diff gradle/verification-metadata.xml     # har bir yangi yozuvni koʻrib chiqing
 ```
@@ -198,7 +199,9 @@ npm test
 | `tests/design.test.js` | Dizayn tizimi brauzer bilan: matn qatorining eni va balandligi, ingichka chiziqlar, soyalar, bosilgan holat rangi Composeʼda ham vebdagidek |
 | `tests/icons.test.js` | Har bir ikonka va bayroq Composeʼda brauzerdagidek chizilishi (piksel boʻyicha), kichik oʻzgarish ham sezilishi |
 | `tests/mirror.test.js` | `web/mirror.js`: qaysi kalitlar native omborga yuboriladi (muharrir qoralamasi va xatolar jurnali yuborilmaydi), 1 MB chegarasi, koʻprik boʻlmasa yoki xato bersa sahifa ishlashda davom etishi |
+| `tests/stored.test.js` | Roʻyxat oʻqilmasa yoki yoʻq boʻlsa: tanlanganlarning shaxsiy nusxalari oʻchirilmaydi, buzilgan matn yangi yozuv ostida yoʻqolmaydi (`….bad` kaliti), sahifa ochilaveradi va hujjat ochadi. Native yarmi: `FavCopiesTest`, `MirrorStoreTest` |
 | `tests/data-parity.test.js` | Sahifa roʻyxatlarni qanday saralashi va tozalashi native ombor sinovlari kutgan javoblar bilan bir xil ekani (`core/data/src/test/resources/web-parity.json`) |
+| `tests/rules.test.js` | Bosh sahifa qoidalari Kotlinʼda ham sahifadagidek: sahifaning oʻz funksiyalari `tests/fixtures/rules.tsv` ni hosil qiladi, `:core:rules` sinovlari shu faylni kutadi. Qoida oʻzgarsa: `node tests/lib/rules-fixture.js` |
 | `tests/parity/` | Native komponent veb aslidek koʻrinishi (pastga qarang); `compare.test.js` — solishtirish vositasining oʻz sinovi |
 | `tests/textsize.test.js` | Katta shrift mexanizmi: har bir interfeys matni telefon bergan oʻlchamda, 100 % da hech narsa oʻrnatilmaydi, hujjatlar (PDF, Word, Excel, slayd, matn) 100 va 200 % da aynan bir xil, 200 % da saqlangan .docx, .xlsx, .html va .txt 100 % dagi bilan bir xil; manbada mexanizmni chetlab oʻtuvchi oʻlcham boʻlsa — xato. Android jadvallari: `tests/fixtures/font-scale.json` |
 | `tests/largetext-*.test.js` | Har bir ekran 85, 115–200 % da, 320 va 360 px da, besh tilda: matn kesilmagan, ustma-ust tushmagan, ekrandan chiqmagan, tugmalar kichraymagan (`home` — bosh sahifa, dialog, toast; `viewer` — hujjat ochiq paytdagi hamma narsa; `settings` — Sozlamalar, Diagnostika, litsenziyalar; `editor` — muharrir). 100 % dagi CSS matni 3.11.0 niki bilan, tanlangan holatlardagi elementlar oʻlchami telefon zichligida solishtiriladi |
@@ -206,6 +209,8 @@ npm test
 | `tests/rarunpack.test.js` | `web/rarunpack.js` brauzersiz: RAR ning oʻzi siqqan arxivlar, filtrlar, RAR4 ning 4 MB lik va RAR5 ning oʻzgaruvchan oynasi, «solid» arxivni istalgan fayldan davom ettirish, eʼlon qilingan hajmdan ortiq bayt chiqmasligi, buzilgan maʼlumotda xato bilan (osilib qolmasdan) tugashi |
 | `tests/device/smoke.test.js` | Androidʼda (emulyatorda, pastga qarang): ishga tushish, boshqa ilovadan ochish (VIEW, SEND, MediaStore URI), Ortga chaqirgan ilovaga qaytishi, soʻnggi fayllar (Telegram vaqtinchalik fayli kirmasligi), HOME va qaytish, ekran burilishi, tizim ilovani fonda toʻxtatgandan keyin ochiq hujjatga qaytish (oʻz oynasida va boshqa ilova vazifasida), Sozlamalar va «Diagnostika» oynasi; crash/ANR yoʻqligi |
 | `tests/device/oldest.test.js` | Eng eski Androidʼda (7.0, API 24 emulyatori) ilovaning Android qismi: oʻrnatilishi, sinflarning eski tizimda yuklanishi, launcherdan va boshqa ilovadan (VIEW, SEND) ishga tushishi, toʻgʻri vazifaga (task) tushishi, Ortga, ekran burilishi; crash yoʻqligi. Sahifaning oʻzi bu yerda tekshirilmaydi (pastga qarang) |
+| `tests/device/start-time.js` | Ochilish vaqti (pastga qarang): sovuq ishga tushish va qaytish — bosh sahifa yoki PDF toʻliq koʻringuncha, ilova va WebView xotirasi, APK hajmi; boʻsh va toʻla ilovada; bitta yoki ikki versiya navbatma-navbat |
+| `tests/start-time.test.js` | Oʻsha oʻlchovning oʻz sinovi, telefonsiz: hisob-kitob, namunaviy roʻyxatlarning haqiqiy sahifaga tushishi, soxta telefonda (`fixtures/pretended-phone.sh`) toʻliq oʻlchov, haqiqiy telefonda ishlashdan bosh tortishi |
 
 Namuna fayllardagi "hujum"lar zararsiz: ular faqat `window.PWNED` oʻzgaruvchisini oʻrnatishga urinadi, test esa
 shu sodir boʻlsa yiqiladi. Boshqa buildni sinash uchun: `BITIK_ASSETS=/yoʻl/assets npm test`.
@@ -265,6 +270,19 @@ tests/device/run.sh                           # ANDROID_SERIAL=... bir nechta qu
 Testlar Bitikni oʻchirib qayta oʻrnatadi va maʼlumotlarini tozalaydi, shuning uchun haqiqiy telefonda faqat
 `BITIK_DEVICE_WIPE=1` bilan ishlaydi. `BITIK_DEVICE_EVIDENCE=1` oʻtgan ssenariylar dalilini ham `out/passed/` ga yozadi.
 Havolani boshqa ilovada ochishdan oldingi tasdiq oynasi hali faqat qoʻlda tekshiriladi.
+
+#### Ochilish vaqti
+
+```bash
+node tests/device/start-time.js                                # shu yigʻma, qisqa oʻlchov (CI ham shuni bajaradi)
+node tests/device/start-time.js --rounds 5 eski.apk yangi.apk  # ikki versiya navbatma-navbat, bitta emulyatorda
+```
+
+«Tayyor» — ekran oxirgi koʻrinishiga kelgan va boshqa oʻzgarmagan payt: qurilmaning oʻzida ekran ketma-ket suratga
+olinadi, shuning uchun bu son veb va native bosh sahifa uchun bir narsani anglatadi va eski versiyada ham oʻlchanadi. Natija —
+jadval (CIʼda ishning «Summary» sahifasida) va `tests/device/out/start-time.json`. Sonlar faqat bitta oʻlchov ichida
+solishtiriladi: CI mashinalari har xil. Ikki versiyani solishtirish uchun GitHubʼda «Start time of two versions»
+ish jarayoni qoʻlda ishga tushiriladi. Bu oʻlchov haqiqiy telefonda ishlamaydi (`BITIK_DEVICE_WIPE` ham yoqmaydi).
 
 ## Litsenziya
 

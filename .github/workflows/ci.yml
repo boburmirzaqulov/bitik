@@ -194,10 +194,10 @@ jobs:
         id: lint
         run: ./gradlew --console=plain :app:lintRelease
 
-      # The Kotlin modules' own tests: the words equal the web side's, the design tokens equal the CSS, the
+      # The Kotlin modules' own tests: the words and the rules of the lists equal the web side's, the design tokens equal the CSS, the
       # native store maps every record the page writes.
-      - name: Unit tests (i18n, design, data, the app's text sizes)
-        run: ./gradlew --console=plain :core:i18n:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest
+      - name: Unit tests (i18n, rules, design, data, the app's text sizes)
+        run: ./gradlew --console=plain :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest
 
       # The pictures of the design system in the repository are what the code draws today: all of them are deleted and
       # drawn again here (no device). Afterwards git must see no difference: no picture changed, none missing (a
@@ -304,6 +304,15 @@ jobs:
           name: device-test-failures
           path: tests/device/out/failures/
           retention-days: 7
+          if-no-files-found: ignore
+
+      # every single start behind the table in the job's summary (tests/device/start-time.js)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: start-time
+          path: tests/device/out/start-time.json
+          retention-days: 30
           if-no-files-found: ignore
 
   # The same APK on Android 7.0, the oldest Android the app supports. The emulator image there has the WebView of

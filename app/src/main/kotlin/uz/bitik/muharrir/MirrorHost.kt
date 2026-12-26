@@ -5,6 +5,7 @@ import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import uz.bitik.data.WebMirror
+import java.io.File
 import java.util.function.Consumer
 
 /**
@@ -38,6 +39,22 @@ internal object MirrorHost {
                     o.put("stores", stores).put("snapshot", state.lastSnapshot).put("failures", state.failures)
                 }
                 answer.accept(o.toString())
+            }
+        }
+    }
+
+    /** The page's list of favourites (a JSON array of addresses, only sent when it could be read): what happens to the copies it does not name, FavCopies says. */
+    @JvmStatic
+    fun prune(context: Context, uris: String?) = quietly("prune") {
+        val list = JSONArray(uris)
+        val keep = requireNotNull(FavCopies.ids(List(list.length()) { list.opt(it) })) { "list" }
+        val app = context.applicationContext
+        mirror(app).keptFavourites { known ->
+            quietly("prune") {
+                if (known != null) {
+                    val done = FavCopies.prune(FavProvider.root(app), File(app.noBackupFilesDir, "fav.old"), keep, known, System.currentTimeMillis())
+                    if (done != FavCopies.Pruned(0, 0, 0)) Journal.note("fav.prune", "aside ${done.aside}, back ${done.back}, gone ${done.gone}, kept list ${known.length}", "")
+                }
             }
         }
     }

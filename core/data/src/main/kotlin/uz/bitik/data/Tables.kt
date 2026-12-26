@@ -38,7 +38,7 @@ internal data class RecentRow(
     val ord: Int,
     val uri: String?,
     val name: String?,
-    /** [name] as foldForSearch() makes it: what a search looks into. Empty when there is no name. */
+    /** [name] as foldForSearch() makes it, empty when there is no name. A search does not need it any more: Query (:core:rules) folds what it compares. */
     val nameFold: String,
     /** The extension in lower case without the dot, "" for none: with [mime] it gives the file's type. */
     val ext: String,

@@ -46,6 +46,7 @@ tasks.withType<Test>().configureEach {
 
 dependencies {
     api(libs.coroutines.android)              // Flow is part of this module's own interface
+    api(project(":core:rules"))               // the files as the screens see them; what may be decided without a database
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
     testImplementation(libs.junit)

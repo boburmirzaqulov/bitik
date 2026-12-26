@@ -259,13 +259,16 @@ function capture(name, log) {
 
 /* ---------------- device setup ---------------- */
 
+/** Everything here reinstalls Bitik and clears its data: the callers must know that no real phone is on the cable. */
+const isEmulator = () => sh('getprop ro.kernel.qemu').trim() === '1' || sh('getprop ro.boot.qemu').trim() === '1';
+
+/** callerApk may be left out by a test that needs no other app to send a file. */
 async function prepareDevice({ bitikApk, callerApk }) {
   adb(['wait-for-device'], { timeout: 180000 });
   await waitFor('boot completed', () => sh('getprop sys.boot_completed', { allowFail: true }).trim() === '1', { timeout: 300000, interval: 2000 });
   await waitFor('package manager', () => /package:/.test(sh('pm path android', { allowFail: true })), { timeout: 120000, interval: 2000 });
   // The tests clear Bitik's data. Refuse to do that on a real phone unless asked to.
-  const emulator = sh('getprop ro.kernel.qemu').trim() === '1' || sh('getprop ro.boot.qemu').trim() === '1';
-  if (!emulator && process.env.BITIK_DEVICE_WIPE !== '1') {
+  if (!isEmulator() && process.env.BITIK_DEVICE_WIPE !== '1') {
     throw new Error('This is not an emulator: the tests uninstall Bitik and clear its data. Set BITIK_DEVICE_WIPE=1 to allow it on this device.');
   }
   for (const k of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) sh(`settings put global ${k} 0`);
@@ -283,8 +286,7 @@ async function prepareDevice({ bitikApk, callerApk }) {
   }
   // reinstall from scratch: an installed copy signed with another key could not be updated
   for (const p of [PKG, CALLER_PKG]) adb(['uninstall', p], { allowFail: true });
-  adb(['install', '-r', bitikApk], { timeout: 180000 });
-  adb(['install', '-r', callerApk], { timeout: 180000 });
+  for (const apk of [bitikApk, callerApk]) if (apk) adb(['install', '-r', apk], { timeout: 180000 });
   homeComponent = sh('cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME', { allowFail: true }).trim().split('\n').pop();
   if (!/^[\w.]+\/[\w.$]+$/.test(homeComponent)) {            // an old system cannot be asked: Home shows which one it is
     home();
@@ -341,5 +343,5 @@ function ui(uz, locale) {
 module.exports = {
   Screen, ci, PKG, MAIN, OPEN, CALLER_PKG, CALLER, OUT, sleep, adb, sh, waitFor, Miss, screen, waitScreen, tap, resumed, waitResumed, activities, pidof,
   home, back, launch, forceStop, killInBackground, launcher, rotate, setFontScale, density, sendFromCaller, mediaUri, viewFromShell,
-  clearLog, readLog, creations, problems, appLog, appNotes, capture, prepareDevice, reset, ui
+  clearLog, readLog, creations, problems, appLog, appNotes, capture, isEmulator, prepareDevice, reset, ui
 };

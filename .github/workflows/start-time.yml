@@ -1,0 +1,127 @@
+name: Start time of two versions
+
+# Started by hand (Actions > this workflow > Run workflow, on the branch that holds the new version): builds an older commit
+# and the branch, and measures both on one emulator in turns, because two CI machines cannot be compared
+# (tests/device/start-time.js, docs/native-migration.md). The table is in the run's summary. With the branch's own commit as
+# "before" it shows how large a difference is only noise.
+on:
+  workflow_dispatch:
+    inputs:
+      before:
+        description: Commit of the older version, its Home still the web page (3.12.4 as released)
+        default: c770add9e4bfbaea6a1211aaf17917db5e5f0ca9
+      rounds:
+        description: Rounds; one takes about 8 minutes
+        default: '5'
+      compile:
+        description: How Android compiles both apps before the starts
+        type: choice
+        options: [as installed, speed-profile, speed]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.which }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        which: [before, after]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.which == 'before' && inputs.before || github.sha }}
+
+      # the steps of the build job in ci.yml, whose comments say why
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb   # v6.5.0
+        with:
+          cache-provider: basic
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Android platforms, build-tools 36.0.0 and bundletool
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
+          curl -sSfL -o "$RUNNER_TEMP/bundletool-all.jar" https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          echo "675786493983787ffa11550bdb7c0715679a44e1643f3ff980a529e9c822595c  $RUNNER_TEMP/bundletool-all.jar" | sha256sum -c -
+          echo "BUNDLETOOL_JAR=$RUNNER_TEMP/bundletool-all.jar" >> "$GITHUB_ENV"
+
+      - name: Viewer libraries
+        run: ./setup-libs.sh
+
+      - name: Build (throwaway signing key)
+        run: ./build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ matrix.which }}
+          path: Bitik-sinov.apk
+          retention-days: 7
+          if-no-files-found: error
+
+  measure:
+    name: Measure
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: apks
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build-tools (to sign both alike) and sample files
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" > /dev/null
+          pip install -r tests/requirements.txt
+          python3 tests/make_samples.py
+
+      # the emulator of the device tests in ci.yml
+      - name: Measure on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ROUNDS: ${{ inputs.rounds }}
+          COMPILE: ${{ inputs.compile != 'as installed' && inputs.compile || '' }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
+          emulator-boot-timeout: 300
+          disable-animations: true
+          script: node tests/device/start-time.js --rounds "$ROUNDS" ${COMPILE:+--compile "$COMPILE"} apks/apk-before/Bitik-sinov.apk apks/apk-after/Bitik-sinov.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: start-time
+          path: |
+            tests/device/out/start-time.json
+            tests/device/out/failures/
+          retention-days: 90
+          if-no-files-found: ignore

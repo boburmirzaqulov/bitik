@@ -1,0 +1,1180 @@
+limit	title	80
+limit	positions	150
+limit	pictures	80
+limit	grace	6000
+limit	fold	4
+family	archive	Arxiv
+family	word	Word
+family	sheet	Excel
+family	slide	PowerPoint
+family	pdf	PDF
+family	text	Matn
+family	image	Rasm
+family	video	Video
+family	audio	Audio
+family	other	Fayl
+type	x.docx	image/png	docx	word	docx	DOCX
+type	x.docm	image/png	docx	word	docm	DOCM
+type	x.dotx	image/png	docx	word	dotx	DOTX
+type	x.dotm	image/png	docx	word	dotm	DOTM
+type	x.doc	image/png	doc	word	doc	DOC
+type	x.dot	image/png	doc	word	dot	DOT
+type	x.wbk	image/png	doc	word	wbk	WBK
+type	x.rtf	image/png	rtf	word	rtf	RTF
+type	x.odt	image/png	odt	word	odt	ODT
+type	x.ott	image/png	odt	word	ott	OTT
+type	x.fodt	image/png	odt	word	fodt	FODT
+type	x.xlsx	image/png	sheet	sheet	xlsx	XLSX
+type	x.xlsm	image/png	sheet	sheet	xlsm	XLSM
+type	x.xlsb	image/png	sheet	sheet	xlsb	XLSB
+type	x.xls	image/png	sheet	sheet	xls	XLS
+type	x.xltx	image/png	sheet	sheet	xltx	XLTX
+type	x.xltm	image/png	sheet	sheet	xltm	XLTM
+type	x.xlt	image/png	sheet	sheet	xlt	XLT
+type	x.xla	image/png	sheet	sheet	xla	XLA
+type	x.ods	image/png	sheet	sheet	ods	ODS
+type	x.ots	image/png	sheet	sheet	ots	OTS
+type	x.fods	image/png	sheet	sheet	fods	FODS
+type	x.numbers	image/png	sheet	sheet	numbers	NUMBE
+type	x.slk	image/png	sheet	sheet	slk	SLK
+type	x.dif	image/png	sheet	sheet	dif	DIF
+type	x.csv	image/png	csv	sheet	csv	CSV
+type	x.tsv	image/png	csv	sheet	tsv	TSV
+type	x.pptx	image/png	pptx	slide	pptx	PPTX
+type	x.pptm	image/png	pptx	slide	pptm	PPTM
+type	x.ppsx	image/png	pptx	slide	ppsx	PPSX
+type	x.ppsm	image/png	pptx	slide	ppsm	PPSM
+type	x.potx	image/png	pptx	slide	potx	POTX
+type	x.potm	image/png	pptx	slide	potm	POTM
+type	x.ppt	image/png	ppt	slide	ppt	PPT
+type	x.pps	image/png	ppt	slide	pps	PPS
+type	x.pot	image/png	ppt	slide	pot	POT
+type	x.odp	image/png	odp	slide	odp	ODP
+type	x.otp	image/png	odp	slide	otp	OTP
+type	x.pdf	image/png	pdf	pdf	pdf	PDF
+type	x.txt	image/png	text	text	txt	TXT
+type	x.text	image/png	text	text	text	TEXT
+type	x.log	image/png	text	text	log	LOG
+type	x.md	image/png	text	text	md	MD
+type	x.markdown	image/png	text	text	markdown	MARKD
+type	x.json	image/png	text	text	json	JSON
+type	x.jsonl	image/png	text	text	jsonl	JSONL
+type	x.ndjson	image/png	text	text	ndjson	NDJSO
+type	x.geojson	image/png	text	text	geojson	GEOJS
+type	x.har	image/png	text	text	har	HAR
+type	x.xml	image/png	text	text	xml	XML
+type	x.xsd	image/png	text	text	xsd	XSD
+type	x.xsl	image/png	text	text	xsl	XSL
+type	x.svgz	image/png	text	text	svgz	SVGZ
+type	x.yaml	image/png	text	text	yaml	YAML
+type	x.yml	image/png	text	text	yml	YML
+type	x.ini	image/png	text	text	ini	INI
+type	x.cfg	image/png	text	text	cfg	CFG
+type	x.conf	image/png	text	text	conf	CONF
+type	x.toml	image/png	text	text	toml	TOML
+type	x.env	image/png	text	text	env	ENV
+type	x.properties	image/png	text	text	properties	PROPE
+type	x.sql	image/png	text	text	sql	SQL
+type	x.js	image/png	text	text	js	JS
+type	x.mjs	image/png	text	text	mjs	MJS
+type	x.cjs	image/png	text	text	cjs	CJS
+type	x.ts	image/png	video	video	ts	TS
+type	x.tsx	image/png	text	text	tsx	TSX
+type	x.jsx	image/png	text	text	jsx	JSX
+type	x.java	image/png	text	text	java	JAVA
+type	x.kt	image/png	text	text	kt	KT
+type	x.kts	image/png	text	text	kts	KTS
+type	x.groovy	image/png	text	text	groovy	GROOV
+type	x.gradle	image/png	text	text	gradle	GRADL
+type	x.py	image/png	text	text	py	PY
+type	x.rb	image/png	text	text	rb	RB
+type	x.go	image/png	text	text	go	GO
+type	x.rs	image/png	text	text	rs	RS
+type	x.c	image/png	text	text	c	C
+type	x.h	image/png	text	text	h	H
+type	x.cc	image/png	text	text	cc	CC
+type	x.cpp	image/png	text	text	cpp	CPP
+type	x.hpp	image/png	text	text	hpp	HPP
+type	x.cs	image/png	text	text	cs	CS
+type	x.php	image/png	text	text	php	PHP
+type	x.pl	image/png	text	text	pl	PL
+type	x.sh	image/png	text	text	sh	SH
+type	x.bash	image/png	text	text	bash	BASH
+type	x.zsh	image/png	text	text	zsh	ZSH
+type	x.bat	image/png	text	text	bat	BAT
+type	x.cmd	image/png	text	text	cmd	CMD
+type	x.ps1	image/png	text	text	ps1	PS1
+type	x.css	image/png	text	text	css	CSS
+type	x.scss	image/png	text	text	scss	SCSS
+type	x.less	image/png	text	text	less	LESS
+type	x.lua	image/png	text	text	lua	LUA
+type	x.r	image/png	text	text	r	R
+type	x.swift	image/png	text	text	swift	SWIFT
+type	x.dart	image/png	text	text	dart	DART
+type	x.vb	image/png	text	text	vb	VB
+type	x.srt	image/png	text	text	srt	SRT
+type	x.vtt	image/png	text	text	vtt	VTT
+type	x.sub	image/png	text	text	sub	SUB
+type	x.ass	image/png	text	text	ass	ASS
+type	x.eml	image/png	text	text	eml	EML
+type	x.ics	image/png	text	text	ics	ICS
+type	x.vcf	image/png	text	text	vcf	VCF
+type	x.plist	image/png	text	text	plist	PLIST
+type	x.tex	image/png	text	text	tex	TEX
+type	x.bib	image/png	text	text	bib	BIB
+type	x.gitignore	image/png	text	text	gitignore	GITIG
+type	x.dockerfile	image/png	text	text	dockerfile	DOCKE
+type	x.makefile	image/png	text	text	makefile	MAKEF
+type	x.lock	image/png	text	text	lock	LOCK
+type	x.html	image/png	html	text	html	HTML
+type	x.htm	image/png	html	text	htm	HTM
+type	x.xhtml	image/png	html	text	xhtml	XHTML
+type	x.mht	image/png	html	text	mht	MHT
+type	x.jpg	image/png	image	image	jpg	JPG
+type	x.jpeg	image/png	image	image	jpeg	JPEG
+type	x.jpe	image/png	image	image	jpe	JPE
+type	x.jfif	image/png	image	image	jfif	JFIF
+type	x.png	image/png	image	image	png	PNG
+type	x.gif	image/png	image	image	gif	GIF
+type	x.webp	image/png	image	image	webp	WEBP
+type	x.bmp	image/png	image	image	bmp	BMP
+type	x.ico	image/png	image	image	ico	ICO
+type	x.svg	image/png	image	image	svg	SVG
+type	x.avif	image/png	image	image	avif	AVIF
+type	x.heic	image/png	image	image	heic	HEIC
+type	x.heif	image/png	image	image	heif	HEIF
+type	x.mp4	image/png	video	video	mp4	MP4
+type	x.m4v	image/png	video	video	m4v	M4V
+type	x.webm	image/png	video	video	webm	WEBM
+type	x.mkv	image/png	video	video	mkv	MKV
+type	x.3gp	image/png	video	video	3gp	3GP
+type	x.3g2	image/png	video	video	3g2	3G2
+type	x.mov	image/png	video	video	mov	MOV
+type	x.mts	image/png	video	video	mts	MTS
+type	x.mp3	image/png	audio	audio	mp3	MP3
+type	x.m4a	image/png	audio	audio	m4a	M4A
+type	x.aac	image/png	audio	audio	aac	AAC
+type	x.wav	image/png	audio	audio	wav	WAV
+type	x.ogg	image/png	audio	audio	ogg	OGG
+type	x.oga	image/png	audio	audio	oga	OGA
+type	x.opus	image/png	audio	audio	opus	OPUS
+type	x.flac	image/png	audio	audio	flac	FLAC
+type	x.amr	image/png	audio	audio	amr	AMR
+type	x.mid	image/png	audio	audio	mid	MID
+type	x.midi	image/png	audio	audio	midi	MIDI
+type	x.weba	image/png	audio	audio	weba	WEBA
+type	x.vsdx	image/png	vsdx	other	vsdx	VSDX
+type	x.vsdm	image/png	vsdx	other	vsdm	VSDM
+type	x.vssx	image/png	vsdx	other	vssx	VSSX
+type	x.vstx	image/png	vsdx	other	vstx	VSTX
+type	x.xps	image/png	xps	other	xps	XPS
+type	x.oxps	image/png	xps	other	oxps	OXPS
+type	x.zip	image/png	archive	archive	zip	ZIP
+type	x.zipx	image/png	archive	archive	zipx	ZIPX
+type	x.rar	image/png	archive	archive	rar	RAR
+type	x.7z	image/png	archive	archive	7z	7Z
+type	x.tar	image/png	archive	archive	tar	TAR
+type	x.tgz	image/png	archive	archive	tgz	TGZ
+type	x.gz	image/png	archive	archive	gz	GZ
+type	x.tbz	image/png	archive	archive	tbz	TBZ
+type	x.tbz2	image/png	archive	archive	tbz2	TBZ2
+type	x.bz2	image/png	archive	archive	bz2	BZ2
+type	x.txz	image/png	archive	archive	txz	TXZ
+type	x.xz	image/png	archive	archive	xz	XZ
+type	x.iso	image/png	archive	archive	iso	ISO
+type	x.cab	image/png	archive	archive	cab	CAB
+type	x.lzh	image/png	archive	archive	lzh	LZH
+type	x.lha	image/png	archive	archive	lha	LHA
+type	x.vsd	image/png	office	other	vsd	VSD
+type	x.vss	image/png	office	other	vss	VSS
+type	x.vst	image/png	office	other	vst	VST
+type	x.mpp	image/png	office	other	mpp	MPP
+type	x.mpt	image/png	office	other	mpt	MPT
+type	x.one	image/png	office	other	one	ONE
+type	x.onetoc2	image/png	office	other	onetoc2	ONETO
+type	x.onepkg	image/png	office	other	onepkg	ONEPK
+type	x.pub	image/png	office	other	pub	PUB
+type	x.accdb	image/png	office	other	accdb	ACCDB
+type	x.accde	image/png	office	other	accde	ACCDE
+type	x.mdb	image/png	office	other	mdb	MDB
+type	x.msg	image/png	office	other	msg	MSG
+type	x.oft	image/png	office	other	oft	OFT
+type	x.pst	image/png	office	other	pst	PST
+type	x.ost	image/png	office	other	ost	OST
+type	x.xsn	image/png	office	other	xsn	XSN
+type	a.pdf		pdf	pdf	pdf	PDF
+type	Hisobot 2026.PDF		pdf	pdf	pdf	PDF
+type	arxiv.tar.gz		archive	archive	gz	GZ
+type	nom		unknown	other		FAYL
+type	a.		unknown	other		FAYL
+type	.env		text	text	env	ENV
+type	.a.b		unknown	other	b	B
+type	a.çç		unknown	other		FAYL
+type	a.b c		unknown	other		FAYL
+type	a.7z		archive	archive	7z	7Z
+type			unknown	other		FAYL
+type	 		unknown	other		FAYL
+type	/		unknown	other		FAYL
+type	papka/ichki/hujjat.docx		docx	word	docx	DOCX
+type	papka.x/nom		unknown	other		FAYL
+type	a.b/		unknown	other		FAYL
+type	..		unknown	other		FAYL
+type	...pdf		pdf	pdf	pdf	PDF
+type	Oʻzbek O‘g’il`´ ŞAHAR		unknown	other		FAYL
+type	ҲИСОБОТ Ü.xlsx		sheet	sheet	xlsx	XLSX
+type	İSTANBUL ΣΑΣ		unknown	other		FAYL
+type	a\u00a0b		unknown	other		FAYL
+type	x.constructor		unknown	other	constructor	CONST
+type	x.__proto__		unknown	other		FAYL
+type	a.pdf\n		unknown	other		FAYL
+type	a\u0000.pdf		pdf	pdf	pdf	PDF
+type	gpj.\u202eexe.jpg		image	image	jpg	JPG
+type	a.PDF 		unknown	other		FAYL
+type	kesik \ud83d		unknown	other		FAYL
+type	😀.png		image	image	png	PNG
+type	x.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee		unknown	other	eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee	EEEEE
+type	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx		docx	word	docx	DOCX
+type	<img src=x>.html		html	text	html	HTML
+type	"&'.txt		text	text	txt	TXT
+type	a.ſql		unknown	other		FAYL
+type	a.Åt		unknown	other		FAYL
+type	nom		unknown	other		FAYL
+type	nom	application/pdf	pdf	pdf		PDF
+type	nom	APPLICATION/PDF	unknown	other		FAYL
+type	nom	application/zip	archive	archive		ARXIV
+type	nom	application/vnd.rar	archive	archive		ARXIV
+type	nom	application/x-7z-compressed	archive	archive		ARXIV
+type	nom	application/x-tar	archive	archive		ARXIV
+type	nom	application/gzip	archive	archive		ARXIV
+type	nom	application/x-bzip2	archive	archive		ARXIV
+type	nom	application/x-xz	archive	archive		ARXIV
+type	nom	application/x-compress	archive	archive		ARXIV
+type	nom	application/vnd.openxmlformats-officedocument.wordprocessingml.document	docx	word		WORD
+type	nom	application/msword	doc	word		WORD
+type	nom	application/rtf	rtf	word		WORD
+type	nom	text/rtf	rtf	word		WORD
+type	nom	application/vnd.oasis.opendocument.text	odt	word		WORD
+type	nom	application/vnd.openxmlformats-officedocument.spreadsheetml.sheet	sheet	sheet		EXCEL
+type	nom	application/vnd.ms-excel	sheet	sheet		EXCEL
+type	nom	application/vnd.oasis.opendocument.spreadsheet	sheet	sheet		EXCEL
+type	nom	text/csv	csv	sheet		EXCEL
+type	nom	text/tab-separated-values	csv	sheet		EXCEL
+type	nom	text/comma-separated-values	text	text		MATN
+type	nom	application/vnd.openxmlformats-officedocument.presentationml.presentation	pptx	slide		POWER
+type	nom	application/vnd.ms-powerpoint	ppt	slide		POWER
+type	nom	application/vnd.oasis.opendocument.presentation	odp	slide		POWER
+type	nom	text/html	html	text		MATN
+type	nom	application/xhtml+xml	text	text		MATN
+type	nom	application/json	text	text		MATN
+type	nom	text/plain	text	text		MATN
+type	nom	image/png	image	image		RASM
+type	nom	image/svg+xml	text	text		MATN
+type	nom	ximage/png	unknown	other		FAYL
+type	nom	video/mp4	video	video		VIDEO
+type	nom	audio/mpeg	audio	audio		AUDIO
+type	nom	application/octet-stream	unknown	other		FAYL
+type	nom	*/*	unknown	other		FAYL
+type	nom	opendocumentXtext	unknown	other		FAYL
+type	nom	textXhtml	unknown	other		FAYL
+size	\N	
+size	-1	
+size	0	0 B
+size	1	1 B
+size	1023	1023 B
+size	1024	1,0 KB
+size	1075	1,0 KB
+size	1076	1,1 KB
+size	1126	1,1 KB
+size	1127	1,1 KB
+size	10188	9,9 KB
+size	10189	10,0 KB
+size	10239	10,0 KB
+size	10240	10 KB
+size	10752	11 KB
+size	11776	12 KB
+size	82944	81 KB
+size	1048575	1024 KB
+size	1048576	1,0 MB
+size	2516582	2,4 MB
+size	10433331	9,9 MB
+size	10433332	10,0 MB
+size	1073741823	1024 MB
+size	1073741824	1,0 GB
+size	5000000000000	4657 GB
+size	9007199254740991	8388608 GB
+fold	a.pdf	a.pdf
+base	a.pdf	a
+fold	Hisobot 2026.PDF	hisobot 2026.pdf
+base	Hisobot 2026.PDF	Hisobot 2026
+fold	arxiv.tar.gz	arxiv.tar.gz
+base	arxiv.tar.gz	arxiv.tar
+fold	nom	nom
+base	nom	nom
+fold	a.	a.
+base	a.	a
+fold	.env	.env
+base	.env	.env
+fold	.a.b	.a.b
+base	.a.b	.a
+fold	a.çç	a.çç
+base	a.çç	a
+fold	a.b c	a.b c
+base	a.b c	a
+fold	a.7z	a.7z
+base	a.7z	a
+fold		
+base		
+fold	 	 
+base	 	 
+fold	/	/
+base	/	
+fold	papka/ichki/hujjat.docx	papka/ichki/hujjat.docx
+base	papka/ichki/hujjat.docx	hujjat
+fold	papka.x/nom	papka.x/nom
+base	papka.x/nom	nom
+fold	a.b/	a.b/
+base	a.b/	
+fold	..	..
+base	..	.
+fold	...pdf	...pdf
+base	...pdf	..
+fold	Oʻzbek O‘g’il`´ ŞAHAR	o'zbek o'g'il'' şahar
+base	Oʻzbek O‘g’il`´ ŞAHAR	Oʻzbek O‘g’il`´ ŞAHAR
+fold	ҲИСОБОТ Ü.xlsx	ҳисобот ü.xlsx
+base	ҲИСОБОТ Ü.xlsx	ҲИСОБОТ Ü
+fold	İSTANBUL ΣΑΣ	İstanbul σασ
+base	İSTANBUL ΣΑΣ	İSTANBUL ΣΑΣ
+fold	a\u00a0b	a b
+base	a\u00a0b	a\u00a0b
+fold	x.constructor	x.constructor
+base	x.constructor	x
+fold	x.__proto__	x.__proto__
+base	x.__proto__	x
+fold	a.pdf\n	a.pdf\n
+base	a.pdf\n	a
+fold	a\u0000.pdf	a\u0000.pdf
+base	a\u0000.pdf	a\u0000
+fold	gpj.\u202eexe.jpg	gpj.\u202eexe.jpg
+base	gpj.\u202eexe.jpg	gpj.\u202eexe
+fold	a.PDF 	a.pdf 
+base	a.PDF 	a
+fold	kesik \ud83d	kesik \ud83d
+base	kesik \ud83d	kesik \ud83d
+fold	😀.png	😀.png
+base	😀.png	😀
+fold	x.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee	x.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+base	x.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee	x
+fold	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx
+base	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+fold	<img src=x>.html	<img src=x>.html
+base	<img src=x>.html	<img src=x>
+fold	"&'.txt	"&'.txt
+base	"&'.txt	"&'
+fold	a.ſql	a.ſql
+base	a.ſql	a
+fold	a.Åt	a.åt
+base	a.Åt	a
+fold	\u0000-\u0001-\u0002-\u0003-\u0004-\u0005-\u0006-\u0007-\u0008-\t-\n-\u000b-\u000c-\r-\u000e-\u000f-\u0010-\u0011-\u0012-\u0013-\u0014-\u0015-\u0016-\u0017-\u0018-\u0019-\u001a-\u001b-\u001c-\u001d-\u001e-\u001f- -!-"-#-$-%-&-'-(-)-*-+-,---.-/-0-1-2-3-4-5-6-7-8-9-:-;-<-=->-?	\u0000-\u0001-\u0002-\u0003-\u0004-\u0005-\u0006-\u0007-\u0008-\t-\n-\u000b-\u000c-\r-\u000e-\u000f-\u0010-\u0011-\u0012-\u0013-\u0014-\u0015-\u0016-\u0017-\u0018-\u0019-\u001a-\u001b-\u001c-\u001d-\u001e-\u001f- -!-"-#-$-%-&-'-(-)-*-+-,---.-/-0-1-2-3-4-5-6-7-8-9-:-;-<-=->-?
+fold	@-A-B-C-D-E-F-G-H-I-J-K-L-M-N-O-P-Q-R-S-T-U-V-W-X-Y-Z-[-\\-]-^-_-`-a-b-c-d-e-f-g-h-i-j-k-l-m-n-o-p-q-r-s-t-u-v-w-x-y-z-{-|-}-~-\u007f	@-a-b-c-d-e-f-g-h-i-j-k-l-m-n-o-p-q-r-s-t-u-v-w-x-y-z-[-\\-]-^-_-'-a-b-c-d-e-f-g-h-i-j-k-l-m-n-o-p-q-r-s-t-u-v-w-x-y-z-{-|-}-~-\u007f
+fold	\u0080-\u0081-\u0082-\u0083-\u0084-\u0085-\u0086-\u0087-\u0088-\u0089-\u008a-\u008b-\u008c-\u008d-\u008e-\u008f-\u0090-\u0091-\u0092-\u0093-\u0094-\u0095-\u0096-\u0097-\u0098-\u0099-\u009a-\u009b-\u009c-\u009d-\u009e-\u009f-\u00a0-¡-¢-£-¤-¥-¦-§-¨-©-ª-«-¬-­-®-¯-°-±-²-³-´-µ-¶-·-¸-¹-º-»-¼-½-¾-¿	\u0080-\u0081-\u0082-\u0083-\u0084-\u0085-\u0086-\u0087-\u0088-\u0089-\u008a-\u008b-\u008c-\u008d-\u008e-\u008f-\u0090-\u0091-\u0092-\u0093-\u0094-\u0095-\u0096-\u0097-\u0098-\u0099-\u009a-\u009b-\u009c-\u009d-\u009e-\u009f- -¡-¢-£-¤-¥-¦-§-¨-©-ª-«-¬-­-®-¯-°-±-²-³-'-µ-¶-·-¸-¹-º-»-¼-½-¾-¿
+fold	À-Á-Â-Ã-Ä-Å-Æ-Ç-È-É-Ê-Ë-Ì-Í-Î-Ï-Ð-Ñ-Ò-Ó-Ô-Õ-Ö-×-Ø-Ù-Ú-Û-Ü-Ý-Þ-ß-à-á-â-ã-ä-å-æ-ç-è-é-ê-ë-ì-í-î-ï-ð-ñ-ò-ó-ô-õ-ö-÷-ø-ù-ú-û-ü-ý-þ-ÿ	à-á-â-ã-ä-å-æ-ç-è-é-ê-ë-ì-í-î-ï-ð-ñ-ò-ó-ô-õ-ö-×-ø-ù-ú-û-ü-ý-þ-ß-à-á-â-ã-ä-å-æ-ç-è-é-ê-ë-ì-í-î-ï-ð-ñ-ò-ó-ô-õ-ö-÷-ø-ù-ú-û-ü-ý-þ-ÿ
+fold	Ā-ā-Ă-ă-Ą-ą-Ć-ć-Ĉ-ĉ-Ċ-ċ-Č-č-Ď-ď-Đ-đ-Ē-ē-Ĕ-ĕ-Ė-ė-Ę-ę-Ě-ě-Ĝ-ĝ-Ğ-ğ-Ġ-ġ-Ģ-ģ-Ĥ-ĥ-Ħ-ħ-Ĩ-ĩ-Ī-ī-Ĭ-ĭ-Į-į-İ-ı-Ĳ-ĳ-Ĵ-ĵ-Ķ-ķ-ĸ-Ĺ-ĺ-Ļ-ļ-Ľ-ľ-Ŀ	ā-ā-ă-ă-ą-ą-ć-ć-ĉ-ĉ-ċ-ċ-č-č-ď-ď-đ-đ-ē-ē-ĕ-ĕ-ė-ė-ę-ę-ě-ě-ĝ-ĝ-ğ-ğ-ġ-ġ-ģ-ģ-ĥ-ĥ-ħ-ħ-ĩ-ĩ-ī-ī-ĭ-ĭ-į-į-İ-ı-ĳ-ĳ-ĵ-ĵ-ķ-ķ-ĸ-ĺ-ĺ-ļ-ļ-ľ-ľ-ŀ
+fold	ŀ-Ł-ł-Ń-ń-Ņ-ņ-Ň-ň-ŉ-Ŋ-ŋ-Ō-ō-Ŏ-ŏ-Ő-ő-Œ-œ-Ŕ-ŕ-Ŗ-ŗ-Ř-ř-Ś-ś-Ŝ-ŝ-Ş-ş-Š-š-Ţ-ţ-Ť-ť-Ŧ-ŧ-Ũ-ũ-Ū-ū-Ŭ-ŭ-Ů-ů-Ű-ű-Ų-ų-Ŵ-ŵ-Ŷ-ŷ-Ÿ-Ź-ź-Ż-ż-Ž-ž-ſ	ŀ-ł-ł-ń-ń-ņ-ņ-ň-ň-ŉ-ŋ-ŋ-ō-ō-ŏ-ŏ-ő-ő-œ-œ-ŕ-ŕ-ŗ-ŗ-ř-ř-ś-ś-ŝ-ŝ-ş-ş-š-š-ţ-ţ-ť-ť-ŧ-ŧ-ũ-ũ-ū-ū-ŭ-ŭ-ů-ů-ű-ű-ų-ų-ŵ-ŵ-ŷ-ŷ-ÿ-ź-ź-ż-ż-ž-ž-ſ
+fold	ƀ-Ɓ-Ƃ-ƃ-Ƅ-ƅ-Ɔ-Ƈ-ƈ-Ɖ-Ɗ-Ƌ-ƌ-ƍ-Ǝ-Ə-Ɛ-Ƒ-ƒ-Ɠ-Ɣ-ƕ-Ɩ-Ɨ-Ƙ-ƙ-ƚ-ƛ-Ɯ-Ɲ-ƞ-Ɵ-Ơ-ơ-Ƣ-ƣ-Ƥ-ƥ-Ʀ-Ƨ-ƨ-Ʃ-ƪ-ƫ-Ƭ-ƭ-Ʈ-Ư-ư-Ʊ-Ʋ-Ƴ-ƴ-Ƶ-ƶ-Ʒ-Ƹ-ƹ-ƺ-ƻ-Ƽ-ƽ-ƾ-ƿ	ƀ-ɓ-ƃ-ƃ-ƅ-ƅ-ɔ-ƈ-ƈ-ɖ-ɗ-ƌ-ƌ-ƍ-ǝ-ə-ɛ-ƒ-ƒ-ɠ-ɣ-ƕ-ɩ-ɨ-ƙ-ƙ-ƚ-ƛ-ɯ-ɲ-ƞ-ɵ-ơ-ơ-ƣ-ƣ-ƥ-ƥ-ʀ-ƨ-ƨ-ʃ-ƪ-ƫ-ƭ-ƭ-ʈ-ư-ư-ʊ-ʋ-ƴ-ƴ-ƶ-ƶ-ʒ-ƹ-ƹ-ƺ-ƻ-ƽ-ƽ-ƾ-ƿ
+fold	ǀ-ǁ-ǂ-ǃ-Ǆ-ǅ-ǆ-Ǉ-ǈ-ǉ-Ǌ-ǋ-ǌ-Ǎ-ǎ-Ǐ-ǐ-Ǒ-ǒ-Ǔ-ǔ-Ǖ-ǖ-Ǘ-ǘ-Ǚ-ǚ-Ǜ-ǜ-ǝ-Ǟ-ǟ-Ǡ-ǡ-Ǣ-ǣ-Ǥ-ǥ-Ǧ-ǧ-Ǩ-ǩ-Ǫ-ǫ-Ǭ-ǭ-Ǯ-ǯ-ǰ-Ǳ-ǲ-ǳ-Ǵ-ǵ-Ƕ-Ƿ-Ǹ-ǹ-Ǻ-ǻ-Ǽ-ǽ-Ǿ-ǿ	ǀ-ǁ-ǂ-ǃ-ǆ-ǆ-ǆ-ǉ-ǉ-ǉ-ǌ-ǌ-ǌ-ǎ-ǎ-ǐ-ǐ-ǒ-ǒ-ǔ-ǔ-ǖ-ǖ-ǘ-ǘ-ǚ-ǚ-ǜ-ǜ-ǝ-ǟ-ǟ-ǡ-ǡ-ǣ-ǣ-ǥ-ǥ-ǧ-ǧ-ǩ-ǩ-ǫ-ǫ-ǭ-ǭ-ǯ-ǯ-ǰ-ǳ-ǳ-ǳ-ǵ-ǵ-ƕ-ƿ-ǹ-ǹ-ǻ-ǻ-ǽ-ǽ-ǿ-ǿ
+fold	Ȁ-ȁ-Ȃ-ȃ-Ȅ-ȅ-Ȇ-ȇ-Ȉ-ȉ-Ȋ-ȋ-Ȍ-ȍ-Ȏ-ȏ-Ȑ-ȑ-Ȓ-ȓ-Ȕ-ȕ-Ȗ-ȗ-Ș-ș-Ț-ț-Ȝ-ȝ-Ȟ-ȟ-Ƞ-ȡ-Ȣ-ȣ-Ȥ-ȥ-Ȧ-ȧ-Ȩ-ȩ-Ȫ-ȫ-Ȭ-ȭ-Ȯ-ȯ-Ȱ-ȱ-Ȳ-ȳ-ȴ-ȵ-ȶ-ȷ-ȸ-ȹ-Ⱥ-Ȼ-ȼ-Ƚ-Ⱦ-ȿ	ȁ-ȁ-ȃ-ȃ-ȅ-ȅ-ȇ-ȇ-ȉ-ȉ-ȋ-ȋ-ȍ-ȍ-ȏ-ȏ-ȑ-ȑ-ȓ-ȓ-ȕ-ȕ-ȗ-ȗ-ș-ș-ț-ț-ȝ-ȝ-ȟ-ȟ-ƞ-ȡ-ȣ-ȣ-ȥ-ȥ-ȧ-ȧ-ȩ-ȩ-ȫ-ȫ-ȭ-ȭ-ȯ-ȯ-ȱ-ȱ-ȳ-ȳ-ȴ-ȵ-ȶ-ȷ-ȸ-ȹ-ⱥ-ȼ-ȼ-ƚ-ⱦ-ȿ
+fold	ɀ-Ɂ-ɂ-Ƀ-Ʉ-Ʌ-Ɇ-ɇ-Ɉ-ɉ-Ɋ-ɋ-Ɍ-ɍ-Ɏ-ɏ-ɐ-ɑ-ɒ-ɓ-ɔ-ɕ-ɖ-ɗ-ɘ-ə-ɚ-ɛ-ɜ-ɝ-ɞ-ɟ-ɠ-ɡ-ɢ-ɣ-ɤ-ɥ-ɦ-ɧ-ɨ-ɩ-ɪ-ɫ-ɬ-ɭ-ɮ-ɯ-ɰ-ɱ-ɲ-ɳ-ɴ-ɵ-ɶ-ɷ-ɸ-ɹ-ɺ-ɻ-ɼ-ɽ-ɾ-ɿ	ɀ-ɂ-ɂ-ƀ-ʉ-ʌ-ɇ-ɇ-ɉ-ɉ-ɋ-ɋ-ɍ-ɍ-ɏ-ɏ-ɐ-ɑ-ɒ-ɓ-ɔ-ɕ-ɖ-ɗ-ɘ-ə-ɚ-ɛ-ɜ-ɝ-ɞ-ɟ-ɠ-ɡ-ɢ-ɣ-ɤ-ɥ-ɦ-ɧ-ɨ-ɩ-ɪ-ɫ-ɬ-ɭ-ɮ-ɯ-ɰ-ɱ-ɲ-ɳ-ɴ-ɵ-ɶ-ɷ-ɸ-ɹ-ɺ-ɻ-ɼ-ɽ-ɾ-ɿ
+fold	ʀ-ʁ-ʂ-ʃ-ʄ-ʅ-ʆ-ʇ-ʈ-ʉ-ʊ-ʋ-ʌ-ʍ-ʎ-ʏ-ʐ-ʑ-ʒ-ʓ-ʔ-ʕ-ʖ-ʗ-ʘ-ʙ-ʚ-ʛ-ʜ-ʝ-ʞ-ʟ-ʠ-ʡ-ʢ-ʣ-ʤ-ʥ-ʦ-ʧ-ʨ-ʩ-ʪ-ʫ-ʬ-ʭ-ʮ-ʯ-ʰ-ʱ-ʲ-ʳ-ʴ-ʵ-ʶ-ʷ-ʸ-ʹ-ʺ-ʻ-ʼ-ʽ-ʾ-ʿ	ʀ-ʁ-ʂ-ʃ-ʄ-ʅ-ʆ-ʇ-ʈ-ʉ-ʊ-ʋ-ʌ-ʍ-ʎ-ʏ-ʐ-ʑ-ʒ-ʓ-ʔ-ʕ-ʖ-ʗ-ʘ-ʙ-ʚ-ʛ-ʜ-ʝ-ʞ-ʟ-ʠ-ʡ-ʢ-ʣ-ʤ-ʥ-ʦ-ʧ-ʨ-ʩ-ʪ-ʫ-ʬ-ʭ-ʮ-ʯ-ʰ-ʱ-ʲ-ʳ-ʴ-ʵ-ʶ-ʷ-ʸ-ʹ-ʺ-'-'-ʽ-ʾ-ʿ
+fold	ˀ-ˁ-˂-˃-˄-˅-ˆ-ˇ-ˈ-ˉ-ˊ-ˋ-ˌ-ˍ-ˎ-ˏ-ː-ˑ-˒-˓-˔-˕-˖-˗-˘-˙-˚-˛-˜-˝-˞-˟-ˠ-ˡ-ˢ-ˣ-ˤ-˥-˦-˧-˨-˩-˪-˫-ˬ-˭-ˮ-˯-˰-˱-˲-˳-˴-˵-˶-˷-˸-˹-˺-˻-˼-˽-˾-˿	ˀ-ˁ-˂-˃-˄-˅-ˆ-ˇ-ˈ-ˉ-ˊ-ˋ-ˌ-ˍ-ˎ-ˏ-ː-ˑ-˒-˓-˔-˕-˖-˗-˘-˙-˚-˛-˜-˝-˞-˟-ˠ-ˡ-ˢ-ˣ-ˤ-˥-˦-˧-˨-˩-˪-˫-ˬ-˭-ˮ-˯-˰-˱-˲-˳-˴-˵-˶-˷-˸-˹-˺-˻-˼-˽-˾-˿
+fold	̀-́-̂-̃-̄-̅-̆-̇-̈-̉-̊-̋-̌-̍-̎-̏-̐-̑-̒-̓-̔-̕-̖-̗-̘-̙-̚-̛-̜-̝-̞-̟-̠-̡-̢-̣-̤-̥-̦-̧-̨-̩-̪-̫-̬-̭-̮-̯-̰-̱-̲-̳-̴-̵-̶-̷-̸-̹-̺-̻-̼-̽-̾-̿	̀-́-̂-̃-̄-̅-̆-̇-̈-̉-̊-̋-̌-̍-̎-̏-̐-̑-̒-̓-̔-̕-̖-̗-̘-̙-̚-̛-̜-̝-̞-̟-̠-̡-̢-̣-̤-̥-̦-̧-̨-̩-̪-̫-̬-̭-̮-̯-̰-̱-̲-̳-̴-̵-̶-̷-̸-̹-̺-̻-̼-̽-̾-̿
+fold	̀-́-͂-̓-̈́-ͅ-͆-͇-͈-͉-͊-͋-͌-͍-͎-͏-͐-͑-͒-͓-͔-͕-͖-͗-͘-͙-͚-͛-͜-͝-͞-͟-͠-͡-͢-ͣ-ͤ-ͥ-ͦ-ͧ-ͨ-ͩ-ͪ-ͫ-ͬ-ͭ-ͮ-ͯ-Ͱ-ͱ-Ͳ-ͳ-ʹ-͵-Ͷ-ͷ-͸-͹-ͺ-ͻ-ͼ-ͽ-;-Ϳ	̀-́-͂-̓-̈́-ͅ-͆-͇-͈-͉-͊-͋-͌-͍-͎-͏-͐-͑-͒-͓-͔-͕-͖-͗-͘-͙-͚-͛-͜-͝-͞-͟-͠-͡-͢-ͣ-ͤ-ͥ-ͦ-ͧ-ͨ-ͩ-ͪ-ͫ-ͬ-ͭ-ͮ-ͯ-ͱ-ͱ-ͳ-ͳ-ʹ-͵-ͷ-ͷ-͸-͹-ͺ-ͻ-ͼ-ͽ-;-ϳ
+fold	΀-΁-΂-΃-΄-΅-Ά-·-Έ-Ή-Ί-΋-Ό-΍-Ύ-Ώ-ΐ-Α-Β-Γ-Δ-Ε-Ζ-Η-Θ-Ι-Κ-Λ-Μ-Ν-Ξ-Ο-Π-Ρ-΢-Σ-Τ-Υ-Φ-Χ-Ψ-Ω-Ϊ-Ϋ-ά-έ-ή-ί-ΰ-α-β-γ-δ-ε-ζ-η-θ-ι-κ-λ-μ-ν-ξ-ο	΀-΁-΂-΃-΄-΅-ά-·-έ-ή-ί-΋-ό-΍-ύ-ώ-ΐ-α-β-γ-δ-ε-ζ-η-θ-ι-κ-λ-μ-ν-ξ-ο-π-ρ-΢-σ-τ-υ-φ-χ-ψ-ω-ϊ-ϋ-ά-έ-ή-ί-ΰ-α-β-γ-δ-ε-ζ-η-θ-ι-κ-λ-μ-ν-ξ-ο
+fold	π-ρ-ς-σ-τ-υ-φ-χ-ψ-ω-ϊ-ϋ-ό-ύ-ώ-Ϗ-ϐ-ϑ-ϒ-ϓ-ϔ-ϕ-ϖ-ϗ-Ϙ-ϙ-Ϛ-ϛ-Ϝ-ϝ-Ϟ-ϟ-Ϡ-ϡ-Ϣ-ϣ-Ϥ-ϥ-Ϧ-ϧ-Ϩ-ϩ-Ϫ-ϫ-Ϭ-ϭ-Ϯ-ϯ-ϰ-ϱ-ϲ-ϳ-ϴ-ϵ-϶-Ϸ-ϸ-Ϲ-Ϻ-ϻ-ϼ-Ͻ-Ͼ-Ͽ	π-ρ-ς-σ-τ-υ-φ-χ-ψ-ω-ϊ-ϋ-ό-ύ-ώ-ϗ-ϐ-ϑ-ϒ-ϓ-ϔ-ϕ-ϖ-ϗ-ϙ-ϙ-ϛ-ϛ-ϝ-ϝ-ϟ-ϟ-ϡ-ϡ-ϣ-ϣ-ϥ-ϥ-ϧ-ϧ-ϩ-ϩ-ϫ-ϫ-ϭ-ϭ-ϯ-ϯ-ϰ-ϱ-ϲ-ϳ-θ-ϵ-϶-ϸ-ϸ-ϲ-ϻ-ϻ-ϼ-ͻ-ͼ-ͽ
+fold	Ѐ-Ё-Ђ-Ѓ-Є-Ѕ-І-Ї-Ј-Љ-Њ-Ћ-Ќ-Ѝ-Ў-Џ-А-Б-В-Г-Д-Е-Ж-З-И-Й-К-Л-М-Н-О-П-Р-С-Т-У-Ф-Х-Ц-Ч-Ш-Щ-Ъ-Ы-Ь-Э-Ю-Я-а-б-в-г-д-е-ж-з-и-й-к-л-м-н-о-п	ѐ-ё-ђ-ѓ-є-ѕ-і-ї-ј-љ-њ-ћ-ќ-ѝ-ў-џ-а-б-в-г-д-е-ж-з-и-й-к-л-м-н-о-п-р-с-т-у-ф-х-ц-ч-ш-щ-ъ-ы-ь-э-ю-я-а-б-в-г-д-е-ж-з-и-й-к-л-м-н-о-п
+fold	р-с-т-у-ф-х-ц-ч-ш-щ-ъ-ы-ь-э-ю-я-ѐ-ё-ђ-ѓ-є-ѕ-і-ї-ј-љ-њ-ћ-ќ-ѝ-ў-џ-Ѡ-ѡ-Ѣ-ѣ-Ѥ-ѥ-Ѧ-ѧ-Ѩ-ѩ-Ѫ-ѫ-Ѭ-ѭ-Ѯ-ѯ-Ѱ-ѱ-Ѳ-ѳ-Ѵ-ѵ-Ѷ-ѷ-Ѹ-ѹ-Ѻ-ѻ-Ѽ-ѽ-Ѿ-ѿ	р-с-т-у-ф-х-ц-ч-ш-щ-ъ-ы-ь-э-ю-я-ѐ-ё-ђ-ѓ-є-ѕ-і-ї-ј-љ-њ-ћ-ќ-ѝ-ў-џ-ѡ-ѡ-ѣ-ѣ-ѥ-ѥ-ѧ-ѧ-ѩ-ѩ-ѫ-ѫ-ѭ-ѭ-ѯ-ѯ-ѱ-ѱ-ѳ-ѳ-ѵ-ѵ-ѷ-ѷ-ѹ-ѹ-ѻ-ѻ-ѽ-ѽ-ѿ-ѿ
+fold	Ҁ-ҁ-҂-҃-҄-҅-҆-҇-҈-҉-Ҋ-ҋ-Ҍ-ҍ-Ҏ-ҏ-Ґ-ґ-Ғ-ғ-Ҕ-ҕ-Җ-җ-Ҙ-ҙ-Қ-қ-Ҝ-ҝ-Ҟ-ҟ-Ҡ-ҡ-Ң-ң-Ҥ-ҥ-Ҧ-ҧ-Ҩ-ҩ-Ҫ-ҫ-Ҭ-ҭ-Ү-ү-Ұ-ұ-Ҳ-ҳ-Ҵ-ҵ-Ҷ-ҷ-Ҹ-ҹ-Һ-һ-Ҽ-ҽ-Ҿ-ҿ	ҁ-ҁ-҂-҃-҄-҅-҆-҇-҈-҉-ҋ-ҋ-ҍ-ҍ-ҏ-ҏ-ґ-ґ-ғ-ғ-ҕ-ҕ-җ-җ-ҙ-ҙ-қ-қ-ҝ-ҝ-ҟ-ҟ-ҡ-ҡ-ң-ң-ҥ-ҥ-ҧ-ҧ-ҩ-ҩ-ҫ-ҫ-ҭ-ҭ-ү-ү-ұ-ұ-ҳ-ҳ-ҵ-ҵ-ҷ-ҷ-ҹ-ҹ-һ-һ-ҽ-ҽ-ҿ-ҿ
+fold	Ӏ-Ӂ-ӂ-Ӄ-ӄ-Ӆ-ӆ-Ӈ-ӈ-Ӊ-ӊ-Ӌ-ӌ-Ӎ-ӎ-ӏ-Ӑ-ӑ-Ӓ-ӓ-Ӕ-ӕ-Ӗ-ӗ-Ә-ә-Ӛ-ӛ-Ӝ-ӝ-Ӟ-ӟ-Ӡ-ӡ-Ӣ-ӣ-Ӥ-ӥ-Ӧ-ӧ-Ө-ө-Ӫ-ӫ-Ӭ-ӭ-Ӯ-ӯ-Ӱ-ӱ-Ӳ-ӳ-Ӵ-ӵ-Ӷ-ӷ-Ӹ-ӹ-Ӻ-ӻ-Ӽ-ӽ-Ӿ-ӿ	ӏ-ӂ-ӂ-ӄ-ӄ-ӆ-ӆ-ӈ-ӈ-ӊ-ӊ-ӌ-ӌ-ӎ-ӎ-ӏ-ӑ-ӑ-ӓ-ӓ-ӕ-ӕ-ӗ-ӗ-ә-ә-ӛ-ӛ-ӝ-ӝ-ӟ-ӟ-ӡ-ӡ-ӣ-ӣ-ӥ-ӥ-ӧ-ӧ-ө-ө-ӫ-ӫ-ӭ-ӭ-ӯ-ӯ-ӱ-ӱ-ӳ-ӳ-ӵ-ӵ-ӷ-ӷ-ӹ-ӹ-ӻ-ӻ-ӽ-ӽ-ӿ-ӿ
+fold	Ԁ-ԁ-Ԃ-ԃ-Ԅ-ԅ-Ԇ-ԇ-Ԉ-ԉ-Ԋ-ԋ-Ԍ-ԍ-Ԏ-ԏ-Ԑ-ԑ-Ԓ-ԓ-Ԕ-ԕ-Ԗ-ԗ-Ԙ-ԙ-Ԛ-ԛ-Ԝ-ԝ-Ԟ-ԟ-Ԡ-ԡ-Ԣ-ԣ-Ԥ-ԥ-Ԧ-ԧ-Ԩ-ԩ-Ԫ-ԫ-Ԭ-ԭ-Ԯ-ԯ-԰-Ա-Բ-Գ-Դ-Ե-Զ-Է-Ը-Թ-Ժ-Ի-Լ-Խ-Ծ-Կ	ԁ-ԁ-ԃ-ԃ-ԅ-ԅ-ԇ-ԇ-ԉ-ԉ-ԋ-ԋ-ԍ-ԍ-ԏ-ԏ-ԑ-ԑ-ԓ-ԓ-ԕ-ԕ-ԗ-ԗ-ԙ-ԙ-ԛ-ԛ-ԝ-ԝ-ԟ-ԟ-ԡ-ԡ-ԣ-ԣ-ԥ-ԥ-ԧ-ԧ-ԩ-ԩ-ԫ-ԫ-ԭ-ԭ-ԯ-ԯ-԰-ա-բ-գ-դ-ե-զ-է-ը-թ-ժ-ի-լ-խ-ծ-կ
+fold	Հ-Ձ-Ղ-Ճ-Մ-Յ-Ն-Շ-Ո-Չ-Պ-Ջ-Ռ-Ս-Վ-Տ-Ր-Ց-Ւ-Փ-Ք-Օ-Ֆ-՗-՘-ՙ-՚-՛-՜-՝-՞-՟-ՠ-ա-բ-գ-դ-ե-զ-է-ը-թ-ժ-ի-լ-խ-ծ-կ-հ-ձ-ղ-ճ-մ-յ-ն-շ-ո-չ-պ-ջ-ռ-ս-վ-տ	հ-ձ-ղ-ճ-մ-յ-ն-շ-ո-չ-պ-ջ-ռ-ս-վ-տ-ր-ց-ւ-փ-ք-օ-ֆ-՗-՘-ՙ-՚-՛-՜-՝-՞-՟-ՠ-ա-բ-գ-դ-ե-զ-է-ը-թ-ժ-ի-լ-խ-ծ-կ-հ-ձ-ղ-ճ-մ-յ-ն-շ-ո-չ-պ-ջ-ռ-ս-վ-տ
+title		a.pdf	\N
+title	  	a.pdf	\N
+title	a	a.pdf	\N
+title	 a 	x/a.pdf	\N
+title	A	a.pdf	A
+title	a.pdf	a.pdf	a.pdf
+title	Ijara  \t\n şartnomasi 	a.pdf	Ijara şartnomasi
+title	\ufeffa\u00a0\u3000b\u2028	b.pdf	a b
+title	\u001ca\u0085b\u200b	b.pdf	\u001ca\u0085b\u200b
+title	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	a	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+title	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	a	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+title	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx y	a	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 
+title	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀	a	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d
+title	                                                                                                    y	a	y
+title	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxz	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.pdf	\N
+title	env	.env	env
+title	.env	.env	\N
+temporary		false
+temporary	content://d/1	false
+temporary	content://org.telegram.messenger.provider/media/1.pdf	true
+temporary	CONTENT://Org.TELEGRAM.x/2	true
+temporary	content://uz.bitik.muharrir.fav/00/a.pdf	true
+temporary	content://org.challegram/3	true
+temporary	content://org.nekogram.x/4	true
+temporary	content://it.nekox/5	true
+temporary	content://org.telegram.plus.messenger/6	true
+temporary	content://com.plusXmessenger/6	false
+temporary	content://docs/telegram/7	false
+temporary	file:///telegram/8	false
+temporary	content://uz.bitik.muharrir/9	false
+temporary	 content://org.telegram/10	false
+temporary	x\ncontent://org.telegram/11	false
+key	a.pdf	5	\N	a.pdf|5
+key	a.pdf	0		a.pdf|0
+key	a.pdf	\N	\N	a.pdf|0
+key	a.pdf	-1	\N	a.pdf|-1
+key	x.docx	7	arxiv.zip	arxiv.zip/x.docx|7
+key	p/x.docx	7	arxiv.TGZ	arxiv.tar/p/x.docx|7
+key	x.docx	7	a.tgz/b.tgz	a.tgz/b.tar/x.docx|7
+key	x	7	a.tgzz	a.tgzz/x|7
+key	a|b	1	\N	a|b|1
+key		1	\N	|1
+day	Asia/Tashkent	1798271280000	\N		Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798271280000	0	06:00	1970-yil 1-yanvar	1970 йил 1 январ	1970-jıl 1-yanvar	1 января 1970 г.	January 1, 1970
+day	Asia/Tashkent	1798271280000	-1	05:59	1970-yil 1-yanvar	1970 йил 1 январ	1970-jıl 1-yanvar	1 января 1970 г.	January 1, 1970
+day	Asia/Tashkent	1798271280000	951782400000	05:00	2000-yil 29-fevral	2000 йил 29 феврал	2000-jıl 29-fevral	29 февраля 2000 г.	February 29, 2000
+day	Asia/Tashkent	1798271280000	8640000000000000	05:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798271280000	8640000000000001		Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798271280000	9007199254740991		Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798271280000	1798271280000	12:48	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798271280000	1798271279999	12:47	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798271280000	1798267680000	11:48	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798271280000	1798253280000	07:48	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798271280000	1798228080000	00:48	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798271280000	1798188480000	13:48	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798271280000	1798184880000	12:48	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798271280000	1798181280000	11:48	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798271280000	1798141680000	00:48	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798271280000	1798098480000	12:48	Payşanba	Пайшанба	Piyshembi	Четверг	Thursday
+day	Asia/Tashkent	1798271280000	1798012080000	12:48	Çorşanba	Чоршанба	Sárshembi	Среда	Wednesday
+day	Asia/Tashkent	1798271280000	1797839280000	12:48	Duşanba	Душанба	Dúyshembi	Понедельник	Monday
+day	Asia/Tashkent	1798271280000	1797752880000	12:48	Yakşanba	Якшанба	Ekshembi	Воскресенье	Sunday
+day	Asia/Tashkent	1798271280000	1797709680000	00:48	Yakşanba	Якшанба	Ekshembi	Воскресенье	Sunday
+day	Asia/Tashkent	1798271280000	1797666480000	12:48	19-dekabr	19 декабр	19-dekabr	19 декабря	December 19
+day	Asia/Tashkent	1798271280000	1797623280000	00:48	19-dekabr	19 декабр	19-dekabr	19 декабря	December 19
+day	Asia/Tashkent	1798271280000	1797580080000	12:48	18-dekabr	18 декабр	18-dekabr	18 декабря	December 18
+day	Asia/Tashkent	1798271280000	1795679280000	12:48	26-noyabr	26 ноябр	26-noyabr	26 ноября	November 26
+day	Asia/Tashkent	1798271280000	1780991280000	12:48	9-iyun	9 июн	9-iyun	9 июня	June 9
+day	Asia/Tashkent	1798271280000	1766821680000	12:48	2025-yil 27-dekabr	2025 йил 27 декабр	2025-jıl 27-dekabr	27 декабря 2025 г.	December 27, 2025
+day	Asia/Tashkent	1798271280000	1766648880000	12:48	2025-yil 25-dekabr	2025 йил 25 декабр	2025-jıl 25-dekabr	25 декабря 2025 г.	December 25, 2025
+day	Asia/Tashkent	1798271280000	1539071280000	12:48	2018-yil 9-oktabr	2018 йил 9 октябр	2018-jıl 9-oktyabr	9 октября 2018 г.	October 9, 2018
+day	Asia/Tashkent	1798271280000	1798271280001	12:48	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798271280000	1798274880000	13:48	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798271280000	1798357680000	12:48	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798271280000	1799048880000	12:48	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798271280000	2143871280000	12:48	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798271280000	1798225199999	23:59	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798271280000	1798225200000	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798271280000	1798138799999	23:59	Payşanba	Пайшанба	Piyshembi	Четверг	Thursday
+day	Asia/Tashkent	1798271280000	1798138800000	00:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798271280000	1798052399999	23:59	Çorşanba	Чоршанба	Sárshembi	Среда	Wednesday
+day	Asia/Tashkent	1798271280000	1798052400000	00:00	Payşanba	Пайшанба	Piyshembi	Четверг	Thursday
+day	Asia/Tashkent	1798271280000	1797706799999	23:59	19-dekabr	19 декабр	19-dekabr	19 декабря	December 19
+day	Asia/Tashkent	1798271280000	1797706800000	00:00	Yakşanba	Якшанба	Ekshembi	Воскресенье	Sunday
+day	Asia/Tashkent	1798271280000	1797620399999	23:59	18-dekabr	18 декабр	18-dekabr	18 декабря	December 18
+day	Asia/Tashkent	1798271280000	1797620400000	00:00	19-dekabr	19 декабр	19-dekabr	19 декабря	December 19
+day	Asia/Tashkent	1798225200000	\N		Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798225200000	0	06:00	1970-yil 1-yanvar	1970 йил 1 январ	1970-jıl 1-yanvar	1 января 1970 г.	January 1, 1970
+day	Asia/Tashkent	1798225200000	-1	05:59	1970-yil 1-yanvar	1970 йил 1 январ	1970-jıl 1-yanvar	1 января 1970 г.	January 1, 1970
+day	Asia/Tashkent	1798225200000	951782400000	05:00	2000-yil 29-fevral	2000 йил 29 феврал	2000-jıl 29-fevral	29 февраля 2000 г.	February 29, 2000
+day	Asia/Tashkent	1798225200000	8640000000000000	05:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798225200000	8640000000000001		Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798225200000	9007199254740991		Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798225200000	1798225200000	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798225200000	1798225199999	23:59	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798225200000	1798221600000	23:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798225200000	1798207200000	19:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798225200000	1798182000000	12:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798225200000	1798142400000	01:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798225200000	1798138800000	00:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798225200000	1798135200000	23:00	Payşanba	Пайшанба	Piyshembi	Четверг	Thursday
+day	Asia/Tashkent	1798225200000	1798095600000	12:00	Payşanba	Пайшанба	Piyshembi	Четверг	Thursday
+day	Asia/Tashkent	1798225200000	1798052400000	00:00	Payşanba	Пайшанба	Piyshembi	Четверг	Thursday
+day	Asia/Tashkent	1798225200000	1797966000000	00:00	Çorşanba	Чоршанба	Sárshembi	Среда	Wednesday
+day	Asia/Tashkent	1798225200000	1797793200000	00:00	Duşanba	Душанба	Dúyshembi	Понедельник	Monday
+day	Asia/Tashkent	1798225200000	1797706800000	00:00	Yakşanba	Якшанба	Ekshembi	Воскресенье	Sunday
+day	Asia/Tashkent	1798225200000	1797663600000	12:00	19-dekabr	19 декабр	19-dekabr	19 декабря	December 19
+day	Asia/Tashkent	1798225200000	1797620400000	00:00	19-dekabr	19 декабр	19-dekabr	19 декабря	December 19
+day	Asia/Tashkent	1798225200000	1797577200000	12:00	18-dekabr	18 декабр	18-dekabr	18 декабря	December 18
+day	Asia/Tashkent	1798225200000	1797534000000	00:00	18-dekabr	18 декабр	18-dekabr	18 декабря	December 18
+day	Asia/Tashkent	1798225200000	1795633200000	00:00	26-noyabr	26 ноябр	26-noyabr	26 ноября	November 26
+day	Asia/Tashkent	1798225200000	1780945200000	00:00	9-iyun	9 июн	9-iyun	9 июня	June 9
+day	Asia/Tashkent	1798225200000	1766775600000	00:00	2025-yil 27-dekabr	2025 йил 27 декабр	2025-jıl 27-dekabr	27 декабря 2025 г.	December 27, 2025
+day	Asia/Tashkent	1798225200000	1766602800000	00:00	2025-yil 25-dekabr	2025 йил 25 декабр	2025-jıl 25-dekabr	25 декабря 2025 г.	December 25, 2025
+day	Asia/Tashkent	1798225200000	1539025200000	00:00	2018-yil 9-oktabr	2018 йил 9 октябр	2018-jıl 9-oktyabr	9 октября 2018 г.	October 9, 2018
+day	Asia/Tashkent	1798225200000	1798225200001	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798225200000	1798228800000	01:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798225200000	1798311600000	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798225200000	1799002800000	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798225200000	2143825200000	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798225200000	1798225199999	23:59	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798225200000	1798225200000	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798225200000	1798138799999	23:59	Payşanba	Пайшанба	Piyshembi	Четверг	Thursday
+day	Asia/Tashkent	1798225200000	1798138800000	00:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798225200000	1798052399999	23:59	Çorşanba	Чоршанба	Sárshembi	Среда	Wednesday
+day	Asia/Tashkent	1798225200000	1798052400000	00:00	Payşanba	Пайшанба	Piyshembi	Четверг	Thursday
+day	Asia/Tashkent	1798225200000	1797706799999	23:59	19-dekabr	19 декабр	19-dekabr	19 декабря	December 19
+day	Asia/Tashkent	1798225200000	1797706800000	00:00	Yakşanba	Якшанба	Ekshembi	Воскресенье	Sunday
+day	Asia/Tashkent	1798225200000	1797620399999	23:59	18-dekabr	18 декабр	18-dekabr	18 декабря	December 18
+day	Asia/Tashkent	1798225200000	1797620400000	00:00	19-dekabr	19 декабр	19-dekabr	19 декабря	December 19
+day	Asia/Tashkent	1798948800000	\N		Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798948800000	0	06:00	1970-yil 1-yanvar	1970 йил 1 январ	1970-jıl 1-yanvar	1 января 1970 г.	January 1, 1970
+day	Asia/Tashkent	1798948800000	-1	05:59	1970-yil 1-yanvar	1970 йил 1 январ	1970-jıl 1-yanvar	1 января 1970 г.	January 1, 1970
+day	Asia/Tashkent	1798948800000	951782400000	05:00	2000-yil 29-fevral	2000 йил 29 феврал	2000-jıl 29-fevral	29 февраля 2000 г.	February 29, 2000
+day	Asia/Tashkent	1798948800000	8640000000000000	05:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798948800000	8640000000000001		Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798948800000	9007199254740991		Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798948800000	1798948800000	09:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798948800000	1798948799999	08:59	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798948800000	1798945200000	08:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798948800000	1798930800000	04:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798948800000	1798905600000	21:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798948800000	1798866000000	10:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798948800000	1798862400000	09:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798948800000	1798858800000	08:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798948800000	1798819200000	21:00	Juma	Жума	Juma	Пятница	Friday
+day	Asia/Tashkent	1798948800000	1798776000000	09:00	Juma	Жума	Juma	Пятница	Friday
+day	Asia/Tashkent	1798948800000	1798689600000	09:00	Payşanba	Пайшанба	Piyshembi	Четверг	Thursday
+day	Asia/Tashkent	1798948800000	1798516800000	09:00	Seşanba	Сешанба	Siyshembi	Вторник	Tuesday
+day	Asia/Tashkent	1798948800000	1798430400000	09:00	Duşanba	Душанба	Dúyshembi	Понедельник	Monday
+day	Asia/Tashkent	1798948800000	1798387200000	21:00	2026-yil 27-dekabr	2026 йил 27 декабр	2026-jıl 27-dekabr	27 декабря 2026 г.	December 27, 2026
+day	Asia/Tashkent	1798948800000	1798344000000	09:00	2026-yil 27-dekabr	2026 йил 27 декабр	2026-jıl 27-dekabr	27 декабря 2026 г.	December 27, 2026
+day	Asia/Tashkent	1798948800000	1798300800000	21:00	2026-yil 26-dekabr	2026 йил 26 декабр	2026-jıl 26-dekabr	26 декабря 2026 г.	December 26, 2026
+day	Asia/Tashkent	1798948800000	1798257600000	09:00	2026-yil 26-dekabr	2026 йил 26 декабр	2026-jıl 26-dekabr	26 декабря 2026 г.	December 26, 2026
+day	Asia/Tashkent	1798948800000	1796356800000	09:00	2026-yil 4-dekabr	2026 йил 4 декабр	2026-jıl 4-dekabr	4 декабря 2026 г.	December 4, 2026
+day	Asia/Tashkent	1798948800000	1781668800000	09:00	2026-yil 17-iyun	2026 йил 17 июн	2026-jıl 17-iyun	17 июня 2026 г.	June 17, 2026
+day	Asia/Tashkent	1798948800000	1767499200000	09:00	2026-yil 4-yanvar	2026 йил 4 январ	2026-jıl 4-yanvar	4 января 2026 г.	January 4, 2026
+day	Asia/Tashkent	1798948800000	1767326400000	09:00	2026-yil 2-yanvar	2026 йил 2 январ	2026-jıl 2-yanvar	2 января 2026 г.	January 2, 2026
+day	Asia/Tashkent	1798948800000	1539748800000	09:00	2018-yil 17-oktabr	2018 йил 17 октябр	2018-jıl 17-oktyabr	17 октября 2018 г.	October 17, 2018
+day	Asia/Tashkent	1798948800000	1798948800001	09:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798948800000	1798952400000	10:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798948800000	1799035200000	09:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798948800000	1799726400000	09:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798948800000	2144548800000	09:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798948800000	1798916399999	23:59	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798948800000	1798916400000	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Tashkent	1798948800000	1798829999999	23:59	Juma	Жума	Juma	Пятница	Friday
+day	Asia/Tashkent	1798948800000	1798830000000	00:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Tashkent	1798948800000	1798743599999	23:59	Payşanba	Пайшанба	Piyshembi	Четверг	Thursday
+day	Asia/Tashkent	1798948800000	1798743600000	00:00	Juma	Жума	Juma	Пятница	Friday
+day	Asia/Tashkent	1798948800000	1798397999999	23:59	2026-yil 27-dekabr	2026 йил 27 декабр	2026-jıl 27-dekabr	27 декабря 2026 г.	December 27, 2026
+day	Asia/Tashkent	1798948800000	1798398000000	00:00	Duşanba	Душанба	Dúyshembi	Понедельник	Monday
+day	Asia/Tashkent	1798948800000	1798311599999	23:59	2026-yil 26-dekabr	2026 йил 26 декабр	2026-jıl 26-dekabr	26 декабря 2026 г.	December 26, 2026
+day	Asia/Tashkent	1798948800000	1798311600000	00:00	2026-yil 27-dekabr	2026 йил 27 декабр	2026-jıl 27-dekabr	27 декабря 2026 г.	December 27, 2026
+day	UTC	1772409540000	\N		Bugun	Бугун	Búgin	Сегодня	Today
+day	UTC	1772409540000	0	00:00	1970-yil 1-yanvar	1970 йил 1 январ	1970-jıl 1-yanvar	1 января 1970 г.	January 1, 1970
+day	UTC	1772409540000	-1	23:59	1969-yil 31-dekabr	1969 йил 31 декабр	1969-jıl 31-dekabr	31 декабря 1969 г.	December 31, 1969
+day	UTC	1772409540000	951782400000	00:00	2000-yil 29-fevral	2000 йил 29 феврал	2000-jıl 29-fevral	29 февраля 2000 г.	February 29, 2000
+day	UTC	1772409540000	8640000000000000	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	UTC	1772409540000	8640000000000001		Bugun	Бугун	Búgin	Сегодня	Today
+day	UTC	1772409540000	9007199254740991		Bugun	Бугун	Búgin	Сегодня	Today
+day	UTC	1772409540000	1772409540000	23:59	Bugun	Бугун	Búgin	Сегодня	Today
+day	UTC	1772409540000	1772409539999	23:58	Bugun	Бугун	Búgin	Сегодня	Today
+day	UTC	1772409540000	1772405940000	22:59	Bugun	Бугун	Búgin	Сегодня	Today
+day	UTC	1772409540000	1772391540000	18:59	Bugun	Бугун	Búgin	Сегодня	Today
+day	UTC	1772409540000	1772366340000	11:59	Bugun	Бугун	Búgin	Сегодня	Today
+day	UTC	1772409540000	1772326740000	00:59	Bugun	Бугун	Búgin	Сегодня	Today
+day	UTC	1772409540000	1772323140000	23:59	Keça	Кеча	Keshe	Вчера	Yesterday
+day	UTC	1772409540000	1772319540000	22:59	Keça	Кеча	Keshe	Вчера	Yesterday
+day	UTC	1772409540000	1772279940000	11:59	Keça	Кеча	Keshe	Вчера	Yesterday
+day	UTC	1772409540000	1772236740000	23:59	Juma	Жума	Juma	Пятница	Friday
+day	UTC	1772409540000	1772150340000	23:59	Payşanba	Пайшанба	Piyshembi	Четверг	Thursday
+day	UTC	1772409540000	1771977540000	23:59	Seşanba	Сешанба	Siyshembi	Вторник	Tuesday
+day	UTC	1772409540000	1771891140000	23:59	Duşanba	Душанба	Dúyshembi	Понедельник	Monday
+day	UTC	1772409540000	1771847940000	11:59	Duşanba	Душанба	Dúyshembi	Понедельник	Monday
+day	UTC	1772409540000	1771804740000	23:59	22-fevral	22 феврал	22-fevral	22 февраля	February 22
+day	UTC	1772409540000	1771761540000	11:59	22-fevral	22 феврал	22-fevral	22 февраля	February 22
+day	UTC	1772409540000	1771718340000	23:59	21-fevral	21 феврал	21-fevral	21 февраля	February 21
+day	UTC	1772409540000	1769817540000	23:59	30-yanvar	30 январ	30-yanvar	30 января	January 30
+day	UTC	1772409540000	1755129540000	23:59	2025-yil 13-avgust	2025 йил 13 август	2025-jıl 13-avgust	13 августа 2025 г.	August 13, 2025
+day	UTC	1772409540000	1740959940000	23:59	2025-yil 2-mart	2025 йил 2 март	2025-jıl 2-mart	2 марта 2025 г.	March 2, 2025
+day	UTC	1772409540000	1740787140000	23:59	2025-yil 28-fevral	2025 йил 28 феврал	2025-jıl 28-fevral	28 февраля 2025 г.	February 28, 2025
+day	UTC	1772409540000	1513209540000	23:59	2017-yil 13-dekabr	2017 йил 13 декабр	2017-jıl 13-dekabr	13 декабря 2017 г.	December 13, 2017
+day	UTC	1772409540000	1772409540001	23:59	Bugun	Бугун	Búgin	Сегодня	Today
+day	UTC	1772409540000	1772413140000	00:59	Bugun	Бугун	Búgin	Сегодня	Today
+day	UTC	1772409540000	1772495940000	23:59	Bugun	Бугун	Búgin	Сегодня	Today
+day	UTC	1772409540000	1773187140000	23:59	Bugun	Бугун	Búgin	Сегодня	Today
+day	UTC	1772409540000	2118009540000	23:59	Bugun	Бугун	Búgin	Сегодня	Today
+day	UTC	1772409540000	1772323199999	23:59	Keça	Кеча	Keshe	Вчера	Yesterday
+day	UTC	1772409540000	1772323200000	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	UTC	1772409540000	1772236799999	23:59	Juma	Жума	Juma	Пятница	Friday
+day	UTC	1772409540000	1772236800000	00:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	UTC	1772409540000	1772150399999	23:59	Payşanba	Пайшанба	Piyshembi	Четверг	Thursday
+day	UTC	1772409540000	1772150400000	00:00	Juma	Жума	Juma	Пятница	Friday
+day	UTC	1772409540000	1771804799999	23:59	22-fevral	22 феврал	22-fevral	22 февраля	February 22
+day	UTC	1772409540000	1771804800000	00:00	Duşanba	Душанба	Dúyshembi	Понедельник	Monday
+day	UTC	1772409540000	1771718399999	23:59	21-fevral	21 феврал	21-fevral	21 февраля	February 21
+day	UTC	1772409540000	1771718400000	00:00	22-fevral	22 феврал	22-fevral	22 февраля	February 22
+day	America/New_York	1773032400000	\N		Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1773032400000	0	19:00	1969-yil 31-dekabr	1969 йил 31 декабр	1969-jıl 31-dekabr	31 декабря 1969 г.	December 31, 1969
+day	America/New_York	1773032400000	-1	18:59	1969-yil 31-dekabr	1969 йил 31 декабр	1969-jıl 31-dekabr	31 декабря 1969 г.	December 31, 1969
+day	America/New_York	1773032400000	951782400000	19:00	2000-yil 28-fevral	2000 йил 28 феврал	2000-jıl 28-fevral	28 февраля 2000 г.	February 28, 2000
+day	America/New_York	1773032400000	8640000000000000	20:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1773032400000	8640000000000001		Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1773032400000	9007199254740991		Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1773032400000	1773032400000	01:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1773032400000	1773032399999	00:59	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1773032400000	1773028800000	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1773032400000	1773014400000	20:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/New_York	1773032400000	1772989200000	13:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/New_York	1773032400000	1772949600000	01:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/New_York	1773032400000	1772946000000	00:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/New_York	1773032400000	1772942400000	23:00	Şanba	Шанба	Shembi	Суббота	Saturday
+day	America/New_York	1773032400000	1772902800000	12:00	Şanba	Шанба	Shembi	Суббота	Saturday
+day	America/New_York	1773032400000	1772859600000	00:00	Şanba	Шанба	Shembi	Суббота	Saturday
+day	America/New_York	1773032400000	1772773200000	00:00	Juma	Жума	Juma	Пятница	Friday
+day	America/New_York	1773032400000	1772600400000	00:00	Çorşanba	Чоршанба	Sárshembi	Среда	Wednesday
+day	America/New_York	1773032400000	1772514000000	00:00	Seşanba	Сешанба	Siyshembi	Вторник	Tuesday
+day	America/New_York	1773032400000	1772470800000	12:00	2-mart	2 март	2-mart	2 марта	March 2
+day	America/New_York	1773032400000	1772427600000	00:00	2-mart	2 март	2-mart	2 марта	March 2
+day	America/New_York	1773032400000	1772384400000	12:00	1-mart	1 март	1-mart	1 марта	March 1
+day	America/New_York	1773032400000	1772341200000	00:00	1-mart	1 март	1-mart	1 марта	March 1
+day	America/New_York	1773032400000	1770440400000	00:00	7-fevral	7 феврал	7-fevral	7 февраля	February 7
+day	America/New_York	1773032400000	1755752400000	01:00	2025-yil 21-avgust	2025 йил 21 август	2025-jıl 21-avgust	21 августа 2025 г.	August 21, 2025
+day	America/New_York	1773032400000	1741582800000	01:00	2025-yil 10-mart	2025 йил 10 март	2025-jıl 10-mart	10 марта 2025 г.	March 10, 2025
+day	America/New_York	1773032400000	1741410000000	00:00	2025-yil 8-mart	2025 йил 8 март	2025-jıl 8-mart	8 марта 2025 г.	March 8, 2025
+day	America/New_York	1773032400000	1513832400000	00:00	2017-yil 21-dekabr	2017 йил 21 декабр	2017-jıl 21-dekabr	21 декабря 2017 г.	December 21, 2017
+day	America/New_York	1773032400000	1773032400001	01:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1773032400000	1773036000000	02:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1773032400000	1773118800000	01:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1773032400000	1773810000000	01:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1773032400000	2118632400000	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1773032400000	1773028799999	23:59	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/New_York	1773032400000	1773028800000	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1773032400000	1772945999999	23:59	Şanba	Шанба	Shembi	Суббота	Saturday
+day	America/New_York	1773032400000	1772946000000	00:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/New_York	1773032400000	1772859599999	23:59	Juma	Жума	Juma	Пятница	Friday
+day	America/New_York	1773032400000	1772859600000	00:00	Şanba	Шанба	Shembi	Суббота	Saturday
+day	America/New_York	1773032400000	1772513999999	23:59	2-mart	2 март	2-mart	2 марта	March 2
+day	America/New_York	1773032400000	1772514000000	00:00	Seşanba	Сешанба	Siyshembi	Вторник	Tuesday
+day	America/New_York	1773032400000	1772427599999	23:59	1-mart	1 март	1-mart	1 марта	March 1
+day	America/New_York	1773032400000	1772427600000	00:00	2-mart	2 март	2-mart	2 марта	March 2
+day	America/New_York	1793597400000	\N		Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1793597400000	0	19:00	1969-yil 31-dekabr	1969 йил 31 декабр	1969-jıl 31-dekabr	31 декабря 1969 г.	December 31, 1969
+day	America/New_York	1793597400000	-1	18:59	1969-yil 31-dekabr	1969 йил 31 декабр	1969-jıl 31-dekabr	31 декабря 1969 г.	December 31, 1969
+day	America/New_York	1793597400000	951782400000	19:00	2000-yil 28-fevral	2000 йил 28 феврал	2000-jıl 28-fevral	28 февраля 2000 г.	February 28, 2000
+day	America/New_York	1793597400000	8640000000000000	20:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1793597400000	8640000000000001		Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1793597400000	9007199254740991		Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1793597400000	1793597400000	00:30	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1793597400000	1793597399999	00:29	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1793597400000	1793593800000	23:30	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/New_York	1793597400000	1793579400000	19:30	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/New_York	1793597400000	1793554200000	12:30	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/New_York	1793597400000	1793514600000	01:30	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/New_York	1793597400000	1793511000000	01:30	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/New_York	1793597400000	1793507400000	00:30	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/New_York	1793597400000	1793467800000	13:30	Şanba	Шанба	Shembi	Суббота	Saturday
+day	America/New_York	1793597400000	1793424600000	01:30	Şanba	Шанба	Shembi	Суббота	Saturday
+day	America/New_York	1793597400000	1793338200000	01:30	Juma	Жума	Juma	Пятница	Friday
+day	America/New_York	1793597400000	1793165400000	01:30	Çorşanba	Чоршанба	Sárshembi	Среда	Wednesday
+day	America/New_York	1793597400000	1793079000000	01:30	Seşanba	Сешанба	Siyshembi	Вторник	Tuesday
+day	America/New_York	1793597400000	1793035800000	13:30	26-oktabr	26 октябр	26-oktyabr	26 октября	October 26
+day	America/New_York	1793597400000	1792992600000	01:30	26-oktabr	26 октябр	26-oktyabr	26 октября	October 26
+day	America/New_York	1793597400000	1792949400000	13:30	25-oktabr	25 октябр	25-oktyabr	25 октября	October 25
+day	America/New_York	1793597400000	1792906200000	01:30	25-oktabr	25 октябр	25-oktyabr	25 октября	October 25
+day	America/New_York	1793597400000	1791005400000	01:30	3-oktabr	3 октябр	3-oktyabr	3 октября	October 3
+day	America/New_York	1793597400000	1776317400000	01:30	16-aprel	16 апрел	16-aprel	16 апреля	April 16
+day	America/New_York	1793597400000	1762147800000	00:30	2025-yil 3-noyabr	2025 йил 3 ноябр	2025-jıl 3-noyabr	3 ноября 2025 г.	November 3, 2025
+day	America/New_York	1793597400000	1761975000000	01:30	2025-yil 1-noyabr	2025 йил 1 ноябр	2025-jıl 1-noyabr	1 ноября 2025 г.	November 1, 2025
+day	America/New_York	1793597400000	1534397400000	01:30	2018-yil 16-avgust	2018 йил 16 август	2018-jıl 16-avgust	16 августа 2018 г.	August 16, 2018
+day	America/New_York	1793597400000	1793597400001	00:30	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1793597400000	1793601000000	01:30	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1793597400000	1793683800000	00:30	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1793597400000	1794375000000	00:30	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1793597400000	2139197400000	01:30	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1793597400000	1793595599999	23:59	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/New_York	1793597400000	1793595600000	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/New_York	1793597400000	1793505599999	23:59	Şanba	Шанба	Shembi	Суббота	Saturday
+day	America/New_York	1793597400000	1793505600000	00:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/New_York	1793597400000	1793419199999	23:59	Juma	Жума	Juma	Пятница	Friday
+day	America/New_York	1793597400000	1793419200000	00:00	Şanba	Шанба	Shembi	Суббота	Saturday
+day	America/New_York	1793597400000	1793073599999	23:59	26-oktabr	26 октябр	26-oktyabr	26 октября	October 26
+day	America/New_York	1793597400000	1793073600000	00:00	Seşanba	Сешанба	Siyshembi	Вторник	Tuesday
+day	America/New_York	1793597400000	1792987199999	23:59	25-oktabr	25 октябр	25-oktyabr	25 октября	October 25
+day	America/New_York	1793597400000	1792987200000	00:00	26-oktabr	26 октябр	26-oktyabr	26 октября	October 26
+day	America/Sao_Paulo	1541412000000	\N		Bugun	Бугун	Búgin	Сегодня	Today
+day	America/Sao_Paulo	1541412000000	0	21:00	1969-yil 31-dekabr	1969 йил 31 декабр	1969-jıl 31-dekabr	31 декабря 1969 г.	December 31, 1969
+day	America/Sao_Paulo	1541412000000	-1	20:59	1969-yil 31-dekabr	1969 йил 31 декабр	1969-jıl 31-dekabr	31 декабря 1969 г.	December 31, 1969
+day	America/Sao_Paulo	1541412000000	951782400000	21:00	2000-yil 28-fevral	2000 йил 28 феврал	2000-jıl 28-fevral	28 февраля 2000 г.	February 28, 2000
+day	America/Sao_Paulo	1541412000000	8640000000000000	21:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/Sao_Paulo	1541412000000	8640000000000001		Bugun	Бугун	Búgin	Сегодня	Today
+day	America/Sao_Paulo	1541412000000	9007199254740991		Bugun	Бугун	Búgin	Сегодня	Today
+day	America/Sao_Paulo	1541412000000	1541412000000	08:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/Sao_Paulo	1541412000000	1541411999999	07:59	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/Sao_Paulo	1541412000000	1541408400000	07:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/Sao_Paulo	1541412000000	1541394000000	03:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/Sao_Paulo	1541412000000	1541368800000	20:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/Sao_Paulo	1541412000000	1541329200000	09:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/Sao_Paulo	1541412000000	1541325600000	08:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/Sao_Paulo	1541412000000	1541322000000	07:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/Sao_Paulo	1541412000000	1541282400000	19:00	Şanba	Шанба	Shembi	Суббота	Saturday
+day	America/Sao_Paulo	1541412000000	1541239200000	07:00	Şanba	Шанба	Shembi	Суббота	Saturday
+day	America/Sao_Paulo	1541412000000	1541152800000	07:00	Juma	Жума	Juma	Пятница	Friday
+day	America/Sao_Paulo	1541412000000	1540980000000	07:00	Çorşanba	Чоршанба	Sárshembi	Среда	Wednesday
+day	America/Sao_Paulo	1541412000000	1540893600000	07:00	Seşanba	Сешанба	Siyshembi	Вторник	Tuesday
+day	America/Sao_Paulo	1541412000000	1540850400000	19:00	29-oktabr	29 октябр	29-oktyabr	29 октября	October 29
+day	America/Sao_Paulo	1541412000000	1540807200000	07:00	29-oktabr	29 октябр	29-oktyabr	29 октября	October 29
+day	America/Sao_Paulo	1541412000000	1540764000000	19:00	28-oktabr	28 октябр	28-oktyabr	28 октября	October 28
+day	America/Sao_Paulo	1541412000000	1540720800000	07:00	28-oktabr	28 октябр	28-oktyabr	28 октября	October 28
+day	America/Sao_Paulo	1541412000000	1538820000000	07:00	6-oktabr	6 октябр	6-oktyabr	6 октября	October 6
+day	America/Sao_Paulo	1541412000000	1524132000000	07:00	19-aprel	19 апрел	19-aprel	19 апреля	April 19
+day	America/Sao_Paulo	1541412000000	1509962400000	08:00	2017-yil 6-noyabr	2017 йил 6 ноябр	2017-jıl 6-noyabr	6 ноября 2017 г.	November 6, 2017
+day	America/Sao_Paulo	1541412000000	1509789600000	08:00	2017-yil 4-noyabr	2017 йил 4 ноябр	2017-jıl 4-noyabr	4 ноября 2017 г.	November 4, 2017
+day	America/Sao_Paulo	1541412000000	1282212000000	07:00	2010-yil 19-avgust	2010 йил 19 август	2010-jıl 19-avgust	19 августа 2010 г.	August 19, 2010
+day	America/Sao_Paulo	1541412000000	1541412000001	08:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/Sao_Paulo	1541412000000	1541415600000	09:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/Sao_Paulo	1541412000000	1541498400000	08:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/Sao_Paulo	1541412000000	1542189600000	08:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/Sao_Paulo	1541412000000	1887012000000	07:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/Sao_Paulo	1541412000000	1541383199999	23:59	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/Sao_Paulo	1541412000000	1541383200000	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	America/Sao_Paulo	1541412000000	1541300399999	23:59	Şanba	Шанба	Shembi	Суббота	Saturday
+day	America/Sao_Paulo	1541412000000	1541300400000	01:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	America/Sao_Paulo	1541412000000	1541213999999	23:59	Juma	Жума	Juma	Пятница	Friday
+day	America/Sao_Paulo	1541412000000	1541214000000	00:00	Şanba	Шанба	Shembi	Суббота	Saturday
+day	America/Sao_Paulo	1541412000000	1540868399999	23:59	29-oktabr	29 октябр	29-oktyabr	29 октября	October 29
+day	America/Sao_Paulo	1541412000000	1540868400000	00:00	Seşanba	Сешанба	Siyshembi	Вторник	Tuesday
+day	America/Sao_Paulo	1541412000000	1540781999999	23:59	28-oktabr	28 октябр	28-oktyabr	28 октября	October 28
+day	America/Sao_Paulo	1541412000000	1540782000000	00:00	29-oktabr	29 октябр	29-oktyabr	29 октября	October 29
+day	Australia/Lord_Howe	1775424600000	\N		Bugun	Бугун	Búgin	Сегодня	Today
+day	Australia/Lord_Howe	1775424600000	0	10:00	1970-yil 1-yanvar	1970 йил 1 январ	1970-jıl 1-yanvar	1 января 1970 г.	January 1, 1970
+day	Australia/Lord_Howe	1775424600000	-1	09:59	1970-yil 1-yanvar	1970 йил 1 январ	1970-jıl 1-yanvar	1 января 1970 г.	January 1, 1970
+day	Australia/Lord_Howe	1775424600000	951782400000	11:00	2000-yil 29-fevral	2000 йил 29 феврал	2000-jıl 29-fevral	29 февраля 2000 г.	February 29, 2000
+day	Australia/Lord_Howe	1775424600000	8640000000000000	10:30	Bugun	Бугун	Búgin	Сегодня	Today
+day	Australia/Lord_Howe	1775424600000	8640000000000001		Bugun	Бугун	Búgin	Сегодня	Today
+day	Australia/Lord_Howe	1775424600000	9007199254740991		Bugun	Бугун	Búgin	Сегодня	Today
+day	Australia/Lord_Howe	1775424600000	1775424600000	08:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Australia/Lord_Howe	1775424600000	1775424599999	07:59	Bugun	Бугун	Búgin	Сегодня	Today
+day	Australia/Lord_Howe	1775424600000	1775421000000	07:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Australia/Lord_Howe	1775424600000	1775406600000	03:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Australia/Lord_Howe	1775424600000	1775381400000	20:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Australia/Lord_Howe	1775424600000	1775341800000	09:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Australia/Lord_Howe	1775424600000	1775338200000	08:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Australia/Lord_Howe	1775424600000	1775334600000	07:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Australia/Lord_Howe	1775424600000	1775295000000	20:30	Şanba	Шанба	Shembi	Суббота	Saturday
+day	Australia/Lord_Howe	1775424600000	1775251800000	08:30	Şanba	Шанба	Shembi	Суббота	Saturday
+day	Australia/Lord_Howe	1775424600000	1775165400000	08:30	Juma	Жума	Juma	Пятница	Friday
+day	Australia/Lord_Howe	1775424600000	1774992600000	08:30	Çorşanba	Чоршанба	Sárshembi	Среда	Wednesday
+day	Australia/Lord_Howe	1775424600000	1774906200000	08:30	Seşanba	Сешанба	Siyshembi	Вторник	Tuesday
+day	Australia/Lord_Howe	1775424600000	1774863000000	20:30	30-mart	30 март	30-mart	30 марта	March 30
+day	Australia/Lord_Howe	1775424600000	1774819800000	08:30	30-mart	30 март	30-mart	30 марта	March 30
+day	Australia/Lord_Howe	1775424600000	1774776600000	20:30	29-mart	29 март	29-mart	29 марта	March 29
+day	Australia/Lord_Howe	1775424600000	1774733400000	08:30	29-mart	29 март	29-mart	29 марта	March 29
+day	Australia/Lord_Howe	1775424600000	1772832600000	08:30	7-mart	7 март	7-mart	7 марта	March 7
+day	Australia/Lord_Howe	1775424600000	1758144600000	08:00	2025-yil 18-sentabr	2025 йил 18 сентябр	2025-jıl 18-sentyabr	18 сентября 2025 г.	September 18, 2025
+day	Australia/Lord_Howe	1775424600000	1743975000000	08:00	2025-yil 7-aprel	2025 йил 7 апрел	2025-jıl 7-aprel	7 апреля 2025 г.	April 7, 2025
+day	Australia/Lord_Howe	1775424600000	1743802200000	08:30	2025-yil 5-aprel	2025 йил 5 апрел	2025-jıl 5-aprel	5 апреля 2025 г.	April 5, 2025
+day	Australia/Lord_Howe	1775424600000	1516224600000	08:30	2018-yil 18-yanvar	2018 йил 18 январ	2018-jıl 18-yanvar	18 января 2018 г.	January 18, 2018
+day	Australia/Lord_Howe	1775424600000	1775424600001	08:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Australia/Lord_Howe	1775424600000	1775428200000	09:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Australia/Lord_Howe	1775424600000	1775511000000	08:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Australia/Lord_Howe	1775424600000	1776202200000	08:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Australia/Lord_Howe	1775424600000	2121024600000	08:30	Bugun	Бугун	Búgin	Сегодня	Today
+day	Australia/Lord_Howe	1775424600000	1775395799999	23:59	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Australia/Lord_Howe	1775424600000	1775395800000	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Australia/Lord_Howe	1775424600000	1775307599999	23:59	Şanba	Шанба	Shembi	Суббота	Saturday
+day	Australia/Lord_Howe	1775424600000	1775307600000	00:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Australia/Lord_Howe	1775424600000	1775221199999	23:59	Juma	Жума	Juma	Пятница	Friday
+day	Australia/Lord_Howe	1775424600000	1775221200000	00:00	Şanba	Шанба	Shembi	Суббота	Saturday
+day	Australia/Lord_Howe	1775424600000	1774875599999	23:59	30-mart	30 март	30-mart	30 марта	March 30
+day	Australia/Lord_Howe	1775424600000	1774875600000	00:00	Seşanba	Сешанба	Siyshembi	Вторник	Tuesday
+day	Australia/Lord_Howe	1775424600000	1774789199999	23:59	29-mart	29 март	29-mart	29 марта	March 29
+day	Australia/Lord_Howe	1775424600000	1774789200000	00:00	30-mart	30 март	30-mart	30 марта	March 30
+day	Pacific/Apia	1325275200000	\N		Bugun	Бугун	Búgin	Сегодня	Today
+day	Pacific/Apia	1325275200000	0	13:00	1969-yil 31-dekabr	1969 йил 31 декабр	1969-jıl 31-dekabr	31 декабря 1969 г.	December 31, 1969
+day	Pacific/Apia	1325275200000	-1	12:59	1969-yil 31-dekabr	1969 йил 31 декабр	1969-jıl 31-dekabr	31 декабря 1969 г.	December 31, 1969
+day	Pacific/Apia	1325275200000	951782400000	13:00	2000-yil 28-fevral	2000 йил 28 феврал	2000-jıl 28-fevral	28 февраля 2000 г.	February 28, 2000
+day	Pacific/Apia	1325275200000	8640000000000000	13:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Pacific/Apia	1325275200000	8640000000000001		Bugun	Бугун	Búgin	Сегодня	Today
+day	Pacific/Apia	1325275200000	9007199254740991		Bugun	Бугун	Búgin	Сегодня	Today
+day	Pacific/Apia	1325275200000	1325275200000	10:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Pacific/Apia	1325275200000	1325275199999	09:59	Bugun	Бугун	Búgin	Сегодня	Today
+day	Pacific/Apia	1325275200000	1325271600000	09:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Pacific/Apia	1325275200000	1325257200000	05:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Pacific/Apia	1325275200000	1325232000000	22:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Pacific/Apia	1325275200000	1325192400000	11:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Pacific/Apia	1325275200000	1325188800000	10:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Pacific/Apia	1325275200000	1325185200000	09:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Pacific/Apia	1325275200000	1325145600000	22:00	Çorşanba	Чоршанба	Sárshembi	Среда	Wednesday
+day	Pacific/Apia	1325275200000	1325102400000	10:00	Çorşanba	Чоршанба	Sárshembi	Среда	Wednesday
+day	Pacific/Apia	1325275200000	1325016000000	10:00	Seşanba	Сешанба	Siyshembi	Вторник	Tuesday
+day	Pacific/Apia	1325275200000	1324843200000	10:00	Yakşanba	Якшанба	Ekshembi	Воскресенье	Sunday
+day	Pacific/Apia	1325275200000	1324756800000	10:00	Şanba	Шанба	Shembi	Суббота	Saturday
+day	Pacific/Apia	1325275200000	1324713600000	22:00	23-dekabr	23 декабр	23-dekabr	23 декабря	December 23
+day	Pacific/Apia	1325275200000	1324670400000	10:00	23-dekabr	23 декабр	23-dekabr	23 декабря	December 23
+day	Pacific/Apia	1325275200000	1324627200000	22:00	22-dekabr	22 декабр	22-dekabr	22 декабря	December 22
+day	Pacific/Apia	1325275200000	1324584000000	10:00	22-dekabr	22 декабр	22-dekabr	22 декабря	December 22
+day	Pacific/Apia	1325275200000	1322683200000	10:00	30-noyabr	30 ноябр	30-noyabr	30 ноября	November 30
+day	Pacific/Apia	1325275200000	1307995200000	09:00	13-iyun	13 июн	13-iyun	13 июня	June 13
+day	Pacific/Apia	1325275200000	1293825600000	10:00	2010-yil 31-dekabr	2010 йил 31 декабр	2010-jıl 31-dekabr	31 декабря 2010 г.	December 31, 2010
+day	Pacific/Apia	1325275200000	1293652800000	10:00	2010-yil 29-dekabr	2010 йил 29 декабр	2010-jıl 29-dekabr	29 декабря 2010 г.	December 29, 2010
+day	Pacific/Apia	1325275200000	1066075200000	09:00	2003-yil 13-oktabr	2003 йил 13 октябр	2003-jıl 13-oktyabr	13 октября 2003 г.	October 13, 2003
+day	Pacific/Apia	1325275200000	1325275200001	10:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Pacific/Apia	1325275200000	1325278800000	11:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Pacific/Apia	1325275200000	1325361600000	10:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Pacific/Apia	1325275200000	1326052800000	10:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Pacific/Apia	1325275200000	1670875200000	09:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Pacific/Apia	1325275200000	1325239199999	23:59	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Pacific/Apia	1325275200000	1325239200000	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Pacific/Apia	1325275200000	1325239199999	23:59	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Pacific/Apia	1325275200000	1325239200000	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Pacific/Apia	1325275200000	1325152799999	23:59	Çorşanba	Чоршанба	Sárshembi	Среда	Wednesday
+day	Pacific/Apia	1325275200000	1325152800000	00:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Pacific/Apia	1325275200000	1324807199999	23:59	Şanba	Шанба	Shembi	Суббота	Saturday
+day	Pacific/Apia	1325275200000	1324807200000	00:00	Yakşanba	Якшанба	Ekshembi	Воскресенье	Sunday
+day	Pacific/Apia	1325275200000	1324720799999	23:59	23-dekabr	23 декабр	23-dekabr	23 декабря	December 23
+day	Pacific/Apia	1325275200000	1324720800000	00:00	Şanba	Шанба	Shembi	Суббота	Saturday
+day	Asia/Kathmandu	1709144160000	\N		Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Kathmandu	1709144160000	0	05:30	1970-yil 1-yanvar	1970 йил 1 январ	1970-jıl 1-yanvar	1 января 1970 г.	January 1, 1970
+day	Asia/Kathmandu	1709144160000	-1	05:29	1970-yil 1-yanvar	1970 йил 1 январ	1970-jıl 1-yanvar	1 января 1970 г.	January 1, 1970
+day	Asia/Kathmandu	1709144160000	951782400000	05:45	2000-yil 29-fevral	2000 йил 29 феврал	2000-jıl 29-fevral	29 февраля 2000 г.	February 29, 2000
+day	Asia/Kathmandu	1709144160000	8640000000000000	05:45	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Kathmandu	1709144160000	8640000000000001		Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Kathmandu	1709144160000	9007199254740991		Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Kathmandu	1709144160000	1709144160000	00:01	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Kathmandu	1709144160000	1709144159999	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Kathmandu	1709144160000	1709140560000	23:01	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Kathmandu	1709144160000	1709126160000	19:01	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Kathmandu	1709144160000	1709100960000	12:01	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Kathmandu	1709144160000	1709061360000	01:01	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Kathmandu	1709144160000	1709057760000	00:01	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Kathmandu	1709144160000	1709054160000	23:01	Seşanba	Сешанба	Siyshembi	Вторник	Tuesday
+day	Asia/Kathmandu	1709144160000	1709014560000	12:01	Seşanba	Сешанба	Siyshembi	Вторник	Tuesday
+day	Asia/Kathmandu	1709144160000	1708971360000	00:01	Seşanba	Сешанба	Siyshembi	Вторник	Tuesday
+day	Asia/Kathmandu	1709144160000	1708884960000	00:01	Duşanba	Душанба	Dúyshembi	Понедельник	Monday
+day	Asia/Kathmandu	1709144160000	1708712160000	00:01	Şanba	Шанба	Shembi	Суббота	Saturday
+day	Asia/Kathmandu	1709144160000	1708625760000	00:01	Juma	Жума	Juma	Пятница	Friday
+day	Asia/Kathmandu	1709144160000	1708582560000	12:01	22-fevral	22 феврал	22-fevral	22 февраля	February 22
+day	Asia/Kathmandu	1709144160000	1708539360000	00:01	22-fevral	22 феврал	22-fevral	22 февраля	February 22
+day	Asia/Kathmandu	1709144160000	1708496160000	12:01	21-fevral	21 феврал	21-fevral	21 февраля	February 21
+day	Asia/Kathmandu	1709144160000	1708452960000	00:01	21-fevral	21 феврал	21-fevral	21 февраля	February 21
+day	Asia/Kathmandu	1709144160000	1706552160000	00:01	30-yanvar	30 январ	30-yanvar	30 января	January 30
+day	Asia/Kathmandu	1709144160000	1691864160000	00:01	2023-yil 13-avgust	2023 йил 13 август	2023-jıl 13-avgust	13 августа 2023 г.	August 13, 2023
+day	Asia/Kathmandu	1709144160000	1677694560000	00:01	2023-yil 2-mart	2023 йил 2 март	2023-jıl 2-mart	2 марта 2023 г.	March 2, 2023
+day	Asia/Kathmandu	1709144160000	1677521760000	00:01	2023-yil 28-fevral	2023 йил 28 феврал	2023-jıl 28-fevral	28 февраля 2023 г.	February 28, 2023
+day	Asia/Kathmandu	1709144160000	1449944160000	00:01	2015-yil 13-dekabr	2015 йил 13 декабр	2015-jıl 13-dekabr	13 декабря 2015 г.	December 13, 2015
+day	Asia/Kathmandu	1709144160000	1709144160001	00:01	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Kathmandu	1709144160000	1709147760000	01:01	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Kathmandu	1709144160000	1709230560000	00:01	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Kathmandu	1709144160000	1709921760000	00:01	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Kathmandu	1709144160000	2054744160000	00:01	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Kathmandu	1709144160000	1709144099999	23:59	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Kathmandu	1709144160000	1709144100000	00:00	Bugun	Бугун	Búgin	Сегодня	Today
+day	Asia/Kathmandu	1709144160000	1709057699999	23:59	Seşanba	Сешанба	Siyshembi	Вторник	Tuesday
+day	Asia/Kathmandu	1709144160000	1709057700000	00:00	Keça	Кеча	Keshe	Вчера	Yesterday
+day	Asia/Kathmandu	1709144160000	1708971299999	23:59	Duşanba	Душанба	Dúyshembi	Понедельник	Monday
+day	Asia/Kathmandu	1709144160000	1708971300000	00:00	Seşanba	Сешанба	Siyshembi	Вторник	Tuesday
+day	Asia/Kathmandu	1709144160000	1708625699999	23:59	22-fevral	22 феврал	22-fevral	22 февраля	February 22
+day	Asia/Kathmandu	1709144160000	1708625700000	00:00	Juma	Жума	Juma	Пятница	Friday
+day	Asia/Kathmandu	1709144160000	1708539299999	23:59	21-fevral	21 феврал	21-fevral	21 февраля	February 21
+day	Asia/Kathmandu	1709144160000	1708539300000	00:00	22-fevral	22 феврал	22-fevral	22 февраля	February 22
+recent	usual	content://d/1	2_5287.pdf		5000	1766735280000
+recent	usual	content://d/2	100%_YANGI Oʻquv reja.docx		82944	1766731680000
+recent	usual	content://org.telegram.messenger.provider/media/1.pdf	tg.pdf		9	1766731680000
+recent	usual	content://d/3	ҲИСОБОТ.xlsx		2516582	1766663280000
+recent	usual	content://d/4	kelajak.txt		10	1769327280000
+recent	usual	content://d/5	shahar şahar.md		0	1766562480000
+recent	usual	content://d/6	rasm	image/jpeg	77	1766216880000
+recent	usual	content://d/7	Taqdimot.pptx		-1	1765957680000
+recent	usual	content://d/8	eski.doc		3	1732175280000
+recent	usual	content://d/9	vaqtsiz.zip		3	\N
+recent	usual	content://d/10	kecha yana.pdf		1	1766659680000
+recent	usual	content://d/11	arxiv.tar.gz		1	1765957680000
+favourite	usual	a	copy/a	content://d/1	2_5287.pdf	Ijara ŞARTNOMASI		5000	1766735280000
+favourite	usual	b	content://d/1		2_5287.pdf	Ikkinçi nom		5000	1766735279999
+favourite	usual	c	content://d/2		reja.docx	\N		1	1
+favourite	usual	d	x	content://d/2	reja.docx	Keyingi reja		1	1
+favourite	usual	e	content://d/3		ҲИСОБОТ.xlsx			2516582	1
+favourite	usual	f	y	content://org.telegram.messenger.provider/media/1.pdf	papka/tg.rasm.jpg	\N		9	1
+position	usual	2_5287.pdf|5000	1	0.5	6	0.03	12
+position	usual	100%_YANGI Oʻquv reja.docx|82944	1	0.004	\N	\N	\N
+position	usual	ҲИСОБОТ.xlsx|2516582	1	0.7	\N	\N	\N
+position	usual	shahar şahar.md|0	1	0.999	\N	\N	\N
+position	usual	Taqdimot.pptx|-1	1	0.02	\N	\N	\N
+position	usual	eski.doc|3	1	0.285	\N	\N	\N
+position	usual	kecha yana.pdf|1	1	0.2	0	0.5	\N
+position	usual	reja.docx|1	1	0.0251	\N	\N	\N
+position	usual	papka/tg.rasm.jpg|9	1	0.3	\N	\N	\N
+home	usual	uz	Asia/Tashkent	1766735280000		# Bugun\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 12:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 11:48\n3 | TXT | kelajak.txt | Matn · 10 B | 12:48\n8 | ZIP | vaqtsiz.zip | Arxiv · 3 B | \n# Keça\n2* | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 16:48\n9 | PDF | kecha yana.pdf | PDF · 1-betda qolgansiz | 15:48\n# Çorşanba\n4 | MD | shahar şahar.md | Matn · 99% öqilgan | 12:48\n# Şanba\n5 | RASM | rasm | Rasm · 77 B | 12:48\n# 17-dekabr\n6 | PPTX | Taqdimot.pptx | PowerPoint · 2% öqilgan | 12:48\n10 | GZ | arxiv.tar.gz | Arxiv · 1 B | 12:48\n# 2024-yil 21-noyabr\n7 | DOC | eski.doc | Word · 28% öqilgan | 12:48	a | PDF | Ijara ŞARTNOMASI\nb | PDF | Ikkinçi nom\nc | DOCX | reja\nd | DOCX | Keyingi reja\ne | XLSX | ҲИСОБОТ\nf | JPG | tg.rasm
+home	usual	uz	Asia/Tashkent	1766735280000	   	# Bugun\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 12:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 11:48\n3 | TXT | kelajak.txt | Matn · 10 B | 12:48\n8 | ZIP | vaqtsiz.zip | Arxiv · 3 B | \n# Keça\n2* | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 16:48\n9 | PDF | kecha yana.pdf | PDF · 1-betda qolgansiz | 15:48\n# Çorşanba\n4 | MD | shahar şahar.md | Matn · 99% öqilgan | 12:48\n# Şanba\n5 | RASM | rasm | Rasm · 77 B | 12:48\n# 17-dekabr\n6 | PPTX | Taqdimot.pptx | PowerPoint · 2% öqilgan | 12:48\n10 | GZ | arxiv.tar.gz | Arxiv · 1 B | 12:48\n# 2024-yil 21-noyabr\n7 | DOC | eski.doc | Word · 28% öqilgan | 12:48	a | PDF | Ijara ŞARTNOMASI\nb | PDF | Ikkinçi nom\nc | DOCX | reja\nd | DOCX | Keyingi reja\ne | XLSX | ҲИСОБОТ\nf | JPG | tg.rasm
+home	usual	uz	Asia/Tashkent	1766735280000	 şartnoma 	# Bugun\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 12:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 
+home	usual	uz	Asia/Tashkent	1766735280000	ikkinçi		b | PDF | Ikkinçi nom | PDF · 7 / 12-betda qolgansiz | 
+home	usual	uz	Asia/Tashkent	1766735280000	keyingi		d | DOCX | Keyingi reja | Word · 3% öqilgan | 
+home	usual	uz	Asia/Tashkent	1766735280000	5287	# Bugun\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 12:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | \nb | PDF | Ikkinçi nom | PDF · 7 / 12-betda qolgansiz | 
+home	usual	uz	Asia/Tashkent	1766735280000	o'QUV	# Bugun\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 11:48	
+home	usual	uz	Asia/Tashkent	1766735280000	oʻquv	# Bugun\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 11:48	
+home	usual	uz	Asia/Tashkent	1766735280000	O‘QUV	# Bugun\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 11:48	
+home	usual	uz	Asia/Tashkent	1766735280000	ҳисоб	# Keça\n2* | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 16:48	e | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 
+home	usual	uz	Asia/Tashkent	1766735280000	ҲИСОБ	# Keça\n2* | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 16:48	e | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 
+home	usual	uz	Asia/Tashkent	1766735280000	%_	# Bugun\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 11:48	
+home	usual	uz	Asia/Tashkent	1766735280000	%	# Bugun\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 11:48	
+home	usual	uz	Asia/Tashkent	1766735280000	yöq		
+home	usual	uz	Asia/Tashkent	1766735280000	telegram		
+home	usual	uz	Asia/Tashkent	1766735280000	pdf	# Bugun\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 12:48\n# Keça\n9 | PDF | kecha yana.pdf | PDF · 1-betda qolgansiz | 15:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | \nb | PDF | Ikkinçi nom | PDF · 7 / 12-betda qolgansiz | 
+home	usual	uz	Asia/Tashkent	1766735280000	PDF	# Bugun\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 12:48\n# Keça\n9 | PDF | kecha yana.pdf | PDF · 1-betda qolgansiz | 15:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | \nb | PDF | Ikkinçi nom | PDF · 7 / 12-betda qolgansiz | 
+home	usual	uz	Asia/Tashkent	1766735280000	\ufeffpdf\ufeff	# Bugun\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 12:48\n# Keça\n9 | PDF | kecha yana.pdf | PDF · 1-betda qolgansiz | 15:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | \nb | PDF | Ikkinçi nom | PDF · 7 / 12-betda qolgansiz | 
+home	usual	uz	Asia/Tashkent	1766735280000	\u00a0pdf\u3000	# Bugun\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 12:48\n# Keça\n9 | PDF | kecha yana.pdf | PDF · 1-betda qolgansiz | 15:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | \nb | PDF | Ikkinçi nom | PDF · 7 / 12-betda qolgansiz | 
+home	usual	uz	Asia/Tashkent	1766735280000	\u001cpdf		
+home	usual	uz	Asia/Tashkent	1766735280000	\u0085pdf		
+home	usual	uz	Asia/Tashkent	1766735280000	\u2028pdf	# Bugun\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 12:48\n# Keça\n9 | PDF | kecha yana.pdf | PDF · 1-betda qolgansiz | 15:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | \nb | PDF | Ikkinçi nom | PDF · 7 / 12-betda qolgansiz | 
+home	usual	uz	Asia/Tashkent	1766735280000	\u200bpdf		
+home	usual	uz	Asia/Tashkent	1766735280000	şahar	# Çorşanba\n4 | MD | shahar şahar.md | Matn · 99% öqilgan | 12:48	
+home	usual	uz	Asia/Tashkent	1766735280000	SHAHAR	# Çorşanba\n4 | MD | shahar şahar.md | Matn · 99% öqilgan | 12:48	
+home	usual	uz	Asia/Tashkent	1766735280000	shahar ş	# Çorşanba\n4 | MD | shahar şahar.md | Matn · 99% öqilgan | 12:48	
+home	usual	uz	Asia/Tashkent	1766735280000	nom	# Bugun\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 12:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | \nb | PDF | Ikkinçi nom | PDF · 7 / 12-betda qolgansiz | 
+home	usual	uz	Asia/Tashkent	1766735280000	{n}		
+home	usual	uz	Asia/Tashkent	1766735280000	<b>		
+home	usual	uz	Asia/Tashkent	1766735280000	.	# Bugun\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 12:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 11:48\n3 | TXT | kelajak.txt | Matn · 10 B | 12:48\n8 | ZIP | vaqtsiz.zip | Arxiv · 3 B | \n# Keça\n2* | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 16:48\n9 | PDF | kecha yana.pdf | PDF · 1-betda qolgansiz | 15:48\n# Çorşanba\n4 | MD | shahar şahar.md | Matn · 99% öqilgan | 12:48\n# 17-dekabr\n6 | PPTX | Taqdimot.pptx | PowerPoint · 2% öqilgan | 12:48\n10 | GZ | arxiv.tar.gz | Arxiv · 1 B | 12:48\n# 2024-yil 21-noyabr\n7 | DOC | eski.doc | Word · 28% öqilgan | 12:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | \nb | PDF | Ikkinçi nom | PDF · 7 / 12-betda qolgansiz | \nc | DOCX | reja.docx | Word · 3% öqilgan | \nd | DOCX | Keyingi reja | Word · 3% öqilgan | \ne | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | \nf | JPG | papka/tg.rasm.jpg | Rasm · 9 B | 
+home	usual	uz	Asia/Tashkent	1766735280000	\u0000		
+home	usual	uz	America/New_York	1766821680000		# Keça\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 02:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 01:48\n# Payşanba\n2* | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 06:48\n9 | PDF | kecha yana.pdf | PDF · 1-betda qolgansiz | 05:48\n# Bugun\n3 | TXT | kelajak.txt | Matn · 10 B | 02:48\n8 | ZIP | vaqtsiz.zip | Arxiv · 3 B | \n# Çorşanba\n4 | MD | shahar şahar.md | Matn · 99% öqilgan | 02:48\n# 20-dekabr\n5 | RASM | rasm | Rasm · 77 B | 02:48\n# 17-dekabr\n6 | PPTX | Taqdimot.pptx | PowerPoint · 2% öqilgan | 02:48\n10 | GZ | arxiv.tar.gz | Arxiv · 1 B | 02:48\n# 2024-yil 21-noyabr\n7 | DOC | eski.doc | Word · 28% öqilgan | 02:48	a | PDF | Ijara ŞARTNOMASI\nb | PDF | Ikkinçi nom\nc | DOCX | reja\nd | DOCX | Keyingi reja\ne | XLSX | ҲИСОБОТ\nf | JPG | tg.rasm
+home	usual	uz	America/New_York	1766821680000	   	# Keça\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 02:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 01:48\n# Payşanba\n2* | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 06:48\n9 | PDF | kecha yana.pdf | PDF · 1-betda qolgansiz | 05:48\n# Bugun\n3 | TXT | kelajak.txt | Matn · 10 B | 02:48\n8 | ZIP | vaqtsiz.zip | Arxiv · 3 B | \n# Çorşanba\n4 | MD | shahar şahar.md | Matn · 99% öqilgan | 02:48\n# 20-dekabr\n5 | RASM | rasm | Rasm · 77 B | 02:48\n# 17-dekabr\n6 | PPTX | Taqdimot.pptx | PowerPoint · 2% öqilgan | 02:48\n10 | GZ | arxiv.tar.gz | Arxiv · 1 B | 02:48\n# 2024-yil 21-noyabr\n7 | DOC | eski.doc | Word · 28% öqilgan | 02:48	a | PDF | Ijara ŞARTNOMASI\nb | PDF | Ikkinçi nom\nc | DOCX | reja\nd | DOCX | Keyingi reja\ne | XLSX | ҲИСОБОТ\nf | JPG | tg.rasm
+home	usual	uz	America/New_York	1766821680000	 şartnoma 	# Keça\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 02:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 
+home	usual	uz	America/New_York	1766821680000	ikkinçi		b | PDF | Ikkinçi nom | PDF · 7 / 12-betda qolgansiz | 
+home	usual	uz	America/New_York	1766821680000	keyingi		d | DOCX | Keyingi reja | Word · 3% öqilgan | 
+home	usual	uz	America/New_York	1766821680000	5287	# Keça\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 02:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | \nb | PDF | Ikkinçi nom | PDF · 7 / 12-betda qolgansiz | 
+home	usual	uz	America/New_York	1766821680000	o'QUV	# Keça\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 01:48	
+home	usual	uz	America/New_York	1766821680000	oʻquv	# Keça\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 01:48	
+home	usual	uz	America/New_York	1766821680000	O‘QUV	# Keça\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 01:48	
+home	usual	uz	America/New_York	1766821680000	ҳисоб	# Payşanba\n2* | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 06:48	e | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 
+home	usual	uz	America/New_York	1766821680000	ҲИСОБ	# Payşanba\n2* | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 06:48	e | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 
+home	usual	uz	America/New_York	1766821680000	%_	# Keça\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 01:48	
+home	usual	uz	America/New_York	1766821680000	%	# Keça\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 01:48	
+home	usual	uz	America/New_York	1766821680000	yöq		
+home	usual	uz	America/New_York	1766821680000	telegram		
+home	usual	uz	America/New_York	1766821680000	pdf	# Keça\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 02:48\n# Payşanba\n9 | PDF | kecha yana.pdf | PDF · 1-betda qolgansiz | 05:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | \nb | PDF | Ikkinçi nom | PDF · 7 / 12-betda qolgansiz | 
+home	usual	uz	America/New_York	1766821680000	PDF	# Keça\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 02:48\n# Payşanba\n9 | PDF | kecha yana.pdf | PDF · 1-betda qolgansiz | 05:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | \nb | PDF | Ikkinçi nom | PDF · 7 / 12-betda qolgansiz | 
+home	usual	uz	America/New_York	1766821680000	\ufeffpdf\ufeff	# Keça\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 02:48\n# Payşanba\n9 | PDF | kecha yana.pdf | PDF · 1-betda qolgansiz | 05:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | \nb | PDF | Ikkinçi nom | PDF · 7 / 12-betda qolgansiz | 
+home	usual	uz	America/New_York	1766821680000	\u00a0pdf\u3000	# Keça\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 02:48\n# Payşanba\n9 | PDF | kecha yana.pdf | PDF · 1-betda qolgansiz | 05:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | \nb | PDF | Ikkinçi nom | PDF · 7 / 12-betda qolgansiz | 
+home	usual	uz	America/New_York	1766821680000	\u001cpdf		
+home	usual	uz	America/New_York	1766821680000	\u0085pdf		
+home	usual	uz	America/New_York	1766821680000	\u2028pdf	# Keça\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 02:48\n# Payşanba\n9 | PDF | kecha yana.pdf | PDF · 1-betda qolgansiz | 05:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | \nb | PDF | Ikkinçi nom | PDF · 7 / 12-betda qolgansiz | 
+home	usual	uz	America/New_York	1766821680000	\u200bpdf		
+home	usual	uz	America/New_York	1766821680000	şahar	# Çorşanba\n4 | MD | shahar şahar.md | Matn · 99% öqilgan | 02:48	
+home	usual	uz	America/New_York	1766821680000	SHAHAR	# Çorşanba\n4 | MD | shahar şahar.md | Matn · 99% öqilgan | 02:48	
+home	usual	uz	America/New_York	1766821680000	shahar ş	# Çorşanba\n4 | MD | shahar şahar.md | Matn · 99% öqilgan | 02:48	
+home	usual	uz	America/New_York	1766821680000	nom	# Keça\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 02:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | \nb | PDF | Ikkinçi nom | PDF · 7 / 12-betda qolgansiz | 
+home	usual	uz	America/New_York	1766821680000	{n}		
+home	usual	uz	America/New_York	1766821680000	<b>		
+home	usual	uz	America/New_York	1766821680000	.	# Keça\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | 02:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 01:48\n# Payşanba\n2* | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 06:48\n9 | PDF | kecha yana.pdf | PDF · 1-betda qolgansiz | 05:48\n# Bugun\n3 | TXT | kelajak.txt | Matn · 10 B | 02:48\n8 | ZIP | vaqtsiz.zip | Arxiv · 3 B | \n# Çorşanba\n4 | MD | shahar şahar.md | Matn · 99% öqilgan | 02:48\n# 17-dekabr\n6 | PPTX | Taqdimot.pptx | PowerPoint · 2% öqilgan | 02:48\n10 | GZ | arxiv.tar.gz | Arxiv · 1 B | 02:48\n# 2024-yil 21-noyabr\n7 | DOC | eski.doc | Word · 28% öqilgan | 02:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-betda qolgansiz | \nb | PDF | Ikkinçi nom | PDF · 7 / 12-betda qolgansiz | \nc | DOCX | reja.docx | Word · 3% öqilgan | \nd | DOCX | Keyingi reja | Word · 3% öqilgan | \ne | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | \nf | JPG | papka/tg.rasm.jpg | Rasm · 9 B | 
+home	usual	uz	America/New_York	1766821680000	\u0000		
+home	usual	uzc	Asia/Tashkent	1766735280000		# Бугун\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-бетда қолгансиз | 12:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 11:48\n3 | TXT | kelajak.txt | Матн · 10 B | 12:48\n8 | ZIP | vaqtsiz.zip | Архив · 3 B | \n# Кеча\n2* | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 16:48\n9 | PDF | kecha yana.pdf | PDF · 1-бетда қолгансиз | 15:48\n# Чоршанба\n4 | MD | shahar şahar.md | Матн · 99% ўқилган | 12:48\n# Шанба\n5 | RASM | rasm | Расм · 77 B | 12:48\n# 17 декабр\n6 | PPTX | Taqdimot.pptx | PowerPoint · 2% ўқилган | 12:48\n10 | GZ | arxiv.tar.gz | Архив · 1 B | 12:48\n# 2024 йил 21 ноябр\n7 | DOC | eski.doc | Word · 28% ўқилган | 12:48	a | PDF | Ijara ŞARTNOMASI\nb | PDF | Ikkinçi nom\nc | DOCX | reja\nd | DOCX | Keyingi reja\ne | XLSX | ҲИСОБОТ\nf | JPG | tg.rasm
+home	usual	uzc	Asia/Tashkent	1766735280000	a	# Бугун\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-бетда қолгансиз | 12:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 11:48\n3 | TXT | kelajak.txt | Матн · 10 B | 12:48\n8 | ZIP | vaqtsiz.zip | Архив · 3 B | \n# Чоршанба\n4 | MD | shahar şahar.md | Матн · 99% ўқилган | 12:48\n# Шанба\n5 | RASM | rasm | Расм · 77 B | 12:48\n# 17 декабр\n6 | PPTX | Taqdimot.pptx | PowerPoint · 2% ўқилган | 12:48\n10 | GZ | arxiv.tar.gz | Архив · 1 B | 12:48\n# Кеча\n9 | PDF | kecha yana.pdf | PDF · 1-бетда қолгансиз | 15:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-бетда қолгансиз | \nc | DOCX | reja.docx | Word · 3% ўқилган | \nd | DOCX | Keyingi reja | Word · 3% ўқилган | \nf | JPG | papka/tg.rasm.jpg | Расм · 9 B | 
+home	usual	uzc	America/New_York	1766821680000		# Кеча\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-бетда қолгансиз | 02:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 01:48\n# Пайшанба\n2* | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 06:48\n9 | PDF | kecha yana.pdf | PDF · 1-бетда қолгансиз | 05:48\n# Бугун\n3 | TXT | kelajak.txt | Матн · 10 B | 02:48\n8 | ZIP | vaqtsiz.zip | Архив · 3 B | \n# Чоршанба\n4 | MD | shahar şahar.md | Матн · 99% ўқилган | 02:48\n# 20 декабр\n5 | RASM | rasm | Расм · 77 B | 02:48\n# 17 декабр\n6 | PPTX | Taqdimot.pptx | PowerPoint · 2% ўқилган | 02:48\n10 | GZ | arxiv.tar.gz | Архив · 1 B | 02:48\n# 2024 йил 21 ноябр\n7 | DOC | eski.doc | Word · 28% ўқилган | 02:48	a | PDF | Ijara ŞARTNOMASI\nb | PDF | Ikkinçi nom\nc | DOCX | reja\nd | DOCX | Keyingi reja\ne | XLSX | ҲИСОБОТ\nf | JPG | tg.rasm
+home	usual	uzc	America/New_York	1766821680000	a	# Кеча\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-бетда қолгансиз | 02:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 01:48\n# Бугун\n3 | TXT | kelajak.txt | Матн · 10 B | 02:48\n8 | ZIP | vaqtsiz.zip | Архив · 3 B | \n# Чоршанба\n4 | MD | shahar şahar.md | Матн · 99% ўқилган | 02:48\n# 20 декабр\n5 | RASM | rasm | Расм · 77 B | 02:48\n# 17 декабр\n6 | PPTX | Taqdimot.pptx | PowerPoint · 2% ўқилган | 02:48\n10 | GZ | arxiv.tar.gz | Архив · 1 B | 02:48\n# Пайшанба\n9 | PDF | kecha yana.pdf | PDF · 1-бетда қолгансиз | 05:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-бетда қолгансиз | \nc | DOCX | reja.docx | Word · 3% ўқилган | \nd | DOCX | Keyingi reja | Word · 3% ўқилган | \nf | JPG | papka/tg.rasm.jpg | Расм · 9 B | 
+home	usual	kaa	Asia/Tashkent	1766735280000		# Búgin\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-bette qalǵansız | 12:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 11:48\n3 | TXT | kelajak.txt | Tekst · 10 B | 12:48\n8 | ZIP | vaqtsiz.zip | Arxiv · 3 B | \n# Keshe\n2* | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 16:48\n9 | PDF | kecha yana.pdf | PDF · 1-bette qalǵansız | 15:48\n# Sárshembi\n4 | MD | shahar şahar.md | Tekst · 99% oqılǵan | 12:48\n# Shembi\n5 | RASM | rasm | Súwret · 77 B | 12:48\n# 17-dekabr\n6 | PPTX | Taqdimot.pptx | PowerPoint · 2% oqılǵan | 12:48\n10 | GZ | arxiv.tar.gz | Arxiv · 1 B | 12:48\n# 2024-jıl 21-noyabr\n7 | DOC | eski.doc | Word · 28% oqılǵan | 12:48	a | PDF | Ijara ŞARTNOMASI\nb | PDF | Ikkinçi nom\nc | DOCX | reja\nd | DOCX | Keyingi reja\ne | XLSX | ҲИСОБОТ\nf | JPG | tg.rasm
+home	usual	kaa	Asia/Tashkent	1766735280000	a	# Búgin\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-bette qalǵansız | 12:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 11:48\n3 | TXT | kelajak.txt | Tekst · 10 B | 12:48\n8 | ZIP | vaqtsiz.zip | Arxiv · 3 B | \n# Sárshembi\n4 | MD | shahar şahar.md | Tekst · 99% oqılǵan | 12:48\n# Shembi\n5 | RASM | rasm | Súwret · 77 B | 12:48\n# 17-dekabr\n6 | PPTX | Taqdimot.pptx | PowerPoint · 2% oqılǵan | 12:48\n10 | GZ | arxiv.tar.gz | Arxiv · 1 B | 12:48\n# Keshe\n9 | PDF | kecha yana.pdf | PDF · 1-bette qalǵansız | 15:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-bette qalǵansız | \nc | DOCX | reja.docx | Word · 3% oqılǵan | \nd | DOCX | Keyingi reja | Word · 3% oqılǵan | \nf | JPG | papka/tg.rasm.jpg | Súwret · 9 B | 
+home	usual	kaa	America/New_York	1766821680000		# Keshe\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-bette qalǵansız | 02:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 01:48\n# Piyshembi\n2* | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 06:48\n9 | PDF | kecha yana.pdf | PDF · 1-bette qalǵansız | 05:48\n# Búgin\n3 | TXT | kelajak.txt | Tekst · 10 B | 02:48\n8 | ZIP | vaqtsiz.zip | Arxiv · 3 B | \n# Sárshembi\n4 | MD | shahar şahar.md | Tekst · 99% oqılǵan | 02:48\n# 20-dekabr\n5 | RASM | rasm | Súwret · 77 B | 02:48\n# 17-dekabr\n6 | PPTX | Taqdimot.pptx | PowerPoint · 2% oqılǵan | 02:48\n10 | GZ | arxiv.tar.gz | Arxiv · 1 B | 02:48\n# 2024-jıl 21-noyabr\n7 | DOC | eski.doc | Word · 28% oqılǵan | 02:48	a | PDF | Ijara ŞARTNOMASI\nb | PDF | Ikkinçi nom\nc | DOCX | reja\nd | DOCX | Keyingi reja\ne | XLSX | ҲИСОБОТ\nf | JPG | tg.rasm
+home	usual	kaa	America/New_York	1766821680000	a	# Keshe\n0* | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-bette qalǵansız | 02:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 01:48\n# Búgin\n3 | TXT | kelajak.txt | Tekst · 10 B | 02:48\n8 | ZIP | vaqtsiz.zip | Arxiv · 3 B | \n# Sárshembi\n4 | MD | shahar şahar.md | Tekst · 99% oqılǵan | 02:48\n# 20-dekabr\n5 | RASM | rasm | Súwret · 77 B | 02:48\n# 17-dekabr\n6 | PPTX | Taqdimot.pptx | PowerPoint · 2% oqılǵan | 02:48\n10 | GZ | arxiv.tar.gz | Arxiv · 1 B | 02:48\n# Piyshembi\n9 | PDF | kecha yana.pdf | PDF · 1-bette qalǵansız | 05:48	a | PDF | Ijara ŞARTNOMASI | PDF · 7 / 12-bette qalǵansız | \nc | DOCX | reja.docx | Word · 3% oqılǵan | \nd | DOCX | Keyingi reja | Word · 3% oqılǵan | \nf | JPG | papka/tg.rasm.jpg | Súwret · 9 B | 
+home	usual	ru	Asia/Tashkent	1766735280000		# Сегодня\n0* | PDF | Ijara ŞARTNOMASI | PDF · Остановились на стр. 7 из 12 | 12:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 11:48\n3 | TXT | kelajak.txt | Текст · 10 B | 12:48\n8 | ZIP | vaqtsiz.zip | Архив · 3 B | \n# Вчера\n2* | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 16:48\n9 | PDF | kecha yana.pdf | PDF · Остановились на стр. 1 | 15:48\n# Среда\n4 | MD | shahar şahar.md | Текст · Прочитано 99% | 12:48\n# Суббота\n5 | RASM | rasm | Рисунок · 77 B | 12:48\n# 17 декабря\n6 | PPTX | Taqdimot.pptx | PowerPoint · Прочитано 2% | 12:48\n10 | GZ | arxiv.tar.gz | Архив · 1 B | 12:48\n# 21 ноября 2024 г.\n7 | DOC | eski.doc | Word · Прочитано 28% | 12:48	a | PDF | Ijara ŞARTNOMASI\nb | PDF | Ikkinçi nom\nc | DOCX | reja\nd | DOCX | Keyingi reja\ne | XLSX | ҲИСОБОТ\nf | JPG | tg.rasm
+home	usual	ru	Asia/Tashkent	1766735280000	a	# Сегодня\n0* | PDF | Ijara ŞARTNOMASI | PDF · Остановились на стр. 7 из 12 | 12:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 11:48\n3 | TXT | kelajak.txt | Текст · 10 B | 12:48\n8 | ZIP | vaqtsiz.zip | Архив · 3 B | \n# Среда\n4 | MD | shahar şahar.md | Текст · Прочитано 99% | 12:48\n# Суббота\n5 | RASM | rasm | Рисунок · 77 B | 12:48\n# 17 декабря\n6 | PPTX | Taqdimot.pptx | PowerPoint · Прочитано 2% | 12:48\n10 | GZ | arxiv.tar.gz | Архив · 1 B | 12:48\n# Вчера\n9 | PDF | kecha yana.pdf | PDF · Остановились на стр. 1 | 15:48	a | PDF | Ijara ŞARTNOMASI | PDF · Остановились на стр. 7 из 12 | \nc | DOCX | reja.docx | Word · Прочитано 3% | \nd | DOCX | Keyingi reja | Word · Прочитано 3% | \nf | JPG | papka/tg.rasm.jpg | Рисунок · 9 B | 
+home	usual	ru	America/New_York	1766821680000		# Вчера\n0* | PDF | Ijara ŞARTNOMASI | PDF · Остановились на стр. 7 из 12 | 02:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 01:48\n# Четверг\n2* | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 06:48\n9 | PDF | kecha yana.pdf | PDF · Остановились на стр. 1 | 05:48\n# Сегодня\n3 | TXT | kelajak.txt | Текст · 10 B | 02:48\n8 | ZIP | vaqtsiz.zip | Архив · 3 B | \n# Среда\n4 | MD | shahar şahar.md | Текст · Прочитано 99% | 02:48\n# 20 декабря\n5 | RASM | rasm | Рисунок · 77 B | 02:48\n# 17 декабря\n6 | PPTX | Taqdimot.pptx | PowerPoint · Прочитано 2% | 02:48\n10 | GZ | arxiv.tar.gz | Архив · 1 B | 02:48\n# 21 ноября 2024 г.\n7 | DOC | eski.doc | Word · Прочитано 28% | 02:48	a | PDF | Ijara ŞARTNOMASI\nb | PDF | Ikkinçi nom\nc | DOCX | reja\nd | DOCX | Keyingi reja\ne | XLSX | ҲИСОБОТ\nf | JPG | tg.rasm
+home	usual	ru	America/New_York	1766821680000	a	# Вчера\n0* | PDF | Ijara ŞARTNOMASI | PDF · Остановились на стр. 7 из 12 | 02:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 01:48\n# Сегодня\n3 | TXT | kelajak.txt | Текст · 10 B | 02:48\n8 | ZIP | vaqtsiz.zip | Архив · 3 B | \n# Среда\n4 | MD | shahar şahar.md | Текст · Прочитано 99% | 02:48\n# 20 декабря\n5 | RASM | rasm | Рисунок · 77 B | 02:48\n# 17 декабря\n6 | PPTX | Taqdimot.pptx | PowerPoint · Прочитано 2% | 02:48\n10 | GZ | arxiv.tar.gz | Архив · 1 B | 02:48\n# Четверг\n9 | PDF | kecha yana.pdf | PDF · Остановились на стр. 1 | 05:48	a | PDF | Ijara ŞARTNOMASI | PDF · Остановились на стр. 7 из 12 | \nc | DOCX | reja.docx | Word · Прочитано 3% | \nd | DOCX | Keyingi reja | Word · Прочитано 3% | \nf | JPG | papka/tg.rasm.jpg | Рисунок · 9 B | 
+home	usual	en	Asia/Tashkent	1766735280000		# Today\n0* | PDF | Ijara ŞARTNOMASI | PDF · Stopped at page 7 of 12 | 12:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 11:48\n3 | TXT | kelajak.txt | Text · 10 B | 12:48\n8 | ZIP | vaqtsiz.zip | Archive · 3 B | \n# Yesterday\n2* | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 16:48\n9 | PDF | kecha yana.pdf | PDF · Stopped at page 1 | 15:48\n# Wednesday\n4 | MD | shahar şahar.md | Text · 99% read | 12:48\n# Saturday\n5 | RASM | rasm | Picture · 77 B | 12:48\n# December 17\n6 | PPTX | Taqdimot.pptx | PowerPoint · 2% read | 12:48\n10 | GZ | arxiv.tar.gz | Archive · 1 B | 12:48\n# November 21, 2024\n7 | DOC | eski.doc | Word · 28% read | 12:48	a | PDF | Ijara ŞARTNOMASI\nb | PDF | Ikkinçi nom\nc | DOCX | reja\nd | DOCX | Keyingi reja\ne | XLSX | ҲИСОБОТ\nf | JPG | tg.rasm
+home	usual	en	Asia/Tashkent	1766735280000	a	# Today\n0* | PDF | Ijara ŞARTNOMASI | PDF · Stopped at page 7 of 12 | 12:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 11:48\n3 | TXT | kelajak.txt | Text · 10 B | 12:48\n8 | ZIP | vaqtsiz.zip | Archive · 3 B | \n# Wednesday\n4 | MD | shahar şahar.md | Text · 99% read | 12:48\n# Saturday\n5 | RASM | rasm | Picture · 77 B | 12:48\n# December 17\n6 | PPTX | Taqdimot.pptx | PowerPoint · 2% read | 12:48\n10 | GZ | arxiv.tar.gz | Archive · 1 B | 12:48\n# Yesterday\n9 | PDF | kecha yana.pdf | PDF · Stopped at page 1 | 15:48	a | PDF | Ijara ŞARTNOMASI | PDF · Stopped at page 7 of 12 | \nc | DOCX | reja.docx | Word · 3% read | \nd | DOCX | Keyingi reja | Word · 3% read | \nf | JPG | papka/tg.rasm.jpg | Picture · 9 B | 
+home	usual	en	America/New_York	1766821680000		# Yesterday\n0* | PDF | Ijara ŞARTNOMASI | PDF · Stopped at page 7 of 12 | 02:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 01:48\n# Thursday\n2* | XLSX | ҲИСОБОТ.xlsx | Excel · 2,4 MB | 06:48\n9 | PDF | kecha yana.pdf | PDF · Stopped at page 1 | 05:48\n# Today\n3 | TXT | kelajak.txt | Text · 10 B | 02:48\n8 | ZIP | vaqtsiz.zip | Archive · 3 B | \n# Wednesday\n4 | MD | shahar şahar.md | Text · 99% read | 02:48\n# December 20\n5 | RASM | rasm | Picture · 77 B | 02:48\n# December 17\n6 | PPTX | Taqdimot.pptx | PowerPoint · 2% read | 02:48\n10 | GZ | arxiv.tar.gz | Archive · 1 B | 02:48\n# November 21, 2024\n7 | DOC | eski.doc | Word · 28% read | 02:48	a | PDF | Ijara ŞARTNOMASI\nb | PDF | Ikkinçi nom\nc | DOCX | reja\nd | DOCX | Keyingi reja\ne | XLSX | ҲИСОБОТ\nf | JPG | tg.rasm
+home	usual	en	America/New_York	1766821680000	a	# Yesterday\n0* | PDF | Ijara ŞARTNOMASI | PDF · Stopped at page 7 of 12 | 02:48\n1* | DOCX | 100%_YANGI Oʻquv reja.docx | Word · 81 KB | 01:48\n# Today\n3 | TXT | kelajak.txt | Text · 10 B | 02:48\n8 | ZIP | vaqtsiz.zip | Archive · 3 B | \n# Wednesday\n4 | MD | shahar şahar.md | Text · 99% read | 02:48\n# December 20\n5 | RASM | rasm | Picture · 77 B | 02:48\n# December 17\n6 | PPTX | Taqdimot.pptx | PowerPoint · 2% read | 02:48\n10 | GZ | arxiv.tar.gz | Archive · 1 B | 02:48\n# Thursday\n9 | PDF | kecha yana.pdf | PDF · Stopped at page 1 | 05:48	a | PDF | Ijara ŞARTNOMASI | PDF · Stopped at page 7 of 12 | \nc | DOCX | reja.docx | Word · 3% read | \nd | DOCX | Keyingi reja | Word · 3% read | \nf | JPG | papka/tg.rasm.jpg | Picture · 9 B | 
+allowed	usual	2_5287.pdf|5000\npapka/tg.rasm.jpg|9\nrasm|77\nreja.docx|1\nҲИСОБОТ.xlsx|2516582
+recent	hostile	content://h/1	<b>"&amp;'.pdf		1	1766735280000
+recent	hostile	content://h/2	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx		1	1766735279999
+recent	hostile	content://h/3	gpj.\u202eexe	image/x	1	1766735279998
+recent	hostile	content://h/4	😀 {p} / {n} \\ $&.txt		1	1766735279997
+recent	hostile	content://h/5		image/png	1	1766735279996
+recent	hostile	content://h/6	a|0		0	1766735279995
+recent	hostile	content://h/7	constructor		1	1766735279994
+recent	hostile	content://h/8	uç\u2028qator\u0000.png		1	1766735279993
+recent	hostile	content://org.telegram.x/9	tg.png		1	1766735279992
+favourite	hostile	"><x	content://h/1		<b>"&amp;'.pdf	{n}</span><b>		1	1
+favourite	hostile	k	content://h/9	arc:a.zip/b.png		\N	image/png	0	1
+position	hostile	a|0|0	1	1	1	0	\N
+position	hostile	😀 {p} / {n} \\ $&.txt|1	1	0.5	\N	\N	\N
+position	hostile	<b>"&amp;'.pdf|1	1	0	2	0	1
+home	hostile	uz	Asia/Tashkent	1766735280000		# Bugun\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 12:48\n1 | DOCX | nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx | Word · 1 B | 12:47\n2 | RASM | gpj.\u202eexe | Rasm · 1 B | 12:47\n3 | TXT | 😀 {p} / {n} \\ $&.txt | Matn · 50% öqilgan | 12:47\n4 | RASM |  | Rasm · 1 B | 12:47\n5 | FAYL | a|0 | Fayl · 2-betda qolgansiz | 12:47\n6 | FAYL | constructor | Fayl · 1 B | 12:47\n7 | PNG | uç\u2028qator\u0000.png | Rasm · 1 B | 12:47	"><x | PDF | {n}</span><b>\nk | RASM | 
+home	hostile	uz	Asia/Tashkent	1766735280000	   	# Bugun\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 12:48\n1 | DOCX | nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx | Word · 1 B | 12:47\n2 | RASM | gpj.\u202eexe | Rasm · 1 B | 12:47\n3 | TXT | 😀 {p} / {n} \\ $&.txt | Matn · 50% öqilgan | 12:47\n4 | RASM |  | Rasm · 1 B | 12:47\n5 | FAYL | a|0 | Fayl · 2-betda qolgansiz | 12:47\n6 | FAYL | constructor | Fayl · 1 B | 12:47\n7 | PNG | uç\u2028qator\u0000.png | Rasm · 1 B | 12:47	"><x | PDF | {n}</span><b>\nk | RASM | 
+home	hostile	uz	Asia/Tashkent	1766735280000	 şartnoma 		
+home	hostile	uz	Asia/Tashkent	1766735280000	ikkinçi		
+home	hostile	uz	Asia/Tashkent	1766735280000	keyingi		
+home	hostile	uz	Asia/Tashkent	1766735280000	5287		
+home	hostile	uz	Asia/Tashkent	1766735280000	o'QUV		
+home	hostile	uz	Asia/Tashkent	1766735280000	oʻquv		
+home	hostile	uz	Asia/Tashkent	1766735280000	O‘QUV		
+home	hostile	uz	Asia/Tashkent	1766735280000	ҳисоб		
+home	hostile	uz	Asia/Tashkent	1766735280000	ҲИСОБ		
+home	hostile	uz	Asia/Tashkent	1766735280000	%_		
+home	hostile	uz	Asia/Tashkent	1766735280000	%		
+home	hostile	uz	Asia/Tashkent	1766735280000	yöq		
+home	hostile	uz	Asia/Tashkent	1766735280000	telegram		
+home	hostile	uz	Asia/Tashkent	1766735280000	pdf	# Bugun\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 12:48	"><x | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 
+home	hostile	uz	Asia/Tashkent	1766735280000	PDF	# Bugun\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 12:48	"><x | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 
+home	hostile	uz	Asia/Tashkent	1766735280000	\ufeffpdf\ufeff	# Bugun\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 12:48	"><x | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 
+home	hostile	uz	Asia/Tashkent	1766735280000	\u00a0pdf\u3000	# Bugun\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 12:48	"><x | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 
+home	hostile	uz	Asia/Tashkent	1766735280000	\u001cpdf		
+home	hostile	uz	Asia/Tashkent	1766735280000	\u0085pdf		
+home	hostile	uz	Asia/Tashkent	1766735280000	\u2028pdf	# Bugun\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 12:48	"><x | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 
+home	hostile	uz	Asia/Tashkent	1766735280000	\u200bpdf		
+home	hostile	uz	Asia/Tashkent	1766735280000	şahar		
+home	hostile	uz	Asia/Tashkent	1766735280000	SHAHAR		
+home	hostile	uz	Asia/Tashkent	1766735280000	shahar ş		
+home	hostile	uz	Asia/Tashkent	1766735280000	nom		
+home	hostile	uz	Asia/Tashkent	1766735280000	{n}	# Bugun\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 12:48\n3 | TXT | 😀 {p} / {n} \\ $&.txt | Matn · 50% öqilgan | 12:47	"><x | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 
+home	hostile	uz	Asia/Tashkent	1766735280000	<b>	# Bugun\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 12:48	"><x | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 
+home	hostile	uz	Asia/Tashkent	1766735280000	.	# Bugun\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 12:48\n1 | DOCX | nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx | Word · 1 B | 12:47\n2 | RASM | gpj.\u202eexe | Rasm · 1 B | 12:47\n3 | TXT | 😀 {p} / {n} \\ $&.txt | Matn · 50% öqilgan | 12:47\n7 | PNG | uç\u2028qator\u0000.png | Rasm · 1 B | 12:47	"><x | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 
+home	hostile	uz	Asia/Tashkent	1766735280000	\u0000	# Bugun\n7 | PNG | uç\u2028qator\u0000.png | Rasm · 1 B | 12:47	
+home	hostile	uz	America/New_York	1766821680000		# Keça\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 02:48\n1 | DOCX | nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx | Word · 1 B | 02:47\n2 | RASM | gpj.\u202eexe | Rasm · 1 B | 02:47\n3 | TXT | 😀 {p} / {n} \\ $&.txt | Matn · 50% öqilgan | 02:47\n4 | RASM |  | Rasm · 1 B | 02:47\n5 | FAYL | a|0 | Fayl · 2-betda qolgansiz | 02:47\n6 | FAYL | constructor | Fayl · 1 B | 02:47\n7 | PNG | uç\u2028qator\u0000.png | Rasm · 1 B | 02:47	"><x | PDF | {n}</span><b>\nk | RASM | 
+home	hostile	uz	America/New_York	1766821680000	   	# Keça\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 02:48\n1 | DOCX | nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx | Word · 1 B | 02:47\n2 | RASM | gpj.\u202eexe | Rasm · 1 B | 02:47\n3 | TXT | 😀 {p} / {n} \\ $&.txt | Matn · 50% öqilgan | 02:47\n4 | RASM |  | Rasm · 1 B | 02:47\n5 | FAYL | a|0 | Fayl · 2-betda qolgansiz | 02:47\n6 | FAYL | constructor | Fayl · 1 B | 02:47\n7 | PNG | uç\u2028qator\u0000.png | Rasm · 1 B | 02:47	"><x | PDF | {n}</span><b>\nk | RASM | 
+home	hostile	uz	America/New_York	1766821680000	 şartnoma 		
+home	hostile	uz	America/New_York	1766821680000	ikkinçi		
+home	hostile	uz	America/New_York	1766821680000	keyingi		
+home	hostile	uz	America/New_York	1766821680000	5287		
+home	hostile	uz	America/New_York	1766821680000	o'QUV		
+home	hostile	uz	America/New_York	1766821680000	oʻquv		
+home	hostile	uz	America/New_York	1766821680000	O‘QUV		
+home	hostile	uz	America/New_York	1766821680000	ҳисоб		
+home	hostile	uz	America/New_York	1766821680000	ҲИСОБ		
+home	hostile	uz	America/New_York	1766821680000	%_		
+home	hostile	uz	America/New_York	1766821680000	%		
+home	hostile	uz	America/New_York	1766821680000	yöq		
+home	hostile	uz	America/New_York	1766821680000	telegram		
+home	hostile	uz	America/New_York	1766821680000	pdf	# Keça\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 02:48	"><x | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 
+home	hostile	uz	America/New_York	1766821680000	PDF	# Keça\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 02:48	"><x | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 
+home	hostile	uz	America/New_York	1766821680000	\ufeffpdf\ufeff	# Keça\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 02:48	"><x | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 
+home	hostile	uz	America/New_York	1766821680000	\u00a0pdf\u3000	# Keça\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 02:48	"><x | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 
+home	hostile	uz	America/New_York	1766821680000	\u001cpdf		
+home	hostile	uz	America/New_York	1766821680000	\u0085pdf		
+home	hostile	uz	America/New_York	1766821680000	\u2028pdf	# Keça\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 02:48	"><x | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 
+home	hostile	uz	America/New_York	1766821680000	\u200bpdf		
+home	hostile	uz	America/New_York	1766821680000	şahar		
+home	hostile	uz	America/New_York	1766821680000	SHAHAR		
+home	hostile	uz	America/New_York	1766821680000	shahar ş		
+home	hostile	uz	America/New_York	1766821680000	nom		
+home	hostile	uz	America/New_York	1766821680000	{n}	# Keça\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 02:48\n3 | TXT | 😀 {p} / {n} \\ $&.txt | Matn · 50% öqilgan | 02:47	"><x | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 
+home	hostile	uz	America/New_York	1766821680000	<b>	# Keça\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 02:48	"><x | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 
+home	hostile	uz	America/New_York	1766821680000	.	# Keça\n0* | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 02:48\n1 | DOCX | nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx | Word · 1 B | 02:47\n2 | RASM | gpj.\u202eexe | Rasm · 1 B | 02:47\n3 | TXT | 😀 {p} / {n} \\ $&.txt | Matn · 50% öqilgan | 02:47\n7 | PNG | uç\u2028qator\u0000.png | Rasm · 1 B | 02:47	"><x | PDF | {n}</span><b> | PDF · 3-betda qolgansiz | 
+home	hostile	uz	America/New_York	1766821680000	\u0000	# Keça\n7 | PNG | uç\u2028qator\u0000.png | Rasm · 1 B | 02:47	
+home	hostile	uzc	Asia/Tashkent	1766735280000		# Бугун\n0* | PDF | {n}</span><b> | PDF · 3-бетда қолгансиз | 12:48\n1 | DOCX | nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx | Word · 1 B | 12:47\n2 | RASM | gpj.\u202eexe | Расм · 1 B | 12:47\n3 | TXT | 😀 {p} / {n} \\ $&.txt | Матн · 50% ўқилган | 12:47\n4 | RASM |  | Расм · 1 B | 12:47\n5 | FAYL | a|0 | Файл · 2-бетда қолгансиз | 12:47\n6 | FAYL | constructor | Файл · 1 B | 12:47\n7 | PNG | uç\u2028qator\u0000.png | Расм · 1 B | 12:47	"><x | PDF | {n}</span><b>\nk | RASM | 
+home	hostile	uzc	Asia/Tashkent	1766735280000	a	# Бугун\n0* | PDF | {n}</span><b> | PDF · 3-бетда қолгансиз | 12:48\n5 | FAYL | a|0 | Файл · 2-бетда қолгансиз | 12:47\n7 | PNG | uç\u2028qator\u0000.png | Расм · 1 B | 12:47	"><x | PDF | {n}</span><b> | PDF · 3-бетда қолгансиз | 
+home	hostile	uzc	America/New_York	1766821680000		# Кеча\n0* | PDF | {n}</span><b> | PDF · 3-бетда қолгансиз | 02:48\n1 | DOCX | nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx | Word · 1 B | 02:47\n2 | RASM | gpj.\u202eexe | Расм · 1 B | 02:47\n3 | TXT | 😀 {p} / {n} \\ $&.txt | Матн · 50% ўқилган | 02:47\n4 | RASM |  | Расм · 1 B | 02:47\n5 | FAYL | a|0 | Файл · 2-бетда қолгансиз | 02:47\n6 | FAYL | constructor | Файл · 1 B | 02:47\n7 | PNG | uç\u2028qator\u0000.png | Расм · 1 B | 02:47	"><x | PDF | {n}</span><b>\nk | RASM | 
+home	hostile	uzc	America/New_York	1766821680000	a	# Кеча\n0* | PDF | {n}</span><b> | PDF · 3-бетда қолгансиз | 02:48\n5 | FAYL | a|0 | Файл · 2-бетда қолгансиз | 02:47\n7 | PNG | uç\u2028qator\u0000.png | Расм · 1 B | 02:47	"><x | PDF | {n}</span><b> | PDF · 3-бетда қолгансиз | 
+home	hostile	kaa	Asia/Tashkent	1766735280000		# Búgin\n0* | PDF | {n}</span><b> | PDF · 3-bette qalǵansız | 12:48\n1 | DOCX | nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx | Word · 1 B | 12:47\n2 | RASM | gpj.\u202eexe | Súwret · 1 B | 12:47\n3 | TXT | 😀 {p} / {n} \\ $&.txt | Tekst · 50% oqılǵan | 12:47\n4 | RASM |  | Súwret · 1 B | 12:47\n5 | FAYL | a|0 | Fayl · 2-bette qalǵansız | 12:47\n6 | FAYL | constructor | Fayl · 1 B | 12:47\n7 | PNG | uç\u2028qator\u0000.png | Súwret · 1 B | 12:47	"><x | PDF | {n}</span><b>\nk | RASM | 
+home	hostile	kaa	Asia/Tashkent	1766735280000	a	# Búgin\n0* | PDF | {n}</span><b> | PDF · 3-bette qalǵansız | 12:48\n5 | FAYL | a|0 | Fayl · 2-bette qalǵansız | 12:47\n7 | PNG | uç\u2028qator\u0000.png | Súwret · 1 B | 12:47	"><x | PDF | {n}</span><b> | PDF · 3-bette qalǵansız | 
+home	hostile	kaa	America/New_York	1766821680000		# Keshe\n0* | PDF | {n}</span><b> | PDF · 3-bette qalǵansız | 02:48\n1 | DOCX | nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx | Word · 1 B | 02:47\n2 | RASM | gpj.\u202eexe | Súwret · 1 B | 02:47\n3 | TXT | 😀 {p} / {n} \\ $&.txt | Tekst · 50% oqılǵan | 02:47\n4 | RASM |  | Súwret · 1 B | 02:47\n5 | FAYL | a|0 | Fayl · 2-bette qalǵansız | 02:47\n6 | FAYL | constructor | Fayl · 1 B | 02:47\n7 | PNG | uç\u2028qator\u0000.png | Súwret · 1 B | 02:47	"><x | PDF | {n}</span><b>\nk | RASM | 
+home	hostile	kaa	America/New_York	1766821680000	a	# Keshe\n0* | PDF | {n}</span><b> | PDF · 3-bette qalǵansız | 02:48\n5 | FAYL | a|0 | Fayl · 2-bette qalǵansız | 02:47\n7 | PNG | uç\u2028qator\u0000.png | Súwret · 1 B | 02:47	"><x | PDF | {n}</span><b> | PDF · 3-bette qalǵansız | 
+home	hostile	ru	Asia/Tashkent	1766735280000		# Сегодня\n0* | PDF | {n}</span><b> | PDF · Остановились на стр. 3 | 12:48\n1 | DOCX | nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx | Word · 1 B | 12:47\n2 | RASM | gpj.\u202eexe | Рисунок · 1 B | 12:47\n3 | TXT | 😀 {p} / {n} \\ $&.txt | Текст · Прочитано 50% | 12:47\n4 | RASM |  | Рисунок · 1 B | 12:47\n5 | FAYL | a|0 | Файл · Остановились на стр. 2 | 12:47\n6 | FAYL | constructor | Файл · 1 B | 12:47\n7 | PNG | uç\u2028qator\u0000.png | Рисунок · 1 B | 12:47	"><x | PDF | {n}</span><b>\nk | RASM | 
+home	hostile	ru	Asia/Tashkent	1766735280000	a	# Сегодня\n0* | PDF | {n}</span><b> | PDF · Остановились на стр. 3 | 12:48\n5 | FAYL | a|0 | Файл · Остановились на стр. 2 | 12:47\n7 | PNG | uç\u2028qator\u0000.png | Рисунок · 1 B | 12:47	"><x | PDF | {n}</span><b> | PDF · Остановились на стр. 3 | 
+home	hostile	ru	America/New_York	1766821680000		# Вчера\n0* | PDF | {n}</span><b> | PDF · Остановились на стр. 3 | 02:48\n1 | DOCX | nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx | Word · 1 B | 02:47\n2 | RASM | gpj.\u202eexe | Рисунок · 1 B | 02:47\n3 | TXT | 😀 {p} / {n} \\ $&.txt | Текст · Прочитано 50% | 02:47\n4 | RASM |  | Рисунок · 1 B | 02:47\n5 | FAYL | a|0 | Файл · Остановились на стр. 2 | 02:47\n6 | FAYL | constructor | Файл · 1 B | 02:47\n7 | PNG | uç\u2028qator\u0000.png | Рисунок · 1 B | 02:47	"><x | PDF | {n}</span><b>\nk | RASM | 
+home	hostile	ru	America/New_York	1766821680000	a	# Вчера\n0* | PDF | {n}</span><b> | PDF · Остановились на стр. 3 | 02:48\n5 | FAYL | a|0 | Файл · Остановились на стр. 2 | 02:47\n7 | PNG | uç\u2028qator\u0000.png | Рисунок · 1 B | 02:47	"><x | PDF | {n}</span><b> | PDF · Остановились на стр. 3 | 
+home	hostile	en	Asia/Tashkent	1766735280000		# Today\n0* | PDF | {n}</span><b> | PDF · Stopped at page 3 | 12:48\n1 | DOCX | nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx | Word · 1 B | 12:47\n2 | RASM | gpj.\u202eexe | Picture · 1 B | 12:47\n3 | TXT | 😀 {p} / {n} \\ $&.txt | Text · 50% read | 12:47\n4 | RASM |  | Picture · 1 B | 12:47\n5 | FAYL | a|0 | File · Stopped at page 2 | 12:47\n6 | FAYL | constructor | File · 1 B | 12:47\n7 | PNG | uç\u2028qator\u0000.png | Picture · 1 B | 12:47	"><x | PDF | {n}</span><b>\nk | RASM | 
+home	hostile	en	Asia/Tashkent	1766735280000	a	# Today\n0* | PDF | {n}</span><b> | PDF · Stopped at page 3 | 12:48\n5 | FAYL | a|0 | File · Stopped at page 2 | 12:47\n7 | PNG | uç\u2028qator\u0000.png | Picture · 1 B | 12:47	"><x | PDF | {n}</span><b> | PDF · Stopped at page 3 | 
+home	hostile	en	America/New_York	1766821680000		# Yesterday\n0* | PDF | {n}</span><b> | PDF · Stopped at page 3 | 02:48\n1 | DOCX | nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.docx | Word · 1 B | 02:47\n2 | RASM | gpj.\u202eexe | Picture · 1 B | 02:47\n3 | TXT | 😀 {p} / {n} \\ $&.txt | Text · 50% read | 02:47\n4 | RASM |  | Picture · 1 B | 02:47\n5 | FAYL | a|0 | File · Stopped at page 2 | 02:47\n6 | FAYL | constructor | File · 1 B | 02:47\n7 | PNG | uç\u2028qator\u0000.png | Picture · 1 B | 02:47	"><x | PDF | {n}</span><b>\nk | RASM | 
+home	hostile	en	America/New_York	1766821680000	a	# Yesterday\n0* | PDF | {n}</span><b> | PDF · Stopped at page 3 | 02:48\n5 | FAYL | a|0 | File · Stopped at page 2 | 02:47\n7 | PNG | uç\u2028qator\u0000.png | Picture · 1 B | 02:47	"><x | PDF | {n}</span><b> | PDF · Stopped at page 3 | 
+allowed	hostile	<b>"&amp;'.pdf|1\ngpj.\u202eexe|1\nuç\u2028qator\u0000.png|1
+home	empty	uz	Asia/Tashkent	1766735280000			
+home	empty	uz	Asia/Tashkent	1766735280000	   		
+home	empty	uz	Asia/Tashkent	1766735280000	 şartnoma 		
+home	empty	uz	Asia/Tashkent	1766735280000	ikkinçi		
+home	empty	uz	Asia/Tashkent	1766735280000	keyingi		
+home	empty	uz	Asia/Tashkent	1766735280000	5287		
+home	empty	uz	Asia/Tashkent	1766735280000	o'QUV		
+home	empty	uz	Asia/Tashkent	1766735280000	oʻquv		
+home	empty	uz	Asia/Tashkent	1766735280000	O‘QUV		
+home	empty	uz	Asia/Tashkent	1766735280000	ҳисоб		
+home	empty	uz	Asia/Tashkent	1766735280000	ҲИСОБ		
+home	empty	uz	Asia/Tashkent	1766735280000	%_		
+home	empty	uz	Asia/Tashkent	1766735280000	%		
+home	empty	uz	Asia/Tashkent	1766735280000	yöq		
+home	empty	uz	Asia/Tashkent	1766735280000	telegram		
+home	empty	uz	Asia/Tashkent	1766735280000	pdf		
+home	empty	uz	Asia/Tashkent	1766735280000	PDF		
+home	empty	uz	Asia/Tashkent	1766735280000	\ufeffpdf\ufeff		
+home	empty	uz	Asia/Tashkent	1766735280000	\u00a0pdf\u3000		
+home	empty	uz	Asia/Tashkent	1766735280000	\u001cpdf		
+home	empty	uz	Asia/Tashkent	1766735280000	\u0085pdf		
+home	empty	uz	Asia/Tashkent	1766735280000	\u2028pdf		
+home	empty	uz	Asia/Tashkent	1766735280000	\u200bpdf		
+home	empty	uz	Asia/Tashkent	1766735280000	şahar		
+home	empty	uz	Asia/Tashkent	1766735280000	SHAHAR		
+home	empty	uz	Asia/Tashkent	1766735280000	shahar ş		
+home	empty	uz	Asia/Tashkent	1766735280000	nom		
+home	empty	uz	Asia/Tashkent	1766735280000	{n}		
+home	empty	uz	Asia/Tashkent	1766735280000	<b>		
+home	empty	uz	Asia/Tashkent	1766735280000	.		
+home	empty	uz	Asia/Tashkent	1766735280000	\u0000		
+home	empty	uz	America/New_York	1766821680000			
+home	empty	uz	America/New_York	1766821680000	   		
+home	empty	uz	America/New_York	1766821680000	 şartnoma 		
+home	empty	uz	America/New_York	1766821680000	ikkinçi		
+home	empty	uz	America/New_York	1766821680000	keyingi		
+home	empty	uz	America/New_York	1766821680000	5287		
+home	empty	uz	America/New_York	1766821680000	o'QUV		
+home	empty	uz	America/New_York	1766821680000	oʻquv		
+home	empty	uz	America/New_York	1766821680000	O‘QUV		
+home	empty	uz	America/New_York	1766821680000	ҳисоб		
+home	empty	uz	America/New_York	1766821680000	ҲИСОБ		
+home	empty	uz	America/New_York	1766821680000	%_		
+home	empty	uz	America/New_York	1766821680000	%		
+home	empty	uz	America/New_York	1766821680000	yöq		
+home	empty	uz	America/New_York	1766821680000	telegram		
+home	empty	uz	America/New_York	1766821680000	pdf		
+home	empty	uz	America/New_York	1766821680000	PDF		
+home	empty	uz	America/New_York	1766821680000	\ufeffpdf\ufeff		
+home	empty	uz	America/New_York	1766821680000	\u00a0pdf\u3000		
+home	empty	uz	America/New_York	1766821680000	\u001cpdf		
+home	empty	uz	America/New_York	1766821680000	\u0085pdf		
+home	empty	uz	America/New_York	1766821680000	\u2028pdf		
+home	empty	uz	America/New_York	1766821680000	\u200bpdf		
+home	empty	uz	America/New_York	1766821680000	şahar		
+home	empty	uz	America/New_York	1766821680000	SHAHAR		
+home	empty	uz	America/New_York	1766821680000	shahar ş		
+home	empty	uz	America/New_York	1766821680000	nom		
+home	empty	uz	America/New_York	1766821680000	{n}		
+home	empty	uz	America/New_York	1766821680000	<b>		
+home	empty	uz	America/New_York	1766821680000	.		
+home	empty	uz	America/New_York	1766821680000	\u0000		
+home	empty	uzc	Asia/Tashkent	1766735280000			
+home	empty	uzc	Asia/Tashkent	1766735280000	a		
+home	empty	uzc	America/New_York	1766821680000			
+home	empty	uzc	America/New_York	1766821680000	a		
+home	empty	kaa	Asia/Tashkent	1766735280000			
+home	empty	kaa	Asia/Tashkent	1766735280000	a		
+home	empty	kaa	America/New_York	1766821680000			
+home	empty	kaa	America/New_York	1766821680000	a		
+home	empty	ru	Asia/Tashkent	1766735280000			
+home	empty	ru	Asia/Tashkent	1766735280000	a		
+home	empty	ru	America/New_York	1766821680000			
+home	empty	ru	America/New_York	1766821680000	a		
+home	empty	en	Asia/Tashkent	1766735280000			
+home	empty	en	Asia/Tashkent	1766735280000	a		
+home	empty	en	America/New_York	1766821680000			
+home	empty	en	America/New_York	1766821680000	a		
+allowed	empty	
+opened		a	a
+opened	a b	b	b a
+opened	a b	c	c a b
+opened	a b a	a	a b
+opened	a		a
+opened	a	content://org.telegram.x/1	a
+opened	u0 u1 u2 u3 u4 u5 u6 u7 u8 u9 u10 u11 u12 u13 u14 u15 u16 u17 u18 u19 u20 u21 u22 u23 u24 u25 u26 u27 u28 u29 u30 u31 u32 u33 u34 u35 u36 u37 u38	n	n u0 u1 u2 u3 u4 u5 u6 u7 u8 u9 u10 u11 u12 u13 u14 u15 u16 u17 u18 u19 u20 u21 u22 u23 u24 u25 u26 u27 u28 u29 u30 u31 u32 u33 u34 u35 u36 u37 u38
+opened	u0 u1 u2 u3 u4 u5 u6 u7 u8 u9 u10 u11 u12 u13 u14 u15 u16 u17 u18 u19 u20 u21 u22 u23 u24 u25 u26 u27 u28 u29 u30 u31 u32 u33 u34 u35 u36 u37 u38 u39	n	n u0 u1 u2 u3 u4 u5 u6 u7 u8 u9 u10 u11 u12 u13 u14 u15 u16 u17 u18 u19 u20 u21 u22 u23 u24 u25 u26 u27 u28 u29 u30 u31 u32 u33 u34 u35 u36 u37 u38
+opened	u0 u1 u2 u3 u4 u5 u6 u7 u8 u9 u10 u11 u12 u13 u14 u15 u16 u17 u18 u19 u20 u21 u22 u23 u24 u25 u26 u27 u28 u29 u30 u31 u32 u33 u34 u35 u36 u37 u38 u39	u39	u39 u0 u1 u2 u3 u4 u5 u6 u7 u8 u9 u10 u11 u12 u13 u14 u15 u16 u17 u18 u19 u20 u21 u22 u23 u24 u25 u26 u27 u28 u29 u30 u31 u32 u33 u34 u35 u36 u37 u38
+opened	u0 u1 u2 u3 u4 u5 u6 u7 u8 u9 u10 u11 u12 u13 u14 u15 u16 u17 u18 u19 u20 u21 u22 u23 u24 u25 u26 u27 u28 u29 u30 u31 u32 u33 u34 u35 u36 u37 u38 u39 u40 u41 u42 u43 u44	u44	u44 u0 u1 u2 u3 u4 u5 u6 u7 u8 u9 u10 u11 u12 u13 u14 u15 u16 u17 u18 u19 u20 u21 u22 u23 u24 u25 u26 u27 u28 u29 u30 u31 u32 u33 u34 u35 u36 u37 u38
+forget	positions	k0:0 k1:1 k2:2 k3:3 k4:4 k5:5 k6:6 k7:7 k8:8 k9:9 k10:10 k11:11 k12:12 k13:13 k14:14 k15:15 k16:16 k17:17 k18:18 k19:19 k20:20 k21:21 k22:22 k23:23 k24:24 k25:25 k26:26 k27:27 k28:28 k29:29 k30:30 k31:31 k32:32 k33:33 k34:34 k35:35 k36:36 k37:37 k38:38 k39:39 k40:40 k41:41 k42:42 k43:43 k44:44 k45:45 k46:46 k47:47 k48:48 k49:49 k50:50 k51:51 k52:52 k53:53 k54:54 k55:55 k56:56 k57:57 k58:58 k59:59 k60:60 k61:61 k62:62 k63:63 k64:64 k65:65 k66:66 k67:67 k68:68 k69:69 k70:70 k71:71 k72:72 k73:73 k74:74 k75:75 k76:76 k77:77 k78:78 k79:79 k80:80 k81:81 k82:82 k83:83 k84:84 k85:85 k86:86 k87:87 k88:88 k89:89 k90:90 k91:91 k92:92 k93:93 k94:94 k95:95 k96:96 k97:97 k98:98 k99:99 k100:100 k101:101 k102:102 k103:103 k104:104 k105:105 k106:106 k107:107 k108:108 k109:109 k110:110 k111:111 k112:112 k113:113 k114:114 k115:115 k116:116 k117:117 k118:118 k119:119 k120:120 k121:121 k122:122 k123:123 k124:124 k125:125 k126:126 k127:127 k128:128 k129:129 k130:130 k131:131 k132:132 k133:133 k134:134 k135:135 k136:136 k137:137 k138:138 k139:139 k140:140 k141:141 k142:142 k143:143 k144:144 k145:145 k146:146 k147:147 k148:148 k149:149	k0 k1 k2 k3 k4 k5 k6 k7 k8 k9 k10 k11 k12 k13 k14 k15 k16 k17 k18 k19 k20 k21 k22 k23 k24 k25 k26 k27 k28 k29 k30 k31 k32 k33 k34 k35 k36 k37 k38 k39 k40 k41 k42 k43 k44 k45 k46 k47 k48 k49 k50 k51 k52 k53 k54 k55 k56 k57 k58 k59 k60 k61 k62 k63 k64 k65 k66 k67 k68 k69 k70 k71 k72 k73 k74 k75 k76 k77 k78 k79 k80 k81 k82 k83 k84 k85 k86 k87 k88 k89 k90 k91 k92 k93 k94 k95 k96 k97 k98 k99 k100 k101 k102 k103 k104 k105 k106 k107 k108 k109 k110 k111 k112 k113 k114 k115 k116 k117 k118 k119 k120 k121 k122 k123 k124 k125 k126 k127 k128 k129 k130 k131 k132 k133 k134 k135 k136 k137 k138 k139 k140 k141 k142 k143 k144 k145 k146 k147 k148 k149
+forget	positions	k0:0 k1:1 k2:2 k3:3 k4:4 k5:5 k6:6 k7:7 k8:8 k9:9 k10:10 k11:11 k12:12 k13:13 k14:14 k15:15 k16:16 k17:17 k18:18 k19:19 k20:20 k21:21 k22:22 k23:23 k24:24 k25:25 k26:26 k27:27 k28:28 k29:29 k30:30 k31:31 k32:32 k33:33 k34:34 k35:35 k36:36 k37:37 k38:38 k39:39 k40:40 k41:41 k42:42 k43:43 k44:44 k45:45 k46:46 k47:47 k48:48 k49:49 k50:50 k51:51 k52:52 k53:53 k54:54 k55:55 k56:56 k57:57 k58:58 k59:59 k60:60 k61:61 k62:62 k63:63 k64:64 k65:65 k66:66 k67:67 k68:68 k69:69 k70:70 k71:71 k72:72 k73:73 k74:74 k75:75 k76:76 k77:77 k78:78 k79:79 k80:80 k81:81 k82:82 k83:83 k84:84 k85:85 k86:86 k87:87 k88:88 k89:89 k90:90 k91:91 k92:92 k93:93 k94:94 k95:95 k96:96 k97:97 k98:98 k99:99 k100:100 k101:101 k102:102 k103:103 k104:104 k105:105 k106:106 k107:107 k108:108 k109:109 k110:110 k111:111 k112:112 k113:113 k114:114 k115:115 k116:116 k117:117 k118:118 k119:119 k120:120 k121:121 k122:122 k123:123 k124:124 k125:125 k126:126 k127:127 k128:128 k129:129 k130:130 k131:131 k132:132 k133:133 k134:134 k135:135 k136:136 k137:137 k138:138 k139:139 k140:140 k141:141 k142:142 k143:143 k144:144 k145:145 k146:146 k147:147 k148:148 k149:149 k150:150	k1 k2 k3 k4 k5 k6 k7 k8 k9 k10 k11 k12 k13 k14 k15 k16 k17 k18 k19 k20 k21 k22 k23 k24 k25 k26 k27 k28 k29 k30 k31 k32 k33 k34 k35 k36 k37 k38 k39 k40 k41 k42 k43 k44 k45 k46 k47 k48 k49 k50 k51 k52 k53 k54 k55 k56 k57 k58 k59 k60 k61 k62 k63 k64 k65 k66 k67 k68 k69 k70 k71 k72 k73 k74 k75 k76 k77 k78 k79 k80 k81 k82 k83 k84 k85 k86 k87 k88 k89 k90 k91 k92 k93 k94 k95 k96 k97 k98 k99 k100 k101 k102 k103 k104 k105 k106 k107 k108 k109 k110 k111 k112 k113 k114 k115 k116 k117 k118 k119 k120 k121 k122 k123 k124 k125 k126 k127 k128 k129 k130 k131 k132 k133 k134 k135 k136 k137 k138 k139 k140 k141 k142 k143 k144 k145 k146 k147 k148 k149 k150
+forget	positions	k0:0 k1:-1 k2:-2 k3:-3 k4:-4 k5:-5 k6:-6 k7:-7 k8:-8 k9:-9 k10:-10 k11:-11 k12:-12 k13:-13 k14:-14 k15:-15 k16:-16 k17:-17 k18:-18 k19:-19 k20:-20 k21:-21 k22:-22 k23:-23 k24:-24 k25:-25 k26:-26 k27:-27 k28:-28 k29:-29 k30:-30 k31:-31 k32:-32 k33:-33 k34:-34 k35:-35 k36:-36 k37:-37 k38:-38 k39:-39 k40:-40 k41:-41 k42:-42 k43:-43 k44:-44 k45:-45 k46:-46 k47:-47 k48:-48 k49:-49 k50:-50 k51:-51 k52:-52 k53:-53 k54:-54 k55:-55 k56:-56 k57:-57 k58:-58 k59:-59 k60:-60 k61:-61 k62:-62 k63:-63 k64:-64 k65:-65 k66:-66 k67:-67 k68:-68 k69:-69 k70:-70 k71:-71 k72:-72 k73:-73 k74:-74 k75:-75 k76:-76 k77:-77 k78:-78 k79:-79 k80:-80 k81:-81 k82:-82 k83:-83 k84:-84 k85:-85 k86:-86 k87:-87 k88:-88 k89:-89 k90:-90 k91:-91 k92:-92 k93:-93 k94:-94 k95:-95 k96:-96 k97:-97 k98:-98 k99:-99 k100:-100 k101:-101 k102:-102 k103:-103 k104:-104 k105:-105 k106:-106 k107:-107 k108:-108 k109:-109 k110:-110 k111:-111 k112:-112 k113:-113 k114:-114 k115:-115 k116:-116 k117:-117 k118:-118 k119:-119 k120:-120 k121:-121 k122:-122 k123:-123 k124:-124 k125:-125 k126:-126 k127:-127 k128:-128 k129:-129 k130:-130 k131:-131 k132:-132 k133:-133 k134:-134 k135:-135 k136:-136 k137:-137 k138:-138 k139:-139 k140:-140 k141:-141 k142:-142 k143:-143 k144:-144 k145:-145 k146:-146 k147:-147 k148:-148 k149:-149 k150:-150	k0 k1 k2 k3 k4 k5 k6 k7 k8 k9 k10 k11 k12 k13 k14 k15 k16 k17 k18 k19 k20 k21 k22 k23 k24 k25 k26 k27 k28 k29 k30 k31 k32 k33 k34 k35 k36 k37 k38 k39 k40 k41 k42 k43 k44 k45 k46 k47 k48 k49 k50 k51 k52 k53 k54 k55 k56 k57 k58 k59 k60 k61 k62 k63 k64 k65 k66 k67 k68 k69 k70 k71 k72 k73 k74 k75 k76 k77 k78 k79 k80 k81 k82 k83 k84 k85 k86 k87 k88 k89 k90 k91 k92 k93 k94 k95 k96 k97 k98 k99 k100 k101 k102 k103 k104 k105 k106 k107 k108 k109 k110 k111 k112 k113 k114 k115 k116 k117 k118 k119 k120 k121 k122 k123 k124 k125 k126 k127 k128 k129 k130 k131 k132 k133 k134 k135 k136 k137 k138 k139 k140 k141 k142 k143 k144 k145 k146 k147 k148 k149
+forget	positions	k0:0 k1:919 k2:838 k3:757 k4:676 k5:595 k6:514 k7:433 k8:352 k9:271 k10:190 k11:109 k12:28 k13:947 k14:866 k15:785 k16:704 k17:623 k18:542 k19:461 k20:380 k21:299 k22:218 k23:137 k24:56 k25:975 k26:894 k27:813 k28:732 k29:651 k30:570 k31:489 k32:408 k33:327 k34:246 k35:165 k36:84 k37:3 k38:922 k39:841 k40:760 k41:679 k42:598 k43:517 k44:436 k45:355 k46:274 k47:193 k48:112 k49:31 k50:950 k51:869 k52:788 k53:707 k54:626 k55:545 k56:464 k57:383 k58:302 k59:221 k60:140 k61:59 k62:978 k63:897 k64:816 k65:735 k66:654 k67:573 k68:492 k69:411 k70:330 k71:249 k72:168 k73:87 k74:6 k75:925 k76:844 k77:763 k78:682 k79:601 k80:520 k81:439 k82:358 k83:277 k84:196 k85:115 k86:34 k87:953 k88:872 k89:791 k90:710 k91:629 k92:548 k93:467 k94:386 k95:305 k96:224 k97:143 k98:62 k99:981 k100:900 k101:819 k102:738 k103:657 k104:576 k105:495 k106:414 k107:333 k108:252 k109:171 k110:90 k111:9 k112:928 k113:847 k114:766 k115:685 k116:604 k117:523 k118:442 k119:361 k120:280 k121:199 k122:118 k123:37 k124:956 k125:875 k126:794 k127:713 k128:632 k129:551 k130:470 k131:389 k132:308 k133:227 k134:146 k135:65 k136:984 k137:903 k138:822 k139:741 k140:660 k141:579 k142:498 k143:417 k144:336 k145:255 k146:174 k147:93 k148:12 k149:931 k150:850 k151:769 k152:688 k153:607 k154:526	k1 k2 k3 k4 k5 k6 k7 k8 k9 k10 k11 k12 k13 k14 k15 k16 k17 k18 k19 k20 k21 k22 k23 k24 k25 k26 k27 k28 k29 k30 k31 k32 k33 k34 k35 k36 k38 k39 k40 k41 k42 k43 k44 k45 k46 k47 k48 k49 k50 k51 k52 k53 k54 k55 k56 k57 k58 k59 k60 k61 k62 k63 k64 k65 k66 k67 k68 k69 k70 k71 k72 k73 k75 k76 k77 k78 k79 k80 k81 k82 k83 k84 k85 k86 k87 k88 k89 k90 k91 k92 k93 k94 k95 k96 k97 k98 k99 k100 k101 k102 k103 k104 k105 k106 k107 k108 k109 k110 k112 k113 k114 k115 k116 k117 k118 k119 k120 k121 k122 k123 k124 k125 k126 k127 k128 k129 k130 k131 k132 k133 k134 k135 k136 k137 k138 k139 k140 k141 k142 k143 k144 k145 k146 k147 k149 k150 k151 k152 k153 k154
+forget	positions	k0:5 k1:5 k2:5 k3:5 k4:5 k5:5 k6:5 k7:5 k8:5 k9:5 k10:5 k11:5 k12:5 k13:5 k14:5 k15:5 k16:5 k17:5 k18:5 k19:5 k20:5 k21:5 k22:5 k23:5 k24:5 k25:5 k26:5 k27:5 k28:5 k29:5 k30:5 k31:5 k32:5 k33:5 k34:5 k35:5 k36:5 k37:5 k38:5 k39:5 k40:5 k41:5 k42:5 k43:5 k44:5 k45:5 k46:5 k47:5 k48:5 k49:5 k50:5 k51:5 k52:5 k53:5 k54:5 k55:5 k56:5 k57:5 k58:5 k59:5 k60:5 k61:5 k62:5 k63:5 k64:5 k65:5 k66:5 k67:5 k68:5 k69:5 k70:5 k71:5 k72:5 k73:5 k74:5 k75:5 k76:5 k77:5 k78:5 k79:5 k80:5 k81:5 k82:5 k83:5 k84:5 k85:5 k86:5 k87:5 k88:5 k89:5 k90:5 k91:5 k92:5 k93:5 k94:5 k95:5 k96:5 k97:5 k98:5 k99:5 k100:5 k101:5 k102:5 k103:5 k104:5 k105:5 k106:5 k107:5 k108:5 k109:5 k110:5 k111:5 k112:5 k113:5 k114:5 k115:5 k116:5 k117:5 k118:5 k119:5 k120:5 k121:5 k122:5 k123:5 k124:5 k125:5 k126:5 k127:5 k128:5 k129:5 k130:5 k131:5 k132:5 k133:5 k134:5 k135:5 k136:5 k137:5 k138:5 k139:5 k140:5 k141:5 k142:5 k143:5 k144:5 k145:5 k146:5 k147:5 k148:5 k149:5 k150:5 k151:5 k152:5	k3 k4 k5 k6 k7 k8 k9 k10 k11 k12 k13 k14 k15 k16 k17 k18 k19 k20 k21 k22 k23 k24 k25 k26 k27 k28 k29 k30 k31 k32 k33 k34 k35 k36 k37 k38 k39 k40 k41 k42 k43 k44 k45 k46 k47 k48 k49 k50 k51 k52 k53 k54 k55 k56 k57 k58 k59 k60 k61 k62 k63 k64 k65 k66 k67 k68 k69 k70 k71 k72 k73 k74 k75 k76 k77 k78 k79 k80 k81 k82 k83 k84 k85 k86 k87 k88 k89 k90 k91 k92 k93 k94 k95 k96 k97 k98 k99 k100 k101 k102 k103 k104 k105 k106 k107 k108 k109 k110 k111 k112 k113 k114 k115 k116 k117 k118 k119 k120 k121 k122 k123 k124 k125 k126 k127 k128 k129 k130 k131 k132 k133 k134 k135 k136 k137 k138 k139 k140 k141 k142 k143 k144 k145 k146 k147 k148 k149 k150 k151 k152
+forget	positions	k0:0 k1:1 k2:2 k3:0 k4:1 k5:2 k6:0 k7:1 k8:2 k9:0 k10:1 k11:2 k12:0 k13:1 k14:2 k15:0 k16:1 k17:2 k18:0 k19:1 k20:2 k21:0 k22:1 k23:2 k24:0 k25:1 k26:2 k27:0 k28:1 k29:2 k30:0 k31:1 k32:2 k33:0 k34:1 k35:2 k36:0 k37:1 k38:2 k39:0 k40:1 k41:2 k42:0 k43:1 k44:2 k45:0 k46:1 k47:2 k48:0 k49:1 k50:2 k51:0 k52:1 k53:2 k54:0 k55:1 k56:2 k57:0 k58:1 k59:2 k60:0 k61:1 k62:2 k63:0 k64:1 k65:2 k66:0 k67:1 k68:2 k69:0 k70:1 k71:2 k72:0 k73:1 k74:2 k75:0 k76:1 k77:2 k78:0 k79:1 k80:2 k81:0 k82:1 k83:2 k84:0 k85:1 k86:2 k87:0 k88:1 k89:2 k90:0 k91:1 k92:2 k93:0 k94:1 k95:2 k96:0 k97:1 k98:2 k99:0 k100:1 k101:2 k102:0 k103:1 k104:2 k105:0 k106:1 k107:2 k108:0 k109:1 k110:2 k111:0 k112:1 k113:2 k114:0 k115:1 k116:2 k117:0 k118:1 k119:2 k120:0 k121:1 k122:2 k123:0 k124:1 k125:2 k126:0 k127:1 k128:2 k129:0 k130:1 k131:2 k132:0 k133:1 k134:2 k135:0 k136:1 k137:2 k138:0 k139:1 k140:2 k141:0 k142:1 k143:2 k144:0 k145:1 k146:2 k147:0 k148:1 k149:2 k150:0 k151:1 k152:2 k153:0 k154:1 k155:2 k156:0 k157:1 k158:2 k159:0 k160:1 k161:2 k162:0 k163:1 k164:2 k165:0 k166:1 k167:2 k168:0 k169:1 k170:2 k171:0 k172:1 k173:2 k174:0 k175:1 k176:2 k177:0 k178:1 k179:2 k180:0 k181:1 k182:2 k183:0 k184:1 k185:2 k186:0 k187:1 k188:2 k189:0	k1 k2 k4 k5 k7 k8 k10 k11 k13 k14 k16 k17 k19 k20 k22 k23 k25 k26 k28 k29 k31 k32 k34 k35 k37 k38 k40 k41 k43 k44 k46 k47 k49 k50 k52 k53 k55 k56 k58 k59 k61 k62 k64 k65 k67 k68 k70 k71 k73 k74 k76 k77 k79 k80 k82 k83 k85 k86 k88 k89 k91 k92 k94 k95 k97 k98 k100 k101 k103 k104 k106 k107 k109 k110 k112 k113 k115 k116 k118 k119 k120 k121 k122 k123 k124 k125 k126 k127 k128 k129 k130 k131 k132 k133 k134 k135 k136 k137 k138 k139 k140 k141 k142 k143 k144 k145 k146 k147 k148 k149 k150 k151 k152 k153 k154 k155 k156 k157 k158 k159 k160 k161 k162 k163 k164 k165 k166 k167 k168 k169 k170 k171 k172 k173 k174 k175 k176 k177 k178 k179 k180 k181 k182 k183 k184 k185 k186 k187 k188 k189
+forget	pictures	k0:0 k1:1 k2:2 k3:3 k4:4 k5:5 k6:6 k7:7 k8:8 k9:9 k10:10 k11:11 k12:12 k13:13 k14:14 k15:15 k16:16 k17:17 k18:18 k19:19 k20:20 k21:21 k22:22 k23:23 k24:24 k25:25 k26:26 k27:27 k28:28 k29:29 k30:30 k31:31 k32:32 k33:33 k34:34 k35:35 k36:36 k37:37 k38:38 k39:39 k40:40 k41:41 k42:42 k43:43 k44:44 k45:45 k46:46 k47:47 k48:48 k49:49 k50:50 k51:51 k52:52 k53:53 k54:54 k55:55 k56:56 k57:57 k58:58 k59:59 k60:60 k61:61 k62:62 k63:63 k64:64 k65:65 k66:66 k67:67 k68:68 k69:69 k70:70 k71:71 k72:72 k73:73 k74:74 k75:75 k76:76 k77:77 k78:78 k79:79	k0 k1 k2 k3 k4 k5 k6 k7 k8 k9 k10 k11 k12 k13 k14 k15 k16 k17 k18 k19 k20 k21 k22 k23 k24 k25 k26 k27 k28 k29 k30 k31 k32 k33 k34 k35 k36 k37 k38 k39 k40 k41 k42 k43 k44 k45 k46 k47 k48 k49 k50 k51 k52 k53 k54 k55 k56 k57 k58 k59 k60 k61 k62 k63 k64 k65 k66 k67 k68 k69 k70 k71 k72 k73 k74 k75 k76 k77 k78 k79
+forget	pictures	k0:0 k1:1 k2:2 k3:3 k4:4 k5:5 k6:6 k7:7 k8:8 k9:9 k10:10 k11:11 k12:12 k13:13 k14:14 k15:15 k16:16 k17:17 k18:18 k19:19 k20:20 k21:21 k22:22 k23:23 k24:24 k25:25 k26:26 k27:27 k28:28 k29:29 k30:30 k31:31 k32:32 k33:33 k34:34 k35:35 k36:36 k37:37 k38:38 k39:39 k40:40 k41:41 k42:42 k43:43 k44:44 k45:45 k46:46 k47:47 k48:48 k49:49 k50:50 k51:51 k52:52 k53:53 k54:54 k55:55 k56:56 k57:57 k58:58 k59:59 k60:60 k61:61 k62:62 k63:63 k64:64 k65:65 k66:66 k67:67 k68:68 k69:69 k70:70 k71:71 k72:72 k73:73 k74:74 k75:75 k76:76 k77:77 k78:78 k79:79 k80:80	k1 k2 k3 k4 k5 k6 k7 k8 k9 k10 k11 k12 k13 k14 k15 k16 k17 k18 k19 k20 k21 k22 k23 k24 k25 k26 k27 k28 k29 k30 k31 k32 k33 k34 k35 k36 k37 k38 k39 k40 k41 k42 k43 k44 k45 k46 k47 k48 k49 k50 k51 k52 k53 k54 k55 k56 k57 k58 k59 k60 k61 k62 k63 k64 k65 k66 k67 k68 k69 k70 k71 k72 k73 k74 k75 k76 k77 k78 k79 k80
+forget	pictures	k0:0 k1:-1 k2:-2 k3:-3 k4:-4 k5:-5 k6:-6 k7:-7 k8:-8 k9:-9 k10:-10 k11:-11 k12:-12 k13:-13 k14:-14 k15:-15 k16:-16 k17:-17 k18:-18 k19:-19 k20:-20 k21:-21 k22:-22 k23:-23 k24:-24 k25:-25 k26:-26 k27:-27 k28:-28 k29:-29 k30:-30 k31:-31 k32:-32 k33:-33 k34:-34 k35:-35 k36:-36 k37:-37 k38:-38 k39:-39 k40:-40 k41:-41 k42:-42 k43:-43 k44:-44 k45:-45 k46:-46 k47:-47 k48:-48 k49:-49 k50:-50 k51:-51 k52:-52 k53:-53 k54:-54 k55:-55 k56:-56 k57:-57 k58:-58 k59:-59 k60:-60 k61:-61 k62:-62 k63:-63 k64:-64 k65:-65 k66:-66 k67:-67 k68:-68 k69:-69 k70:-70 k71:-71 k72:-72 k73:-73 k74:-74 k75:-75 k76:-76 k77:-77 k78:-78 k79:-79 k80:-80	k0 k1 k2 k3 k4 k5 k6 k7 k8 k9 k10 k11 k12 k13 k14 k15 k16 k17 k18 k19 k20 k21 k22 k23 k24 k25 k26 k27 k28 k29 k30 k31 k32 k33 k34 k35 k36 k37 k38 k39 k40 k41 k42 k43 k44 k45 k46 k47 k48 k49 k50 k51 k52 k53 k54 k55 k56 k57 k58 k59 k60 k61 k62 k63 k64 k65 k66 k67 k68 k69 k70 k71 k72 k73 k74 k75 k76 k77 k78 k79
+forget	pictures	k0:0 k1:919 k2:838 k3:757 k4:676 k5:595 k6:514 k7:433 k8:352 k9:271 k10:190 k11:109 k12:28 k13:947 k14:866 k15:785 k16:704 k17:623 k18:542 k19:461 k20:380 k21:299 k22:218 k23:137 k24:56 k25:975 k26:894 k27:813 k28:732 k29:651 k30:570 k31:489 k32:408 k33:327 k34:246 k35:165 k36:84 k37:3 k38:922 k39:841 k40:760 k41:679 k42:598 k43:517 k44:436 k45:355 k46:274 k47:193 k48:112 k49:31 k50:950 k51:869 k52:788 k53:707 k54:626 k55:545 k56:464 k57:383 k58:302 k59:221 k60:140 k61:59 k62:978 k63:897 k64:816 k65:735 k66:654 k67:573 k68:492 k69:411 k70:330 k71:249 k72:168 k73:87 k74:6 k75:925 k76:844 k77:763 k78:682 k79:601 k80:520 k81:439 k82:358 k83:277 k84:196	k1 k2 k3 k4 k5 k6 k7 k8 k9 k10 k11 k13 k14 k15 k16 k17 k18 k19 k20 k21 k22 k23 k24 k25 k26 k27 k28 k29 k30 k31 k32 k33 k34 k35 k36 k38 k39 k40 k41 k42 k43 k44 k45 k46 k47 k48 k50 k51 k52 k53 k54 k55 k56 k57 k58 k59 k60 k61 k62 k63 k64 k65 k66 k67 k68 k69 k70 k71 k72 k73 k75 k76 k77 k78 k79 k80 k81 k82 k83 k84
+forget	pictures	k0:5 k1:5 k2:5 k3:5 k4:5 k5:5 k6:5 k7:5 k8:5 k9:5 k10:5 k11:5 k12:5 k13:5 k14:5 k15:5 k16:5 k17:5 k18:5 k19:5 k20:5 k21:5 k22:5 k23:5 k24:5 k25:5 k26:5 k27:5 k28:5 k29:5 k30:5 k31:5 k32:5 k33:5 k34:5 k35:5 k36:5 k37:5 k38:5 k39:5 k40:5 k41:5 k42:5 k43:5 k44:5 k45:5 k46:5 k47:5 k48:5 k49:5 k50:5 k51:5 k52:5 k53:5 k54:5 k55:5 k56:5 k57:5 k58:5 k59:5 k60:5 k61:5 k62:5 k63:5 k64:5 k65:5 k66:5 k67:5 k68:5 k69:5 k70:5 k71:5 k72:5 k73:5 k74:5 k75:5 k76:5 k77:5 k78:5 k79:5 k80:5 k81:5 k82:5	k3 k4 k5 k6 k7 k8 k9 k10 k11 k12 k13 k14 k15 k16 k17 k18 k19 k20 k21 k22 k23 k24 k25 k26 k27 k28 k29 k30 k31 k32 k33 k34 k35 k36 k37 k38 k39 k40 k41 k42 k43 k44 k45 k46 k47 k48 k49 k50 k51 k52 k53 k54 k55 k56 k57 k58 k59 k60 k61 k62 k63 k64 k65 k66 k67 k68 k69 k70 k71 k72 k73 k74 k75 k76 k77 k78 k79 k80 k81 k82
+forget	pictures	k0:0 k1:1 k2:2 k3:0 k4:1 k5:2 k6:0 k7:1 k8:2 k9:0 k10:1 k11:2 k12:0 k13:1 k14:2 k15:0 k16:1 k17:2 k18:0 k19:1 k20:2 k21:0 k22:1 k23:2 k24:0 k25:1 k26:2 k27:0 k28:1 k29:2 k30:0 k31:1 k32:2 k33:0 k34:1 k35:2 k36:0 k37:1 k38:2 k39:0 k40:1 k41:2 k42:0 k43:1 k44:2 k45:0 k46:1 k47:2 k48:0 k49:1 k50:2 k51:0 k52:1 k53:2 k54:0 k55:1 k56:2 k57:0 k58:1 k59:2 k60:0 k61:1 k62:2 k63:0 k64:1 k65:2 k66:0 k67:1 k68:2 k69:0 k70:1 k71:2 k72:0 k73:1 k74:2 k75:0 k76:1 k77:2 k78:0 k79:1 k80:2 k81:0 k82:1 k83:2 k84:0 k85:1 k86:2 k87:0 k88:1 k89:2 k90:0 k91:1 k92:2 k93:0 k94:1 k95:2 k96:0 k97:1 k98:2 k99:0 k100:1 k101:2 k102:0 k103:1 k104:2 k105:0 k106:1 k107:2 k108:0 k109:1 k110:2 k111:0 k112:1 k113:2 k114:0 k115:1 k116:2 k117:0 k118:1 k119:2	k1 k2 k4 k5 k7 k8 k10 k11 k13 k14 k16 k17 k19 k20 k22 k23 k25 k26 k28 k29 k31 k32 k34 k35 k37 k38 k40 k41 k43 k44 k46 k47 k49 k50 k52 k53 k55 k56 k58 k59 k61 k62 k64 k65 k67 k68 k70 k71 k73 k74 k76 k77 k79 k80 k82 k83 k85 k86 k88 k89 k91 k92 k94 k95 k97 k98 k100 k101 k103 k104 k106 k107 k109 k110 k112 k113 k115 k116 k118 k119
