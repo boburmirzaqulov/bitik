@@ -56,6 +56,29 @@ function checkFills(W, N, area, declared = new Set(), blended = false, skip = nu
   return out;
 }
 
+/** Whole screens: the colours of the boxes that are left to the picture. They need not cover enough of a screen to be one of its flat colours, but are there or not. */
+function checkLeft(W, N, colours) {
+  if (!colours.length) return [];
+  const all = img => { const m = new Map(); for (let i = 0; i < img.w * img.h; i++) { const k = key(img.data, i * 4); m.set(k, (m.get(k) || 0) + 1); } return m; }, w = all(W), n = all(N), out = [];
+  for (const c of colours) { const k = parseInt(c.slice(1), 16), here = w.get(k) || 0, there = n.get(k) || 0; if (here >= TH.leftMinPx) out.push({ name: 'colour ' + c, verdict: there >= here / 2 ? 'PASS' : 'FAIL', web: here + ' px', native: there + ' px', delta: '' }); }
+  return out;
+}
+/** Whole screens: what is off by so little that the picture as a whole forgives it, but over an area: half a shadow, a ground without a box. Counted
+ *  in squares of 8 px that are calm in both pictures (no letter, no edge), by the mean of each: noise and the ends of a shadow's bands cancel out. */
+function checkCalm(W, N, where) {
+  const K = 8, w = Math.min(W.w, N.w), h = Math.min(W.h, N.h); let count = 0, most = 0, at0 = null;
+  for (let y = 0; y + K <= h; y += K) for (let x = 0; x + K <= w; x += K) {
+    let mean = 0;
+    for (let c = 0; c < 3 && mean >= 0; c++) {
+      let a = 255, b = 0, p = 255, q = 0, sum = 0;
+      for (let j = y; j < y + K; j++) for (let i = x; i < x + K; i++) { const u = W.data[(j * W.w + i) * 4 + c], v = N.data[(j * N.w + i) * 4 + c]; if (u < a) a = u; if (u > b) b = u; if (v < p) p = v; if (v > q) q = v; sum += u - v; }
+      mean = b - a > TH.calmRange || q - p > TH.calmRange ? -1 : Math.max(mean, Math.abs(sum) / K / K);
+    }
+    if (mean >= TH.calmSteps) { count++; if (mean > most) { most = mean; at0 = [x, y]; } }
+  }
+  return [{ name: 'calm areas', ...graded(count, TH.calmSquares), web: '', native: '', delta: count + ' squares', note: at0 ? `the most, ${f1(most)} steps, at ${where(at0)}` : '' }];
+}
+
 /* ---------- ink: letters and icons ---------- */
 const parse = s => { const m = /^#([0-9A-F]{6})( @([\d.]+))?$/.exec(s || ''); return m ? { rgb: unkey(parseInt(m[1], 16)), alpha: m[3] ? +m[3] : 1 } : null; };
 /** The colours of a small region with one kind of ink: its background, and the ink colour (exact when enough pixels are
@@ -299,7 +322,7 @@ function checkBox(W, N, node, px, dpr, blend, name, room, on, centres) {
   if (moved.length) { const m = Math.max(...moved.map(([, v]) => Math.abs(v))); // where its centre went, against the box it lies on: rounding moves the two together, a mistake moves one on the other
     const by = Object.fromEntries(moved), mid = (u, v) => by[u] !== undefined && by[v] !== undefined ? (by[u] - by[v]) / 2 : 0, own = [mid('left', 'right'), mid('top', 'bottom')], base = on ? centres.get(on) || [0, 0] : own, off = Math.max(Math.abs(own[0] - base[0]), Math.abs(own[1] - base[1]));
     centres.set(node, own); centres.set(node.box, by);
-    out.unshift({ name: name + ' edges', ...graded([m, off], [TH.boxPx, TH.boxCentrePx]), web: '', native: moved.map(([k, v]) => Number.isNaN(v) ? k + ' no edge' : `${k} ${f1(v)}`).join(' ') + ' px', delta: Number.isNaN(m) ? 'missing' : f1(m) + ' px', off, note: off > TH.boxCentrePx.pass ? `moved by ${f1(off)} px on the box it lies on` : '' }); }
+    out.unshift({ name: name + ' edges', ...graded([m, off], [node.onThePage ? TH.pageBoxPx : TH.boxPx, TH.boxCentrePx]), web: '', native: moved.map(([k, v]) => Number.isNaN(v) ? k + ' no edge' : `${k} ${f1(v)}`).join(' ') + ' px', delta: Number.isNaN(m) ? 'missing' : f1(m) + ' px', off, note: off > TH.boxCentrePx.pass ? `moved by ${f1(off)} px on the box it lies on` : '' }); }
   if (node.background) {          // its own fill, however small the box is in the picture: the most frequent colour well inside
     const fillOf = (img, q) => { const m = new Map(); for (let y = q.y + 4; y < q.y + q.h - 4; y++) for (let x = q.x + 4; x < q.x + q.w - 4; x++) if (inside(img, x, y)) { const k = key(img.data, (y * img.w + x) * 4); m.set(k, (m.get(k) || 0) + 1); } const l = [...m].sort((u, v) => v[1] - u[1]); return { most: l.length ? unkey(l[0][0]) : null, all: m }; };
     // the most frequent colour in there, or one that covers as much of it as in the web picture: half of a box may be of another colour (a knob, a dialog on its scrim)
@@ -312,11 +335,11 @@ function checkBox(W, N, node, px, dpr, blend, name, room, on, centres) {
     const P = places(0), Q = places(1), ways = ['top left', 'top right', 'bottom right', 'bottom left'], p = P.map(k => corner(W, ...k, size, dpr)), q = Q.map(k => corner(N, ...k, size, dpr));
     // the method is trusted only where it finds, in the web picture, the radius the CSS says
     const each = i => Math.min(typeof radii[i % radii.length] === 'number' ? radii[i % radii.length] : 1e3, r), seen = [0, 1, 2, 3].filter(i => Math.abs(p[i] - each(i)) <= 0.3 + each(i) * 0.07);
-    if (seen.length) { const m = Math.max(...seen.map(i => Math.abs(p[i] - q[i]))); out.push({ name: name + ' radius', ...graded(m, TH.radiusDp), web: seen.map(i => f1(p[i])).join(' ') + ' dp', native: seen.map(i => f1(q[i])).join(' ') + ' dp', delta: f2(m) + ' dp', radii: seen.map(i => [p[i], q[i]]) }); }
+    if (seen.length) { const m = Math.max(...seen.map(i => Math.abs(p[i] - q[i]))); out.push({ name: name + ' radius', ...graded(m, node.onThePage ? TH.pageRadiusDp : TH.radiusDp), web: seen.map(i => f1(p[i])).join(' ') + ' dp', native: seen.map(i => f1(q[i])).join(' ') + ' dp', delta: f2(m) + ' dp', radii: seen.map(i => [p[i], q[i]]) }); }
     // the others (faint, inside a shadow, or letters close by): the corner of one picture laid over that of the other
     for (const i of [0, 1, 2, 3].filter(i => !seen.includes(i))) {
       const n = Math.ceil(r * dpr * 0.6) + 5, at0 = ([x, y, dx, dy]) => ({ x: dx > 0 ? x - 2 : x - n + 3, y: dy > 0 ? y - 2 : y - n + 3, w: n, h: n }), m = lay(W, N, at0(P[i]), at0(Q[i]), 0.5);
-      out.push(m.missing ? { name: `${name} corner ${ways[i]}`, verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'too little contrast: look at it yourself', blind: true } : { name: `${name} corner ${ways[i]}`, ...graded(m.rest, TH.cornerRest), web: '', native: '', delta: f2(m.rest), note: 'its radius cannot be measured here: compared as a picture' });
+      out.push(m.missing ? { name: `${name} corner ${ways[i]}`, verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'too little contrast: look at it yourself', blind: true } : { name: `${name} corner ${ways[i]}`, ...graded(m.rest, node.onThePage ? TH.pageCornerRest : TH.cornerRest), web: '', native: '', delta: f2(m.rest), note: 'its radius cannot be measured here: compared as a picture' });
     }
   }
   return out;
@@ -472,7 +495,7 @@ function compare(W, N, sheet) {
     if (!sheet) add(checkFills(W, N, el));
     else {
       const px = b => pixelsOf(b, sheet.origin, dpr);
-      const declared = new Set([sheet.behind]), inks = [], names = new Map(); const centres = new Map(); let blended = false, found = 0;
+      const declared = new Set([sheet.behind, ...(sheet.coloursLeft || []).filter(c => !/ @/.test(c))]), inks = [], names = new Map(); const centres = new Map(); let blended = false, found = 0;
       const named = s => { const n = (names.get(s) || 0) + 1; names.set(s, n); return n > 1 ? `${s} (${n})` : s; };          // three tiles in a card are three names in the report
       const nodes = []; (function walk(n, parent, blend) {
         const b = blend || (n.opacity !== undefined && n.opacity < 1); nodes.push([n, parent, b]); if (b || n.filter) blended = true;
@@ -484,6 +507,7 @@ function compare(W, N, sheet) {
       // outside the rounded corners of a piece with a shadow there is shadow, not fill
       const R = around0 && typeof sheet.spec.radius === 'number' ? Math.min(sheet.spec.radius * dpr, el.w / 2, el.h / 2) : 0, corner = R ? (x, y) => { const cx = Math.max(R - x, x - (el.w - R), 0), cy = Math.max(R - y, y - (el.h - R), 0); return cx * cx + cy * cy > (R - 2) ** 2; } : null;
       add(checkFills(W, N, el, declared, blended, corner, inks, !!sheet.leftToThePicture));
+      if (sheet.leftToThePicture) add([...checkLeft(W, N, (sheet.coloursLeft || []).filter(c => !/ @/.test(c))), ...checkCalm(W, N, where)]);
       for (const [n, parent, blend] of nodes) {
         if (n.svg) { add(checkIcon(W, N, n, px, blend, named('icon'), where)); found++; continue; }
         if ((n.backgroundImage || n.image) && n.box) { add(checkIcon(W, N, n, px, blend, named('picture ' + n.el), where)); found++; }          // lines drawn by a CSS gradient, a thumbnail

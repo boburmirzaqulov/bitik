@@ -173,7 +173,7 @@ async function photograph(page, cdp, id, target, v, el, what) {
     picture: { px: [img.w, img.h], perDp: DPR, elementPx: [w, h], bleedPx: bleed, bleedDp: dp(bleed), ...(cutAt.length ? { cutAtScreenEdge: cutAt } : {}) },
     // where the element starts inside its first pixel, for turning the boxes below into pixels of the picture
     origin: { x: +(rect.x * DPR - x0 + bleed.left).toFixed(4), y: +(rect.y * DPR - y0 + bleed.top).toFixed(4) },
-    size: s.root.box.w + ' × ' + s.root.box.h, ...(target.screen ? { leftToThePicture: s.leftOut } : {}), behind: s.behind, fontsUsed: fonts, spec: s.root
+    size: s.root.box.w + ' × ' + s.root.box.h, ...(target.screen ? { leftToThePicture: s.leftOut, coloursLeft: s.leftColours } : {}), behind: s.behind, fontsUsed: fonts, spec: s.root
   }, null, 1).replace(/\[[^[\]{}]*\]/g, m => m.replace(/\n\s*/g, ' ')).replace(/\{[^[\]{}]*\}/g, m => m.length < 160 ? m.replace(/\n\s*/g, ' ') : m);          // short lists and boxes on one line
   fs.writeFileSync(base + '.json', sheet + '\n');
   return known ? `${what}: ${known}` : null;

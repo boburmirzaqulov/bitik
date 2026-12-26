@@ -113,6 +113,24 @@ test('a whole screen: the bands of a shadow may end elsewhere, a ground must be 
   bad(fills(page(300, { high: 150 }), page(110, { high: 150 })));          // too large for a band
 });
 
+test('a whole screen: a box that cannot be measured still has its colour, and what is a little off over an area is seen', () => {
+  const G = [228, 232, 230], PAPER = [248, 249, 248], w = 400, h = 400, D = DPR;
+  const page = ({ paper = PAPER, off = 0, tag = [38, 70, 140] } = {}) => paint(w, h, (x, y) => y > 300 ? G.map(c => c - Math.max(0, Math.round((340 - y) / 4) - off)) : G, [[20 / D, 20 / D, 60 / D, 60 / D, 0, paper], [100 / D, 20 / D, 12 / D, 8 / D, 0, tag]]);
+  const sheet = { picture: plain(0), origin: { x: 0, y: 0 }, behind: hex(G), leftToThePicture: ['i', 'b'], coloursLeft: [hex(PAPER), hex([38, 70, 140])], spec: { el: 'div', box: { x: 0, y: 0, w: w / D, h: h / D } } };
+  const bad = (o, s = sheet) => compare(page(), page(o), s).checks.filter(c => c.verdict !== 'PASS' && c.name !== 'spec sheet').map(c => c.name);          // (there is nothing else in this sheet)
+  assert.deepEqual(bad({}), []);
+  assert.ok(bad({ paper: PAPER.map(v => v - 5) }).includes('colour #F8F9F8'), 'askew paper, 5 steps darker');
+  assert.ok(bad({ tag: [43, 75, 145] }).includes('colour #26468C'), 'a tag of 96 px, 5 steps lighter');
+  assert.deepEqual(bad({ tag: [43, 75, 145] }, { ...sheet, coloursLeft: [] }), [], 'without its colour in the sheet nobody would know');
+  assert.ok(bad({ off: 4 }).includes('calm areas'), 'four steps of a shadow gone'); assert.deepEqual(bad({ off: 1 }), []);
+});
+
+test('what lies over a page may have its corners a little off, not its place', () => {
+  const page = JSON.parse(JSON.stringify(BUTTON)); page.leftToThePicture = []; page.spec.onThePage = true; (page.spec.children || []).forEach(c => { c.onThePage = true; });
+  const v = (o, re) => verdict(compare(WEB, button(o), page), re);
+  assert.equal(v({ r: 13 }, /radius$/), 'PASS'); assert.equal(v({ r: 15 }, /radius$/), 'FAIL');
+});
+
 test('size: 1 px is rounding, more is a mistake and nothing else is judged then', () => {
   assert.equal(verdict(judge({ w: 100.4 }), /^size/), 'PASS');
   for (const o of [{ w: 101 }, { h: 54.4 }, { w: 99 }, { w: 40 }]) { const r = judge(o); assert.equal(r.verdict, 'FAIL'); assert.equal(r.score, 0); assert.deepEqual(r.checks.map(c => c.name), ['size']); }
@@ -213,7 +231,7 @@ test('a ringed row that is 137 px high on one side and 136 on the other: the lin
 });
 
 test('a ring belongs to the outline checks only: 1 px off fails there and nowhere else, and the shadow behind it is still judged', () => {
-  const ACCENT = [15, 110, 122], P = v => v / DPR, bw = 210, bh = 116, BOX = [180, 200, 190], failed = r => r.checks.filter(c => c.verdict !== 'PASS').map(c => c.name);
+  const ACCENT = [15, 110, 122], P = v => v / DPR, bw = 210, bh = 116, BOX = [180, 200, 190], failed = r => r.checks.filter(c => c.verdict !== 'PASS' && c.name !== 'spec sheet').map(c => c.name);          // (there is nothing else in this sheet)
   for (const [B, dark, r] of [[13, 0, 32], [13, 0, 0], [60, 40, 32]]) {
     const draw = ({ gap = 5, wide = 5, dx = 0, dy = 0, shade = dark, spread = 500, tint = 0 } = {}) => { const o = gap + wide, soft = BEHIND.map(v => v - tint), at = (x, y) => { const d = Math.hypot(Math.max(0, B - x, x - B - bw), Math.max(0, B - y, y - B - bh)); return d > B - .9 && !shade ? BEHIND : soft.map(v => v - shade * Math.exp(-d * d / spread)); };
       const img = paint(bw + 2 * B, bh + 2 * B, at, [[P(B), P(B), P(bw), P(bh), P(r), BOX], ...write('loi', P(B) + 14, P(B) + 14, INK, BOX)]);

@@ -57,6 +57,12 @@ module.exports = {
   stillRest: 0.03,
   // A corner too faint to be measured that way is laid over the other like a drawing. Noise 0.22, error 0.49.
   cornerRest: { pass: 0.27, review: 0.4 },
+  // The corners of what lies over a whole screen have its letters, or the shadow of a neighbour, behind them, which are up to a part of a pixel elsewhere.
+  // Noise 0.94 and 0.30, error (2 dp) 1.9 and 0.6. To half a dp they are measured on a flat ground, in the target of the piece itself.
+  // And their edges: a light button with a light border in two shadows has them up to 1.3 px off by this measure, 2 px are an error.
+  pageBoxPx: { pass: 1.4, review: 1.4 },
+  pageRadiusDp: { pass: 1.1, review: 1.5 },
+  pageCornerRest: { pass: 0.4, review: 0.5 },
   // Border thickness, px. Noise 0.3 (on a circle), error (`1.dp` for a CSS "1px") 0.7–1.0.
   borderPx: { pass: 0.35, review: 0.6 },
 
@@ -73,6 +79,11 @@ module.exports = {
 
   // THE PICTURE AS A WHOLE, for what no check above looks at. Share (%) of the pixels on edges and letters without a counterpart within 1 px. Noise 0.3.
   structurePct: { pass: 3, review: 8 },
+  // Whole screens, squares of 8 px without letters and edges (no channel varies by more than calmRange) that are off by calmSteps in the mean. Noise 7 squares,
+  // error (the shadow of a button gone where it is up to 4 steps dark) 77.
+  calmRange: 10, calmSteps: 2.5, calmSquares: { pass: 14, review: 35 },
+  // The colour of a box that is left to the picture counts from this many pixels on.
+  leftMinPx: 60,
   // The largest group of such pixels touching each other, px. Noise 9.
   lumpPx: { pass: 16, review: 40 },
   // "No counterpart": farther out of the neighbours' range than base + share × local contrast.
