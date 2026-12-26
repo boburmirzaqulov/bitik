@@ -197,12 +197,12 @@ private fun FieldBox(state: TextFieldState, focused: State<Boolean>, placeholder
  * Puts into [focused] whether the field has the focus. Not `collectIsFocusedAsState`: that one makes an effect and a
  * recomposition out of it, while here only drawing depends on it, and the first frame is already right.
  */
-private data class WatchFocus(val source: InteractionSource, val focused: MutableState<Boolean>) : ModifierNodeElement<WatchFocusNode>() {
+internal data class WatchFocus(val source: InteractionSource, val focused: MutableState<Boolean>) : ModifierNodeElement<WatchFocusNode>() {
     override fun create() = WatchFocusNode(source, focused)
     override fun update(node: WatchFocusNode) = node.watch(source, focused)
 }
 
-private class WatchFocusNode(private var source: InteractionSource, private var focused: MutableState<Boolean>) : Modifier.Node() {
+internal class WatchFocusNode(private var source: InteractionSource, private var focused: MutableState<Boolean>) : Modifier.Node() {
     private var job: Job? = null
 
     fun watch(source: InteractionSource, focused: MutableState<Boolean>) { this.source = source; this.focused = focused; start() }

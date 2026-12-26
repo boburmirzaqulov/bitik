@@ -87,6 +87,7 @@ as right nor as wrong. Any *other* text drawn with a system font stops the captu
 |---|---|---|
 | always | 360 and 412 dp × light and dark, in Uzbek, at 100 % | every target |
 | always | at 360 dp in light also `uzc`, `kaa`, `ru`, `en` | targets whose text's length matters (`langs`) |
+| always | **85 %** of the phone's font size, 360 dp, light (`w360-light-t85-uz`) | the targets that say `small`: what the page has rules for under `data-text="smaller"`, and what shrinks with its text; `@ParitySmallText` |
 | always | **130 %** of the phone's font size, 360 dp, light and dark (`w360-light-t130-uz`, `w360-dark-t130-uz`) | every target that does not say `oneSize` |
 | `--large-text` | **200 %**, 360 dp, light and dark (`…-t200-uz`) | the same targets |
 | `--phone` | **other densities**, at 100 %: `w394d325-light-t100-uz`, the owner's phone (394 × 790 dp at 3.25 px per dp, 520 dpi), and `w360d3-light-t100-uz` (360 × 800 dp at 3 px per dp, 480 dpi, the density of most phones) | every target |

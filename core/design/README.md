@@ -18,7 +18,7 @@ sahifa ustida, `LanguageMenu` va `DiagnosticsDialog` Sozlamalar ustida butun ekr
 | Tugmalar | `PrimaryButton`, `SecondaryButton`, `IconButton` (olti xil), `OpenFileButton`, `NewDocumentButton` |
 | Bosh sahifa | `SectionTitle`, `ShelfCaption`, `FavouriteCover`, `FileTile`, `RecentCard`, `RecentRow`, `SearchField` |
 | Bosh sahifaning joylashuvi | `HomePane` (sarlavha, qidiruv, roʻyxat, suzuvchi tugmalar), `HomeHeader`, `HomeSearch`, `HomeRow` / `HomeRows`, `CoverStrip`, `CoverRow`, `FloatingButtons`, `NothingFound`, `FirstRun` |
-| Koʻrish oynasi | `ViewerTopBar`, `ViewerPhotoBar`, `PagePill`, `MenuSheet` / `MenuPanel`, `MenuRow` |
+| Koʻrish oynasi | `ViewerTopBar`, `ViewerPhotoBar`, `FindBar`, `PagePill`, `MenuSheet` / `MenuPanel`, `MenuRow` |
 | Pastki oyna va dialog | `ActionSheet` / `ActionSheetPanel`, `SheetRow`, `TitledDialog` / `DialogPanel`, `DialogButtons`, `NameDialog`, `NameField` |
 | Sozlamalar | `SettingsPane`, `SettingsCard`, `SettingsRow`, `SwitchRow`, `SettingsSwitch`, `LanguageMenu` (`MenuAnchor` ostida), uning qatorlari sahifa ichida — `LanguageCard` (vebda yoʻq), `DiagnosticsDialog`, `SmallButton` |
 | Bildirishnoma | `BitikToast`, `ToastHost` |
@@ -156,6 +156,7 @@ hech qachon oʻzicha berilmaydi: `BitikType.pdfPageNumber.onPage()`.
 | `DialogButtons` | ikki tugma bir qatorga sigʻmasa, ustma-ust turadi, ikkalasi oʻng chetda; har biri oʻz balandligida, lekin toʻldirilgan tugmanikidan past emas (34 dp + 1,26 × 16,5 sp: `dialogButton()`). Soʻzi ikki qatorga boʻlingan tugma ikkinchisidan baland boʻladi |
 | `ViewerTopBar` | «Tahrirlaş» soʻzi 420 dp × shu soʻz necha baravar oʻsgani boʻlgan ekrandan boshlab koʻrinadi, undan torida faqat ikonka |
 | `ViewerTopBar` | nomga oʻz harflaridan sakkiztasicha (8 em) joy qolmasa, fayl turi belgisi koʻrsatilmaydi: turni nom ostidagi qator ham aytadi |
+| `FindBar` | maydonga besh harflik (5 em + 26 dp) joy qolmasa, u alohida qatorga, ustga chiqadi; hisob va tugmalar ostida, oʻng chetda. Hisob ham tugmalar yoniga sigʻmasa, u ham oʻz qatorini oladi |
 | `FavouriteCover` | ogohlantirishdagi uzun soʻz boʻlinadi (100 % da vebdagidek chetga chiqadi) |
 
 Soʻz faqat butun qatorga sigʻmasa boʻlinadi. «…» faqat 100 % da ham bor joyda; bitta istisno — qidiruv maydonining boʻsh turgandagi yozuvi.

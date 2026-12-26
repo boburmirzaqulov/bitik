@@ -29,6 +29,9 @@ import uz.bitik.design.components.DialogPanel
 import uz.bitik.design.components.FavouriteCover
 import uz.bitik.design.components.FileFamily
 import uz.bitik.design.components.FileTile
+import uz.bitik.design.components.FindBar
+import uz.bitik.design.components.FindCount
+import uz.bitik.design.components.FindWords
 import uz.bitik.design.components.IconButton
 import uz.bitik.design.components.IconButtonKind
 import uz.bitik.design.components.MenuItem
@@ -128,6 +131,10 @@ internal fun Cover(say: Say, name: String, tag: String, family: FileFamily, miss
 internal fun Bar(say: Say, tag: String, edit: ViewerEdit?) =
     ViewerTopBar(tag, BitikTheme.colors.files.text.accent, LONG_NAME, "Excel · 5,1 KB · 12 varaq · 1 204 qator", say("Orqaga"), {}, say("Boşqa amallar"), {}, edit = edit, insets = WindowInsets())
 
+@Composable
+internal fun Find(say: Say, text: String, count: FindCount) =
+    FindBar(remember { TextFieldState(text) }, FindWords(say("Qidiriş…"), say("Hujjatdan qidiriş"), say("Tozalaş"), say("Oldingi"), say("Keyingi"), say("Yopiş")), count, {}, {}, {}, insets = WindowInsets())
+
 /** The home page's floating buttons as `.h-fab` lays them out. */
 @Composable
 internal fun FloatingButtons(say: Say, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.spacedBy(10.dp, Alignment.End), Alignment.CenterVertically) {
@@ -172,6 +179,8 @@ internal val SAMPLES: List<Sample> = listOf(
     Sample("ViewerTopBar save", wide = true) { say -> Bar(say, "XLSX", ViewerEdit(say("Saqlaş"), editing = true) {}) },
     Sample("ViewerPhotoBar", spoken = false) { say -> ViewerPhotoBar(LONG_NAME, "Rasm", say("Orqaga"), {}, say("Boşqa amallar"), {}) },
     Sample("PagePill", spoken = false) { Gutter { PagePill("1024 / 2048", "1024-sahifa", {}) } },
+    Sample("FindBar", wide = true) { say -> Find(say, "", FindCount.Untouched) },
+    Sample("FindBar with a text", spoken = false, wide = true) { say -> Find(say, LONG_NAME, FindCount.found(99999, 100000, more = true)) },
     Sample("MenuPanel, MenuRow") { say -> MenuPanel(menuItems(say, "1024 / 2048"), {}, insets = WindowInsets()) },
     Sample("MenuPanel on a low screen") { say -> Low(568.dp - 24.dp) { MenuPanel(menuItems(say, "1 / 3"), {}, insets = WindowInsets()) } },
     // sheets and dialogs

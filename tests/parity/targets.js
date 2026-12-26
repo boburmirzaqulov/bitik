@@ -101,6 +101,8 @@ const DIAGNOSIS = {
   errors: PHONE_LINES + 'Page errors: 2\n#1 2026-03-12 14:06:40 ×12 (last 15:29:59) · index · pdf.open · caught · pdf .pdf <100 KB · v3.14.0\nTypeError: undefined is not a function (reading getPage)\n  at openDocument (index.html:2210:14)\n  at async pdfjs/pdf.min.js:1:104822\n#2 2026-03-11 09:12:30 · index · window · error · v3.14.0\nError\n\n'
     + 'Android errors: 1\n#1 2026-03-10 18:00:05 · MainActivity · renderer · crash · docx .docx 100 KB-1 MB · v3.13.0\nRenderProcessGone: didCrash=false\n  at uz.bitik.muharrir.MainActivity.open(MainActivity.java:469)'
 };
+const LONG = 'Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).pptx', HINT = 'Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi.';
+const FIND = [['open', 'qidiruv.txt'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="find"]']];
 const STATES = {
   'home': { seed: 'lists', steps: [['wait', '#recent .rrow']] },
   'home-search': { seed: 'lists', keepFocus: true, steps: [['click', '#hq'], ['fill', '#hq', 'şartnoma']] },
@@ -140,6 +142,13 @@ const STATES = {
   'name-dialog-empty': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="fav"]'], ['wait', '.vdlg #fnIn'], ['click', '.vdlg .vd-clr']] },
   'name-dialog-long': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="fav"]'], ['wait', '.vdlg #fnIn'], ['fill', '#fnIn', 'Tanlangan hujjatning juda ham uzun nomi, maydonga siğmaydi']] },
   'viewer-find-none': { seed: 'empty', steps: [['open', 'qidiruv.txt'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="find"]'], ['fill', '#findIn', 'zzzz'], ['wait', '#findNext:disabled']] },
+  // the find bar: Enter in the field searches at once, and once more goes to the next place
+  'viewer-find': { seed: 'empty', steps: [...FIND, ['wait', '#findBar']] },
+  'viewer-find-found': { seed: 'empty', keepFocus: true, steps: [...FIND, ['fill', '#findIn', 'matn'], ['press', '#findIn', 'Enter'], ['press', '#findIn', 'Enter'], ['press', '#findIn', 'Enter'], ['text', '#findCnt', '3 / 200']] },          // the last step changes nothing: it is there to fail if the count is another
+  'viewer-find-busy': { seed: 'empty', steps: [...FIND, ['fill', '#findIn', 'Qator 7:'], ['press', '#findIn', 'Enter'], ['wait', '#findNext:disabled'], ['text', '#findCnt', '… 1280']] },          // what a long PDF says while it is searched; one place found, so the buttons are off as they are then
+  'viewer-find-more': { seed: 'empty', steps: [...FIND, ['fill', '#findIn', 'a'], ['press', '#findIn', 'Enter'], ['text', '#findCnt', '99999 / 100000+']] },
+  'viewer-find-long': { seed: 'empty', steps: [...FIND, ['fill', '#findIn', 'Faylda heç yöq va maydonga siğmaydigan juda uzun matn, yana bir neça söz'], ['press', '#findIn', 'Enter'], ['wait', '#findBar.none']] },
+  'viewer-find-notext': { seed: 'empty', steps: [['open', 'skaner.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="find"]'], ['fill', '#findIn', 'zzzz'], ['wait', '.toast']] },
   'viewer-photo': { seed: 'empty', steps: [['open', 'foto-kichik.jpg'], ['wait', '#viewer.photo #backBtn']] },
   'viewer-cells': { seed: 'empty', steps: [['open', 'normal.xlsx'], ['click', '#editBtn'], ['wait', '#editBtn.on']] },
   'viewer-menu-switch': { seed: 'empty', steps: [['open', 'qidiruv.docx'], ['click', '#moreBtn'], ['wait', '.vs-row[data-row="land"]']] },
@@ -159,7 +168,6 @@ const FAB_ROOM = { sel: '#hFab', style: { right: '40px', bottom: '60px' } }, TOA
 const NARROW = 'its move puts a cover of 226.5 px a hair before a whole pixel, where a browser paints 226; at other text sizes a cover has another width and no such half';
 /* the page counter makes itself visible inside the hidden viewer; at 100 % it lies below the picture of a dialog, under a dialog made taller by larger text in the middle of its shadow */
 const DIALOG_ALONE = ['#viewer', '#pgPill'];
-const LONG = 'Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).pptx', HINT = 'Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi.';
 /* What can lie over the home page: it covers what is under it, and that has no box of its own in the picture then. */
 const SCREEN = { native: true, screen: true, over: ['#hFab>button', '.toast', '.dlg-back', '.bk-langmenu'] };
 const TARGETS = {
@@ -228,6 +236,13 @@ const TARGETS = {
   'viewer-top-save':  { native: true, state: 'viewer-cells', sel: '#viewer .v-top', expect: ['XLSX', 'normal.xlsx', 'Saqlaş'] },
   'menu-row-off':     { native: true, whole: true, state: 'viewer-menu-switch', sel: '.vs-row[data-row="land"][aria-checked="false"]', expect: ['Ekranni yotqiziş'] },
   'menu-row-on':      { native: true, whole: true, state: 'viewer-menu-switched', sel: '.vs-row[data-row="land"][aria-checked="true"]', expect: ['Ekranni yotqiziş'] },
+  // the find bar
+  'find-bar':         { native: true, small: true, state: 'viewer-find', sel: '#findBar', whole: '#viewer', expect: { label: 'Hujjatdan qidiriş' }, langs: LANGS },          // just opened: the buttons look as if there were something to go to
+  'find-bar-found':   { native: true, small: true, state: 'viewer-find-found', sel: '#findBar', whole: '#viewer', expect: ['3 / 200'] },          // with the focus, and the browser's own button that empties the field
+  'find-bar-busy':    { native: true, state: 'viewer-find-busy', sel: '#findBar', whole: '#viewer', expect: ['… 1280'] },
+  'find-bar-more':    { native: true, state: 'viewer-find-more', sel: '#findBar', whole: '#viewer', expect: ['99999 / 100000+'] },          // the widest count there is
+  'find-bar-none':    { native: true, state: 'viewer-find-long', sel: '#findBar', whole: '#viewer', expect: ['0'] },          // and a text wider than the field, seen from its beginning
+  'find-bar-notext':  { native: true, state: 'viewer-find-notext', sel: '#findBar', whole: '#viewer', expect: ['0'], hide: ['.toast'] },          // a scanned document: as if nothing were found; the toast says why
   // home again: a favourite whose file is gone
   'fav-cover-missing': { native: true, whole: true, state: 'home-missing', sel: '#favList>li:nth-child(2) .cov', expect: ['PDF', 'Pasport nusxasi va boşqa hujjatlar', 'Oçib bölmaydi'], hide: ['.toast'], langs: LANGS },
   'fav-cover-narrow': { native: true, oneSize: NARROW, state: 'home', sel: '#favList>li:nth-child(3) .cov', expect: ['XLSX', 'Jadval'], move: { sel: '#favList>li:nth-child(3)', style: { marginLeft: '.19px' } } },          // fav-cover-table a hair before a whole pixel: painted 226 and 262 px wide instead of 227 and 263. Where the cover stands without a move its grid is 1 px further left as well, which no width of ours gives
@@ -284,11 +299,15 @@ const ON_SCREEN = {
   phone: [PHONE[0], { ...SMALL, text: 100 }, { ...TABLET, text: 100 }],
   both: [{ ...PHONE[0], text: LARGEST }, { ...SMALL, text: LARGEST }, { ...TABLET, text: LARGEST }]
 };
+/* Text below 100 %: the page has rules of its own for it (`:root[data-text="smaller"]`), which keep what is tapped as high as it was. Always
+   compared, for the targets that say `small`: one of each kind of thing with such a rule, and those whose own lengths go down with the text. */
+const SMALL_TEXT = { width: 360, scheme: 'light', text: 85, lang: 'uz' };
 function variantsOf(target, { largeText = false, phone = false } = {}) {
   if (target.screen) return [...ON_SCREEN.always, ...(target.langs || []).map(lang => ({ width: 360, scheme: 'light', text: 100, lang })), ...(largeText ? ON_SCREEN.large : []), ...(phone ? ON_SCREEN.phone : []), ...(phone && largeText ? ON_SCREEN.both : [])];
   const out = [];
   for (const width of WIDTHS) for (const scheme of SCHEMES) out.push({ width, scheme, text: 100, lang: 'uz' });
   for (const lang of target.langs || []) out.push({ width: 360, scheme: 'light', text: 100, lang });
+  if (target.small) out.push(SMALL_TEXT);
   if (!target.oneSize) out.push(...atText(ALWAYS), ...(largeText ? atText(LARGEST) : []));
   if (phone) out.push(...PHONE);
   if (phone && largeText && !target.oneSize) out.push(...PHONE_LARGE);

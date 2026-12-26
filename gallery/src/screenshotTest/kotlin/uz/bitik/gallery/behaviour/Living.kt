@@ -3,6 +3,7 @@ package uz.bitik.gallery.behaviour
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.View.MeasureSpec
@@ -15,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -104,6 +106,9 @@ internal class Living(private val of: View, private var width: Int, private var 
     fun place(text: String): Rect? = find(text).firstOrNull()?.let { Rect(it.positionInRoot, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }
     /** What a screen reader reads where the keys are. */
     fun focusedText(): String? = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true }?.let { nodes(it).flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } + n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.joinToString() }
+    /** What can be pressed there, and what is heard of it: the button's names in the order in which they are read. */
+    fun buttons(): List<String> = nodes().filter { it.config.getOrNull(SemanticsProperties.Role) == Role.Button }.map { it.spoken() + if (SemanticsProperties.Disabled in it.config) " (off)" else "" }.toList()
+    private fun SemanticsNode.spoken() = (config.getOrNull(SemanticsProperties.ContentDescription) ?: nodes(this).flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }.toList()).joinToString(" ")
     /** Everything there is to read. */
     fun texts(): List<String> = nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }.toList()
 
@@ -126,6 +131,13 @@ internal class Living(private val of: View, private var width: Int, private var 
         val event = MotionEvent.obtain(down, down + after, what, at.x, at.y, 0)
         view.dispatchTouchEvent(event)
         event.recycle()
+        settle()
+    }
+
+    /** A key of a keyboard, down and up. [shift]: with Shift held. It goes where the focus is. */
+    fun key(code: Int, shift: Boolean = false) {
+        val now = SystemClock.uptimeMillis()
+        for (what in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) view.dispatchKeyEvent(KeyEvent(now, now, what, code, 0, if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0))
         settle()
     }
 

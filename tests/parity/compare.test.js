@@ -394,8 +394,8 @@ test('the lists: every target has a state and says what it must contain; names a
     assert.ok(Array.isArray(t.expect) ? t.expect.length : t.expect && t.expect.label, id + ' says nothing about what it is');
     // always: 100 % at two widths in two colour schemes and in the target's languages, and 130 % in both colour schemes unless the target says why not
     if (t.screen) continue;          // a whole screen has its own variants: the next test
-    const ids = T.variantsOf(t).map(T.variantId); assert.equal(new Set(ids).size, ids.length); assert.equal(ids.length, 4 + (t.langs || []).length + (t.oneSize ? 0 : 2)); for (const v of ids) { assert.match(v, /^[a-z0-9-]+$/); assert.match(v, /-t1[03]0-/, '200 % is off by default'); }
-    assert.deepEqual(ids.filter(T.isLargeText), t.oneSize ? [] : ['w360-light-t130-uz', 'w360-dark-t130-uz'], id);
+    const ids = T.variantsOf(t).map(T.variantId); assert.equal(new Set(ids).size, ids.length); assert.equal(ids.length, 4 + (t.langs || []).length + (t.oneSize ? 0 : 2) + (t.small ? 1 : 0)); for (const v of ids) { assert.match(v, /^[a-z0-9-]+$/); assert.match(v, /-t(85|100|130)-/, '200 % is off by default'); }
+    assert.deepEqual(ids.filter(T.isLargeText), [...(t.small ? ['w360-light-t85-uz'] : []), ...(t.oneSize ? [] : ['w360-light-t130-uz', 'w360-dark-t130-uz'])], id); assert.ok(!(t.small && t.oneSize), id + ': one size, or a smaller one as well');
     // the optional ones: 200 % in both colour schemes unless the target says why not, two other densities for every target, and larger text at those with both options
     const large = T.variantsOf(t, { largeText: true }).map(T.variantId).filter(v => !ids.includes(v)), phone = T.variantsOf(t, { phone: true }).map(T.variantId).filter(v => !ids.includes(v));
     assert.deepEqual(large, t.oneSize ? [] : ['w360-light-t200-uz', 'w360-dark-t200-uz'], id); assert.deepEqual(phone, ['w394d325-light-t100-uz', 'w360d3-light-t100-uz'], id);
