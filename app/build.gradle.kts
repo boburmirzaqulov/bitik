@@ -197,7 +197,7 @@ androidComponents {
             root = top
             sources.from(
                 top.dir("web"), top.dir("libs"),
-                top.file("build.sh"), top.file("version.properties"),
+                top.file("build.sh"), top.file("tools/blank_comments.py"), top.file("version.properties"),
             )
             bash = providers.gradleProperty("bitik.bash").orElse("bash")
             usesService(webBuildLock)

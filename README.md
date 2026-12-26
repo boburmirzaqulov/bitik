@@ -39,6 +39,7 @@ Modullar bir-biriga qanday tayanadi, yangi fayl qayerga qoʻyiladi va nega shund
 | `version.properties` | Versiya raqami va nomi — yagona joy; `build.sh` ham, Gradle ham shu yerdan oʻqiydi |
 | `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `gradle/`, `gradlew` | Gradle: sozlamalar, vositalar versiyalari (`gradle/libs.versions.toml`), bogʻliqliklarning sha256 yigʻindilari (`gradle/verification-metadata.xml`), wrapper |
 | `build.sh`, `setup-libs.sh` | Veb qismi va relizni yigʻish; veb kutubxonalarni yuklash |
+| `tools/blank_comments.py` | `web/` dagi izohlarni paketga tushadigan nusxalardan olib tashlaydi (`build.sh --assets` va `check_package.py` chaqiradi); qator va ustun raqamlari oʻzgarmaydi, kutubxonalarga tegilmaydi |
 | `docs/native-migration.md` | Native Kotlin + Jetpack Compose ilovaga bosqichma-bosqich oʻtish rejasi |
 
 Interfeys koʻrinishini oʻzgartirmasdan, qismma-qism WebViewʼdan native Kotlinʼga oʻtkazilmoqda: qarorlar, bosqichlar va ularning
@@ -208,6 +209,7 @@ npm test
 | `tests/web/design.test.js` | Dizayn tizimi brauzer bilan: matn qatorining eni va balandligi, ingichka chiziqlar, soyalar, bosilgan holat rangi Composeʼda ham vebdagidek |
 | `tests/web/icons.test.js` | Har bir ikonka va bayroq Composeʼda brauzerdagidek chizilishi (piksel boʻyicha), kichik oʻzgarish ham sezilishi |
 | `tests/web/nativehome.test.js` | Sahifa native bosh sahifa ostida: hujjat ochildi va yopildi deb aytishi, oʻz bosh sahifasini koʻrsatmasligi, «Qaytariş» ni topshirishi, xatolar jurnalining nusxasi |
+| `tests/web/comments.test.js` | Izohlar olib tashlanganda boshqa hech narsa oʻzgarmasligi: har bir skript haqiqiy parser bilan oldin va keyin solishtiriladi (dastur ham, qator va ustunlar ham bir xil), uslublar va sahifalar brauzerda |
 | `tests/web/leaving.test.js` | Hali ochilib ulgurmay yopilgan yoki almashtirilgan hujjat keyingisiga aralashmasligi: har bir fayl turida sahifa har bir kutish joyida toʻxtatiladi, boshqa hujjat ochiladi, keyin davom ettiriladi; ekran, nom, saqlanadigan matn, oʻqish joyi va muqova keyingi hujjatniki boʻlib qolishi |
 | `tests/web/store.test.js` | `web/store.js`: yangilanishdan keyingi birinchi ochilish (boʻsh bosh sahifa bir lahza ham koʻrinmaydi), `localStorage` toʻlgan, rad etilgan yozuv, ikki sahifa va eskirgan sahifa, ombor kechiksa yoki koʻprik xato bersa sahifa ishlayveradi; til birinchi chizishdan toʻgʻri; qoralama va xatolar jurnali omborga yuborilmaydi |
 | `tests/web/stored.test.js` | Roʻyxat oʻqilmasa yoki yoʻq boʻlsa: tanlanganlarning shaxsiy nusxalari oʻchirilmaydi, buzilgan matn yangi yozuv ostida yoʻqolmaydi (`….bad` kaliti), sahifa ochilaveradi va hujjat ochadi. Native yarmi: `FavCopiesTest`, `LibraryStoreTest` |

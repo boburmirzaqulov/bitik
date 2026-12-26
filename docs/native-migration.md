@@ -802,17 +802,17 @@ Chegara 8 000 000, hozir 7 914 420: **85 580 bayt** qoladi. Tashlab yuboriladiga
 | Faqat `ViewerTopBar` ulansa (Compose allaqachon ichida) | +4 136 |
 | Bor hamma qism (panellar, menyu, belgi, oyna) va yetishmayotganlarning qoralamasi | +32 020 |
 | Bosqich oxirida, parity darajasidagi qismlar, holat va koʻprik bilan (**taxmin**) | +75 000…95 000 |
-| Vebdagi izohlarni paketdan olib tashlash (**taxmin**, siqilgan hajm) | −54 000 gacha |
+| Vebdagi izohlarni paketdan olib tashlash (3.1 da oʻlchangan: APK 7 914 420 → 7 861 172) | −53 248 |
 | Eski bosh sahifa: aniq unikigina boʻlgan qatorlar / u bilan bogʻliq hammasi (**taxmin**) | −12 000 / −20 000 |
 
-Demak zaxira yetmasligi mumkin, eski bosh sahifaning ketishi esa uni toʻldirmaydi. **Shuning uchun birinchi qadam — izohlar (3.1)**: `web/` dagi izohlar hozir paketga ham tushadi. Yigʻishda ular boʻsh qatorga
-almashtiriladi, qator raqamlari oʻzgarmaydi (jurnal shularga tayanadi). Undan keyin 130 KB atrofida joy boʻladi. Chegara koʻtarilmaydi.
+Demak zaxira yetmasligi mumkin, eski bosh sahifaning ketishi esa uni toʻldirmaydi. **Shuning uchun birinchi qadam — izohlar (3.1, bajarildi)**: `web/` dagi izohlar endi paketga tushmaydi. Yigʻishda `tools/blank_comments.py` ularni
+boʻsh joyga almashtiradi, qator va ustun raqamlari oʻzgarmaydi (jurnal shularga tayanadi). 8 MB chegaragacha 139 KB joy bor. Chegara koʻtarilmaydi.
 
 ### Bosqich qadamlari
 
 | № | Qadam | Nimadan keyin | Parallel | Nima ushlab turadi |
 |---|---|---|---|---|
-| 3.1 | Izohlar paketdan chiqadi (`build.sh`) | — | hammasi | Hamma brauzer sinovi paketdagi fayllar ustida; qatorlar soni bir xil; satr, shablon va regex ichidagi `//` va `/*` tegilmaydi degan sinov; `check_package.py` |
+| 3.1 ✓ | Izohlar paketdan chiqadi (`build.sh`, `tools/blank_comments.py`) | — | hammasi | Hamma brauzer sinovi paketdagi fayllar ustida; qatorlar soni bir xil; satr, shablon va regex ichidagi `//` va `/*` tegilmaydi degan sinov; `check_package.py` |
 | 3.2 | `:core:rules`: `Viewer.kt`, xabarlar, chegaralar | — | 3.1, 3.3, 3.4 | `ViewerTest`, tasodifiy ketma-ketliklar; `viewer.tsv` |
 | 3.3 | Sahifa tomoni, `web/viewerbars.js`: faktlar, buyruqlar, boʻsh joy; `nativeViewer()` boʻlmasa hech narsa oʻzgarmaydi | shu hujjatdagi xabarlar | 3.1, 3.2, 3.4 | Hozirgi brauzer sinovlari oʻzgarishsiz; yangisi — soxta native tomon bilan har bir hujjat turida; `viewer.tsv` ni sahifa hosil qiladi; panel ketganda matn joyi |
 | 3.4 | Yetishmayotgan qismlar `core/design` da: a) qidiruv paneli; b) «Sahifaga ötiş» va «Fayl haqida»; c) pastki panel va varaqlar; d) oʻqish tugmalari; e) uch tugmali savol va parol | — | bir-biri bilan ham, har biri oʻz faylida | `tests/parity`: 85, 130, 200 % va besh til |

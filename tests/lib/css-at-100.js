@@ -225,7 +225,7 @@ function check(file, text = read(file)) {
  */
 function baseVariant(file, html) {
   const m = /<style>\n[^]*?<\/style>/g;
-  let found = null; for (let x; (x = m.exec(html));) if (x[0].length > 2000) found = x;          // not the three lines that build.sh puts before it
+  let found = null; for (let x; (x = m.exec(html));) if (x[0].length > 1000) found = x;          // not the three lines that build.sh puts before it
   if (!found) throw new Error('no style sheet in the page built from ' + file);
   return html.slice(0, found.index) + '<style>\n' + fixture(file).css + '</style>' + html.slice(found.index + found[0].length);
 }
