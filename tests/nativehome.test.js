@@ -17,6 +17,7 @@ const start = (native = true) => app.open(browser, 'index.html', { seed: bridge(
 const FRONT = ['documentIsShown', 'homeIsWanted'];
 const front = page => page.evaluate(names => window.__calls.filter(c => names.includes(c[0])), FRONT);
 const open = page => page.evaluate(f => window.bitikIncoming(JSON.stringify({ url: 'data:text/plain,salom', name: f.name, mime: f.mime, size: 5, uri: f.uri, token: '0123456789abcdef' })), FAV).then(() => page.waitForTimeout(600));
+const asked = page => page.evaluate(() => window.__calls.filter(c => c[0] === 'favCheck'));
 const back = page => page.evaluate(() => window.bitikBack());
 const seen = page => page.evaluate(() => ({ home: !document.querySelector('#home').hidden, viewer: !document.querySelector('#viewer').hidden, rows: document.querySelectorAll('#recent li, #favList li').length }));
 
@@ -32,6 +33,7 @@ test('a document is reported when it is there and when it is closed, and there i
   assert.deepEqual(await seen(page), { home: false, viewer: false, rows: 0 });
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('bitik.recent.v1'))[0].name), 'a.txt', 'the file is among the recent ones all the same');
   assert.equal(await back(page), false, 'and there is nothing left for Back');
+  assert.deepEqual(await asked(page), [], 'whether the files of a shelf that nobody sees are there');
   assert.deepEqual(page.errors, []);
   await page.context().close();
 });
@@ -39,6 +41,7 @@ test('a document is reported when it is there and when it is closed, and there i
 test('with its own home page the page tells nobody, and shows it', { timeout: 60000 }, async () => {
   const page = await start(false);
   assert.equal((await seen(page)).home, true);
+  assert.notDeepEqual(await asked(page), []);
   await open(page); await back(page);
   assert.deepEqual(await front(page), []);
   assert.deepEqual(await seen(page), { home: true, viewer: false, rows: 2 });
