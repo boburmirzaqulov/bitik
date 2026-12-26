@@ -8,8 +8,8 @@ import java.io.FileOutputStream
 /** One key's text (null: there is none) and how many times it has been changed. */
 data class Value(val revision: Long, val text: String?)
 
-/** What a file says about a key. [value] only if its digest is right; [text] is what could be read, right or not. */
-internal class Found(val value: Value?, val text: String?)
+/** What a file says about a key. [value] only if its digest is right; [text] is what could be read, right or not; [sum] the digest as it stands there. */
+internal class Found(val value: Value?, val text: String?, val sum: Long? = null)
 
 /**
  * The two files of [LibraryStore], and the one that was set aside: how they are read and written, no decisions. Every value
@@ -23,7 +23,7 @@ internal class StoreFiles(
     private val open: (File) -> BitikDatabase, private val step: (String) -> Unit = {},
 ) {
     /** [source]: null: the database does not say; true: it is the source; false: a page has to speak first ([ASK_THE_PAGE], or an older version has written since). */
-    class Main(val keys: Map<String, Found>, val source: Boolean?, val before: BeforeTheMove, val kept: Map<String, String>)
+    class Main(val keys: Map<String, Found>, val source: Boolean?, val before: BeforeTheMove, val kept: Map<String, String>, val snapshot: Long)
 
     private var database: BitikDatabase? = null
     private var lastSnapshot = 0L
@@ -32,21 +32,33 @@ internal class StoreFiles(
     fun close() { val d = database; database = null; d?.close() }
 
     fun read(): Main {
-        val facts = dao.facts().associate { it.name to it.value }
-        lastSnapshot = facts[MirrorStore.LAST_SNAPSHOT] ?: 0
-        val keys = WebKeys.ALL.associateWith { key ->
-            val text = dao.load(key)?.original()
-            Found(facts["rev:$key"]?.let { Value(it, text) }?.takeIf { facts["sum:$key"] == sum(key, it) }, text)
-        }
-        val kept = WebKeys.KEPT.mapNotNull { key -> dao.load(key + MirrorStore.BESIDE)?.let { key to it.original() } }.toMap()
-        return Main(keys, facts[SOURCE]?.let { it == lastSnapshot }, before(dao.load(BEFORE)?.original()), kept)
+        val main = read(dao.facts().associate { it.name to it.value }) { key -> dao.load(key)?.original() }
+        lastSnapshot = main.snapshot
+        return main
     }
 
-    /** All or nothing. [before] is there only until the page has spoken; after that nothing beside the lists is needed any more. */
-    fun write(values: Map<String, Value>, isSource: Boolean, before: BeforeTheMove) {
+    private fun read(facts: Map<String, Long>, load: (key: String) -> String?): Main {
+        val snapshot = facts[MirrorStore.LAST_SNAPSHOT] ?: 0
+        val source = facts[SOURCE]?.let { it == snapshot }
+        val keys = WebKeys.ALL.associateWith { key ->
+            val text = load(key); val sum = facts["sum:$key"]; val revision = facts["rev:$key"]
+            // a file that once had every key, and knows nothing of this one: a later version of the app has added it
+            if (source == true && facts[WHOLE] == 1L && text == null && sum == null && revision == null) Found(Value(0, null), null)
+            else Found(revision?.let { Value(it, text) }?.takeIf { sum == sum(key, it) }, text, sum)
+        }
+        val kept = WebKeys.KEPT.mapNotNull { key -> load(key + MirrorStore.BESIDE)?.let { key to it } }.toMap()
+        return Main(keys, source, before(load(BEFORE)), kept, snapshot)
+    }
+
+    /**
+     * All or nothing. [before] is there only until the page has spoken; after that nothing beside the lists is needed any more.
+     * [whole]: with this the file has every key.
+     */
+    fun write(values: Map<String, Value>, isSource: Boolean, before: BeforeTheMove, whole: Boolean) {
         val changes = values.map { (key, v) -> ContentChange.between(key, dao.load(key), v.text?.let { content(key, it) }) } +
             if (isSource) (WebKeys.KEPT.map { it + MirrorStore.BESIDE } + BEFORE).map { ContentChange(it, null) } else listOf(ContentChange(BEFORE, ValueRow(BEFORE, text(before), false)))
-        val facts = values.flatMap { (key, v) -> listOf(InfoRow("rev:$key", v.revision), InfoRow("sum:$key", sum(key, v))) }
+        val facts = values.flatMap { (key, v) -> listOf(InfoRow("rev:$key", v.revision), InfoRow("sum:$key", sum(key, v))) } +
+            if (whole) listOf(InfoRow(WHOLE, 1)) else emptyList()
         step("begin")
         dao.writeAll(changes.filterNotNull(), facts + InfoRow(SOURCE, if (isSource) lastSnapshot else ASK_THE_PAGE), step)
         step("committed")
@@ -103,13 +115,14 @@ internal class StoreFiles(
         lastSnapshot = 0
     }
 
-    /** The texts in the file that was set aside, as far as each can be read. */
-    fun readAside(): Map<String, String> {
+    /** The file that was set aside, as far as it can be read; null if there is none. */
+    fun readAside(): Main? {
         val file = File(aside, main.name)
-        if (!file.exists()) return emptyMap()
+        if (!file.exists()) return null
         val db = open(file)
+        fun <T> orNull(read: () -> T): T? = try { read() } catch (_: Exception) { null }
         try {
-            return WebKeys.ALL.mapNotNull { key -> try { db.mirror().load(key)?.let { key to it.original() } } catch (_: Exception) { null } }.toMap()
+            return read(orNull { db.mirror().facts() }.orEmpty().associate { it.name to it.value }) { key -> orNull { db.mirror().load(key)?.original() } }
         } finally { db.close() }
     }
 
@@ -120,16 +133,17 @@ internal class StoreFiles(
         if (values.all { (key, v) -> now.getValue(key).value == v || (v.text != null && content(key, v.text) == null) }) aside.deleteRecursively()
     }
 
-    private companion object {
-        const val SOURCE = "source"
-        const val ASK_THE_PAGE = -1L
-        const val BEFORE = "#before"
-        const val TOGETHER = "1 together"
+    companion object {
+        private const val SOURCE = "source"
+        private const val WHOLE = "whole"
+        private const val ASK_THE_PAGE = -1L
+        private const val BEFORE = "#before"
+        private const val TOGETHER = "1 together"
 
         fun sum(key: String, v: Value): Long = digest("$key ${v.revision} " + if (v.text == null) "" else "=" + v.text).toULong(16).toLong()
 
-        fun text(b: BeforeTheMove) = listOf(b.removedRecent, b.removedFavourites, b.renamedFavourites).joinToString(",", "[", "]") { set -> set.joinToString(",", "[", "]") { JsonText.quote(it as String) } }
-        fun before(text: String?): BeforeTheMove {
+        private fun text(b: BeforeTheMove) = listOf(b.removedRecent, b.removedFavourites, b.renamedFavourites).joinToString(",", "[", "]") { set -> set.joinToString(",", "[", "]") { JsonText.quote(it as String) } }
+        private fun before(text: String?): BeforeTheMove {
             val sets = JsonText.items(text.orEmpty()).orEmpty().map { set -> JsonText.items(set).orEmpty().mapNotNullTo(HashSet<Any>(), JsonText::string) }
             return if (sets.size == 3) BeforeTheMove(sets[0], sets[1], sets[2]) else BeforeTheMove()
         }

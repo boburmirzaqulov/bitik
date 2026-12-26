@@ -180,6 +180,8 @@ class LibraryStoreTest {
         assertTrue(p.store.mayPrune())
         assertFalse(p.store.removeCopy("content://$own") { error("deleted") })
         p.set(WebKeys.FAVOURITES, "[]")
+        assertFalse(p.store.removeCopy("content://$own") { error("deleted") }, "killed now, the favourite would come back without its file")
+        p.run()
         var deleted = 0
         assertTrue(p.store.removeCopy("content://$own") { deleted++ }); assertEquals(1, deleted)
         p.onStep = { throw IOException("x") }; p.set("bitik.lang", "ru"); p.run()
@@ -287,8 +289,7 @@ class LibraryStoreTest {
         val q = p.copy(File(root, "q"))          // killed: the last change is in the log
         assertTrue(File(q.main.path + "-wal").length() > 0); assertEquals(second.toList(), q.second.readBytes().toList())
         // the table of the pictures is broken: what is asked of it fails, the rest can be read
-        val db = testDatabase(p.main); val page = runBlocking { db.useWriterConnection { c -> c.usePrepared("SELECT rootpage FROM sqlite_master WHERE name='thumbnail'") { it.step(); it.getLong(0) } } }; db.close()
-        q.main.writeBytes(q.main.readBytes().also { b -> for (i in 0 until 4096) b[((page - 1) * 4096).toInt() + i] = 0x55 })
+        breakPictures(q, pageOf("thumbnail", p.main))
         val kept = q.copy(File(root, "kept"))
         val killed = ArrayList<Pocket>()
         q.onStep = { if (it.startsWith("aside")) killed += q.copy(File(root, "while${killed.size}")) }
@@ -298,7 +299,7 @@ class LibraryStoreTest {
         for (k in killed) { k.start(); assertTrue(k.moved()); assertTrue("content://oxirgi" in uris(k.text(WebKeys.FAVOURITES)), "killed while it was set aside"); k.kill() }
         assertTrue(q.failed.first().startsWith("open"), q.failed.toString())
         assertTrue(q.moved()); assertTrue(q.aside.list()!!.contains("bitik.db"))
-        assertEquals(uris(Samples.FAVOURITES) + "content://oxirgi" + "content://a", uris(q.text(WebKeys.FAVOURITES))); assertEquals(Samples.THUMBNAILS, q.text(WebKeys.THUMBNAILS))
+        assertEquals(list(fav("oxirgi", 9), fav("a", 1)), q.text(WebKeys.FAVOURITES), "with its digest, so what was removed stays removed"); assertEquals(Samples.THUMBNAILS, q.text(WebKeys.THUMBNAILS))
         // the new one cannot be written for now: the old one stays a source
         q.onStep = { if (it == "begin") throw IOException("Error code: 13") }
         q.run(1000); q.start(); assertTrue("content://oxirgi" in uris(q.text(WebKeys.FAVOURITES))); assertTrue(q.aside.exists())
@@ -308,9 +309,70 @@ class LibraryStoreTest {
         // no second file and a broken table: what can be read is shown, but it is not certain and a page has to speak
         kept.second.delete(); kept.start()
         assertFalse(kept.moved()); assertTrue("content://oxirgi" in uris(kept.text(WebKeys.FAVOURITES)))
-        kept.run(60_000); assertFalse(kept.aside.exists()); kept.start(); assertFalse(kept.moved(), "still not"); assertTrue("content://oxirgi" in uris(kept.text(WebKeys.FAVOURITES)))
+        kept.run(60_000); assertTrue(kept.aside.exists(), "there is no second file before the page has spoken"); kept.start(); assertFalse(kept.moved(), "still not"); assertTrue("content://oxirgi" in uris(kept.text(WebKeys.FAVOURITES)))
         kept.set(WebKeys.FAVOURITES, list(fav("a", 1))); kept.run(60_000); kept.start(); assertEquals(list(fav("a", 1)), kept.text(WebKeys.FAVOURITES), "removed, and no old file brings it back")
-        assertEquals(Samples.THUMBNAILS, kept.store.move(page(*all))!![WebKeys.THUMBNAILS]!!.text); kept.kill()
+        assertEquals(Samples.THUMBNAILS, kept.store.move(page(*all))!![WebKeys.THUMBNAILS]!!.text)
+        kept.run(60_000); assertFalse(kept.aside.exists()); kept.kill()
+    }
+
+    private fun sql(file: File, vararg statements: String): Long? {
+        val db = testDatabase(file)
+        try { return runBlocking { db.useWriterConnection { c -> statements.map { x -> c.usePrepared(x) { if (it.step()) it.getLong(0) else null } }.last() } } } finally { db.close() }
+    }
+    private fun pageOf(table: String, file: File) = sql(file, "SELECT rootpage FROM sqlite_master WHERE name='$table'")!!
+    private fun breakPictures(q: Pocket, page: Long) = q.main.writeBytes(q.main.readBytes().also { b -> for (i in 0 until 4096) b[((page - 1) * 4096).toInt() + i] = 0x55 })
+
+    @Test fun `what is whole in the file set aside counts in full, and the file stays until both others have everything`() {
+        val (a, b, c) = List(3) { fav("$it", 100L + it) }
+        settled(WebKeys.FAVOURITES to list(c, b, a), WebKeys.POSITIONS to """{"a|1":{"t":1,"y":0.1}}""", WebKeys.THUMBNAILS to Samples.THUMBNAILS)
+        p.onStep = { if (it == "new") throw IOException("full") }          // the second file cannot be written for days
+        val now = mapOf(WebKeys.FAVOURITES to list(c, fav("1", 101, "Yangi nom")), WebKeys.POSITIONS to """{"a|1":{"t":9,"y":0.9}}""")
+        for ((key, text) in now) p.set(key, text)
+        p.run(600_000); p.kill(); breakPictures(p, pageOf("thumbnail", p.main))
+        fun check() { assertTrue(p.moved()); for ((key, text) in now) assertEquals(text, p.text(key)); assertEquals(Samples.THUMBNAILS, p.text(WebKeys.THUMBNAILS)) }
+        p.start(); assertTrue(p.failed.first().startsWith("open"), p.failed.toString()); check()
+        p.run(600_000); assertTrue(p.aside.exists(), "only the new database has it, and that perhaps not yet on the disk")
+        p.start(); check(); p.onStep = {}
+        p.run(1000); assertTrue(p.aside.exists()); p.run(60_000); assertFalse(p.aside.exists())
+        for (lost in listOf(p.main, p.second)) { p.kill(); lost.delete(); p.start(); check(); p.run(60_000) }
+    }
+
+    @Test fun `a key that a later version adds is empty, not lost, but only in a file that once had every key`() {
+        settled(WebKeys.FAVOURITES to list(fav("a", 1)), "bitik.lang" to "uz"); p.start()
+        fun forget(key: String) { sql(p.main, "DELETE FROM mirror_info WHERE name IN ('rev:$key','sum:$key')", "DELETE FROM web_value WHERE key='$key'"); p.second.writeText(p.second.readLines().filterNot { it.startsWith(key) }.joinToString("\n") + "\n") }
+        p.kill(); forget("bitik.fullHint"); p.start()
+        assertTrue(p.moved()); assertTrue(p.store.mayPrune()); assertNull(p.text("bitik.fullHint")); assertEquals("uz", p.text("bitik.lang"))
+        p.set("bitik.fullHint", "1"); p.run(60_000); p.start(); assertEquals("1", p.text("bitik.fullHint"))
+        // a database that was only being filled when the process died: what it lacks is lost, and the page is asked
+        p.kill(); p.main.delete(); var written = 0
+        p.onStep = { if (it == "begin" && written++ > 0) throw IOException("full") }
+        p.start(); p.run(); p.kill(); p.onStep = {}
+        val lacks = WebKeys.ALL.first { sql(p.main, "SELECT value FROM mirror_info WHERE name='rev:$it'") == null }
+        assertEquals(1, sql(p.main, "SELECT count(*) FROM mirror_info WHERE name LIKE 'rev:%'"))
+        p.second.writeText(p.second.readLines().filterNot { it.startsWith(lacks) }.joinToString("\n") + "\n")
+        p.start(); assertFalse(p.moved())
+    }
+
+    @Test fun `a page that starts later does not wait for the disk`() {
+        settled()
+        val busy = java.util.concurrent.CountDownLatch(1); val go = java.util.concurrent.CountDownLatch(1)
+        p.onStep = { if (it == "begin") { busy.countDown(); go.await(20, TimeUnit.SECONDS) } }
+        p.set("bitik.lang", "ru")
+        val writer = thread { p.run() }; busy.await()
+        val page = Executors.newSingleThreadExecutor()
+        try { assertEquals("ru", page.submit<String?> { p.store.move(page("bitik.lang" to "kaa"))!!["bitik.lang"]!!.text }.get(5, TimeUnit.SECONDS)) }
+        finally { go.countDown(); writer.join(); page.shutdown() }
+    }
+
+    @Test fun `a damaged copy of what the second file has lends nothing, a damaged revision takes nothing`() {
+        val (a, b, c) = List(3) { fav("$it", 100L + it) }
+        settled(WebKeys.FAVOURITES to list(b, a)); p.start()
+        val key = WebKeys.FAVOURITES
+        val q = p.copy(File(root, "q")); sql(q.main, "UPDATE favourite SET json=replace(json,'content://1','content://q') WHERE ord=0")
+        q.start(); assertTrue(q.moved()); assertEquals(list(b, a), q.text(key), "a file that never existed is not in the list"); assertFalse(q.store.mayPrune()); q.kill()
+        p.set(key, list(c, b, a)); p.run(); p.kill()          // not in the second file
+        sql(p.main, "UPDATE mirror_info SET value=1 WHERE name='rev:$key'")
+        p.start(); assertEquals(setOf("content://0", "content://1", "content://2"), uris(p.text(key)))
     }
 
     @Test fun `a database that breaks while it is in use is written anew from the memory`() {
@@ -323,7 +385,7 @@ class LibraryStoreTest {
         }
         p.set("bitik.lang", "ru"); p.run()
         assertTrue(p.aside.exists(), "what was written is not what is read back")
-        lying = false; p.set("bitik.lang", "kaa"); p.set("bitik.lang", "ru"); p.run()
+        lying = false; p.set("bitik.lang", "kaa"); p.set("bitik.lang", "ru"); p.run(5000)
         assertFalse(p.aside.exists(), "written, read back, gone"); p.second.delete()
         p.start(); assertTrue(p.moved()); assertEquals(full + ("bitik.lang" to "ru"), p.texts())
     }

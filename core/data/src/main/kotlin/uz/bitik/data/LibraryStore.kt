@@ -85,26 +85,31 @@ class LibraryStore internal constructor(
      */
     fun move(page: Map<String, Value>?, bad: Map<String, String> = emptyMap()): Map<String, Value>? {
         load()
+        answer(page)?.let { return it }          // every later page: it must not wait for the disk
         synchronized(disk) {
             if (!reachable) read()
             synchronized(lock) {
+                answer(page)?.let { return it }
+                if (page == null || !reachable) return null
                 val has = state.value.values
-                if (page == null || state.value.moved) {
-                    if (page != null) takeNewer(page, has)
-                    return state.value.values.takeIf { state.value.moved }
-                }
-                if (!reachable) return null
                 val now = clock()
                 var texts = Records.merged(page.texts(), has.texts(), now, before)
                 for (more in listOf(bad, kept)) texts = Records.withMissing(texts, more, now)
                 val next = WebKeys.ALL.associateWith { key -> Value(maxOf(has[key]?.revision ?: 0, page[key]?.revision ?: 0) + 1, texts[key]) }
-                fun written() = attempt("move") { files.write(next, true, BeforeTheMove()) }
+                fun written() = attempt("move") { files.write(next, true, BeforeTheMove(), whole = true) }
                 if (!written() && !(damaged && attempt("aside") { files.setAside() } && written())) return null
                 put(next, true); dirty.clear(); kept = emptyMap(); before = BeforeTheMove()
             }
         }
         later(0, ::write)
         return state.value.values
+    }
+
+    /** What a page is told once the store is the source; null: it is not yet. */
+    private fun answer(page: Map<String, Value>?): Map<String, Value>? = synchronized(lock) {
+        if (!state.value.moved) return null
+        if (page != null) takeNewer(page, state.value.values)
+        state.value.values
     }
 
     /** Both files lost what the page still knows, or the last seconds of it: its text is merged, never written over. */
@@ -122,12 +127,13 @@ class LibraryStore internal constructor(
     /** May private copies that no list names be tidied away? Not in a session that healed, moved or could not write something: a list may still lack one. */
     fun mayPrune(): Boolean { load(); return synchronized(lock) { state.value.moved && !trouble } }
 
-    /** [delete]s the private copy of a removed favourite, unless one refers to it (removed on an old page, and "undo" pressed elsewhere) or the lists are not certain yet. */
+    /** [delete]s the private copy of a removed favourite, unless one refers to it (removed on an old page, and "undo" pressed elsewhere),
+     *  the lists are not certain yet or the removal is on no disk: it could come back without its file. Pruning tidies up what is left here. */
     fun removeCopy(uri: String, delete: () -> Unit): Boolean {
         load()
         return synchronized(lock) {
             val folder = uri.substringBeforeLast('/') + "/"
-            val free = state.value.moved && reachable && state.value.favourites.none { it.uri.startsWith(folder) }
+            val free = state.value.moved && reachable && WebKeys.FAVOURITES !in dirty && state.value.favourites.none { it.uri.startsWith(folder) }
             if (free) delete()
             free
         }
@@ -143,7 +149,7 @@ class LibraryStore internal constructor(
         if (main == null && damaged) main = attemptTo("aside") { files.setAside(); files.read() }
         if (main == null) try { files.close() } catch (_: Throwable) { /* opened anew the next time */ }
         if (main == null && loaded) return
-        val aside = if (main == null || main.keys.values.all { it.value != null }) emptyMap() else attemptTo("aside") { files.readAside() }.orEmpty()
+        val aside = if (main == null || main.keys.values.all { it.value != null }) null else attemptTo("aside") { files.readAside() }
         synchronized(lock) {
             val now = clock()
             val found = best(main, aside, now)
@@ -160,36 +166,40 @@ class LibraryStore internal constructor(
             val all = found.values + own
             state.value = Library(all, found.moved)
             // what 3.12 left is not touched before the page has spoken, but what was put together from a damaged file is written down
-            if (main != null) dirty += if (found.moved || aside.isNotEmpty()) all.keys.filter { main.keys.getValue(it).value != all[it] } else own.keys
+            if (main != null) dirty += if (found.moved || aside != null) all.keys.filter { main.keys.getValue(it).value != all[it] } else own.keys
             behind = all.any { (key, v) -> second?.first?.get(key)?.value != v }
             if (main != null) second = null          // read once, and as big as everything else
         }
         later(0, ::write)          // even if nothing is to be written: a file set aside may be left that nobody needs any more
     }
 
-    private fun best(main: StoreFiles.Main?, aside: Map<String, String>, now: Long): Library {
+    private fun best(main: StoreFiles.Main?, aside: StoreFiles.Main?, now: Long): Library {
         val inSecond = second?.first.orEmpty()
         val good = if (main?.source == false) emptyMap() else WebKeys.ALL.mapNotNull { key ->          // first of all: an older version writes no digests
             val a = main?.keys?.get(key)
+            val old = aside?.keys?.get(key)
             val b = inSecond[key]?.value
-            if (main != null && (a?.value == null || b == null)) trouble = true
-            val v = a?.value
+            if (main != null && (a?.value == null || b == null && a.value.revision > 0)) trouble = true
+            val v = a?.value ?: old?.value?.takeIf { aside.source == true }          // what is whole in the file set aside counts in full
             val best = when {
-                v == null && b == null -> null
-                v == null -> {
-                    val more = listOfNotNull(a?.text, aside[key]).fold(b!!.asText(key)) { texts, text -> Records.withMissing(texts, mapOf(key to text), now) }[key]
-                    if (more == b.text) b else Value(b.revision + 1, more)
-                }
+                v == null -> b
                 b == null || v == b -> v
                 v.revision == b.revision || second?.second == false -> { trouble = true; Value(maxOf(v.revision, b.revision) + 1, merged(key, v.text, b.text)) }
                 else -> if (v.revision > b.revision) v else b
             }
-            best?.let { key to it }
+            val doubtful = if (a?.value != null) emptyList() else listOfNotNull(a, old.takeIf { v == null })
+            best?.let { key to it.withRecordsOf(key, doubtful, now) }
         }.toMap()
         if (good.size == WebKeys.ALL.size) return Library(good, true)
         trouble = true          // and with it the move that follows: no private copy is pruned before the next start
-        val doubtful = Records.withMissing(Records.merged(inSecond.readable(), main?.keys.orEmpty().readable(), now, main?.before ?: before), aside, now)
-        return Library(WebKeys.ALL.associateWith { key -> good[key] ?: Value(maxOf(inSecond[key]?.value?.revision ?: 0, main?.keys?.get(key)?.value?.revision ?: 0), doubtful[key]) }, false)
+        val doubtful = Records.withMissing(Records.merged(inSecond.readable(), main?.keys.orEmpty().readable(), now, main?.before ?: before), aside?.keys.orEmpty().readable(), now)
+        return Library(WebKeys.ALL.associateWith { key -> good[key] ?: Value(listOf(inSecond, main?.keys, aside?.keys).maxOf { it?.get(key)?.value?.revision ?: 0 }, doubtful[key]) }, false)
+    }
+
+    /** A text with the digest of this very value is only a damaged copy of it: it would lend records that never were. Not decided by its revision, which may be what is damaged. */
+    private fun Value.withRecordsOf(key: String, doubtful: List<Found>, now: Long): Value {
+        val more = doubtful.filter { it.sum != StoreFiles.sum(key, this) }.mapNotNull { it.text }.fold(asText(key)) { texts, text -> Records.withMissing(texts, mapOf(key to text), now) }[key]
+        return if (more == text) this else Value(revision + 1, more)
     }
 
     private fun merged(key: String, a: String?, b: String?) = Records.merged(Value(0, a).asText(key), Value(0, b).asText(key), clock())[key]
@@ -201,7 +211,7 @@ class LibraryStore internal constructor(
         if (reachable) {
             writeDirty()
             if (damaged && attempt("aside") { files.setAside() }) { synchronized(lock) { dirty += WebKeys.ALL }; writeDirty() }
-            if (synchronized(lock) { dirty.isEmpty() }) attempt("aside") { files.dropAside(state.value.values) }
+            dropAside()
         }
         if (!reachable || synchronized(lock) { dirty.isNotEmpty() }) retry()
         if (behind && !secondWaits) { secondWaits = true; later(SECOND_AFTER) { secondWaits = false; writeSecond() } }
@@ -211,19 +221,22 @@ class LibraryStore internal constructor(
     private fun writeDirty() {
         damaged = false
         for (key in synchronized(lock) { dirty.toList() }) {
-            val (now, notes) = synchronized(lock) { state.value to before }
+            val (now, notes, last) = synchronized(lock) { Triple(state.value, before, dirty.size == 1) }
             val value = now.values.getValue(key)
-            if (attempt("write") { files.write(mapOf(key to value), now.moved, notes) }) synchronized(lock) { if (state.value.values[key] == value) dirty -= key }
+            if (attempt("write") { files.write(mapOf(key to value), now.moved, notes, whole = now.moved && last) }) synchronized(lock) { if (state.value.values[key] == value) dirty -= key }
             if (damaged) return
         }
     }
+
+    /** The file that was set aside goes only when both files have everything: what was just committed may still be lost with the power. */
+    private fun dropAside() { if (reachable && synchronized(lock) { dirty.isEmpty() && !behind }) attempt("aside") { files.dropAside(state.value.values) } }
 
     /** Not before the move: until then the file, if there is one, is the last thing that was certain. */
     private fun writeSecond() {
         synchronized(disk) {
             val now = state.value
             if (!behind || !now.moved) return
-            if (attempt("second") { files.writeSecond(now.values, reachable) }) synchronized(lock) { behind = state.value !== now } else retry()
+            if (attempt("second") { files.writeSecond(now.values, reachable) }) { synchronized(lock) { behind = state.value !== now }; dropAside() } else retry()
         }
     }
 
