@@ -514,9 +514,9 @@ grep pg_map_id xarita.txt                                   # jurnaldagi r8-map-
 |---|---|
 | Ikkala bosh sahifa, til oynasi bilan | 7 922 842 |
 | shu, oʻz sinflarimizdagi Kotlin metadatasisiz (`NoKotlinMetadata`, `app/build.gradle.kts`: uni faqat boshqa kompilyator oʻqiydi) | **7 902 132** |
-| 2.10: eskisiga qaytish bilan | **7 906 228** |
+| 2.10: eskisiga qaytish bilan | **7 910 324** |
 
-Zaxira 93 KB. Keyingi katta tejash bir versiyadan keyin: veb bosh sahifaning kodi paketdan chiqadi.
+Zaxira 90 KB. Keyingi katta tejash bir versiyadan keyin: veb bosh sahifaning kodi paketdan chiqadi.
 
 ### Ish tartibi
 
