@@ -174,6 +174,7 @@ final class WebHost {
         return true;
     }
 
+    WebView probeWeb() { return web; }
     void stop() { if (web != null) remove(web); }
 
     /** With a native home page: is the page in front, or that? */

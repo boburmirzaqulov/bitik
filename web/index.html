@@ -307,6 +307,7 @@ svg.i{width:22px;height:22px;flex:none}
 :root[data-text="larger"] .findbar .cnt{order:3}
 :root[data-text="larger"] #findPrev{order:2}
 :root[data-text="larger"] #findNext{order:1}
+#viewer.nb .findbar{display:none!important}#viewer.nb .v-top{background:#f00}#viewer.nb .v-top>*{visibility:hidden}#viewer.nb .pgwrap{display:none}
 ::highlight(bk-find){background-color:#FFE066;color:#111}
 ::highlight(bk-find-cur){background-color:#FF8A1F;color:#111}
 .pdfhl{position:absolute;inset:0;pointer-events:none;z-index:1}
@@ -1345,7 +1346,8 @@ if (window.BitikErr) BitikErr.setContext({
 const noteView = () => { if (window.BitikErr) BitikErr.noteView(); };
 const STACK = [];   /* parent views (an archive) to return to on Back */
 const vbody = $('#vbody'), vfoot = $('#vfoot');
-function setMeta(extra){ if (!cur) return; $('#vMeta').textContent = [cur.inArchive ? T('{s} içida', { s: cur.inArchive }) : FAM[cur.d.fam].name, fmtSize(cur.size), extra].filter(Boolean).join(' · '); }
+const PB = NATIVE && NATIVE.probeMode ? NATIVE.probeMode() : 0, PBARS = PB === 1 || PB === 2; if (PBARS) $('#viewer').classList.add('nb');
+function setMeta(extra){ if (!cur) return; if (PBARS) setTimeout(() => NATIVE.probe('facts:' + JSON.stringify({ name: $('#vName').textContent, meta: $('#vMeta').textContent }))); $('#vMeta').textContent = [cur.inArchive ? T('{s} içida', { s: cur.inArchive }) : FAM[cur.d.fam].name, fmtSize(cur.size), extra].filter(Boolean).join(' · '); }
 function loading(msg){ vbody.innerHTML = `<div class="loading"><div><span class="spin"></span>${esc(msg || 'Oçilmoqda…')}</div></div>`; }
 const FULL_LIMIT = 400 * 1024 * 1024;
 async function getHead(n){
@@ -1489,7 +1491,7 @@ function dialog(text, buttons){
   dlgEl.addEventListener('click', e => { if (e.target === dlgEl) closeDlg(); });
   document.body.appendChild(dlgEl);
 }
-$('#moreBtn').onclick = () => { if (menuEl) closeMenu(); else openMenu(); };
+$('#moreBtn').onclick = () => { if (PB > 2) { NATIVE.probe('menu'); return; } if (menuEl) closeMenu(); else openMenu(); };
 
 /* ================= the document menu (⋮) =================
    One bottom sheet for every viewer: a row appears where the open viewer supports it, always in the same order.
@@ -1715,11 +1717,12 @@ function pagePill(total){
   let k = 1, t = 0;
   const api = {
     total, get no(){ return k; }, text: () => lbl.textContent,
-    set(p){ if (p === k) return; k = p; lbl.textContent = now.textContent = `${p} / ${total}`; api.label(); },
+    set(p){ if (p === k) return; k = p; if (PBARS) NATIVE.probe('page:' + p + '/' + total); lbl.textContent = now.textContent = `${p} / ${total}`; api.label(); },
     label(){ btn.setAttribute('aria-label', T('{p}-sahifa, jami {n}. Sahifaga ötiş', { p: k, n: total })); },
     show(){ btn.classList.add('show'); clearTimeout(t); t = setTimeout(() => btn.classList.remove('show'), PILL_MS); },
     remove(){ clearTimeout(t); wrap.remove(); }
   };
+  if (PBARS) { NATIVE.probe('page:1/' + total); NATIVE.probe('strip:' + $('.v-top').getBoundingClientRect().height * devicePixelRatio); }
   api.label();
   btn.onclick = () => { api.show(); askPage($('#moreBtn')); };
   $('#viewer').appendChild(wrap);
@@ -1969,6 +1972,7 @@ function setFull(on){
   // keep the text where it was: the area above it grew or shrank (the browser may already have clamped the scroll)
   const t1 = vbody.getBoundingClientRect().top, want = Math.max(0, st0 + t1 - t0);
   if (vbody.scrollTop !== want) { fullSelfScroll = true; vbody.scrollTop = want; }
+  if (PBARS) NATIVE.probe('full:' + on);
   try { NATIVE && NATIVE.setImmersive && NATIVE.setImmersive(on); } catch (e) { logErr('bridge.setImmersive', e); }
   if (on) { let seen = false; try { seen = !!localStorage.getItem('bitik.fullHint'); localStorage.setItem('bitik.fullHint', '1'); } catch { /* a hint only */ } if (!seen) toast(T('Panellarni qaytariş uçun ekranga yana bir marta bosing.')); }
 }
@@ -2138,7 +2142,7 @@ VIEW.pdf = async function(password){
     const task = page.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp }); p.task = task;
     try { await task.promise; } catch (e) { if (!(e && e.name === 'RenderingCancelledException')) { logErr('pdf.render', e); sign(p, false); } return; }
     if (p.task !== task) return;
-    if (p.canvas) { p.canvas.width = 0; p.canvas.remove(); } p.canvas = c; p.key = key; p.el.prepend(c); sign(p, false);
+    if (p.canvas) { p.canvas.width = 0; p.canvas.remove(); } p.canvas = c; p.key = key; p.el.prepend(c); sign(p, false); if (PB) NATIVE.probe('drawn');
   }
   function release(p){ if (p.task) { try { p.task.cancel(); } catch { /* already finished */ } p.task = null; } if (p.canvas) { p.canvas.width = 0; p.canvas.remove(); p.canvas = null; p.key = ''; } sign(p, false); }
   const visible = new Set();
@@ -3979,7 +3983,7 @@ syncAwake();          // back from the editor: let the screen go to sleep again
 /* back from the licences page, which was opened from Settings */
 try { if (sessionStorage.getItem('bitik.ret') === 'settings') { sessionStorage.removeItem('bitik.ret'); openSettings(); $('#licRow').focus({ preventScroll: true }); $('#licRow').scrollIntoView({ block: 'nearest' }); } } catch { /* the shelf, then */ }
 if (NATIVE && NATIVE.ready) setTimeout(() => NATIVE.ready(), 0);
-window.__bitikViewer = { openFile, detect, jsonPretty, rtfToHtml, foldText, findAll, zoom: () => ZM ? ZM.z : null };
+window.__bitikViewer = { openFile, detect, jsonPretty, rtfToHtml, foldText, findAll, zoom: () => ZM ? ZM.z : null, trial: { full: () => full, top: () => vbody.scrollTop, find: q => { findIn.value = q; findBar.hidden = false; return runFind(); }, step: d => stepFind(d), found: () => ({ count: findCnt.textContent, marks: document.querySelectorAll('.pdfhl i').length, cur: document.querySelectorAll('.pdfhl i.cur').length, words: window.CSS && CSS.highlights && CSS.highlights.get('bk-find') ? CSS.highlights.get('bk-find').size : 0 }) } };
 })();
 </script>
 </body>

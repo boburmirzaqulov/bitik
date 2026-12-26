@@ -150,7 +150,7 @@ public class MainActivity extends ComponentActivity {
         return false;
     }
     /* edge-to-edge (required on Android 15+): the page sits between two painted strips for the system bars */
-    private FrameLayout root;
+    private OrderRoom root;
     private View statusBg, navBg;
     boolean immersive;          // full screen reading: status and navigation bars hidden
     int barTop = Color.parseColor("#E4E8E6"), barBottom = Color.parseColor("#F8F9F8");
@@ -162,7 +162,8 @@ public class MainActivity extends ComponentActivity {
         // recreated: the Word landscape toggle is not restored (the system keeps the requested orientation)
         if (state != null) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         files = new AppFiles(this);
-        root = new FrameLayout(this);
+        probe = getIntent() == null ? 0 : getIntent().getIntExtra("probe", 0);
+        root = new OrderRoom(this);
         host = new WebHost(this, root);
         statusBg = new View(this);
         navBg = new View(this);
@@ -194,6 +195,121 @@ public class MainActivity extends ComponentActivity {
             host.page.setWaiting(null);
             if (home != null) askForRestored();
         }
+    }
+
+    /* PROBE, not to be merged. The launcher's screen: 1 the bars are made with the page, under the home page; 2 when the document is there. A file of another app: 3 the page's
+       own bar, the native parts when the document is drawn; 4 those when ⋮ is tapped. 0: as it is. */
+    int probe;
+    private uz.bitik.home.ProbeBars bars;
+    private WebRoom topRoom, bottomRoom;
+    private View topView, bottomView;
+    private int pl, pt, pr, pb;
+    private boolean visual;
+    private void note(String s) { Log.i("Bitik", "probe " + SystemClock.uptimeMillis() + " " + s); }
+
+    private kotlin.Unit heard(String s) { note(s); return kotlin.Unit.INSTANCE; }
+    private void probeBars() {
+        if (topRoom != null) return;
+        long t0 = SystemClock.uptimeMillis();
+        if (bars == null) bars = new uz.bitik.home.ProbeBars(this, this::heard);
+        topRoom = new WebRoom(this); bottomRoom = new WebRoom(this);
+        topRoom.addView(topView = bars.top()); bottomRoom.addView(bottomView = bars.bottom());
+        topRoom.setSeen(false); bottomRoom.setSeen(false);
+        root.addView(topRoom, 1, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        root.addView(bottomRoom, 2, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        probePlace();
+        root.getViewTreeObserver().addOnGlobalFocusChangeListener((was, now) -> note("focus " + where(now)));
+        note("bars made in " + (SystemClock.uptimeMillis() - t0) + " ms");
+    }
+    private String where(View v) {
+        for (View x = v; x != null; x = x.getParent() instanceof View ? (View) x.getParent() : null) if (x == topRoom) return "top"; else if (x == bottomRoom) return "bottom"; else if (home != null && x == home.getView()) return "home"; else if (x instanceof WebRoom) return "page";
+        return v == null ? "nothing" : "other";
+    }
+    private void probeSeen(boolean on) { if (topRoom != null) { topRoom.setSeen(on); bottomRoom.setSeen(on); } }
+    private void probePlace() {
+        if (topRoom == null) return;
+        FrameLayout.LayoutParams a = (FrameLayout.LayoutParams) topRoom.getLayoutParams(), b = (FrameLayout.LayoutParams) bottomRoom.getLayoutParams();
+        a.setMargins(pl, pt, pr, 0); b.setMargins(pl, 0, pr, pb);
+        topRoom.setLayoutParams(a); bottomRoom.setLayoutParams(b);
+    }
+    private void probeParts() {
+        if (bars == null) bars = new uz.bitik.home.ProbeBars(this, this::heard);
+        if (topView != null) return;
+        long t0 = SystemClock.uptimeMillis();
+        root.addView(topView = bars.parts(), 1, new FrameLayout.LayoutParams(1, 1));
+        topView.getViewTreeObserver().addOnDrawListener(new ViewTreeObserver.OnDrawListener() { boolean told; @Override public void onDraw() { if (!told) { told = true; note("parts there after " + (SystemClock.uptimeMillis() - t0) + " ms"); } } });
+    }
+    private void barsGo(boolean gone) { topRoom.setVisibility(gone ? View.GONE : View.VISIBLE); bottomRoom.setVisibility(gone ? View.GONE : View.VISIBLE); note("bars " + (gone ? "go" : "come")); }
+
+    void probeSays(String cmd) {
+        if (cmd.equals("drawn")) { if (probe == 3 && topView == null) host.whenDrawn(() -> Looper.myQueue().addIdleHandler(() -> { probeParts(); return false; })); return; }
+        if (cmd.equals("menu")) { probeParts(); bars.menu(); return; }
+        if (probe != 1 && probe != 2) return;
+        if (bars == null) bars = new uz.bitik.home.ProbeBars(this, this::heard);
+        String[] c = cmd.split(":", 2);
+        switch (c[0]) {
+            case "facts": try { JSONObject o = new JSONObject(c[1]); bars.facts(o.getString("name"), o.getString("meta")); } catch (Exception e) { note("bad facts"); } break;
+            case "page": { String[] n = c[1].split("/"); bars.page(Integer.parseInt(n[0]), Integer.parseInt(n[1])); break; }
+            case "strip": note("strip is " + c[1] + " px high"); break;
+            case "full": { boolean on = c[1].equals("true"); if (visual) host.whenDrawn(() -> barsGo(on)); else barsGo(on); break; }
+            case "way": visual = c[1].equals("visual"); break;
+            case "sample": probeSample(c[1], 5000); break;
+            case "find": bars.find(c[1].equals("on")); break;
+            case "word": note("word is " + bars.getText().length() + " long"); break;
+            case "order": probeOrder(c[1]); break;
+            default: note("what?");
+        }
+    }
+    private void probeOrder(String how) {
+        android.webkit.WebView web = host.probeWeb();
+        if (web.getId() == View.NO_ID) { web.setId(View.generateViewId()); topView.setId(View.generateViewId()); bottomView.setId(View.generateViewId()); }
+        View t = ((android.view.ViewGroup) topView).getChildAt(0), b = ((android.view.ViewGroup) bottomView).getChildAt(0);
+        if (t.getId() == View.NO_ID) t.setId(View.generateViewId());
+        if (b.getId() == View.NO_ID) b.setId(View.generateViewId());
+        boolean bySelf = how.equals("bars"), byPage = how.equals("page");
+        t.setAccessibilityTraversalBefore(bySelf ? web.getId() : View.NO_ID);
+        b.setAccessibilityTraversalAfter(bySelf ? web.getId() : View.NO_ID);
+        web.setAccessibilityTraversalAfter(byPage ? t.getId() : View.NO_ID);
+        web.setAccessibilityTraversalBefore(byPage ? b.getId() : View.NO_ID);
+        root.order = how.equals("room") ? new View[]{topRoom, (View) web.getParent(), bottomRoom} : null;
+        root.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+        note("order " + how);
+    }
+
+    /** Picture after picture of a narrow column from the middle of the bar down into the page: what stands in the bar's place (the bar, the strip under it, which is red, or something
+     *  else), and "page" with a new number whenever what is under the bar has changed. "#7 41ms bar page2": the seventh picture, 41 ms after the first. */
+    @TargetApi(26)
+    private void probeSample(String label, int ms) {
+        if (topRoom == null) return;
+        final float dp = getResources().getDisplayMetrics().density;
+        final int y = pt + Math.round(28 * dp), x = root.getWidth() * 3 / 4, high = Math.round(300 * dp), under = Math.round(34 * dp);
+        final android.graphics.Rect at = new android.graphics.Rect(x, y, x + 4, y + high);
+        final android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(4, high, android.graphics.Bitmap.Config.ARGB_8888);
+        final int[] column = new int[high - under], n = {0, 0}, was = {0};
+        final long t0 = SystemClock.uptimeMillis();
+        final StringBuilder out = new StringBuilder();
+        final android.os.Handler h = new android.os.Handler(Looper.getMainLooper());
+        final String[] last = {""};
+        new Runnable() {
+            @Override public void run() {
+                final Runnable me = this;
+                android.view.PixelCopy.request(getWindow(), at, b, r -> {
+                    long now = SystemClock.uptimeMillis() - t0; n[0]++;
+                    String is;
+                    if (r != 0) is = "error" + r;
+                    else {
+                        int c = b.getPixel(1, 1);
+                        is = Color.red(c) > 200 && Color.green(c) < 60 && Color.blue(c) < 60 ? "RED" : Math.abs(Color.red(c) - Color.red(barTop)) + Math.abs(Color.green(c) - Color.green(barTop)) + Math.abs(Color.blue(c) - Color.blue(barTop)) <= 3 ? "bar" : "other";
+                        b.getPixels(column, 0, 1, 1, under, 1, high - under);
+                        int hash = java.util.Arrays.hashCode(column);
+                        if (hash != was[0]) { was[0] = hash; n[1]++; }
+                        is += " page" + n[1];
+                    }
+                    if (!is.equals(last[0])) { out.append(" #").append(n[0]).append(' ').append(now).append("ms ").append(is); last[0] = is; }
+                    if (now < ms) h.post(me); else note("sample " + label + ":" + out + " | end #" + n[0] + " " + now + "ms");
+                }, h);
+            }
+        }.run();
     }
 
     /* ---------------- a native home page over the WebView (Front says when) ---------------- */
@@ -249,7 +365,7 @@ public class MainActivity extends ComponentActivity {
         pageComes = true;
         Looper.myQueue().addIdleHandler(() -> {
             pageComes = false;
-            if (isStarted && !isDestroyed() && !host.isThere() && home.wantsPage()) host.start();
+            if (isStarted && !isDestroyed() && !host.isThere() && home.wantsPage()) { host.start(); if (probe == 1) probeBars(); }
             return false;
         });
     }
@@ -258,7 +374,7 @@ public class MainActivity extends ComponentActivity {
         Log.i("Bitik", "home: in front");
         home.opening(false, false);
         home.getView().setVisibility(View.VISIBLE);
-        host.setSeen(false);
+        host.setSeen(false); probeSeen(false);
         applyBarColors();
         home.inFront();
         if (isStarted) { pageWhenIdle(); warmUp.wanted(); }
@@ -274,11 +390,13 @@ public class MainActivity extends ComponentActivity {
 
     private void showPage() {
         host.setSeen(true);
+        if (probe == 1 || probe == 2) { probeBars(); if (getIntent().getBooleanExtra("look", false)) probeSample("open", 4000); }
         host.whenDrawn(() -> {
             if (front.getAt() != Front.At.PAGE || home.getView().getVisibility() != View.VISIBLE) return;
             Log.i("Bitik", "home: behind the page");
             home.opening(false, false);
             home.getView().setVisibility(View.GONE);
+            probeSeen(true);
             applyBarColors();
         });
     }
@@ -682,6 +800,7 @@ public class MainActivity extends ComponentActivity {
                 }
             }
             host.setMargins(l, t, r, bt);
+            pl = l; pt = t; pr = r; pb = bt; probePlace();
             if (home != null) {
                 FrameLayout.LayoutParams hp = (FrameLayout.LayoutParams) home.getView().getLayoutParams();
                 if (hp.leftMargin != l || hp.topMargin != t || hp.rightMargin != r || hp.bottomMargin != bt) { hp.setMargins(l, t, r, bt); home.getView().setLayoutParams(hp); }

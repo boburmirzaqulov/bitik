@@ -1,0 +1,113 @@
+name: Trial of the native bars (a probe, never merged)
+
+on:
+  push:
+    branches: [claude/probe-viewer-trial]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # the steps of the build job in ci.yml, whose comments say why
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb   # v6.5.0
+        with:
+          cache-provider: basic
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Android platforms, build-tools 36.0.0 and bundletool
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
+          curl -sSfL -o "$RUNNER_TEMP/bundletool-all.jar" https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          echo "675786493983787ffa11550bdb7c0715679a44e1643f3ff980a529e9c822595c  $RUNNER_TEMP/bundletool-all.jar" | sha256sum -c -
+          echo "BUNDLETOOL_JAR=$RUNNER_TEMP/bundletool-all.jar" >> "$GITHUB_ENV"
+
+      - name: Viewer libraries
+        run: ./setup-libs.sh
+
+      - name: Build (throwaway signing key)
+        run: ./build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: Bitik-sinov.apk
+          retention-days: 7
+          if-no-files-found: error
+
+  measure:
+    name: ${{ matrix.what }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [trial, home, open]
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build-tools (to sign both alike), sample files and the test caller app
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          pip install -r tests/requirements.txt
+          python3 tests/make_samples.py
+          JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH" tests/device/build-caller.sh
+
+      # the emulator of the device tests in ci.yml
+      - name: Measure on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          TRIAL: ${{ matrix.what }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
+          emulator-boot-timeout: 300
+          disable-animations: true
+          script: if [ "$TRIAL" = trial ]; then node tests/device/trial.js | tee trial.txt; else node tests/device/start-time.js --rounds 4 Bitik-sinov.apk; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-${{ matrix.what }}
+          path: |
+            trial.txt
+            tests/device/out/start-time.json
+            tests/device/out/failures/
+          retention-days: 90
+          if-no-files-found: ignore

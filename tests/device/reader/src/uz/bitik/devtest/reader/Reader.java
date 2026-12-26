@@ -28,6 +28,7 @@ public class Reader extends AccessibilityService {
             if (!i.getBooleanExtra("kept", false)) fresh();
             AccessibilityNodeInfo root = getRootInActiveWindow();
             if (root == null) return;          // between two windows: no answer
+            if (i.hasExtra("strokes")) { setResultData(gesture(i.getStringExtra("strokes"), i.getIntExtra("ms", 500))); return; }
             String name = i.getStringExtra("stand");
             if (name != null) stand(root, name);
             AccessibilityNodeInfo at = findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
@@ -41,6 +42,21 @@ public class Reader extends AccessibilityService {
             setResultData(out.append("</hierarchy>").toString());
         }
     };
+
+    /** PROBE: fingers that go down together, "x1,y1,x2,y2;x1,y1,x2,y2". */
+    @TargetApi(24) private String gesture(String strokes, int ms) {
+        android.accessibilityservice.GestureDescription.Builder g = new android.accessibilityservice.GestureDescription.Builder();
+        for (String s : strokes.split(";")) {
+            String[] n = s.split(",");
+            android.graphics.Path p = new android.graphics.Path();
+            p.moveTo(Float.parseFloat(n[0]), Float.parseFloat(n[1])); p.lineTo(Float.parseFloat(n[2]), Float.parseFloat(n[3]));
+            g.addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, ms));
+        }
+        return String.valueOf(dispatchGesture(g.build(), new GestureResultCallback() {
+            @Override public void onCompleted(android.accessibilityservice.GestureDescription d) { Log.i("BitikReader", "gesture done"); }
+            @Override public void onCancelled(android.accessibilityservice.GestureDescription d) { Log.i("BitikReader", "gesture cancelled"); }
+        }, null));
+    }
 
     private boolean isKeyboardThere() {
         for (AccessibilityWindowInfo w : getWindows()) if (w.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) return true;
@@ -69,6 +85,9 @@ public class Reader extends AccessibilityService {
         attribute(out, "class", n.getClassName());
         attribute(out, "package", n.getPackageName());
         attribute(out, "content-desc", n.getContentDescription());
+        AccessibilityNodeInfo before = n.getTraversalBefore(), after = n.getTraversalAfter();
+        if (before != null) attribute(out, "before", String.valueOf(before.getClassName()) + " " + name(before));
+        if (after != null) attribute(out, "after", String.valueOf(after.getClassName()) + " " + name(after));
         attribute(out, "bounds", "[" + r.left + "," + r.top + "][" + r.right + "," + r.bottom + "]");
         out.append('>');
         for (int i = 0; i < n.getChildCount(); i++) {

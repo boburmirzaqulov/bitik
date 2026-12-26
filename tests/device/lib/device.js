@@ -64,7 +64,7 @@ class Screen {
       const a = {};
       for (const [, k, v] of m[1].matchAll(/([\w-]+)="([^"]*)"/g)) a[k] = unxml(v);
       const b = (a.bounds || '').match(/\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/);
-      this.nodes.push({ text: a.text || '', desc: a['content-desc'] || '', id: a['resource-id'] || '', cls: a.class || '', pkg: a.package || '',
+      this.nodes.push({ text: a.text || '', desc: a['content-desc'] || '', id: a['resource-id'] || '', cls: a.class || '', before: a.before, after: a.after, pkg: a.package || '',
         bounds: b ? b.slice(1).map(Number) : [0, 0, 0, 0] });
     }
     const r = this.nodes[0] ? this.nodes[0].bounds : [0, 0, 0, 0];

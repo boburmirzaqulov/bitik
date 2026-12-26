@@ -139,6 +139,12 @@ final class Bridge {
         screen.runOnUiThread(screen.host::haptic);
     }
 
+    /** PROBE, not to be merged. */
+    @JavascriptInterface
+    public int probeMode() { return screen.probe; }
+    @JavascriptInterface
+    public void probe(String cmd) { screen.runOnUiThread(() -> { if (screen.host.page.isCurrent(page)) screen.probeSays(cmd); }); }
+
     /** Full screen reading: hide (true) or show (false) the status and navigation bars. */
     @JavascriptInterface
     public void setImmersive(boolean on) {

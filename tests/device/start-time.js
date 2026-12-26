@@ -167,6 +167,7 @@ async function addRecent() {
 /* ---------------- measuring ---------------- */
 
 /** Measures the APKs in turns (A B, B A, A B...). Answers { env, samples }; one sample is one start. */
+const TRIAL = process.env.TRIAL || 'home';
 async function run({ apks, rounds, count, compile, caller, first = firstStart, fill = fillApp, add = addRecent, pause = 1500, later = 10000, log = console.log }) {
   adb(['wait-for-device'], { timeout: 180000 });
   if (!d.isEmulator()) throw new Error('This is not an emulator: the measurement uninstalls Bitik and its data. It never runs on a phone.');
@@ -182,8 +183,9 @@ async function run({ apks, rounds, count, compile, caller, first = firstStart, f
 
   const ui = t => d.ui(t, env.locale);
   const isHome = s => s.has(ui('Fayl oçiş')) && s.has(ui('Sozlamalar'));
-  const HOME = `am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n ${MAIN}`;
-  const VIEW = `am start -W -a android.intent.action.VIEW -d ${uri} -t application/pdf -n ${OPEN} --grant-read-uri-permission`;
+  const HOME0 = `am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n ${MAIN}`;
+  const HOME = HOME0;
+  const VIEW = `am start -W -a android.intent.action.VIEW -d ${uri} -t application/pdf -n ${OPEN} --grant-read-uri-permission --ei probe `;
   const screens = {
     empty: s => isHome(s) && s.has(ui('Birinçi faylni oçing')),
     full: s => isHome(s) && s.has({ contains: 'Tanlangan 1' }) && s.has({ contains: 'Hujjat 1.' }) && !s.has({ contains: ui('Oçib bölmaydi') }),
@@ -223,6 +225,7 @@ async function run({ apks, rounds, count, compile, caller, first = firstStart, f
 
   /** The file on Home, tapped as soon as that is there: 'tap', and 10 s after the start: 'later', counted from the tap. */
   async function tapped(where, count, known = new Set()) {
+    const HOME = HOME0 + ' --ei probe ' + where.probe;
     let at, part, homes;
     /* The row says when the file was opened, another time after each start. So Home is known by what is above the row. */
     const learn = async () => {
@@ -246,7 +249,22 @@ async function run({ apks, rounds, count, compile, caller, first = firstStart, f
       got++; samples.push({ ...where, kind: 'later', tapped: r.ms, step: r.step, changes: r.changes });
     }
   }
+  /** From the tap on the menu's button of a file of another app until the menu stands. */
+  async function menus(where, n) {
+    const known = new Set(), label = ui('Boşqa amallar'), isMenu = s => s.has(ui('Fayl haqida')) || s.has('Fayl haqida');
+    let at;
+    for (let got = 0, cut = 0; got < n;) {
+      await stop(); sh(VIEW + where.probe);
+      if (!at) { const s = await d.waitScreen('the file', s => screens.file(s) && s.onScreen(s.find(label))), b = s.find(label).bounds; at = `${(b[0] + b[2]) >> 1} ${(b[1] + b[3]) >> 1}`; } else await sleep(9000);
+      await sleep(4000);
+      const r = watch(`input tap ${at}`, [...known], QUIET, { part: area(0.1, 0.88) });
+      if (!known.has(r.picture)) { await d.waitScreen('the menu', isMenu); const now = watch('true', [], 0, { part: area(0.1, 0.88) }).picture; known.add(now); if (now !== r.picture) { again(++cut, 'menu'); continue; } }
+      got++; samples.push({ ...where, kind: 'menu', tapped: r.ms, step: r.step, changes: r.changes });
+      log(`# ${where.apk} menu ${Math.round(r.ms)} ms; ` + (sh('logcat -d -s Bitik', { allowFail: true }).match(/parts there.*/g) || []).slice(-1));
+    }
+  }
   async function settled(where, n, known) {
+    const HOME = HOME0 + ' --ei probe ' + where.probe;
     for (let i = 0; i < n; i++) {
       await stop();
       const before = renderers();
@@ -270,7 +288,7 @@ async function run({ apks, rounds, count, compile, caller, first = firstStart, f
   try {
     for (let round = 0; round < rounds; round++) {
       for (const apk of round % 2 ? [...apks].reverse() : apks) {
-        for (const state of ['empty', 'full']) {
+        for (const state of [TRIAL === 'home' ? 'full' : 'empty']) {
           adb(['uninstall', PKG], { allowFail: true });
           adb(['install', '-r', apks[0].file], { timeout: 180000 });
           await first(env.locale);
@@ -278,15 +296,13 @@ async function run({ apks, rounds, count, compile, caller, first = firstStart, f
           adb(['install', '-r', apk.file], { timeout: 180000 });          // also the first one over itself: all are treated alike
           if (compile) sh(`cmd package compile -f -m ${compile} ${PKG}`, { timeout: 180000 });
           apk.version = (sh(`dumpsys package ${PKG}`).match(/versionName=(\S+)/) || [])[1];
-          const where = { apk: apk.label, state, round }, known = new Set();
-          await measure(where, 'home', HOME, count.home, 1, known, screens[state]);
-          await measure(where, 'back', HOME, count.back, 0, known, screens[state]);
+          const where = { apk: apk.label, state, round, probe: apk.probe }, known = new Set();
           if (state === 'full') {
             await settled(where, count.memory || 0, known);
             await scrolled(where, count.scroll || 0);
             if (count.tap || count.later) { await add(); await tapped(where, count); }
           }
-          await measure(where, 'file', VIEW, count.file, 1, new Set(), screens.file);          // last: the file enters the recent list
+          if (TRIAL === 'open') { await measure(where, 'file', VIEW + apk.probe, count.file, 1, new Set(), screens.file); await menus(where, count.menu); }          // last: the file enters the recent list
           log(`# round ${round + 1}/${rounds}: ${apk.label}, ${state}: done`);
         }
       }
@@ -301,7 +317,7 @@ async function run({ apks, rounds, count, compile, caller, first = firstStart, f
 /* ---------------- the result ---------------- */
 
 const KINDS = { home: 'Cold start, Home', back: 'Return to Home', settled: 'Home, 10 s later', background: 'In the background, memory asked for', scroll: 'Home scrolled at once',
-  tap: 'Recent PDF tapped as soon as Home is there', later: 'Recent PDF tapped after 10 s', file: 'Cold start with a PDF' };
+  tap: 'Recent PDF tapped as soon as Home is there', later: 'Recent PDF tapped after 10 s', file: 'Cold start with a PDF', menu: 'Menu of a file of another app' };
 const VALUES = { usable: 'usable, ms', tapped: 'usable, ms after the tap', longest: 'longest frame, ms', answer: 'first frame of the scroll, ms', frame: 'first frame (am start -W), ms', step: 'picture step, ms', app: 'memory of the app, MB', web: 'memory of WebView\'s process, MB', both: 'memory of both, MB' };
 const KB = ['app', 'web', 'both'];
 
@@ -339,8 +355,8 @@ async function main() {
   const files = positionals.length ? positionals : [path.join(ROOT, 'Bitik-sinov.apk')], rounds = +o.rounds;
   if (files.length > 2 || !(rounds >= 1) || (o.compile && !/^[a-z-]+$/.test(o.compile))) throw new Error('usage: start-time.js [--rounds N] [--compile MODE] [first.apk [second.apk]]');
   const began = Date.now(), use = files.length === 2 ? signAlike(files, path.join(d.OUT, 'start-time-apks')) : files;
-  const apks = files.map((f, i) => ({ label: files.length === 2 ? ['before', 'after'][i] : 'this build', file: use[i], bytes: fs.statSync(f).size }));
-  const count = files.length === 2 ? { home: 4, back: 3, file: 3, memory: 1, scroll: 2, tap: 3, later: 1 } : { home: 3, back: 2, file: 2, memory: 1, scroll: 1, tap: 1, later: 1 };
+  const apks = (TRIAL === 'home' ? [[0, 'no bars'], [1, 'bars early'], [2, 'bars late']] : [[0, 'web alone'], [3, 'native parts after'], [4, 'native parts at the tap']]).map(([probe, label]) => ({ probe, label, file: files[0], bytes: fs.statSync(files[0]).size })); /*(({ label: files.length === 2 ? ['before', 'after'][i] : 'this build', file: use[i], bytes: fs.statSync(f).size }));*/
+  const count = TRIAL === 'home' ? { memory: 1, tap: 5, later: 5 } : TRIAL === 'open' ? { file: 6, menu: 3 } : files.length === 2 ? { home: 4, back: 3, file: 3, memory: 1, scroll: 2, tap: 3, later: 1 } : { home: 3, back: 2, file: 2, memory: 1, scroll: 1, tap: 1, later: 1 };
   const caller = process.env.CALLER_APK || path.join(d.OUT, 'caller.apk');
   if (!fs.existsSync(caller)) throw new Error(`missing ${caller}: tests/device/build-caller.sh`);
   const { env, samples } = await run({ apks, rounds, count, compile: o.compile, caller });
