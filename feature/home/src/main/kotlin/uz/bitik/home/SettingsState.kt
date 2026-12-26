@@ -26,8 +26,8 @@ enum class ThemeChoice(val code: String) { System("system"), Light("light"), Dar
 sealed interface SettingsWindow {
     data object Languages : SettingsWindow
 
-    /** [store] is null until the store has answered: there is no row for it then. */
-    data class Diagnosis(val about: Diagnostics, val store: StoreCheck? = null) : SettingsWindow {
+    /** [store] is null until the store has answered: there is no row for it then. [oldHome]: it offers the old home page. */
+    data class Diagnosis(val about: Diagnostics, val store: StoreCheck? = null, val oldHome: Boolean = false) : SettingsWindow {
         /** All that the sheet says, for "Nusxalaş". */
         fun copied(lang: Lang): String = about.text + if (store == null) "" else "\n\n" + store.line(lang)
     }

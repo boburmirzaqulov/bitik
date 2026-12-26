@@ -121,6 +121,7 @@ internal class PretendedPhone : HomeHost {
     override suspend fun open(uri: String, favouriteId: String?): Opened { wait?.await(); stops?.let { throw it }; return if (left) Opened.Left else if (uri !in gone && go("open $uri $favouriteId")) Opened.Yes else Opened.Gone }
     override fun openPrivacyPolicy() = go("privacy")
     override fun openLicences() = go("licences")
+    override fun hasOldHome() = old
     override fun oldHome() = go("old")
     override suspend fun look(uri: String): FileFacts? { wait?.await(); return if (uri in gone) null else FileFacts("$uri.pdf", "application/pdf", 1000) }
     override suspend fun keep(uri: String): Kept { wait?.await(); stops?.let { throw it }; return kept(uri) }

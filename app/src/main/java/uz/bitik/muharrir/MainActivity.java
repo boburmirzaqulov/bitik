@@ -217,7 +217,7 @@ public class MainActivity extends ComponentActivity {
 
     /** From Diagnostika of the one home page to the other. false: it is not to be had. */
     boolean changeHome(boolean old) {
-        if (isExternalLaunch() || !HomeLook.of(this).choose(old)) return false;
+        if (isExternalLaunch() || !HomeLook.of(this).choose(old)) { Toast.makeText(this, I18n.t(this, "home_fail"), Toast.LENGTH_LONG).show(); return false; }
         Log.i("Bitik", old ? "home: the old one is chosen" : "home: the new one is chosen");
         recreate();
         return true;
@@ -401,6 +401,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     void pageReady() {
+        HomeLook.of(this).pageRuns();
         if (host.page.getWaiting() != null) pendingRestore = null;   // a file handed over is newer than a saved one
         if (home != null) { Log.i("Bitik", "home: the page is ready" + (front.getAt() == Front.At.OPENING && !front.getNeedsPage() ? ", a file is looked up" : "")); clearedMeanwhile(); }
         if (pendingRestore != null) { deliverRestore(); return; }

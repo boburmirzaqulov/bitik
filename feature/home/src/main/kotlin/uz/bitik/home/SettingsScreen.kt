@@ -60,7 +60,7 @@ fun SettingsScreen(state: SettingsState, onEvent: (SettingsEvent) -> Unit, modif
                 Words.t("Nusxalaş", lang), Words.t("Tozalaş", lang), Words.t("Eski boş sahifa", lang), Words.t("Yopiş", lang),
             ),
             window.about.parts, window.store?.line(lang), window.about.noErrors,
-            onCopy = { say(SettingsEvent.CopyDiagnosis(window.copied(lang))) }, onClear = { say(SettingsEvent.ClearJournals) }, onOldHome = { say(SettingsEvent.OldHome) }, onClose = { say(SettingsEvent.WindowClosed) },
+            onCopy = { say(SettingsEvent.CopyDiagnosis(window.copied(lang))) }, onClear = { say(SettingsEvent.ClearJournals) }, onOldHome = if (window.oldHome) ({ say(SettingsEvent.OldHome) }) else null, onClose = { say(SettingsEvent.WindowClosed) },
         )
         null -> {}
     }

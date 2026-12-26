@@ -55,10 +55,11 @@ data class DiagnosticsWords(val title: String, val note: String, val empty: Stri
  * @param text in pieces, as if joined by line breaks: each is laid out by itself, for a journal can have a thousand lines
  * @param line what is said about the copy of the data; null: nothing yet
  * @param noErrors [DiagnosticsWords.empty] stands over the box
+ * @param onOldHome null: there is no such button
  * @param onClose the button, Back and a tap beside the dialog
  */
 @Composable
-fun DiagnosticsDialog(words: DiagnosticsWords, text: List<String>, line: String?, noErrors: Boolean, onCopy: () -> Unit, onClear: () -> Unit, onOldHome: () -> Unit, onClose: () -> Unit) = BitikDialog(onClose) {
+fun DiagnosticsDialog(words: DiagnosticsWords, text: List<String>, line: String?, noErrors: Boolean, onCopy: () -> Unit, onClear: () -> Unit, onOldHome: (() -> Unit)?, onClose: () -> Unit) = BitikDialog(onClose) {
     BoxWithConstraints {
         val screen = maxWidth
         DialogLayer(onClose, Alignment.Center, DialogRoom.Usual.margin) { DiagnosticsPanel(words, text, line, noErrors, onCopy, onClear, onOldHome, onClose, screen) }
@@ -67,7 +68,7 @@ fun DiagnosticsDialog(words: DiagnosticsWords, text: List<String>, line: String?
 
 /** The dialog without its window. */
 @Composable
-private fun DiagnosticsPanel(words: DiagnosticsWords, text: List<String>, line: String?, noErrors: Boolean, onCopy: () -> Unit, onClear: () -> Unit, onOldHome: () -> Unit, onClose: () -> Unit, screen: Dp) {
+private fun DiagnosticsPanel(words: DiagnosticsWords, text: List<String>, line: String?, noErrors: Boolean, onCopy: () -> Unit, onClear: () -> Unit, onOldHome: (() -> Unit)?, onClose: () -> Unit, screen: Dp) {
     val exact = remember { ExactRoom() }
     val panel = checkNotNull(LocalPanelHeight.current)
     val muted = BitikTheme.colors.muted
@@ -82,7 +83,7 @@ private fun DiagnosticsPanel(words: DiagnosticsWords, text: List<String>, line: 
                 SmallButton(words.copy, onCopy, icon = BitikIcons.Copy, filled = true)
                 SmallButton(words.clear, onClear)
                 SmallButton(words.close, onClose)
-                SmallButton(words.oldHome, onOldHome)          // last: the three that stay when it goes have their line to themselves
+                if (onOldHome != null) SmallButton(words.oldHome, onOldHome)          // last: the three that stay when it goes have their line to themselves
             }
         },
         Modifier.panel(words.title, BitikDimens.dialog.diagnosticsMaxWidth, screen, DialogRoom.Usual, exact),

@@ -49,12 +49,14 @@ import uz.bitik.i18n.Lang
             if (english.size != 1) wrong += "the menu has ${english.size} rows for ${Lang.EN.label}"
             else says("a language", SettingsEvent.LanguagePicked(Lang.EN)) { tap(place(Lang.EN.label)!!.center) }
             says("beside the menu", SettingsEvent.WindowClosed) { tap(Offset(40f, 1900f)) }
-            val sheet = SettingsWindow.Diagnosis(WITH_ERRORS, IN_STEP)
+            val sheet = SettingsWindow.Diagnosis(WITH_ERRORS, IN_STEP, oldHome = true)
             state = state.copy(window = sheet); run(48)
             says("Nusxalaş", SettingsEvent.CopyDiagnosis(sheet.about.text + "\n\n" + IN_STEP.line(Lang.UZ))) { tap(place("Nusxalaş")!!.center) }
             says("Tozalaş", SettingsEvent.ClearJournals) { tap(place("Tozalaş")!!.center) }
             says("Eski boş sahifa", SettingsEvent.OldHome) { tap(place("Eski boş sahifa")!!.center) }
             says("Yopiş", SettingsEvent.WindowClosed) { tap(place("Yopiş")!!.center) }
+            state = state.copy(window = SettingsWindow.Diagnosis(WITH_ERRORS, IN_STEP)); run(48)
+            if (place("Yopiş") == null || place("Eski boş sahifa") != null) wrong += "the old home page is offered where there is none"
         }
         check(wrong.isEmpty()) { "${wrong.size} things are wrong:\n${wrong.joinToString("\n")}".also { System.err.println("SettingsBehave: $it") } }
     }) {}

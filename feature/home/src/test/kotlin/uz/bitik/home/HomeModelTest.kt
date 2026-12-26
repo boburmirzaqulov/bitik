@@ -355,6 +355,8 @@ class HomeModelTest {
     @Test fun `back to the old home page, once, and the sheet goes`() {
         val p = Pretended(); p.on(HomeEvent.Settings); p.on(SettingsEvent.Diagnosis); p.on(SettingsEvent.OldHome); p.on(SettingsEvent.OldHome)
         assertEquals(listOf("old"), p.phone.went); assertNull(p.now.settings.window)
+        p.inFront(); p.on(SettingsEvent.Diagnosis); assertTrue(assertIs<SettingsWindow.Diagnosis>(p.now.settings.window).oldHome); p.on(SettingsEvent.WindowClosed)
+        p.phone.old = false; p.on(SettingsEvent.Diagnosis); assertFalse(assertIs<SettingsWindow.Diagnosis>(p.now.settings.window).oldHome, "where it cannot be had it is not offered")
     }
     @Test fun `Diagnostika shows the phone at once and the copy when it answers, eight seconds at the most`() {
         val counts = StoreCheck.Counts(StoreCheck.Count(1, 1), StoreCheck.Count(1, 1), StoreCheck.Count(0, 0), StoreCheck.Count(0, 0), 0, 0)

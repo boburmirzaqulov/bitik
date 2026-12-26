@@ -146,6 +146,7 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
     override fun pickFile() = screen.pickFile(null)
     override fun newDocument(): Boolean { screen.openOther("editor.html"); return true }
     override fun openLicences(): Boolean { screen.openOther("licenses.html"); return true }
+    override fun hasOldHome(): Boolean = HomeLook.of(screen).hasOld
     override fun oldHome(): Boolean = screen.changeHome(true)
     override fun openPrivacyPolicy(): Boolean = screen.confirmExternal(Uri.parse(PRIVACY))
 

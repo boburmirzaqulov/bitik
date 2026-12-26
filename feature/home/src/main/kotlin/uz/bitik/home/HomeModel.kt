@@ -437,7 +437,7 @@ class HomeModel(
     private suspend fun diagnose() {
         val about = about() ?: return
         if (!shown.value.inSettings || shown.value.settings.window != null) return
-        sheet(SettingsWindow.Diagnosis(about))
+        sheet(SettingsWindow.Diagnosis(about, oldHome = attempt("look") { host.hasOldHome() } == true))
         val check = checking?.takeIf { it.isActive } ?: scope.async { attempt("check") { withContext(reading) { store.check() } } }.also { checking = it }
         val answer = withTimeoutOrNull(CHECK_MS) { check.await() } ?: StoreCheck.Failed
         diagnosis { copy(store = answer) }
