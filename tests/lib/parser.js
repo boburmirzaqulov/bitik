@@ -19,6 +19,7 @@ const DO = {
   },
   program(acorn, js) {
     const comments = [], tree = acorn.parse(js, { ...opt, locations: true, onComment: (block, text, start, end) => comments.push([start, end]) });
+    delete tree.loc;          // the whole program ends where the text does: earlier, if a comment without a line end was the last thing
     // start and end count characters, and those change with the blanks at the ends of lines; line and column must not
     const text = JSON.stringify(tree, (k, v) => k === 'start' && typeof v === 'number' || k === 'end' && typeof v === 'number' ? undefined : typeof v === 'bigint' ? `${v}n` : v);
     return { sum: require('node:crypto').createHash('sha256').update(text).digest('hex'), size: text.length, comments };

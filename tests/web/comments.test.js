@@ -6,26 +6,14 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
-const { execFileSync, spawnSync } = require('node:child_process');
 const app = require('../lib/app');
 const { program } = require('../lib/parser');
+const { blank, blankFiles } = require('../lib/blank');
 
 const ROOT = path.join(__dirname, '..', '..'), WEB = path.join(ROOT, 'web');
 const FILES = fs.readdirSync(WEB).filter(f => /\.(js|html)$/.test(f));
 const scripts = html => [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]), styles = html => [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1]);
-
-/** The tool on copies of these files: {name: text} in and out. */
-function blank(files) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bitik-comments-'));
-  try {
-    const names = Object.keys(files); for (const n of names) fs.writeFileSync(path.join(dir, n), files[n]);
-    const r = spawnSync('python3', [path.join(ROOT, 'tools', 'blank_comments.py'), ...names.map(n => path.join(dir, n))], { encoding: 'utf8' });
-    if (r.status) throw new Error(r.stderr.trim().split('\n').pop());
-    return Object.fromEntries(names.map(n => [n, fs.readFileSync(path.join(dir, n), 'utf8')]));
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
-}
 const one = js => blank({ 'a.js': js })['a.js'];
 
 let browser, page, was, is;
@@ -64,6 +52,17 @@ test('the style sheets and the pages are the same for the browser', async () => 
   }
 });
 
+test('in a style sheet too: a sign inside a string is no comment', async () => {
+  const css = '.a::before { content: "/* no */"; }\n.b::before { content: \'/* "no" */\'; } /* yes "*/\n.c { color: red; /* yes */ }\n.d::before { content: "\\"/* no */"; }';
+  const got = blank({ 'a.html': `<style>${css}</style>` })['a.html'].slice(7, -8);
+  assert.equal(got, '.a::before { content: "/* no */"; }\n.b::before { content: \'/* "no" */\'; }\n.c { color: red;           }\n.d::before { content: "\\"/* no */"; }');
+});
+
+test('a file that ends in a comment without a line end is the same program', () => {
+  for (const js of ['a = 1; // end', 'a = 1;\n/* end\n of it */']) { const now = one(js); assert.equal(program(now).sum, program(js).sum, js); assert.deepEqual(program(now).comments, []); }
+  assert.notEqual(program('a = 1;').sum, program('a = 2;').sum); assert.notEqual(program('a = 1;').sum, program(' a = 1;').sum);
+});
+
 test('what looks like a comment and is none stays, and a comment is a blank, never nothing', () => {
   const same = ['a = "// no" + \'/* no */\';', 'a = `// no ${b /2} /* no */ ${`// ${c}`}`;', 'a = /\\/\\*[/*]//.source;', 'a = b / c / d;', 'if (x) /[/]\\//.test(y);', 'a = (b) / 2; c = d[0] / 2;', 'x = a++ / 2;', 'return_ / 2;', 'a.of / 2; b.in / 3;', 'a = "\\\\"; b = "//";', 'f(...x); y = /"/;', 'f = () => { }\n/"/.test(x)'];
   for (const js of same) assert.equal(one(js), js);
@@ -71,5 +70,8 @@ test('what looks like a comment and is none stays, and a comment is a blank, nev
 });
 
 test('what the tool does not understand stops the build', () => {
-  for (const [js, why] of [['a = "b', 'a string without an end'], ['a = `b', 'a template without an end'], ['/* a', 'a comment without an end'], ['a = /b', 'a regular expression without an end'], ['a = (1;}', 'closes nothing'], ['{ a', 'is never closed']]) assert.throws(() => one('\n' + js), new RegExp(`a\\.js, line 2: .*${why}`), js);
+  for (const [js, why] of [['a = "b', 'a string without an end'], ['a = `b', 'a template without an end'], ['/* a', 'a comment without an end'], ['a = /b', 'a regular expression without an end'], ['a = (1;}', 'closes nothing'], ['{ a', 'is never closed'], ['a // b\r c', 'not LF'], ['a // b\u2028c', 'not LF'], ['a // b\u2029c', 'not LF']]) assert.throws(() => one('\n' + js), new RegExp(`a\\.js, line 2: .*${why}`), js);
+  // and leaves the file as it was
+  const f = path.join(fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'bitik-comments-')), 'a.js'); fs.writeFileSync(f, 'a = "b');
+  try { assert.throws(() => blankFiles([f])); assert.equal(fs.readFileSync(f, 'utf8'), 'a = "b'); } finally { fs.rmSync(path.dirname(f), { recursive: true }); }
 });

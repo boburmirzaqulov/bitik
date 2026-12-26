@@ -14,6 +14,7 @@ const fresh = require('./lib/fresh');
 const { entry: entryOf, pieceHash, pictureHash } = require('./lib/accept');
 const { run, PACKAGE } = require('./compare');
 const T = require('./targets');
+const { ASSETS } = require('../lib/app');
 
 const DPR = 2.625, BEHIND = [228, 232, 230], FILL = [15, 110, 122], INK = [255, 255, 255], LINE = [210, 217, 214], MUTED = [130, 180, 190];
 const hex = c => png.hex(c), round = Math.round;
@@ -131,6 +132,19 @@ test('what lies over a page may have its corners a little off, not its place', (
   const page = JSON.parse(JSON.stringify(BUTTON)); page.leftToThePicture = []; page.spec.onThePage = true; (page.spec.children || []).forEach(c => { c.onThePage = true; });
   const v = (o, re) => verdict(compare(WEB, button(o), page), re);
   assert.equal(v({ r: 13 }, /radius$/), 'PASS'); assert.equal(v({ r: 15 }, /radius$/), 'FAIL');
+});
+
+test('the web pictures are taken only from assets/ that were built from the present web/', () => {
+  const web = path.join(fresh.ROOT, 'web'), root = fs.mkdtempSync(path.join(os.tmpdir(), 'parity-web-')); fs.mkdirSync(path.join(root, 'web'));
+  const files = fs.readdirSync(web).filter(f => /\.(js|html)$/.test(f)); for (const f of files) fs.copyFileSync(path.join(web, f), path.join(root, 'web', f));
+  fs.copyFileSync(path.join(fresh.ROOT, 'version.properties'), path.join(root, 'version.properties'));
+  const matches = () => fresh.assetsMatchWeb(ASSETS, root), after = (f, change) => { const p = path.join(root, 'web', f), was = fs.readFileSync(p, 'utf8'), now = change(was); assert.notEqual(now, was, f); fs.writeFileSync(p, now); const yes = matches(); fs.writeFileSync(p, was); return yes; };
+  try {
+    assert.ok(matches(), 'after "bash build.sh --assets" they match: if they do not, run it');
+    for (const f of ['theme.js', 'textsize.js', 'thumbs.js', 'safe.js', 'errlog.js', 'i18n-dict.js', 'i18n-core.js']) assert.ok(!after(f, s => s + '\nvoid 0;\n'), f);
+    assert.ok(!after('index.html', s => s.replace('</style>', '.x { color: red; }\n</style>')), 'a style'); assert.ok(!after('index.html', s => s.replace("'use strict';", "'use strict'; void 0;")), 'a script');
+    assert.ok(after('safe.js', s => s.replace(/\n$/, ' // a comment is in no asset\n')) && after('index.html', s => s.replace("'use strict';", "'use strict'; /* nor here */")), 'a comment');
+  } finally { fs.rmSync(root, { recursive: true }); }
 });
 
 test('the native pictures are out of date when a screen, the design system or a preview has changed', () => {

@@ -8,7 +8,11 @@ never nothing, because a comment separates the words around it.
 A regular expression over the text cannot do that: "//" and "/*" stand in strings, templates and regular expressions too. So a script is read here token by
 token. The one thing that this cannot know for certain, as a parser does, is whether a "/" divides or begins a regular expression. Therefore
 tests/web/comments.test.js gives every file, before and after, to a real parser: the comments have to be the same ones and the programs equal. What is not
-understood here (a string without an end, a bracket too many) is an error and stops the build.
+understood here (a string without an end, a bracket too many) is an error and stops the build, and so is a line end that is not LF: CR, U+2028 and U+2029 end a
+"//" for a script too.
+
+Style sheets are read with less care, and two things that ours do not have would be changed: ".a/* x */.b" gets a blank and with it another meaning, and in
+"url(//x/*y*/z)" without quotes there is no comment. The browser in the same test would see both.
 
     python3 -I tools/blank_comments.py FILE...        rewrites the files; .html: also the comments of the page, of <style> and of <script>
 """
@@ -153,6 +157,9 @@ def blanked(s, comments):
 def without_comments(name, text):
     """What becomes of one of our files. name: its ending tells what it is."""
     try:
+        end = re.search('[\r\u2028\u2029]', text)
+        if end:
+            raise ValueError('line %d: a line end that is not LF' % (text.count('\n', 0, end.start()) + 1))
         return blanked(text, (html_comments if name.endswith('.html') else js_comments)(text))
     except ValueError as e:
         raise ValueError('%s, %s' % (name, e)) from None
@@ -161,6 +168,6 @@ def without_comments(name, text):
 if __name__ == '__main__':
     for path in sys.argv[1:]:
         with open(path, encoding='utf-8', newline='') as f:
-            source = f.read()
+            made = without_comments(path, f.read())          # before the file is opened for writing: an error must not leave it empty
         with open(path, 'w', encoding='utf-8', newline='') as f:
-            f.write(without_comments(path, source))
+            f.write(made)
