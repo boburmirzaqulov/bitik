@@ -651,7 +651,11 @@ public class MainActivity extends ComponentActivity {
             if (sp.height != t) { sp.height = t; statusBg.setLayoutParams(sp); }
             FrameLayout.LayoutParams np = (FrameLayout.LayoutParams) navBg.getLayoutParams();
             if (np.height != bt) { np.height = bt; navBg.setLayoutParams(np); }
-            return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : insets.consumeSystemWindowInsets();
+            if (Build.VERSION.SDK_INT >= 30) return WindowInsets.CONSUMED;
+            // Android 9 and 10 count the cutout apart from the bars: left in, the WebView gives it to the page as safe-area-inset-top,
+            // and on a phone with a notch the room above the page is there twice
+            WindowInsets rest = insets.consumeSystemWindowInsets();
+            return Build.VERSION.SDK_INT >= 28 ? rest.consumeDisplayCutout() : rest;
         });
         root.requestApplyInsets();
     }
