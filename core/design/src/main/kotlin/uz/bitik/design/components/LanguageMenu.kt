@@ -6,18 +6,18 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,11 +39,20 @@ import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.offset
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.window.PopupProperties
 import kotlin.math.ceil
 import kotlin.math.max
@@ -61,9 +70,9 @@ import uz.bitik.design.icons.BitikFlag
 import uz.bitik.design.icons.BitikFlags
 import uz.bitik.design.icons.BitikSvg
 
-/** A language as the menu shows it: its name in itself, and a flag. */
+/** A language as the menu shows it: its name in itself, and a flag. [tag] (BCP 47): in which language a screen reader is to say the name. */
 @Immutable
-data class LanguageChoice(val name: String, val flag: BitikSvg)
+data class LanguageChoice(val name: String, val flag: BitikSvg, val tag: String? = null)
 
 /** Where the row stands that opens a menu ([SettingsRow]), and where the page is that both lie on. Read when the menu is placed. */
 @Stable
@@ -73,9 +82,16 @@ class MenuAnchor {
     private var page by mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy())
     private var told: ExactHeight? = null
 
-    /** For what fills the page between the phone's bars, as the menu will ([LanguageMenu]'s `insets`). */
+    /** For what fills the page between the phone's bars: the menu keeps to it. */
     val onPage: Modifier = Modifier.onPlaced { page = it }
     internal fun on(told: ExactHeight): Modifier { this.told = told; return Modifier.onPlaced { row = it } }
+
+    /** The page as the menu's window has it: [menu] is what fills that. Both windows of the app begin at the same corner. All of it, if the page is not there. */
+    internal fun page(menu: LayoutCoordinates?, all: Constraints): IntRect {
+        val page = page?.takeIf { it.isAttached }
+        if (page == null || menu == null) return IntRect(0, 0, all.maxWidth, all.maxHeight)
+        return IntRect((page.positionInWindow() - menu.positionInWindow()).round(), page.size)
+    }
 
     /** The row's lower right corner on the page, before rounding; the page's upper right one, if the row is not there. */
     internal fun corner(width: Int): Offset {
@@ -91,10 +107,11 @@ class MenuAnchor {
  * its edges. The [chosen] one has a colour of its own. Too high for the screen it scrolls, and a name too long for it wraps.
  *
  * A window of its own: Back and a tap beside it call [onDismissRequest] and do nothing else. (On the web such a tap also reaches what lies
- * under it.) [insets]: of the phone's bars, as the page has them.
+ * under it.) That window reaches from edge to edge of the app's own one, under the phone's bars too, whatever stands around the page; so the menu asks the page
+ * where it is ([MenuAnchor.onPage]).
  */
 @Composable
-fun LanguageMenu(label: String, choices: List<LanguageChoice>, chosen: Int, onChoose: (Int) -> Unit, onDismissRequest: () -> Unit, anchor: MenuAnchor, insets: WindowInsets = safeArea()) {
+fun LanguageMenu(label: String, choices: List<LanguageChoice>, chosen: Int, onChoose: (Int) -> Unit, onDismissRequest: () -> Unit, anchor: MenuAnchor) {
     val dismiss by rememberUpdatedState(onDismissRequest)
     BitikPopup(WholeWindow, onDismissRequest, OverThePage) {
         val first = remember { FocusRequester() }
@@ -104,20 +121,21 @@ fun LanguageMenu(label: String, choices: List<LanguageChoice>, chosen: Int, onCh
         LaunchedEffect(Unit) { first.requestFocus() }          // for somebody with a keyboard, as in the viewer's menu
         Layout(
             { LanguagePanel(label, choices, chosen, onChoose, Modifier.pointerInput(Unit) { }, first, begins) },
-            Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { dismiss() } }.windowInsetsPadding(insets),
+            Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { dismiss() } },
         ) { (it), constraints ->
             // Measured when it is placed: only then is it known where the row ends, and with it on which pixels the menu's edges and its rows fall.
             layout(constraints.maxWidth, constraints.maxHeight) {
                 val edge = BitikSpace.gap8.toPx()
-                val most = constraints.maxWidth - 2 * edge
-                val corner = anchor.corner(constraints.maxWidth)
+                val page = anchor.page(coordinates, constraints)
+                val most = page.width - 2 * edge
+                val corner = anchor.corner(page.width)
                 // The page counts with `offsetWidth` and `offsetHeight`, which are whole CSS pixels.
                 val wide = inWholeDp(menuWidth(longest).coerceAtMost(most))
-                val left = max(edge, min(corner.x - wide, constraints.maxWidth - wide - edge))
+                val left = max(edge, min(corner.x - wide, page.width - wide - edge))
                 begins.floatValue = left - left.roundToInt()
-                val panel = it.measure(Constraints(maxWidth = ceil(most).toInt().coerceAtLeast(0), maxHeight = (constraints.maxHeight - 2 * edge).toInt().coerceAtLeast(0)))
-                val top = min(corner.y + BitikSpace.gap6.toPx(), constraints.maxHeight - inWholeDp(it.exact(panel)) - edge)
-                panel.place(left.roundToInt(), top.roundToInt())
+                val panel = it.measure(Constraints(maxWidth = ceil(most).toInt().coerceAtLeast(0), maxHeight = (page.height - 2 * edge).toInt().coerceAtLeast(0)))
+                val top = min(corner.y + BitikSpace.gap6.toPx(), page.height - inWholeDp(it.exact(panel)) - edge)
+                panel.place(page.left + left.roundToInt(), page.top + top.roundToInt())
             }
         }
     }
@@ -146,10 +164,24 @@ internal fun LanguagePanel(label: String, choices: List<LanguageChoice>, chosen:
     }
 }
 
+/** The same rows as a part of a page: a card as wide as there is room, without a shadow, which does not scroll by itself. */
+@Composable
+fun LanguageCard(choices: List<LanguageChoice>, chosen: Int, onChoose: (Int) -> Unit, modifier: Modifier = Modifier, ofChosen: Modifier = Modifier) {
+    val colors = BitikTheme.colors
+    val shape = BitikTheme.shapes.languageMenu
+    val padding = BitikDimens.dialog.languageMenuPadding
+    val told = remember { ExactHeight() }
+    Box(modifier.inPixelRows(told).fillMaxWidth().selectableGroup().background(colors.chrome, shape).border(BitikTheme.hairline, colors.line, shape).borderRoom()) {
+        PixelRows(Modifier.fillMaxWidth().padding(horizontal = padding), top = padding, bottom = padding, told = told) {
+            choices.forEachIndexed { i, it -> LanguageRow(it, i == chosen, { onChoose(i) }, if (i == chosen) ofChosen else Modifier) }
+        }
+    }
+}
+
 /** The border of the menu, whole pixels on every side: what is counted inside of it is counted from there. */
 private fun Modifier.borderRoom() = layout { content, constraints ->
     val line = cssBorder(BitikDimens.hairline).roundToPx()
-    val placed = content.measure(Constraints(maxWidth = (constraints.maxWidth - 2 * line).coerceAtLeast(0), maxHeight = (constraints.maxHeight - 2 * line).coerceAtLeast(0)))
+    val placed = content.measure(constraints.copy(minWidth = 0, minHeight = 0).offset(-2 * line, -2 * line))          // no end of the height stays none
     layout(placed.width + 2 * line, placed.height + 2 * line) { placed.place(line, line) }
 }
 
@@ -182,7 +214,7 @@ private fun LanguageRow(choice: LanguageChoice, chosen: Boolean, onClick: () -> 
     Layout(
         {
             BitikFlag(choice.flag, size = BitikFlags.menu)
-            WrappingText(choice.name, if (chosen) BitikTheme.type.bodyStrong else BitikTheme.type.body, color = if (chosen) colors.accent else colors.ink)
+            WrappingText(choice.name, if (chosen) BitikTheme.type.bodyStrong else BitikTheme.type.body, if (choice.tag == null) Modifier else Modifier.spokenIn(choice.name, choice.tag), if (chosen) colors.accent else colors.ink)
         },
         modifier.inPixelRows(told).focusRing(shape)
             .background(if (chosen) colors.accentSoft else if (focused) colors.chrome2 else Color.Transparent, shape)
@@ -190,6 +222,9 @@ private fun LanguageRow(choice: LanguageChoice, chosen: Boolean, onClick: () -> 
         remember(told) { LanguageRowLayout(told) },
     )
 }
+
+/** Without it "Русский" is read by the voice of the phone's language, letter by letter at worst. */
+private fun Modifier.spokenIn(name: String, tag: String) = clearAndSetSemantics { text = AnnotatedString(name, SpanStyle(localeList = LocaleList(tag))) }
 
 private val RowPress = BitikPress.fill(BitikShapes.languageMenuRow)
 

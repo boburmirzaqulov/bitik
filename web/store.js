@@ -29,6 +29,7 @@ const T = window.__trace = { list: [], variant: 0, late: null, mark(step){ T.lis
   }, 0));
 } };
 T.mark('js');
+document.addEventListener('DOMContentLoaded', () => T.mark('js-dcl<'));
 /* These keys and no others, the same list as WebKeys in :core:data, which refuses the rest. Not the editor's draft (bitik.doc.v1): it is
    the user's document itself, up to megabytes, written at every pause in typing; and not the error journal (bitik.errlog.v1). */
 const KEYS = ['bitik.fav.v1', 'bitik.recent.v1', 'bitik.pos.v1', 'bitik.thumbs.v1', 'bitik.fav.gone', 'bitik.lang', 'bitik.theme', 'bitik.night', 'bitik.awake', 'bitik.thumbs', 'bitik.read', 'bitik.readsize', 'bitik.fullHint'];
@@ -127,9 +128,10 @@ function write(k, t){
 }
 /* Not the source yet: localStorage is, and has been written already. The new text keeps the revision that the old one had, unless the store has
    confirmed another: if nobody took the change before the process ended, the next start says that this page knows more. A text of no known
-   revision stays one. */
+   revision stays one. The marks are read again first: another page may work without the store too, and its marks are not to be undone. */
 function pass(k, was, t){
   if (was === t) return;
+  readMarks();
   const r = markOf(k, was), a = send(k, was, t);
   if (a === 'no') return;
   const v = a ? JSON.parse(a) : [r];
@@ -180,6 +182,12 @@ function changed(now){
 
 open();
 T.mark('js-store');
+/* The pages are written in Uzbek Latin and are translated when they are whole (i18n-core.js, which takes this away again): until then whoever
+   reads another language would see that for a moment. "load": should that script be missing. */
+if (language && language !== 'uz') {
+  const cover = document.createElement('style'); cover.id = 'bk-cover'; cover.textContent = 'body>*{visibility:hidden}';
+  document.head.appendChild(cover); addEventListener('load', () => cover.remove());
+}
 /* lang: the language to start in: what the user chose, else the phone's. One place decides, the Android side (Lang.pick) */
 window.BitikStore = { changed: changed, digest: digest, keys: KEYS.slice(), get lang(){ return language; } };
 })();

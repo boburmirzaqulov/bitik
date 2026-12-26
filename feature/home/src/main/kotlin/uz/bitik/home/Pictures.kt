@@ -1,10 +1,12 @@
 package uz.bitik.home
 
 import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -24,7 +26,7 @@ interface PictureFiles {
  */
 internal class Pictures(
     private val files: PictureFiles, private val scope: CoroutineScope, private val reading: CoroutineDispatcher, private val spare: Long = SPARE,
-    private val changed: (Map<String, ImageBitmap>) -> Unit,
+    private val failed: (Throwable) -> Unit = {}, private val changed: (Map<String, ImageBitmap>) -> Unit,
 ) {
     private class Loaded(val id: String, val picture: ImageBitmap) { val bytes = 4L * picture.width * picture.height }
     private class Reading(val id: String, val job: Job)
@@ -70,7 +72,7 @@ internal class Pictures(
         if (id in bad || loaded[key]?.id == id || underWay[key]?.id == id) return
         lateinit var mine: Reading
         mine = Reading(id, scope.launch(start = CoroutineStart.LAZY) {
-            val picture = withContext(reading) { files.read(id) }
+            val picture = try { withContext(reading) { files.read(id) } } catch (e: Throwable) { if (e is CancellationException) ensureActive(); failed(e); null }
             if (underWay[key] !== mine) return@launch
             underWay -= key
             if (picture == null) { bad += id; if (loaded.remove(key) != null) tell(); return@launch }

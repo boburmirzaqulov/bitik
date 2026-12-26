@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 import uz.bitik.design.BitikTheme
@@ -34,17 +35,28 @@ import uz.bitik.i18n.Lang
         Living(view, 945, 2100) { BitikTheme(dark = false) { CompositionLocalProvider(LocalDialogsInPlace provides true) { SettingsScreen(state, { events += it }, insets = WindowInsets(0)) } } }.use {
             fun says(what: String, vararg right: SettingsEvent, act: () -> Unit) { events.clear(); act(); run(32); if (events != right.toList()) wrong += "$what: $events" }
             says("the language row", SettingsEvent.Languages) { tap(place("Ilova tili")!!.center) }
+            for (caption in listOf("Sozlamalar", "Körinişi", "Ilova haqida")) if (find(caption).none { SemanticsProperties.Heading in it.config }) wrong += "«$caption» is no heading"
+            says("Orqaga", SettingsEvent.Back) { tap(place("Orqaga")!!.center) }
+            says("Tungi öqiş", SettingsEvent.NightReading(true)) { tap(place("Tungi öqiş")!!.center) }
+            says("Ekran öçmasin", SettingsEvent.KeepAwake(true)) { tap(place("Ekran öçmasin")!!.center) }
+            says("Fayl körinişlari", SettingsEvent.FilePictures(false)) { tap(place("Fayl körinişlari")!!.center) }
+            says("Maxfiylik siyosati", SettingsEvent.PrivacyPolicy) { tap(place("Maxfiylik siyosati")!!.center) }
+            says("Litsenziyalar", SettingsEvent.Licences) { tap(place("Litsenziyalar")!!.center) }
+            says("Diagnostika", SettingsEvent.Diagnosis) { tap(place("Diagnostika")!!.center) }
             says("a theme", SettingsEvent.ThemePicked(ThemeChoice.Dark)) { tap(place("Tungi")!!.center) }
             state = state.copy(window = SettingsWindow.Languages); run(48)
             val english = find(Lang.EN.label)
             if (english.size != 1) wrong += "the menu has ${english.size} rows for ${Lang.EN.label}"
             else says("a language", SettingsEvent.LanguagePicked(Lang.EN)) { tap(place(Lang.EN.label)!!.center) }
             says("beside the menu", SettingsEvent.WindowClosed) { tap(Offset(40f, 1900f)) }
-            val sheet = SettingsWindow.Diagnosis(WITH_ERRORS, IN_STEP)
+            val sheet = SettingsWindow.Diagnosis(WITH_ERRORS, IN_STEP, oldHome = true)
             state = state.copy(window = sheet); run(48)
             says("Nusxalaş", SettingsEvent.CopyDiagnosis(sheet.about.text + "\n\n" + IN_STEP.line(Lang.UZ))) { tap(place("Nusxalaş")!!.center) }
             says("Tozalaş", SettingsEvent.ClearJournals) { tap(place("Tozalaş")!!.center) }
+            says("Eski boş sahifa", SettingsEvent.OldHome) { tap(place("Eski boş sahifa")!!.center) }
             says("Yopiş", SettingsEvent.WindowClosed) { tap(place("Yopiş")!!.center) }
+            state = state.copy(window = SettingsWindow.Diagnosis(WITH_ERRORS, IN_STEP)); run(48)
+            if (place("Yopiş") == null || place("Eski boş sahifa") != null) wrong += "the old home page is offered where there is none"
         }
         check(wrong.isEmpty()) { "${wrong.size} things are wrong:\n${wrong.joinToString("\n")}".also { System.err.println("SettingsBehave: $it") } }
     }) {}

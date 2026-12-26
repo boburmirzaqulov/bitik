@@ -38,7 +38,7 @@ class LibraryEdits(private val store: LibraryStore) {
         val at = list.indexOfFirst { it.isOf(f) }
         if (at < 0) return NONE
         val record = list[at]
-        return Removed(record, at, uriOf(record).orEmpty()).takeIf { edit(WebKeys.FAVOURITES) { l -> l.filter { it != record } }?.none { it.isOf(f) } == true }
+        return Removed(record, at, uriOf(record).orEmpty()).takeIf { edit(WebKeys.FAVOURITES) { l -> l.filter { it != record } }?.none { it == record } == true }          // of two with one id, which only damaged data have, the other one stays
     }
 
     /** Taken off by a page, which says what it took ([record], its JSON) and from where. null: that is no favourite. */
@@ -53,6 +53,9 @@ class LibraryEdits(private val store: LibraryStore) {
 
     /** [value] null: as if it had never been touched. */
     fun set(setting: WebSetting, value: String?): Boolean = change(setting.key, value) == value
+
+    /** Writes what waits; false: this one could not be written. */
+    fun isKept(setting: WebSetting): Boolean = store.isKept(setting.key)
 
     /** Out of the index; answers the ids of their files, which nobody names any more. */
     fun dropPictures(keys: Collection<String>): List<String> {
@@ -81,7 +84,7 @@ class LibraryEdits(private val store: LibraryStore) {
     private fun records(key: String): List<String> = JsonText.readable(text(key), '[').map { it.raw }
 
     /** What the key holds afterwards; what it held if the change was refused. */
-    private fun change(key: String, new: String?): String? { val old = text(key); return (store.change(key, old, new) ?: return old.ifEmpty { null }).text }
+    private fun change(key: String, new: String?): String? { val old = text(key); return (store.change(key, old, new, chosen = true) ?: return old.ifEmpty { null }).text }
 
     private fun edit(key: String, by: (List<String>) -> List<String>): List<String>? {
         val old = text(key)

@@ -35,6 +35,8 @@ class PicturesTest {
     @Test fun `a picture that went out of sight before it was read is not shown`() {
         val p = Pretended(books("a")); p.model.on(HomeEvent.PictureInSight(key("a.pdf"))); p.model.on(HomeEvent.PictureOutOfSight(key("a.pdf"))); p.run()
         assertEquals(emptyList(), p.shown()); p.sees("a"); assertEquals(listOf("a"), p.shown())
+        val slow = Pretended(books("a")); slow.stuck = true; slow.sees("a"); slow.sees("a", false); slow.stuck = false; slow.run()
+        assertEquals(emptyList(), slow.phone.failures, "and that is no failure")
     }
 
     @Test fun `only favourites and photos among the recent files`() {

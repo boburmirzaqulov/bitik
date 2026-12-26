@@ -26,14 +26,14 @@ enum class ThemeChoice(val code: String) { System("system"), Light("light"), Dar
 sealed interface SettingsWindow {
     data object Languages : SettingsWindow
 
-    /** [store] is null until the store has answered: there is no row for it then. */
-    data class Diagnosis(val about: Diagnostics, val store: StoreCheck? = null) : SettingsWindow {
+    /** [store] is null until the store has answered: there is no row for it then. [oldHome]: it offers the old home page. */
+    data class Diagnosis(val about: Diagnostics, val store: StoreCheck? = null, val oldHome: Boolean = false) : SettingsWindow {
         /** All that the sheet says, for "Nusxalaş". */
         fun copied(lang: Lang): String = about.text + if (store == null) "" else "\n\n" + store.line(lang)
     }
 }
 
-/** What the user did in Settings. What leads away from it ([Back], [PrivacyPolicy], [Licences]) is taken once by the view model, as in [HomeEvent]; all else may come twice and means the same. */
+/** What the user did in Settings. What leads away from it ([Back], [PrivacyPolicy], [Licences], [OldHome]) is taken once by the view model, as in [HomeEvent]; all else may come twice and means the same. */
 sealed interface SettingsEvent {
     data object Back : SettingsEvent
     /** The language row: [SettingsWindow.Languages]. */
@@ -53,5 +53,7 @@ sealed interface SettingsEvent {
     /** [text] goes to the clipboard, and nowhere else. */
     data class CopyDiagnosis(val text: String) : SettingsEvent          // answered with a toast, "Nusxa olindi" or "Nusxa olib bölmadi", as clearing is with "Jurnal tozalandi"
     data object ClearJournals : SettingsEvent
+    /** "Eski boş sahifa" in the Diagnostika sheet: a way back for whoever the new home page fails, for one version. */
+    data object OldHome : SettingsEvent
     data object WindowClosed : SettingsEvent
 }

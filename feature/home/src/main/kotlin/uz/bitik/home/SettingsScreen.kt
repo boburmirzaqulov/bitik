@@ -52,15 +52,15 @@ fun SettingsScreen(state: SettingsState, onEvent: (SettingsEvent) -> Unit, modif
     }
     when (val window = state.window) {
         SettingsWindow.Languages -> LanguageMenu(
-            Words.t("Ilova tili", lang), Lang.entries.map { LanguageChoice(it.label, it.flag) }, lang.ordinal, { say(SettingsEvent.LanguagePicked(Lang.entries[it])) }, { say(SettingsEvent.WindowClosed) }, anchor, insets,
+            Words.t("Ilova tili", lang), LANGUAGES, lang.ordinal, { say(SettingsEvent.LanguagePicked(Lang.entries[it])) }, { say(SettingsEvent.WindowClosed) }, anchor,
         )
         is SettingsWindow.Diagnosis -> DiagnosticsDialog(
             DiagnosticsWords(
                 Words.t("Diagnostika", lang), Words.t("Bu matn heç qayerga özi yuborilmaydi va unda fayl nomlari yoki hujjat matni yöq.", lang), Words.t("Hozirça heç qanday xato yozilmagan.", lang),
-                Words.t("Nusxalaş", lang), Words.t("Tozalaş", lang), Words.t("Yopiş", lang),
+                Words.t("Nusxalaş", lang), Words.t("Tozalaş", lang), Words.t("Eski boş sahifa", lang), Words.t("Yopiş", lang),
             ),
             window.about.parts, window.store?.line(lang), window.about.noErrors,
-            onCopy = { say(SettingsEvent.CopyDiagnosis(window.copied(lang))) }, onClear = { say(SettingsEvent.ClearJournals) }, onClose = { say(SettingsEvent.WindowClosed) },
+            onCopy = { say(SettingsEvent.CopyDiagnosis(window.copied(lang))) }, onClear = { say(SettingsEvent.ClearJournals) }, onOldHome = if (window.oldHome) ({ say(SettingsEvent.OldHome) }) else null, onClose = { say(SettingsEvent.WindowClosed) },
         )
         null -> {}
     }
@@ -89,6 +89,9 @@ private fun Cards(state: SettingsState, anchor: MenuAnchor, say: (SettingsEvent)
     }
     SettingsVersion("Bitik ${state.version} · ${Words.t("internetga ulanmaydi", lang)}")
 }
+
+/** The five, in the order of [Lang]. */
+internal val LANGUAGES = Lang.entries.map { LanguageChoice(it.label, it.flag, it.tag) }
 
 /** The web's `LANGS`: one flag for both ways to write Uzbek. */
 private val Lang.flag: BitikSvg get() = when (this) { Lang.UZ, Lang.UZC -> BitikFlags.Uz; Lang.KAA -> BitikFlags.Kk; Lang.RU -> BitikFlags.Ru; Lang.EN -> BitikFlags.Gb }

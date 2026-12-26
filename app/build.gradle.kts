@@ -1,8 +1,15 @@
+import com.android.build.api.instrumentation.AsmClassVisitorFactory
+import com.android.build.api.instrumentation.ClassContext
+import com.android.build.api.instrumentation.ClassData
+import com.android.build.api.instrumentation.InstrumentationParameters
+import com.android.build.api.instrumentation.InstrumentationScope
 import java.util.Properties
 import javax.inject.Inject
 import org.gradle.api.services.BuildService
 import org.gradle.api.services.BuildServiceParameters
 import org.gradle.process.ExecOperations
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.Opcodes
 
 plugins {
     alias(libs.plugins.android.application)
@@ -117,6 +124,7 @@ dependencies {
 // Android's text sizes, the same file that the browser tests read (tests/lib/font-scale-fixture.js)
 tasks.withType<Test>().configureEach {
     inputs.file(rootProject.file("tests/fixtures/font-scale.json")).withPropertyName("fontScale").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(rootProject.file("web/index.html")).withPropertyName("webHome").withPathSensitivity(PathSensitivity.RELATIVE)          // PrivacyPolicyTest
     testLogging { events("passed", "failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 
@@ -165,7 +173,18 @@ val webBuildLock = gradle.sharedServices.registerIfAbsent("webBuildLock", WebBui
     maxParallelUsages = 1
 }
 
+// What Kotlin's compiler writes about our own classes for other compilers and for reflection: nothing reads it in the app, and R8 keeps it where it
+// does not optimise. 20 KB of a package that has little room left (docs/native-migration.md).
+abstract class NoKotlinMetadata : AsmClassVisitorFactory<InstrumentationParameters.None> {
+    override fun createClassVisitor(classContext: ClassContext, nextClassVisitor: ClassVisitor): ClassVisitor = object : ClassVisitor(Opcodes.ASM9, nextClassVisitor) {
+        override fun visitAnnotation(descriptor: String, visible: Boolean) =
+            if (descriptor == "Lkotlin/Metadata;" || descriptor == "Lkotlin/coroutines/jvm/internal/DebugMetadata;") null else super.visitAnnotation(descriptor, visible)
+    }
+    override fun isInstrumentable(classData: ClassData) = classData.className.startsWith("uz.bitik.")
+}
+
 androidComponents {
+    onVariants(selector().withBuildType("release")) { it.instrumentation.transformClassesWith(NoKotlinMetadata::class.java, InstrumentationScope.ALL) {} }
     onVariants { variant ->
         val name = variant.name.replaceFirstChar { it.uppercase() }
         val webAssets = tasks.register<WebAssets>("webAssets$name") {

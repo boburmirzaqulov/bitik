@@ -91,8 +91,10 @@ class LibraryCopy<out R>(
     internal fun newest(now: Long): Long = (recent.asSequence() + favourites + positions.values).maxOfOrNull { it.age(now) } ?: Long.MIN_VALUE
 }
 
-/** What the user did in the native lists before the page had spoken, by [Entry.identity]. Kept until the store is the source. */
-class BeforeTheMove(val removedRecent: Set<Any> = emptySet(), val removedFavourites: Set<Any> = emptySet(), val renamedFavourites: Set<Any> = emptySet())
+/** What the user did on the native screens before the page had spoken: in the lists, by [Entry.identity], and the keys of the [settings] chosen there. Kept until the store is the source. */
+class BeforeTheMove(val removedRecent: Set<Any> = emptySet(), val removedFavourites: Set<Any> = emptySet(), val renamedFavourites: Set<Any> = emptySet(), val settings: Set<String> = emptySet()) {
+    operator fun plus(b: BeforeTheMove) = BeforeTheMove(removedRecent + b.removedRecent, removedFavourites + b.removedFavourites, renamedFavourites + b.renamedFavourites, settings + b.settings)
+}
 
 /**
  * One library out of the page's copy and the native one, when the native store takes over (docs/native-migration.md, "Manba
@@ -103,7 +105,8 @@ class BeforeTheMove(val removedRecent: Set<Any> = emptySet(), val removedFavouri
  *   The price: a file removed shortly before the move can come back;
  * - of two versions the newer one counts. A rename leaves no time: [done] knows the latest ones; otherwise a favourite with a title goes before the same
  *   one without;
- * - what has no time (the settings, one title or another, the order of equally old records) comes from the copy with the newest record, from
+ * - a setting that [done] names is the native copy's: pictures that were switched off stay off;
+ * - what has no time (the other settings, one title or another, the order of equally old records) comes from the copy with the newest record, from
  *   the page if they are even.
  *
  * Two equal copies come out unchanged, and merging the result with one of them again changes nothing.
@@ -114,7 +117,7 @@ fun <R> migrate(page: LibraryCopy<R>, native: LibraryCopy<R>, now: Long, done: B
         // removed and then added again: it is in the native copy
         page.recent.filter { it.identity !in done.removedRecent },
         page.favourites.filter { it.identity !in done.removedFavourites }.map { renamed[it.identity] ?: it },
-        page.positions, page.pictures, page.settings,
+        page.positions, page.pictures, page.settings - done.settings,
     )
     val (base, other) = if (native.newest(now) > page.newest(now)) native to spoken else spoken to native
     return LibraryCopy(

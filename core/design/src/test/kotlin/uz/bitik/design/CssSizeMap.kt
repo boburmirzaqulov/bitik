@@ -369,6 +369,8 @@ val NOT_A_TOKEN = listOf(
     Fixed("transform", "translateX(-50%)", "centred", ".toast"),
     Fixed("left", "50%", "centred", ".zhud"),
     Fixed("transform", "translateX(-50%)", "centred", ".zhud"),
+    Fixed("left", "calc(50% - 14px)", "centred: half of the sign's own size", ".pdfpage .spin"),
+    Fixed("top", "30%", "above the middle of the sheet, so that it is on the screen when the phone lies on its side: no native PDF page yet", ".pdfpage .spin"),
     Fixed("left", "50%", "centred", ".rdpill"),
     Fixed("transform", "translateX(-50%)", "centred", ".rdpill"),
     Fixed("height", "100%", "fills its parent", "html,body", ".screen", ".cov-pg img", ".ft img", ".pdfpage canvas",

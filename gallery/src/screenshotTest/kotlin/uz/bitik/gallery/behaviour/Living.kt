@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
  * What it does not have: time for `delay` (a toast's three seconds, a finger held down), which is the machine's; windows (dialogs are drawn in
  * place, `LocalDialogsInPlace`); the keyboard. Those are for a device.
  */
-internal class Living(private val of: View, private val width: Int, private val height: Int, private val content: @Composable () -> Unit) {
+internal class Living(private val of: View, private var width: Int, private var height: Int, private val content: @Composable () -> Unit) {
     private val waiting = ArrayDeque<Runnable>()
     private val queue = object : CoroutineDispatcher() { override fun dispatch(context: CoroutineContext, block: Runnable) { synchronized(waiting) { waiting += block } } }
     private val clock = BroadcastFrameClock()
@@ -87,6 +87,9 @@ internal class Living(private val of: View, private val width: Int, private val 
         root.measureAndLayoutForTest()
     }
 
+    /** The phone is turned: the same activity in another window. */
+    fun turn(width: Int, height: Int) { this.width = width; this.height = height; frame() }
+
     /** The next frame, 16 ms later. */
     fun frame() { settle(); lay(); now += FRAME; clock.sendFrame(now * 1_000_000); settle(); lay(); settle() }
     /** As many frames as go into [ms]. */
@@ -99,6 +102,8 @@ internal class Living(private val of: View, private val width: Int, private val 
     fun find(text: String): List<SemanticsNode> = nodes().filter { it.says(text) }.toList()
     /** Where that is, whole, also where an edge cuts it. */
     fun place(text: String): Rect? = find(text).firstOrNull()?.let { Rect(it.positionInRoot, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }
+    /** What a screen reader reads where the keys are. */
+    fun focusedText(): String? = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true }?.let { nodes(it).flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } + n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.joinToString() }
     /** Everything there is to read. */
     fun texts(): List<String> = nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }.toList()
 
@@ -108,8 +113,17 @@ internal class Living(private val of: View, private val width: Int, private val 
         touch(MotionEvent.ACTION_DOWN, down, at); between(); touch(MotionEvent.ACTION_UP, down, at)
     }
 
-    private fun touch(what: Int, down: Long, at: Offset) {
-        val event = MotionEvent.obtain(down, down + if (what == MotionEvent.ACTION_DOWN) 0 else 20, what, at.x, at.y, 0)
+    /** A finger that draws the page along, and holds still before it lets go. */
+    fun drag(from: Offset, to: Offset) {
+        val down = SystemClock.uptimeMillis()
+        touch(MotionEvent.ACTION_DOWN, down, from)
+        for (i in 1..10) { touch(MotionEvent.ACTION_MOVE, down, from + (to - from) * (i / 10f), i * 20L); frame() }
+        for (i in 11..20) touch(MotionEvent.ACTION_MOVE, down, to, i * 20L)
+        touch(MotionEvent.ACTION_UP, down, to, 420); run(320)
+    }
+
+    private fun touch(what: Int, down: Long, at: Offset, after: Long = if (what == MotionEvent.ACTION_DOWN) 0 else 20) {
+        val event = MotionEvent.obtain(down, down + after, what, at.x, at.y, 0)
         view.dispatchTouchEvent(event)
         event.recycle()
         settle()
@@ -118,6 +132,9 @@ internal class Living(private val of: View, private val width: Int, private val 
     /** What a screen reader does on a double tap. */
     fun click(text: String) = checkNotNull(find(text).first().config[SemanticsActions.OnClick].action)().also { settle() }
     fun type(text: String) = checkNotNull(nodes().first { SemanticsActions.SetText in it.config }.config[SemanticsActions.SetText].action)(androidx.compose.ui.text.AnnotatedString(text)).also { settle() }
+    fun field(): Rect = nodes().first { SemanticsActions.SetText in it.config }.boundsInRoot
+    /** The cursor is in a field. */
+    fun isTyping(): Boolean = nodes().any { SemanticsActions.SetText in it.config && it.config.getOrNull(SemanticsProperties.Focused) == true }
     fun typed(): String = nodes().first { SemanticsActions.SetText in it.config }.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
 
     private companion object { const val FRAME = 16 }

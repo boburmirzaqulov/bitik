@@ -236,10 +236,13 @@ async function backBeforeReady(cmd) {
 const clearLog = () => adb(['logcat', '-b', 'all', '-c'], { allowFail: true });
 const readLog = () => adb(['logcat', '-b', 'all', '-d', '-v', 'threadtime'], { allowFail: true, timeout: 60000 });
 
+/** Android asks an app in the background for memory. */
+const trim = pkg => waitFor('Android to pass on that memory is short', () => { const out = sh(`am send-trim-memory ${pkg} BACKGROUND 2>&1`, { allowFail: true }); return !/rror|xception/.test(out) || new Miss(out.slice(0, 200)); }, { interval: 1000 });
+
 /** How often an activity of the app was created since the scenario began (event log: wm_on_create_called, logged
- *  by the app's own process). A relaunch after a configuration change or process death creates it again. */
+ *  by the app's own process; before Android 9 only the system said so, under other names). A relaunch after a configuration change or process death creates it again. */
 function creations(activity, log = readLog()) {
-  const re = new RegExp(`wm_on_create_called: \\[\\d+,${PKG.replace(/\./g, '\\.')}\\.${activity},`);
+  const pk = PKG.replace(/\./g, '\\.'), re = new RegExp(`wm_on_create_called: \\[\\d+,${pk}\\.${activity},|am_(restart|relaunch|relaunch_resume)_activity: \\[[^\\]]*,${pk}/\\.${activity}\\]`);
   return log.split('\n').filter(l => re.test(l)).length;
 }
 
@@ -359,5 +362,5 @@ function ui(uz, locale) {
 module.exports = {
   Screen, ci, PKG, MAIN, OPEN, CALLER_PKG, CALLER, OUT, sleep, adb, sh, waitFor, Miss, screen, waitScreen, tap, resumed, waitResumed, activities, pidof,
   home, back, launch, launchCmd, viewCmd, backBeforeReady, forceStop, killInBackground, launcher, rotate, setFontScale, density, sendFromCaller, mediaUri, viewFromShell,
-  clearLog, readLog, creations, problems, appLog, appNotes, capture, isEmulator, prepareDevice, reset, ui
+  trim, clearLog, readLog, creations, problems, appLog, appNotes, capture, isEmulator, prepareDevice, reset, ui
 };

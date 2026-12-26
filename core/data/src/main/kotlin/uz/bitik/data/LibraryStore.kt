@@ -13,9 +13,10 @@ import java.util.concurrent.TimeUnit
 /**
  * All the store holds at one moment. [moved]: the store is the source. Until then the lists are the best that could be found
  * and may lack something: an empty one must not be shown as "no files yet". [read]: the files have been looked at; before that
- * nothing is known at all, not even the settings.
+ * nothing is known at all, not even the settings. [whole]: the database is among what was read. Without it a value that is missing may only
+ * not be known.
  */
-class Library internal constructor(internal val values: Map<String, Value>, val moved: Boolean, val read: Boolean = true) {
+class Library internal constructor(internal val values: Map<String, Value>, val moved: Boolean, val read: Boolean = true, val whole: Boolean = false) {
     private fun rows(key: String) = values[key]?.text?.let { WebMapper.map(key, it).rows }
 
     val recentFiles by lazy { (rows(WebKeys.RECENT) as Rows.Recent?)?.rows.orEmpty().mapNotNull { it.toModel() }.filterNot { isTemporaryFile(it.uri) } }
@@ -74,15 +75,18 @@ class LibraryStore internal constructor(
      * A page, or a native screen, had read [old] (null: not known, "": nothing was there) and wants [new] (null: removed). Answers
      * what the key holds now, which has changes of others in it too; null if [new] was refused, because it cannot be read or is absurdly long.
      */
-    fun change(key: String, old: String?, new: String?): Value? {
+    fun change(key: String, old: String?, new: String?): Value? = change(key, old, new, chosen = false)
+
+    /** [chosen]: on a native screen. The page does not know of it before it has spoken, and must not undo it then. */
+    internal fun change(key: String, old: String?, new: String?, chosen: Boolean): Value? {
         if (key !in WebKeys.ALL || new != null && (new.length > WebKeys.longest(key) || !Records.isReadable(key, new))) { report("refused", IllegalArgumentException()); return null }
         load()
         StartTrace.mark("change-readable")
         val next = synchronized(lock) {
             val was = state.value.values[key] ?: Value(0, null)
             val text = Records.changed(key, was.text, old, new, clock())
-            if (text == was.text) return was
-            if (!state.value.moved) note(key, was.text, text)
+            if (text == was.text && !(chosen && !state.value.moved && key in SETTINGS)) return was          // chosen again is chosen: the page may have another one
+            if (!state.value.moved) note(key, was.text, text, chosen)
             Value(was.revision + 1, text).also { put(mapOf(key to it), state.value.moved) }
         }
         StartTrace.mark("change-made")
@@ -139,6 +143,9 @@ class LibraryStore internal constructor(
 
     /** The app goes to the background: everything to the disk now. */
     fun flush() = later(0) { write(); writeSecond() }
+
+    /** Writes what waits; the key is on the disk now. */
+    internal fun isKept(key: String): Boolean { load(); return synchronized(disk) { write(); synchronized(lock) { reachable && key !in dirty } } }
 
     /** May private copies that no list names be tidied away? Not in a session that healed, moved or could not write something: a list may still lack one. */
     fun mayPrune(): Boolean { load(); return synchronized(lock) { state.value.moved && !trouble } }
@@ -219,10 +226,10 @@ class LibraryStore internal constructor(
             else {
                 reachable = true
                 kept = main.kept
-                before = BeforeTheMove(before.removedRecent + main.before.removedRecent, before.removedFavourites + main.before.removedFavourites, before.renamedFavourites + main.before.renamedFavourites)
+                before += main.before
             }
             val all = found.values + own
-            state.value = Library(all, found.moved)
+            state.value = Library(all, found.moved, whole = reachable)
             if (found.moved) onChange(all.mapValues { it.value.revision })
             // what 3.12 left is not touched before the page has spoken, but what was put together from a damaged file is written down
             if (main != null) dirty += if (found.moved || aside != null) all.keys.filter { main.keys.getValue(it).value != all[it] } else own.keys
@@ -304,16 +311,18 @@ class LibraryStore internal constructor(
     // ---------------------------------------------------------------- small things
 
     private fun put(new: Map<String, Value>, moved: Boolean) {
-        state.value = Library(state.value.values + new, moved)
+        state.value = Library(state.value.values + new, moved, whole = reachable)
         dirty += new.keys
         behind = true
         if (moved) onChange(new.mapValues { it.value.revision })
     }
 
     /** Work done before the page has spoken: its copy does not know of it and must not undo it. */
-    private fun note(key: String, was: String?, now: String?) {
-        if (key == WebKeys.RECENT) before = BeforeTheMove(before.removedRecent + Records.removed(was, now), before.removedFavourites, before.renamedFavourites)
-        if (key == WebKeys.FAVOURITES) before = BeforeTheMove(before.removedRecent, before.removedFavourites + Records.removed(was, now), before.renamedFavourites + Records.renamed(was, now))
+    private fun note(key: String, was: String?, now: String?, chosen: Boolean) {
+        if (key == WebKeys.RECENT) before += BeforeTheMove(removedRecent = Records.removed(was, now))
+        if (key == WebKeys.FAVOURITES) before += BeforeTheMove(removedFavourites = Records.removed(was, now), renamedFavourites = Records.renamed(was, now))
+        // a page that changes a setting now says the same at its next start, and may have changed it once more by then
+        if (key in SETTINGS) before = BeforeTheMove(before.removedRecent, before.removedFavourites, before.renamedFavourites, if (chosen) before.settings + key else before.settings - key)
     }
 
     private fun Map<String, Value>.texts(): Map<String, String> = mapNotNull { (key, v) -> v.text?.let { key to it } }.toMap()
@@ -330,6 +339,7 @@ class LibraryStore internal constructor(
     companion object {
         /** What localStorage itself can hold, in UTF-16 units. */
         const val MAX_LENGTH = 5_000_000
+        private val SETTINGS = WebSetting.entries.mapTo(HashSet()) { it.key }
         private const val REHEARSAL = """[{"uri":"a","name":"a.pdf","t":1}]"""
         private const val SECOND_AFTER = 2_000L
         private const val RETRY_AFTER = 30_000L

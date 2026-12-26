@@ -8,8 +8,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -33,14 +36,14 @@ import uz.bitik.rules.limitedName
 import uz.bitik.rules.ownCopyAddress
 import uz.bitik.rules.ownCopyFolder
 
-/** Everything that is on the screen: one of the two pages, and the toast above both. */
+/** Everything that is on the screen: one of the two pages, and the toast above both. [language]: before all that; while it is there, it stands in the place of the pages. */
 @Immutable
-data class AppState(val home: HomeState, val settings: SettingsState, val inSettings: Boolean = false, val toast: AppToast? = null)
+data class AppState(val home: HomeState, val settings: SettingsState, val inSettings: Boolean = false, val toast: AppToast? = null, val language: LanguageState? = null)
 
 /**
  * What the home page and Settings do: between the store ([HomeStore]), the phone ([HomeHost]) and the two screens, which draw [state] and answer with events.
  *
- * All its functions are to be called on the thread of [scope], and [state] changes there alone. [work] does what waits for the disk, one thing after another;
+ * All its functions are to be called on the thread of `scope`, and [state] changes there alone. [work] does what waits for the disk, one thing after another;
  * [reading], which takes several at a time, makes the lists, reads the pictures and compares the store with its copy. Nothing of it is saved: an app that Android has stopped begins with the top of the home page.
  *
  * What is shown is always what is stored: a change goes to the store, and what the store holds then comes back. Nothing here writes a log; a failure goes
@@ -48,26 +51,19 @@ data class AppState(val home: HomeState, val settings: SettingsState, val inSett
  */
 class HomeModel(
     private val store: HomeStore, private val host: HomeHost, pictureFiles: PictureFiles, private val start: HomeStart,
-    private val scope: CoroutineScope, private val work: CoroutineDispatcher, private val reading: CoroutineDispatcher, private val clock: HomeClock,
+    scope: CoroutineScope, private val work: CoroutineDispatcher, private val reading: CoroutineDispatcher, private val clock: HomeClock,
 ) {
-    private val shown = MutableStateFlow(AppState(HomeState(start.lang), SettingsState(start.lang, start.theme, version = start.version)))
+    /** One thing that fails does not end the others. It ends with the scope that was given. */
+    private val scope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
+    private val shown = MutableStateFlow(AppState(HomeState(start.lang), SettingsState(start.lang, start.theme, version = start.version), language = if (start.asksLanguage) LanguageState(start.lang, ready = false) else null))
     val state: StateFlow<AppState> get() = shown
 
     /** What the lists are made of besides the store. [round] is another one when the day may have changed. */
     private data class Asked(val query: String = "", val missing: Set<String> = emptySet(), val round: Int = 0, val waiting: Boolean = true)
     private val asked = MutableStateFlow(Asked(waiting = !start.isNew && !start.pageWasLate))
 
-    private val pictures = Pictures(pictureFiles, scope, reading.limitedParallelism(PICTURES_AT_ONCE)) { show { copy(home = home.copy(pictures = if (home.pictures == null) null else it)) } }
+    private val pictures = Pictures(pictureFiles, this.scope, reading.limitedParallelism(PICTURES_AT_ONCE), failed = { report("picture", it) }) { show { copy(home = home.copy(pictures = if (home.pictures == null) null else it)) } }
     private val files = pictureFiles
-
-    init {
-        scope.launch { waitForPage() }
-        scope.launch { combine(store.changes, asked, ::Pair).conflate().collectLatest { (library, asked) -> makeLists(library, asked) } }
-        scope.launch { store.changes.collectLatest(::indexPictures) }
-        scope.launch { store.changes.collectLatest { keepPictures() } }
-        scope.launch { checkFavourites() }
-        scope.launch { finishRemovals() }
-    }
 
     // ---------------------------------------------------------------- what is shown
 
@@ -81,26 +77,57 @@ class HomeModel(
         delay(PAGE_COMES_MS)
         if (store.library.isSource) return
         asked.value = asked.value.copy(waiting = false)
-        attempt("late") { host.pageIsLate() }
+        if (store.library.isRead) attempt("late") { host.pageIsLate() }
     }
 
     private suspend fun makeLists(library: HomeLibrary, asked: Asked) {
         if (!library.isRead) return
         val stored = library.settings
-        val lang = Lang.pick(stored.language, attempt("language") { host.phoneLanguage() })
+        // An update from before 3.13: what was chosen is still in the page's storage alone, and the last start is all that is known of it here. "None" would be taken for a choice.
+        val before = !library.isSource && !start.isNew
+        val lang = if (before && stored.language == null) start.lang else Lang.pick(stored.language, attempt("language") { host.phoneLanguage() })
+        val look = ThemeChoice.entries.firstOrNull { it.code == stored.theme } ?: if (before) start.theme else ThemeChoice.System
+        // Before the lists and whatever becomes of them: nobody is to stand before a window whose button does nothing. The page under it speaks the new language from its
+        // first picture on: lists with captions in another one come a moment later.
+        val window = languageWindow(library, lang)
+        if (window != shown.value.language) show { copy(language = window, home = home.copy(lang = lang, lists = home.lists?.takeIf { home.lang == lang || it.firstRun }), settings = settings.with(stored, lang, look)) }
         val known = library.isSource || !asked.waiting
-        val lists = if (!known) null else withContext(reading) {
-            homeLists(library.recent, library.favourites, library.positions, asked.missing, asked.query, clock.now(), clock.zone(), lang)
-        }.takeUnless { it.firstRun && !library.isSource && !start.isNew }          // not known is not "no files": no welcome
-        show {
-            copy(
-                // the words change with the lists, all at once
-                home = home.copy(lang = lang).let { if (lists == null) it.copy(lists = null) else it.with(lists) },
-                settings = settings.copy(
-                    lang = lang, theme = ThemeChoice.entries.firstOrNull { it.code == stored.theme } ?: ThemeChoice.System,
-                    nightReading = stored.nightReading, keepAwake = stored.keepAwake, filePictures = stored.filePictures,
-                ),
-            )
+        val lists = if (!known) null else (attempt("lists") {
+            withContext(reading) { homeLists(library.recent, library.favourites, library.positions, asked.missing, asked.query, clock.now(), clock.zone(), lang) }
+        } ?: return).takeUnless { it.firstRun && !library.isSource && !start.isNew }          // not known is not "no files": no welcome
+        // the words change with the lists, all at once
+        show { copy(home = home.copy(lang = lang).let { if (lists == null) it.copy(lists = null) else it.with(lists) }, settings = settings.with(stored, lang, look)) }
+    }
+
+    private fun SettingsState.with(stored: HomeSettings, lang: Lang, theme: ThemeChoice) = copy(
+        lang = lang, theme = theme,
+        nightReading = stored.nightReading, keepAwake = stored.keepAwake, filePictures = stored.filePictures,
+    )
+
+    // ---------------------------------------------------------------- the first question
+
+    private var asksLanguage = start.asksLanguage
+    private var picked: Lang? = null
+    private var answering = false
+
+    /** There until a language is stored, whoever stores it: the editor of a document that was opened first has a menu too. */
+    private fun languageWindow(library: HomeLibrary, lang: Lang): LanguageState? {
+        if (!asksLanguage) return null
+        if (Lang.ofCode(library.settings.language) == null) return if (library.isWhole) LanguageState(picked ?: lang) else shown.value.language
+        asksLanguage = false
+        // only when the language is on the disk: killed in between, the next start would neither know it nor ask. If it is not, that start asks or finds it.
+        scope.launch { if (change { store.languageIsKept() }) attempt("language") { host.languageIsChosen() } }
+        return null
+    }
+
+    /** Not this time: the store cannot be read, or did not take the answer, and nobody is to stand before a door that does not open. The next start asks again. */
+    private fun notAsked() { asksLanguage = false; show { copy(language = null) } }
+
+    fun on(event: LanguageEvent) {
+        val now = shown.value.language?.takeIf { it.ready && !answering } ?: return
+        when (event) {
+            is LanguageEvent.Picked -> { picked = event.lang; show { copy(language = now.copy(lang = event.lang)) } }
+            LanguageEvent.Continue -> { answering = true; scope.launch { if (!change { store.choose(Choice.Language(now.lang.code)) }) notAsked() } }
         }
     }
 
@@ -108,14 +135,14 @@ class HomeModel(
 
     /** The page is in front again: the app came back, or what lay over it has gone. */
     fun inFront() {
-        if (leaving?.isActive != true) away = false
+        if (!going) { leaving?.cancel(); away = false }
         asked.value = asked.value.copy(round = asked.value.round + 1)
     }
 
     /** The phone's language, clock or time zone is another one. */
     fun phoneChanged() { asked.value = asked.value.copy(round = asked.value.round + 1) }
 
-    /** Back closes what is uppermost. false: nothing is, and the app goes to the background. */
+    /** Back closes what is uppermost. false: nothing is, and the app goes to the background; so it does from [LanguageState], where leaving chooses nothing. */
     fun back(): Boolean {
         val s = shown.value
         when {
@@ -136,20 +163,30 @@ class HomeModel(
         if (left <= 0) return
         scope.launch {
             val removed = attempt("undo") { withContext(work) { store.removedByPage(record, index) } } ?: return@launch
-            toast(t("Tanlanganlardan olib taşlandi"), t("Qaytariş"), left) { restore(removed) }
+            val id = toast(t("Tanlanganlardan olib taşlandi"), t("Qaytariş"), left) { restore(removed) }
+            // Not by the toast's own time: that begins when it is drawn, which on a window nobody sees may be much later, when the page has long deleted the copy.
+            delay(left); clear(id)
         }
     }
 
     // ---------------------------------------------------------------- away from the page
 
-    /** Something was tapped that leads away; until the page is in front again no other tap counts. */
+    /** Something was tapped that leads away; until the page is in front again no other tap counts. But not for ever: a tap that comes much later proves that it is. */
     private var away = false
+    /** What was tapped has not said yet whether something came in front. */
+    private var going = false
     private var leaving: Job? = null
 
     private fun leave(place: String, go: suspend () -> Boolean) {
         if (away) return
-        away = true
-        leaving = scope.launch { if (attempt(place) { go() } != true) away = false }
+        away = true; going = true
+        leaving = scope.launch {
+            var went = false
+            try { went = attempt(place) { go() } == true } finally { going = false; if (!went) away = false }
+            if (!went) return@launch
+            delay(AWAY_MS)          // ended by inFront() alone, which gives the page back itself
+            away = false
+        }
     }
 
     // ---------------------------------------------------------------- the home page
@@ -168,7 +205,7 @@ class HomeModel(
             is HomeEvent.PictureInSight -> pictures.inSight(event.key)
             is HomeEvent.PictureOutOfSight -> pictures.outOfSight(event.key)
             is HomeEvent.Searching -> searching = event.on
-            else -> if (!shown.value.inSettings) onPage(event)          // a finger that was still down when the page went
+            else -> if (!shown.value.inSettings && shown.value.language == null) onPage(event)          // a finger that was still down when the page went
         }
     }
 
@@ -204,8 +241,11 @@ class HomeModel(
 
     /** openRecent() and the tap on a favourite in web/index.html: a file that is gone leaves the recent list, a favourite stays with a warning. */
     private suspend fun open(file: HomeFile): Boolean {
-        val opened = host.open(file.uri, file.id)
-        if (opened) { missing { this - file.uri }; return true }
+        // null: no answer in all that time, or an error
+        val opened = attempt("open") { withTimeoutOrNull(OPEN_MS) { host.open(file.uri, file.id) } }
+        if (opened == Opened.Yes) { missing { this - file.uri }; return true }
+        if (opened == Opened.Left) return false
+        if (opened == null) { toast(t("Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.")); return false }
         if (file.shelf) {
             missing { this + file.uri }
             toast(t("Fayl endi mavjud emas yoki unga ruxsat yöq. U tanlanganlarda qoladi — kerak bölmasa, uni bosib turib olib taşlang."), ms = 5000)
@@ -234,7 +274,8 @@ class HomeModel(
 
     /** starRecent(): a favourite needs a file that can be read, so the phone is asked first, and then the user for a name. */
     private suspend fun ask(file: HomeFile) {
-        if (adding) return
+        if (adding) { toast(t("Saqlanmoqda…")); return }
+        if (attempt("find") { withContext(work) { favouriteFor(file) } } != null) return          // the window was opened before it became one
         val facts = attempt("look") { host.look(file.uri) }
         if (facts == null) toast(t("Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing."))
         else if (isFree()) { named = Added(file.uri, facts); window(HomeWindow.Naming(facts.name, adding = true)) }
@@ -312,7 +353,7 @@ class HomeModel(
     /** Which favourites can still be opened: at the start, when the page comes back, and when there are others. */
     private suspend fun checkFavourites() {
         combine(store.changes, asked.map { it.round }.distinctUntilChanged()) { library, round -> library to round }.conflate()
-            .map { (library, round) -> (if (library.isRead) withContext(reading) { library.favourites.map { it.uri } } else emptyList()) to round }.distinctUntilChanged()
+            .map { (library, round) -> (if (library.isRead) attempt("lists") { withContext(reading) { library.favourites.map { it.uri } } }.orEmpty() else emptyList()) to round }.distinctUntilChanged()
             .collectLatest { (uris, _) ->
                 val there = if (uris.isEmpty()) emptyList() else attempt("available") { host.available(uris) } ?: return@collectLatest
                 if (there.size == uris.size) missing { uris.filterIndexedTo(HashSet()) { i, _ -> !there[i] } }
@@ -324,10 +365,12 @@ class HomeModel(
     private suspend fun indexPictures(library: HomeLibrary) {
         if (!library.isRead) return
         val on = library.settings.filePictures
-        val ids = if (!on) emptyMap() else withContext(reading) {
-            val allowed = allowedPictures(library.favourites, library.recent)
-            library.pictures.filterKeys { it in allowed }.mapValues { it.value.id }
-        }
+        val ids = if (!on) emptyMap() else attempt("index") {
+            withContext(reading) {
+                val allowed = allowedPictures(library.favourites, library.recent)
+                library.pictures.filterKeys { it in allowed }.mapValues { it.value.id }
+            }
+        } ?: return
         val were = shown.value.home.pictures != null
         if (on != were) show { copy(home = home.copy(pictures = if (on) emptyMap() else null)) }
         pictures.index(ids)
@@ -369,8 +412,9 @@ class HomeModel(
             is SettingsEvent.FilePictures -> choose(Choice.FilePictures(event.on))
             SettingsEvent.PrivacyPolicy -> leave("privacy") { host.openPrivacyPolicy() }
             SettingsEvent.Licences -> leave("licences") { host.openLicences() }
+            SettingsEvent.OldHome -> { closeSheet(); leave("look") { host.oldHome() } }
             SettingsEvent.Diagnosis -> if (!away && shown.value.settings.window == null && diagnosing?.isActive != true) diagnosing = scope.launch { diagnose() }
-            is SettingsEvent.CopyDiagnosis -> scope.launch { toast(t(if (attempt("copy") { host.copy(event.text) } == true) "Nusxa olindi" else "Nusxa olib bölmadi")) }
+            is SettingsEvent.CopyDiagnosis -> scope.launch { toast(t(if (attempt("clipboard") { host.copy(event.text) } == true) "Nusxa olindi" else "Nusxa olib bölmadi")) }
             SettingsEvent.ClearJournals -> scope.launch {
                 if (attempt("clear") { host.clearJournals() } == null) return@launch
                 about()?.let { now -> diagnosis { copy(about = now) } }
@@ -393,7 +437,7 @@ class HomeModel(
     private suspend fun diagnose() {
         val about = about() ?: return
         if (!shown.value.inSettings || shown.value.settings.window != null) return
-        sheet(SettingsWindow.Diagnosis(about))
+        sheet(SettingsWindow.Diagnosis(about, oldHome = attempt("look") { host.hasOldHome() } == true))
         val check = checking?.takeIf { it.isActive } ?: scope.async { attempt("check") { withContext(reading) { store.check() } } }.also { checking = it }
         val answer = withTimeoutOrNull(CHECK_MS) { check.await() } ?: StoreCheck.Failed
         diagnosis { copy(store = answer) }
@@ -429,15 +473,39 @@ class HomeModel(
     /** A change in the store. false: it did not take it. */
     private suspend fun change(what: () -> Boolean): Boolean = attempt("change") { withContext(work) { what() } } == true
 
-    /** null: it failed, and the journal knows. */
-    private inline fun <T> attempt(place: String, what: () -> T): T? = try { what() } catch (e: CancellationException) { throw e } catch (e: Throwable) {
-        try { host.failed("home.$place", e) } catch (_: Throwable) { /* the report must not break the page */ }
+    /** null: it failed, and the journal knows. A cancellation is one too, unless it is this work that is cancelled: the phone's side may give up something of its own (a page that is gone, a time limit). */
+    private suspend inline fun <T> attempt(place: String, what: () -> T): T? = try { what() } catch (e: Throwable) {
+        if (e is CancellationException) currentCoroutineContext().ensureActive()
+        report(place, e)
         null
+    }
+
+    /** The class and the line alone: a message may quote an address or a name. */
+    private fun report(place: String, e: Throwable) {
+        val at = e.stackTrace.firstOrNull { it.className.startsWith("uz.bitik.") }
+        try { host.failed("home.$place", e.javaClass.name + if (at == null) "" else " at ${at.fileName}:${at.lineNumber}") } catch (_: Throwable) { /* the report must not break the page */ }
+    }
+
+    // Last: on a scope that begins at once (Dispatchers.Main.immediate) these run now, and need all of the above.
+    init {
+        scope.launch { waitForPage() }
+        if (asksLanguage) scope.launch { delay(STORE_COMES_MS); if (shown.value.language?.ready == false) notAsked() }
+        scope.launch { combine(store.changes, asked, ::Pair).conflate().collectLatest { (library, asked) -> makeLists(library, asked) } }
+        scope.launch { store.changes.collectLatest(::indexPictures) }
+        scope.launch { store.changes.collectLatest { keepPictures() } }
+        scope.launch { checkFavourites() }
+        scope.launch { finishRemovals() }
     }
 
     companion object {
         /** docs/native-migration.md, "Manba qanday almashadi". */
         const val PAGE_COMES_MS = 10_000L
+        /** So long a slow phone may take to bring the next window. */
+        const val AWAY_MS = 2_000L
+        /** A file in the cloud may never come. */
+        const val OPEN_MS = 20_000L
+        /** Longer than PageStore gives it for a page: after that the home page comes without a question. */
+        const val STORE_COMES_MS = 4_000L
         const val UNDO_MS = 5_000L
         /** As on the web: a little longer than the toast is seen. */
         const val UNDO_OVER_MS = 5_500L

@@ -24,6 +24,8 @@ import uz.bitik.gallery.parity.parityLang
 import uz.bitik.gallery.parity.settings
 import uz.bitik.home.Diagnostics
 import uz.bitik.home.JournalEntry
+import uz.bitik.home.LanguageScreen
+import uz.bitik.home.LanguageState
 import uz.bitik.home.SettingsScreen
 import uz.bitik.home.SettingsState
 import uz.bitik.home.SettingsWindow
@@ -41,13 +43,14 @@ private fun InPlace(height: Dp, content: @Composable () -> Unit) = Box(Modifier.
 
 @Composable
 private fun Sheet(say: Say, about: Diagnostics, height: Dp) = InPlace(height) {
-    val words = DiagnosticsWords(say("Diagnostika"), say("Bu matn heç qayerga özi yuborilmaydi va unda fayl nomlari yoki hujjat matni yöq."), say("Hozirça heç qanday xato yozilmagan."), say("Nusxalaş"), say("Tozalaş"), say("Yopiş"))
-    DiagnosticsDialog(words, about.parts, IN_STEP.line(checkNotNull(Lang.ofCode(parityLang()))), about.noErrors, {}, {}, {})
+    val words = DiagnosticsWords(say("Diagnostika"), say("Bu matn heç qayerga özi yuborilmaydi va unda fayl nomlari yoki hujjat matni yöq."), say("Hozirça heç qanday xato yozilmagan."), say("Nusxalaş"), say("Tozalaş"), say("Eski boş sahifa"), say("Yopiş"))
+    DiagnosticsDialog(words, about.parts, IN_STEP.line(checkNotNull(Lang.ofCode(parityLang()))), about.noErrors, {}, {}, {}, {})
 }
 
 internal val SETTINGS_SAMPLES = listOf(
     Sample("SettingsScreen", whole = true) { Page(settings()) },
-    Sample("LanguageMenu", whole = true) { say -> InPlace(800.dp) { LanguageMenu(say("Ilova tili"), Lang.entries.map { LanguageChoice(it.label, BitikFlags.Uz) }, 3, {}, {}, remember { MenuAnchor() }, WindowInsets()) } },
+    Sample("LanguageScreen", whole = true) { InPlace(1000.dp) { LanguageScreen(LanguageState(checkNotNull(Lang.ofCode(parityLang()))), {}, insets = WindowInsets()) } },
+    Sample("LanguageMenu", whole = true) { say -> InPlace(800.dp) { LanguageMenu(say("Ilova tili"), Lang.entries.map { LanguageChoice(it.label, BitikFlags.Uz) }, 3, {}, {}, remember { MenuAnchor() }) } },
     Sample("DiagnosticsDialog", whole = true) { say -> Sheet(say, HEALTHY, 2400.dp) },
     Sample("DiagnosticsDialog on a low screen", whole = true) { say -> Sheet(say, WITH_ERRORS, 320.dp) },
 )

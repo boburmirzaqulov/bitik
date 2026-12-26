@@ -11,6 +11,7 @@
      ['press', selector, key] press a key in a field
      ['wait', selector]       wait until it is visible
      ['top', selector]        scroll that part to its top: a tap on something low on a small screen has moved it
+     ['say', selector, words] the same with words of the interface, in the language of the page
      ['text', selector, text] put another text in the place of the element's only one: for what a layout does with a text the app
                               has none of (a hyphen where the line ends), or for one that is another on each machine. Last, and the target's expect names the new text
    seed        'lists' (recent files and favourites, below) or 'empty' (the first run)
@@ -91,6 +92,7 @@ const HYPHEN = {          // the same in the previews (Sheets.kt)
 /* What the Diagnostika sheet says, in place of what it says about the machine that takes the pictures. The previews have the same phone and the
    same errors (Screens.kt), from which :feature:home writes this text; that it writes what the page would is diag.test.js's matter.
    No line ends at a hyphen before a digit ("1-10 MB") at any of the widths: Chromium breaks there and Android does not (README, Monospace). */
+const OLD_HOME = ['say', '.diag [data-a="home"]', 'Eski boş sahifa'];          // the one button that says something else there: from each home page to the other
 const VERSION = ['text', '.s-ver span:first-child', 'Bitik 3.14.0'];          // not this build's: each release would make the previews wrong
 const PHONE_LINES = 'Bitik 3.14.0 (57)\nAndroid 15 (API 35) · Google Pixel 8\nWebView com.google.android.webview 143.0.7499.34\nLocale uz-UZ · UI uz · 412×892 @2.63\nŞrift ölçami: 100%\nTime 2026-03-12 15:30 UTC+05:00\n\n';
 const ERROR = { t: Date.parse(NOW) - 5e6, l: Date.parse(NOW) - 5e6, n: 1, p: 'index', k: 'caught', w: 'pdf.open', e: 'TypeError', m: 'x is not a function', s: '', x: '', v: '3.14.0' };
@@ -124,8 +126,8 @@ const STATES = {
   'settings': { seed: 'lists', steps: [['click', '#setBtn'], ['wait', '#awakeSw'], VERSION] },
   'settings-end': { seed: 'lists', end: '#setMain', steps: [['click', '#setBtn'], ['wait', '#awakeSw'], VERSION] },
   'settings-language': { seed: 'lists', steps: [['click', '#setBtn'], ['click', '#langRow'], ['wait', '.bk-langmenu'], VERSION] },
-  'diagnostics': { seed: 'lists', lists: { 'bitik.errlog.v1': [ERROR] }, mono: true, steps: [['click', '#setBtn'], ['click', '#diagBtn'], ['wait', '.diag [data-sync]:not([hidden])'], ['top', '#setMain'], ['text', '.diag-text', DIAGNOSIS.errors], VERSION] },
-  'diagnostics-clean': { seed: 'lists', mono: true, steps: [['click', '#setBtn'], ['click', '#diagBtn'], ['wait', '.diag [data-sync]:not([hidden])'], ['top', '#setMain'], ['text', '.diag-text', DIAGNOSIS.clean], VERSION] },
+  'diagnostics': { seed: 'lists', lists: { 'bitik.errlog.v1': [ERROR] }, mono: true, steps: [['click', '#setBtn'], ['click', '#diagBtn'], ['wait', '.diag [data-sync]:not([hidden])'], ['top', '#setMain'], ['text', '.diag-text', DIAGNOSIS.errors], OLD_HOME, VERSION] },
+  'diagnostics-clean': { seed: 'lists', mono: true, steps: [['click', '#setBtn'], ['click', '#diagBtn'], ['wait', '.diag [data-sync]:not([hidden])'], ['top', '#setMain'], ['text', '.diag-text', DIAGNOSIS.clean], OLD_HOME, VERSION] },
   'settings-keys': { seed: 'lists', keepFocus: true, steps: [['click', '#setBtn'], ['press', '#setBack', 'Tab'], ['wait', '#langRow:focus-visible']] },
   'settings-keys-switch': { seed: 'lists', keepFocus: true, steps: [['click', '#setBtn'], ['press', '#nightSw', 'Tab'], ['wait', '#awakeSw:focus-visible']] },
   'settings-on': { seed: 'lists', steps: [['click', '#setBtn'], ['click', '#awakeSw'], ['wait', '#awakeSw[aria-checked="true"]']] },

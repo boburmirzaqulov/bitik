@@ -35,7 +35,7 @@ fun isTemporaryFile(uri: String): Boolean = TEMPORARY.containsMatchIn(uri)
 fun favouriteOf(uri: String, favourites: List<Favourite>): Favourite? = favourites.firstOrNull { it.uri == uri || (uri.isNotEmpty() && it.src == uri) }
 
 private const val OWN_COPIES = "content://uz.bitik.muharrir.fav/"
-private val COPY_FOLDER = Regex("[\\w-]{1,64}")
+private val COPY_FOLDER = Regex("[A-Za-z0-9_-]{1,64}")          // not \w: on Android that is a letter of any script
 
 /** The folder of the app's own copy of a favourite, from its address; null for any other address. folderOf() of web/index.html. */
 fun ownCopyFolder(uri: String): String? = if (!uri.startsWith(OWN_COPIES)) null else uri.removePrefix(OWN_COPIES).split('/').let { p -> p[0].takeIf { p.size == 2 && COPY_FOLDER.matches(it) } }

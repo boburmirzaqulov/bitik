@@ -10,6 +10,8 @@ import uz.bitik.rules.Thumbnail
 interface HomeLibrary {
     /** The files have been looked at. Before that nothing is known, not even the language. */
     val isRead: Boolean
+    /** The database could be read. Without it nobody can say that something was never chosen. */
+    val isWhole: Boolean
     /** These are the user's lists for certain. Until then they may lack something, and an empty one is not "no files". */
     val isSource: Boolean
     val recent: List<RecentFile>
@@ -56,6 +58,8 @@ interface HomeStore {
     fun restore(removed: TakenOff): Boolean
     fun forget(uri: String): Boolean
     fun choose(choice: Choice): Boolean
+    /** Writes what waits; the language that is chosen is on the disk now. */
+    fun languageIsKept(): Boolean
     /** Out of the index; answers the ids of the files that nobody names any more. */
     fun dropPictures(keys: Collection<String>): List<String>
     fun forgetPictures()

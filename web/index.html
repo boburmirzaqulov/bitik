@@ -411,6 +411,8 @@ svg.i{width:22px;height:22px;flex:none}
 .pages{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 8px 28px}
 .pdfpage{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);position:relative;flex:none}
 .pdfpage canvas{display:block;width:100%;height:100%}
+/* the sign on a page that is not drawn yet: a weak phone needs a second or two for one, and a blank sheet looks like an empty document */
+.pdfpage .spin{position:absolute;left:calc(50% - 14px);top:30%}
 .pdfpage .pn{position:absolute;right:6px;bottom:4px;font:500 10px var(--ui);color:#8A9894}
 .docxhost{padding:8px 0 24px}
 .docxhost .docx-wrapper{background:transparent!important;padding:4px 0 16px!important}
@@ -758,6 +760,9 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 'use strict';
 const $ = s => document.querySelector(s);
 const NATIVE = window.BitikAndroid || null;
+/* The app may have a native home page (MainActivity, Front.kt). Then #home is never shown and its lists are never drawn: this page has a document or
+   nothing on it, and says which (tellFront). The lists themselves are kept as ever, native and page read and write the same store. */
+const NATIVE_HOME = (() => { try { return !!(NATIVE && NATIVE.nativeHome && NATIVE.nativeHome()); } catch (e) { return false; } })();
 const TH = window.BitikThumbs || null;           // thumbs.js: the home page's small pictures
 const logErr = window.logErr || (() => {});          // errlog.js: a missing journal must never break a catch
 
@@ -957,6 +962,7 @@ let homeQ = '';                // the search in the lists, folded (foldText); ''
 const nameHit = (name, title) => foldText(name).includes(homeQ) || (!!title && foldText(title).includes(homeQ));          // found by either name
 let recentShown = [];          // the list as rendered: rows point into it by data-i
 function renderRecent(){
+  if (NATIVE_HOME) return;
   const list = loadRecent(), pos = loadPos(), now = new Date(), groups = new Map();
   recentShown = list;
   list.forEach((r, i) => {
@@ -1082,6 +1088,7 @@ async function addFav(f, title){
   } finally { favBusy = false; syncFavBtn(); renderFav(); renderRecent(); }
 }
 const pendingDelete = new Map();
+let lastUndo = null;          // what was taken off last, and until when "Qaytariş" is offered (performance.now)
 /* The private copy of a favourite is deleted only after the undo window. Until then the id of its folder is kept here, so that the next start finishes
    it if the app is left before that: what the user took off is certain, unlike what a list does not name. */
 const GKEY = 'bitik.fav.gone', OWN = 'content://uz.bitik.muharrir.fav/', FOLDER = /^[\w-]{1,64}$/;
@@ -1106,8 +1113,9 @@ function removeFav(e){
   animateOut(row, renderFav);
   const timer = setTimeout(() => { pendingDelete.delete(e.id); if (folder) finishGone([folder], !written); }, 5500);
   pendingDelete.set(e.id, timer);
+  lastUndo = { e, i: idx, end: performance.now() + 5000 };
   toast(T('Tanlanganlardan olib taşlandi'), T('Qaytariş'), () => {
-    clearTimeout(pendingDelete.get(e.id)); pendingDelete.delete(e.id); if (folder) setGone(folder, false);
+    lastUndo = null; clearTimeout(pendingDelete.get(e.id)); pendingDelete.delete(e.id); if (folder) setGone(folder, false);
     const l = loadFav(); if (!l.some(x => x.id === e.id)) { l.splice(Math.min(idx, l.length), 0, e); if (!saveFav(l)) toast(T('Tanlanganlar röyxatini saqlab bölmadi.')); }
     syncFavBtn(); renderFav(); renderRecent();
   }, 5000);
@@ -1120,6 +1128,7 @@ let favOpen = false;
 /* Favourites: a strip of covers (the first page, or a generic sheet with the type). The matches of a search come as rows,
    like the recent files, so the shelf does not fill the room above the keyboard. */
 function renderFav(){
+  if (NATIVE_HOME) return;
   const all = loadFav(), rows = !!homeQ, list = rows ? all.filter(r => nameHit(r.name, r.title)) : all, pos = loadPos();
   if (all.length <= FAV_FOLD) favOpen = false;
   $('#favSec').hidden = !list.length;
@@ -1140,6 +1149,7 @@ function renderFav(){
   syncHome();
 }
 async function checkFav(){
+  if (NATIVE_HOME) return;
   const list = loadFav(); if (!list.length || !NATIVE || !NATIVE.favCheck) return;
   const r = await nativeCall('favCheck', JSON.stringify(list.map(x => x.uri)));
   if (!Array.isArray(r)) return;
@@ -1369,8 +1379,8 @@ function closeViewer(force){
   const backTo = cur && cur.fromPicker && NATIVE && NATIVE.pickFileAt ? (cur.pickerAt || '') : null;
   /* a file sent by another app (Telegram, file manager…): Back returns to that app */
   const leave = !!(cur && cur.external && NATIVE && NATIVE.finishView);
-  cur = null; $('#viewer').hidden = true; $('#home').hidden = false; renderFav(); renderRecent(); syncBars(); checkFav(); noteView();
-  reportOpen();
+  cur = null; $('#viewer').hidden = true; $('#home').hidden = NATIVE_HOME; renderFav(); renderRecent(); syncBars(); checkFav(); noteView();
+  reportOpen(); tellFront(false);
   syncAwake();
   if (leave) { try { NATIVE.finishView(); } catch (e) { logErr('bridge.finishView', e); } return; }
   if (backTo !== null) { try { NATIVE.pickFileAt(backTo); } catch (e) { logErr('bridge.pickFileAt', e); } }
@@ -1392,7 +1402,7 @@ async function openFile(f, opts = {}){
   if (tr) tr.mark('js-recent');
   $('#viewer').classList.toggle('photo', d.kind === 'image');          // set before syncBars: the system bars go black
   $('#home').hidden = true; $('#viewer').hidden = false; syncBars();
-  reportOpen(opts.child || opts.restore ? null : f);
+  reportOpen(opts.child || opts.restore ? null : f); tellFront(true);
   syncAwake();
   vfoot.hidden = true; vfoot.innerHTML = ''; vbody.scrollTop = 0;
   const tag = $('#vTag'); tag.textContent = tagFor(d); tag.style.setProperty('--fc', famColor(d.fam));
@@ -2109,13 +2119,14 @@ VIEW.pdf = async function(password){
   const RWd = v => rot % 180 ? v.height : v.width, RHt = v => rot % 180 ? v.width : v.height;
   const fitW = () => Math.min(1.6, (vbody.clientWidth - 16) / RWd(base));
   const pages = [];
-  for (let i = 1; i <= n; i++) { const el = document.createElement('div'); el.className = 'pdfpage'; el.dataset.p = i; el.innerHTML = `<span class="pn">${i}</span>`; host.appendChild(el); pages.push({ el, vp: i === 1 ? base : null, task: null, key: '' }); }
+  for (let i = 1; i <= n; i++) { const el = document.createElement('div'); el.className = 'pdfpage'; el.dataset.p = i; el.innerHTML = `<span class="pn">${i}</span><span class="spin"></span>`; host.appendChild(el); pages.push({ el, vp: i === 1 ? base : null, task: null, key: '' }); }
   const size = () => { const s = fitW(); pages.forEach(p => { const v = p.vp || base; p.el.style.width = RWd(v) * s + 'px'; p.el.style.height = RHt(v) * s + 'px'; }); };
   size();
   const MAXPX = 16e6;
+  const sign = (p, on) => { const s = p.el.querySelector('.spin'); if (!on) { if (s) s.remove(); } else if (!s) { const x = document.createElement('span'); x.className = 'spin'; p.el.appendChild(x); } };
   async function render(p){
     const s = fitW(), z = ZM ? ZM.z : 1, dpr = Math.min(window.devicePixelRatio || 1, 3);
-    const page = await pdf.getPage(+p.el.dataset.p);
+    const page = await pdf.getPage(+p.el.dataset.p).catch(e => { sign(p, false); throw e; });          // damaged: it stays blank, as nothing more will come
     if (!p.vp) { p.vp = page.getViewport({ scale: 1 }); size(); }
     let q = s * z * dpr; const area = p.vp.width * p.vp.height * q * q; if (area > MAXPX) q *= Math.sqrt(MAXPX / area);
     const key = q.toFixed(3) + '/' + rot; if (p.canvas && p.key === key) return;
@@ -2123,11 +2134,11 @@ VIEW.pdf = async function(password){
     const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
     if (p.task) { try { p.task.cancel(); } catch { /* already finished */ } }
     const task = page.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp }); p.task = task;
-    try { await task.promise; } catch (e) { if (!(e && e.name === 'RenderingCancelledException')) logErr('pdf.render', e); return; }
+    try { await task.promise; } catch (e) { if (!(e && e.name === 'RenderingCancelledException')) { logErr('pdf.render', e); sign(p, false); } return; }
     if (p.task !== task) return;
-    if (p.canvas) { p.canvas.width = 0; p.canvas.remove(); } p.canvas = c; p.key = key; p.el.prepend(c); if (window.__trace) window.__trace.drawn();
+    if (p.canvas) { p.canvas.width = 0; p.canvas.remove(); } p.canvas = c; p.key = key; p.el.prepend(c); sign(p, false); if (window.__trace) window.__trace.drawn();
   }
-  function release(p){ if (p.task) { try { p.task.cancel(); } catch { /* already finished */ } p.task = null; } if (p.canvas) { p.canvas.width = 0; p.canvas.remove(); p.canvas = null; p.key = ''; } }
+  function release(p){ if (p.task) { try { p.task.cancel(); } catch { /* already finished */ } p.task = null; } if (p.canvas) { p.canvas.width = 0; p.canvas.remove(); p.canvas = null; p.key = ''; } sign(p, true); }
   const visible = new Set();
   let fnd = null;          // the running search: { hits, byPage: page -> hit numbers, cur }
   /* a hit's box is kept in fractions of the unturned page; turn it with the page */
@@ -3797,7 +3808,7 @@ function openDiag(){
     + `<p class="diag-note">Bu matn heç qayerga özi yuborilmaydi va unda fayl nomlari yoki hujjat matni yöq.</p>`
     + `<p class="diag-note" data-sync data-noi18n hidden></p>`
     + `<p class="diag-empty" hidden>Hozirça heç qanday xato yozilmagan.</p><pre class="diag-text" data-noi18n tabindex="0"></pre>`
-    + `<div class="diag-acts"><button class="btn small primary" data-a="copy">${svgI(IC.copy)}Nusxalaş</button><button class="btn small" data-a="clear">Tozalaş</button><button class="btn small" data-a="close">Yopiş</button></div></div>`;
+    + `<div class="diag-acts"><button class="btn small primary" data-a="copy">${svgI(IC.copy)}Nusxalaş</button><button class="btn small" data-a="clear">Tozalaş</button><button class="btn small" data-a="close">Yopiş</button>${NATIVE && NATIVE.newHome ? '<button class="btn small" data-a="home">Yangi boş sahifa</button>' : ''}</div></div>`;
   const me = dlgEl, box = me.querySelector('.dlg');
   let text = '', sync;          // sync: what the Android side found; undefined until it has answered
   const paintSync = () => { const p = me.querySelector('[data-sync]'); p.hidden = sync === undefined; p.textContent = p.hidden ? '' : syncText(sync); };
@@ -3807,6 +3818,7 @@ function openDiag(){
     if (e.target === me) { closeDlg(); return; }
     const a = e.target.closest('[data-a]'); if (!a) return;
     if (a.dataset.a === 'close') closeDlg();
+    else if (a.dataset.a === 'home') { closeDlg(); try { NATIVE.newHome(); } catch (err) { logErr('bridge.newHome', err); } }          // the way back from this home page, which is there for one more version
     else if (a.dataset.a === 'clear') {
       if (window.BitikErr) BitikErr.clear();
       try { NATIVE && NATIVE.diagClear && NATIVE.diagClear(); } catch (err) { logErr('bridge.diagClear', err); }
@@ -3839,6 +3851,20 @@ function reportOpen(root){
   const path = on ? (STACK.length ? STACK.slice(1).map(s => s.f.way || s.f.name).concat(cur.way || cur.name) : []).concat(cur.arcPath || []) : [];          // arcPath: where a locked archive will go on
   try { NATIVE.setOpenDoc(on ? openRoot.token : '', JSON.stringify(path)); } catch (e) { logErr('bridge.setOpenDoc', e); }
 }
+/* With a native home page: whether a document is on this one, for the screen shows the one or the other. "Qaytariş" goes along to the home page, once. */
+function tellFront(shown){
+  if (!NATIVE_HOME) return;
+  try {
+    if (shown) { NATIVE.documentIsShown(); return; }
+    const u = lastUndo, left = u ? Math.round(u.end - performance.now()) : 0; lastUndo = null;
+    if (left > 0) { clearTimeout(toastT); const t = $('.toast'); if (t) t.hidden = true; }
+    NATIVE.homeIsWanted(left > 0 ? JSON.stringify({ r: JSON.stringify(u.e), i: u.i, left }) : '');
+  } catch (e) { logErr('bridge.front', e); }
+}
+/* The user went back before the document was here: it is closed again, and nothing of it is left. */
+window.bitikHome = () => { clearStack(); if (cur) cur.fromPicker = false; if (!$('#viewer').hidden) closeViewer(true); };
+/* May the app do without this page, to give its memory back? Only when nothing is open and nothing is on its way. */
+window.bitikIdle = () => $('#viewer').hidden && !favBusy;
 /* r: {uri, path, external} or {editor: true}. Answers 'opened', 'editor', 'skip' (something newer is already on
    screen) or 'gone' (the file can no longer be read: the home page stays, without a message). */
 window.bitikRestore = json => {
@@ -3901,13 +3927,15 @@ addEventListener('keydown', e => {
   if (e.key !== 'Escape' || dlgEl || document.querySelector('.bk-langmenu') || !$('#viewer').hidden) return;      // those close themselves
   if (closeSearch() || closeSettings()) e.preventDefault();
 }, true);
-if (TH) TH.init({ call: nativeCall, favs: loadFav, recents: loadRecent, favOf, kind: (n, m) => detect(n, m).kind, cur: () => $('#viewer').hidden ? null : cur });
+if (TH) TH.init({ keptElsewhere: NATIVE_HOME, call: nativeCall, favs: loadFav, recents: loadRecent, favOf, kind: (n, m) => detect(n, m).kind, cur: () => $('#viewer').hidden ? null : cur });
 if (window.__trace) window.__trace.mark('js-home<');
+const TV = window.__trace ? window.__trace.variant : 0, NO_SHELF = TV === 9 || TV === 11;          // MEASUREMENT ONLY: 9 (A) no Home for a file from another app, 10 (B) ready() at once, 11 both
 saveRecent(loadRecent());
-renderFav();
-renderRecent();
+if (NO_SHELF) $('#home').hidden = true;
+if (NATIVE_HOME) { $('#home').hidden = true; if (window.BitikErr) BitikErr.keep(); }
+if (!NO_SHELF) { renderFav(); renderRecent(); }
 syncBars();
-checkFav();
+if (!NO_SHELF) checkFav();
 if (window.__trace) window.__trace.mark('js-home>');
 /* The private copies of what was taken off before the last stop go once no other screen can undo it any more. Copies that no list refers to at all
    (the app died while one was made) are the Android side's business: FavCopies.kt. */
@@ -3927,7 +3955,14 @@ addEventListener('pageshow', refreshLists);
 syncAwake();          // back from the editor: let the screen go to sleep again
 /* back from the licences page, which was opened from Settings */
 try { if (sessionStorage.getItem('bitik.ret') === 'settings') { sessionStorage.removeItem('bitik.ret'); openSettings(); $('#licRow').focus({ preventScroll: true }); $('#licRow').scrollIntoView({ block: 'nearest' }); } } catch { /* the shelf, then */ }
-if (NATIVE && NATIVE.ready) setTimeout(() => NATIVE.ready(), 0);
+{
+  const mark = s => { if (window.__trace) window.__trace.mark(s); }, say = () => { mark('js-ready'); NATIVE.ready(); mark('js-ready>'); };
+  document.addEventListener('DOMContentLoaded', () => mark('js-dcl>'));          // after i18n-core.js has translated the page
+  addEventListener('load', () => mark('js-load'));
+  requestAnimationFrame(() => { mark('js-draws'); setTimeout(() => mark('js-drawn'), 0); });
+  mark('js-end');
+  if (NATIVE && NATIVE.ready) { if (TV === 10 || TV === 11) say(); else setTimeout(say, 0); }
+}
 window.__bitikViewer = { openFile, detect, jsonPretty, rtfToHtml, foldText, findAll, zoom: () => ZM ? ZM.z : null };
 })();
 </script>

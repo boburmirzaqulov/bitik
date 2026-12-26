@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('./lib/app');
-const { openNative, KEYS } = require('./lib/native');
+const { openNative, KEYS, Store } = require('./lib/native');
 
 let browser;
 test.before(async () => { app.requireBuild(); browser = await app.launch(); });
@@ -198,6 +198,20 @@ test('a store that is not ready before the process ends: what was written meanwh
   }
 });
 
+test('two pages while the store is not ready, and the process ends: what each of them wrote is there at the next start', T, async () => {
+  const n = await openNative(browser, { seed: seed(OLD) }), p = n.page, ctx = p.context(); await same(n);
+  const real = n.lib.handle; n.lib.ready = false; n.lib.handle = function(page, op, ...a) { return op === 'set' ? '' : real.call(this, page, op, ...a); };
+  await p.reload(); await p.waitForTimeout(500);
+  const q = (await openNative(browser, { context: ctx, lib: n.lib })).page;
+  // in turn, each page after the other has written another key (a new record: the stand-in does not merge names, the real store does)
+  await p.evaluate(x => { const k = 'bitik.fav.v1'; localStorage.setItem(k, JSON.stringify([x, ...JSON.parse(localStorage.getItem(k))])); }, fav(3, 1766500000009, 'Birinçi oynada')); await q.evaluate(() => BitikTheme.set('dark')); await p.evaluate(() => localStorage.setItem('bitik.night', '1'));
+  assert.equal(JSON.parse(n.lib.text(FAV)).length, 2, 'the store has heard of nothing');
+  await q.close(); n.lib.handle = real; n.lib.ready = true; await p.reload(); await p.waitForTimeout(500);
+  assert.equal((await labels(p)).length, 3); assert.equal((await labels(p))[0], 'Birinçi oynada'); assert.deepEqual(['bitik.theme', 'bitik.night'].map(k => n.lib.text(k)), ['dark', '1']);
+  await same(n); assert.deepEqual([...p.errors, ...q.errors], []);
+  await ctx.close();
+});
+
 test('a store that took the change after all, or refused it: its word stands at the next start', T, async () => {
   const n = await openNative(browser, { seed: seed(OLD) }), p = n.page;
   n.lib.ready = false; await p.reload(); await p.waitForTimeout(300);
@@ -286,6 +300,21 @@ test('the language: what the user chose, else what the Android side makes of the
   // its word goes before the page's own guess
   const n = await openNative(browser, { seed: `localStorage.removeItem('bitik.lang'); { const real = window.BitikAndroid.storeOpen; Object.defineProperty(window.BitikAndroid, 'storeOpen', { value: s => JSON.stringify({ ...JSON.parse(real(s)), lang: 'kaa' }) }); }` });
   assert.equal(await n.page.evaluate(() => I18N.lang), 'kaa'); await n.page.context().close();
+});
+
+/* A phone in Uzbek Cyrillic: the page hears "uz-UZ", and the Android side alone knows whether Bitik is new there (Install.kt) */
+test('the language the Android side decides is the page\'s from its first picture on, in the editor and the licences too', T, async () => {
+  const lib = new Store(); lib.speaks = 'uzc';
+  // every frame: a word of the interface in Latin letters, where it would be in Cyrillic ones
+  const WATCH = `window.__latin = []; window.__frames = 0; (function f() { window.__frames++; const e = document.body, t = e ? e.innerText : ''; const m = t.match(/Fayl oçiş|Sozlamalar|Litsenziyalar|Saqlaş|Yangi hujjat/); if (m) window.__latin.push(m[0]); if (window.__frames < 90) requestAnimationFrame(f); })();`;
+  const n = await openNative(browser, { lib, seed: `localStorage.removeItem('bitik.lang'); Object.defineProperty(navigator, 'language', { get: () => 'uz-UZ' });` + WATCH }), p = n.page;
+  for (const [url, word] of [['', /Файл очиш/], ['', /Файл очиш/], ['editor.html', /./], ['licenses.html', /./]]) {
+    if (url) await p.goto(app.BASE + url); else await p.reload();
+    await p.waitForFunction(() => window.__frames > 40);
+    const s = await p.evaluate(() => [document.documentElement.lang, window.__latin, document.body.innerText, localStorage.getItem('bitik.lang')]);
+    assert.deepEqual([s[0], s[1], s[3]], ['uz-Cyrl', [], null], url || 'home'); assert.match(s[2], word); assert.match(s[2], /[а-яўқғҳ]{4}/i, url);
+  }
+  assert.deepEqual(p.errors, []); await p.context().close();
 });
 
 test('the editor and the licences ask the store too; the draft and the error journal never leave the page', T, async () => {

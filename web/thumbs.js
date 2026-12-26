@@ -152,7 +152,7 @@ function allowed(){
   return ok;
 }
 function reconcile(){
-  if (!A) return;
+  if (!A || A.keptElsewhere) return;          // the native home page sees to it: it may just be offering a favourite back that this page never knew of
   const ok = allowed(), now = Date.now();
   for (const [k, u] of grace) if (u <= now) grace.delete(k);
   const out = keysNow().filter(k => !ok.has(k) && !grace.has(k));

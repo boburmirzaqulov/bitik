@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import uz.bitik.i18n.Lang
 import uz.bitik.rules.Favourite
 import uz.bitik.rules.ReadingPosition
@@ -34,7 +35,7 @@ internal fun star(uri: String, name: String = "$uri.pdf", title: String? = null,
 internal const val COPY = "content://uz.bitik.muharrir.fav/"
 
 internal data class Books(
-    override val isRead: Boolean = true, override val isSource: Boolean = true, override val recent: List<RecentFile> = emptyList(), override val favourites: List<Favourite> = emptyList(),
+    override val isRead: Boolean = true, override val isWhole: Boolean = true, override val isSource: Boolean = true, override val recent: List<RecentFile> = emptyList(), override val favourites: List<Favourite> = emptyList(),
     override val positions: Map<String, ReadingPosition> = emptyMap(), override val pictures: Map<String, Thumbnail> = emptyMap(), override val settings: HomeSettings = HomeSettings(),
 ) : HomeLibrary
 
@@ -65,9 +66,13 @@ internal class PretendedStore(books: Books) : HomeStore {
     }
     class Ticket(val favourite: Favourite, val at: Int) : TakenOff { override val uri get() = favourite.uri }
     override fun removedByPage(record: String, index: Int) = if (record.isEmpty()) null else Ticket(star(record), index)
-    override fun restore(removed: TakenOff) = (removed as Ticket).run { edit { copy(favourites = favourites.toMutableList().apply { add(minOf(at, size), favourite) }) } }
+    override fun restore(removed: TakenOff) = (removed as Ticket).run { edit { copy(favourites = if (favourites.any { it.uri == favourite.uri }) favourites else favourites.toMutableList().apply { add(minOf(at, size), favourite) }) } }
     override fun forget(uri: String) = edit { copy(recent = recent.filter { it.uri != uri }) }
+    var choices = 0
+    var isKept = true
+    override fun languageIsKept(): Boolean { onCall(); return isKept }
     override fun choose(choice: Choice) = edit {
+        choices++
         copy(settings = when (choice) {
             is Choice.Language -> settings.copy(language = choice.code)
             is Choice.Theme -> settings.copy(theme = choice.code)
@@ -92,33 +97,43 @@ internal class PretendedPhone : HomeHost {
     val gone = HashSet<String>()
     val deleted = ArrayList<String>()
     val failures = ArrayList<String>()
+    val said = ArrayList<String>()
     val copied = ArrayList<String>()
     var comes = true
     var late = 0
+    var chosen = 0
     var asked = 0
     var journals = 1
     var language: String? = "uz-UZ"
     var clipboard = true
+    /** Back came before the file did. */
+    var left = false
+    var old = true
     var kept: (String) -> Kept = { Kept.File(it, FileFacts("$it.pdf", "application/pdf", 1000), false) }
     /** What a call that takes time waits for. */
     var wait: CompletableDeferred<Unit>? = null
+    /** What the phone's side ends with instead of an answer. */
+    var stops: Throwable? = null
 
     private fun go(what: String): Boolean { if (comes) went += what; return comes }
     override fun pickFile() = go("pick")
     override fun newDocument() = go("new")
-    override suspend fun open(uri: String, favouriteId: String?): Boolean { wait?.await(); return uri !in gone && go("open $uri $favouriteId") }
+    override suspend fun open(uri: String, favouriteId: String?): Opened { wait?.await(); stops?.let { throw it }; return if (left) Opened.Left else if (uri !in gone && go("open $uri $favouriteId")) Opened.Yes else Opened.Gone }
     override fun openPrivacyPolicy() = go("privacy")
     override fun openLicences() = go("licences")
+    override fun hasOldHome() = old
+    override fun oldHome() = go("old")
     override suspend fun look(uri: String): FileFacts? { wait?.await(); return if (uri in gone) null else FileFacts("$uri.pdf", "application/pdf", 1000) }
-    override suspend fun keep(uri: String): Kept { wait?.await(); return kept(uri) }
-    override suspend fun available(uris: List<String>): List<Boolean>? { asked++; return uris.map { it !in gone } }
+    override suspend fun keep(uri: String): Kept { wait?.await(); stops?.let { throw it }; return kept(uri) }
+    override suspend fun available(uris: List<String>): List<Boolean>? { asked++; stops?.let { throw it }; return uris.map { it !in gone } }
     override fun deleteCopy(uri: String) { deleted += uri }
     override suspend fun diagnostics(lang: Lang, theme: ThemeChoice) = Diagnostics(Diagnostics.AppAndPhone("3.13.0", 1, "16", 36, "x", "y", null, null, "uz"), Diagnostics.Look(lang, 411, 891, 2.6f, false, theme, 1f, 1f), NOON, TimeZone.getTimeZone("UTC"), List(journals) { JournalEntry(NOON, where = "x", error = "y") })
     override fun clearJournals() { journals = 0 }
     override fun copy(text: String): Boolean { if (clipboard) copied += text; return clipboard }
     override fun phoneLanguage() = language
     override fun pageIsLate() { late++ }
-    override fun failed(place: String, error: Throwable) { failures += place }
+    override fun languageIsChosen() { chosen++ }
+    override fun failed(place: String, what: String) { failures += place; said += what }
 }
 
 internal class PretendedPicture(override val width: Int = 258, override val height: Int = 336) : ImageBitmap {
@@ -154,7 +169,7 @@ private class Watched(private val store: PretendedStore) : HomeStore by store {
 
 /** The model with everything around it, and a clock that goes only when it is told to. */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class Pretended(books: Books = Books(), isNew: Boolean = false, pageWasLate: Boolean = false, prepare: Pretended.() -> Unit = {}) {
+internal class Pretended(books: Books = Books(), isNew: Boolean = false, asksLanguage: Boolean = false, atOnce: Boolean = false, pageWasLate: Boolean = false, lang: Lang = Lang.UZ, theme: ThemeChoice = ThemeChoice.System, prepare: Pretended.() -> Unit = {}) {
     val time = TestCoroutineScheduler()
     private val job = Job()
     /** Which of the three threads runs now. */
@@ -165,8 +180,9 @@ internal class Pretended(books: Books = Books(), isNew: Boolean = false, pageWas
     private val held = ArrayList<() -> Unit>()
     /** Where the store and the pictures' files were asked. */
     val threads = HashSet<String>()
-    private inner class Named(val name: String) : CoroutineDispatcher() {
+    private inner class Named(val name: String, private val atOnce: Boolean) : CoroutineDispatcher() {
         private val real = StandardTestDispatcher(time, name)
+        override fun isDispatchNeeded(context: CoroutineContext) = !atOnce
         override fun dispatch(context: CoroutineContext, block: Runnable) { if (name == "reading" && stuck) held.add { dispatch(context, block) } else real.dispatch(context, Runnable { thread = name; try { block.run() } finally { thread = "screen" } }) }
     }
     val store = PretendedStore(books); val phone = PretendedPhone(); val pictures = PretendedPictures()
@@ -177,7 +193,7 @@ internal class Pretended(books: Books = Books(), isNew: Boolean = false, pageWas
     init {
         store.onCall = { threads += thread }; pictures.onCall = { threads += thread }
         prepare()
-        model = HomeModel(Watched(store), phone, pictures, HomeStart("3.13.0", Lang.UZ, ThemeChoice.System, isNew, pageWasLate), CoroutineScope(StandardTestDispatcher(time) + job), Named("work"), Named("reading"), clock)
+        model = HomeModel(Watched(store), phone, pictures, HomeStart("3.13.0", lang, theme, isNew, asksLanguage, pageWasLate), CoroutineScope((if (atOnce) UnconfinedTestDispatcher(time) else StandardTestDispatcher(time)) + job), Named("work", atOnce), Named("reading", atOnce), clock)
         time.runCurrent()
     }
 
@@ -191,6 +207,7 @@ internal class Pretended(books: Books = Books(), isNew: Boolean = false, pageWas
 
     fun on(e: HomeEvent) { model.on(e); time.runCurrent() }
     fun on(e: SettingsEvent) { model.on(e); time.runCurrent() }
+    fun on(e: LanguageEvent) { model.on(e); time.runCurrent() }
     fun tapToast() { model.on(ToastEvent.Action(now.toast!!.id)); time.runCurrent() }
     fun act(file: HomeFile, what: FileAction) { on(HomeEvent.Hold(file)); on(HomeEvent.Action(file, what)) }
     fun pass(ms: Long) { time.advanceTimeBy(ms); time.runCurrent() }
