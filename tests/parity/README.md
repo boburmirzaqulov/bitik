@@ -103,12 +103,34 @@ variant has, and a card of four rows was 8 px short there while everything at 2.
 
 | Run | Pairs | Here | On CI |
 |---|---|---|---|
-| `run.js` | 388 | 9 min | 10 min (reckoned) |
-| `run.js --large-text --phone` | 772 | 16 min | 19 min |
+| `run.js` | 421 | 10 min (reckoned) | 11 min (reckoned) |
+| `run.js --large-text --phone` | 868 | 19 min | 23 min (reckoned) |
 
-Photographing the web takes most of it, about a second a picture, one after the other; the render takes 83 to 100 s here
+The nine whole screens are 96 of these pairs and 3 to 4 of the minutes.
+
+Photographing the web takes most of it, about a second a picture (a whole screen: 1.5), one after the other; the render takes 83 to 130 s here
 however many pairs are compared, because it always draws every preview. With the demo
-(6 min on CI, which builds the gallery first) and the setting up its job took 26 of the 45 minutes it is allowed.
+(6 min on CI, which builds the gallery first) and the setting up its job took 26 of the 45 minutes it is allowed before there were whole screens; 30 now, reckoned.
+
+**A whole screen** (`screen: true`, the targets `screen-…`) has variants of its own, because its picture is 50 times as large as a button's and
+its parts are targets already. What a screen adds is where they stand beside each other, and what a width changes.
+
+| | Variants |
+|---|---|
+| always | 360 dp at 100 % in light and dark, 130 % in light; `screen-home` and `screen-first` also in `uzc`, `ru`, `en` |
+| `--large-text` | 200 % in light |
+| `--phone` | the owner's phone, `w320d2` (320 × 640 dp) and `w800d2` (a tablet, 800 × 600 dp), both at 2 px per dp |
+| `--large-text --phone` | 200 % on these three |
+
+Their preview has `@ParityScreen` (and `@ParityScreenLanguages`). The limits are the same as for a piece, in pixels, whatever the area. Three things differ:
+- What is cut by the edge of the screen or of a list, lies under something else (`over` names what does) or beside something that stands
+  askew cannot be measured as a box. It is left to the comparison of the pictures; `leftToThePicture` in its sheet lists it. So is the shadow of what lies over the page, which shows through it.
+- A shadow has room for bands of one colour that are larger than a flat colour needs to be (0.3 % of the picture). Such a colour is asked for pixel by
+  pixel: no further from it in the other picture than two shadows may be (`bandShare` and `shadowSteps` in `thresholds.js`). More than 2 % of the picture is no band.
+- Flat colours are the only thing whose limit grows with the area: what covers less than 0.3 % of a screen (5,954 px at 360 dp, two thirds of a file's tile) is
+  judged by the box it belongs to, or by the lump it makes.
+
+`end: selector` in a state scrolls that part to its end, again after every change of the text size.
 
 Android's versions enlarge text differently (`docs/large-text.md`), so both sides of a pair at another text size must stand for the same
 Android: **15 and later** (`ANDROID` in `targets.js`).

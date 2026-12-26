@@ -16,6 +16,8 @@ module.exports = {
   thinSteps: { pass: 24, review: 48 },
   // A flat colour counts from this share of the picture and this many pixels on: fewer are crumbs in letters and curves.
   flatShare: 0.003, flatMinPx: 40,
+  // a whole screen only: a colour on less than this share may be one band of a shadow, if the other picture is within shadowSteps.pass of it there
+  bandShare: 0.02,
 
   // LETTERS. What is left of a letter after laying the two over each other: the largest mean difference in coverage (0–1) of
   // any 3 × 3 pixels. Noise 0.14 (of 1266 letters), error 0.75 (the least of 60 wrong, missing or altered letters);

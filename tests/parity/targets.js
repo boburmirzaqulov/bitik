@@ -14,6 +14,7 @@
                               has none of (a hyphen where the line ends). Last, and the target's expect names the new text
    seed        'lists' (recent files and favourites, below) or 'empty' (the first run)
    lists       with seed 'lists': lists that take the place of those of the same key
+   end         the selector of a scrolling part that is shown scrolled to its end
    keepFocus   leave the focus where the steps put it. Otherwise it is dropped, so pieces are measured at rest.
 
    A target:
@@ -41,6 +42,9 @@
                   Not for what a component places itself, from the screen's edges: a toast, the floating buttons, a dialog.
                   A selector in place of true: what is moved is that element around the piece, where a neighbour would otherwise
                   come to lie over the piece's edge (the row of a list, whose next row has a line above it).
+     screen       true: a whole screen, not a piece. It is taken as it stands on the screen, at variants of its own (ON_SCREEN). What its edge or a scrolling
+                  part cuts, what lies under something else (over: the selectors of what may lie there) or stands askew, and what asPicture
+                  selects (a box without an edge that could be measured), is not judged by itself but only by the comparison of the two pictures; the spec sheet names it (leftToThePicture).
      wholeTop     true: only its upper edge is put on a whole pixel. For a dialog: from left to right it places itself in the middle of
                   the screen (55.5 px at 394 dp and 3.25: `contentEdges`), and must be compared there; but how far down it begins depends
                   on the height of the screen and its own, and the preview begins on a pixel. */
@@ -73,6 +77,9 @@ const many = name => ({ 'bitik.fav.v1': [
   { id: 'f5', uri: uri(11), name: 'Rasm.png', size: 4000, t: at(3, 10, 0) }
 ] }), MANY = many('Ariza — 2026-yil uçun yakuniy nusxa.docx');
 
+/* longer than any screen here, over two days */
+const LONG_LIST = Array.from({ length: 15 }, (_, i) => ({ uri: uri(20 + i), name: `Buyruq ${i}.pdf`, mime: '', size: 160000 + 7000 * i, t: at(i < 9 ? 0 : 1, 14 - (i % 9), 5) }));
+
 const HYPHEN = {          // the same in the previews (Sheets.kt)
   toast: 'Hisobotlarning 2026-yil uçun nusxasi topilmadi. Uni qaytadan oçing.', row: 'Tanlangan hujjatdan yagona 2026-yil uçun yakuniy nusxa oliş',
   label: 'Tanlangan hisobotingizni 2026-yil böyiça körsatiş', hint: 'Bu hujjatlarning röyxatida ham 2026-yil uçun saqlangan nusxalar',
@@ -96,6 +103,11 @@ const STATES = {
   'home-many': { seed: 'lists', lists: MANY, steps: [['wait', '#favMore']] },
   'home-many-open': { seed: 'lists', lists: MANY, steps: [['click', '#favMore'], ['wait', '#favMore[aria-expanded="true"]']] },
   'home-many-missing': { seed: 'lists', lists: many('Bayonnoma-yanvar oyi.docx'), steps: [['click', '#favList>li:nth-child(2) .cov'], ['wait', '.cov.missing']] },
+  'home-found': { seed: 'lists', steps: [['fill', '#hq', 'shartnoma'], ['wait', '#favList.rlist']] },
+  'home-found-none': { seed: 'lists', steps: [['fill', '#hq', 'zzz'], ['wait', '#hNone']] },
+  'home-end': { seed: 'lists', lists: { 'bitik.recent.v1': LONG_LIST }, end: '#hMain', steps: [['wait', '#recent .rrow']] },
+  'home-name': { seed: 'lists', steps: [['hold', '#recent .rrow[data-i="1"] .rmain'], ['click', '.act-sheet [data-a="ren"]'], ['wait', '.vdlg #fnIn']] },
+  'first-run': { seed: 'empty', steps: [['wait', '#hFirst']] },
   'settings': { seed: 'lists', steps: [['click', '#setBtn'], ['wait', '#awakeSw']] },
   'settings-keys': { seed: 'lists', keepFocus: true, steps: [['click', '#setBtn'], ['press', '#setBack', 'Tab'], ['wait', '#langRow:focus-visible']] },
   'settings-keys-switch': { seed: 'lists', keepFocus: true, steps: [['click', '#setBtn'], ['press', '#nightSw', 'Tab'], ['wait', '#awakeSw:focus-visible']] },
@@ -129,7 +141,19 @@ const NARROW = 'its move puts a cover of 226.5 px a hair before a whole pixel, w
 /* the page counter makes itself visible inside the hidden viewer; at 100 % it lies below the picture of a dialog, under a dialog made taller by larger text in the middle of its shadow */
 const DIALOG_ALONE = ['#viewer', '#pgPill'];
 const LONG = 'Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).pptx', HINT = 'Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi.';
+/* What can lie over the home page: it covers what is under it, and that has no box of its own in the picture then. */
+const SCREEN = { native: true, screen: true, over: ['#hFab>button', '.toast', '.dlg-back'] };
 const TARGETS = {
+  // whole screens
+  'screen-home':      { ...SCREEN, state: 'home', sel: '#homePane', expect: ['Bitik', 'Tanlanganlar', 'Bugun', 'Eslatma.txt'], langs: ['uzc', 'ru', 'en'] },          // (kaa: its captions need a font of the phone)
+  'screen-shelf':     { ...SCREEN, state: 'home-many-open', sel: '#homePane', expect: ['Kamroq körsatiş', 'Rasm', 'Bugun'] },          // all covers in rows
+  'screen-missing':   { ...SCREEN, state: 'home-missing', sel: 'body', expect: ['Oçib bölmaydi', 'Fayl endi mavjud emas yoki unga ruxsat yöq. U tanlanganlarda qoladi — kerak bölmasa, uni bosib turib olib taşlang.'] },          // a strip that is higher for one cover; a long toast
+  'screen-search':    { ...SCREEN, state: 'home-found', sel: '#homePane', expect: ['Tanlanganlar', 'Shartnoma.docx', 'Bugun'] },          // favourites as rows, no floating buttons
+  'screen-none':      { ...SCREEN, state: 'home-found-none', sel: '#homePane', expect: ['Heç narsa topilmadi'] },
+  'screen-first':     { ...SCREEN, asPicture: ['.h-tiles i'], state: 'first-run', sel: '#homePane', expect: ['Birinçi faylni oçing', 'DOCX'], langs: ['uzc', 'ru', 'en'] },          // the sheets: two lie over each other askew, and the shadow under each is as dark as its border
+  'screen-end':       { ...SCREEN, state: 'home-end', sel: '#homePane', expect: ['Keça', 'Buyruq 14.pdf'] },          // the last row over the floating buttons
+  'screen-sheet':     { ...SCREEN, state: 'home-sheet', sel: 'body', expect: ['Shartnoma.docx', 'Röyxatdan öçiriş'] },
+  'screen-name':      { ...SCREEN, state: 'home-name', sel: 'body', expect: ['Nomini özgartiriş', 'Saqlaş'] },
   // home
   'icon-btn':         { native: true, oneSize: NO_TEXT, state: 'home', sel: '#setBtn', expect: { label: 'Sozlamalar' } },
   'search-field':     { native: true, whole: true, state: 'home', sel: '#hSearch .h-field', expect: { label: 'Fayl nomi böyiça qidiriş' }, langs: LANGS },
@@ -205,7 +229,7 @@ const TARGETS = {
 
 /* Every target in uz at both widths and in both colour schemes; its other languages at 360 dp, light. */
 const WIDTHS = [360, 412], SCHEMES = ['light', 'dark'];
-const HEIGHT = { 360: 800, 412: 892, 394: 790 };
+const HEIGHT = { 360: 800, 412: 892, 394: 790, 320: 640, 800: 600 };
 /* Device pixels per dp of the pictures: 420 dpi, what the Compose previews are rendered at. */
 const DPR = 2.625;
 /* A variant's name is also the name of its @Preview. No dots in it: the render tool cuts the picture's file name at the last one.
@@ -226,7 +250,17 @@ const PHONE = [{ width: 394, dpr: 3.25, scheme: 'light', text: 100, lang: 'uz' }
 /* With both options together: larger text on those two phones. Neither follows from the other two: at 2.625 a row of 200 % came out right
    and at 3 two pixels low, because the height of its lines was rounded another way. */
 const PHONE_LARGE = PHONE.flatMap(v => [ALWAYS, LARGEST].map(text => ({ ...v, text })));
+/* A whole screen is made of pieces that are compared at all of these by themselves. What it adds is how they stand together, which depends on the
+   width: so it has fewer looks and more widths. A small old phone, 320 × 640 dp, and a tablet, 800 × 600 dp, both at 2 px per dp. */
+const SMALL = { width: 320, dpr: 2, scheme: 'light', lang: 'uz' }, TABLET = { width: 800, dpr: 2, scheme: 'light', lang: 'uz' };
+const ON_SCREEN = {
+  always: [...SCHEMES.map(scheme => ({ width: 360, scheme, text: 100, lang: 'uz' })), { width: 360, scheme: 'light', text: ALWAYS, lang: 'uz' }],
+  large: [{ width: 360, scheme: 'light', text: LARGEST, lang: 'uz' }],
+  phone: [PHONE[0], { ...SMALL, text: 100 }, { ...TABLET, text: 100 }],
+  both: [{ ...PHONE[0], text: LARGEST }, { ...SMALL, text: LARGEST }, { ...TABLET, text: LARGEST }]
+};
 function variantsOf(target, { largeText = false, phone = false } = {}) {
+  if (target.screen) return [...ON_SCREEN.always, ...(target.langs || []).map(lang => ({ width: 360, scheme: 'light', text: 100, lang })), ...(largeText ? ON_SCREEN.large : []), ...(phone ? ON_SCREEN.phone : []), ...(phone && largeText ? ON_SCREEN.both : [])];
   const out = [];
   for (const width of WIDTHS) for (const scheme of SCHEMES) out.push({ width, scheme, text: 100, lang: 'uz' });
   for (const lang of target.langs || []) out.push({ width: 360, scheme: 'light', text: 100, lang });

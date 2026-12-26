@@ -40,7 +40,7 @@ function settleRings(root, { whole, top }) {
 }
 
 /** The spec sheet of one element (a DOM node): geometry in CSS px (= dp) relative to the element, and the styles that differ from "nothing". */
-function specSheet(root) {
+function specSheet(root, screen = null) {          // screen: the target is one; the selectors of what lies over it, and of the boxes that are left to the picture
   const R = root.getBoundingClientRect();
   const r2 = v => Math.round(v * 100) / 100;
   const r4 = v => Math.round(v * 1e4) / 1e4;          // places and lengths: with two decimals an edge at 962.5 px is one at 962.49, and is looked for a pixel off
@@ -140,10 +140,27 @@ function specSheet(root) {
     }
     return o;
   }
+  /* A whole screen: what is cut by its edge or by a scrolling part, lies under something else (or in its shadow), stands askew or touches what does has no box
+     of its own in the picture. It is left to the comparison of the pictures as a whole; its parts are asked one by one. */
+  const over = screen && screen.over, lids = (over || []).flatMap(s => [...document.querySelectorAll(s)]).map(e => [e, e.getBoundingClientRect(), /dlg-back/.test(e.className) ? 1e4 : 26]).filter(([, r]) => r.width);
+  const leftOut = [], turned = e => !!new DOMMatrix(getComputedStyle(e).transform === 'none' ? '' : getComputedStyle(e).transform).b;
+  const askew = over ? [...root.querySelectorAll('*')].filter(turned).map(e => [e, e.getBoundingClientRect()]) : [];          // they lie over their neighbours, or under them
+  const inSight = (el, b) => { if (screen.asPicture.some(s => el.matches(s))) return false;
+     const v = el.parentElement ? clipOf(el.parentElement) : R, l = Math.max(R.left, v.left), t = Math.max(R.top, v.top), r = Math.min(R.right, v.right), d = Math.min(R.bottom, v.bottom);
+    if (b.left < l - .5 || b.top < t - .5 || b.right > r + .5 || b.bottom > d + .5) return false;
+    if (lids.some(([e, q, room]) => !e.contains(el) && !el.contains(e) && b.left < q.right + room && b.right > q.left - room && b.top < q.bottom + room && b.bottom > q.top - room)) return false;
+    if (askew.some(([e, q]) => (e === el || !el.contains(e)) && b.left < q.right && b.right > q.left && b.top < q.bottom && b.bottom > q.top)) return false;
+    return true; };
   function node(el, isRoot) {
     const c = getComputedStyle(el), b = el.getBoundingClientRect();
     if (c.display === 'none' || c.visibility === 'hidden' || (!isRoot && (b.width <= 1 || b.height <= 1))) return null;          // 1 px: text for screen readers only
+    if (over && !isRoot && !inSight(el, b)) {
+      const kids = [...el.children].map(k => node(k, false)).filter(Boolean); leftOut.push(el.tagName.toLowerCase() + [...el.classList].map(x => '.' + x).join(''));
+      return kids.length ? { el: el.tagName.toLowerCase(), box: box(b), children: kids } : null;
+    }
     const o = { el: el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + [...el.classList].map(x => '.' + x).join(''), box: box(b), ...style(c) };
+    // the page shows through the shadow of what lies over it: lines of it in the profile are no steps of a shadow, which the piece's own target measures on a flat ground
+    if (over && o.shadow && over.some(s => el.closest(s))) { delete o.shadow; leftOut.push(o.el + ' (its shadow)'); }
     if (el.tagName.toLowerCase() === 'svg') {
       o.color = color(c.color); o.svg = el.outerHTML.replace(/\s(class|aria-hidden|id|style)="[^"]*"/g, '');
       if ([...el.querySelectorAll('*'), el].some(e => ['fill', 'stroke'].some(k => { const v = e.getAttribute(k); return v && !/^(none|currentColor)$/.test(v); }))) o.manyColours = true;          // a flag, a logo: no single ink
@@ -178,7 +195,7 @@ function specSheet(root) {
   for (const s of tree.shadow || []) if (!s.inset) { const e = 1.5 * s.blur + s.spread; for (const [k, v] of [['left', e - s.x], ['right', e + s.x], ['top', e - s.y], ['bottom', e + s.y]]) reach[k] = Math.max(reach[k], Math.ceil(v)); }
   // and a ring around a part: its distance and its width beyond the piece, and one more for the ground outside it (the places are rounded: 4.00005 is 4)
   (function walk(n) { if (n.outline && n.box) { const e = n.outline.offset + n.outline.width, b = n.box; for (const [k, v] of [['left', e - b.x], ['top', e - b.y], ['right', b.x + b.w + e - R.width], ['bottom', b.y + b.h + e - R.height]]) if (v > 0.1) reach[k] = Math.max(reach[k], Math.ceil(v - .01) + 1); } for (const k of n.children || []) walk(k); })(tree);
-  return { behind: '#' + under.map(hex).join(''), reach, rect: { x: R.left, y: R.top, w: R.width, h: R.height }, root: tree };
+  return { behind: '#' + under.map(hex).join(''), reach, rect: { x: R.left, y: R.top, w: R.width, h: R.height }, root: tree, leftOut };
 }
 
 module.exports = { moveAside, settleRings, specSheet };

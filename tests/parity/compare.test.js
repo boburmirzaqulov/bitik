@@ -101,6 +101,18 @@ test('a colour one step off fails in any channel; where something half transpare
   const off = n => compare(WEB, button({ fill: FILL.map(v => v + n) }), mixed); assert.equal(verdict(off(1), /fill$/), 'PASS'); assert.equal(verdict(off(2), /fill$/), 'FAIL');
 });
 
+test('a whole screen: the bands of a shadow may end elsewhere, a ground must be the very colour', () => {
+  const SCRIM = [148, 151, 150], w = 400, h = 400, sheet = { picture: plain(0), origin: { x: 0, y: 0 }, behind: hex(SCRIM), leftToThePicture: [], spec: { el: 'div', box: { x: 0, y: 0, w: w / DPR, h: h / DPR } } };
+  // two bands of a shadow over the dimmed page, each a step darker than the last, together `high` px high
+  const page = (ends, { ground = SCRIM, step = 1, high = 7 } = {}) => paint(w, h, (x, y) => y > 100 && y < 100 + high ? ground.map(c => c - step - (y > ends ? step : 0)) : ground, []);
+  const fills = (a, b, s = sheet) => compare(a, b, s).checks.filter(c => /^fill/.test(c.name)).map(c => c.verdict), fine = l => assert.ok(l.length && l.every(v => v === 'PASS'), l.join()), bad = l => assert.ok(l.includes('FAIL'), l.join());
+  fine(fills(page(103), page(105))); fine(fills(page(200), page(105))); fine(fills(page(103), page(200)));          // a band is wider, or there is none at all in one of them
+  bad(fills(page(103), page(105), { ...sheet, leftToThePicture: undefined }));          // a component is not judged so
+  bad(fills(page(103), page(105, { step: 4 })));          // the pixels themselves differ by more than two shadows may
+  bad(fills(page(103), page(103, { ground: SCRIM.map(c => c + 1) })));          // everything one step lighter: nobody's rounding
+  bad(fills(page(300, { high: 150 }), page(110, { high: 150 })));          // too large for a band
+});
+
 test('size: 1 px is rounding, more is a mistake and nothing else is judged then', () => {
   assert.equal(verdict(judge({ w: 100.4 }), /^size/), 'PASS');
   for (const o of [{ w: 101 }, { h: 54.4 }, { w: 99 }, { w: 40 }]) { const r = judge(o); assert.equal(r.verdict, 'FAIL'); assert.equal(r.score, 0); assert.deepEqual(r.checks.map(c => c.name), ['size']); }
@@ -343,6 +355,7 @@ test('the lists: every target has a state and says what it must contain; names a
     assert.match(id, /^[a-z]+(-[a-z]+)*$/); assert.ok(T.STATES[t.state], `${id}: no state ${t.state}`); used.add(t.state); names.add(T.previewName(id));
     assert.ok(Array.isArray(t.expect) ? t.expect.length : t.expect && t.expect.label, id + ' says nothing about what it is');
     // always: 100 % at two widths in two colour schemes and in the target's languages, and 130 % in both colour schemes unless the target says why not
+    if (t.screen) continue;          // a whole screen has its own variants: the next test
     const ids = T.variantsOf(t).map(T.variantId); assert.equal(new Set(ids).size, ids.length); assert.equal(ids.length, 4 + (t.langs || []).length + (t.oneSize ? 0 : 2)); for (const v of ids) { assert.match(v, /^[a-z0-9-]+$/); assert.match(v, /-t1[03]0-/, '200 % is off by default'); }
     assert.deepEqual(ids.filter(T.isLargeText), t.oneSize ? [] : ['w360-light-t130-uz', 'w360-dark-t130-uz'], id);
     // the optional ones: 200 % in both colour schemes unless the target says why not, two other densities for every target, and larger text at those with both options
@@ -358,7 +371,19 @@ test('the lists: every target has a state and says what it must contain; names a
   assert.equal(names.size, targets.length, 'two targets with one preview name'); assert.equal(T.previewName('fav-cover-table'), 'FavCoverTable');
   assert.deepEqual(Object.keys(T.STATES).filter(s => !used.has(s)), [], 'states without a target');
   // the annotations of the gallery name exactly the variants that exist
-  const kt = fs.readFileSync(path.join(fresh.ROOT, 'gallery/src/screenshotTest/kotlin/uz/bitik/gallery/parity/Parity.kt'), 'utf8'), named = [...kt.matchAll(/@Preview\(name = "([^"]+)"/g)].map(m => m[1]).sort();
+  const kt = fs.readFileSync(path.join(fresh.ROOT, 'gallery/src/screenshotTest/kotlin/uz/bitik/gallery/parity/Parity.kt'), 'utf8'), named = [...new Set([...kt.matchAll(/@Preview\(name = "([^"]+)"/g)].map(m => m[1]))].sort();          // the screens have an annotation of their own, and some variants with the others in common
   assert.deepEqual(named, [...new Set(targets.flatMap(([, t]) => T.variantsOf(t, { largeText: true, phone: true }).map(T.variantId)))].sort());
   for (const id of T.DEMO) assert.ok(T.TARGETS[id], id);
+});
+
+test('the whole screens: few pictures, for they are large, and every size of a screen among them', () => {
+  const screens = Object.entries(T.TARGETS).filter(([, t]) => t.screen); assert.ok(screens.length >= 9);
+  for (const [id, t] of screens) {
+    assert.match(id, /^screen-/); assert.ok(Array.isArray(t.expect), id + ' names texts, not one label'); assert.ok(!t.oneSize && !t.whole && !t.move, id);
+    const of = o => T.variantsOf(t, o).map(T.variantId), langs = (t.langs || []).map(l => `w360-light-t100-${l}`), always = ['w360-light-t100-uz', 'w360-dark-t100-uz', 'w360-light-t130-uz', ...langs], PHONE = ['w394d325', 'w320d2', 'w800d2'];
+    const sorted = l => [...l].sort(); assert.deepEqual(sorted(of()), sorted(always), id); assert.deepEqual(sorted(of({ largeText: true })), sorted([...always, 'w360-light-t200-uz']), id);
+    assert.deepEqual(sorted(of({ phone: true })), sorted([...always, ...PHONE.map(p => p + '-light-t100-uz')]), id);
+    assert.deepEqual(sorted(of({ largeText: true, phone: true })), sorted([...always, 'w360-light-t200-uz', ...PHONE.flatMap(p => [100, 200].map(z => `${p}-light-t${z}-uz`))]), id);
+    for (const v of T.variantsOf(t, { largeText: true, phone: true })) assert.ok(T.HEIGHT[v.width], id);
+  }
 });

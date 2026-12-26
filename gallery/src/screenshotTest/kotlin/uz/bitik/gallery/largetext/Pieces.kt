@@ -68,8 +68,9 @@ internal class Say(val lang: Lang) {
     operator fun invoke(source: String, vararg vars: Pair<String, Any>) = Words.t(source, lang, vars.toMap())
 }
 
-/** [name] with [content]; [spoken]: it has words of the app in it and is looked at in every language; [wide]: it is another one from 420 dp on. */
-internal class Sample(val name: String, val spoken: Boolean = true, val wide: Boolean = false, val content: @Composable (Say) -> Unit)
+/** [name] with [content]; [spoken]: it has words of the app in it and is looked at in every language; [wide]: it is another one from 420 dp on;
+ *  [whole]: a screen, which nobody asks how large it would like to be (a lazy list cannot tell). */
+internal class Sample(val name: String, val spoken: Boolean = true, val wide: Boolean = false, val whole: Boolean = false, val content: @Composable (Say) -> Unit)
 
 internal const val LONG_NAME = "Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).xhtml"
 /** A text that only a browser breaks after its hyphen: the design system lays such a one out by itself (`WrappingText`). The app has none in its own words. */

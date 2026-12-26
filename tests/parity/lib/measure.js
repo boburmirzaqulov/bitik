@@ -30,15 +30,22 @@ function flats(img, a, skip) {
 }
 /** declared: the opaque colours the spec sheet names. blended: the sheet has something half transparent, so a colour it does
  *  not name may be a mix, which each renderer rounds for itself. */
-function checkFills(W, N, area, declared = new Set(), blended = false, skip = null, inks = []) {
+function checkFills(W, N, area, declared = new Set(), blended = false, skip = null, inks = [], screen = false) {
   const min = Math.max(TH.flatMinPx, TH.flatShare * area.w * area.h), a = flats(W, area, skip), b = flats(N, area, skip), out = [], done = new Set();
   const big = m => [...m].filter(([, n]) => n >= min).sort((p, q) => q[1] - p[1]).map(([k]) => k);
   const near = (k, m) => [...m].filter(([, n]) => n >= min / 4).map(([c]) => c).sort((p, q) => steps(unkey(p), unkey(k)) - steps(unkey(q), unkey(k)))[0];
   const nearest = (l, k) => l.reduce((m, c) => Math.min(m, steps(c, unkey(k))), 999), grounds = [...declared].map(c => unkey(parseInt(c.slice(1), 16)));
   const letters = k => nearest(inks, k) <= 40 && nearest(inks, k) < nearest(grounds, k) && Math.max(a.get(k) || 0, b.get(k) || 0) < 0.06 * area.w * area.h;          // the inside of letters and icons: they have their own colour check
+  /* A whole screen has room for shadows, and one is a ramp whose steps are bands of one colour, each larger than a flat colour needs to be to
+     count. Where a band ends is a matter of rounding, so such a colour is asked for pixel by pixel: where one picture has it, the other is no
+     further from it than two shadows may be. Only narrow ones: a ground, or what a dialog's scrim makes of it, covers more and must be the very colour. */
+  const band = (k, web) => { const [P, Q] = web ? [W, N] : [N, W]; let n = 0, off = 0;
+    for (let y = area.y; y < area.y + area.h; y++) for (let x = area.x; x < area.x + area.w; x++) if (key(P.data, (y * P.w + x) * 4) === k) { n++; if (steps(at(P, x, y), at(Q, x, y)) > TH.shadowSteps.pass) off++; }
+    return n < TH.bandShare * area.w * area.h && off < n / 4; };
   if (!big(a).length || !big(b).length) return [{ name: 'fills', verdict: 'FAIL', web: big(a).length + ' flat colours', native: big(b).length + ' flat colours', delta: '', note: 'no flat colour to compare: is this the right picture?' }];
   for (const [from, to, web] of [[a, b, true], [b, a, false]]) for (const k of big(from)) {
     if (letters(k)) continue;
+    if (screen && !declared.has(hex(unkey(k))) && band(k, web)) continue;
     const mine = hex(unkey(k)), here = from.get(k), there = to.get(k) || 0;
     if (there >= here / 4) { if (web) out.push({ name: 'fill', verdict: 'PASS', web: mine, native: mine, delta: 'equal' }); continue; }
     if (there) { out.push({ name: 'fill', verdict: 'FAIL', web: `${mine} on ${web ? here : there} px`, native: `${mine} on ${web ? there : here} px`, delta: 'area', note: 'the same colour covers far less in one of the pictures' }); continue; }
@@ -473,7 +480,7 @@ function compare(W, N, sheet) {
       })(sheet.spec, null, false);
       // outside the rounded corners of a piece with a shadow there is shadow, not fill
       const R = around0 && typeof sheet.spec.radius === 'number' ? Math.min(sheet.spec.radius * dpr, el.w / 2, el.h / 2) : 0, corner = R ? (x, y) => { const cx = Math.max(R - x, x - (el.w - R), 0), cy = Math.max(R - y, y - (el.h - R), 0); return cx * cx + cy * cy > (R - 2) ** 2; } : null;
-      add(checkFills(W, N, el, declared, blended, corner, inks));
+      add(checkFills(W, N, el, declared, blended, corner, inks, !!sheet.leftToThePicture));
       for (const [n, parent, blend] of nodes) {
         if (n.svg) { add(checkIcon(W, N, n, px, blend, named('icon'), where)); found++; continue; }
         if ((n.backgroundImage || n.image) && n.box) { add(checkIcon(W, N, n, px, blend, named('picture ' + n.el), where)); found++; }          // lines drawn by a CSS gradient, a thumbnail
