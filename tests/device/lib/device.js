@@ -199,9 +199,9 @@ function density() {
 
 /** The test caller app (tests/device/caller) sends a bundled sample to Bitik with a read grant, from its own task.
  *  It is started with the launcher's intent (extras aside), so its launcher icon later resumes this same task. */
-function sendFromCaller(file, { action = 'view', source = 'files', persist = false } = {}) {
+function sendFromCaller(file, { action = 'view', source = 'files', persist = false, long = 0 } = {}) {
   forceStop(CALLER_PKG);
-  return sh(`am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${CALLER} --es file ${file} --es action ${action} --es source ${source} --ez persist ${persist}`);
+  return sh(`am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${CALLER} --es file ${file} --es action ${action} --es source ${source} --ez persist ${persist}${long ? ' --ei long ' + long : ''}`);
 }
 
 /** Puts a sample into Download/ and returns its MediaStore URI (what a file manager hands over). */

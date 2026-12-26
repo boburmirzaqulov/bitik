@@ -1,0 +1,193 @@
+'use strict';
+/* The lists and settings of a user, through what a browser and a JVM cannot show: the update from a released version, a kill in the middle of
+   writing, a phone set to Uzbek in Cyrillic, Android's own backup. Run: tests/device/run.sh upgrade, on an emulator only: it needs the old
+   version's APK beside the new one (BITIK_OLD_APK, else Bitik-old.apk: 3.12.4, built by CI) and "su". Both are signed again with one
+   throwaway key, so that the new one is installed over the old one's data, as an update is.
+   The data goes in, and is asked for, through the page itself (start-time.js: fillHome, inPage). */
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const d = require('./lib/device');
+const { inPage, fillHome, signAlike } = require('./start-time');
+const { PKG, MAIN, sh, adb } = d;
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const NEW = process.env.BITIK_APK || path.join(ROOT, 'Bitik-sinov.apk'), OLD = process.env.BITIK_OLD_APK || path.join(ROOT, 'Bitik-old.apk');
+const DATA = `/data/data/${PKG}`, FAV = 'bitik.fav.v1', LISTS = [FAV, 'bitik.recent.v1', 'bitik.pos.v1', 'bitik.thumbs.v1'];
+let env, old, now;
+const isHome = s => s.has(d.ui('Fayl oçiş', env.locale)) && s.has(d.ui('Sozlamalar', env.locale));
+const isFull = s => isHome(s) && s.has({ contains: 'Tanlangan 1' }) && s.has({ contains: 'Hujjat 1.' });
+const root = cmd => sh(`su 0 sh -c '${cmd}'`);
+const notes = re => d.appNotes().filter(l => re.test(l));
+
+/** Runs a function in the app's page, with values that JSON can carry. */
+async function page(fn, ...args) {
+  const port = adb(['forward', 'tcp:0', 'localabstract:webview_devtools_remote_' + d.pidof(PKG)]).trim();
+  try { return await inPage(port, `() => (${fn})(${args.map(a => JSON.stringify(a)).join(', ')})`); } finally { adb(['forward', '--remove', 'tcp:' + port], { allowFail: true }); }
+}
+/** The same for a page that is only just starting. */
+const pageSoon = (what, fn) => d.waitFor(what, async () => { try { return await page(fn) || new d.Miss('nothing yet'); } catch (e) { return new d.Miss(e.message); } }, { interval: 1000 });
+const lists = async () => Object.fromEntries(Object.entries(await page(keys => Object.fromEntries(keys.map(k => [k, localStorage.getItem(k)])), LISTS)).map(([k, t]) => [k, JSON.parse(t)]));
+/** What Diagnostika asks: the store against its two files. */
+const state = () => page(() => new Promise(ok => {
+  const was = window.bitikCb; window.bitikCb = (id, json) => { if (id !== 'upgrade') return was(id, json); window.bitikCb = was; ok(JSON.parse(json)); };
+  window.BitikAndroid.storeState('upgrade');
+}));
+const inStep = s => assert.deepEqual([s.differ, s.failures], [0, 0], 'the store and its files: ' + JSON.stringify(s));
+const copies = () => +root(`ls ${DATA}/files/fav | wc -l`).trim();
+const install = apk => adb(['install', '-r', apk], { timeout: 180000 });
+const fresh = apk => { adb(['uninstall', PKG], { allowFail: true }); install(apk); };
+
+/** The old version with 12 favourites (private copies) and 40 recent files, and what its page has. */
+async function oldWithData() {
+  fresh(old);
+  d.launch(MAIN);
+  await d.waitScreen('the empty Home of the old version', isHome);
+  await page(fillHome);
+  await page(() => { const l = JSON.parse(localStorage.getItem('bitik.fav.v1')); l[2].title = 'Ijara şartnomasi'; localStorage.setItem('bitik.fav.v1', JSON.stringify(l)); localStorage.setItem('bitik.readsize', '130'); return 1; });
+  const had = await lists();
+  assert.deepEqual([had[FAV].length, had['bitik.recent.v1'].length], [12, 40]);
+  d.home();
+  await d.sleep(8000);                  // WebView writes localStorage to the disk a few seconds later
+  d.forceStop(PKG);
+  return had;
+}
+/** The new version over it: everything is there at the first start, and again at the next one. */
+async function newHasAll(had, t) {
+  d.clearLog();
+  for (const start of ['first', 'second']) {
+    d.launch(MAIN);
+    const s = await d.waitScreen(`the full Home at the ${start} start`, s => isHome(s) && (s.has({ contains: 'Tanlangan 1' }) || s.has(d.ui('Birinçi faylni oçing', env.locale))));
+    assert.ok(isFull(s), `the ${start} start shows an empty Home`);
+    assert.deepEqual(await lists(), had, `the ${start} start: a record is missing or another one`);
+    assert.equal(await page(() => localStorage.getItem('bitik.readsize')), '130');
+    const c = await state(); inStep(c); assert.deepEqual([c.favs, c.recents], [[12, 12], [40, 40]]);
+    await d.sleep(6000);                // the private copies are tidied up 3 s after the start
+    assert.equal(copies(), 12, 'the private copies');
+    t.diagnostic(`${start} start: ${notes(/^store: (answered|not yet)/).pop()}`);
+    d.home(); await d.waitResumed(d.launcher()); d.forceStop(PKG);
+  }
+  assert.deepEqual(notes(/^store: (failed|refused|slow|not yet)/), []);
+}
+
+function scenario(name, fn) {
+  test(name, { timeout: 360000 }, async t => {
+    let log;
+    try {
+      await d.reset();
+      await fn(t);
+      log = d.readLog();
+      assert.deepEqual(d.problems(log), [], 'crash or ANR in the log');
+      assert.ok(!d.appNotes(log).some(l => /Tanlangan|Hujjat|Ijara|content:/.test(l)), 'a name in the app\'s log lines');
+    } catch (e) {
+      t.diagnostic(`evidence: ${path.relative(ROOT, d.capture('failures/' + name, log))}`);
+      throw e;
+    }
+  });
+}
+
+before(async () => {
+  for (const f of [NEW, OLD]) assert.ok(fs.existsSync(f), `missing ${f} (see the top of this file)`);
+  if (!d.isEmulator()) throw new Error('This is not an emulator: these tests uninstall Bitik with its data. They never run on a phone.');
+  [old, now] = signAlike([OLD, NEW], path.join(d.OUT, 'upgrade-apks'));
+  env = await d.prepareDevice({ bitikApk: now, callerApk: process.env.CALLER_APK || path.join(__dirname, 'out', 'caller.apk') });
+  assert.match(root('id'), /uid=0/, 'an emulator image with su (google_apis, not google_play)');
+  console.log(`# device: API ${env.sdk}, WebView ${env.webview}, locale ${env.locale}`);
+});
+after(() => { adb(['uninstall', PKG], { allowFail: true }); });
+
+scenario('the update from the released version keeps every favourite, recent file, reading position and picture', async t => {
+  const had = await oldWithData();
+  install(now);
+  await newHasAll(had, t);
+});
+
+/* A version older than 3.11.0 had no database: all there is stands in the page's localStorage. */
+scenario('the update from a version without a database', async t => {
+  const had = await oldWithData();
+  assert.match(root(`ls ${DATA}/databases`), /bitik\.db/, 'the old version has a database: without deleting it this test would prove nothing');
+  root(`rm -rf ${DATA}/databases`);
+  install(now);
+  await newHasAll(had, t);
+});
+
+/* The page changes the list as fast as it can and the process is shot in between, also in the foreground, where nobody was told to save. */
+scenario('killed in the middle of writing: the lists are whole, and all but the last moment is there', async t => {
+  const had = await oldWithData();
+  install(now);
+  d.launch(MAIN);
+  await d.waitScreen('the full Home', isFull);
+  for (let round = 1; round <= 4; round++) {
+    await page(() => { let i = 0; window.__n = 0; setInterval(() => { const l = JSON.parse(localStorage.getItem('bitik.fav.v1')); l[2].title = 'Nom ' + (++i); localStorage.setItem('bitik.fav.v1', JSON.stringify(l)); window.__n = i; }, 5); return 1; });
+    await d.sleep(700 + 333 * round);
+    const pid = d.pidof(PKG), seen = await page(() => window.__n);
+    root(`kill -9 ${pid}`);
+    await d.waitFor('the process to be gone', () => d.pidof(PKG) !== pid || new d.Miss(pid));
+    assert.ok(seen > 20, `only ${seen} changes: this test would prove nothing`);
+    d.launch(MAIN);
+    await d.waitScreen(`the full Home after kill ${round}`, isFull);
+    const has = await lists(), n = +(has[FAV][2].title.match(/^Nom (\d+)$/) || [])[1];
+    t.diagnostic(`kill ${round}: ${seen} changes seen before it, ${n} there after it`);
+    assert.ok(n >= seen - 5, `${seen} changes were made, the last one that is there: ${n}`);
+    assert.deepEqual(has[FAV].map(f => f.uri), had[FAV].map(f => f.uri)); assert.deepEqual(has['bitik.recent.v1'], had['bitik.recent.v1']);
+    inStep(await state());
+  }
+  assert.equal(copies(), 12);
+  assert.deepEqual(notes(/^store: (failed|refused|slow|not yet)/), []);
+});
+
+scenario('a phone in Uzbek Cyrillic: the update does not change the language the app speaks', async t => {
+  fresh(old);
+  sh(`cmd locale set-app-locales ${PKG} --user 0 --locales uz-Cyrl-UZ`);
+  const speaks = () => ({ lang: I18N.lang, chosen: localStorage.getItem('bitik.lang'), tag: navigator.language });
+  d.launch(MAIN);
+  const was = await pageSoon('the page of the old version', speaks);
+  d.forceStop(PKG);
+  install(now);
+  d.launch(MAIN);
+  const is = await pageSoon('the page of the new version', speaks), line = notes(/^store: language /).pop() || '';
+  t.diagnostic(`old: ${JSON.stringify(was)}, new: ${JSON.stringify(is)}, ${line}`);
+  assert.equal(was.chosen, null, 'nobody chose a language: it is the phone\'s'); assert.deepEqual(is, was);
+  assert.match(line, new RegExp(`^store: language ${was.lang}, the phone's, page ${was.tag}, phone uz-Cyrl`), 'the setting took effect, and both sides speak one language');
+  assert.equal(was.lang, 'uzc');
+});
+
+/* Any app may hand over a name of any length. It is cut before anybody remembers it: the list and the reading position know the file by one name. */
+scenario('a file with a name of 1200 letters: one name everywhere, and the store takes it', async () => {
+  fresh(now);
+  d.sendFromCaller('qidiruv.pdf', { persist: true, long: 1200 });
+  await d.waitResumed(d.OPEN);
+  await d.waitScreen('the PDF in the viewer', s => s.has('1 / 3'));
+  await d.sleep(1500); d.back(); await d.waitResumed(d.CALLER);
+  d.launch(MAIN); await d.waitScreen('Home', isHome);
+  const has = await lists(), [r] = has['bitik.recent.v1'];
+  assert.deepEqual([r.name.length, r.name.endsWith('nnqidiruv.pdf')], [1000, true]);
+  for (const k of Object.keys(has['bitik.pos.v1'] || {})) assert.equal(k, `${r.name}|${r.size}`, 'the reading position');
+  inStep(await state()); assert.deepEqual(notes(/^store: (failed|refused|slow|not yet)/), []);
+});
+
+/* Android's backup with the emulator's own "cloud" (LocalTransport): the database, the second file and the WebView's folder come back together. */
+scenario('restored from Android\'s backup: everything is there', async t => {
+  const had = await oldWithData();
+  install(now);
+  d.launch(MAIN);
+  await d.waitScreen('the full Home', isFull);
+  d.home(); await d.waitResumed(d.launcher()); await d.sleep(8000);
+  const LOCAL = 'com.android.localtransport/.LocalTransport', all = sh('bmgr list transports'), used = (all.match(/^\s*\* (\S+)/m) || [])[1], was = /enabled/.test(sh('bmgr enabled'));
+  assert.ok(all.includes(LOCAL), 'this image has no LocalTransport: ' + all);
+  sh('bmgr enable true'); sh(`bmgr transport ${LOCAL}`);
+  try {
+    const said = sh(`bmgr backupnow ${PKG}`, { timeout: 180000 });
+    assert.match(said, new RegExp(`${PKG.replace(/\./g, '\\.')} with result: Success`), said);
+    sh(`pm clear ${PKG}`);
+    assert.equal(root(`ls ${DATA}/databases 2>/dev/null | wc -l`).trim(), '0', 'the data is gone');
+    const back = sh(`bmgr restore 1 ${PKG}`, { timeout: 180000 });
+    assert.match(back, /restoreFinished: 0/, back);
+    t.diagnostic('restored: ' + root(`ls ${DATA} ${DATA}/databases ${DATA}/files`).trim().split(/\s+/).join(' '));
+    await newHasAll(had, t);
+  } finally {
+    if (used) sh(`bmgr transport ${used}`, { allowFail: true });
+    if (!was) sh('bmgr enable false', { allowFail: true });
+  }
+});

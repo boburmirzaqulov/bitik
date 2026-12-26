@@ -55,12 +55,16 @@ public class Files extends ContentProvider {
         String[] cols = projection != null ? projection : new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE};
         Object[] row = new Object[cols.length];
         for (int i = 0; i < cols.length; i++) {
-            if (OpenableColumns.DISPLAY_NAME.equals(cols[i])) row[i] = f.getName();
+            if (OpenableColumns.DISPLAY_NAME.equals(cols[i])) row[i] = letters(uri.getQueryParameter("long")) + f.getName();
             else if (OpenableColumns.SIZE.equals(cols[i])) row[i] = f.length();
         }
         MatrixCursor c = new MatrixCursor(cols, 1);
         c.addRow(row);
         return c;
+    }
+
+    private static String letters(String n) {
+        return n == null ? "" : new String(new char[Integer.parseInt(n)]).replace('\0', 'n');
     }
 
     @Override

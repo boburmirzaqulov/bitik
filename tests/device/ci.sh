@@ -7,6 +7,7 @@ mkdir -p out && touch out/started        # the emulator booted: a failure from h
 (cd ../.. && ./gradlew --console=plain :core:data:connectedDebugAndroidTest)
 if [ $# -gt 0 ]; then exec ./run.sh "$@"; fi
 ./run.sh
+./run.sh upgrade
 # On the current Android also how long the app takes to start: a few starts of this build alone, for the job's summary. It
 # judges no number (the machines differ too much), it fails when it cannot measure. Two versions: start-time.yml.
 exec node start-time.js
