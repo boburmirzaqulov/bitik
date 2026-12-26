@@ -177,6 +177,12 @@ test('while the native home page rests the page gets ready for a PDF: pdf.js and
   await show(page); await page.waitForSelector('.pdfpage canvas'); assert.deepEqual(page.errors, [], 'a PDF opens without it as ever');
   await page.context().close();
 
+  page = await begin(true, [PDF]);
+  await page.evaluate(() => { window.bitikWarmUp(); window.bitikCoolDown(); }); await page.waitForTimeout(700);
+  assert.deepEqual(await page.evaluate(() => [!!window.pdfjsLib, window.__workers.length]), [true, 0], 'memory was short while pdf.js was still loading');
+  assert.deepEqual((await warm(page)).workers, [false], 'and when it is asked for again, it comes');
+  await page.context().close();
+
   page = await begin(false, [PDF]);
   assert.deepEqual((await warm(page)).workers, [], 'with its own home page the page does as before');
   await page.context().close();

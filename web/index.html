@@ -3869,7 +3869,7 @@ window.bitikHome = () => { clearStack(); if (cur) cur.fromPicker = false; if (!$
 /* The web home page had paid for a part of the first document before anybody tapped one: the letters were loaded, something had been drawn. Behind a native home page
    nothing is, and the first PDF took a second longer. So the page gets ready while that home page is at rest (WarmUp.kt says when): once with an empty sheet, which nobody
    sees or hears, and for each next PDF with pdf.js and a worker, if there is a PDF in the lists at all. No file of the user's is read for it. */
-let warmDrawn = false, warmSheet = null;
+let warmDrawn = false, warmSheet = null, cooled = 0;
 function drawOnce(){
   if (warmDrawn) return; warmDrawn = true;
   const c = $('#viewer').cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
@@ -3883,10 +3883,11 @@ window.bitikWarmUp = async () => {
   if (!NATIVE_HOME || cur) return;
   drawOnce();
   if (warmWorker || ![...loadRecent(), ...loadFav()].some(f => detect(f.name, f.mime).kind === 'pdf')) return;
-  try { const lib = await pdfLib(); if (!cur && !warmWorker) warmWorker = new lib.PDFWorker(); } catch (e) { logErr('pdf.warm', e); }
+  const before = cooled;
+  try { const lib = await pdfLib(); if (!cur && !warmWorker && cooled === before) warmWorker = new lib.PDFWorker(); } catch (e) { logErr('pdf.warm', e); }
 };
 /* The phone is short of memory: what no document has taken yet goes. */
-window.bitikCoolDown = () => { if (warmWorker) warmWorker.destroy(); warmWorker = null; };
+window.bitikCoolDown = () => { cooled++; if (warmWorker) warmWorker.destroy(); warmWorker = null; };
 window.bitikIdle = () => $('#viewer').hidden && !favBusy;
 /* r: {uri, path, external} or {editor: true}. Answers 'opened', 'editor', 'skip' (something newer is already on
    screen) or 'gone' (the file can no longer be read: the home page stays, without a message). */

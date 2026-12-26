@@ -51,7 +51,8 @@ class HomeLookTest {
         `no page has run`(); `the native one crashes`()
         look().run { assertFalse(isNative); assertFalse("asked again in the same start", isNative); pageRuns(); assertFalse(isNative) }
         assertFalse(look().isNative); assertFalse(look().isNative); assertTrue("the next version tries again", look(51).isNative)
-        assertTrue(look().choose(old = false)); assertTrue(look().isNative)
+        look().run { assertFalse(isNative); assertTrue(choose(old = false)); assertTrue("in the same start", isNative) }
+        assertTrue(look().isNative)
     }
 
     @Test fun `it crashes and the page does not run either, so they take turns and nobody is left with a blank screen`() {
