@@ -12,7 +12,8 @@
   "bitik.thumbs",
   "bitik.read",
   "bitik.readsize",
-  "bitik.fullHint"
+  "bitik.fullHint",
+  "bitik.fav.gone"
  ],
  "max": 524288,
  "digests": [

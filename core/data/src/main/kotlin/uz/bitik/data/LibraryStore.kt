@@ -25,8 +25,8 @@ class Library internal constructor(internal val values: Map<String, Value>, val 
 }
 
 /**
- * The user's lists and settings with this side as their source (docs/native-migration.md, "2-bosqich qarorlari"). NOT SWITCHED ON YET: the app
- * still runs [WebMirror], and the two must never run in one process.
+ * The user's lists and settings with this side as their source (docs/native-migration.md, "2-bosqich qarorlari").
+ * The pages reach it through [PageStore]. One per process.
  *
  * The state is in memory, one for the process: every change is made there at once and written afterwards by one background
  * thread, first to the database, two seconds later to the second file. Each key has a revision and a digest of its own in both, because on a full
@@ -46,7 +46,12 @@ class LibraryStore internal constructor(
     private val state = MutableStateFlow(Library(emptyMap(), false))
     val library: StateFlow<Library> get() = state
 
+    /** Hears which keys of the source have changed, with their new revisions. Called under [lock]: it may only pass that on. */
+    @Volatile var onChange: (Map<String, Long>) -> Unit = {}
+
     @Volatile private var loaded = false
+    /** Read and moved: from here on every question has an answer. */
+    internal val isReady get() = loaded && state.value.moved
     /** Has the database been read? Until then the state comes from the second file alone, which was [start]. */
     @Volatile private var reachable = false
     private var start: Map<String, Value> = emptyMap()
@@ -59,6 +64,8 @@ class LibraryStore internal constructor(
     @Volatile private var trouble = false
     private var secondWaits = false
     private var retryWaits = false
+    /** What went wrong since the process began, for Diagnostika. */
+    @Volatile private var failures = 0
     /** false: the file set aside has something that nobody could read, and that could not even be noted. Only under [disk]. */
     private var mayDrop = true
 
@@ -98,7 +105,8 @@ class LibraryStore internal constructor(
                 var texts = Records.merged(page.texts(), has.texts(), now, before)
                 for (more in listOf(bad, kept)) texts = Records.withMissing(texts, more, now)
                 val next = WebKeys.ALL.associateWith { key -> Value(maxOf(has[key]?.revision ?: 0, page[key]?.revision ?: 0) + 1, texts[key]) }
-                fun written() = attempt("move") { files.write(next, true, BeforeTheMove(), whole = true) }
+                val strange = WebKeys.KEPT.mapNotNull { key -> listOfNotNull(page[key]?.text?.takeIf { !Records.isReadable(key, it) }, bad[key]).maxByOrNull { it.length }?.let { key to it } }.toMap()
+                fun written() = attempt("move") { files.write(next, true, BeforeTheMove(), whole = true, strange) }
                 if (!written() && !(damaged && attempt("aside") { files.setAside() } && written())) return null
                 put(next, true); dirty.clear(); kept = emptyMap(); before = BeforeTheMove()
             }
@@ -134,16 +142,52 @@ class LibraryStore internal constructor(
     fun removeCopy(uri: String, delete: () -> Unit): Boolean {
         load()
         return synchronized(lock) {
-            val folder = uri.substringBeforeLast('/') + "/"
-            val free = state.value.moved && reachable && WebKeys.FAVOURITES !in dirty && state.value.favourites.none { it.uri.startsWith(folder) }
+            val folder = "/" + uri.substringBeforeLast('/').substringAfterLast('/') + "/"
+            // asked of the text itself: a record that is not shown for some reason still has its file
+            val free = state.value.moved && reachable && WebKeys.FAVOURITES !in dirty && folder !in state.value.values[WebKeys.FAVOURITES]?.text.orEmpty()
             if (free) delete()
             free
         }
     }
 
+    /** Where every private copy that is still needed is named as /folder/: the favourites and what is about to be deleted anyway. null: nothing may be tidied away now ([mayPrune]). */
+    fun namedCopies(): String? {
+        if (!mayPrune()) return null
+        val v = state.value.values
+        return v[WebKeys.FAVOURITES]?.text.orEmpty() + JsonText.items(v[WebKeys.GONE]?.text.orEmpty()).orEmpty().joinToString("") { "/" + JsonText.string(it) + "/" }
+    }
+
+    // ---------------------------------------------------------------- Diagnostika
+
+    /** Records by kind; [other]: settings and the pictures' index. */
+    data class Counts(val favourites: Int, val recent: Int, val places: Int, val other: Int)
+    /** [here]: what the screens show; [copy]: the second file, or the database if only that one lacks something; [differ]: keys that are not the same in all three. */
+    class Check(val here: Counts, val copy: Counts, val differ: Int, val failures: Int)
+
+    /** Writes what waits, reads both files again and compares them. Slow; null: this store is not the source yet, or a file cannot be read. */
+    fun check(): Check? {
+        load()
+        synchronized(disk) {
+            write(); writeSecond()
+            val now = state.value
+            if (!now.moved) return null
+            val main = attemptTo("check") { files.read() }?.keys ?: return null
+            val copy = attemptTo("check") { files.readSecond() }?.first.orEmpty()
+            fun off(found: Map<String, Found>) = now.values.filter { (key, v) -> found[key]?.value != v }.keys
+            val shown = if (off(copy).isEmpty() && off(main).isNotEmpty()) main else copy
+            return Check(counts { now.values[it]?.text }, counts { shown[it]?.text }, (off(main) + off(copy)).size, failures)
+        }
+    }
+
+    private fun counts(text: (String) -> String?): Counts {
+        fun records(key: String) = text(key)?.let { WebMapper.map(key, it).count } ?: 0
+        return Counts(records(WebKeys.FAVOURITES), records(WebKeys.RECENT), records(WebKeys.POSITIONS), (WebKeys.ALL - WebKeys.KEPT).count { text(it) != null })
+    }
+
     // ---------------------------------------------------------------- reading
 
-    internal fun load() { if (!loaded) synchronized(disk) { if (!loaded) { second = attemptTo("second") { files.readSecond() }; read(); loaded = true; later(0) { files.dropKept() } } } }
+    internal fun load() { if (!loaded) synchronized(disk) { if (!loaded) { second = attemptTo("second") { files.readSecond() }; read(); loaded = true; later(0, ::dropKept) } } }
+    private fun dropKept() { synchronized(disk) { if (reachable) attempt("kept") { files.dropKept() } } }
 
     /** The database and what the second file held at the start become the state; what was changed in between is applied to that as a difference. */
     private fun read() {
@@ -173,6 +217,7 @@ class LibraryStore internal constructor(
             }
             val all = found.values + own
             state.value = Library(all, found.moved)
+            if (found.moved) onChange(all.mapValues { it.value.revision })
             // what 3.12 left is not touched before the page has spoken, but what was put together from a damaged file is written down
             if (main != null) dirty += if (found.moved || aside != null) all.keys.filter { main.keys.getValue(it).value != all[it] } else own.keys
             behind = all.any { (key, v) -> second?.first?.get(key)?.value != v }
@@ -256,6 +301,7 @@ class LibraryStore internal constructor(
         state.value = Library(state.value.values + new, moved)
         dirty += new.keys
         behind = true
+        if (moved) onChange(new.mapValues { it.value.revision })
     }
 
     /** Work done before the page has spoken: its copy does not know of it and must not undo it. */
@@ -273,7 +319,7 @@ class LibraryStore internal constructor(
 
     private fun <T> attemptTo(place: String, work: () -> T): T? = try { damaged = false; work() } catch (e: Throwable) { damaged = isDamage(e); trouble = true; report(place, e); null }
     private fun attempt(place: String, work: () -> Unit): Boolean = attemptTo(place) { work(); true } ?: false
-    private fun report(place: String, e: Throwable) { try { onFailure(place, e) } catch (_: Throwable) { /* the report must not break the store */ } }
+    private fun report(place: String, e: Throwable) { failures++; try { onFailure(place, e) } catch (_: Throwable) { /* the report must not break the store */ } }
 
     companion object {
         /** What localStorage itself can hold, in UTF-16 units. */
@@ -281,15 +327,15 @@ class LibraryStore internal constructor(
         private const val SECOND_AFTER = 2_000L
         private const val RETRY_AFTER = 30_000L
 
-        /** One per process, instead of [WebMirror]. `onFailure` as there: the exception's message may quote the user's data. */
-        internal fun open(context: Context, name: String = BitikDatabase.FILE, onFailure: (place: String, error: Throwable) -> Unit): LibraryStore {
+        /** One per process. `onFailure` hears where something failed and with which exception. Its message may quote the user's data: never record it. */
+        fun open(context: Context, name: String = BitikDatabase.FILE, onFailure: (place: String, error: Throwable) -> Unit): LibraryStore {
             val app = context.applicationContext
             val worker = Executors.newSingleThreadScheduledExecutor { work ->
-                Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); work.run() }, "bitik-store").apply { isDaemon = true }
+                Thread(work, "bitik-store").apply { isDaemon = true }
             }
             val files = StoreFiles(app.getDatabasePath(name), File(app.filesDir, "$name.copy"), File(app.noBackupFilesDir, "$name.aside"), { BitikDatabase.open(app, it.path, keepDamaged = true) }, ::PhonePlainFile)
             return LibraryStore(files, { ms, work -> worker.schedule(work, ms, TimeUnit.MILLISECONDS) }, System::currentTimeMillis, onFailure)
-                .also { store -> worker.execute { store.load() } }
+                .also { store -> worker.execute { store.load(); Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) } }          // the first page waits for the reading; the writing after it waits for the page
         }
     }
 }

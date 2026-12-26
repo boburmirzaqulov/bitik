@@ -28,13 +28,17 @@ internal class StoreFiles(
 
     private var database: BitikDatabase? = null
     private var lastSnapshot = 0L
+    /** Texts of a page that this version could not read, by key, and when they were put away ([write]). */
+    private var unread: Map<String, Long> = emptyMap()
     private val dao get() = (database ?: open(main).also { database = it }).mirror()
 
     fun close() { val d = database; database = null; d?.close() }
 
     fun read(): Main {
-        val main = read(dao.facts().associate { it.name to it.value }) { key -> dao.load(key)?.original() }
+        val facts = dao.facts().associate { it.name to it.value }
+        val main = read(facts) { key -> dao.load(key)?.original() }
         lastSnapshot = main.snapshot
+        unread = WebKeys.KEPT.mapNotNull { key -> facts["unread:$key"]?.takeIf { it > 0 }?.let { key to it } }.toMap()
         return main
     }
 
@@ -53,16 +57,19 @@ internal class StoreFiles(
 
     /**
      * All or nothing. [before] is there only until the page has spoken; after that nothing beside the lists is needed any more.
-     * [whole]: with this the file has every key.
+     * [whole]: with this the file has every key. [strange]: what a page had under a key and could not be read, not all of it at least:
+     * put away as it is for a month, a later version may make something of it.
      */
-    fun write(values: Map<String, Value>, isSource: Boolean, before: BeforeTheMove, whole: Boolean) {
+    fun write(values: Map<String, Value>, isSource: Boolean, before: BeforeTheMove, whole: Boolean, strange: Map<String, String> = emptyMap()) {
         val changes = values.map { (key, v) -> ContentChange.between(key, dao.load(key), v.text?.let { content(key, it) }) } +
-            if (isSource) (WebKeys.KEPT.map { it + MirrorStore.BESIDE } + BEFORE).map { ContentChange(it, null) } else listOf(ContentChange(BEFORE, ValueRow(BEFORE, text(before), false)))
+            (if (isSource) (WebKeys.KEPT.map { it + MirrorStore.BESIDE } + BEFORE).map { ContentChange(it, null) } else listOf(ContentChange(BEFORE, ValueRow(BEFORE, text(before), false)))) +
+            strange.map { (key, text) -> StoredText.of(text.take(WebKeys.MAX_TEXT)).let { ContentChange(key + UNREAD, ValueRow(key + UNREAD, it.stored, it.quoted)) } }
         val facts = values.flatMap { (key, v) -> listOf(InfoRow("rev:$key", v.revision), InfoRow("sum:$key", sum(key, v))) } +
-            if (whole) listOf(InfoRow(WHOLE, 1)) else emptyList()
+            (if (whole) listOf(InfoRow(WHOLE, 1)) else emptyList()) + strange.keys.map { InfoRow("unread:$it", clock()) }
         step("begin")
         dao.writeAll(changes.filterNotNull(), facts + InfoRow(SOURCE, if (isSource) lastSnapshot else ASK_THE_PAGE), step)
         step("committed")
+        unread = unread + strange.mapValues { clock() }
     }
 
     /** null if the text fits neither into rows nor beside them: then only the second file has it, and the digest here says that something is missing. */
@@ -191,6 +198,9 @@ internal class StoreFiles(
     fun dropKept() {
         val kept = File(aside.path + ".kept")
         if (kept.lastModified() in 1 until clock() - MONTH) kept.deleteRecursively()
+        val old = unread.filterValues { it < clock() - MONTH }.keys
+        if (old.isNotEmpty()) dao.writeAll(old.map { ContentChange(it + UNREAD, null) }, old.map { InfoRow("unread:$it", 0) }) {}
+        unread = unread - old
     }
 
     /** Has the present file, whole, all that can be read in the one set aside earlier? Then it is the fuller one, although it is broken now. */
@@ -213,6 +223,7 @@ internal class StoreFiles(
         private const val MONTH = 30 * 24 * 3600 * 1000L
         private const val ASK_THE_PAGE = -1L
         private const val BEFORE = "#before"
+        const val UNREAD = "#unread"
         private const val TOGETHER = "1 together"
 
         fun sum(key: String, v: Value): Long = digest("$key ${v.revision} " + if (v.text == null) "" else "=" + v.text).toULong(16).toLong()

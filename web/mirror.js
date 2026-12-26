@@ -16,7 +16,7 @@
    LISTS and OBJECTS hold records, which are counted; any other key counts as one. */
 const FAVS = 'bitik.fav.v1', RECENTS = 'bitik.recent.v1', PLACES = 'bitik.pos.v1', THUMBS = 'bitik.thumbs.v1';
 const LISTS = [FAVS, RECENTS], OBJECTS = [PLACES, THUMBS];
-const KEYS = LISTS.concat(OBJECTS, ['bitik.lang', 'bitik.theme', 'bitik.night', 'bitik.awake', 'bitik.thumbs', 'bitik.read', 'bitik.readsize', 'bitik.fullHint']);
+const KEYS = LISTS.concat(OBJECTS, ['bitik.lang', 'bitik.theme', 'bitik.night', 'bitik.awake', 'bitik.thumbs', 'bitik.read', 'bitik.readsize', 'bitik.fullHint', 'bitik.fav.gone']);
 const MAX = 512 * 1024;              // UTF-16 units, 1 MB: nothing longer crosses the bridge (MAX_TEXT in :core:data)
 const N = window.BitikAndroid;
 let LS = null; try { LS = window.localStorage; } catch (e) { /* storage switched off: nothing to copy */ }

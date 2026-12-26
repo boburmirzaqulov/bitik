@@ -19,7 +19,11 @@ internal object Records {
     private val LISTS = setOf(WebKeys.RECENT, WebKeys.FAVOURITES)
     private val OBJECTS = setOf(WebKeys.POSITIONS, WebKeys.THUMBNAILS)
 
-    fun isReadable(key: String, text: String) = (key !in LISTS && key !in OBJECTS) || WebMapper.isWhole(key, text, orEmpty = true)
+    fun isReadable(key: String, text: String) = when (key) {
+        in LISTS, in OBJECTS -> WebMapper.isWhole(key, text, orEmpty = true)
+        WebKeys.GONE -> JsonText.items(text)?.all { JsonText.string(it) != null } == true
+        else -> true
+    }
 
     /** [current] after somebody who had read [old] (null: that is not known; "": there was nothing) wrote [new], null for removed. */
     fun changed(key: String, current: String?, old: String?, new: String?, now: Long): String? {
@@ -27,6 +31,7 @@ internal object Records {
         val text = when (key) {
             in LISTS -> text(withChange(list(current), before?.let(::list), list(new), now, if (key == WebKeys.RECENT) RECENT_MAX else Int.MAX_VALUE))
             in OBJECTS -> text(withChange(byKey(current), before?.let(::byKey), byKey(new), now, if (key == WebKeys.POSITIONS) POSITIONS_MAX else PICTURES_MAX))
+            WebKeys.GONE -> { val had = ids(before); val has = ids(new); return idsText(ids(current) - (had - has) + (has - had)) }
             else -> return new
         }
         return text.takeIf { new != null || it.length > 2 }
@@ -36,7 +41,8 @@ internal object Records {
     fun merged(page: Map<String, String>, native: Map<String, String>, now: Long, done: BeforeTheMove = BeforeTheMove()): Map<String, String> {
         val all = migrate(copyOf(page), copyOf(native), now, done)
         val texts = mapOf(WebKeys.RECENT to text(all.recent), WebKeys.FAVOURITES to text(all.favourites), WebKeys.POSITIONS to text(all.positions), WebKeys.THUMBNAILS to text(all.pictures))
-        return all.settings + texts.filterKeys { it in page || it in native }
+        val gone = idsText(ids(page[WebKeys.GONE]) + ids(native[WebKeys.GONE]))          // whoever deletes a copy asks the list first
+        return all.settings + texts.filterKeys { it in page || it in native } + if (gone == null) emptyMap() else mapOf(WebKeys.GONE to gone)
     }
 
     /** [good] and the records that only the doubtful [other] has. What both have is never taken from the doubtful one, nor is a setting. */
@@ -55,8 +61,11 @@ internal object Records {
 
     private fun copyOf(texts: Map<String, String>) = LibraryCopy(
         list(texts[WebKeys.RECENT]), list(texts[WebKeys.FAVOURITES]), byKey(texts[WebKeys.POSITIONS]), byKey(texts[WebKeys.THUMBNAILS]),
-        texts.filterKeys { it !in LISTS && it !in OBJECTS },
+        texts.filterKeys { it !in LISTS && it !in OBJECTS && it != WebKeys.GONE },
     )
+
+    private fun ids(text: String?): Set<String> = JsonText.items(text.orEmpty()).orEmpty().mapNotNullTo(LinkedHashSet(), JsonText::string)
+    private fun idsText(ids: Set<String>): String? = if (ids.isEmpty()) null else ids.joinToString(",", "[", "]", transform = JsonText::quote)
 
     private fun list(text: String?): List<Entry<String>> = JsonText.readable(text.orEmpty(), '[').mapNotNull { (_, raw) ->
         val f = JsonText.fields(raw).orEmpty()

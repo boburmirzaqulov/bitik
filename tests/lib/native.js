@@ -40,7 +40,7 @@ function digest(text) {
   return [a, b].map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
 }
 const LISTS = ['bitik.recent.v1', 'bitik.fav.v1'], MAPS = ['bitik.pos.v1', 'bitik.thumbs.v1'];
-const COPIED = [...LISTS, ...MAPS, 'bitik.lang', 'bitik.theme', 'bitik.night', 'bitik.awake', 'bitik.thumbs', 'bitik.read', 'bitik.readsize', 'bitik.fullHint'];          // WebKeys.ALL
+const COPIED = [...LISTS, ...MAPS, 'bitik.lang', 'bitik.theme', 'bitik.night', 'bitik.awake', 'bitik.thumbs', 'bitik.read', 'bitik.readsize', 'bitik.fullHint', 'bitik.fav.gone'];          // WebKeys.ALL
 function recordsOf(key, text) {
   if (!LISTS.includes(key) && !MAPS.includes(key)) return 1;
   try { const v = JSON.parse(text); return v && typeof v === 'object' && Array.isArray(v) === LISTS.includes(key) ? Object.keys(v).length : 0; } catch { return 0; }

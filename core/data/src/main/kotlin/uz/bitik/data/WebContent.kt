@@ -9,8 +9,10 @@ internal object WebKeys {
     const val FAVOURITES = "bitik.fav.v1"
     const val POSITIONS = "bitik.pos.v1"
     const val THUMBNAILS = "bitik.thumbs.v1"
+    /** The folders of private copies whose favourite was taken off and that are not deleted yet: a list of ids (GKEY in web/index.html). */
+    const val GONE = "bitik.fav.gone"
 
-    val ALL: Set<String> = setOf(RECENT, FAVOURITES, POSITIONS, THUMBNAILS) + WebSetting.entries.map { it.key }
+    val ALL: Set<String> = setOf(RECENT, FAVOURITES, POSITIONS, THUMBNAILS, GONE) + WebSetting.entries.map { it.key }
 
     /** What only the user can make again: these are never given up for a text that cannot be read. The pictures can be drawn again. */
     val KEPT: Set<String> = setOf(RECENT, FAVOURITES, POSITIONS)
