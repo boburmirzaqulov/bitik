@@ -10,11 +10,13 @@
      ['focus', selector]      put the focus there (use with keepFocus)
      ['press', selector, key] press a key in a field
      ['wait', selector]       wait until it is visible
+     ['top', selector]        scroll that part to its top: a tap on something low on a small screen has moved it
      ['text', selector, text] put another text in the place of the element's only one: for what a layout does with a text the app
-                              has none of (a hyphen where the line ends). Last, and the target's expect names the new text
+                              has none of (a hyphen where the line ends), or for one that is another on each machine. Last, and the target's expect names the new text
    seed        'lists' (recent files and favourites, below) or 'empty' (the first run)
    lists       with seed 'lists': lists that take the place of those of the same key
    end         the selector of a scrolling part that is shown scrolled to its end
+   mono        true: this state shows text of a fixed width; it is drawn with Android's font for that (fonts/DroidSansMono.ttf)
    keepFocus   leave the focus where the steps put it. Otherwise it is dropped, so pieces are measured at rest.
 
    A target:
@@ -86,6 +88,16 @@ const HYPHEN = {          // the same in the previews (Sheets.kt)
   cancel: 'Bekor qiliş, 2026-yil qolsin', save: 'Saqlaş, 2026-yil uçun'
 };
 
+/* What the Diagnostika sheet says, in place of what it says about the machine that takes the pictures. The previews have the same phone and the
+   same errors (Screens.kt), from which :feature:home writes this text; that it writes what the page would is diag.test.js's matter. */
+const VERSION = ['text', '.s-ver span:first-child', 'Bitik 3.14.0'];          // not this build's: each release would make the previews wrong
+const PHONE_LINES = 'Bitik 3.14.0 (57)\nAndroid 15 (API 35) · Google Pixel 8\nWebView com.google.android.webview 143.0.7499.34\nLocale uz-UZ · UI uz · 412×892 @2.63\nŞrift ölçami: 100%\nTime 2026-03-12 15:30 UTC+05:00\n\n';
+const ERROR = { t: Date.parse(NOW) - 5e6, l: Date.parse(NOW) - 5e6, n: 1, p: 'index', k: 'caught', w: 'pdf.open', e: 'TypeError', m: 'x is not a function', s: '', x: '', v: '3.14.0' };
+const DIAGNOSIS = {
+  clean: PHONE_LINES + 'Page errors: 0\n\nAndroid errors: 0',
+  errors: PHONE_LINES + 'Page errors: 2\n#1 2026-03-12 14:06:40 ×12 (last 15:29:59) · index · pdf.open · caught · pdf .pdf 1-10 MB · v3.14.0\nTypeError: undefined is not a function (reading getPage)\n  at openDocument (index.html:2210:14)\n  at async pdfjs/pdf.min.js:1:104822\n#2 2026-03-11 09:12:30 · index · window · error · v3.14.0\nError\n\n'
+    + 'Android errors: 1\n#1 2026-03-10 18:00:05 · MainActivity · renderer · crash · docx .docx 100 KB-1 MB · v3.13.0\nRenderProcessGone: didCrash=false\n  at uz.bitik.muharrir.MainActivity.open(MainActivity.java:469)'
+};
 const STATES = {
   'home': { seed: 'lists', steps: [['wait', '#recent .rrow']] },
   'home-search': { seed: 'lists', keepFocus: true, steps: [['click', '#hq'], ['fill', '#hq', 'şartnoma']] },
@@ -108,7 +120,11 @@ const STATES = {
   'home-end': { seed: 'lists', lists: { 'bitik.recent.v1': LONG_LIST }, end: '#hMain', steps: [['wait', '#recent .rrow']] },
   'home-name': { seed: 'lists', steps: [['hold', '#recent .rrow[data-i="1"] .rmain'], ['click', '.act-sheet [data-a="ren"]'], ['wait', '.vdlg #fnIn']] },
   'first-run': { seed: 'empty', steps: [['wait', '#hFirst']] },
-  'settings': { seed: 'lists', steps: [['click', '#setBtn'], ['wait', '#awakeSw']] },
+  'settings': { seed: 'lists', steps: [['click', '#setBtn'], ['wait', '#awakeSw'], VERSION] },
+  'settings-end': { seed: 'lists', end: '#setMain', steps: [['click', '#setBtn'], ['wait', '#awakeSw'], VERSION] },
+  'settings-language': { seed: 'lists', steps: [['click', '#setBtn'], ['click', '#langRow'], ['wait', '.bk-langmenu'], VERSION] },
+  'diagnostics': { seed: 'lists', lists: { 'bitik.errlog.v1': [ERROR] }, mono: true, steps: [['click', '#setBtn'], ['click', '#diagBtn'], ['wait', '.diag [data-sync]:not([hidden])'], ['top', '#setMain'], ['text', '.diag-text', DIAGNOSIS.errors], VERSION] },
+  'diagnostics-clean': { seed: 'lists', mono: true, steps: [['click', '#setBtn'], ['click', '#diagBtn'], ['wait', '.diag [data-sync]:not([hidden])'], ['top', '#setMain'], ['text', '.diag-text', DIAGNOSIS.clean], VERSION] },
   'settings-keys': { seed: 'lists', keepFocus: true, steps: [['click', '#setBtn'], ['press', '#setBack', 'Tab'], ['wait', '#langRow:focus-visible']] },
   'settings-keys-switch': { seed: 'lists', keepFocus: true, steps: [['click', '#setBtn'], ['press', '#nightSw', 'Tab'], ['wait', '#awakeSw:focus-visible']] },
   'settings-on': { seed: 'lists', steps: [['click', '#setBtn'], ['click', '#awakeSw'], ['wait', '#awakeSw[aria-checked="true"]']] },
@@ -142,7 +158,7 @@ const NARROW = 'its move puts a cover of 226.5 px a hair before a whole pixel, w
 const DIALOG_ALONE = ['#viewer', '#pgPill'];
 const LONG = 'Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).pptx', HINT = 'Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi.';
 /* What can lie over the home page: it covers what is under it, and that has no box of its own in the picture then. */
-const SCREEN = { native: true, screen: true, over: ['#hFab>button', '.toast', '.dlg-back'] };
+const SCREEN = { native: true, screen: true, over: ['#hFab>button', '.toast', '.dlg-back', '.bk-langmenu'] };
 const TARGETS = {
   // whole screens
   'screen-home':      { ...SCREEN, state: 'home', sel: '#homePane', expect: ['Bitik', 'Tanlanganlar', 'Bugun', 'Eslatma.txt'], langs: ['uzc', 'ru', 'en'] },          // (kaa: its captions need a font of the phone)
@@ -153,6 +169,11 @@ const TARGETS = {
   'screen-first':     { ...SCREEN, asPicture: ['.h-tiles i'], state: 'first-run', sel: '#homePane', expect: ['Birinçi faylni oçing', 'DOCX'], langs: ['uzc', 'ru', 'en'] },          // the sheets: two lie over each other askew, and the shadow under each is as dark as its border
   'screen-end':       { ...SCREEN, state: 'home-end', sel: '#homePane', expect: ['Keça', 'Buyruq 14.pdf'] },          // the last row over the floating buttons
   'screen-sheet':     { ...SCREEN, state: 'home-sheet', sel: 'body', expect: ['Shartnoma.docx', 'Röyxatdan öçiriş'] },
+  'screen-settings':  { ...SCREEN, state: 'settings', sel: '#settings', expect: ['Sozlamalar', 'Tizimga mos', 'Yoruğ', 'Tungi', 'Ekran öçmasin'], langs: ['uzc', 'ru', 'en'] },
+  'screen-settings-end': { ...SCREEN, state: 'settings-end', sel: '#settings', expect: ['Ilova haqida', 'Diagnostika', 'internetga ulanmaydi'] },
+  'screen-language':  { ...SCREEN, state: 'settings-language', sel: 'body', expect: ['Ilova tili', 'Özbekça', 'Русский', 'English'] },          // under its row, at the row's right edge
+  'screen-diagnostics': { ...SCREEN, state: 'diagnostics', sel: 'body', expect: ['Diagnostika', 'Page errors: 2', 'Nusxalaş', 'Tozalaş', 'Yopiş'], langs: ['uzc', 'ru', 'en'] },          // the text is cut and scrolls in its box; the buttons in every language's lines
+  'screen-diagnostics-clean': { ...SCREEN, state: 'diagnostics-clean', sel: 'body', expect: ['Hozirça heç qanday xato yozilmagan.', 'Page errors: 0'] },
   'screen-name':      { ...SCREEN, state: 'home-name', sel: 'body', expect: ['Nomini özgartiriş', 'Saqlaş'] },
   // home
   'icon-btn':         { native: true, oneSize: NO_TEXT, state: 'home', sel: '#setBtn', expect: { label: 'Sozlamalar' } },
@@ -194,6 +215,7 @@ const TARGETS = {
   'action-sheet':     { native: true, state: 'home-sheet', sel: '.act-sheet', expect: ['Shartnoma.docx', 'Nomini özgartiriş', 'Bekor qiliş'], hide: ['#home'], atEdge: true, move: { sel: '.act-sheet', style: { marginBottom: '90px' } } },          // four rows of 136.5 px
   'settings-card-rows': { native: true, whole: true, state: 'settings', sel: '#setMain>.s-card:nth-of-type(4)', expect: ['Maxfiylik siyosati', 'Litsenziyalar', 'Diagnostika'] },          // three rows of 136.5 px
   // the keyboard's focus ring.
+  'settings-choice':  { native: true, whole: true, state: 'settings', sel: '#setMain>.s-seg', expect: ['Tizimga mos', 'Yoruğ', 'Tungi'], langs: ['uzc', 'ru', 'en'] },          // beside each other, and with larger text under each other
   'settings-row-focus': { native: true, oneSize: RING('settings-card'), state: 'settings-keys', sel: '#setMain>.s-card:nth-child(1)', expect: ['Ilova tili'] },          // the card's round corners cut the ring's off
   'switch-row-focus': { native: true, oneSize: RING('switch-row-off'), state: 'settings-keys-switch', sel: '#awakeSw', expect: ['Ekran öçmasin'] },          // the ring covers the row's line
   'name-dialog-keys': { native: true, wholeTop: true, oneSize: RING('name-dialog'), state: 'name-dialog-keys', sel: '.vdlg', expect: ['Tanlanganlarga qöşiş', 'Bekor qiliş', 'Saqlaş'], hide: DIALOG_ALONE, atEdge: true },          // the ring around a button

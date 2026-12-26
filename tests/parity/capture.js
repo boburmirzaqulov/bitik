@@ -35,6 +35,7 @@ const STEPS = {
     const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), l = []; while (w.nextNode()) if (w.currentNode.data.trim()) l.push(w.currentNode);
     if (l.length !== 1) throw new Error(`the element has ${l.length} texts, not one`); l[0].data = s;
   }, s),
+  top: (n, sel) => n.page.locator(sel).evaluate(e => { e.scrollTop = 0; }),
   wait: (n, sel) => n.page.waitForSelector(sel, { state: 'visible' })
 };
 
@@ -75,6 +76,11 @@ async function reach(browser, stateName, { width, lang, dpr = DPR }) {
     const s = new CSSStyleSheet(); s.replaceSync('*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}');
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
   });
+  // Android's font of `monospace`, which this machine lacks: the previews' renderer has the same file (fonts/, README)
+  if (st.mono) await page.evaluate(async b64 => {
+    const f = new FontFace('Droid Sans Mono', Uint8Array.from(atob(b64), c => c.charCodeAt(0))); document.fonts.add(await f.load());
+    const s = new CSSStyleSheet(); s.replaceSync(':root{--mono:"Droid Sans Mono"!important}'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
+  }, fs.readFileSync(path.join(__dirname, 'fonts', 'DroidSansMono.ttf')).toString('base64'));
   for (const [verb, ...args] of st.steps) await STEPS[verb](n, ...args);
   await atRest(page);
   await page.evaluate(keep => {
@@ -217,6 +223,8 @@ async function main(argv) {
         await setPhone(page, +text / 100, { android: T.ANDROID });          // as the phone's own setting does it, with Android's sizes: web/textsize.js
         // scrolled as far as it goes, again at every text size: the page is longer then
         const end = T.STATES[list[0][1].state].end; if (end) await page.locator(end).evaluate(e => { e.scrollTop = e.scrollHeight; });
+        // a sheet that writes its text again for the new size (Diagnostika) gets the state's own again
+        for (const [verb, ...args] of T.STATES[list[0][1].state].steps) if (verb === 'text') await STEPS.text(n, ...args);
         await atRest(page);
         for (const [id, target, v] of list) if (v.scheme + ' ' + v.text === look) {
           try { const o = await shoot(page, cdp, id, target, v); if (o) odd.push(o); done++; }

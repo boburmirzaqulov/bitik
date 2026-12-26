@@ -18,6 +18,8 @@ module.exports = {
   flatShare: 0.003, flatMinPx: 40,
   // a whole screen only: a colour on less than this share may be one band of a shadow, if the other picture is within shadowSteps.pass of it there
   bandShare: 0.02,
+  // and on less than this, if it is within one step there: under a dark scrim a shadow has so few shades that each is a wide band
+  wideBandShare: 0.05,
 
   // LETTERS. What is left of a letter after laying the two over each other: the largest mean difference in coverage (0–1) of
   // any 3 × 3 pixels. Noise 0.14 (of 1266 letters), error 0.75 (the least of 60 wrong, missing or altered letters);
@@ -49,6 +51,10 @@ module.exports = {
   boxCentrePx: { pass: 0.75, review: 1.5 },
   // Corner radius, dp, from the area a corner leaves empty. Noise 0.4, error (1 dp) 0.95.
   radiusDp: { pass: 0.45, review: 0.85 },
+  // Measured so only where the box differs from its ground by this many steps: a menu's border in its own shadow, 9 steps, came out 0.9 dp off.
+  cornerSteps: 16,
+  // A drawing or a corner that lies on the other with no more than this left over has not moved.
+  stillRest: 0.03,
   // A corner too faint to be measured that way is laid over the other like a drawing. Noise 0.22, error 0.49.
   cornerRest: { pass: 0.27, review: 0.4 },
   // Border thickness, px. Noise 0.3 (on a circle), error (`1.dp` for a CSS "1px") 0.7–1.0.

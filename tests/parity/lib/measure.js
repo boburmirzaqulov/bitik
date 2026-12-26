@@ -39,13 +39,13 @@ function checkFills(W, N, area, declared = new Set(), blended = false, skip = nu
   /* A whole screen has room for shadows, and one is a ramp whose steps are bands of one colour, each larger than a flat colour needs to be to
      count. Where a band ends is a matter of rounding, so such a colour is asked for pixel by pixel: where one picture has it, the other is no
      further from it than two shadows may be. Only narrow ones: a ground, or what a dialog's scrim makes of it, covers more and must be the very colour. */
-  const band = (k, web) => { const [P, Q] = web ? [W, N] : [N, W]; let n = 0, off = 0;
-    for (let y = area.y; y < area.y + area.h; y++) for (let x = area.x; x < area.x + area.w; x++) if (key(P.data, (y * P.w + x) * 4) === k) { n++; if (steps(at(P, x, y), at(Q, x, y)) > TH.shadowSteps.pass) off++; }
-    return n < TH.bandShare * area.w * area.h && off < n / 4; };
+  const band = (k, web, wide = false) => { const [P, Q] = web ? [W, N] : [N, W]; let n = 0, off = 0;
+    for (let y = area.y; y < area.y + area.h; y++) for (let x = area.x; x < area.x + area.w; x++) if (key(P.data, (y * P.w + x) * 4) === k) { n++; if (steps(at(P, x, y), at(Q, x, y)) > (wide ? 1 : TH.shadowSteps.pass)) off++; }
+    return n < (wide ? TH.wideBandShare : TH.bandShare) * area.w * area.h && off < n / 4; };
   if (!big(a).length || !big(b).length) return [{ name: 'fills', verdict: 'FAIL', web: big(a).length + ' flat colours', native: big(b).length + ' flat colours', delta: '', note: 'no flat colour to compare: is this the right picture?' }];
   for (const [from, to, web] of [[a, b, true], [b, a, false]]) for (const k of big(from)) {
     if (letters(k)) continue;
-    if (screen && !declared.has(hex(unkey(k))) && band(k, web)) continue;
+    if (screen && !declared.has(hex(unkey(k))) && (band(k, web) || band(k, web, true))) continue;
     const mine = hex(unkey(k)), here = from.get(k), there = to.get(k) || 0;
     if (there >= here / 4) { if (web) out.push({ name: 'fill', verdict: 'PASS', web: mine, native: mine, delta: 'equal' }); continue; }
     if (there) { out.push({ name: 'fill', verdict: 'FAIL', web: `${mine} on ${web ? here : there} px`, native: `${mine} on ${web ? there : here} px`, delta: 'area', note: 'the same colour covers far less in one of the pictures' }); continue; }
@@ -156,6 +156,8 @@ function lay(W, N, a, b, reach) {
   let span = 0; const maps = [0, 1, 2].map(c => { const m = map(W, a, c), lo = m.v.reduce((s, v) => Math.min(s, v), 255), hi = m.v.reduce((s, v) => Math.max(s, v), 0); span = Math.max(span, hi - lo); return [m, map(N, b, c), lo]; });
   if (span < 6) return { missing: 'web' };
   for (const [m, n, lo] of maps) for (const k of [m, n]) for (let i = 0; i < k.v.length; i++) k.v[i] = (k.v[i] - lo) / span;
+  // Equal where it lies, to its very edge: it has not moved. Asked first, for stripes (a flag) look the same wherever they are moved along themselves.
+  const still = Math.max(...maps.map(([m, n]) => differ(m, n, 0, 0, { x: 0, y: 0, w: a.w, h: a.h }, true).max)); if (still <= TH.stillRest) return { dx: 0, dy: 0, rest: still };
   let best = null; const e = Math.ceil(reach), win = { x: e, y: e, w: a.w - 2 * e, h: a.h - 2 * e };
   const near = (cx, cy, r, step) => { for (let dy = cy - r; dy <= cy + r + 1e-9; dy += step) for (let dx = cx - r; dx <= cx + r + 1e-9; dx += step) { if (Math.max(Math.abs(dx), Math.abs(dy)) > reach) continue; let sum = 0; for (const [m, n] of maps) sum += differ(m, n, dx, dy, win).sum; if (!best || sum < best.sum) best = { sum, dx, dy }; } };
   near(0, 0, reach, reach > 1 ? 1 : 0.5); near(best.dx, best.dy, 0.5, 0.25);
@@ -237,7 +239,7 @@ function side(img, b, which, outsideAt, want, r, out = 5) {
 /** The radius of a corner, dp, from the area it leaves empty: (1 − π/4) r². cx, cy: the box's corner; dx, dy: the way inwards. */
 function corner(img, cx, cy, dx, dy, size, dpr) {
   if (!inside(img, cx, cy) || !inside(img, cx + dx * size, cy + dy * size)) return NaN;
-  const o = at(img, cx, cy), edge = at(img, cx + dx * size, cy), C = steps(edge, o); if (C < 8) return NaN;
+  const o = at(img, cx, cy), edge = at(img, cx + dx * size, cy), C = steps(edge, o); if (C < TH.cornerSteps) return NaN;
   let empty = 0;
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) { const c = Math.min(1, steps(at(img, cx + dx * i, cy + dy * j), o) / C); empty += 1 - c; if (c >= 0.5) break; }
   // an edge on a fraction of a pixel leaves that fraction empty in every line: not the corner's doing
@@ -299,8 +301,9 @@ function checkBox(W, N, node, px, dpr, blend, name, room, on, centres) {
     centres.set(node, own); centres.set(node.box, by);
     out.unshift({ name: name + ' edges', ...graded([m, off], [TH.boxPx, TH.boxCentrePx]), web: '', native: moved.map(([k, v]) => Number.isNaN(v) ? k + ' no edge' : `${k} ${f1(v)}`).join(' ') + ' px', delta: Number.isNaN(m) ? 'missing' : f1(m) + ' px', off, note: off > TH.boxCentrePx.pass ? `moved by ${f1(off)} px on the box it lies on` : '' }); }
   if (node.background) {          // its own fill, however small the box is in the picture: the most frequent colour well inside
-    const fillOf = (img, q) => { const m = new Map(); for (let y = q.y + 4; y < q.y + q.h - 4; y++) for (let x = q.x + 4; x < q.x + q.w - 4; x++) if (inside(img, x, y)) { const k = key(img.data, (y * img.w + x) * 4); m.set(k, (m.get(k) || 0) + 1); } const l = [...m].sort((u, v) => v[1] - u[1]); return l.length ? unkey(l[0][0]) : null; };
-    const p = fillOf(W, b), q = fillOf(N, bn), want = parse(node.background);
+    const fillOf = (img, q) => { const m = new Map(); for (let y = q.y + 4; y < q.y + q.h - 4; y++) for (let x = q.x + 4; x < q.x + q.w - 4; x++) if (inside(img, x, y)) { const k = key(img.data, (y * img.w + x) * 4); m.set(k, (m.get(k) || 0) + 1); } const l = [...m].sort((u, v) => v[1] - u[1]); return { most: l.length ? unkey(l[0][0]) : null, all: m }; };
+    // the most frequent colour in there, or one that covers as much of it as in the web picture: half of a box may be of another colour (a knob, a dialog on its scrim)
+    const w = fillOf(W, b), n = fillOf(N, bn), p = w.most, k0 = p && [...w.all].sort((u, v) => v[1] - u[1])[0], q = k0 && (n.all.get(k0[0]) || 0) >= .9 * k0[1] ? p : n.most, want = parse(node.background);
     if (p && q && (seeThrough || node.filter || steps(p, want.rgb) <= 1)) { const d = steps(p, q); out.push({ name: name + ' fill', ...graded(d, seeThrough || node.filter ? TH.blendSteps : TH.colorSteps), web: hex(p), native: hex(q), delta: st(d) }); }
   }
   if (r >= 3) {
