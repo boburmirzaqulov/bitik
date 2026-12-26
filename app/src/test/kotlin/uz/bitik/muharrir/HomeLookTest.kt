@@ -43,9 +43,27 @@ class HomeLookTest {
         assertTrue(look().isNative)
     }
 
-    @Test fun `where the page has never run nothing leads to the old one, which would be a blank screen`() {
-        folder.root.listFiles()!!.forEach { it.delete() }
-        look().run { assertFalse(hasOld); assertFalse(choose(old = true)); comesUp(); assertFalse(crashed(broken)) }
+    private fun `no page has run`() = folder.root.listFiles()!!.forEach { it.delete() }
+    private fun `the native one crashes`() = look().run { assertTrue(isNative); comesUp(); assertTrue(crashed(broken)) }
+
+    /** The page is made after the first picture of the native one, so whoever is updated to it or new has none yet. */
+    @Test fun `it crashes before any page has run, the old one is shown and stays when its page runs`() {
+        `no page has run`(); `the native one crashes`()
+        look().run { assertFalse(isNative); assertFalse("asked again in the same start", isNative); pageRuns(); assertFalse(isNative) }
+        assertFalse(look().isNative); assertFalse(look().isNative); assertTrue("the next version tries again", look(51).isNative)
+        assertTrue(look().choose(old = false)); assertTrue(look().isNative)
+    }
+
+    @Test fun `it crashes and the page does not run either, so they take turns and nobody is left with a blank screen`() {
+        `no page has run`()
+        repeat(3) { `the native one crashes`(); assertFalse("the old one, on trust", look().isNative) }
+        assertTrue("its page never came: back to the native one", look().isNative); assertTrue("which works now", look().isNative)
+        assertEquals("nothing is left behind", emptyList<String>(), folder.root.list()!!.toList())
+    }
+
+    @Test fun `where the page has never run nobody can choose the old one, which would be a blank screen`() {
+        `no page has run`()
+        look().run { assertFalse(hasOld); assertFalse(choose(old = true)) }
         assertTrue(look().isNative)
         look().run { pageRuns(); pageRuns(); assertTrue(hasOld) }
         assertTrue("remembered", look(51).hasOld); assertTrue(look().choose(old = true)); assertFalse(look().isNative)
