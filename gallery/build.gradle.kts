@@ -9,11 +9,11 @@ plugins {
 
 android {
     namespace = "uz.bitik.gallery"
-    compileSdk { version = release(37) { minorApiLevel = 1 } }
+    compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() } }
     defaultConfig {
         applicationId = "uz.bitik.gallery"
-        minSdk = 24
-        targetSdk = 36
+        minSdk = libs.versions.minSdk.get().toInt()
+        targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
         versionName = "1"
     }

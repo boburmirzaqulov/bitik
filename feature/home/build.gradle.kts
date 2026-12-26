@@ -5,8 +5,8 @@ plugins {
 
 android {
     namespace = "uz.bitik.home"
-    compileSdk { version = release(37) { minorApiLevel = 1 } }          // as :core:design, whose Compose asks for it
-    defaultConfig { minSdk = 24 }
+    compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() } }          // as :core:design, whose Compose asks for it
+    defaultConfig { minSdk = libs.versions.minSdk.get().toInt() }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

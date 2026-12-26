@@ -25,13 +25,13 @@ val uploadPassword = rootProject.file("keys/parol.txt")
 
 android {
     namespace = "uz.bitik.muharrir"
-    compileSdk { version = release(37) { minorApiLevel = 1 } }          // as :core:design, whose Compose asks for it; targetSdk below decides how the app behaves
+    compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() } }          // as :core:design, whose Compose asks for it; targetSdk below decides how the app behaves
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
         applicationId = "uz.bitik.muharrir"
-        minSdk = 24
-        targetSdk = 36
+        minSdk = libs.versions.minSdk.get().toInt()
+        targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = appVersion.getProperty("VERSION_CODE").toInt()
         versionName = appVersion.getProperty("VERSION_NAME")
     }

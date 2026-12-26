@@ -6,8 +6,8 @@ plugins {
 android {
     namespace = "uz.bitik.design"
     // Compose 1.13 needs API 37.1 to compile against; what the app targets is decided in :app
-    compileSdk { version = release(37) { minorApiLevel = 1 } }
-    defaultConfig { minSdk = 24 }
+    compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() } }
+    defaultConfig { minSdk = libs.versions.minSdk.get().toInt() }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

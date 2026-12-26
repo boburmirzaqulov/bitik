@@ -1,5 +1,10 @@
 # One place for every tool and library version.
 [versions]
+# Android: compiled against (Compose 1.13 needs 37.1), the oldest that Bitik runs on, and the one whose rules it follows
+compileSdk = "37"
+compileSdkMinor = "1"
+minSdk = "24"
+targetSdk = "36"
 agp = "9.5.3"
 kotlin = "2.5.0"
 ksp = "2.3.16"
