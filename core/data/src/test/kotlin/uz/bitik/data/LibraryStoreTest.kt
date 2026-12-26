@@ -217,6 +217,12 @@ class LibraryStoreTest {
         assertEquals("""{"t":9}""", JsonText.fields(p.store.change(WebKeys.POSITIONS, was, """{"$long|100":{"t":9}}""")!!.text!!)!!["$name|100"])
     }
 
+    @Test fun `an address that is twice in a list is there once`() {
+        val twice = list(fav("a", 5), fav("b", 4), fav("a", 3))
+        assertEquals(list(fav("a", 5), fav("b", 4)), p.store.move(page(WebKeys.FAVOURITES to twice))!![WebKeys.FAVOURITES]!!.text)
+        assertEquals(list(fav("c", 6), fav("a", 5), fav("b", 4)), p.store.change(WebKeys.FAVOURITES, list(fav("a", 5), fav("b", 4)), list(fav("c", 6), fav("a", 5), fav("b", 4), fav("a", 3)))!!.text)
+    }
+
     @Test fun `a private copy is deleted only when no favourite refers to it`() {
         val own = "uz.bitik.muharrir.fav/0a/hisobot.pdf"
         settled(WebKeys.FAVOURITES to list(fav(own, 1)))

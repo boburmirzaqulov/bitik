@@ -72,7 +72,7 @@ internal object Records {
         val f = JsonText.fields(raw).orEmpty()
         val uri = JsonText.string(f["uri"])
         if (uri.isNullOrEmpty()) null else Entry(withShortName(raw, f["name"]), uri, null, JsonText.long(f["t"]), !JsonText.string(f["title"]).isNullOrEmpty())
-    }
+    }.distinctBy { it.identity }          // an address twice in a list that somebody damaged: the first one speaks, as in withChange
 
     private fun byKey(text: String?): Map<String, Entry<String>> =
         JsonText.readable(text.orEmpty(), '{').filter { it.raw.startsWith("{") }.associate { (name, raw) -> withShortName(name) to Entry(raw, time = JsonText.long(JsonText.fields(raw)?.get("t"))) }
