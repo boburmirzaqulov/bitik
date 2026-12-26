@@ -463,8 +463,9 @@ class CssDrift(private val written: WebSources, private val kotlin: (name: Strin
         if (links != listOf("""<link rel="stylesheet" href="fonts/fonts.css">""")) problems += "web/index.html: style sheets that the test does not read: $links"
         val makers = (web.scripts + ("index.html" to web.index)).mapValues { Regex("""createElement\(\s*['"`]style|new CSSStyleSheet|insertRule""").findAll(it.value).count() }.filterValues { it > 0 }
         // index.html: the styles of an opened HTML document, kept inside it (read twice: once to give the file's class names and
-        // variables names of their own, once to confine its rules to the page; then put into the page); thumbs.js: the same for its small picture
-        val known = mapOf("i18n-core.js" to 1, "index.html" to 3, "thumbs.js" to 1)
+        // variables names of their own, once to confine its rules to the page; then put into the page); thumbs.js: the same for its small picture;
+        // store.js: hides the page until it is in its language, and draws nothing
+        val known = mapOf("i18n-core.js" to 1, "index.html" to 3, "store.js" to 1, "thumbs.js" to 1)
         if (makers != known) problems += "scripts that make style sheets: $makers, known: $known; the test reads only the one in i18n-core.js"
     }
 
