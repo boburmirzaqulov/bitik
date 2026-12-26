@@ -1,4 +1,4 @@
-name: Start time of two versions (this branch: the steps of a start)
+name: "Start time of two versions (this branch: the steps of a start)"
 
 # Started by hand (Actions > this workflow > Run workflow, on the branch that holds the new version): builds an older commit
 # and the branch, and measures both on one emulator in turns, because two CI machines cannot be compared
