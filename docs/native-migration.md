@@ -383,7 +383,8 @@ ikki marta gapirgan tartiblar oddiy sinovda koʻriladi (`FrontTest`, 3000 ta tas
   `INVISIBLE` edi: bunday WebView hech narsani oldindan chizmaydi.
 - Orqadagi sahifa birinchi hujjatga oldindan tayyorlanadi (`bitikWarmUp`): eski bosh sahifa oʻz-oʻzidan shriftlarni yuklab, biror narsa chizib qoʻygan edi, native ostidagi
   sahifa esa boʻsh va birinchi PDF ~1 soniya kech ochilardi. Sahifa tayyor boʻlgach, bosh sahifaga oxirgi tegishdan 1 soniya oʻtgan boʻlsa (`WarmUp.kt`), bir marta boʻsh varaq chiziladi, roʻyxatlarda PDF boʻlsa, pdf.js va bitta
-  ishchi oqim tayyor turadi (har hujjatga yangisi). Foydalanuvchi fayli oʻqilmaydi. Xotirasi kam telefonda va Android xotira soʻraganidan keyin bu qilinmaydi.
+  ishchi oqim tayyor turadi (har hujjatga yangisi). Foydalanuvchi fayli oʻqilmaydi. Xotirasi kam telefonda va Android
+  xotira yetishmayotganini aytganidan keyin bu qilinmaydi, tayyor ishchi oqim ham yopiladi (`TRIM_MEMORY_BACKGROUND` bunga kirmaydi: u ilovadan chiqilganda doim keladi).
 - Hujjat soʻralganda native sahifa WebView chizib boʻlgach olinadi (`postVisualStateCallback`, koʻpi bilan 700 ms): orada boʻsh kadr yoʻq. 400 ms dan uzoq ochilsa, «Oçilmoqda…» chiqadi.
 - Sahifa oʻz bosh sahifasini umuman koʻrsatmaydi (`nativeHome`), faqat `documentIsShown()` va `homeIsWanted(…)` deydi. Kechikib ochilgan hujjatni `bitikHome()` yopadi;
   sahifani olib qoʻyish mumkinligini uning oʻzi aytadi (`bitikIdle()`).
@@ -408,8 +409,10 @@ oʻqiydi va unga yozadi (`store.js`), shuning uchun ular bir-biridan uzoqlasha o
 - **Ilovaning oʻzi.** Native bosh sahifa ochilayotganda (birinchi 10 soniya, undan biror narsa ochilguncha yoki ilovadan chiqilguncha) ilova xato bilan yopilsa, keyingi ochilishda eskisi chiqadi:
   Sozlamalarga yetib boʻlmaydigan sahifa odamni qamab qoʻymasin. `home.failed` ichida versiya raqami bor, keyingi versiya yana nativeʼdan boshlaydi. Jurnalda `the native home page failed as it came up`
   qatori qoladi. WebView yaratilmagani uchun yopilsa, oʻtilmaydi: eskisi busiz umuman ishlamaydi. Bitta yopilish yetarli: roʻyxatlar oʻsha ombordan keladi, qaytish ham bitta tugma.
-- **Faqat sahifa bu telefonda ishlagan boʻlsa** (`page.runs`, sahifa birinchi marta tayyor boʻlganda yoziladi). WebView juda eski boʻlsa, eski bosh sahifa boʻsh ekran, undan qaytish tugmasi ham
-  oʻsha ekranda qolib ketardi. Bunday telefonda «Eski boş sahifa» tugmasi koʻrinmaydi va xatodan keyin ham eskisiga oʻtilmaydi.
+- **Tugma faqat sahifa bu telefonda ishlagan boʻlsa chiqadi** (`page.runs`, sahifa birinchi marta tayyor boʻlganda yoziladi). WebView juda eski boʻlsa, eski bosh sahifa boʻsh ekran, undan qaytish tugmasi ham
+  oʻsha ekranda qolib ketardi. Bunday telefonda «Eski boş sahifa» tugmasi koʻrinmaydi.
+  Xatodan keyin esa eskisi bu belgisiz ham **bir marta** koʻrsatiladi: sahifa nativeʼning birinchi kadridan keyin yaratiladi, 3.13 dan yangilangan yoki yangi oʻrnatgan odamda belgi hali yoʻq.
+  Sahifa shunda ishlasa, eskisi qoladi; ishlamasa, keyingi ochilish yana native (`HomeLook.hasFailed`).
 - **WebView yoʻq boʻlsa** (Android uni yangilayotganda yoki oʻchirib qoʻyilganda) bosh sahifa turaveradi, fayl bosilganda sababi aytiladi, keyingi bosishda yana urinib koʻriladi. Eskisi tanlangan
   boʻlsa ham shu ochilishda nativeʼi chiqadi. Boshqa ilovadan kelgan faylda sababi aytiladi va oʻsha ilovaga qaytiladi.
 - **Nimani ushlamaydi:** qotib qolish (ANR), tizim kutubxonasidagi yopilish va xatosiz boʻsh ekran. U paytda Java kodi ishlamaydi, belgi qoʻyilmaydi.
