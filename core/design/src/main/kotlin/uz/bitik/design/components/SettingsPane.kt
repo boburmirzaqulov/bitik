@@ -101,10 +101,10 @@ private fun SettingsHeader(title: String, backLabel: String, onBack: () -> Unit)
     }
 }
 
-/** The caption over a group of settings (`.s-cap`), a heading for a screen reader. */
+/** The caption over a group of settings (`.s-cap`), a heading for a screen reader: on the text itself, or it would be a heading without words. */
 @Composable
 fun SettingsCaption(text: String, modifier: Modifier = Modifier) = with(BitikDimens.settings) {
-    PaddedText(text, BitikTheme.type.settingsCaption, modifier.semantics { heading() }, side = captionPaddingH, above = captionPaddingTop, below = captionPaddingBottom)
+    PaddedText(text, BitikTheme.type.settingsCaption, modifier, Modifier.semantics { heading() }, side = captionPaddingH, above = captionPaddingTop, below = captionPaddingBottom)
 }
 
 /** The last line of Settings (`.s-ver`): the app's version, and that it does not go online. */
@@ -114,9 +114,9 @@ fun SettingsVersion(text: String, modifier: Modifier = Modifier) =
 
 /** A quiet text over the whole width with its paddings, which are added to its lines before anything is rounded. */
 @Composable
-private fun PaddedText(text: String, style: TextStyle, modifier: Modifier, side: Dp, above: Dp, below: Dp = 0.dp, centred: Boolean = false) {
+private fun PaddedText(text: String, style: TextStyle, modifier: Modifier, ofText: Modifier = Modifier, side: Dp, above: Dp, below: Dp = 0.dp, centred: Boolean = false) {
     val told = remember { ExactHeight() }
-    Layout({ WrappingText(text, style, color = BitikTheme.colors.muted, centred = centred) }, modifier.inPixelRows(told)) { (it), constraints ->
+    Layout({ WrappingText(text, style, ofText, color = BitikTheme.colors.muted, centred = centred) }, modifier.inPixelRows(told)) { (it), constraints ->
         val left = side.toPx().roundToInt()
         val placed = it.measure(Constraints.fixedWidth(((constraints.maxWidth - side.toPx()).roundToInt() - left).coerceAtLeast(0)))
         val exact = above.toPx() + placed.height + below.toPx()

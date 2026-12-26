@@ -92,8 +92,8 @@ internal fun HomeFiles(state: HomeState, shown: Shown, insets: WindowInsets, pla
         homeEntries(favourites, days(recent), lists.searching, state.shelfOpen, with(density) { allCoversColumns(coversRoom) })
     }
     rows.show(remember(entries) { entries.map(HomeEntry::key) })
-    KeepPlace(list, entries, lists.query)
-    KeepPlace(place.strip, favourites, lists.query)
+    KeepPlace(list, place.inList, entries, lists.query)
+    KeepPlace(place.strip, place.inStrip, favourites, lists.query)
 
     fun going(row: HomeEntry.Row): Going<*>? = if (row.day == null) leavingShelf[row.file] else leavingRecent[Dated(row.day, row.file)]
     /** A day leaves as a whole with its last file. */
@@ -148,9 +148,15 @@ internal fun HomeFiles(state: HomeState, shown: Shown, insets: WindowInsets, pla
 
 private val NO_LISTS = HomeLists("", emptyList(), emptyList(), searching = false, firstRun = false)
 
-/** Where the page stands: how far it and the strip of covers are scrolled, and how high its rows came out. The three belong together. */
+/** Where the page stands: how far it and the strip of covers are scrolled, what stood there, and how high its rows came out. They belong together. */
 @Stable
-class HomePlace(val list: LazyListState = LazyListState(), val strip: LazyListState = LazyListState(), val rows: HomeRows = HomeRows())
+class HomePlace(val list: LazyListState = LazyListState(), val strip: LazyListState = LazyListState(), val rows: HomeRows = HomeRows()) {
+    internal val inList = Stood()
+    internal val inStrip = Stood()
+}
+
+/** What a list had when it was shown last. Here and not in the composition: the files may change while the page is away. */
+internal class Stood { var entries: List<Any>? = null; var query = "" }
 
 @Composable
 fun rememberHomePlace(): HomePlace {
@@ -239,13 +245,13 @@ private fun picture(file: HomeFile, state: HomeState, say: (HomeEvent) -> Unit):
  * begins at the top.
  */
 @Composable
-private fun KeepPlace(list: LazyListState, entries: List<Any>, query: String) {
-    val was = remember { arrayOf(entries, query) }
+private fun KeepPlace(list: LazyListState, was: Stood, entries: List<Any>, query: String) {
     SideEffect {
-        if (was[1] != query) list.requestScrollToItem(0)
-        else if (was[0] != entries) list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
-        was[0] = entries
-        was[1] = query
+        if (was.entries == null) { /* shown for the first time: where it begins, or where Android kept it */ }
+        else if (was.query != query) list.requestScrollToItem(0)
+        else if (was.entries != entries) list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
+        was.entries = entries
+        was.query = query
     }
 }
 
