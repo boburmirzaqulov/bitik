@@ -52,7 +52,7 @@ fun SettingsScreen(state: SettingsState, onEvent: (SettingsEvent) -> Unit, modif
     }
     when (val window = state.window) {
         SettingsWindow.Languages -> LanguageMenu(
-            Words.t("Ilova tili", lang), LANGUAGES, lang.ordinal, { say(SettingsEvent.LanguagePicked(Lang.entries[it])) }, { say(SettingsEvent.WindowClosed) }, anchor, insets,
+            Words.t("Ilova tili", lang), LANGUAGES, lang.ordinal, { say(SettingsEvent.LanguagePicked(Lang.entries[it])) }, { say(SettingsEvent.WindowClosed) }, anchor,
         )
         is SettingsWindow.Diagnosis -> DiagnosticsDialog(
             DiagnosticsWords(

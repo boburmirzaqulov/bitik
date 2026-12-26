@@ -6,20 +6,18 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +39,7 @@ import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
@@ -51,7 +50,9 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.offset
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.window.PopupProperties
 import kotlin.math.ceil
 import kotlin.math.max
@@ -81,9 +82,16 @@ class MenuAnchor {
     private var page by mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy())
     private var told: ExactHeight? = null
 
-    /** For what fills the page between the phone's bars, as the menu will ([LanguageMenu]'s `insets`). */
+    /** For what fills the page between the phone's bars: the menu keeps to it. */
     val onPage: Modifier = Modifier.onPlaced { page = it }
     internal fun on(told: ExactHeight): Modifier { this.told = told; return Modifier.onPlaced { row = it } }
+
+    /** The page as the menu's window has it: [menu] is what fills that. Both windows of the app begin at the same corner. All of it, if the page is not there. */
+    internal fun page(menu: LayoutCoordinates?, all: Constraints): IntRect {
+        val page = page?.takeIf { it.isAttached }
+        if (page == null || menu == null) return IntRect(0, 0, all.maxWidth, all.maxHeight)
+        return IntRect((page.positionInWindow() - menu.positionInWindow()).round(), page.size)
+    }
 
     /** The row's lower right corner on the page, before rounding; the page's upper right one, if the row is not there. */
     internal fun corner(width: Int): Offset {
@@ -99,10 +107,11 @@ class MenuAnchor {
  * its edges. The [chosen] one has a colour of its own. Too high for the screen it scrolls, and a name too long for it wraps.
  *
  * A window of its own: Back and a tap beside it call [onDismissRequest] and do nothing else. (On the web such a tap also reaches what lies
- * under it.) [insets]: of the phone's bars, as the page has them.
+ * under it.) That window reaches from edge to edge of the app's own one, under the phone's bars too, whatever stands around the page; so the menu asks the page
+ * where it is ([MenuAnchor.onPage]).
  */
 @Composable
-fun LanguageMenu(label: String, choices: List<LanguageChoice>, chosen: Int, onChoose: (Int) -> Unit, onDismissRequest: () -> Unit, anchor: MenuAnchor, insets: WindowInsets = safeArea()) {
+fun LanguageMenu(label: String, choices: List<LanguageChoice>, chosen: Int, onChoose: (Int) -> Unit, onDismissRequest: () -> Unit, anchor: MenuAnchor) {
     val dismiss by rememberUpdatedState(onDismissRequest)
     BitikPopup(WholeWindow, onDismissRequest, OverThePage) {
         val first = remember { FocusRequester() }
@@ -112,20 +121,21 @@ fun LanguageMenu(label: String, choices: List<LanguageChoice>, chosen: Int, onCh
         LaunchedEffect(Unit) { first.requestFocus() }          // for somebody with a keyboard, as in the viewer's menu
         Layout(
             { LanguagePanel(label, choices, chosen, onChoose, Modifier.pointerInput(Unit) { }, first, begins) },
-            Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { dismiss() } }.windowInsetsPadding(insets),
+            Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { dismiss() } },
         ) { (it), constraints ->
             // Measured when it is placed: only then is it known where the row ends, and with it on which pixels the menu's edges and its rows fall.
             layout(constraints.maxWidth, constraints.maxHeight) {
                 val edge = BitikSpace.gap8.toPx()
-                val most = constraints.maxWidth - 2 * edge
-                val corner = anchor.corner(constraints.maxWidth)
+                val page = anchor.page(coordinates, constraints)
+                val most = page.width - 2 * edge
+                val corner = anchor.corner(page.width)
                 // The page counts with `offsetWidth` and `offsetHeight`, which are whole CSS pixels.
                 val wide = inWholeDp(menuWidth(longest).coerceAtMost(most))
-                val left = max(edge, min(corner.x - wide, constraints.maxWidth - wide - edge))
+                val left = max(edge, min(corner.x - wide, page.width - wide - edge))
                 begins.floatValue = left - left.roundToInt()
-                val panel = it.measure(Constraints(maxWidth = ceil(most).toInt().coerceAtLeast(0), maxHeight = (constraints.maxHeight - 2 * edge).toInt().coerceAtLeast(0)))
-                val top = min(corner.y + BitikSpace.gap6.toPx(), constraints.maxHeight - inWholeDp(it.exact(panel)) - edge)
-                panel.place(left.roundToInt(), top.roundToInt())
+                val panel = it.measure(Constraints(maxWidth = ceil(most).toInt().coerceAtLeast(0), maxHeight = (page.height - 2 * edge).toInt().coerceAtLeast(0)))
+                val top = min(corner.y + BitikSpace.gap6.toPx(), page.height - inWholeDp(it.exact(panel)) - edge)
+                panel.place(page.left + left.roundToInt(), page.top + top.roundToInt())
             }
         }
     }
