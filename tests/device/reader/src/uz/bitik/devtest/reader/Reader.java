@@ -16,22 +16,36 @@ import android.view.accessibility.AccessibilityNodeInfo;
  * An accessibility service that stays connected, as TalkBack does. `uiautomator dump` comes and goes with every look, and with it the tree that a WebView keeps
  * of its page; now and then the WebView does not get over that and a part of the page is missing from then on.
  *   am broadcast -a uz.bitik.devtest.LOOK
- * answers with the window in front, written as uiautomator writes it. What a web page says by itself (a change, focus, an announcement) is in the log
- * as it comes: "web TYPE".
+ * answers with the window in front, written as uiautomator writes it, and with the name of what the reader stands on (focus). --ez kept true: as TalkBack
+ * has it in its memory, where only what the app has said to be another one is asked for again. --es stand NAME: puts the reader on that first.
+ * What a web page says by itself (a change, focus, an announcement) is in the log as it comes: "web TYPE".
  */
 public class Reader extends AccessibilityService {
     private final BroadcastReceiver asked = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
-            fresh();
+            if (!i.getBooleanExtra("kept", false)) fresh();
             AccessibilityNodeInfo root = getRootInActiveWindow();
             if (root == null) return;          // between two windows: no answer
-            StringBuilder out = new StringBuilder("<hierarchy>");
+            String name = i.getStringExtra("stand");
+            if (name != null) stand(root, name);
+            AccessibilityNodeInfo at = findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
+            StringBuilder out = new StringBuilder("<hierarchy");
+            attribute(out, "focus", at == null ? null : name(at));
+            out.append('>');
             Rect window = new Rect();
             root.getBoundsInScreen(window);
             write(root, window, out);
             setResultData(out.append("</hierarchy>").toString());
         }
     };
+
+    private static CharSequence name(AccessibilityNodeInfo n) { return n.getText() != null && n.getText().length() > 0 ? n.getText() : n.getContentDescription(); }
+
+    private static boolean stand(AccessibilityNodeInfo n, String name) {
+        if (name.contentEquals(String.valueOf(name(n)))) return n.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS);
+        for (int i = 0; i < n.getChildCount(); i++) { AccessibilityNodeInfo c = n.getChild(i); if (c != null && stand(c, name)) return true; }
+        return false;
+    }
 
     /** The tree as it is now and not as the last events told it. */
     @TargetApi(33) private void fresh() { if (Build.VERSION.SDK_INT >= 33) clearCache(); }

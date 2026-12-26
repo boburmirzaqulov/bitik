@@ -144,8 +144,9 @@ scenario('killed in the middle of writing: the lists are whole, and all but the 
   install(now);
   d.launch(MAIN);
   await d.waitScreen('the full Home', isFull); await waitForPage();
+  const change = () => page(() => { let i = 0; window.__at = [0]; window.__timer = setInterval(() => { const l = JSON.parse(localStorage.getItem('bitik.fav.v1')); l[2].title = 'Nom ' + (++i); localStorage.setItem('bitik.fav.v1', JSON.stringify(l)); window.__at[i] = Date.now(); }, 5); return 1; });
   for (let round = 1; round <= 4; round++) {
-    await page(() => { let i = 0; window.__at = [0]; setInterval(() => { const l = JSON.parse(localStorage.getItem('bitik.fav.v1')); l[2].title = 'Nom ' + (++i); localStorage.setItem('bitik.fav.v1', JSON.stringify(l)); window.__at[i] = Date.now(); }, 5); return 1; });
+    await change();
     await d.sleep(700 + 333 * round);
     const pid = d.pidof(PKG), at = await page(() => window.__at), seen = at.length - 1;
     root(`kill -9 ${pid}`);
@@ -161,6 +162,13 @@ scenario('killed in the middle of writing: the lists are whole, and all but the 
     assert.deepEqual(has[FAV].map(f => f.uri), had[FAV].map(f => f.uri)); assert.deepEqual(has['bitik.recent.v1'], had['bitik.recent.v1']);
     inStep(await state());
   }
+  // The last change of all: no later one writes it as well, so not a moment of it may be missing.
+  await change(); await d.sleep(1000);
+  const last = await page(() => { clearInterval(window.__timer); return window.__at.length - 1; }), pid = d.pidof(PKG);
+  await d.sleep(1500);
+  root(`kill -9 ${pid}`); await d.waitFor('the process to be gone', () => d.pidof(PKG) !== pid || new d.Miss(pid));
+  d.launch(MAIN); await d.waitScreen('the full Home after the last kill', isFull); await waitForPage();
+  assert.equal((await lists())[FAV][2].title, `Nom ${last}`, 'the change after which nothing came for 1.5 s');
   assert.equal(copies(), 12);
   assert.deepEqual(notes(/^store: (failed|refused)/), []);
 });

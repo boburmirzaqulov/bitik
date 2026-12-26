@@ -50,6 +50,7 @@ class Screen {
   constructor(xml) {
     this.xml = xml;
     this.nodes = [];
+    this.focus = unxml((xml.match(/<hierarchy focus="([^"]*)"/) || [])[1] || '');          // what the reader stands on
     for (const m of xml.matchAll(/<node\b([^>]*?)\/?>/g)) {
       const a = {};
       for (const [, k, v] of m[1].matchAll(/([\w-]+)="([^"]*)"/g)) a[k] = unxml(v);
@@ -94,11 +95,12 @@ function screen() {
   }
 }
 
-/** What the reader answers, once it answers the same twice: a page that is still moving would be tapped beside the mark. */
-function look() {
+/** What the reader answers, once it answers the same twice: a page that is still moving would be tapped beside the mark. kept: from its memory, as TalkBack; stand: it goes there first (Reader.java). */
+function look({ kept = false, stand = '' } = {}) {
+  const how = (kept ? ' --ez kept true' : '') + (stand ? ` --es stand '${stand.replace(/'/g, `'\\''`)}'` : '');
   let last = null;
   for (let i = 0; i < 6; i++) {
-    const m = sh('am broadcast -f 0x10000000 -a uz.bitik.devtest.LOOK', { allowFail: true, timeout: 30000 }).match(/data="(<hierarchy>[\s\S]*<\/hierarchy>)"/), xml = m && m[1];
+    const m = sh('am broadcast -f 0x10000000 -a uz.bitik.devtest.LOOK' + how, { allowFail: true, timeout: 30000 }).match(/data="(<hierarchy[\s\S]*<\/hierarchy>)"/), xml = m && m[1];
     if (xml && xml === last) break;
     last = xml;
   }
@@ -397,5 +399,5 @@ function ui(uz, locale) {
 module.exports = {
   Screen, ci, PKG, MAIN, OPEN, CALLER_PKG, CALLER, OUT, sleep, adb, sh, waitFor, Miss, screen, waitScreen, tap, resumed, waitResumed, activities, pidof,
   home, back, launch, launchCmd, viewCmd, backBeforeReady, forceStop, killInBackground, launcher, rotate, setFontScale, density, sendFromCaller, mediaUri, viewFromShell,
-  startReader, readerOn, readerOff, webSaid, trim, clearLog, readLog, creations, problems, appLog, appNotes, capture, isEmulator, prepareDevice, reset, ui
+  look, startReader, readerOn, readerOff, webSaid, trim, clearLog, readLog, creations, problems, appLog, appNotes, capture, isEmulator, prepareDevice, reset, ui
 };

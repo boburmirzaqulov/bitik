@@ -288,19 +288,34 @@ scenario('whoever hears the screen: of the page behind the home page nothing; tu
   await d.sleep(6000);                    // the page has come and got ready (WarmUp.kt)
   assert.equal(webs(await homeAgain()), 0, 'a web page among what there is to hear');
   assert.deepEqual(d.webSaid(), [], 'said by itself');
-  const flags = () => (d.sh(`dumpsys activity ${PKG}`).match(/WebView\{\S+ (.)\S* .(.)/) || []).slice(1).join('');
-  for (let i = 0; i < 12; i++) {          // a keyboard walks round the home page and never gets to the page
-    d.sh('input keyevent TAB');
-    assert.equal(flags(), 'V.', 'the page is there, visible for Android, and has not the focus');
-  }
   d.readerOff(); await d.sleep(1500);
   d.tap(s, row(s, 'qidiruv.pdf')); await d.sleep(4000);
   await d.readerOn();
   const doc = await d.waitScreen('the document that came up while nobody listened', s => PDF(s) && s.has(ui('Boşqa amallar')));
   assert.ok(webs(doc) > 0 && !p.isHome(doc));
-  d.back(); await open(await homeAgain());
+  const more = ui('Boşqa amallar');
+  // Back from it: whoever goes by memory, as TalkBack does, is told that it has gone, and stands on nothing of it
+  assert.equal(d.look({ stand: more }).focus, more, 'the reader stands on a button of the document');
+  d.back();
+  const kept = await d.waitFor('the home page, in the memory of the reader', () => { const s = d.look({ kept: true }); return s && p.isHome(s) && s.onScreen(row(s)) ? s : new d.Miss(String(s)); });
+  assert.equal(webs(kept), 0, 'the document is still in its memory'); assert.notEqual(kept.focus, more, 'it still stands on the button');
+  await open(await homeAgain());
   t.diagnostic(`a document says by itself: ${[...new Set(d.webSaid())].join(', ')}`);
   assert.ok(d.webSaid().length, 'a web page is never heard of: this scenario has shown nothing');
+});
+
+scenario('with a keyboard: round the home page, and never to the page behind it, also when Back comes from a document', async () => {
+  const flags = () => (d.sh(`dumpsys activity ${PKG}`).match(/WebView\{\S+ (.)\S* .(.)/) || []).slice(1).join('');
+  const walk = when => { for (let i = 0; i <= 12; i++) { assert.equal(flags(), 'V.', `${when}, after ${i} times Tab: the page is there, visible for Android, and has not the focus`); d.sh('input keyevent TAB'); } };
+  await withFile();
+  d.launch(MAIN); await homeAgain();
+  await d.waitFor('the page', () => flags() || new d.Miss('none yet'));
+  walk('at the start');
+  await open(await homeAgain());
+  for (let i = 0; i < 3; i++) d.sh('input keyevent TAB');
+  assert.equal(flags(), 'VF', 'the document has the keyboard');
+  d.back(); await homeAgain();
+  walk('after a document');
 });
 
 scenario('whoever has begun with the old home page is not asked for a language by the new one', async () => {
@@ -330,6 +345,30 @@ scenario('the native home page crashes as it comes up: the next start has the ol
   await p.tapOn('the sheet', ui('Yangi boş sahifa'));
   await d.waitFor('the native one', () => lastLook() === 'home: native' || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
   await homeAgain();
+});
+
+/* The page is made when the native one has been drawn, so whoever is new, or comes from 3.13, has no page that has ever run when that fails. */
+scenario('the native home page crashes at the very first start: the next one has the old one, and it stays when its page runs', async () => {
+  const pageRan = () => /page\.runs/.test(d.sh(`su 0 ls /data/data/${PKG}/no_backup`, { allowFail: true }));
+  for (let i = 0; ; i++) {
+    d.sh(`${d.launchCmd(MAIN)}; am crash ${PKG}`);
+    await d.waitFor('the crash to be noted', () => notes(/^home: failed as it came up, the old one is next$/).length === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
+    d.forceStop(PKG);
+    if (!pageRan()) break;
+    assert.ok(i < 3, 'the page was always quicker than the crash: this scenario has shown nothing');
+    d.sh(`pm clear ${PKG}`); d.clearLog();
+  }
+  d.clearLog();
+  for (const start of ['next', 'one after it']) {
+    d.launch(MAIN);
+    assert.ok((await d.waitScreen(`a home page at the ${start}`, s => p.isHome(s) || p.isAsking(s))).has(ui('Birinçi faylni oçing')), 'the welcome of the old one, which has no question');
+    await d.waitFor('its page to be noted', () => pageRan() || new d.Miss('not yet'));
+    d.forceStop(PKG);
+  }
+  assert.deepEqual(notes(/^home: native$/), []);
+  d.launch(MAIN);
+  await chooses('Yangi boş sahifa');
+  await d.waitFor('the native one', () => lastLook() === 'home: native' || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
 });
 
 /* ---- no WebView: Android has none for a while when it updates it, and none at all when somebody has turned it off ---- */
