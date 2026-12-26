@@ -84,7 +84,8 @@ bilan toʻxtaydi. `keys/` papkasi hech qachon repozitoriyga qoʻshilmaydi.
 
 Tayyor paketni `python3 tests/check_package.py Bitik-sinov.apk Bitik.aab` tekshiradi (Java, `git`, `ANDROID_HOME` dagi
 build-tools, .aab uchun bundletool kerak): paket nomi, minSdk/targetSdk va versiya; hech qanday ruxsat yoʻqligi;
-komponentlar va ularning `exported` qiymati; manifest bayroqlari; R8ʼdan keyin JS koʻprigi metodlari joyida ekani;
+komponentlar va ularning `exported` qiymati; manifest bayroqlari; R8ʼdan keyin JS koʻprigi metodlari va nomi bilan topiladigan
+sinflar (Room) joyida ekani, xato izidagi qator raqamlari manbadagidek ekani;
 sahifalar va ularning CSPʼsi; `.woff2`, `.wasm`, `.bcmap` fayllari siqilmagani; ortiqcha fayl, kalit yoki native kod
 yoʻqligi; APK hajmi (8 MB gacha); APK va AAB bitta yigʻishdan ekani. `assets/` dagi har bir fayl hisobga olinadi: oʻz
 fayllarimiz repozitoriydagi manbalar bilan, shriftlar git bilan, kutubxona fayllari esa `tests/assets.sha256` roʻyxati
