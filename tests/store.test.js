@@ -248,6 +248,15 @@ test('damaged lists: the damaged text and the one put beside it are handed over,
   assert.ok(!(FAV + '.bad' in await raw(p)), 'the store has it now'); assert.equal(await recents(p), 1);
   await same(n); assert.deepEqual(p.errors, []);
   await p.context().close();
+  // cut inside the third record: two are whole. The same texts as in PageStoreTest, where the real store answers them
+  const three = JSON.stringify([fav(1, 1766500000003, 'Bir'), fav(2, 1766500000002, 'Ikki'), fav(3, 1766500000001, 'Uç')]).slice(0, -20);
+  for (const [how, extra] of [['the list itself', { [FAV]: three }], ['[] beside it', { [FAV]: '[]', [FAV + '.bad']: three }]]) {
+    const m = await openNative(browser, { seed: seed({ [RECENT]: OLD[RECENT] }, extra) }), q = m.page;
+    assert.deepEqual(await labels(q), ['Bir', 'Ikki'], how); await same(m, how);
+    await rename(q, 'Boşqa'); await q.reload(); await q.waitForTimeout(500); assert.deepEqual(await labels(q), ['Boşqa', 'Ikki'], how);
+    assert.ok(!(FAV + '.bad' in await raw(q))); await same(m, how); assert.deepEqual(q.errors, []);
+    await q.context().close();
+  }
 });
 
 test('what the pages may do with localStorage works as before', T, async () => {

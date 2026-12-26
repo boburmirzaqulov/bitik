@@ -46,6 +46,25 @@ function records(key, text) {
   return all.every(([id, x]) => id && x) ? new Map(all) : null;
 }
 const textOf = (key, m) => key === GONE && !m.size ? null : JSON.stringify(MAPS.includes(key) ? Object.fromEntries(m) : [...m.values()]);
+/** What the store takes from a text that cannot be read as a whole: the records before the damage (JsonText.readable). */
+function healed(key, text) {
+  if (!text || records(key, text)) return text;
+  const list = LISTS.includes(key) || key === GONE, isGood = x => x && (LISTS.includes(key) ? x.uri : true);
+  for (let end = text.length; end > 0; end = Math.max(text.lastIndexOf('}', end - 1), text.lastIndexOf('"', end - 1), 0)) {
+    for (const close of ['', list ? ']' : '}']) {
+      let v = null; try { v = JSON.parse(text.slice(0, end + (close ? 1 : 0)) + close); } catch { continue; }
+      if (v && typeof v === 'object' && Array.isArray(v) === list) return JSON.stringify(list ? v.filter(isGood) : Object.fromEntries(Object.entries(v).filter(([, x]) => isGood(x))));
+    }
+  }
+  return list ? '[]' : '{}';
+}
+/** The records of the text put beside that the good one has not; the newest first, as the store merges them. */
+function withMissing(key, text, bad) {
+  const has = records(key, text), more = [...records(key, healed(key, bad))].filter(([id]) => !has.has(id));
+  if (!more.length) return text;
+  const all = new Map([...has, ...more]);
+  return textOf(key, LISTS.includes(key) ? new Map([...all].sort((a, b) => (b[1].t || 0) - (a[1].t || 0))) : all);
+}
 const isRecords = key => LISTS.includes(key) || MAPS.includes(key) || key === GONE;
 /** What PageStore answers, without its finer rules (Merge.kt): data (Map key -> { r, t }), calls (all of them, in order, as [op, ...arguments]), moved.
  *  Knobs: ready = false: the store does not answer in time; refuse: every change is refused; silent: storeState never answers;
@@ -71,7 +90,7 @@ class Store {
         const has = this.data.get(k), p = page[k];
         if (!this.moved) {
           let t = p ? p[1] : has.t; const bad = said.bad[k];
-          if (isRecords(k) && t && !records(k, t)) { let v = null; try { v = JSON.parse(t); } catch { /* nothing in it */ } t = LISTS.includes(k) ? JSON.stringify(Array.isArray(v) ? v.filter(x => x && x.uri) : []) : textOf(k, new Map()); }
+          if (isRecords(k)) { t = healed(k, t); if (bad) t = withMissing(k, t, bad); }
           this.data.set(k, { r: has.r + 1, t }); if (bad) (this.bad = this.bad || {})[k] = bad;
         } else if (p && p[0] >= has.r && p[0] > 0 && p[1] !== has.t) this.data.set(k, { r: p[0] + 1, t: isRecords(k) ? textOf(k, new Map([...records(k, p[1]), ...records(k, has.t)])) : p[1] });
       }

@@ -53,6 +53,15 @@ class PageStoreTest {
         assertEquals("[2]", pages.set("bitik.night", "", "1")); assertEquals("[3]", pages.set("bitik.night", "1", null)); assertEquals("[3,null]", pages.get("bitik.night"))
     }
 
+    /** The same cut as in tests/store.test.js, whose stand-in for this store must answer like it. */
+    @Test fun `of a list cut inside its third record the page gets two`() {
+        val cut = list(fav("1", 3, "Bir"), fav("2", 2, "Ikki"), fav("3", 1, "Uç")).dropLast(20); val two = list(fav("1", 3, "Bir"), fav("2", 2, "Ikki"))
+        for (page in listOf(said(WebKeys.FAVOURITES to cut), said(WebKeys.FAVOURITES to "[]", bad = "{\"bitik.fav.v1\":${JsonText.quote(cut)}}"))) {
+            p.kill(); p.dir.listFiles()!!.forEach { it.deleteRecursively() }; p.start(); again()
+            assertEquals(1L to two, text(pages.open(page), WebKeys.FAVOURITES))
+        }
+    }
+
     @Test fun `ids of copies about to be deleted are a set, whoever writes them`() {
         val gone = WebKeys.GONE
         pages.open(said(gone to """["a"]"""))
