@@ -3,6 +3,7 @@ package uz.bitik.home
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import uz.bitik.i18n.Lang
+import uz.bitik.rules.SHELF_FOLD
 
 /**
  * All that the home page shows. The screen knows nothing else, and says what the user does as a [HomeEvent]; what follows from that is the
@@ -12,7 +13,7 @@ import uz.bitik.i18n.Lang
 @Immutable
 data class HomeState(
     val lang: Lang,
-    /** Null: not known yet. That is not the same as empty: nobody who has files may be told "Birinçi faylni oçing". Header and buttons are there. */
+    /** Null: not known yet. That is not the same as empty: nobody who has files may be told "Birinçi faylni oçing". Header and buttons are there. New ones: [with]. */
     val lists: HomeLists? = null,
     /** What is looked for, as it was typed ([HomeEvent.SearchTyped]). */
     val query: String = "",
@@ -21,13 +22,15 @@ data class HomeState(
      * the text from here: a state that is a letter behind the keyboard must not take that letter away.
      */
     val searchRound: Int = 0,
-    /** "Hammasi": all covers in rows. Counts only while there are more of them than the strip shows. */
+    /** "Hammasi": all covers in rows. Counts only while there are more of them than the strip shows, and is forgotten when there are not ([with]). */
     val shelfOpen: Boolean = false,
-    /** The small pictures there are, by [HomeFile.pictureKey]. Empty when they are turned off in Settings. */
-    val pictures: Map<String, ImageBitmap> = emptyMap(),
+    /** The small pictures there are, by [HomeFile.pictureKey]. Null: they are turned off in Settings, and nobody asks for any. */
+    val pictures: Map<String, ImageBitmap>? = emptyMap(),
     val window: HomeWindow? = null,
-    val toast: HomeToast? = null,
 ) {
+    /** The state with other files. A shelf that was open and has become short is folded from then on, also when a file comes back: renderFav() of web/index.html. */
+    fun with(lists: HomeLists): HomeState = copy(lists = lists, shelfOpen = shelfOpen && (lists.searching || lists.favourites.size > SHELF_FOLD))
+
     /** closeSearch() of web/index.html: the text is gone, and the field lets go of the keyboard. */
     fun searchClosed(): HomeState = copy(query = "", searchRound = searchRound + 1)
 }
@@ -42,13 +45,15 @@ sealed interface HomeWindow {
     data class Naming(val fileName: String, val title: String? = null, val adding: Boolean) : HomeWindow
 }
 
-/** A message at the bottom, already in the user's language. [id]: another one with the same words is another toast. */
-@Immutable
-data class HomeToast(val id: Long, val text: String, val action: String? = null, val ms: Long = 3000)
-
 enum class FileAction { Favourite, Rename, Unfavourite, Forget }
 
-/** What the user did. */
+/**
+ * What the user did.
+ *
+ * Who stops a second tap: a window ([HomeWindow]) answers once, with an [Action], a name or that it is closed, and whoever hears it must take the
+ * window away then. What leads away from the page ([Settings], [NewDocument], [PickFile], [Open]) comes as often as it is tapped, because the
+ * page cannot know when the user is back: the view model takes the first and no other until the page is in front again.
+ */
 sealed interface HomeEvent {
     data object Settings : HomeEvent
     data object NewDocument : HomeEvent
@@ -59,7 +64,7 @@ sealed interface HomeEvent {
     data class Hold(val file: HomeFile) : HomeEvent
     data class ShelfFolded(val open: Boolean) : HomeEvent
     data class SearchTyped(val text: String) : HomeEvent
-    /** The field has the cursor or a text: Back closes the search then. */
+    /** The field has the cursor or a text: Back closes the search then. Off also when the page goes away. */
     data class Searching(val on: Boolean) : HomeEvent
     /** Escape in the field. */
     data object SearchClosed : HomeEvent
@@ -67,8 +72,10 @@ sealed interface HomeEvent {
     /** [typed] as it stands in the field; `cleanTitle` of :core:rules makes a title of it. */
     data class Named(val typed: String) : HomeEvent
     data object WindowClosed : HomeEvent
-    data class ToastAction(val id: Long) : HomeEvent
-    data class ToastGone(val id: Long) : HomeEvent
-    /** A file came into sight whose picture is not in the state. Said once each time it comes; there may be none. */
-    data class PictureWanted(val key: String) : HomeEvent
+    /**
+     * A place for a picture came into sight, or went. Always in pairs, but not one by one: two places may want the same picture (a favourite among the
+     * recent files, and the strip measures one cover more), and it can go when as many are gone as came. There may be no such picture.
+     */
+    data class PictureInSight(val key: String) : HomeEvent
+    data class PictureOutOfSight(val key: String) : HomeEvent
 }

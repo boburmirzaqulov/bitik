@@ -11,15 +11,16 @@ import uz.bitik.gallery.parity.FAVOURITES
 import uz.bitik.gallery.parity.MANY
 import uz.bitik.gallery.parity.RECENT
 import uz.bitik.gallery.parity.home
+import uz.bitik.home.AppToast
+import uz.bitik.home.AppToasts
 import uz.bitik.home.HomeScreen
 import uz.bitik.home.HomeState
-import uz.bitik.home.HomeToast
 
 // The home page as a whole. It is higher here than any phone, so that every row of its lazy list is laid out and none is cut by the
 // screen's edge or lies under the floating buttons: that is how the page is meant to be, not a flaw.
 
 @Composable
-private fun Page(state: HomeState, height: Dp = 2400.dp) = Box(Modifier.height(height)) { HomeScreen(state, {}, insets = WindowInsets()) }
+private fun Page(state: HomeState, height: Dp = 2400.dp, toast: AppToast? = null) = Box(Modifier.height(height)) { AppToasts(toast, {}, insets = WindowInsets()) { HomeScreen(state, {}, insets = WindowInsets()) } }
 
 private val LONG = RECENT + RECENT[0].copy(uri = "content://test.files/document/long", name = LONG_NAME)
 
@@ -29,7 +30,7 @@ internal val HOME_SAMPLES = listOf(
     Sample("HomeScreen, favourites found", whole = true) { Page(home(recent = LONG, missing = setOf(FAVOURITES[0].uri), query = "a")) },
     Sample("HomeScreen, nothing found", whole = true) { Page(home(query = "zzz")) },
     Sample("HomeScreen, first run", whole = true) { Page(home(emptyList(), emptyList()), 1600.dp) },
-    Sample("HomeScreen with a toast", whole = true) { say -> Page(home().copy(toast = HomeToast(1, say("Tanlanganlardan olib taşlandi"), say("Qaytariş")))) },
+    Sample("HomeScreen with a toast", whole = true) { say -> Page(home(), toast = AppToast(1, say("Tanlanganlardan olib taşlandi"), say("Qaytariş"))) },
 )
 
 /** What a file may be called by an app that sends it, and what an old list may hold: one address several times, a favourite without an id. */

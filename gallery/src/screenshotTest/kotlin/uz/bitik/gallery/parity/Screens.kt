@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import uz.bitik.design.components.HomeRows
@@ -23,9 +22,11 @@ import kotlin.math.roundToInt
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.LocalDialogsInPlace
 import uz.bitik.design.components.ForPreviews
+import uz.bitik.home.AppToast
+import uz.bitik.home.AppToasts
+import uz.bitik.home.HomePlace
 import uz.bitik.home.HomeScreen
 import uz.bitik.home.HomeState
-import uz.bitik.home.HomeToast
 import uz.bitik.home.HomeWindow
 import uz.bitik.home.homeLists
 import uz.bitik.i18n.Lang
@@ -80,7 +81,7 @@ internal fun Screen(content: @Composable () -> Unit) = OnThePhone {
 internal fun screenHeight(): Dp = stageDensity().let { ((LocalConfiguration.current.screenHeightDp * it).roundToInt() / it).dp }
 
 @Composable
-private fun HomePage(state: HomeState, list: LazyListState = rememberLazyListState()) = Screen { HomeScreen(state, {}, insets = WindowInsets(0), list = list) }
+private fun HomePage(state: HomeState, toast: AppToast? = null) = Screen { AppToasts(toast, {}, insets = WindowInsets(0)) { HomeScreen(state, {}, insets = WindowInsets(0)) } }
 
 @PreviewTest @ParityScreen @ParityScreenLanguages
 @Composable
@@ -93,7 +94,7 @@ fun ScreenShelf() = HomePage(home(favourites = MANY).copy(shelfOpen = true))
 /** After a tap on the second favourite. */
 @PreviewTest @ParityScreen
 @Composable
-fun ScreenMissing() = HomePage(home(missing = setOf(FAVOURITES[1].uri)).copy(toast = HomeToast(1, words("Fayl endi mavjud emas yoki unga ruxsat yöq. U tanlanganlarda qoladi — kerak bölmasa, uni bosib turib olib taşlang."))))
+fun ScreenMissing() = HomePage(home(missing = setOf(FAVOURITES[1].uri)), AppToast(1, words("Fayl endi mavjud emas yoki unga ruxsat yöq. U tanlanganlarda qoladi — kerak bölmasa, uni bosib turib olib taşlang.")))
 
 @PreviewTest @ParityScreen
 @Composable
@@ -116,8 +117,8 @@ fun ScreenFirst() = HomePage(home(emptyList(), emptyList()))
 fun ScreenEnd() = Screen {
     val state = home(recent = LONG_LIST)
     val rows = remember { HomeRows() }
-    Box(Modifier.layout { page, room -> page.measure(Constraints.fixed(room.maxWidth, 30_000)); layout(0, 0) { } }) { HomeScreen(state, {}, insets = WindowInsets(), rows = rows) }
-    HomeScreen(state, {}, insets = WindowInsets(), list = rememberLazyListState(initialFirstVisibleItemIndex = 18, initialFirstVisibleItemScrollOffset = 9999), rows = rows)
+    Box(Modifier.layout { page, room -> page.measure(Constraints.fixed(room.maxWidth, 30_000)); layout(0, 0) { } }) { HomeScreen(state, {}, insets = WindowInsets(), place = HomePlace(rows = rows)) }
+    HomeScreen(state, {}, insets = WindowInsets(), place = remember { HomePlace(LazyListState(18, 9999), rows = rows) })
 }
 
 @PreviewTest @ParityScreen

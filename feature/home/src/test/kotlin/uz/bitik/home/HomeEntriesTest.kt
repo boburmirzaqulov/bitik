@@ -53,6 +53,17 @@ class LeavingTest {
         assertEquals(of("a"), l.of(of("a"), "", 1))
     }
 
+    @Test fun `the first of two that go is gone before the second`() {
+        l.of(of("a", "b", "c", "d"), "", 1)
+        l.of(of("a", "c", "d"), "", 1)
+        assertEquals(of("a", "b", "c", "d"), l.of(of("a", "d"), "", 1))
+        l.done("b")
+        assertEquals(of("a", "c", "d"), l.of(of("a", "d"), "", 1), "the second has not finished")
+        l.done("a")          // nothing of the kind is going
+        l.done("c")
+        assertEquals(of("a", "d"), l.of(of("a", "d"), "", 1))
+    }
+
     @Test fun `the first and the last go like the others`() {
         l.of(of("a", "b", "c"), "", 1)
         assertEquals(of("a", "b", "c"), l.of(of("b", "c"), "", 1))

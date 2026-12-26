@@ -92,4 +92,21 @@ class HomeListsTest {
         assertEquals("" to 5, s.query to s.searchRound)
         assertNull(s.lists)
     }
+
+    @Test fun `no two files have one key, whatever an address is called`() {
+        val l = lists(listOf("x", "x #2", "x", "x").map { recent(it, "a.pdf") })
+        assertEquals(4, l.days.flatMap { it.files }.map { it.key }.toSet().size)
+    }
+
+    @Test fun `the lists know what was looked for`() {
+        assertEquals("Fa ", lists(listOf(recent("a", "a.pdf")), query = "Fa ").query)
+    }
+
+    @Test fun `a shelf that has become short is folded, and stays so when the file comes back`() {
+        fun shelf(n: Int, query: String = "") = lists(favourites = (1..n).map { favourite("$it", "a$it.pdf") }, query = query)
+        val open = HomeState(Lang.UZ, shelf(5), shelfOpen = true)
+        assertTrue(open.with(shelf(6)).shelfOpen)
+        assertFalse(open.with(shelf(4)).with(shelf(5)).shelfOpen)
+        assertTrue(open.with(shelf(5, "a1")).with(shelf(5)).shelfOpen, "a search finds less, and is no reason")
+    }
 }

@@ -20,6 +20,8 @@ import uz.bitik.rules.recentGroups
 /** The files of the home page as they are shown: in the user's language, and already less what a search did not find. */
 @Immutable
 data class HomeLists(
+    /** What was looked for when these were made, as it was typed. Lists may come later than the letters: what is no longer among them was not found, not removed. */
+    val query: String,
     val favourites: List<HomeFile>,
     val days: List<HomeDay>,
     /** Something is looked for: favourites stand as rows, not as covers. */
@@ -69,9 +71,9 @@ fun homeLists(
     query: String, now: Long, zone: TimeZone, lang: Lang,
 ): HomeLists {
     val asked = Query(query)
-    val keys = HashMap<String, Int>()
-    // Two of one key end a lazy list with an exception, and a list that was stored once may hold anything.
-    fun unique(key: String): String = keys.merge(key, 1, Int::plus)!!.let { if (it == 1) key else "$key #$it" }
+    val keys = HashSet<String>()
+    // Two of one key end a lazy list with an exception, and a list that was stored once may hold anything: an address "x #2" beside two "x" too.
+    fun unique(key: String): String = generateSequence(1) { it + 1 }.map { if (it == 1) key else "$key #$it" }.first(keys::add)
     val shelf = findFavourites(favourites, asked).map {
         val type = FileType.of(it.name, it.mime)
         val gone = it.uri in missing
@@ -93,7 +95,7 @@ fun homeLists(
             )
         })
     }
-    return HomeLists(shelf, days, searching = !asked.isEmpty, firstRun = favourites.isEmpty() && (if (asked.isEmpty) days else recentGroups(files, favourites, Query(""), now, zone)).isEmpty())
+    return HomeLists(query, shelf, days, searching = !asked.isEmpty, firstRun = favourites.isEmpty() && (if (asked.isEmpty) days else recentGroups(files, favourites, Query(""), now, zone)).isEmpty())
 }
 
 internal val Family.look: FileFamily get() = when (this) {

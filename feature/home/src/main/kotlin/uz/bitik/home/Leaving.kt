@@ -16,7 +16,10 @@ import androidx.compose.runtime.remember
  * the rows below close the gap; a cover fades while its place closes. The state has the file no longer: this is the screen's own business.
  */
 @Stable
-internal class Going<T>(val item: T, val after: Any?, val length: Int) {
+internal class Going<T>(val item: T, after: Any?, val length: Int) {
+    /** The key of what it stands behind; null: it is the first. */
+    var after: Any? = after
+        internal set
     val time = Animatable(0f)
     /** A row: how far it has slid, 0 to 1. */
     val slid: Float get() = SLIDE.transform((time.value / SLIDE_MS).coerceIn(0f, 1f))
@@ -68,7 +71,11 @@ internal class Leaving<T>(private val key: (T) -> Any) {
         return if (going.isEmpty()) next else merged(next, going.values)
     }
 
-    fun done(item: T) { going.remove(key(item)) }
+    /** What stands behind it, and is itself on its way out, stands behind the one before it now. */
+    fun done(item: T) {
+        val was = going.remove(key(item)) ?: return
+        for (it in going.values) if (it.after == key(item)) it.after = was.after
+    }
 
     /** What went stands behind the one it stood behind; without that one it is not shown any more. */
     private fun merged(list: List<T>, going: Collection<Going<T>>): List<T> {

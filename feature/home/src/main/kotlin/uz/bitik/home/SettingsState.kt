@@ -16,8 +16,6 @@ data class SettingsState(
     /** The app's version name. */
     val version: String,
     val window: SettingsWindow? = null,
-    /** "Nusxa olindi" and "Jurnal tozalandi" over the Diagnostika sheet. */
-    val toast: HomeToast? = null,
 )
 
 /** [code] is what is stored under `bitik.theme` (web/theme.js). */
@@ -35,7 +33,7 @@ sealed interface SettingsWindow {
     }
 }
 
-/** What the user did in Settings. */
+/** What the user did in Settings. What leads away from it ([Back], [PrivacyPolicy], [Licences]) is taken once by the view model, as in [HomeEvent]; all else may come twice and means the same. */
 sealed interface SettingsEvent {
     data object Back : SettingsEvent
     /** The language row: [SettingsWindow.Languages]. */
@@ -53,8 +51,7 @@ sealed interface SettingsEvent {
     /** The Diagnostika row: [SettingsWindow.Diagnosis]. */
     data object Diagnosis : SettingsEvent
     /** [text] goes to the clipboard, and nowhere else. */
-    data class CopyDiagnosis(val text: String) : SettingsEvent
+    data class CopyDiagnosis(val text: String) : SettingsEvent          // answered with a toast, "Nusxa olindi" or "Nusxa olib bölmadi", as clearing is with "Jurnal tozalandi"
     data object ClearJournals : SettingsEvent
     data object WindowClosed : SettingsEvent
-    data class ToastGone(val id: Long) : SettingsEvent
 }
