@@ -157,6 +157,7 @@ const ALLOWED = [
   ['web/index.html', '.zhud', 'top:72px', 'top:calc(39px + 18px * 1 + 15px * 1)', 'the same length at 100 %: 39 + 18 + 15 = 72'],
   // What a document inherits when it says nothing itself: the size the body has at 100 %, as a plain number, so that from here on
   // nothing inherits a size that follows the phone. At 100 % the body's own 15 px, said once more.
+  ['web/index.html', '.pdfpage .spin', null, 'position:absolute;left:calc(50% - 14px);top:30%', 'accepted: a PDF page that is not drawn yet shows the loading sign; a weak phone showed a blank sheet for a second or two'],
   ['web/index.html', '.zin', null, 'font-size:15px', 'the body\'s size at 100 %, set again at the root of a document: there it is what was inherited'],
 ];
 /* The same for style="..." in the markup, as [file, was, is, how often, why]. */
