@@ -2,7 +2,6 @@ package uz.bitik.muharrir;
 
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ComponentCallbacks;
 import android.content.ComponentName;
@@ -28,6 +27,8 @@ import android.widget.FrameLayout;
 import android.webkit.RenderProcessGoneDetail;
 import android.widget.Toast;
 
+import androidx.activity.ComponentActivity;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -35,7 +36,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 
-public class MainActivity extends Activity {
+public class MainActivity extends ComponentActivity {
     static final int REQ_PICK = 1, REQ_SAVE = 2, REQ_OPEN = 3;
 
     AppFiles files;
@@ -572,7 +573,7 @@ public class MainActivity extends Activity {
 
     @Override
     @SuppressWarnings("deprecation")
-    @SuppressLint("GestureBackNavigation")   // Android 12 and older; from 13 on setupBack() takes Back
+    @SuppressLint({"GestureBackNavigation", "MissingSuperCall"})   // Android 12 and older; from 13 on setupBack() takes Back
     public void onBackPressed() {
         handleBack();
     }
