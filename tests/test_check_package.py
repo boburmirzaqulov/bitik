@@ -1146,7 +1146,7 @@ CASES = [
          lambda w: [w.build_apk(change={'assets/dexopt/baseline.prof': b'x'}), w.aab]),
     Case('the bridge in a later dex file', {}, lambda w: [two_dex(w, w.compile({'com/lib/Tiny.java': OBJECT % ('com.lib', 'Tiny', '')}))]),
     Case('a gap between the dex files', {'components': 'without gaps', 'code found by name': LATER, 'JavaScript bridge': LATER},
-         lambda w: [w.build_apk(add={'classes%d.dex' % (len(w.dex) + 2): next(iter(w.dex.values()))})]),
+         lambda w: [w.build_apk(add={'classes%d.dex' % (len(w.dex) + 2): w.compile({'com/lib/Tiny.java': OBJECT % ('com.lib', 'Tiny', '')})})]),
 
     # -- storage and contents
     Case('one font compressed', {'storage': '1 of '}, lambda w: [w.build_apk(method={w.font: zipfile.ZIP_DEFLATED})], shows='*.woff2 compressed'),

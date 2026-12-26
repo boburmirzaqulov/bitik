@@ -150,9 +150,6 @@ AAB_ROOT_FILES = {
     'base/root/META-INF/services/kotlinx.coroutines.android.AndroidExceptionPreHandler',
     'base/root/META-INF/services/kotlinx.coroutines.android.AndroidDispatcherFactory',
 }
-# 200 bytes that R8 itself writes for the packages it does not optimise, after "packaging" has excluded the others
-KOTLIN_MODULES = {'META-INF/app.kotlin_module', 'META-INF/data.kotlin_module', 'META-INF/bitik.core_rules.kotlin_module'}
-AAB_ROOT_FILES |= {'base/root/' + n for n in KOTLIN_MODULES}
 
 # Must never be in a package (searched in the path, upper and lower case alike). The first group is what "packaging"
 # in app/build.gradle.kts excludes.
@@ -1420,7 +1417,7 @@ def leftover_problems(names):
     folders = [n for n in names if n.endswith('/')]
     # neither Gradle nor bundletool writes any, and such an entry can hold data that other tools pass over
     problems = ['entries that end in "/": %s; a good package has none, so it was changed after it was built' % listed(folders)] if folders else []
-    rest = [n for n in names if not re.match(r'classes\d*\.dex$', n) and n not in KOTLIN_MODULES]
+    rest = [n for n in names if not re.match(r'classes\d*\.dex$', n)]
     for pattern, why in LEFTOVERS:
         found = [n for n in rest if re.search(pattern, n, re.I)]
         if found:
