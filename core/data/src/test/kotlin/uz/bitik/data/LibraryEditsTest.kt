@@ -92,6 +92,7 @@ class LibraryEditsTest {
         edits.setCopyGone("x1", true); edits.setCopyGone("x2", true); edits.setCopyGone("x1", true)
         assertEquals(listOf("x2", "x1"), edits.goneCopies.sortedDescending()); edits.setCopyGone("x1", false); assertEquals(listOf("x2"), edits.goneCopies)
         edits.setCopyGone("x2", false); assertNull(p.text(WebKeys.GONE))
+        p.set(WebKeys.GONE, """["x3","../x","a/b",""]"""); assertEquals(listOf("x3"), edits.goneCopies)
     }
 
     @Test fun `nothing is known before the files are read`() {

@@ -1,6 +1,8 @@
 package uz.bitik.data
 
 import uz.bitik.rules.Favourite
+import uz.bitik.rules.ownCopyAddress
+import uz.bitik.rules.ownCopyFolder
 
 /**
  * What a native screen changes in the [LibraryStore]. The records are the page's own JSON (web/index.html reads them too), so what this version
@@ -66,7 +68,7 @@ class LibraryEdits(private val store: LibraryStore) {
     fun forgetPictures() { change(WebKeys.THUMBNAILS, null) }
 
     /** The folders of own copies whose favourite was taken off and that are still there: an undo may bring them back, the next start deletes them. */
-    val goneCopies: List<String> get() = JsonText.items(text(WebKeys.GONE)).orEmpty().mapNotNull(JsonText::string)
+    val goneCopies: List<String> get() = JsonText.items(text(WebKeys.GONE)).orEmpty().mapNotNull(JsonText::string).filter { ownCopyFolder(ownCopyAddress(it)) == it }          // what is none must not become a path
 
     fun setCopyGone(folder: String, gone: Boolean) {
         val ids = goneCopies - folder + if (gone) listOf(folder) else emptyList()
