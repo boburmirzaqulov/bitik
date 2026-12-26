@@ -27,7 +27,7 @@ cp web/index.html assets/index.html
 [ -f web/licenses.html ] && cp web/licenses.html assets/licenses.html
 cat web/i18n-dict.js web/i18n-core.js > assets/i18n.js
 cp web/safe.js assets/safe.js
-cp web/mirror.js assets/mirror.js
+cp web/store.js assets/store.js
 cp web/imgworker.js assets/imgworker.js
 cp web/rarworker.js assets/rarworker.js
 cp web/rarunpack.js assets/rarunpack.js
@@ -52,7 +52,7 @@ assert 'googleapis' not in s and 'jsdelivr' not in s and 'Internetni' not in s
 page = ('<!doctype html>\n<html lang="uz"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">'
         '<style>:root{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}body{margin:0}img{max-width:100%}</style>'
-        '<script src="safe.js"></script><script src="mirror.js"></script><script src="errlog.js"></script><script src="theme.js"></script><script src="textsize.js"></script>'
+        '<script src="safe.js"></script><script src="store.js"></script><script src="errlog.js"></script><script src="theme.js"></script><script src="textsize.js"></script>'
         '</head><body>\n' + s + '\n</body></html>\n')
 open('assets/editor.html', 'w', encoding='utf-8').write(page)
 PY

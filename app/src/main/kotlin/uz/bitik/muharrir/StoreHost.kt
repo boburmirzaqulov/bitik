@@ -1,0 +1,154 @@
+package uz.bitik.muharrir
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import uz.bitik.data.LibraryStore
+import uz.bitik.data.PageStore
+import uz.bitik.i18n.Lang
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.function.Consumer
+
+/**
+ * The user's lists and settings (LibraryStore in :core:data) for the screens of the app: one store for the process, every page told of what the others
+ * change. Nothing here throws: a page must go on with its own storage whatever happens to this side, and a failure goes to the journal as a
+ * place and the class of the exception. Its message is left out on purpose, scrubbed or not: a database error may quote what the user stored.
+ */
+@SuppressLint("StaticFieldLeak")          // the application context only
+internal object StoreHost {
+    private const val TAG = "Bitik"
+    private const val PREFS = "bitik.store"
+    private const val SLOW = "slow"
+    /** The first page is busy with its lists; what nobody waits for comes after that. */
+    private const val PRUNE_AFTER = 3000L
+
+    private class Open(val store: LibraryStore, val pages: PageStore)
+    @Volatile private var open: Open? = null
+    private val main = Handler(Looper.getMainLooper())
+    /** The pages that are there now. On the main thread only. */
+    private val listeners = LinkedHashSet<PageQueue>()
+    private var pruned = false
+
+    private fun open(context: Context): Open = open ?: synchronized(this) {
+        open ?: run {
+            val app = context.applicationContext
+            val store = LibraryStore.open(app, onFailure = ::failed)
+            store.onChange = ::tell
+            val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val line = Executors.newSingleThreadExecutor { Thread(it, "bitik-page").apply { isDaemon = true } }
+            Open(store, PageStore(store, line, { prefs.getBoolean(SLOW, false) }, { slow -> prefs.edit().putBoolean(SLOW, slow).apply(); Log.i(TAG, "store: ${if (slow) "slow, the page goes on without it" else "in time again"}") }))
+        }.also { open = it }
+    }
+
+    /** Before the WebView is made: the database is read while the WebView starts, and is usually there when the page asks. */
+    @JvmStatic
+    fun start(context: Context) = quietly("start", Unit) { open(context); Unit }
+
+    @JvmStatic fun attach(page: PageQueue) { listeners += page }
+    @JvmStatic fun detach(page: PageQueue) { listeners -= page }
+
+    /** Keys and revisions only: a page asks for the values itself (web/store.js). */
+    private fun tell(changes: Map<String, Long>) {
+        val list = changes.entries.joinToString(",", "{", "}") { "\"${it.key}\":${it.value}" }          // the keys are the app's own constants
+        main.post { for (page in listeners) page.tell("window.BitikStore && window.BitikStore.changed($list)") }
+    }
+
+    // ---------------------------------------------------------------- asked by the pages, on the bridge's thread. The emulator tests read the log lines.
+
+    /** The start of a page: see [PageStore.open]. The language is decided here and nowhere else, for this side's own words too. */
+    @JvmStatic
+    fun open(context: Context, said: String?): String = quietly("open", "") {
+        Log.i(TAG, "store: a page asks")
+        val began = SystemClock.elapsedRealtime()
+        val o = open(context).pages.open(said.orEmpty())
+        Log.i(TAG, "store: ${if (o.values == null) "not yet" else "answered"} after ${SystemClock.elapsedRealtime() - began} ms")
+        val lang = Lang.pick(o.language, o.phone)
+        I18n.setLang(context, lang.code)
+        Log.i(TAG, "store: language ${lang.code}, ${if (o.language == null) "the phone's" else "chosen"}, page ${tag(o.phone)}, phone ${tag(Locale.getDefault().toLanguageTag())}")
+        if (o.values != null) main.post { pruneOnce(context.applicationContext) }
+        "{\"lang\":\"${lang.code}\"" + (o.values?.let { ",\"values\":$it" } ?: "") + "}"
+    }
+
+    /** The page's word, and it may be anything. */
+    private fun tag(t: String?) = t?.takeIf { it.length <= 35 && it.all { c -> c == '-' || c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' } } ?: "?"
+
+    @JvmStatic
+    fun set(context: Context, key: String?, old: String?, new: String?): String = quietly("set", "") {
+        if (key == null) return@quietly PageStore.REFUSED
+        val answer = open(context).pages.set(key, old.orEmpty(), new)
+        if (answer == PageStore.REFUSED) Log.i(TAG, "store: refused")
+        else if (key == LANGUAGE) Lang.ofCode(new)?.let { I18n.setLang(context, it.code) }
+        answer
+    }
+    private val LANGUAGE = uz.bitik.data.WebSetting.LANGUAGE.key
+
+    @JvmStatic
+    fun get(context: Context, key: String?): String = quietly("get", "") { if (key == null) "" else open(context).pages.get(key) }
+
+    /** Diagnostika: {"differ", "failures", "favs": [stored, in the second file], "recents", "places", "other"}, {} if that cannot be told. */
+    @JvmStatic
+    fun state(context: Context, answer: Consumer<String>) = quietly("state", Unit) {
+        open(context).pages.later { store ->
+            quietly("check", Unit) {
+                val c = store.check()
+                answer.accept(if (c == null) "{}" else """{"differ":${c.differ},"failures":${c.failures},"favs":[${c.here.favourites},${c.copy.favourites}],"recents":[${c.here.recent},${c.copy.recent}],""" +
+                    """"places":[${c.here.places},${c.copy.places}],"other":[${c.here.other},${c.copy.other}]}""")
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- the private copies of favourites
+
+    /** Deletes the private copy of a removed favourite, if the store agrees that nobody needs it (references are left alone). */
+    @JvmStatic
+    fun removeCopy(context: Context, uri: String?) = quietly("copy", Unit) {
+        val u = Uri.parse(uri.orEmpty())
+        if (FavProvider.AUTH != u.authority || u.pathSegments.size != 2) return@quietly
+        val app = context.applicationContext
+        val dir = File(FavProvider.root(app), u.pathSegments[0])
+        if (!dir.canonicalPath.startsWith(FavProvider.root(app).canonicalPath + File.separator)) return@quietly
+        // the address as the lists have it, not as it was written here
+        open(app).pages.later { store -> quietly("copy", Unit) { if (!store.removeCopy("content://${FavProvider.AUTH}/${dir.name}/x") { AppFiles.deleteTree(dir) }) Log.i(TAG, "store: a copy is still needed") } }
+    }
+
+    /** Once in a process, and never in one that moved, healed or could not write something: FavCopies says what happens to a copy that no list names. */
+    private fun pruneOnce(app: Context) {
+        if (pruned) return
+        pruned = true
+        main.postDelayed({
+            quietly("prune", Unit) {
+                open(app).pages.later { store ->
+                    quietly("prune", Unit) {
+                        val named = store.namedCopies()
+                        if (named != null) {
+                            val done = FavCopies.prune(FavProvider.root(app), File(app.noBackupFilesDir, "fav.old"), named, System.currentTimeMillis())
+                            if (done != FavCopies.Pruned(0, 0, 0)) Journal.note("fav.prune", "aside ${done.aside}, back ${done.back}, gone ${done.gone}", "")
+                        }
+                    }
+                }
+            }
+        }, PRUNE_AFTER)
+    }
+
+    /** The app goes to the background, where it may be killed at any time. */
+    @JvmStatic
+    fun flush() = quietly("flush", Unit) { open?.store?.flush(); Unit }
+
+    // ----------------------------------------------------------------
+
+    private inline fun <T> quietly(place: String, otherwise: T, block: () -> T): T =
+        try { block() } catch (e: Throwable) { failed(place, e); otherwise }          // Throwable: also a class that an old Android cannot load
+
+    private fun failed(place: String, e: Throwable) {
+        val at = e.stackTrace.firstOrNull { it.className.startsWith("uz.bitik.") }
+        val what = e.javaClass.name + if (at == null) "" else " at ${at.fileName}:${at.lineNumber}"
+        Journal.note("store.$place", what, "")
+        Log.i(TAG, "store: failed $place $what")          // level I like every other line of the app: the emulator tests read those
+    }
+}

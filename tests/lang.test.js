@@ -53,7 +53,7 @@ test('home: the language changes in place, without a reload, and every language 
 
   assert.equal(await page.evaluate(() => window.__stillHere), 1, 'the page was reloaded');
   assert.equal(await page.evaluate(() => localStorage.getItem('bitik.lang')), 'uz');
-  assert.deepEqual(await page.evaluate(() => window.__calls.filter(c => c[0] === 'setLang').map(c => c[1]).slice(-5)), ['en', 'ru', 'uzc', 'kaa', 'uz'], 'Android was not told');
+  assert.deepEqual(await page.evaluate(() => window.__calls.filter(c => c[0] === 'storeSet' && c[1] === 'bitik.lang').map(c => c[3]).slice(-5)), ['en', 'ru', 'uzc', 'kaa', 'uz'], 'Android was not told');
   assert.deepEqual(page.errors, []);
   await page.context().close();
 });

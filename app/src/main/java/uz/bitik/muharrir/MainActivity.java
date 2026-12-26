@@ -149,6 +149,7 @@ public class MainActivity extends Activity {
         setContentView(root);
         setupEdgeToEdge();
         setupBack();
+        StoreHost.start(this);
         host.start();
         // the application is told of every change of the phone's settings, this screen not always: see syncText
         textWatch = new ComponentCallbacks() {
@@ -561,6 +562,12 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         host.page.tell("window.bitikFlush && window.bitikFlush()");
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        StoreHost.flush();
     }
 
     @Override

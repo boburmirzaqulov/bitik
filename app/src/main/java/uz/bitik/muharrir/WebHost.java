@@ -62,6 +62,7 @@ final class WebHost {
         room.addView(web, 0, place);
         final PageQueue.Page mine = new WebPage(web);
         page.attach(mine);
+        StoreHost.attach(page);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -150,7 +151,7 @@ final class WebHost {
     void stop() { if (web != null) remove(web); }
 
     private void remove(WebView view) {
-        if (view == web) { web = null; page.detach(); }
+        if (view == web) { web = null; page.detach(); StoreHost.detach(page); }
         try { room.removeView(view); view.destroy(); } catch (Exception ignored) { /* teardown, best effort */ }
     }
 

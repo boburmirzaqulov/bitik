@@ -4,7 +4,7 @@
    What this can and cannot show. The emulator image of Android 7 carries the WebView it shipped with in 2016, and
    nothing can update it there; a real Android 7 phone has a much newer one from the Play Store. That old WebView
    cannot run the app's pages, so nothing here looks at the page. One script of it is written so that it does run there
-   (web/mirror.js: ES2015, loaded before the first one that fails), and with it the native store. What is tested is everything below it, which is
+   (web/store.js: ES2015, loaded before the first one that fails), and with it the native store. What is tested is everything below it, which is
    exactly what a new compiler, R8 or a new library can break on an old system and what no browser test sees:
    the package installs, every class the app touches loads and verifies on Android 7's runtime, the activities
    start from the launcher and from another app's VIEW and SEND, they land in the right task, Back and rotation
@@ -14,6 +14,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const d = require('./lib/device');
+const { inPage } = require('./start-time');
 const { PKG, MAIN, OPEN, CALLER, CALLER_PKG } = d;
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -91,31 +92,44 @@ scenario('starts from the launcher and stays up; Back leaves it running in the b
 });
 
 /* The native store on Android 7's own SQLite, through the real bridge. The log says how far it came:
-     nothing                          web/mirror.js did not run (a syntax this WebView does not know?) or found no bridge
-     "mirror: snapshot received"      it ran and called; the native side has not finished
-     "mirror: failed <place> ..."     the native side failed
-     "mirror: <n> keys, <m> written"  the database took it */
-scenario('the page\'s snapshot reaches the native store, and the database of this Android takes it', async () => {
-  const mirror = () => d.appNotes().filter(l => l.startsWith('mirror:'));
-  const DONE = /^mirror: \d+ keys, \d+ written$/, FAILED = /^mirror: failed/;
+     nothing                                      web/store.js did not run (a syntax this WebView does not know?) or found no bridge
+     "store: a page asks"                         it ran and called; the native side has not finished
+     "store: failed <place> ...", "not yet ..."   the native side failed, or was too slow for the page
+     "store: answered after <n> ms"               the database took what the page has, and the page got its answer */
+scenario('the page hands its lists to the native store, the database of this Android takes them, and the page reads from the store', async t => {
+  const store = () => notes(/^store: /);
+  const DONE = /^store: answered after \d+ ms$/, BAD = /^store: (failed|not yet|slow|refused)/;
   assert.match(d.launch(MAIN), /Status: ok/);
   await d.waitResumed(MAIN);
   try {
-    await d.waitFor('the outcome of the snapshot', () => mirror().some(l => DONE.test(l) || FAILED.test(l)) || new d.Miss(JSON.stringify(mirror())), { timeout: 45000, interval: 1000 });
+    await d.waitFor('the outcome of the page\'s question', () => store().some(l => DONE.test(l) || BAD.test(l)) || new d.Miss(JSON.stringify(store())), { timeout: 45000, interval: 1000 });
   } catch { /* said more clearly below */ }
-  const said = mirror();
+  const said = store();
   if (!said.length) {
-    const page = d.appLog(d.readLog()).split('\n').filter(l => /CONSOLE|mirror\.js/.test(l)).slice(0, 5).map(l => l.slice(0, 240));
-    assert.fail('THE SCRIPT DID NOT RUN: web/mirror.js never called the native side. The page said: ' + (page.join(' | ') || '(nothing)'));
+    const page = d.appLog(d.readLog()).split('\n').filter(l => /CONSOLE|store\.js/.test(l)).slice(0, 5).map(l => l.slice(0, 240));
+    assert.fail('THE SCRIPT DID NOT RUN: web/store.js never called the native side. The page said: ' + (page.join(' | ') || '(nothing)'));
   }
-  assert.deepEqual(said.filter(l => FAILED.test(l)), [], 'THE NATIVE SIDE FAILED (the script ran and called it)');
+  assert.deepEqual(said.filter(l => BAD.test(l)), [], 'THE NATIVE SIDE FAILED (the script ran and called it)');
   assert.ok(said.some(l => DONE.test(l)), 'THE NATIVE SIDE DID NOT FINISH (the script ran and called it): ' + JSON.stringify(said));
+  t.diagnostic(said.join(' | '));
+  // does this old WebView let the script answer for getItem? A text put into localStorage past it must not be seen. Asked through DevTools, if this image has them.
+  const socket = 'webview_devtools_remote_' + d.pidof(PKG);
+  if (!d.sh('cat /proc/net/unix', { allowFail: true }).includes(socket)) return t.diagnostic('getItem: NOT CHECKED, the WebView of this image has no DevTools');
+  const port = d.adb(['forward', 'tcp:0', 'localabstract:' + socket]).trim();
+  try {
+    const seen = await inPage(port, () => { localStorage.setItem('bitik.readsize', '115'); localStorage['bitik.readsize'] = '90'; return localStorage.getItem('bitik.readsize'); });
+    assert.equal(seen, '115', 'THE PAGE READS ITS OWN localStorage, not what the store said');
+  } finally { d.adb(['forward', '--remove', 'tcp:' + port], { allowFail: true }); }
+  // and a new process has it from the database
+  await d.sleep(1000); d.forceStop(PKG); const before = store().length;
+  d.launch(MAIN); await d.waitFor('the answer in a new process', () => store().slice(before).some(l => DONE.test(l)) || new d.Miss(JSON.stringify(store())), { timeout: 45000, interval: 1000 });
+  assert.deepEqual(store().filter(l => BAD.test(l)), []);
 });
 
 /* The phone's font size on Android 7, where it is a plain factor: 14 sp are 18.2 dp at 130 % (from Android 14 on, 18.8).
-   web/textsize.js asks at the start of a page; like mirror.js it is written so that it runs on this old WebView. The log says what
+   web/textsize.js asks at the start of a page; like store.js it is written so that it runs on this old WebView. The log says what
    the app gave the page ("text: phone 1.3, used 1.3, 14 sp = 18.2 dp"), and what the Android side noticed of a change and did
-   about it ("font: ...", MainActivity.syncText): numbers and fixed words. A page that starts again would send its snapshot
+   about it ("font: ...", MainActivity.syncText): numbers and fixed words. A page that starts again would ask the store
    again: that is how a recreated screen would show.
 
    Android 7 does not always tell a screen that the font size changed. Read from its sources: a screen that is started at any
@@ -157,7 +171,7 @@ scenario('the phone\'s font size: a plain factor on this Android; a change while
     await told('the page to ask for its text sizes at 130 %', textLine(1.3));
     const pid = d.pidof(PKG);
     await d.sleep(SETTLE);
-    const starts = notes(/^mirror: snapshot received$/).length;
+    const starts = notes(/^store: a page asks$/).length;
     let mark = fontNotes().length;
     await d.setFontScale(1);                            // the change this Android does not report to the screen
     t.diagnostic('130 % -> 100 % in front: ' + JSON.stringify(await told('the page to be told that the font size is back at 100 %', textLine(1), mark)));
@@ -165,7 +179,7 @@ scenario('the phone\'s font size: a plain factor on this Android; a change while
     await d.setFontScale(1.3);                          // and one that it does report
     t.diagnostic('100 % -> 130 % in front: ' + JSON.stringify(await told('the page to be told that the font size is 130 % again', textLine(1.3), mark)));
     await staysUp(MAIN, pid);
-    assert.equal(notes(/^mirror: snapshot received$/).length, starts, 'the page did not start again');
+    assert.equal(notes(/^store: a page asks$/).length, starts, 'the page did not start again');
   } finally {
     await d.setFontScale(1);
   }
@@ -190,11 +204,11 @@ scenario('the phone\'s font size is changed while the app is in the background: 
     await told('the page to ask for its text sizes at 130 %', textLine(1.3));
     const pid = d.pidof(PKG);
     await d.sleep(SETTLE);
-    const starts = notes(/^mirror: snapshot received$/).length;
+    const starts = notes(/^store: a page asks$/).length;
     await change(1, '130 % -> 100 % in the background');          // again the change that the screen is not told of
     await change(1.3, '100 % -> 130 % in the background');
     await staysUp(MAIN, pid);
-    assert.equal(notes(/^mirror: snapshot received$/).length, starts, 'the page did not start again');
+    assert.equal(notes(/^store: a page asks$/).length, starts, 'the page did not start again');
     assert.deepEqual(d.activities(PKG).map(a => a.component), [MAIN], 'one screen, the same one');
   } finally {
     await d.setFontScale(1);

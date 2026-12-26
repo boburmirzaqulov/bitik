@@ -19,10 +19,9 @@ class WebParityTest {
     private fun strings(raw: String?) = JsonText.items(raw!!)!!.map { JsonText.string(it)!! }
     private fun pairs(name: String) = JsonText.items(fixture.getValue(name))!!.map { strings(it) }.also { assertTrue(it.size >= 5, name) }
 
-    @Test fun `both sides copy the same keys, up to the same length`() {
+    @Test fun `both sides have the same keys`() {
         assertEquals(strings(fixture["keys"]).toSet(), WebKeys.ALL)
         assertEquals(strings(fixture["keys"]).size, WebKeys.ALL.size)
-        assertEquals(JsonText.int(fixture["max"]), WebKeys.MAX_TEXT)
         assertTrue("bitik.doc.v1" !in WebKeys.ALL && "bitik.errlog.v1" !in WebKeys.ALL)
     }
 

@@ -9,7 +9,7 @@ const ROOT = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 function loadI18n(lang) {
-  const ctx = { navigator: { language: 'uz' }, localStorage: { getItem: () => lang, setItem() {} },
+  const ctx = { addEventListener() {}, navigator: { language: 'uz' }, localStorage: { getItem: () => lang, setItem() {} },
     document: { readyState: 'loading', addEventListener() {}, createElement: () => ({}), head: { appendChild() {} }, documentElement: {} } };
   ctx.window = ctx; vm.createContext(ctx);
   vm.runInContext(read('web/i18n-dict.js') + '\n' + read('web/i18n-core.js'), ctx);

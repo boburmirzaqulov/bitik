@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Bitik</title>
 <script src="safe.js"></script>
-<script src="mirror.js"></script>
+<script src="store.js"></script>
 <script src="errlog.js"></script>
 <script src="theme.js"></script>
 <script src="textsize.js"></script>
@@ -3778,12 +3778,12 @@ function sizeText(){
   const s = window.BitikText || { scale: 1, phone: 1 }, n = Math.round(s.scale * 100), p = Math.round(s.phone * 100);
   return n === p ? T('Şrift ölçami: {n}%', { n }) : T('Şrift ölçami: {n}% (telefon sozlamasida {p}%)', { n, p });
 }
-/* the native copy of the stored data, in counts only: what is here, or "in the copy / here" where they differ */
+/* the store and its second file, in counts only: what is stored, or "in the second file / stored" where they differ */
 function syncText(r){
-  if (!r) return T('Maʼlumotlar nusxasini tekşirib bölmadi');
-  const n = ([here, copy]) => r.same ? here : copy + ' / ' + here;
+  if (!r || !r.favs) return T('Maʼlumotlar nusxasini tekşirib bölmadi');
+  const same = !r.differ, n = ([here, copy]) => same ? here : copy + ' / ' + here;
   const v = { f: n(r.favs), r: n(r.recents), p: n(r.places), o: n(r.other), d: r.differ, e: r.failures };
-  return r.same ? T('Maʼlumotlar nusxasi mos: tanlanganlar {f}, sönggi fayllar {r}, öqiş joylari {p}, boşqalar {o}', v)
+  return same ? T('Maʼlumotlar nusxasi mos: tanlanganlar {f}, sönggi fayllar {r}, öqiş joylari {p}, boşqalar {o}', v)
     : T('Maʼlumotlar nusxasi farq qiladi ({d}): tanlanganlar {f}, sönggi fayllar {r}, öqiş joylari {p}, boşqalar {o}; xatolar {e}', v);
 }
 function openDiag(){
@@ -3795,10 +3795,10 @@ function openDiag(){
     + `<p class="diag-empty" hidden>Hozirça heç qanday xato yozilmagan.</p><pre class="diag-text" data-noi18n tabindex="0"></pre>`
     + `<div class="diag-acts"><button class="btn small primary" data-a="copy">${svgI(IC.copy)}Nusxalaş</button><button class="btn small" data-a="clear">Tozalaş</button><button class="btn small" data-a="close">Yopiş</button></div></div>`;
   const me = dlgEl, box = me.querySelector('.dlg');
-  let text = '', sync;          // sync: what mirror.js found; undefined until the phone has answered
+  let text = '', sync;          // sync: what the Android side found; undefined until it has answered
   const paintSync = () => { const p = me.querySelector('[data-sync]'); p.hidden = sync === undefined; p.textContent = p.hidden ? '' : syncText(sync); };
   const render = () => { const d = diagText(); text = d.text; me.querySelector('.diag-text').textContent = text; me.querySelector('.diag-empty').hidden = d.count > 0; paintSync(); };
-  if (window.BitikMirror) BitikMirror.check(m => nativeAsk(m, 8000)).catch(e => { logErr('mirror.check', e); return null; }).then(r => { sync = r; paintSync(); });
+  if (NATIVE && window.BitikStore) nativeAsk('storeState', 8000).then(r => { sync = r; paintSync(); });
   me.addEventListener('click', e => {
     if (e.target === me) { closeDlg(); return; }
     const a = e.target.closest('[data-a]'); if (!a) return;
@@ -3903,15 +3903,9 @@ renderFav();
 renderRecent();
 syncBars();
 checkFav();
-/* Private copies that no favourite refers to (the app died while one was made). Only a list that is there and whole may say so: "[]" is what is left after the
-   last favourite, no text at all is a list that was lost. Nor may a list that was begun anew after damage: it does not know the copies of the old one.
-   So a copy that was made before there was ever a list stays, if the app died before the list was saved: it looks like the copies of a lost one.
-   The copies of what was taken off are named too, or they would be set aside for a month; they go once no other screen can undo it any more. */
-try {
-  const f = stored(FKEY), gone = goneIds();
-  if (NATIVE && NATIVE.favPrune && f.whole && localStorage.getItem(FKEY + BAD) === null) NATIVE.favPrune(JSON.stringify(f.v.map(x => x.uri).concat(gone.map(id => OWN + id + '/x'))));
-  if (gone.length) setTimeout(finishGone, 6000, gone);
-} catch (e) { logErr('bridge.favPrune', e); }
+/* The private copies of what was taken off before the last stop go once no other screen can undo it any more. Copies that no list refers to at all
+   (the app died while one was made) are the Android side's business: FavCopies.kt. */
+const goneBefore = goneIds(); if (goneBefore.length) setTimeout(finishGone, 6000, goneBefore);
 /* A file opened from another app (Telegram...) is shown by a second Bitik screen with its own page. When the user
    stars a file there, this page is still open with the old lists, so re-read them whenever the stored lists change
    or this screen comes back to the front. */

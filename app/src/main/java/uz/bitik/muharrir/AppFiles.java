@@ -12,6 +12,8 @@ import android.webkit.WebResourceResponse;
 
 import org.json.JSONObject;
 
+import uz.bitik.rules.NamesKt;
+
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -208,6 +210,7 @@ final class AppFiles extends ContextWrapper {
         } catch (Exception ignored) { /* provider without metadata */ }
         if (name == null) name = uri.getLastPathSegment();
         if (name == null) name = "Fayl";
+        name = NamesKt.limitedName(name);          // here, before anybody remembers it: the lists and the reading position know a file by its name
         String mime = getContentResolver().getType(uri);
         String ext = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
         if (mime == null || mime.equals("application/octet-stream")) {
