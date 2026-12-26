@@ -1082,7 +1082,7 @@ async function addFav(f, title){
       if (folderOf(r.uri) && r.uri !== f.uri && NATIVE.favRemove && !loadFav().some(x => x.uri === r.uri)) NATIVE.favRemove(r.uri);
       toast(T('Tanlanganlarga qöşib bölmadi.')); return;
     }
-    if (cur && (cur === f || cur.uri === f.uri)) cur.favId = e.id;
+    if (cur && (cur === f || (f.uri && cur.uri === f.uri))) cur.favId = e.id;          // files in archives have no address: two of them are not the same one for that
     if (TH) TH.faved(e, f);          // the open document's cover, from its first page
     toast(T(e.copied ? 'Tanlanganlarga qöşildi — nusxasi ilova içida saqlandi' : 'Tanlanganlarga qöşildi'));
   } finally { favBusy = false; syncFavBtn(); renderFav(); renderRecent(); }
@@ -1345,30 +1345,36 @@ if (window.BitikErr) BitikErr.setContext({
 const noteView = () => { if (window.BitikErr) BitikErr.noteView(); };
 const STACK = [];   /* parent views (an archive) to return to on Back */
 const vbody = $('#vbody'), vfoot = $('#vfoot');
-function setMeta(extra){ if (!cur) return; $('#vMeta').textContent = [cur.inArchive ? T('{s} içida', { s: cur.inArchive }) : FAM[cur.d.fam].name, fmtSize(cur.size), extra].filter(Boolean).join(' · '); }
+/* The document of a viewer is the `me` it was given, never `cur`: that is whatever is on the screen, and after a wait it may be another file, or none. So every wait
+   of a viewer is here(me, await ...): when its document was left meanwhile the viewer ends there, and nothing of that document is drawn, said, saved or kept any more.
+   What it has made until then is closed by `cleanup`, which is therefore set as soon as there is something to close. tests/web/leaving.test.js stops the viewers at
+   every wait they have. */
+const GONE = new Error('gone');
+const here = (me, v) => { if (cur !== me) throw GONE; return v; };
+function setMeta(me, extra){ if (cur !== me) return; $('#vMeta').textContent = [me.inArchive ? T('{s} içida', { s: me.inArchive }) : FAM[me.d.fam].name, fmtSize(me.size), extra].filter(Boolean).join(' · '); }
 function loading(msg){ vbody.innerHTML = `<div class="loading"><div><span class="spin"></span>${esc(msg || 'Oçilmoqda…')}</div></div>`; }
 const FULL_LIMIT = 400 * 1024 * 1024;
-async function getHead(n){
-  if (cur.buf) return cur.buf.slice(0, n);
-  if (cur.blob) return cur.blob.slice(0, n).arrayBuffer();
-  try { const r = await fetch(cur.url, { headers: { Range: `bytes=0-${n - 1}` } }); const b = await r.arrayBuffer(); return b.byteLength > n ? b.slice(0, n) : b; }
+async function getHead(me, n){
+  if (me.buf) return me.buf.slice(0, n);
+  if (me.blob) return me.blob.slice(0, n).arrayBuffer();
+  try { const r = await fetch(me.url, { headers: { Range: `bytes=0-${n - 1}` } }); const b = await r.arrayBuffer(); return b.byteLength > n ? b.slice(0, n) : b; }
   catch { return new ArrayBuffer(0); }          // the viewer then reads the whole file, and reports if that fails
 }
-async function getBuf(){
-  if (!cur.buf && cur.blob) cur.buf = await cur.blob.arrayBuffer();
-  if (!cur.buf && cur.size > FULL_LIMIT) throw new Error('toobig'); if (!cur.buf) { const r = await fetch(cur.url); if (!r.ok) throw new Error('read ' + r.status); cur.buf = await r.arrayBuffer(); } return cur.buf; }
+async function getBuf(me){
+  if (!me.buf && me.blob) me.buf = await me.blob.arrayBuffer();
+  if (!me.buf && me.size > FULL_LIMIT) throw new Error('toobig'); if (!me.buf) { const r = here(me, await fetch(me.url)); if (!r.ok) throw new Error('read ' + r.status); me.buf = await r.arrayBuffer(); } return me.buf; }
 function closeViewer(force){
   savePos();
   if (!force && cur && cur.dirty) {
+    const me = cur;
     return dialog('Jadvaldagi özgarişlar saqlanmagan.', [
-      ['Saqlaş', 'primary', () => cur.save && cur.save(true)],
+      ['Saqlaş', 'primary', () => me.save && me.save(true)],
       ['Saqlamasdan çiqiş', '', () => closeViewer(true)],
       ['Bekor qiliş', '', null]
     ]);
   }
   closeFind(); closeViewerOverlays();
   if (!STACK.length) setFull(false);          // back in an archive keeps full screen; leaving the viewer does not
-  if (imgWorker) { imgWorker.terminate(); imgWorker = null; }
   if (ZM) { ZM.destroy(); ZM = null; }
   document.querySelectorAll('.editbar,.cellbar').forEach(x => x.remove());
   if (cleanup) { try { cleanup(); } catch (e) { logErr('viewer.cleanup', e); } cleanup = null; }
@@ -1390,10 +1396,10 @@ async function openFile(f, opts = {}){
   savePos();
   if (!opts.child && !opts.restore) clearStack();
   closeFind(); closeViewerOverlays();
-  if (imgWorker) { imgWorker.terminate(); imgWorker = null; }
   if (ZM) { ZM.destroy(); ZM = null; }
   document.querySelectorAll('.editbar,.cellbar').forEach(x => x.remove());
   if (cleanup) { try { cleanup(); } catch (e) { logErr('viewer.cleanup', e); } cleanup = null; }
+  if (cur && cur.url !== f.url && cur.url.startsWith('blob:') && !STACK.some(p => p.f.url === cur.url)) URL.revokeObjectURL(cur.url);          // no list to go back to needs it
   const d = detect(f.name, f.mime);
   cur = { ...f, d, buf: null, restore: opts.restore || null };
   noteView();
@@ -1405,37 +1411,36 @@ async function openFile(f, opts = {}){
   syncAwake();
   vfoot.hidden = true; vfoot.innerHTML = ''; vbody.scrollTop = 0;
   const tag = $('#vTag'); tag.textContent = tagFor(d); tag.style.setProperty('--fc', famColor(d.fam));
-  $('#vName').textContent = f.name.split('/').pop(); syncName(); setMeta('');
+  $('#vName').textContent = f.name.split('/').pop(); syncName(); setMeta(cur, '');
   $('#editBtn').hidden = !EDITABLE.includes(d.kind) || /^(json|jsonl|ndjson|geojson|har)$/.test(d.ext);
   $('#editBtn').classList.remove('on'); $('#editLbl').textContent = 'Tahrirlaş';
   loading();
-  const token = cur;
+  const me = cur;
   try {
-    const fn = VIEW[d.kind] || viewUnknown;
-    const c = await fn();
-    if (token !== cur) { if (c) c(); return; }
-    cleanup = c || null;
+    const c = await (VIEW[d.kind] || viewUnknown)(me);
+    if (cur !== me) { if (c) c(); return; }
+    if (c) cleanup = c;
     restorePos();
     if (TH) TH.shown();          // a favourite's cover or a photo's picture, made when idle
   } catch (err) {
+    if (cur !== me) return;          // it was left: whatever went wrong is nobody's business any more
     console.error(err);
-    if (token !== cur) return;
     logOpenErr('viewer.open', err);
-    viewUnknown(errorText(err));
+    viewUnknown(me, errorText(me, err));
   }
 }
 /* a file that could not be shown; a password or a file too big for the phone is not a fault */
 function logOpenErr(where, err){ if (!/password|encrypt|toobig|multivol|nogz/i.test(String(err && (err.message || err)))) logErr(where, err); }
-function errorText(err){
+function errorText(me, err){
   const m = String(err && (err.message || err));
   if (/lib /.test(m)) return 'Içki kutubxona yuklanmadi. Ilovani qayta oçib köring.';
-  if (cur && cur.d && cur.d.kind === 'archive' && /^(password|encrypt) /.test(m)) return arcErrorText(err);
+  if (me.d.kind === 'archive' && /^(password|encrypt) /.test(m)) return arcErrorText(err);
   if (/^arc damaged/.test(m)) return 'Arxiv buzilgan: uni oçib bölmaydi.';
   if (/password|encrypt/i.test(m)) return 'Fayl parol bilan himoyalangan.';
-  if (/toobig/.test(m)) return T('Fayl juda katta ({s}): uni içida oçiş uçun telefon xotirasi yetmaydi. «Boşqa ilovada oçiş»ni tanlang.', { s: fmtSize(err && err.size || cur && cur.size) });
+  if (/toobig/.test(m)) return T('Fayl juda katta ({s}): uni içida oçiş uçun telefon xotirasi yetmaydi. «Boşqa ilovada oçiş»ni tanlang.', { s: fmtSize(err && err.size || me.size) });
   if (/multivol/.test(m)) return 'Köp qismli RAR arxivni (part1, part2…) oçib bölmaydi. Birinçi qismini (.part1.rar) oçing yoki arxivni bitta fayl qilib yuboring.';
   if (/nogz/.test(m)) return 'Bu telefonda .gz faylni oçib bölmaydi.';
-  if (cur && cur.d && cur.d.kind === 'archive') return 'Arxivni oçib bölmadi: fayl buzilgan yoki bu arxiv turi qöllab-quvvatlanmaydi.';
+  if (me.d.kind === 'archive') return 'Arxivni oçib bölmadi: fayl buzilgan yoki bu arxiv turi qöllab-quvvatlanmaydi.';
   if (/^read \d/.test(m)) return 'Faylni öqib bölmadi. Ruxsat tugagan bölişi mumkin — faylni qaytadan oçing.';
   return 'Bu faylni oçişda xato böldi. Fayl buzilgan yoki format qöllab-quvvatlanmaydi.';
 }
@@ -1464,7 +1469,7 @@ if (window.ResizeObserver) { const ro = new ResizeObserver(fitBar); for (const e
 document.addEventListener('bitik:text', fitBar);
 function openInEditor(){
   if (!cur) return;
-  const base = cur.name.replace(/\.[^.]+$/, '');
+  const me = cur, base = cur.name.replace(/\.[^.]+$/, '');
   if (['doc','rtf','odt'].includes(cur.d.kind)) {
     const paper = vbody.querySelector('.paper'); if (!paper) return;
     try { sessionStorage.setItem('bitik.import', JSON.stringify({ name: base, html: paper.innerHTML })); } catch (e) { logErr('editor.import', e); toast('Muharrirga ötkazib bölmadi'); return; }
@@ -1472,7 +1477,7 @@ function openInEditor(){
   }
   if (cur.url.startsWith('blob:')) {   /* a file from inside an archive lives only in this page: hand it over through IndexedDB */
     const blob = cur.blob, name = cur.name.split('/').pop();
-    idbPut('handoff', { name, blob }).then(() => { location.href = 'editor.html?handoff=1'; }, e => { logErr('editor.handoff', e); toast(T('Muharrirga ötkazib bölmadi')); });
+    idbPut('handoff', { name, blob }).then(() => { if (cur === me) location.href = 'editor.html?handoff=1'; }, e => { logErr('editor.handoff', e); toast(T('Muharrirga ötkazib bölmadi')); });
     return;
   }
   location.href = 'editor.html?open=' + encodeURIComponent(cur.url) + '&name=' + encodeURIComponent(cur.name);
@@ -1483,7 +1488,7 @@ let dlgEl = null;
 function closeDlg(){ if (dlgEl) { const d = dlgEl, ret = d.ret; d.remove(); dlgEl = null; if (ret && ret.isConnected) ret.focus(); if (d.onClose) d.onClose(); } }
 function dialog(text, buttons){
   closeDlg();
-  dlgEl = document.createElement('div'); dlgEl.className = 'dlg-back';
+  dlgEl = document.createElement('div'); dlgEl.className = 'dlg-back'; dlgEl.viewer = true;          // it asks about the open document, and goes with it
   dlgEl.innerHTML = `<div class="dlg" role="dialog"><p>${esc(text)}</p><div class="acts"></div></div>`;
   buttons.forEach(([label, cls, fn]) => { const b = document.createElement('button'); b.className = 'btn' + (cls ? ' ' + cls : ''); b.textContent = label; b.onclick = () => { closeDlg(); fn && fn(); }; dlgEl.querySelector('.acts').appendChild(b); });
   dlgEl.addEventListener('click', e => { if (e.target === dlgEl) closeDlg(); });
@@ -1870,7 +1875,7 @@ async function runFind(){
   findCnt.textContent = '…';
   let hits;
   try { hits = await prov.search(q, c => { if (seq === findSeq) findCnt.textContent = '… ' + c; }, () => seq === findSeq && !findBar.hidden); }
-  catch (e) { console.error(e); logErr('find.search', e); hits = []; }
+  catch (e) { if (seq !== findSeq) return; console.error(e); logErr('find.search', e); hits = []; }          // closed in the middle of it: a PDF then refuses its pages
   if (seq !== findSeq || !hits) return;
   FIND = { prov, hits, i: 0, q };
   prov.paint(hits);
@@ -2101,17 +2106,20 @@ const VIEW = {};
 /* ---------- PDF ---------- */
 let warmWorker = null;          // the worker for the next PDF, made while nobody waited (bitikWarmUp)
 async function pdfLib(){ await need('pdfjs/pdf.min.js'); const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = 'pdfjs/pdf.worker.min.js'; return lib; }
-VIEW.pdf = async function(password){
-  const me = cur;
-  const lib = await pdfLib();
-  const data = new Uint8Array((await getBuf()).slice(0));
+VIEW.pdf = async function(me, password){
+  const lib = here(me, await pdfLib());
+  const data = new Uint8Array(here(me, await getBuf(me)).slice(0));
   const worker = warmWorker; warmWorker = null;          // for this document alone, like the one that pdf.js would make itself
+  const task = lib.getDocument({ ...(worker && { worker }), data, password, cMapUrl: 'pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: 'pdfjs/standard_fonts/', isEvalSupported: false });
+  const close = () => { task.destroy().catch(() => {}).finally(() => { if (worker) worker.destroy(); }); };
+  cleanup = close;
   let pdf;
-  try { pdf = await lib.getDocument({ ...(worker && { worker }), data, password, cMapUrl: 'pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: 'pdfjs/standard_fonts/', isEvalSupported: false }).promise; }
-  catch (e) { if (worker) worker.destroy(); if (e && e.name === 'PasswordException') return askPassword(e.code === 2); throw e; }
-  const n = pdf.numPages; setMeta(`${n} sahifa`);
+  try { pdf = await task.promise; }
+  catch (e) { close(); here(me); if (e && e.name === 'PasswordException') return askPassword(me, e.code === 2); throw e; }
+  here(me);
+  const n = pdf.numPages; setMeta(me, `${n} sahifa`);
   me.thumbPdf = password == null ? pdf : null;          // thumbs.js draws page 1 for a favourite's cover; a locked PDF never gets one
-  const first = await pdf.getPage(1); const base = first.getViewport({ scale: 1 });
+  const first = here(me, await pdf.getPage(1)); const base = first.getViewport({ scale: 1 });
   vbody.innerHTML = '<div class="zwrap"><div class="zin pages" id="pdfPages"></div></div>';
   const host = $('#pdfPages');
   let rot = 0;          // added to each page's own rotation, clockwise
@@ -2128,7 +2136,8 @@ VIEW.pdf = async function(password){
   async function render(p){
     const s = fitW(), z = ZM ? ZM.z : 1, dpr = Math.min(window.devicePixelRatio || 1, 3);
     if (!p.canvas) sign(p, true);
-    const page = await pdf.getPage(+p.el.dataset.p).catch(e => { sign(p, false); throw e; });          // damaged: it stays blank, as nothing more will come
+    const page = await pdf.getPage(+p.el.dataset.p).catch(e => { sign(p, false); if (cur === me) throw e; });          // damaged: it stays blank, as nothing more will come
+    if (cur !== me) return;
     if (!p.vp) { p.vp = page.getViewport({ scale: 1 }); size(); }
     let q = s * z * dpr; const area = p.vp.width * p.vp.height * q * q; if (area > MAXPX) q *= Math.sqrt(MAXPX / area);
     const key = q.toFixed(3) + '/' + rot; if (p.canvas && p.key === key) return;
@@ -2136,7 +2145,7 @@ VIEW.pdf = async function(password){
     const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
     if (p.task) { try { p.task.cancel(); } catch { /* already finished */ } }
     const task = page.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp }); p.task = task;
-    try { await task.promise; } catch (e) { if (!(e && e.name === 'RenderingCancelledException')) { logErr('pdf.render', e); sign(p, false); } return; }
+    try { await task.promise; } catch (e) { if (cur === me && !(e && e.name === 'RenderingCancelledException')) { logErr('pdf.render', e); sign(p, false); } return; }
     if (p.task !== task) return;
     if (p.canvas) { p.canvas.width = 0; p.canvas.remove(); } p.canvas = c; p.key = key; p.el.prepend(c); sign(p, false);
   }
@@ -2158,8 +2167,8 @@ VIEW.pdf = async function(password){
   const pill = pagePill(n);
   me.pill = pill; me.pageCount = n; me.facts = { pages: n };
   ZM = zoomable(vbody, host, { min: .5, max: 6, onCommit: () => visible.forEach(render), onResize: () => { size(); } });
-  cur.getRot = () => rot;
-  cur.setRot = r => {
+  me.getRot = () => rot;
+  me.setRot = r => {
     const at = Math.max(0, +$('#pgLbl').textContent.split('/')[0] - 1);       // stay on the same page
     rot = ((r % 360) + 360) % 360;
     size();
@@ -2199,7 +2208,7 @@ VIEW.pdf = async function(password){
     }
     return texts[i] = { text: foldText(s), items, w: vp1.width, h: vp1.height };
   }
-  cur.find = {
+  me.find = {
     async search(q, progress, alive){
       const hits = []; let chars = 0, more = false;
       for (let i = 0; i < n; i++) {
@@ -2239,12 +2248,16 @@ VIEW.pdf = async function(password){
     empty(){ return this.noText ? T('Bu PDF skanerlangan: unda qidiriladigan matn yöq.') : ''; },
     clear(){ fnd = null; host.querySelectorAll('.pdfhl').forEach(x => x.remove()); }
   };
-  return () => { io.disconnect(); vbody.removeEventListener('scroll', onScroll); pages.forEach(release); pdf.destroy().finally(() => { if (worker) worker.destroy(); }); pill.remove(); };
+  return () => { io.disconnect(); vbody.removeEventListener('scroll', onScroll); pages.forEach(release); close(); pill.remove(); };
 };
-function askPassword(wrong){
+function askPassword(me, wrong){
   vbody.innerHTML = `<form class="pw" id="pwForm"><b>PDF parol bilan himoyalangan</b><input id="pwIn" type="password" placeholder="Parol" autocomplete="off">${wrong ? '<span style="color:var(--danger);font-size:var(--sp13-5,13.5px)">Parol notöğri. Qayta kiriting.</span>' : ''}<button class="btn primary" type="submit">Oçiş</button></form>`;
   setTimeout(() => { const i = $('#pwIn'); if (i) i.focus(); }, 50);        // the prompt may be gone by then (Back, another file)
-  $('#pwForm').onsubmit = async e => { e.preventDefault(); const pw = $('#pwIn').value; loading(); try { cleanup = await VIEW.pdf(pw); restorePos(); } catch (err) { logOpenErr('pdf.password', err); viewUnknown(errorText(err)); } };
+  $('#pwForm').onsubmit = async e => {
+    e.preventDefault(); const pw = $('#pwIn').value; loading();
+    try { const c = await VIEW.pdf(me, pw); if (cur !== me) { if (c) c(); return; } if (c) cleanup = c; restorePos(); }
+    catch (err) { if (cur !== me) return; logOpenErr('pdf.password', err); viewUnknown(me, errorText(me, err)); }
+  };
   return null;
 }
 
@@ -2433,29 +2446,32 @@ function readPinch(o){
   return () => { clearTimeout(wt); evs.forEach(([k, f]) => vbody.removeEventListener(k, f)); };
 }
 
-VIEW.docx = async function(){
-  const head = new Uint8Array(await getHead(4));
-  if (head.length >= 2 && !(head[0] === 0x50 && head[1] === 0x4B)) return VIEW.doc();
-  const me = cur; await zipDoc(); await need('docx-preview.min.js');
-  const buf = await getBuf();
+/* docx-preview measures tab stops 500 ms after drawing, on whatever is on screen by then (a zoomed-out page, or the reading column), and gets them wrong.
+   Its timer is taken here, and the viewer runs it on the pages at their real size. A drawing cannot be stopped: that of a document that was left goes on beside
+   the next one's, so there is one stand-in for all of them, and the document on the screen runs what it finds. Of one that is gone that changes nothing. */
+let drawings = 0, tabTimers = [];
+async function drawDocx(me, buf, host){
+  const setT = window.setTimeout;
+  if (!drawings++) { window.setTimeout = function(fn, ms, ...a){ if (ms === 500 && typeof fn === 'function' && /100pt/.test(fn)) { tabTimers.push(fn); return 0; } return setT.call(this, fn, ms, ...a); }; window.setTimeout.real = setT; }
+  try { await window.docx.renderAsync(buf, host, null, { className: 'docx', inWrapper: true, ignoreWidth: false, ignoreHeight: false, breakPages: true, renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true, useBase64URL: true, experimental: true, renderAltChunks: false }); }   // altChunk = raw HTML embedded in the .docx
+  finally { if (!--drawings) window.setTimeout = window.setTimeout.real; }
+  return cur === me || !drawings ? tabTimers.splice(0) : [];
+}
+VIEW.docx = async function(me){
+  const head = new Uint8Array(here(me, await getHead(me, 4)));
+  if (head.length >= 2 && !(head[0] === 0x50 && head[1] === 0x4B)) return VIEW.doc(me);
+  here(me, await zipDoc(me)); here(me, await need('docx-preview.min.js'));
+  const buf = here(me, await getBuf(me));
   /* drawn behind the spinner and shown once the chosen mode is laid out, so the reader never sees the other one */
   vbody.insertAdjacentHTML('beforeend', '<div class="zwrap" style="visibility:hidden"><div class="zin docxhost" id="docxHost"></div></div>');
   const host = $('#docxHost'), zwrap = host.parentElement;
-  /* docx-preview measures tab stops 500 ms after drawing, on whatever is on screen by then (a zoomed-out page, or the
-     reading column), and gets them wrong. Its timer is taken here and run below on the pages at their real size. */
-  const setT = window.setTimeout; let tabFix = null;
-  window.setTimeout = function(fn, ms, ...a){ if (ms === 500 && !tabFix && typeof fn === 'function' && /100pt/.test(fn)) { tabFix = fn; return 0; } return setT.call(this, fn, ms, ...a); };
-  try { await window.docx.renderAsync(buf, host, null, { className: 'docx', inWrapper: true, ignoreWidth: false, ignoreHeight: false, breakPages: true, renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true, useBase64URL: true, experimental: true, renderAltChunks: false }); }   // altChunk = raw HTML embedded in the .docx
-  finally { window.setTimeout = setT; }
-  if (me !== cur) return;
+  const tabs = here(me, await drawDocx(me, buf, host));
   void host.offsetHeight;                                       // lay out once, so the fonts it uses start loading
-  await Promise.race([document.fonts.ready, new Promise(r => setT(r, 1500))]);
-  if (me !== cur) return;
-  if (tabFix) try { tabFix(); } catch (e) { logErr('docx.tabs', e); }
-  await docxTableIndents(buf, host);
-  if (me !== cur) return;
+  here(me, await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]));
+  for (const f of tabs) try { f(); } catch (e) { logErr('docx.tabs', e); }
+  here(me, await docxTableIndents(buf, host));
   const secs = [...host.querySelectorAll('section.docx')];
-  setMeta(secs.length > 1 ? `${secs.length} sahifa` : '');
+  setMeta(me, secs.length > 1 ? `${secs.length} sahifa` : '');
   const fit = () => { const w = Math.max(...secs.map(x => x.offsetWidth), 1); return Math.min(1, (vbody.clientWidth - 12) / w); };
   const prep = readPrep(host), big = prep.paras.length > READ_BIG;
   const anchor = textAnchor(() => prep.paras);
@@ -2473,7 +2489,7 @@ VIEW.docx = async function(){
   };
   const enterRead = () => { if (ZM) { pageZ = ZM.z; ZM.destroy(); ZM = null; } vbody.style.touchAction = 'pan-x pan-y'; host.classList.add('rd'); zwrap.classList.add('rdw'); layoutRead(); };
   (mode === 'read' ? enterRead : enterPage)();
-  cur.anchor = {
+  me.anchor = {
     get: () => anchor.get(),
     set: a => anchor.set(a),
     /* a place saved by a version without reading mode is a scroll fraction of the pages: find its text there */
@@ -2505,7 +2521,7 @@ VIEW.docx = async function(){
   };
   const pill = readPill({ modes: true, mode: () => mode, size: () => size, setMode, step: d => { const i = READ_STEPS.indexOf(size) + d; if (READ_STEPS[i]) setSize(READ_STEPS[i]); } });
   /* + / − / 0 on a keyboard: the text size while reading (in Page mode the keys zoom the page: ZM) */
-  cur.zoomBy = f => { if (mode !== 'read') return; const s = f ? READ_STEPS[READ_STEPS.indexOf(size) + (f > 1 ? 1 : -1)] : 100; if (s) setSize(s); };
+  me.zoomBy = f => { if (mode !== 'read') return; const s = f ? READ_STEPS[READ_STEPS.indexOf(size) + (f > 1 ? 1 : -1)] : 100; if (s) setSize(s); };
   const unpinch = readPinch({ on: () => mode === 'read', size: () => size,
     preview: (s, x, y) => { pill.preview(s); if (!big) setSize(s, x, y); },      // a long document changes once, when the fingers let go
     done: (s, x, y) => setSize(s, x, y) });
@@ -2522,21 +2538,21 @@ VIEW.docx = async function(){
      instead the button turns the phone's screen sideways (also when auto-rotate is off) and the text reflows */
   if (NATIVE && NATIVE.setLandscape) {
     let land = false;
-    cur.land = { get on(){ return land; }, set(v){ land = !!v; NATIVE.setLandscape(land); } };          // a switch in the ⋮ menu
+    me.land = { get on(){ return land; }, set(v){ land = !!v; NATIVE.setLandscape(land); } };          // a switch in the ⋮ menu
     return () => { done(); if (land) NATIVE.setLandscape(false); };          // leaving the document gives the screen back
   }
   return done;
 };
 
 /* ---------- Word 97-2003 (.doc): text from the piece table ---------- */
-VIEW.doc = async function(){
-  await needXlsx();
-  const u8 = new Uint8Array(await getBuf());
-  if (u8[0] === 0x7B && u8[1] === 0x5C) return VIEW.rtf();
-  if (u8[0] === 0x50 && u8[1] === 0x4B) return VIEW.docx();
+VIEW.doc = async function(me){
+  here(me, await needXlsx());
+  const u8 = new Uint8Array(here(me, await getBuf(me)));
+  if (u8[0] === 0x7B && u8[1] === 0x5C) return VIEW.rtf(me);
+  if (u8[0] === 0x50 && u8[1] === 0x4B) return VIEW.docx(me);
   const inner = sniffDoc(u8);
-  if (inner) return showWordHtml(inner, u8);
-  if (looksText(u8)) return VIEW.text();
+  if (inner) return showWordHtml(me, inner, u8);
+  if (looksText(u8)) return VIEW.text(me);
   const cfb = XLSX.CFB.read(u8, { type: 'array' });
   const wdE = XLSX.CFB.find(cfb, 'WordDocument'); if (!wdE) throw new Error('not a Word file');
   const wd = new Uint8Array(wdE.content); const dv = new DataView(wd.buffer, wd.byteOffset, wd.byteLength);
@@ -2568,19 +2584,19 @@ VIEW.doc = async function(){
              .replace(/\x07/g, '\t').replace(/\x0B/g, '\n').replace(/\x0C/g, '\n\n').replace(/[\x00-\x08\x0E-\x1F]/g, '');
   const paras = text.split('\r');
   vbody.innerHTML = `<div class="note">Eski Word (.doc) formati: matn körsatilmoqda, rasmlar va bezaklar körinmaydi. Töliq köriniş uçun «Boşqa ilovada oçiş»ni tanlang.</div>${ZW(`<div class="paper">${paras.map(p => `<p>${esc(p) || '&nbsp;'}</p>`).join('')}</div>`)}`;
-  setMeta(`${paras.length} xatboşi`); zoomFluid();
-  return paperReading(vbody.querySelector('.paper'));
+  setMeta(me, `${paras.length} xatboşi`); zoomFluid();
+  return paperReading(me, vbody.querySelector('.paper'));
 };
 /* Old Word (.doc) text and Word-HTML pages already flow to the width of the screen (there are no sheets to show), so
    they get the text size of Word's reading mode and no mode switch. Pinch stays the ordinary magnifier here: with no
    page mode to go to, it is the only way to look closer at a picture or a small table. */
-function paperReading(paper){
+function paperReading(me, paper){
   if (!paper) return null;
-  const me = cur; let size = readSize();
+  let size = readSize();
   const BLK = 'p,h1,h2,h3,h4,h5,h6,li,td,th,pre,blockquote,dt,dd';
   const blocks = [...paper.querySelectorAll(BLK)].filter(e => !e.querySelector(BLK + ',table'));
   const anchor = textAnchor(() => blocks);
-  cur.anchor = { get: () => anchor.get(), set: a => anchor.set(a) };
+  me.anchor = { get: () => anchor.get(), set: a => anchor.set(a) };
   paper.classList.add('rdp');
   const apply = () => { paper.style.zoom = size / 100; };
   const setSize = s => { if (s === size) return; readStore(READ_SIZE_KEY, s); if (me.posStop) me.posStop(); const a = anchor.get(); size = s; apply(); if (a) anchor.set(a); pill.sync(); };
@@ -2654,9 +2670,9 @@ function scopeCss(css, scope){
   walk(sheet.cssRules, x => x);
   return out.join('\n');
 }
-async function showWordHtml(kind, u8){
+async function showWordHtml(me, kind, u8){
   let html, files = new Map(), urls = [];
-  if (kind === 'mht') ({ html, files, urls } = parseMht(u8));
+  if (kind === 'mht') { ({ html, files, urls } = parseMht(u8)); cleanup = () => urls.forEach(URL.revokeObjectURL); }
   else { let { text } = decodeText(u8.buffer.byteLength === u8.byteLength ? u8.buffer : u8.slice().buffer);
     /* a page declaring windows-1251 that is not valid UTF-8 was already decoded as 1251 by decodeText */
     html = kind === 'wordxml' ? wordXmlToHtml(text) : text; }
@@ -2717,14 +2733,14 @@ async function showWordHtml(kind, u8){
   paper.append(...[...d.body.childNodes].map(n => document.adoptNode(n)));
   if (!paper.textContent.trim() && !paper.querySelector('img,table')) throw new Error('empty');
   zoomFluid();
-  await null;                         // safe.js strips name="" first: an <img name="createElement"> shadows document methods until then
-  const done = paperReading(paper);
+  here(me, await null);                         // safe.js strips name="" first: an <img name="createElement"> shadows document methods until then
+  const done = paperReading(me, paper);
   return () => { done(); urls.forEach(URL.revokeObjectURL); };
 }
 
 /* ---------- RTF ---------- */
-VIEW.rtf = async function(){
-  const u8 = new Uint8Array(await getBuf());
+VIEW.rtf = async function(me){
+  const u8 = new Uint8Array(here(me, await getBuf(me)));
   const src = new TextDecoder('latin1').decode(u8);
   const html = rtfToHtml(src);
   vbody.innerHTML = ZW(`<div class="paper">${html}</div>`); zoomFluid();
@@ -2785,12 +2801,12 @@ function rtfToHtml(s){
 
 /* ---------- OpenDocument text & slides ---------- */
 /* A document that is a ZIP: see safe.js. zipDoc: before a library gets it. openZip: for the viewer's own reading, part by part with zipText(). */
-async function zipDoc(slides){ const me = cur; await needZip(); await BitikSafe.checkZip(await getBuf(), () => cur !== me, slides); }
-async function openZip(){ const me = cur; await needZip(); const z = await JSZip.loadAsync(await getBuf()); z.gone = () => cur !== me; return z; }
+async function zipDoc(me, slides){ here(me, await needZip()); await BitikSafe.checkZip(here(me, await getBuf(me)), () => cur !== me, slides); }
+async function openZip(me){ here(me, await needZip()); const z = here(me, await JSZip.loadAsync(here(me, await getBuf(me)))); z.gone = () => cur !== me; return z; }
 const zipText = (z, name) => BitikSafe.partText(z.file(name), z.gone);
 /* The text of all pages is held at once. How much of a page is text only the page tells, so this cannot be known earlier. */
 const zipHeld = (h, z, files) => { if (h.length > BitikSafe.XML_MAX) throw BitikSafe.tooBig(files.reduce((n, f) => n + (z.file(f)._data.uncompressedSize || 0), 0)); };
-async function odfDoc(){ const z = await openZip(); const xml = await zipText(z, 'content.xml'); return { z, dom: new DOMParser().parseFromString(xml, 'application/xml') }; }
+async function odfDoc(me){ const z = await openZip(me); const xml = here(me, await zipText(z, 'content.xml')); return { z, dom: new DOMParser().parseFromString(xml, 'application/xml') }; }
 const T_NS = 'urn:oasis:names:tc:opendocument:xmlns:text:1.0';
 async function odfInline(node, z, urls){
   let h = '';
@@ -2801,7 +2817,7 @@ async function odfInline(node, z, urls){
     if (ln === 's') h += ' '.repeat(+(n.getAttributeNS(T_NS, 'c') || 1));
     else if (ln === 'tab') h += '\t';
     else if (ln === 'line-break') h += '<br>';
-    else if (ln === 'image') { const href = n.getAttribute('xlink:href'); const f = href && z.file(href); if (f) { const u = URL.createObjectURL(await BitikSafe.partBlob(f, ENTRY_LIMIT, z.gone)); urls.push(u); h += `<img src="${u}" alt="">`; } }
+    else if (ln === 'image') { const href = n.getAttribute('xlink:href'); const f = href && z.file(href); if (f) { const b = await BitikSafe.partBlob(f, ENTRY_LIMIT, z.gone); if (z.gone()) throw GONE; const u = URL.createObjectURL(b); urls.push(u); h += `<img src="${u}" alt="">`; } }
     else if (ln === 'note') continue;
     else h += await odfInline(n, z, urls);
   }
@@ -2819,46 +2835,48 @@ async function odfBlocks(node, z, urls){
   }
   return h;
 }
-VIEW.odt = async function(){
-  const { z, dom } = await odfDoc(); const urls = [];
+VIEW.odt = async function(me){
+  const { z, dom } = here(me, await odfDoc(me)); const urls = [], close = () => urls.forEach(URL.revokeObjectURL); cleanup = close;
   const body = dom.getElementsByTagNameNS('*', 'text')[0];
-  vbody.innerHTML = ZW(`<div class="paper">${body ? await odfBlocks(body, z, urls) : ''}</div>`); zoomFluid();
-  return () => urls.forEach(URL.revokeObjectURL);
+  const h = here(me, body ? await odfBlocks(body, z, urls) : '');
+  vbody.innerHTML = ZW(`<div class="paper">${h}</div>`); zoomFluid();
+  return close;
 };
-VIEW.odp = async function(){
-  const { z, dom } = await odfDoc(); const urls = [];
+VIEW.odp = async function(me){
+  const { z, dom } = here(me, await odfDoc(me)); const urls = [], close = () => urls.forEach(URL.revokeObjectURL); cleanup = close;
   const pagesEl = [...dom.getElementsByTagNameNS('*', 'page')];
   let h = '';
   for (let k = 0; k < pagesEl.length; k++) {
     const ps = [...pagesEl[k].getElementsByTagNameNS('*', 'p')];
-    const txt = []; for (const p of ps) { const t = await odfInline(p, z, urls); if (t.trim()) txt.push(t); }
+    const txt = []; for (const p of ps) { const t = here(me, await odfInline(p, z, urls)); if (t.trim()) txt.push(t); }
     h += `<div class="slide-card"><div class="sn">${k + 1}-slayd</div>${txt.map(t => `<p>${t}</p>`).join('') || '<p style="color:#888;font-size:14px;font-weight:400">Matn yöq</p>'}</div>`;
   }
   vbody.innerHTML = `<div class="note" style="margin:10px 8px">OpenDocument taqdimoti: slaydlar matni körsatilmoqda.</div>${ZW(`<div class="slides">${h}</div>`)}`;
-  setMeta(`${pagesEl.length} slayd`); zoomFluid();
-  return () => urls.forEach(URL.revokeObjectURL);
+  setMeta(me, `${pagesEl.length} slayd`); zoomFluid();
+  return close;
 };
 
 /* ---------- PowerPoint (.pptx) ---------- */
-VIEW.pptx = async function(){
-  await zipDoc(true); await need('pptx-preview.umd.js');
-  const buf = await getBuf();
+VIEW.pptx = async function(me){
+  here(me, await zipDoc(me, true)); here(me, await need('pptx-preview.umd.js'));
+  const buf = here(me, await getBuf(me));
   vbody.innerHTML = '<div class="zwrap"><div class="zin pptxhost" id="pptxHost"></div></div>';
   const host = $('#pptxHost');
   const w = Math.max(280, Math.min(960, vbody.clientWidth - 16));
   const pv = window.pptxPreview.init(host, { width: w, height: Math.round(w * 9 / 16), mode: 'list' });
-  await pv.preview(buf);
+  const close = () => { try { pv.destroy && pv.destroy(); } catch { /* library teardown, best effort */ } }; cleanup = close;
+  here(me, await pv.preview(buf));
   const count = host.querySelectorAll('.pptx-preview-slide-wrapper').length;
-  if (count) setMeta(`${count} slayd`);
+  if (count) setMeta(me, `${count} slayd`);
   ZM = zoomable(vbody, host, { min: .6, max: 5 });
-  return () => { try { pv.destroy && pv.destroy(); } catch { /* library teardown, best effort */ } };
+  return close;
 };
 
 /* ---------- PowerPoint 97-2003 (.ppt): slide text ---------- */
-VIEW.ppt = async function(){
-  await needXlsx();
-  const u8 = new Uint8Array(await getBuf());
-  if (u8[0] === 0x50 && u8[1] === 0x4B) return VIEW.pptx();
+VIEW.ppt = async function(me){
+  here(me, await needXlsx());
+  const u8 = new Uint8Array(here(me, await getBuf(me)));
+  if (u8[0] === 0x50 && u8[1] === 0x4B) return VIEW.pptx(me);
   const cfb = XLSX.CFB.read(u8, { type: 'array' });
   const st = XLSX.CFB.find(cfb, 'PowerPoint Document'); if (!st) throw new Error('not a PowerPoint file');
   const b = new Uint8Array(st.content); const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -2887,18 +2905,18 @@ VIEW.ppt = async function(){
   const cards = groups.map((g, k) => `<div class="slide-card"><div class="sn">${k + 1}-slayd</div>${g.map(t => t.split('\r').map(x => `<p>${esc(x)}</p>`).join('')).join('')}</div>`).join('') || '<p class="note">Bu faylda matn topilmadi.</p>';
   vbody.innerHTML = `<div class="note" style="margin:10px 8px">Eski PowerPoint (.ppt) formati: slaydlar matni körsatilmoqda. Töliq köriniş uçun «Boşqa ilovada oçiş»ni tanlang.</div>${ZW(`<div class="slides">${cards}</div>`)}`;
   zoomFluid();
-  setMeta(`${groups.length} slayd`);
+  setMeta(me, `${groups.length} slayd`);
 };
 
 /* ---------- spreadsheets ---------- */
-VIEW.csv = async function(){ const { text, enc } = decodeText(await getBuf()); await needXlsx(); return showWorkbook(Object.assign(XLSX.read(text, { type: 'string', raw: true }), { __preferW: true }), enc); };
-VIEW.sheet = async function(){
-  await needXlsx();
-  const u8 = new Uint8Array(await getBuf()); BitikSafe.checkSheet(u8);
+VIEW.csv = async function(me){ const { text, enc } = decodeText(here(me, await getBuf(me))); here(me, await needXlsx()); return showWorkbook(me, Object.assign(XLSX.read(text, { type: 'string', raw: true }), { __preferW: true }), enc); };
+VIEW.sheet = async function(me){
+  here(me, await needXlsx());
+  const u8 = new Uint8Array(here(me, await getBuf(me))); BitikSafe.checkSheet(u8);
   let wb;
-  try { wb = /^(ods|ots|fods)$/.test(cur.d.ext) ? Object.assign(XLSX.read(u8, { type: 'array', cellDates: true }), { __preferW: true }) : XLSX.read(u8, { type: 'array', cellNF: true, cellText: false, sheetStubs: true }); }
+  try { wb = /^(ods|ots|fods)$/.test(me.d.ext) ? Object.assign(XLSX.read(u8, { type: 'array', cellDates: true }), { __preferW: true }) : XLSX.read(u8, { type: 'array', cellNF: true, cellText: false, sheetStubs: true }); }
   catch (e) { if (/password|encrypt/i.test(e.message)) throw new Error('password'); throw e; }
-  return showWorkbook(wb);
+  return showWorkbook(me, wb);
 };
 function excelDate(v, z){
   const d = new Date(Math.round((v - 25569) * 864e5)), p2 = n => String(n).padStart(2, '0');
@@ -2937,7 +2955,7 @@ function cellText(c, preferW){
   return c.w != null ? c.w : c.v != null ? String(c.v) : '';
 }
 function colName(n){ let s = ''; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
-function showWorkbook(wb, enc){
+function showWorkbook(me, wb, enc){
   const names = wb.SheetNames.filter(n => wb.Sheets[n]);
   const MAXR = 3000, MAXC = 200;
   let si = 0, editing = false, selAddr = null;
@@ -2954,7 +2972,7 @@ function showWorkbook(wb, enc){
     document.querySelectorAll('#stabs button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i ? 'true' : 'false'));
     const ref = ws['!ref'];
     const r = ref ? XLSX.utils.decode_range(ref) : { s: { r: 0, c: 0 }, e: { r: 0, c: 0 } };
-    if (!ref && !editing) { szin.innerHTML = '<p class="note">Bu varaq böş.</p>'; setMeta(`${names.length} varaq`); return; }
+    if (!ref && !editing) { szin.innerHTML = '<p class="note">Bu varaq böş.</p>'; setMeta(me, `${names.length} varaq`); return; }
     const extraR = editing ? 20 : 0, extraC = editing ? 5 : 0;
     const rows = Math.min(r.e.r + 1 + extraR, MAXR), cols = Math.min(r.e.c + 1 + extraC, MAXC);
     const span = new Map(), hide = new Set();
@@ -2978,7 +2996,7 @@ function showWorkbook(wb, enc){
     szin.innerHTML = h + big;
     if (!keepScroll) sw.scrollTo(0, 0);
     if (selAddr) { const td = szin.querySelector(`td[data-a="${selAddr}"]`); if (td) td.classList.add('sel'); }
-    setMeta([`${names.length} varaq`, `${r.e.r + 1} qator`, enc, cur && cur.dirty ? 'saqlanmagan' : ''].filter(Boolean).join(' · '));
+    setMeta(me, [`${names.length} varaq`, `${r.e.r + 1} qator`, enc, me.dirty ? 'saqlanmagan' : ''].filter(Boolean).join(' · '));
   }
 
   function rawOf(cell){
@@ -2998,7 +3016,7 @@ function showWorkbook(wb, enc){
     const rg = ws['!ref'] ? XLSX.utils.decode_range(ws['!ref']) : { s: { r: pos.r, c: pos.c }, e: { r: pos.r, c: pos.c } };
     rg.s.r = Math.min(rg.s.r, pos.r); rg.s.c = Math.min(rg.s.c, pos.c); rg.e.r = Math.max(rg.e.r, pos.r); rg.e.c = Math.max(rg.e.c, pos.c);
     ws['!ref'] = XLSX.utils.encode_range(rg);
-    cur.dirty = true; $('#editLbl').textContent = 'Saqlaş';
+    me.dirty = true; $('#editLbl').textContent = 'Saqlaş';
   }
   function select(td){
     szin.querySelectorAll('td.sel').forEach(x => x.classList.remove('sel'));
@@ -3022,12 +3040,12 @@ function showWorkbook(wb, enc){
   vfoot.onclick = e => { const b = e.target.closest('[data-i]'); if (b) { select(null); show(+b.dataset.i); } };
 
   async function save(thenClose){
-    const isCsv = cur.d.kind === 'csv';
-    const base = cur.name.split('/').pop().replace(/\.[^.]+$/, ''), outName = base + (isCsv ? '.csv' : '.xlsx');
+    const isCsv = me.d.kind === 'csv';
+    const base = me.name.split('/').pop().replace(/\.[^.]+$/, ''), outName = base + (isCsv ? '.csv' : '.xlsx');
     let data, mime;
     if (isCsv) { data = new Blob(['﻿' + XLSX.utils.sheet_to_csv(wb.Sheets[names[0]], { FS: /;/.test(XLSX.utils.sheet_to_csv(wb.Sheets[names[0]]).split('\n')[0]) ? ';' : ',' })], { type: 'text/csv' }); mime = 'text/csv'; }
     else { data = new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true })]); mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; }
-    pendingSave = { thenClose };
+    pendingSave = { me, thenClose };
     if (NATIVE) { const b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(data); }); NATIVE.saveFile(outName, mime, b64); }
     else { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = outName; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); window.bitikSaved(true, outName); }
   }
@@ -3035,28 +3053,28 @@ function showWorkbook(wb, enc){
     if (editing) { save(false); return; }
     setFull(false); editing = true; $('#editBtn').classList.add('on'); $('#editLbl').textContent = 'Saqlaş'; sw.classList.add('editing');
     editbar = document.createElement('div'); editbar.className = 'editbar gut';
-    const ext = cur.d.ext;
-    editbar.innerHTML = `<span>${esc(T('Tahrirlaş rejimi: katakka bosing.'))}${cur.d.kind === 'csv' ? '' : ' ' + esc(T('Fayl .xlsx bölib saqlanadi; şrift va ranglar saqlanmaydi.'))}${(cur.d.kind !== 'csv' && ext !== 'xlsx') || cur.inArchive ? ' ' + esc(T('Asl fayl özgarmaydi.')) : ''}</span><button class="btn small" id="editDone">${esc(T('Tugatiş'))}</button>`;
+    const ext = me.d.ext;
+    editbar.innerHTML = `<span>${esc(T('Tahrirlaş rejimi: katakka bosing.'))}${me.d.kind === 'csv' ? '' : ' ' + esc(T('Fayl .xlsx bölib saqlanadi; şrift va ranglar saqlanmaydi.'))}${(me.d.kind !== 'csv' && ext !== 'xlsx') || me.inArchive ? ' ' + esc(T('Asl fayl özgarmaydi.')) : ''}</span><button class="btn small" id="editDone">${esc(T('Tugatiş'))}</button>`;
     $('#viewer').insertBefore(editbar, vbody);
     $('#editDone').onclick = stopEdit;
     show(si, true);
   }
   function stopEdit(){
-    const done = () => { editing = false; $('#editBtn').classList.remove('on'); $('#editLbl').textContent = 'Tahrirlaş'; sw.classList.remove('editing'); if (editbar) { editbar.remove(); editbar = null; } select(null); show(si, true); };
-    if (cur.dirty) return dialog('Özgarişlar saqlanmagan.', [['Saqlaş', 'primary', () => save(false).then(done)], ['Saqlamasdan tugatiş', '', () => { cur.dirty = false; reloadOriginal(); done(); }], ['Bekor qiliş', '', null]]);
+    const done = () => { if (cur !== me) return; editing = false; $('#editBtn').classList.remove('on'); $('#editLbl').textContent = 'Tahrirlaş'; sw.classList.remove('editing'); if (editbar) { editbar.remove(); editbar = null; } select(null); show(si, true); };
+    if (me.dirty) return dialog('Özgarişlar saqlanmagan.', [['Saqlaş', 'primary', () => save(false).then(done)], ['Saqlamasdan tugatiş', '', () => { me.dirty = false; reloadOriginal(); done(); }], ['Bekor qiliş', '', null]]);
     done();
   }
-  async function reloadOriginal(){ /* drop edits: reopen the same file */ const f = { url: cur.url, name: cur.name, mime: cur.mime, size: cur.size, token: cur.token, uri: cur.uri }; setTimeout(() => openFile(f), 0); }
-  cur.onEdit = startEdit;
-  cur.save = thenClose => save(thenClose);
+  async function reloadOriginal(){ /* drop edits: reopen the same file */ const f = { url: me.url, name: me.name, mime: me.mime, size: me.size, token: me.token, uri: me.uri }; setTimeout(() => { if (cur === me) openFile(f); }, 0); }
+  me.onEdit = startEdit;
+  me.save = thenClose => save(thenClose);
   show(0);
   return () => { cellbar.remove(); if (editbar) editbar.remove(); };
 }
-let pendingSave = null;
+let pendingSave = null;          // { me, thenClose }: the sheet that waits to hear whether it was saved
 window.bitikSaved = (ok, name) => {
   toast(ok ? `«${name}» saqlandi` : 'Saqlaş bekor qilindi');
   const ps = pendingSave; pendingSave = null;
-  if (ok && cur) { cur.dirty = false; if (!$('#editBtn').classList.contains('on')) $('#editLbl').textContent = 'Tahrirlaş'; if (ps && ps.thenClose) closeViewer(true); }
+  if (ok && ps && cur === ps.me) { ps.me.dirty = false; if (!$('#editBtn').classList.contains('on')) $('#editLbl').textContent = 'Tahrirlaş'; if (ps.thenClose) closeViewer(true); }
 };
 
 /* ---------- text, JSON, code ---------- */
@@ -3097,13 +3115,13 @@ function detectJson(text, ext){
   }
   return null;
 }
-VIEW.text = async function(){
+VIEW.text = async function(me){
   const LIMIT = 4 * 1024 * 1024;
-  const cut = cur.size > LIMIT;
-  const buf = cut ? await getHead(LIMIT) : await getBuf(); const u8 = new Uint8Array(buf);
-  if (!looksText(u8) && !/^(json|xml|txt)$/.test(cur.d.ext)) return viewUnknown();
+  const cut = me.size > LIMIT;
+  const buf = here(me, cut ? await getHead(me, LIMIT) : await getBuf(me)); const u8 = new Uint8Array(buf);
+  if (!looksText(u8) && !/^(json|xml|txt)$/.test(me.d.ext)) return viewUnknown(me);
   let { text, enc } = decodeText(buf);
-  const js = cut ? null : detectJson(text, cur.d.ext);
+  const js = cut ? null : detectJson(text, me.d.ext);
   let mode = js && js.mode !== 'bad' ? 'pretty' : 'raw', wrap = !js;
   const render = () => {
     const body = mode === 'pretty' ? js.pretty : text;
@@ -3113,7 +3131,7 @@ VIEW.text = async function(){
     vbody.innerHTML = (cut ? '<div class="note" style="margin:8px">Fayl katta: birinçi 4 MB körsatildi.</div>' : '') + (js && js.mode === 'bad' ? `<div class="note" style="margin:8px">JSON xatosi: ${esc(js.err)}</div>` : '')
       + ZW(`<div class="code${wrap ? ' wrap' : ''}">${gutter}<pre class="src">${hl}</pre></div>`);
     const z = ZM ? ZM.z : 1; if (ZM) ZM.destroy(); ZM = zoomable(vbody, $('#zin'), { fluid: true, min: .5, max: 4, z });
-    setMeta([enc, `${lines.toLocaleString('ru-RU')} qator`, js && js.mode === 'jsonl' ? `${js.count} ta JSON yozuv` : js && js.mode === 'json' ? 'JSON' : ''].filter(Boolean).join(' · '));
+    setMeta(me, [enc, `${lines.toLocaleString('ru-RU')} qator`, js && js.mode === 'jsonl' ? `${js.count} ta JSON yozuv` : js && js.mode === 'json' ? 'JSON' : ''].filter(Boolean).join(' · '));
     syncFoot();
   };
   const syncFoot = () => {
@@ -3131,8 +3149,8 @@ VIEW.text = async function(){
   };
   render();
 };
-VIEW.html = async function(){
-  const { text, enc } = decodeText(await getBuf());
+VIEW.html = async function(me){
+  const { text, enc } = decodeText(here(me, await getBuf(me)));
   let src = false;
   const render = () => {
     if (src) { vbody.innerHTML = `<div class="code wrap"><pre class="src">${esc(text)}</pre></div>`; }
@@ -3141,7 +3159,7 @@ VIEW.html = async function(){
   };
   vfoot.hidden = false; vfoot.innerHTML = '<div class="seg"><button data-m="view">Sahifa</button><button data-m="src">Kod</button></div>';
   vfoot.onclick = e => { const b = e.target.closest('[data-m]'); if (b) { src = b.dataset.m === 'src'; render(); } };
-  setMeta(enc); render();
+  setMeta(me, enc); render();
 };
 
 /* ---------- images ---------- */
@@ -3151,28 +3169,26 @@ VIEW.html = async function(){
 const IMG_DIRECT_MAX = 6e6;          // up to this many pixels (and 4096 px a side) the photo is shown as it is
 const IMG_DETAIL_MAX = 16e6;         // the sharp copy used when zoomed in holds at most this many pixels (~64 MB)
 const IMG_TILE = 2048;               // ...cut into tiles a phone's GPU can take
-let imgWorker = null;               // the worker preparing the open photo; stopped if the photo is closed first
-VIEW.image = async function(){
-  let blob = null, burl = '';
-  try { blob = await (await fetch(cur.url)).blob(); burl = URL.createObjectURL(blob); } catch { blob = null; }
+VIEW.image = async function(me){
+  let blob = null, burl = '', w = null;          // w: the worker that prepares a large photo
+  const rest = () => { if (w) w.terminate(); w = null; if (burl) URL.revokeObjectURL(burl); burl = ''; };
+  try { blob = await (await fetch(me.url)).blob(); } catch { blob = null; }
+  here(me); cleanup = rest; if (blob) burl = URL.createObjectURL(blob);
   const probe = new Image(); probe.id = 'pic'; probe.alt = '';
   // an <img> that is never painted reads the size from the header without decoding the pixels
-  await new Promise((res, rej) => { probe.onload = res; probe.onerror = () => rej(new Error('image')); probe.src = burl || cur.url; }).catch(async () => {
-    if (burl) URL.revokeObjectURL(burl);
-    if (/^(heic|heif)$/.test(cur.d.ext)) throw new Error('HEIC');
-    throw new Error('image');
-  });
+  try { await new Promise((res, rej) => { probe.onload = res; probe.onerror = rej; probe.src = burl || me.url; }); }
+  catch { rest(); throw new Error(/^(heic|heif)$/.test(me.d.ext) ? 'HEIC' : 'image'); }
+  here(me);
   const NW = probe.naturalWidth, NH = probe.naturalHeight;
   const stage = document.createElement('div'); stage.className = 'imgstage'; stage.id = 'stage';
   let el = probe, k = 1, tiles = null, DW = 0;          // k: photo pixels per element pixel; DW: width of the tiled copy
-  const big = blob && window.createImageBitmap && !/^(svg|gif|apng)$/.test(cur.d.ext) && (NW * NH > IMG_DIRECT_MAX || Math.max(NW, NH) > 4096);
+  const big = blob && window.createImageBitmap && !/^(svg|gif|apng)$/.test(me.d.ext) && (NW * NH > IMG_DIRECT_MAX || Math.max(NW, NH) > 4096);
   if (big) {
-    let w = null;
     try {
       const dpr = devicePixelRatio || 1, long = Math.min(4096, Math.ceil(Math.max(vbody.clientWidth, vbody.clientHeight, 360) * dpr * 1.25));
       w = new Worker('imgworker.js');
-      imgWorker = w;
       const res = await new Promise((ok, no) => { w.onmessage = e => ok(e.data); w.onerror = e => no(new Error(e.message || 'worker')); w.postMessage({ blob, nw: NW, nh: NH, long, detailMax: IMG_DETAIL_MAX, tile: IMG_TILE }); });
+      if (cur !== me) { if (res.ok) [res.preview, ...res.tiles.map(t => t.bm)].forEach(b => b.close()); throw GONE; }
       if (!res.ok) throw new Error(res.error);
       const c = document.createElement('canvas'); c.id = 'pic'; c.width = res.preview.width; c.height = res.preview.height;
       c.style.width = c.width + 'px'; c.style.height = c.height + 'px';
@@ -3183,14 +3199,14 @@ VIEW.image = async function(){
       if (res.tiles.length) { tiles = res.tiles; DW = res.dw; }
       el = c; k = NW / c.width;
       URL.revokeObjectURL(burl); burl = ''; probe.removeAttribute('src');      // the canvas holds the pixels now
-    } catch (e) { logErr('image.worker', e); if (tiles) tiles.forEach(t => t.bm.close()); tiles = null; el = probe; k = 1; }      // fall back to the plain picture
-    finally { if (w) w.terminate(); if (imgWorker === w) imgWorker = null; }
+    } catch (e) { here(me); logErr('image.worker', e); if (tiles) tiles.forEach(t => t.bm.close()); tiles = null; el = probe; k = 1; }      // fall back to the plain picture
+    finally { if (w) w.terminate(); w = null; }
   }
   blob = null;
   const hi = document.createElement('canvas'); hi.className = 'imghi'; hi.setAttribute('aria-hidden', 'true');
   stage.append(el, hi);
   vbody.innerHTML = ''; vbody.appendChild(stage);
-  setMeta(`${NW} × ${NH}`); cur.facts = { dims: `${NW} × ${NH}` };
+  setMeta(me, `${NW} × ${NH}`); me.facts = { dims: `${NW} × ${NH}` };
 
   /* the view: s screen px per photo px, (tx, ty) where the turned photo's top-left corner is, rot clockwise degrees */
   let s = 1, tx = 0, ty = 0, base = 1, hiT = 0, rot = 0;
@@ -3198,8 +3214,8 @@ VIEW.image = async function(){
   const turnCss = () => { const ew = NW / k, eh = NH / k; return rot === 90 ? ` translate(${eh}px,0) rotate(90deg)` : rot === 180 ? ` translate(${ew}px,${eh}px) rotate(180deg)` : rot === 270 ? ` translate(0,${ew}px) rotate(270deg)` : ''; };
   const turnMatrix = m => { if (rot === 90) m.translateSelf(NH, 0).rotateSelf(90); else if (rot === 180) m.translateSelf(NW, NH).rotateSelf(180); else if (rot === 270) m.translateSelf(0, NW).rotateSelf(270); return m; };
   const fit = () => { const W = stage.clientWidth, H = stage.clientHeight; base = Math.min(W / RW(), H / RH(), 1); s = base; tx = (W - RW() * s) / 2; ty = (H - RH() * s) / 2; apply(); };
-  cur.getRot = () => rot;
-  cur.setRot = r => { rot = ((r % 360) + 360) % 360; fit(); };
+  me.getRot = () => rot;
+  me.setRot = r => { rot = ((r % 360) + 360) % 360; fit(); };
   /* when zoomed in, draw the part on screen sharp from the tiles; hidden while the picture moves */
   const drawHi = () => {
     if (!tiles || !stage.isConnected) return;
@@ -3270,65 +3286,65 @@ VIEW.image = async function(){
   });
   ro.observe(stage);
   // no footer: turning is in the ⋮ menu; the + − 0 keys zoom around the middle
-  cur.zoomBy = f => { if (f) zoomAt(s * f, stage.clientWidth / 2, stage.clientHeight / 2); else fit(); zoomHud(s / base); };
+  me.zoomBy = f => { if (f) zoomAt(s * f, stage.clientWidth / 2, stage.clientHeight / 2); else fit(); zoomHud(s / base); };
   return () => {
     ro.disconnect(); clearTimeout(hiT); cancelAnimationFrame(snapRaf);
     if (tiles) tiles.forEach(t => t.bm.close());
     if (el.tagName === 'CANVAS') { el.width = el.height = 0; }      // give the pixel memory back at once
     hi.width = hi.height = 0;
-    if (burl) URL.revokeObjectURL(burl);
+    rest();
   };
 };
 
 /* ---------- video & audio ---------- */
-function nativePlayerCard(){
-  const play = () => NATIVE.playMedia(cur.token);
-  vbody.innerHTML = `<div class="gut"><div class="audio-card"><button class="disc" id="playDisc" aria-label="Ijro etiş" style="border:0;cursor:pointer">${svgI('<path d="M8 5v14l11-7z" fill="currentColor"/>')}</button><b>${esc(cur.name)}</b><p style="margin:0;color:var(--muted);font-size:var(--sp14,14px)">${fmtSize(cur.size)} · telefon pleyerida oçiladi</p><button class="btn primary" id="playBtn" style="width:100%">Ijro etiş</button></div></div>`;
+function nativePlayerCard(me){
+  const play = () => NATIVE.playMedia(me.token);
+  vbody.innerHTML = `<div class="gut"><div class="audio-card"><button class="disc" id="playDisc" aria-label="Ijro etiş" style="border:0;cursor:pointer">${svgI('<path d="M8 5v14l11-7z" fill="currentColor"/>')}</button><b>${esc(me.name)}</b><p style="margin:0;color:var(--muted);font-size:var(--sp14,14px)">${fmtSize(me.size)} · telefon pleyerida oçiladi</p><button class="btn primary" id="playBtn" style="width:100%">Ijro etiş</button></div></div>`;
   $('#playBtn').onclick = play; $('#playDisc').onclick = play;
   return play;
 }
-VIEW.video = async function(){
-  if (NATIVE && NATIVE.playMedia && cur.token) { nativePlayerCard()(); return null; }
+VIEW.video = async function(me){
+  if (NATIVE && NATIVE.playMedia && me.token) { nativePlayerCard(me)(); return null; }
   vbody.innerHTML = '<div class="media"><video id="vid" controls playsinline preload="metadata"></video></div>';
-  const v = $('#vid');
-  await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('video')); v.src = cur.url; }).catch(() => { throw new Error('codec'); });
-  const t = Math.round(v.duration || 0); setMeta([v.videoWidth ? `${v.videoWidth}×${v.videoHeight}` : '', t ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : ''].filter(Boolean).join(' · '));
-  return () => { v.pause(); v.removeAttribute('src'); v.load(); };
+  const v = $('#vid'), close = () => { v.pause(); v.removeAttribute('src'); v.load(); }; cleanup = close;
+  here(me, await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('video')); v.src = me.url; }).catch(() => { throw new Error('codec'); }));
+  const t = Math.round(v.duration || 0); setMeta(me, [v.videoWidth ? `${v.videoWidth}×${v.videoHeight}` : '', t ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : ''].filter(Boolean).join(' · '));
+  return close;
 };
-VIEW.audio = async function(){
-  vbody.innerHTML = `<div class="gut"><div class="audio-card"><div class="disc">${svgI(IC.music)}</div><b>${esc(cur.name)}</b><audio id="aud" controls preload="metadata"></audio></div></div>`;
-  const a = $('#aud');
-  await new Promise((res, rej) => { a.onloadedmetadata = res; a.onerror = () => rej(new Error('codec')); a.src = cur.url; });
-  const t = Math.round(a.duration || 0); if (t) setMeta(`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
-  return () => { a.pause(); a.removeAttribute('src'); a.load(); };
+VIEW.audio = async function(me){
+  vbody.innerHTML = `<div class="gut"><div class="audio-card"><div class="disc">${svgI(IC.music)}</div><b>${esc(me.name)}</b><audio id="aud" controls preload="metadata"></audio></div></div>`;
+  const a = $('#aud'), close = () => { a.pause(); a.removeAttribute('src'); a.load(); }; cleanup = close;
+  here(me, await new Promise((res, rej) => { a.onloadedmetadata = res; a.onerror = () => rej(new Error('codec')); a.src = me.url; }));
+  const t = Math.round(a.duration || 0); if (t) setMeta(me, `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
+  return close;
 };
 
 /* ---------- Visio (.vsdx) and XPS: text ---------- */
-VIEW.vsdx = async function(){
-  const z = await openZip();
+VIEW.vsdx = async function(me){
+  const z = here(me, await openZip(me));
   const files = Object.keys(z.files).filter(n => /^visio\/pages\/page\d+\.xml$/.test(n)).sort((a, b) => parseInt(a.match(/\d+/)) - parseInt(b.match(/\d+/)));
   let h = '';
   for (let k = 0; k < files.length; k++) {
-    const dom = new DOMParser().parseFromString(await zipText(z, files[k]), 'application/xml');
+    const dom = new DOMParser().parseFromString(here(me, await zipText(z, files[k])), 'application/xml');
     const ts = [...dom.getElementsByTagNameNS('*', 'Text')].map(t => t.textContent.trim()).filter(Boolean);
     h += `<div class="slide-card"><div class="sn">${k + 1}-sahifa</div>${ts.map(t => `<p>${esc(t)}</p>`).join('') || '<p style="font-weight:400;color:#888;font-size:14px">Matn yöq</p>'}</div>`;
     zipHeld(h, z, files);
   }
   vbody.innerHTML = `<div class="note" style="margin:10px 8px">Visio çizmasi: şakllardagi matnlar körsatilmoqda.</div>${ZW(`<div class="slides">${h}</div>`)}`;
-  setMeta(`${files.length} sahifa`); zoomFluid();
+  setMeta(me, `${files.length} sahifa`); zoomFluid();
 };
-VIEW.xps = async function(){
-  const z = await openZip();
+VIEW.xps = async function(me){
+  const z = here(me, await openZip(me));
   const files = Object.keys(z.files).filter(n => /\.fpage$/i.test(n)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   let h = '';
   for (let k = 0; k < files.length; k++) {
-    const dom = new DOMParser().parseFromString(await zipText(z, files[k]), 'application/xml');
+    const dom = new DOMParser().parseFromString(here(me, await zipText(z, files[k])), 'application/xml');
     const ts = [...dom.getElementsByTagNameNS('*', 'Glyphs')].map(g => g.getAttribute('UnicodeString') || '').filter(t => t.trim());
     h += `<div class="slide-card"><div class="sn">${k + 1}-sahifa</div>${ts.map(t => `<p style="font-size:15px;font-weight:400">${esc(t)}</p>`).join('')}</div>`;
     zipHeld(h, z, files);
   }
   vbody.innerHTML = `<div class="note" style="margin:10px 8px">XPS hujjati: sahifalar matni körsatilmoqda.</div>${ZW(`<div class="slides">${h}</div>`)}`;
-  setMeta(`${files.length} sahifa`); zoomFluid();
+  setMeta(me, `${files.length} sahifa`); zoomFluid();
 };
 
 /* ---------- archives: ZIP (JSZip), RAR / 7z / TAR / ISO … (libarchive) ---------- */
@@ -3461,7 +3477,7 @@ function libReader(blob, name){
   return {
     close(){ closed = true; if (w) w.terminate(); w = null; left.forEach(no => no(end())); left.clear(); },
     async open(password){
-      const Archive = await wait(libarchive());
+      const Archive = await wait(libarchive()); if (closed) throw end();
       const opening = Archive.open(new File([blob], name)); w = libWorker; libWorker = null;
       const arc = await wait(opening);
       if (password) await wait(arc.usePassword(password));
@@ -3589,15 +3605,15 @@ function entryOf(a, key){ const [p, n] = key.split('\0'); return a.files.filter(
 const FOLDERS_MAX = 128;
 function splitPath(path){ const parts = path.split('/').filter(Boolean), n = Math.min(parts.length - 1, FOLDERS_MAX); return [parts.slice(0, Math.max(n, 0)), parts.slice(Math.max(n, 0)).join('/')]; }
 
-VIEW.archive = async function(){
-  const me = cur, gone = () => cur !== me;          // asked after every wait: another file may be on the screen by then
-  const name = cur.name.split('/').pop(), lower = name.toLowerCase();
+VIEW.archive = async function(me){
+  const gone = () => cur !== me;          // asked after every wait: another file may be on the screen by then
+  const name = me.name.split('/').pop(), lower = name.toLowerCase();
   if (/\.(part([2-9]|\d\d+)\.rar|r\d\d)$/.test(lower)) throw new Error('multivol');
-  const state = cur.restore && cur.restore.arc;
+  const state = me.restore && me.restore.arc;
   let arc = state;
   if (!arc) {
-    if (cur.size > FULL_LIMIT) throw new Error('toobig');
-    const blob = cur.blob || await (await fetch(cur.url)).blob();
+    if (me.size > FULL_LIMIT) throw new Error('toobig');
+    const blob = me.blob || await (await fetch(me.url)).blob();
     if (gone()) return null;
     /* single compressed file (report.json.gz): unpack it and open what is inside. A .tgz is a .tar.gz, which libarchive reads */
     if (/\.gz$/.test(lower) && !/\.tar\.gz$/.test(lower)) {
@@ -3611,9 +3627,9 @@ VIEW.archive = async function(){
     if (head === 'Rar!\x1a\x07') {
       const rar = rarReader(blob); let kind = 'plain', files = null;
       cleanup = rar.rest;          // Back while the headers are read ends that too
-      try { kind = await rar.look(); if (kind === 'open') files = await rar.open(); } catch (e) { if (gone()) return null; rar.rest(); throw e; }
+      try { kind = here(me, await rar.look()); if (kind === 'open') files = await rar.open(); } catch (e) { if (gone()) return null; rar.rest(); throw e; }
       if (gone()) return null;
-      if (kind === 'names' || kind === 'files') { me.arcPending = { blob, name, folder: [], rar }; return askArchivePassword(''); }
+      if (kind === 'names' || kind === 'files') { me.arcPending = { blob, name, folder: [], rar }; return askArchivePassword(me, ''); }
       /* the list is there without a password: it is asked for with the first locked file, if there is one */
       if (files) { arc = { blob, name, files, tree: buildTree(files), folder: [], encrypted: false, rar }; sayCut(files); }
       else { rar.rest(); sums = rar; }
@@ -3634,19 +3650,19 @@ VIEW.archive = async function(){
       else if (r.odd || !r.listed && (pack ? !pack.empty : sums && !isZip)) { lib.close(); throw new Error('arc list'); }          // nothing in what is no empty archive; and an empty RAR has headers that can be read, so it does not come here
       if (pack && pack.cut) { r.files.cut = true; sayCut(r.files); }
       arc = { blob, name, files: r.files, tree: buildTree(r.files), folder: [], encrypted: !!r.encrypted, sums, lib };
-      if (arc.encrypted && !cur.restore) { lib.close(); cur.arcPending = arc; return askArchivePassword(''); }
+      if (arc.encrypted && !me.restore) { lib.close(); me.arcPending = arc; return askArchivePassword(me, ''); }
     }
   }
-  cur.arc = arc;
-  renderArchive();
+  me.arc = arc;
+  renderArchive(me);
   return () => restArchive(arc);
 };
-function stripCur(){ const { d, buf, restore, arc, ...f } = cur; return f; }
+function stripped(me){ const { d, buf, restore, arc, ...f } = me; return f; }
 const arcToast = text => toast(text, null, null, 6000, true);          // these messages are long: more time, and the whole width
 const sayCut = files => { if (files.cut) arcToast(T('Arxiv töliq emas: ayrim fayllar yöq yoki oçilmasligi mumkin.')); };
 /* note: what was wrong with the last one. f: the one file it is for, when that has another password than the rest, or was the first locked one to be opened */
-function askArchivePassword(note, f){
-  const me = cur, a = me.arc || me.arcPending, turn = me.arcAsk = {}, gone = () => cur !== me || me.arcAsk !== turn;          // closed, or Back to the list
+function askArchivePassword(me, note, f){
+  const a = me.arc || me.arcPending, turn = me.arcAsk = {}, gone = () => cur !== me || me.arcAsk !== turn;          // closed, or Back to the list
   vbody.innerHTML = `<form class="pw" id="pwForm"><b>${esc(T('Arxiv parol bilan himoyalangan'))}</b><input id="pwIn" type="password" placeholder="${esc(T('Parol'))}" autocomplete="off">${note ? `<span style="color:var(--danger);font-size:var(--sp13-5,13.5px)">${esc(note)}</span>` : ''}<button class="btn primary" type="submit">${esc(T('Oçiş'))}</button></form>`;
   setTimeout(() => { const i = $('#pwIn'); if (i) i.focus(); }, 50);        // the prompt may be gone by then (Back, another file)
   $('#pwForm').onsubmit = async e => {
@@ -3665,14 +3681,14 @@ function askArchivePassword(note, f){
       me.arcPending = null;
       me.arc = me.arc ? Object.assign(me.arc, { files, tree: buildTree(files) }) : { ...a, files, tree: buildTree(files), encrypted: false };
       if (me.arcPath) { const path = me.arcPath; me.arcPath = null; await walkEntries(me, path); if (gone()) return; reportOpen(); }
-      renderArchive();
+      renderArchive(me);
       if (!me.arcNote && !f) sayCut(files);
     } catch (err) {
       if (a.lib) a.lib.close();
       if (gone()) return;
       const m = String(err && (err.message || err));
-      if (/^password|passphrase/i.test(m)) return void askArchivePassword(arcErrorText(err), f);
-      me.arc = had; logOpenErr('archive.password', err); viewUnknown(errorText(err));
+      if (/^password|passphrase/i.test(m)) return void askArchivePassword(me, arcErrorText(err), f);
+      me.arc = had; logOpenErr('archive.password', err); viewUnknown(me, errorText(me, err));
     }
   };
   return () => restArchive(me.arc || a);
@@ -3693,11 +3709,11 @@ async function tryPassword(sums, files){
   if (refused || unsure && !damaged && files.length === 1) throw new Error('password unsure');
   if (unsure > 1 || damaged) sums.trust();
 }
-function renderArchive(){
-  const a = cur.arc; let node = a.tree;
+function renderArchive(me){
+  const a = me.arc; let node = a.tree;
   for (const d of a.folder) node = node.dirs.get(d) || node;
   const total = a.files.length, bytes = a.files.reduce((s2, f) => s2 + (f.size || 0), 0);
-  setMeta(T('{n} ta fayl', { n: total }));
+  setMeta(me, T('{n} ta fayl', { n: total }));
   const dirs = [...node.dirs.entries()].sort((x, y) => x[0].localeCompare(y[0], undefined, { numeric: true }));
   const files = node.files.slice().sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
   const crumbs = [a.name, ...a.folder].map((c, i, arr) => `<button data-up="${i}"${i === arr.length - 1 ? ' aria-current="location"' : ''}>${esc(c)}</button>`).join('<span class="sep">›</span>');
@@ -3705,58 +3721,57 @@ function renderArchive(){
     .concat(files.map((f, i) => { const dd = detect(f.name, ''); return `<li data-file="${i}"><span class="tag" style="--fc:${famColor(dd.fam)}">${esc(tagFor(dd))}</span><div class="nm"><b>${esc(f.name)}</b><span>${[fmtSize(f.size), f.date && !isNaN(f.date) ? I18N.shortDate(f.date, true) : ''].filter(Boolean).join(' · ')}</span></div></li>`; }));
   vbody.innerHTML = `<div class="gut"><nav class="crumbs" data-noi18n>${crumbs}</nav>${a.folder.length ? '' : `<div class="arc-sum">${esc(T('{n} ta fayl', { n: total }))} · ${fmtSize(bytes)}</div>`}<ul class="arc-list" data-noi18n>${rows.join('') || `<p class="note">${esc(T('Arxiv böş.'))}</p>`}</ul></div>`;
   vbody.scrollTop = a.scroll || 0; a.scroll = 0;
-  cur.arcAsk = null; if (cur.arcPath) { cur.arcPath = null; reportOpen(); }          // last: while the list is not there, an error still belongs to whoever asked for it
-  vbody.querySelector('.crumbs').onclick = e => { const b = e.target.closest('[data-up]'); if (b && +b.dataset.up < a.folder.length + 0) { a.folder = a.folder.slice(0, +b.dataset.up); renderArchive(); } };
+  me.arcAsk = null; if (me.arcPath) { me.arcPath = null; reportOpen(); }          // last: while the list is not there, an error still belongs to whoever asked for it
+  vbody.querySelector('.crumbs').onclick = e => { const b = e.target.closest('[data-up]'); if (b && +b.dataset.up < a.folder.length + 0) { a.folder = a.folder.slice(0, +b.dataset.up); renderArchive(me); } };
   vbody.querySelector('.arc-list').onclick = async e => {
     const li = e.target.closest('li'); if (!li) return;
-    if (li.dataset.dir != null) { a.folder = [...a.folder, li.dataset.dir]; renderArchive(); return; }
+    if (li.dataset.dir != null) { a.folder = [...a.folder, li.dataset.dir]; renderArchive(me); return; }
     const f = files[+li.dataset.file]; if (!f) return;
     // a "zip bomb" entry would exhaust memory; very large entries are not unpacked inside the app
     if (f.size > ENTRY_LIMIT) { toast(T('Fayl juda katta: uni arxiv içida oçib bölmaydi. Arxivni boşqa ilovada oçing.')); return; }
-    const me = cur; a.scroll = vbody.scrollTop;
+    a.scroll = vbody.scrollTop;
     loading(T('Arxivdan çiqarilmoqda…'));
     let blob;
     try { blob = await f.get(); } catch (err) {
       if (cur !== me) return;
       const text = entryError(a, err);
-      if (asksPassword(a, err)) { me.arcPath = [entryKey(a, f)]; askArchivePassword(text, f); reportOpen(); return; }          // then the file itself opens
+      if (asksPassword(a, err)) { me.arcPath = [entryKey(a, f)]; askArchivePassword(me, text, f); reportOpen(); return; }          // then the file itself opens
       if (!text) console.error(err);
-      logOpenErr('archive.extract', err); renderArchive(); if (text) arcToast(text); else toast(T('Bu faylni arxivdan çiqarib bölmadi.')); return;
+      logOpenErr('archive.extract', err); renderArchive(me); if (text) arcToast(text); else toast(T('Bu faylni arxivdan çiqarib bölmadi.')); return;
     }
     if (cur !== me) return;
-    STACK.push({ f: stripCur(), arc: a });
+    STACK.push({ f: stripped(me), arc: a });
     openFile({ url: URL.createObjectURL(blob), name: [...a.folder, f.name].join('/'), way: entryKey(a, f), size: blob.size, blob, inArchive: a.name }, { child: true });
   };
 }
-window.bitikBackArchive = () => { if (cur && cur.arc && cur.arcAsk && !$('#viewer').hidden) { renderArchive(); return true; } if (cur && cur.arc && cur.arc.folder.length && !$('#viewer').hidden) { cur.arc.folder.pop(); renderArchive(); return true; } return false; };
+window.bitikBackArchive = () => { if (cur && cur.arc && cur.arcAsk && !$('#viewer').hidden) { renderArchive(cur); return true; } if (cur && cur.arc && cur.arc.folder.length && !$('#viewer').hidden) { cur.arc.folder.pop(); renderArchive(cur); return true; } return false; };
 
 /* ---------- formats shown as a file card ---------- */
 const OFFICE_NAMES = { vsd:'Visio çizmasi (eski format)', vss:'Visio trafareti', vst:'Visio şabloni', mpp:'Project rejasi', mpt:'Project şabloni', one:'OneNote daftari', onetoc2:'OneNote daftari', onepkg:'OneNote paketi', pub:'Publisher naşri', accdb:'Access maʼlumotlar bazasi', accde:'Access maʼlumotlar bazasi', mdb:'Access maʼlumotlar bazasi', msg:'Outlook xati', oft:'Outlook şabloni', pst:'Outlook arxivi', ost:'Outlook arxivi', xsn:'InfoPath formasi' };
-VIEW.office = () => viewUnknown(T(OFFICE_NAMES[cur.d.ext] || 'Office fayli') + '. ' + T('Bu turdagi faylni içida körsatib bölmaydi — uni Microsoft ilovasida oçing.'));
-VIEW.unknown = async function(){
-  try { const u8 = new Uint8Array(await getHead(8192)); if (u8.length && looksText(u8)) return VIEW.text(); } catch { /* unreadable: a file card */ }
-  return viewUnknown();
+VIEW.office = me => viewUnknown(me, T(OFFICE_NAMES[me.d.ext] || 'Office fayli') + '. ' + T('Bu turdagi faylni içida körsatib bölmaydi — uni Microsoft ilovasida oçing.'));
+VIEW.unknown = async function(me){
+  let u8 = null; try { u8 = new Uint8Array(await getHead(me, 8192)); } catch { /* unreadable: a file card */ }
+  here(me); return u8 && u8.length && looksText(u8) ? VIEW.text(me) : viewUnknown(me);
 };
-function viewUnknown(msg){
-  if (!cur) return null;
-  const d = cur.d;
+function viewUnknown(me, msg){
+  if (cur !== me) return null;
+  const d = me.d;
   const text = msg === 'codec' || (msg && /codec/.test(msg)) ? T('Bu audio yoki videoni içki pleyer öqiy olmadi.') : msg;
   vfoot.hidden = true; vfoot.innerHTML = '';
-  vbody.innerHTML = `<div class="gut"><div class="info-card"><span class="tag" style="--fc:${famColor(d.fam)}">${esc(tagFor(d))}</span><b>${esc(cur.name.split('/').pop())}</b><p>${esc(text || T('Bu turdagi faylni içida körsatib bölmaydi.'))}${cur.size ? '<br>' + fmtSize(cur.size) : ''}</p><div class="acts">${NATIVE && cur.token ? `<button class="btn primary" id="uWith">${svgI(IC.ext)}Boşqa ilovada oçiş</button><button class="btn" id="uShare">${svgI(IC.share)}Ulaşiş</button>` : ''}</div></div></div>`;
-  if (NATIVE && NATIVE.playMedia && cur.token && /^(video|audio)$/.test(cur.d.kind)) {
-    const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'Telefon pleyerida oçiş'; b.onclick = () => NATIVE.playMedia(cur.token);
+  vbody.innerHTML = `<div class="gut"><div class="info-card"><span class="tag" style="--fc:${famColor(d.fam)}">${esc(tagFor(d))}</span><b>${esc(me.name.split('/').pop())}</b><p>${esc(text || T('Bu turdagi faylni içida körsatib bölmaydi.'))}${me.size ? '<br>' + fmtSize(me.size) : ''}</p><div class="acts">${NATIVE && me.token ? `<button class="btn primary" id="uWith">${svgI(IC.ext)}Boşqa ilovada oçiş</button><button class="btn" id="uShare">${svgI(IC.share)}Ulaşiş</button>` : ''}</div></div></div>`;
+  if (NATIVE && NATIVE.playMedia && me.token && /^(video|audio)$/.test(me.d.kind)) {
+    const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'Telefon pleyerida oçiş'; b.onclick = () => NATIVE.playMedia(me.token);
     const acts = vbody.querySelector('.acts'); acts.prepend(b); const w = $('#uWith'); if (w) w.classList.remove('primary');
   }
-  if (cur.blob) { const b = document.createElement('button'); b.className = 'btn primary'; b.innerHTML = svgI(IC.down) + esc(T('Qurilmaga saqlaş')); b.onclick = () => saveBlob(cur.blob, cur.name.split('/').pop()); vbody.querySelector('.acts').prepend(b); }
+  if (me.blob) { const b = document.createElement('button'); b.className = 'btn primary'; b.innerHTML = svgI(IC.down) + esc(T('Qurilmaga saqlaş')); b.onclick = () => saveBlob(me.blob, me.name.split('/').pop()); vbody.querySelector('.acts').prepend(b); }
   const a = $('#uWith'), s = $('#uShare');
-  if (a) a.onclick = () => NATIVE.openWith(cur.token);
-  if (s) s.onclick = () => NATIVE.share(cur.token);
+  if (a) a.onclick = () => NATIVE.openWith(me.token);
+  if (s) s.onclick = () => NATIVE.share(me.token);
   return null;
 }
-const _vu = viewUnknown;
-VIEW.image = (orig => async function(){ const me = cur; try { return await orig(); } catch (e) { if (!/HEIC/.test(e.message)) logErr('image.open', e); if (cur === me) { $('#viewer').classList.remove('photo'); syncBars(); } return _vu(/HEIC/.test(e.message) ? 'HEIC rasm formatini bu yerda körsatib bölmaydi. «Boşqa ilovada oçiş»ni tanlang.' : 'Rasmni oçib bölmadi.'); } })(VIEW.image);
-VIEW.video = (orig => async function(){ try { return await orig(); } catch { return _vu('codec'); } })(VIEW.video);
-VIEW.audio = (orig => async function(){ try { return await orig(); } catch { return _vu('codec'); } })(VIEW.audio);
+VIEW.image = (orig => async function(me){ try { return await orig(me); } catch (e) { here(me); if (!/HEIC/.test(e.message)) logErr('image.open', e); $('#viewer').classList.remove('photo'); syncBars(); return viewUnknown(me, /HEIC/.test(e.message) ? 'HEIC rasm formatini bu yerda körsatib bölmaydi. «Boşqa ilovada oçiş»ni tanlang.' : 'Rasmni oçib bölmadi.'); } })(VIEW.image);
+VIEW.video = (orig => async function(me){ try { return await orig(me); } catch { return viewUnknown(me, 'codec'); } })(VIEW.video);
+VIEW.audio = (orig => async function(me){ try { return await orig(me); } catch { return viewUnknown(me, 'codec'); } })(VIEW.audio);
 
 /* ---------- diagnostics ----------
    The error journals of this page and of the Android side, as text the user can copy and hand over. Nothing is
@@ -3929,13 +3944,13 @@ async function reopenEntry(me, path, way){
   try { blob = await e.get(); } catch (err) {
     if (cur !== me) return null;
     a.folder = folder;
-    if (asksPassword(a, err)) { me.arcPath = way; askArchivePassword(arcErrorText(err), e); reportOpen(); }
-    else { logOpenErr('restore.extract', err); me.arcNote = true; renderArchive(); const text = entryError(a, err); if (text) arcToast(text); else toast(T('Bu faylni arxivdan çiqarib bölmadi.')); }
+    if (asksPassword(a, err)) { me.arcPath = way; askArchivePassword(me, arcErrorText(err), e); reportOpen(); }
+    else { logOpenErr('restore.extract', err); me.arcNote = true; renderArchive(me); const text = entryError(a, err); if (text) arcToast(text); else toast(T('Bu faylni arxivdan çiqarib bölmadi.')); }
     return null;
   }
   if (cur !== me) return null;
   a.folder = folder;
-  STACK.push({ f: stripCur(), arc: a });
+  STACK.push({ f: stripped(me), arc: a });
   await openFile({ url: URL.createObjectURL(blob), name, way: path, size: blob.size, blob, inArchive: a.name }, { child: true });
   return cur && cur.blob === blob ? cur : null;
 }
