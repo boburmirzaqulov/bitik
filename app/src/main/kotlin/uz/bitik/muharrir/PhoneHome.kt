@@ -36,6 +36,7 @@ import uz.bitik.home.HomeView
 import uz.bitik.home.JournalEntry
 import uz.bitik.home.Kept
 import uz.bitik.home.LibraryHomeStore
+import uz.bitik.home.Opened
 import uz.bitik.home.Opening
 import uz.bitik.home.PictureFolder
 import uz.bitik.home.ThemeChoice
@@ -148,16 +149,16 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
     override fun oldHome(): Boolean = screen.changeHome(true)
     override fun openPrivacyPolicy(): Boolean = screen.confirmExternal(Uri.parse(PRIVACY))
 
-    override suspend fun open(uri: String, favouriteId: String?): Boolean {
+    override suspend fun open(uri: String, favouriteId: String?): Opened {
         screen.front.lookUp()
         var settled = false
         try {
             val file = lookUp.ask { screen.files.reopen(uri) }
-            if (file != null && file.isEmpty()) return false
+            if (file != null && file.isEmpty()) return Opened.Gone
             settled = true
-            if (file == null) return true          // Back was quicker: there is nothing to say
+            if (file == null) return Opened.Left
             screen.showFile(if (favouriteId == null) file else JSONObject(file).put("favId", favouriteId).toString())
-            return true
+            return Opened.Yes
         } finally {
             if (!settled) screen.front.notFound()          // gone, or it took too long
         }

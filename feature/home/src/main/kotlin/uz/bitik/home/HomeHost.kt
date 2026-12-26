@@ -13,8 +13,8 @@ interface HomeHost {
     /** The phone's file chooser; what is chosen is opened without the model. */
     fun pickFile(): Boolean
     fun newDocument(): Boolean
-    /** Shows the document. false: the file is gone or may not be read any more, and nothing has happened. Cancelled when it takes too long: nothing may come after that. [favouriteId]: it was opened from the shelf. */
-    suspend fun open(uri: String, favouriteId: String?): Boolean
+    /** Shows the document. Cancelled when it takes too long: nothing may come after that. [favouriteId]: it was opened from the shelf. */
+    suspend fun open(uri: String, favouriteId: String?): Opened
     /** Asks first whether to leave the app, as for every link. */
     fun openPrivacyPolicy(): Boolean
     fun openLicences(): Boolean
@@ -49,6 +49,12 @@ interface HomeHost {
 }
 
 data class FileFacts(val name: String, val mime: String, val size: Long?)
+
+enum class Opened {
+    /** It is in front, or will be in a moment. */ Yes,
+    /** The file is gone or may not be read any more, and nothing has happened. */ Gone,
+    /** Back came first: nothing opens, there is nothing to say, and the next tap counts at once. */ Left,
+}
 
 sealed interface Kept {
     data class File(val uri: String, val facts: FileFacts, val copied: Boolean) : Kept

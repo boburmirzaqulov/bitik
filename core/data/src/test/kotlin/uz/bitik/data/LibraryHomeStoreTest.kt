@@ -33,6 +33,7 @@ import uz.bitik.home.HomeModel
 import uz.bitik.home.HomeStart
 import uz.bitik.home.Kept
 import uz.bitik.home.LibraryHomeStore
+import uz.bitik.home.Opened
 import uz.bitik.home.PictureFiles
 import uz.bitik.home.SettingsEvent
 import uz.bitik.home.StoreCheck
@@ -97,7 +98,7 @@ class LibraryHomeStoreTest {
         private val host = object : HomeHost {
             override fun pickFile() = true
             override fun newDocument() = true
-            override suspend fun open(uri: String, favouriteId: String?) = uri !in gone
+            override suspend fun open(uri: String, favouriteId: String?) = if (uri in gone) Opened.Gone else Opened.Yes
             override fun openPrivacyPolicy() = true
             override fun openLicences() = true
             override suspend fun look(uri: String) = if (uri in gone) null else FileFacts("x.pdf", "application/pdf", 10)

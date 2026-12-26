@@ -115,6 +115,13 @@ class HomeModelTest {
         p.inFront(); p.on(HomeEvent.Open(p.file("b"))); assertEquals(2, p.phone.went.size)
     }
 
+    @Test fun `a file that Back was quicker than leaves the page free at once, and there is nothing to say`() {
+        val p = Pretended(three()); p.phone.wait = CompletableDeferred(); p.phone.left = true
+        p.on(HomeEvent.Open(p.file("a"))); p.inFront(); p.phone.wait!!.complete(Unit); p.run()
+        assertNull(p.toast); assertEquals(3, p.recent()!!.size); assertEquals(emptyList<String>(), p.phone.went)
+        p.phone.left = false; p.on(HomeEvent.Open(p.file("b"))); assertEquals(listOf("open b null"), p.phone.went)
+    }
+
     @Test fun `the page is never dead - a tap that comes later counts, whoever forgot to say that it is in front`() {
         val p = Pretended(three()); p.on(HomeEvent.Open(p.file("a"))); p.pass(1_900); p.on(HomeEvent.Open(p.file("b"))); assertEquals(1, p.phone.went.size)
         p.pass(200); p.on(HomeEvent.Open(p.file("b"))); assertEquals(2, p.phone.went.size); p.inFront()
