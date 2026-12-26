@@ -18,14 +18,15 @@ import kotlin.test.assertTrue
 class PageStoreTest {
     private val root: File = File.createTempFile("bitik", "pages").also { it.delete(); it.mkdirs() }
     private val line = Executors.newSingleThreadExecutor()
+    private val other = Executors.newSingleThreadExecutor()
     private val p = Pocket(root, ::TestPlainFile, ::testDatabase)
     private var slow = false
     private val told = ArrayList<Map<String, Long>>()
     private lateinit var pages: PageStore
     @Before fun start() { p.start(); again() }
-    @After fun clean() { line.shutdownNow(); p.kill(); root.deleteRecursively() }
+    @After fun clean() { line.shutdownNow(); other.shutdownNow(); p.kill(); root.deleteRecursively() }
 
-    private fun again() { p.store.onChange = { synchronized(told) { told += it } }; pages = PageStore(p.store, line, { slow }, { slow = it }) }
+    private fun again() { p.store.onChange = { synchronized(told) { told += it } }; pages = PageStore(p.store, line, other, { slow }, { slow = it }) }
     private fun said(vararg values: Pair<String, String>, revision: Long = 0, bad: String = "{}") =
         """{"lang":"ru-RU","values":${values.joinToString(",", "{", "}") { (k, v) -> JsonText.quote(k) + ":[$revision," + JsonText.quote(v) + "]" }},"bad":$bad}"""
     private fun text(opened: PageStore.Opened, key: String) = JsonText.items(JsonText.fields(opened.values!!)!![key]!!)!!.let { (r, t) -> r.toLong() to JsonText.string(t) }
@@ -77,7 +78,7 @@ class PageStoreTest {
         val files = StoreFiles(p.main, p.second, p.aside, { hold.await(); testDatabase(it) }, ::TestPlainFile)
         val store = LibraryStore(files, { _, _ -> }, { p.now }) { place, e -> error("$place $e") }
         val heard = CountDownLatch(1); store.onChange = { heard.countDown() }
-        val pages = PageStore(store, line, { slow }, { slow = it })
+        val pages = PageStore(store, line, other, { slow }, { slow = it })
         fun <T> took(from: Long, to: Long, work: () -> T): T { val t = System.nanoTime(); return work().also { val ms = (System.nanoTime() - t) / 1_000_000; assertTrue(ms in from..to, "$ms ms") } }
         val o = took(PageStore.FIRST - 5, PageStore.FIRST + 3000) { pages.open(said("bitik.lang" to "ru")) }
         assertNull(o.values); assertEquals("ru", o.language, "its own words count until then"); assertTrue(slow)
@@ -94,7 +95,7 @@ class PageStoreTest {
         slow = true; val hold = CountDownLatch(1); val heard = CountDownLatch(1)
         val files = StoreFiles(p.main, p.second, p.aside, { hold.await(); testDatabase(it) }, ::TestPlainFile)
         val store = LibraryStore(files, { _, _ -> }, { p.now }) { place, e -> error("$place $e") }; store.onChange = { if (it.keys == WebKeys.ALL) heard.countDown() }
-        val pages = PageStore(store, line, { slow }, { slow = it }); assertNull(pages.open(said()).values)
+        val pages = PageStore(store, line, other, { slow }, { slow = it }); assertNull(pages.open(said()).values)
         assertEquals(1, heard.count); hold.countDown(); assertTrue(heard.await(5, java.util.concurrent.TimeUnit.SECONDS))
         assertEquals("[2," + JsonText.quote("1") + "]", pages.get("bitik.night")); files.close()
     }
@@ -105,7 +106,7 @@ class PageStoreTest {
             val hold = CountDownLatch(1); val page = Executors.newSingleThreadExecutor(); var brief = true
             val files = StoreFiles(p.main, p.second, p.aside, { hold.await(); testDatabase(it) }, ::TestPlainFile)
             val store = LibraryStore(files, { _, _ -> }, { p.now }) { place, e -> error("$place $e") }
-            val pages = PageStore(store, line, { brief }, {}); val answers = java.util.concurrent.LinkedBlockingQueue<Boolean>(); var messages = 0
+            val pages = PageStore(store, line, other, { brief }, {}); val answers = java.util.concurrent.LinkedBlockingQueue<Boolean>(); var messages = 0
             // the page is as fast as can be: it asks while the work that it hears of (the move, the change) is still being done
             store.onChange = { news ->
                 val asked = page.submit { answers += pages.open(said("bitik.lang" to "ru")).values != null }
@@ -125,8 +126,20 @@ class PageStoreTest {
     @Test fun `the next start of an ill disk waits less`() {
         p.kill(); slow = true; val hold = CountDownLatch(1)
         val files = StoreFiles(p.main, p.second, p.aside, { hold.await(); testDatabase(it) }, ::TestPlainFile)
-        val pages = PageStore(LibraryStore(files, { _, _ -> }, { p.now }) { _, _ -> }, line, { slow }, { slow = it })
+        val pages = PageStore(LibraryStore(files, { _, _ -> }, { p.now }) { _, _ -> }, line, other, { slow }, { slow = it })
         val t = System.nanoTime(); assertNull(pages.open(said()).values); assertTrue((System.nanoTime() - t) / 1_000_000 < PageStore.FIRST / 2); assertTrue(slow)
         hold.countDown(); line.submit {}.get(); files.close()
+    }
+
+    @Test fun `long work on the files keeps no page waiting, and a value is told even while a change is late`() {
+        pages.open(said("bitik.lang" to "ru")); val hold = CountDownLatch(1); val done = CountDownLatch(1)
+        pages.later { hold.await(); done.countDown() }; line.submit {}.get(5, java.util.concurrent.TimeUnit.SECONDS)
+        fun <T> soon(work: () -> T): T { val t = System.nanoTime(); return work().also { val ms = (System.nanoTime() - t) / 1_000_000; assertTrue(ms < 500, "$ms ms") } }
+        assertEquals("ru", text(soon { pages.open(said()) }, "bitik.lang").second); assertEquals("[2]", soon { pages.set("bitik.lang", "ru", "en") }); assertFalse(slow)
+        val busy = CountDownLatch(1); line.execute { busy.await() }
+        assertEquals("[2," + JsonText.quote("en") + "]", soon { pages.get("bitik.lang") })
+        // it still comes after what was asked for before
+        var seen = ""; line.execute { p.store.change("bitik.lang", "en", "kaa") }; pages.later { seen = it.library.value.values.getValue("bitik.lang").text!! }; assertEquals(1, done.count, "it was not long: this test would prove nothing")
+        busy.countDown(); hold.countDown(); line.submit {}.get(); other.submit {}.get(); assertEquals("kaa", seen)
     }
 }

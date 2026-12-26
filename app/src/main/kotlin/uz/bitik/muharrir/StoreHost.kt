@@ -41,8 +41,8 @@ internal object StoreHost {
             val store = LibraryStore.open(app, onFailure = ::failed)
             store.onChange = ::tell
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val line = Executors.newSingleThreadExecutor { Thread(it, "bitik-page").apply { isDaemon = true } }
-            Open(store, PageStore(store, line, { prefs.getBoolean(SLOW, false) }, { slow -> prefs.edit().putBoolean(SLOW, slow).apply(); Log.i(TAG, "store: ${if (slow) "slow, the page goes on without it" else "in time again"}") }))
+            fun thread(name: String) = Executors.newSingleThreadExecutor { Thread(it, name).apply { isDaemon = true } }
+            Open(store, PageStore(store, thread("bitik-page"), thread("bitik-files"), { prefs.getBoolean(SLOW, false) }, { slow -> prefs.edit().putBoolean(SLOW, slow).apply(); Log.i(TAG, "store: ${if (slow) "slow, the page goes on without it" else "in time again"}") }))
         }.also { open = it }
     }
 

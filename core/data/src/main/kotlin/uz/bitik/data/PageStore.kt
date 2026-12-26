@@ -2,6 +2,7 @@ package uz.bitik.data
 
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
@@ -15,7 +16,7 @@ import java.util.concurrent.TimeoutException
  * [wasSlow] is remembered from one start to the next: the long wait at the start of a page happens once, not every day on a phone
  * whose disk is ill. Nothing here throws.
  */
-class PageStore(private val store: LibraryStore, private val line: ExecutorService, private val wasSlow: () -> Boolean, private val setSlow: (Boolean) -> Unit) {
+class PageStore(private val store: LibraryStore, private val line: ExecutorService, private val files: Executor, private val wasSlow: () -> Boolean, private val setSlow: (Boolean) -> Unit) {
     /** [values]: a JSON object of [revision, text] by key; null: the store is not the source (yet). [language]: what the user chose (null: nothing), [phone]: what the page takes for the phone's language. */
     class Opened(val values: String?, val language: String?, val phone: String?)
 
@@ -42,11 +43,11 @@ class PageStore(private val store: LibraryStore, private val line: ExecutorServi
         if (v == null) REFUSED else if (!store.library.value.moved) "" else if (v.text == new) "[${v.revision}]" else json(v)
     } ?: ""
 
-    /** [revision, text]; "" if the store is not the source. */
-    fun get(key: String): String = within(CHANGE) { store.library.value.takeIf { it.moved }?.values?.get(key)?.let(::json) } ?: ""
+    /** [revision, text]; "" if the store is not the source. From memory, behind nobody: a page that got no answer would show the old text until the next change. */
+    fun get(key: String): String = store.library.value.takeIf { it.moved }?.values?.get(key)?.let(::json) ?: ""
 
-    /** After all that was asked for before, without waiting for it. */
-    fun later(work: (LibraryStore) -> Unit) { line.execute { work(store) } }
+    /** Work on the files, after all that was asked for before. It has a thread of its own: a page that starts meanwhile must not wait for it, or it would go on with an old list. */
+    fun later(work: (LibraryStore) -> Unit) { line.execute { files.execute { work(store) } } }
 
     private fun <T> within(ms: Long, work: () -> T): T? {
         val early = !store.isReady
