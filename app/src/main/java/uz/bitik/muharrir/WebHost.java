@@ -71,7 +71,9 @@ final class WebHost {
 
     /** Shows one of the app's own pages, with a new WebView if there is none. */
     void open(String page) {
-        if (web == null) start(page); else web.loadUrl(BASE + page);
+        if (web == null) { start(page); return; }
+        this.page.leave();
+        web.loadUrl(BASE + page);
     }
 
     private void start(String first) {

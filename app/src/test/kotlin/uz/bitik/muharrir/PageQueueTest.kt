@@ -47,6 +47,15 @@ class PageQueueTest {
         assertEquals(listOf("load", "show(1)"), page.said)
     }
 
+    @Test fun `a page that is about to go gets no file any more, also when it says only now that it is ready`() {
+        val page = Page(); q.attach(page); q.ready(page)
+        q.leave(); q.waiting = "1"; assertNull(q.deliver())
+        assertFalse(q.ready(page)); assertNull(q.deliver())
+        page.url = "https://app/editor.html"; q.started(page); page.load(home)
+        assertTrue(q.ready(page)); assertEquals("1", q.deliver())
+        assertEquals(listOf("load", "show(1)"), page.said)
+    }
+
     @Test fun `without a page Back gets its answer at once, and what is only told is dropped`() {
         val answers = ArrayList<String?>()
         q.ask("back") { answers += it }

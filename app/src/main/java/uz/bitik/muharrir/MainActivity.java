@@ -63,6 +63,7 @@ public class MainActivity extends ComponentActivity {
         @Override public void opening(boolean cover) { showOpening(cover); }
         @Override public void page() { showPage(); }
         @Override public void clear() { clearPage(); }
+        @Override public void documents() { host.open("index.html"); }
     });
     private boolean isStarted, pageComes;
 

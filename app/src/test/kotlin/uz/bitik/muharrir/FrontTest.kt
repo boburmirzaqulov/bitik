@@ -12,6 +12,7 @@ class FrontTest {
         override fun opening(cover: Boolean) { seen += if (cover) "covered" else "opening" }
         override fun page() { seen += "page" }
         override fun clear() { seen += "clear" }
+        override fun documents() { seen += "documents" }
     })
     private fun saw(vararg what: String) { assertEquals(what.toList(), seen); seen.clear() }
     private fun at(at: Front.At) = assertEquals(at, front.at)
@@ -89,6 +90,15 @@ class FrontTest {
         front.document(); front.shown(); saw("opening", "page")
     }
 
+    @Test fun `the editor is left before it is there, and a file is tapped`() {
+        for (ask in listOf(front::lookUp, front::document)) {
+            front.other(); front.home(); ask(); seen.clear()
+            front.started(index = false); saw("documents"); at(Front.At.OPENING)
+            front.started(index = true); saw()
+            front.document(); front.shown(); front.closed(); seen.clear()
+        }
+    }
+
     @Test fun `what is restored has no home page before it, and falls back to one`() {
         front.restore(); saw("covered"); front.notRestored(); saw("home")
         front.restore(); front.started(index = true); front.started(index = false); saw("covered", "page")          // the editor
@@ -103,8 +113,9 @@ class FrontTest {
             val any = Front(object : Front.Stage {
                 override fun home() { asked = "" }
                 override fun opening(cover: Boolean) {}
-                override fun page() { assertEquals("seed $seed: a page that nobody can have now", true, asked.isNotEmpty()) }
+                override fun page() { assertEquals("seed $seed: a page that nobody can have now", true, asked in listOf("document", "other", "restore")) }
                 override fun clear() { assertEquals("seed $seed: something that is wanted is closed", true, asked.isEmpty() || asked == "lookUp") }
+                override fun documents() { assertEquals("seed $seed: a document is not what is wanted", true, asked == "document" || asked == "lookUp") }
             })
             repeat(30) {
                 val was = asked; val wasAt = any.at
@@ -115,7 +126,7 @@ class FrontTest {
                     4 -> any.started(true); 5 -> any.started(false); 6 -> any.shown(); 7 -> any.closed(); 8 -> any.nothingToShow(); 9 -> any.notFound(); 10 -> any.notRestored()
                     else -> any.home()
                 }
-                if (was == "lookUp" && wasAt == Front.At.OPENING && step in 6..8) assertEquals("seed $seed: what the page says ends a look-up", Front.At.OPENING, any.at)
+                if (was == "lookUp" && wasAt == Front.At.OPENING && step in 4..8) assertEquals("seed $seed: what the page says ends a look-up", Front.At.OPENING, any.at)
                 assertEquals("seed $seed", asked.isEmpty(), any.at == Front.At.HOME)
             }
         }

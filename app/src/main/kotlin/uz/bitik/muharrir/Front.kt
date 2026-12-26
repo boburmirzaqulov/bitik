@@ -17,6 +17,8 @@ internal class Front(private val stage: Stage) {
         fun page()
         /** The page shows what nobody wants any more: it is to be without a document again. */
         fun clear()
+        /** Another page has come up, left meanwhile, and a document is wanted: the page for those has to be loaded. */
+        fun documents()
     }
 
     enum class At { HOME, OPENING, PAGE }
@@ -58,6 +60,7 @@ internal class Front(private val stage: Stage) {
         when {
             index -> if (at == At.PAGE) home()          // back from the editor or the licences. OPENING: the page that is to show the document, or one that was still loading when the editor was asked for
             at == At.HOME -> stage.clear()
+            at == At.OPENING && (wanted == Wanted.LOOKED_UP || wanted == Wanted.DOCUMENT) -> stage.documents()
             else -> page()
         }
     }
