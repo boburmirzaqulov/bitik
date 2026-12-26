@@ -97,12 +97,12 @@ function screen() {
   }
 }
 
-/** What the reader answers, once it answers the same twice: a page that is still moving would be tapped beside the mark. kept: from its memory, as TalkBack; stand: it goes there first (Reader.java). */
+/** What the reader answers, once it answers the same twice, a quarter of a second apart: a sheet that is still sliding in would be tapped beside the mark. kept: from its memory, as TalkBack; stand: it goes there first (Reader.java). */
 function look({ kept = false, stand = '' } = {}) {
   const how = (kept ? ' --ez kept true' : '') + (stand ? ` --es stand '${stand.replace(/'/g, `'\\''`)}'` : '');
   let last = null;
   for (let i = 0; i < 6; i++) {
-    const m = sh('am broadcast -f 0x10000000 -a uz.bitik.devtest.LOOK' + how, { allowFail: true, timeout: 30000 }).match(/data="(<hierarchy[\s\S]*<\/hierarchy>)"/), xml = m && m[1];
+    const m = sh((i ? 'sleep 0.25; ' : '') + 'am broadcast -f 0x10000000 -a uz.bitik.devtest.LOOK' + how, { allowFail: true, timeout: 30000 }).match(/data="(<hierarchy[\s\S]*<\/hierarchy>)"/), xml = m && m[1];
     if (xml && xml === last) break;
     last = xml;
   }
