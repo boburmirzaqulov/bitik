@@ -164,7 +164,7 @@ private class Watched(private val store: PretendedStore) : HomeStore by store {
 
 /** The model with everything around it, and a clock that goes only when it is told to. */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class Pretended(books: Books = Books(), isNew: Boolean = false, asksLanguage: Boolean = false, atOnce: Boolean = false, pageWasLate: Boolean = false, prepare: Pretended.() -> Unit = {}) {
+internal class Pretended(books: Books = Books(), isNew: Boolean = false, asksLanguage: Boolean = false, atOnce: Boolean = false, pageWasLate: Boolean = false, lang: Lang = Lang.UZ, theme: ThemeChoice = ThemeChoice.System, prepare: Pretended.() -> Unit = {}) {
     val time = TestCoroutineScheduler()
     private val job = Job()
     /** Which of the three threads runs now. */
@@ -188,7 +188,7 @@ internal class Pretended(books: Books = Books(), isNew: Boolean = false, asksLan
     init {
         store.onCall = { threads += thread }; pictures.onCall = { threads += thread }
         prepare()
-        model = HomeModel(Watched(store), phone, pictures, HomeStart("3.13.0", Lang.UZ, ThemeChoice.System, isNew, asksLanguage, pageWasLate), CoroutineScope((if (atOnce) UnconfinedTestDispatcher(time) else StandardTestDispatcher(time)) + job), Named("work", atOnce), Named("reading", atOnce), clock)
+        model = HomeModel(Watched(store), phone, pictures, HomeStart("3.13.0", lang, theme, isNew, asksLanguage, pageWasLate), CoroutineScope((if (atOnce) UnconfinedTestDispatcher(time) else StandardTestDispatcher(time)) + job), Named("work", atOnce), Named("reading", atOnce), clock)
         time.runCurrent()
     }
 

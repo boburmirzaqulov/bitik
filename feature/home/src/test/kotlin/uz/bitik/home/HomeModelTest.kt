@@ -50,6 +50,15 @@ class HomeModelTest {
         assertEquals(listOf("a", "b", "c"), Pretended(three().copy(isSource = false), pageWasLate = true).recent(), "a later start does not wait")
     }
 
+    @Test fun `what was chosen before the update stays while only the page knows it, and then the store says`() {
+        val p = Pretended(three().copy(isSource = false), lang = Lang.RU, theme = ThemeChoice.Dark)
+        fun look() = Triple(p.home.lang, p.now.settings.lang, p.now.settings.theme)
+        assertEquals(Triple(Lang.RU, Lang.RU, ThemeChoice.Dark), look())
+        p.pass(20_000); assertEquals(Triple(Lang.RU, Lang.RU, ThemeChoice.Dark), look(), "also when the page never comes"); assertEquals("Сегодня", p.home.lists!!.days[0].title)
+        p.on(HomeEvent.Settings); p.on(SettingsEvent.ThemePicked(ThemeChoice.Light)); assertEquals(ThemeChoice.Light, p.now.settings.theme, "a choice made here counts at once")
+        p.store.library = three().copy(settings = HomeSettings(language = "en")); p.run(); assertEquals(Triple(Lang.EN, Lang.EN, ThemeChoice.System), look())
+    }
+
     @Test fun `an empty store that is not the source is not 'no files', except where there has never been a page`() {
         val nothing = Books(isSource = false)
         val late = Pretended(nothing, pageWasLate = true); late.pass(20_000); assertNull(late.home.lists)

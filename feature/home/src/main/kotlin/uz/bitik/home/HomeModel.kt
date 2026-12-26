@@ -83,21 +83,24 @@ class HomeModel(
     private suspend fun makeLists(library: HomeLibrary, asked: Asked) {
         if (!library.isRead) return
         val stored = library.settings
-        val lang = Lang.pick(stored.language, attempt("language") { host.phoneLanguage() })
+        // An update from before 3.13: what was chosen is still in the page's storage alone, and the last start is all that is known of it here. "None" would be taken for a choice.
+        val before = !library.isSource && !start.isNew
+        val lang = if (before && stored.language == null) start.lang else Lang.pick(stored.language, attempt("language") { host.phoneLanguage() })
+        val look = ThemeChoice.entries.firstOrNull { it.code == stored.theme } ?: if (before) start.theme else ThemeChoice.System
         // Before the lists and whatever becomes of them: nobody is to stand before a window whose button does nothing. The page under it speaks the new language from its
         // first picture on: lists with captions in another one come a moment later.
         val window = languageWindow(library, lang)
-        if (window != shown.value.language) show { copy(language = window, home = home.copy(lang = lang, lists = home.lists?.takeIf { home.lang == lang || it.firstRun }), settings = settings.with(stored, lang)) }
+        if (window != shown.value.language) show { copy(language = window, home = home.copy(lang = lang, lists = home.lists?.takeIf { home.lang == lang || it.firstRun }), settings = settings.with(stored, lang, look)) }
         val known = library.isSource || !asked.waiting
         val lists = if (!known) null else (attempt("lists") {
             withContext(reading) { homeLists(library.recent, library.favourites, library.positions, asked.missing, asked.query, clock.now(), clock.zone(), lang) }
         } ?: return).takeUnless { it.firstRun && !library.isSource && !start.isNew }          // not known is not "no files": no welcome
         // the words change with the lists, all at once
-        show { copy(home = home.copy(lang = lang).let { if (lists == null) it.copy(lists = null) else it.with(lists) }, settings = settings.with(stored, lang)) }
+        show { copy(home = home.copy(lang = lang).let { if (lists == null) it.copy(lists = null) else it.with(lists) }, settings = settings.with(stored, lang, look)) }
     }
 
-    private fun SettingsState.with(stored: HomeSettings, lang: Lang) = copy(
-        lang = lang, theme = ThemeChoice.entries.firstOrNull { it.code == stored.theme } ?: ThemeChoice.System,
+    private fun SettingsState.with(stored: HomeSettings, lang: Lang, theme: ThemeChoice) = copy(
+        lang = lang, theme = theme,
         nightReading = stored.nightReading, keepAwake = stored.keepAwake, filePictures = stored.filePictures,
     )
 
