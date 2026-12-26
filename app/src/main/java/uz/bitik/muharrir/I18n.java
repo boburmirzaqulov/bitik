@@ -34,7 +34,7 @@ final class I18n {
     }
 
     private static int index(Context c) {
-        String l = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("lang", "uz");
+        String l = lang(c);
         switch (l) {
             case "uzc": return 1;
             case "kaa": return 2;
@@ -47,6 +47,11 @@ final class I18n {
     static String t(Context c, String key) {
         String[] v = S.get(key);
         return v == null ? key : v[index(c)];
+    }
+
+    /** The language in effect, as the code of Lang. */
+    static String lang(Context c) {
+        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("lang", "uz");
     }
 
     static boolean hasLang(Context c) {

@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.view.HapticFeedbackConstants;
+import android.view.View;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -32,6 +33,8 @@ final class WebHost {
     private final FrameLayout room;
     private final FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
     private WebView web;          // null: not made yet, or its renderer is gone
+    /** With a native home page the WebView is invisible while that is in front: nothing of it is drawn, touched or read out. */
+    private boolean seen = true;
     private ValueCallback<Uri[]> pickCallback;
     /** The way to speak to the page, whether there is one or not. */
     final PageQueue page = new PageQueue(BASE + "index.html", json -> "window.bitikIncoming && window.bitikIncoming(" + JSONObject.quote(json) + ")");
@@ -56,9 +59,24 @@ final class WebHost {
         return isAppOrigin(u) && "/editor.html".equals(u.getPath());
     }
 
+    static boolean isHomeUrl(String url) {
+        Uri u = url == null ? null : Uri.parse(url);
+        return isAppOrigin(u) && ("/index.html".equals(u.getPath()) || "/".equals(u.getPath()));
+    }
+
+    boolean isThere() { return web != null; }
+
     /** Makes the WebView and loads the home page. */
-    void start() {
+    void start() { start("index.html"); }
+
+    /** Shows one of the app's own pages, with a new WebView if there is none. */
+    void open(String page) {
+        if (web == null) start(page); else web.loadUrl(BASE + page);
+    }
+
+    private void start(String first) {
         web = new WebView(screen);
+        web.setVisibility(seen ? View.VISIBLE : View.INVISIBLE);
         room.addView(web, 0, place);
         final PageQueue.Page mine = new WebPage(web);
         page.attach(mine);
@@ -145,10 +163,27 @@ final class WebHost {
                 screen.pageFinished(url);
             }
         });
-        web.loadUrl(BASE + "index.html");
+        web.loadUrl(BASE + first);
     }
 
     void stop() { if (web != null) remove(web); }
+
+    void setSeen(boolean on) {
+        seen = on;
+        if (web != null) web.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
+    }
+
+    /** Runs then when what the page shows now can be drawn, so that nobody sees what it showed before; but does not wait for ever. */
+    void whenDrawn(Runnable then) {
+        if (web == null) return;
+        final boolean[] done = {false};
+        final Runnable once = () -> { if (!done[0]) { done[0] = true; then.run(); } };
+        web.postVisualStateCallback(0, new WebView.VisualStateCallback() { @Override public void onComplete(long id) { once.run(); } });
+        room.postDelayed(once, 700);
+    }
+
+    /** The page has asked for a file, and the phone's chooser is open. */
+    boolean isPicking() { return pickCallback != null; }
 
     private void remove(WebView view) {
         if (view == web) { web = null; page.detach(); StoreHost.detach(page); }

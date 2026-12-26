@@ -124,13 +124,15 @@ function write(list){
   let s = JSON.stringify(list);
   while (s.length > MAX_BYTES && list.length > 1) { list = list.slice(1); s = JSON.stringify(list); }
   for (let i = 0; i < 3; i++) {
-    try { localStorage.setItem(KEY, s); return; }
+    try { localStorage.setItem(KEY, s); keep(s); return; }
     catch (x) {          // storage full (the editor's draft lives there too): keep the newer half, never grow
       if (list.length <= 1) return;
       list = list.slice(Math.ceil(list.length / 2)); s = JSON.stringify(list);
     }
   }
 }
+/* A native Diagnostika (step 2.9 of docs/native-migration.md) shows this journal when there may be no page to ask: the Android side has a copy. */
+function keep(s){ try { const b = window.BitikAndroid; if (b && b.diagKeep) b.diagKeep(s); } catch (x) { /* never throws */ } }
 let pend = [], timer = 0, busy = false;
 function flush(){
   if (!pend.length) return;
@@ -183,7 +185,9 @@ const api = {
   /* logErr(where, e, extra): where is a short code-location label; extra may set { kind, ext, size } */
   log(where, e, extra){ record('caught', where, e, extra); },
   entries(){ flushNow(); return read(); },
-  clear(){ pend = []; try { localStorage.removeItem(KEY); } catch (x) { /* nothing to clear */ } },
+  clear(){ pend = []; try { localStorage.removeItem(KEY); } catch (x) { /* nothing to clear */ } keep('[]'); },
+  /* hands over what is there already */
+  keep(){ keep(JSON.stringify(read())); },
   /* p.view() -> { kind, ext, size } of what is open; p.secrets() -> strings never to keep (the open file's name) */
   setContext(p){ provider = p && typeof p === 'object' ? p : {}; },
   /* tells the Android side what is open, so a renderer crash (the page dies with it) can say what was shown */

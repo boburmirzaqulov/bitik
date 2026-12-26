@@ -44,6 +44,7 @@ final class Bridge {
     @JavascriptInterface
     public void setBars(String top, String bottom) {
         screen.runOnUiThread(() -> {
+            if (!screen.host.page.isCurrent(page)) return;
             try { screen.barTop = Color.parseColor(top.trim()); screen.barBottom = Color.parseColor(bottom.trim()); screen.applyBarColors(); } catch (Exception e) { Journal.log("setBars", e); }
         });
     }
@@ -51,9 +52,7 @@ final class Bridge {
     /** "system" | "light" | "dark" (web/theme.js): known before the page loads, so a cold start has the right bars. */
     @JavascriptInterface
     public void setTheme(String mode) {
-        String m = "light".equals(mode) || "dark".equals(mode) ? mode : "system";
-        SharedPreferences p = screen.getSharedPreferences(MainActivity.THEME_PREFS, Context.MODE_PRIVATE);
-        if (!m.equals(p.getString("theme", "system"))) p.edit().putString("theme", m).apply();
+        screen.keepTheme(mode);
     }
 
     /** How large the phone makes these text sizes (web/textsize.js): asked at every page start, before the first paint,
@@ -61,7 +60,7 @@ final class Bridge {
     @JavascriptInterface
     public String textSizes(String sp) {
         TextSizes.Answer a = TextSizes.answer(screen, sp);
-        if (!a.json.isEmpty()) screen.textTold = a.phone;          // what syncText compares the phone with from now on
+        if (!a.json.isEmpty() && screen.host.page.isCurrent(page)) screen.textTold = a.phone;          // what syncText compares the phone with from now on
         return a.json;
     }
 
@@ -79,11 +78,31 @@ final class Bridge {
         screen.runOnUiThread(() -> { if (screen.host.page.ready(page)) screen.pageReady(); });
     }
 
+    /** Does this screen have a native home page (HomeLook)? Then the page has none: it shows a document or nothing. */
+    @JavascriptInterface
+    public boolean nativeHome() {
+        return screen.home != null;
+    }
+
+    /** With a native home page: a document is on the page now. */
+    @JavascriptInterface
+    public void documentIsShown() {
+        screen.runOnUiThread(() -> { if (screen.home != null && screen.host.page.isCurrent(page)) screen.documentIsShown(); });
+    }
+
+    /** With a native home page: the document is closed. undo: "", or the favourite that was just taken off in it, as
+     *  {"r": its record, a JSON text, "i": its place in the list, "left": for how many ms "Qaytariş" is still offered}. */
+    @JavascriptInterface
+    public void homeIsWanted(String undo) {
+        screen.runOnUiThread(() -> { if (screen.home != null && screen.host.page.isCurrent(page)) screen.homeIsWanted(undo); });
+    }
+
     /** The page tells which document is on screen: the token of a file this screen handed out ("" for none) and,
      *  for a file inside an archive, the entry paths leading to it. The screen keeps its own address for the token,
      *  so the page cannot make it remember (and later open) any other file. */
     @JavascriptInterface
     public void setOpenDoc(String token, String path) {
+        if (!screen.host.page.isCurrent(page)) return;          // late, from a page that is no longer there
         AppFiles.FileRef f = token == null || token.isEmpty() ? null : screen.files.get(token);
         String u = f == null ? null : f.uri.toString();
         screen.shown = u == null || u.length() > 4096 ? null : new MainActivity.Shown(u, MainActivity.cleanPath(path), false);
@@ -128,29 +147,12 @@ final class Bridge {
     /** Opens the system file picker, starting in the given folder (Android 8+). */
     @JavascriptInterface
     public void pickFileAt(String at) {
-        screen.runOnUiThread(() -> {
-            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            i.addCategory(Intent.CATEGORY_OPENABLE);
-            i.setType("*/*");
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-            if (at != null && !at.isEmpty() && Build.VERSION.SDK_INT >= 26) {
-                try { i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(at)); } catch (Exception ignored) { /* default folder */ }
-            }
-            try { screen.startActivityForResult(i, MainActivity.REQ_OPEN); }
-            catch (ActivityNotFoundException e) { Toast.makeText(screen, I18n.t(screen, "pick_none"), Toast.LENGTH_LONG).show(); }
-        });
+        screen.runOnUiThread(() -> screen.pickFile(at));
     }
 
     @JavascriptInterface
     public String openUri(String s) {
-        try {
-            Uri uri = Uri.parse(s);
-            // the page may only reopen documents it was given (content:// with a grant), never raw paths
-            if (!"content".equals(uri.getScheme()) || !screen.files.readable(uri)) return "";
-            return screen.files.register(uri);
-        } catch (Exception e) {
-            return "";
-        }
+        return screen.files.reopen(s);
     }
 
     @JavascriptInterface
@@ -196,8 +198,7 @@ final class Bridge {
     }
 
     /**
-     * Adds an opened file to favourites. Files we hold a lasting permission for are kept as a
-     * reference; files from temporary sources (Telegram, "open with" grants) are copied into the app.
+     * Adds an opened file to favourites (AppFiles.keep).
      * Answers through window.bitikCb(cb, json): {uri,name,mime,size,copied} or {error}.
      */
     @JavascriptInterface
@@ -206,22 +207,10 @@ final class Bridge {
         if (f == null) { callback(cb, "{\"error\":\"gone\"}"); return; }
         new Thread(() -> {
             try {
+                AppFiles.Kept k = screen.files.keep(f);
+                if (k == null) { callback(cb, "{\"error\":\"toobig\"}"); return; }
                 JSONObject o = new JSONObject();
-                o.put("name", f.name); o.put("mime", f.mime); o.put("size", f.size);
-                boolean own = FavProvider.AUTH.equals(f.uri.getAuthority());
-                if (own || screen.files.isPersisted(f.uri)) {
-                    o.put("uri", f.uri.toString()); o.put("copied", own);
-                } else {
-                    if (f.size > AppFiles.FAV_MAX) { callback(cb, "{\"error\":\"toobig\"}"); return; }
-                    Uri copy;
-                    try (InputStream in = screen.getContentResolver().openInputStream(f.uri)) {
-                        if (in == null) throw new IOException("no stream");
-                        copy = screen.files.saveCopy(f.name, in);
-                    }
-                    if (copy == null) { callback(cb, "{\"error\":\"toobig\"}"); return; }
-                    o.put("uri", copy.toString()); o.put("copied", true);
-                    o.put("size", FavProvider.fileFor(screen, copy).length());
-                }
+                o.put("name", f.name); o.put("mime", f.mime); o.put("size", k.size); o.put("uri", k.uri.toString()); o.put("copied", k.copied);
                 callback(cb, o.toString());
             } catch (Exception e) {
                 Journal.log("favAdd", e);
@@ -382,33 +371,29 @@ final class Bridge {
 
     @JavascriptInterface
     public void copy(String text) {
-        screen.runOnUiThread(() -> {
-            ClipboardManager cm = (ClipboardManager) screen.getSystemService(Context.CLIPBOARD_SERVICE);
-            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Bitik", text));
-        });
+        screen.runOnUiThread(() -> screen.copy(text));
     }
 
     /** Diagnostics sheet: what the page cannot know itself (app, Android, device, WebView, locale) and the
      *  Android journal, as JSON. Runs on the bridge thread, so reading the journal file is fine here. */
     @JavascriptInterface
-    @SuppressWarnings("deprecation")
     public String diagInfo() {
         JSONObject o = new JSONObject();
         try {
-            try {
-                PackageInfo p = screen.getPackageManager().getPackageInfo(screen.getPackageName(), 0);
-                o.put("app", p.versionName); o.put("code", Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : p.versionCode);
-            } catch (Exception e) { Journal.log("diagInfo.app", e); }
-            o.put("android", Build.VERSION.RELEASE); o.put("sdk", Build.VERSION.SDK_INT);
-            o.put("maker", Build.MANUFACTURER); o.put("model", Build.MODEL);
-            if (Build.VERSION.SDK_INT >= 26) {
-                PackageInfo w = WebView.getCurrentWebViewPackage();
-                if (w != null) { o.put("webview", w.packageName); o.put("webviewVersion", w.versionName); }
-            }
-            o.put("locale", Locale.getDefault().toLanguageTag());
+            PhoneFacts f = new PhoneFacts(screen);
+            if (f.version != null) { o.put("app", f.version); o.put("code", f.code); }
+            o.put("android", f.android); o.put("sdk", f.sdk); o.put("maker", f.maker); o.put("model", f.model);
+            if (f.webView != null) { o.put("webview", f.webView); o.put("webviewVersion", f.webViewVersion); }
+            o.put("locale", f.locale);
             o.put("journal", Journal.entries());
         } catch (Exception e) { Journal.log("diagInfo", e); }
         return o.toString();
+    }
+
+    /** The page's own error journal, each time it changes (web/errlog.js): a native Diagnostika has no page to ask. */
+    @JavascriptInterface
+    public void diagKeep(String entries) {
+        if (HomeLook.isNative(screen)) Journal.keepPage(entries);
     }
 
     @JavascriptInterface

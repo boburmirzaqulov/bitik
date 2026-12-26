@@ -200,7 +200,8 @@ final class AppFiles extends ContextWrapper {
 
     /* ---------------- file registry ---------------- */
 
-    String register(Uri uri) {
+    /** What the phone says about a file. It may ask another app, and take its time. */
+    FileRef describe(Uri uri) {
         String name = null; long size = -1;
         try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE}, null, null, null)) {
             if (c != null && c.moveToFirst()) {
@@ -227,20 +228,42 @@ final class AppFiles extends ContextWrapper {
                 if (afd != null) size = afd.getLength();
             } catch (Exception ignored) { /* size stays unknown */ }
         }
+        return new FileRef(uri, name, mime, size);
+    }
+
+    /** From now on the page may read it; what the page is told of it, as JSON. */
+    String register(Uri uri) {
+        FileRef f = describe(uri);
         String token = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
-        tokens.put(token, new FileRef(uri, name, mime, size));
+        tokens.put(token, f);
         try {
             JSONObject o = new JSONObject();
             o.put("token", token);
             o.put("url", "/__file/" + token);
-            o.put("name", name);
-            o.put("mime", mime);
-            o.put("size", size);
+            o.put("name", f.name);
+            o.put("mime", f.mime);
+            o.put("size", f.size);
             o.put("uri", uri.toString());
             return o.toString();
         } catch (Exception e) {
             return "";
         }
+    }
+
+    /** An address from the user's lists: only documents that Bitik was given (content:// with a grant), never raw paths. null: it cannot be opened (any more). */
+    Uri reachable(String address) {
+        try {
+            Uri uri = Uri.parse(address);
+            return "content".equals(uri.getScheme()) && readable(uri) ? uri : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** The same, registered; "": it cannot be opened. */
+    String reopen(String address) {
+        Uri uri = reachable(address);
+        return uri == null ? "" : register(uri);
     }
 
     /** Document URI of the folder containing a picked file; falls back to the file itself (the picker then opens near it). */
@@ -301,6 +324,25 @@ final class AppFiles extends ContextWrapper {
             throw e;
         }
         return FavProvider.uriFor(id, safe);
+    }
+
+    /** Where a favourite's file is kept. */
+    static final class Kept {
+        final Uri uri; final long size; final boolean copied;
+        Kept(Uri u, long s, boolean c) { uri = u; size = s; copied = c; }
+    }
+
+    /** For a favourite: files we hold a lasting permission for stay where they are, those from temporary sources (Telegram, "open with"
+     *  grants) are copied into the app. null: too large for that. */
+    Kept keep(FileRef f) throws IOException {
+        boolean own = FavProvider.AUTH.equals(f.uri.getAuthority());
+        if (own || isPersisted(f.uri)) return new Kept(f.uri, f.size, own);
+        if (f.size > FAV_MAX) return null;
+        try (InputStream in = getContentResolver().openInputStream(f.uri)) {
+            if (in == null) throw new IOException("no stream");
+            Uri copy = saveCopy(f.name, in);
+            return copy == null ? null : new Kept(copy, FavProvider.fileFor(this, copy).length(), true);
+        }
     }
 
     /** Can this URI still be opened? Uses a metadata query, so cloud files are not downloaded. */

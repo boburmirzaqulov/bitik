@@ -23,7 +23,7 @@ import java.util.function.Consumer
 @SuppressLint("StaticFieldLeak")          // the application context only
 internal object StoreHost {
     private const val TAG = "Bitik"
-    private const val PREFS = "bitik.store"
+    const val PREFS = "bitik.store"
     private const val SLOW = "slow"
     /** The first page is busy with its lists; what nobody waits for comes after that. */
     private const val PRUNE_AFTER = 3000L
@@ -83,6 +83,10 @@ internal object StoreHost {
     /** For the native screens, where no page says it: what `Lang.pick` takes when nothing is chosen. */
     @JvmStatic
     fun phoneLanguage(context: Context): String? = quietly("phone", null) { Lang.phone(null, phone(), open(context).install.isNew) }
+
+    /** The store itself, for the native screens. */
+    @JvmStatic
+    fun library(context: Context): LibraryStore = open(context).store
 
     /** This installation, as far as it is known; null: it is not, and then it is not new. */
     @JvmStatic

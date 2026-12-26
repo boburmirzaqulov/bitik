@@ -101,6 +101,49 @@ final class Journal {
             f.delete(); } } catch (Throwable ignored) { /* nothing to delete */ }
     }
 
+    /* ---------------- the page's half, for a Diagnostika without a page ---------------- */
+
+    private static final String PAGE_FILE = "errlog-page.json";
+    /** A frame of our own scripts: a function, a file of the app, two numbers. scrub() would take the name of the file for a document's. */
+    private static final Pattern PAGE_FRAME = Pattern.compile("at (?:[\\w.$<>\\[\\] ]{1,80} \\()?(?:[\\w-]{1,40}/){0,3}[\\w.-]{1,40}\\.(?:html|m?js)(?::\\d{1,7}){0,2}\\)?");
+
+    /** The journal of the page as errlog.js has just written it, in place of the last copy. It is scrubbed there; what comes from a page is measured and scrubbed here again. */
+    static synchronized void keepPage(String entries) {
+        File f = pageFile();
+        if (f == null || entries == null || entries.length() > 4 * MAX_BYTES) return;
+        try {
+            JSONArray in = new JSONArray(entries), out = new JSONArray();
+            for (int i = Math.max(0, in.length() - MAX); i < in.length(); i++) {
+                JSONObject o = in.optJSONObject(i), n = new JSONObject();
+                if (o == null) continue;
+                for (String k : new String[]{"t", "l", "n"}) if (o.opt(k) instanceof Number) n.put(k, o.getLong(k));
+                for (String k : new String[]{"p", "w", "k", "x", "v", "e", "m"}) n.put(k, clip(scrub(o.optString(k)), MAX_MSG));
+                StringBuilder s = new StringBuilder();
+                for (String l : clip(o.optString("s"), MAX_STACK).split("\n")) if (!l.isEmpty()) s.append(s.length() > 0 ? "\n" : "").append(PAGE_FRAME.matcher(l).matches() ? l : scrub(l));
+                n.put("s", s.toString());
+                out.put(n);
+            }
+            if (out.length() == 0) { clearPage(); return; }
+            File tmp = new File(f.getPath() + ".tmp");
+            try (OutputStream os = new FileOutputStream(tmp)) { os.write(out.toString().getBytes(StandardCharsets.UTF_8)); }
+            //noinspection ResultOfMethodCallIgnored
+            tmp.renameTo(f);
+        } catch (Exception ignored) { /* the old copy stays */ }
+    }
+
+    static synchronized JSONArray pageEntries() {
+        File f = pageFile();
+        try { return f != null && f.isFile() ? new JSONArray(read(f)) : new JSONArray(); } catch (Exception e) { return new JSONArray(); }
+    }
+
+    static synchronized void clearPage() {
+        File f = pageFile();
+        if (f != null) //noinspection ResultOfMethodCallIgnored
+            f.delete();
+    }
+
+    private static File pageFile() { return app == null ? null : new File(app.getFilesDir(), PAGE_FILE); }
+
     /* ---------------- building an entry (on the caller's thread, no disk) ---------------- */
 
     private static JSONObject entry(String where, String kind, Throwable e, String extra) throws Exception {
@@ -215,13 +258,19 @@ final class Journal {
         ring = new ArrayList<>();
         File f = file();
         if (f == null || !f.isFile() || f.length() > 4L * MAX_BYTES) return;
-        try (InputStream in = new FileInputStream(f)) {
-            byte[] b = new byte[(int) f.length()];
-            int n = 0, k;
-            while (n < b.length && (k = in.read(b, n, b.length - n)) > 0) n += k;
-            JSONArray a = new JSONArray(new String(b, 0, n, StandardCharsets.UTF_8));
+        try {
+            JSONArray a = new JSONArray(read(f));
             for (int i = 0; i < a.length() && i < MAX; i++) { JSONObject o = a.optJSONObject(i); if (o != null) ring.add(o); }
         } catch (Exception ignored) { /* a broken file: start again */ }
+    }
+
+    private static String read(File f) throws Exception {
+        try (InputStream in = new FileInputStream(f)) {
+            byte[] b = new byte[(int) Math.min(f.length(), 16L * MAX_BYTES)];
+            int n = 0, k;
+            while (n < b.length && (k = in.read(b, n, b.length - n)) > 0) n += k;
+            return new String(b, 0, n, StandardCharsets.UTF_8);
+        }
     }
 
     private static void save() {

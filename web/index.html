@@ -758,6 +758,9 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 'use strict';
 const $ = s => document.querySelector(s);
 const NATIVE = window.BitikAndroid || null;
+/* The app may have a native home page (MainActivity, Front.kt). Then #home is never shown and its lists are never drawn: this page has a document or
+   nothing on it, and says which (tellFront). The lists themselves are kept as ever, native and page read and write the same store. */
+const NATIVE_HOME = (() => { try { return !!(NATIVE && NATIVE.nativeHome && NATIVE.nativeHome()); } catch (e) { return false; } })();
 const TH = window.BitikThumbs || null;           // thumbs.js: the home page's small pictures
 const logErr = window.logErr || (() => {});          // errlog.js: a missing journal must never break a catch
 
@@ -957,6 +960,7 @@ let homeQ = '';                // the search in the lists, folded (foldText); ''
 const nameHit = (name, title) => foldText(name).includes(homeQ) || (!!title && foldText(title).includes(homeQ));          // found by either name
 let recentShown = [];          // the list as rendered: rows point into it by data-i
 function renderRecent(){
+  if (NATIVE_HOME) return;
   const list = loadRecent(), pos = loadPos(), now = new Date(), groups = new Map();
   recentShown = list;
   list.forEach((r, i) => {
@@ -1082,6 +1086,7 @@ async function addFav(f, title){
   } finally { favBusy = false; syncFavBtn(); renderFav(); renderRecent(); }
 }
 const pendingDelete = new Map();
+let lastUndo = null;          // what was taken off last, and until when "Qaytariş" is offered (performance.now)
 /* The private copy of a favourite is deleted only after the undo window. Until then the id of its folder is kept here, so that the next start finishes
    it if the app is left before that: what the user took off is certain, unlike what a list does not name. */
 const GKEY = 'bitik.fav.gone', OWN = 'content://uz.bitik.muharrir.fav/', FOLDER = /^[\w-]{1,64}$/;
@@ -1106,8 +1111,9 @@ function removeFav(e){
   animateOut(row, renderFav);
   const timer = setTimeout(() => { pendingDelete.delete(e.id); if (folder) finishGone([folder], !written); }, 5500);
   pendingDelete.set(e.id, timer);
+  lastUndo = { e, i: idx, end: performance.now() + 5000 };
   toast(T('Tanlanganlardan olib taşlandi'), T('Qaytariş'), () => {
-    clearTimeout(pendingDelete.get(e.id)); pendingDelete.delete(e.id); if (folder) setGone(folder, false);
+    lastUndo = null; clearTimeout(pendingDelete.get(e.id)); pendingDelete.delete(e.id); if (folder) setGone(folder, false);
     const l = loadFav(); if (!l.some(x => x.id === e.id)) { l.splice(Math.min(idx, l.length), 0, e); if (!saveFav(l)) toast(T('Tanlanganlar röyxatini saqlab bölmadi.')); }
     syncFavBtn(); renderFav(); renderRecent();
   }, 5000);
@@ -1120,6 +1126,7 @@ let favOpen = false;
 /* Favourites: a strip of covers (the first page, or a generic sheet with the type). The matches of a search come as rows,
    like the recent files, so the shelf does not fill the room above the keyboard. */
 function renderFav(){
+  if (NATIVE_HOME) return;
   const all = loadFav(), rows = !!homeQ, list = rows ? all.filter(r => nameHit(r.name, r.title)) : all, pos = loadPos();
   if (all.length <= FAV_FOLD) favOpen = false;
   $('#favSec').hidden = !list.length;
@@ -1140,6 +1147,7 @@ function renderFav(){
   syncHome();
 }
 async function checkFav(){
+  if (NATIVE_HOME) return;
   const list = loadFav(); if (!list.length || !NATIVE || !NATIVE.favCheck) return;
   const r = await nativeCall('favCheck', JSON.stringify(list.map(x => x.uri)));
   if (!Array.isArray(r)) return;
@@ -1369,8 +1377,8 @@ function closeViewer(force){
   const backTo = cur && cur.fromPicker && NATIVE && NATIVE.pickFileAt ? (cur.pickerAt || '') : null;
   /* a file sent by another app (Telegram, file manager…): Back returns to that app */
   const leave = !!(cur && cur.external && NATIVE && NATIVE.finishView);
-  cur = null; $('#viewer').hidden = true; $('#home').hidden = false; renderFav(); renderRecent(); syncBars(); checkFav(); noteView();
-  reportOpen();
+  cur = null; $('#viewer').hidden = true; $('#home').hidden = NATIVE_HOME; renderFav(); renderRecent(); syncBars(); checkFav(); noteView();
+  reportOpen(); tellFront(false);
   syncAwake();
   if (leave) { try { NATIVE.finishView(); } catch (e) { logErr('bridge.finishView', e); } return; }
   if (backTo !== null) { try { NATIVE.pickFileAt(backTo); } catch (e) { logErr('bridge.pickFileAt', e); } }
@@ -1390,7 +1398,7 @@ async function openFile(f, opts = {}){
   if (!f.inArchive && !opts.restore) addRecent(f);
   $('#viewer').classList.toggle('photo', d.kind === 'image');          // set before syncBars: the system bars go black
   $('#home').hidden = true; $('#viewer').hidden = false; syncBars();
-  reportOpen(opts.child || opts.restore ? null : f);
+  reportOpen(opts.child || opts.restore ? null : f); tellFront(true);
   syncAwake();
   vfoot.hidden = true; vfoot.innerHTML = ''; vbody.scrollTop = 0;
   const tag = $('#vTag'); tag.textContent = tagFor(d); tag.style.setProperty('--fc', famColor(d.fam));
@@ -3835,6 +3843,20 @@ function reportOpen(root){
   const path = on ? (STACK.length ? STACK.slice(1).map(s => s.f.way || s.f.name).concat(cur.way || cur.name) : []).concat(cur.arcPath || []) : [];          // arcPath: where a locked archive will go on
   try { NATIVE.setOpenDoc(on ? openRoot.token : '', JSON.stringify(path)); } catch (e) { logErr('bridge.setOpenDoc', e); }
 }
+/* With a native home page: whether a document is on this one, for the screen shows the one or the other. "Qaytariş" goes along to the home page, once. */
+function tellFront(shown){
+  if (!NATIVE_HOME) return;
+  try {
+    if (shown) { NATIVE.documentIsShown(); return; }
+    const u = lastUndo, left = u ? Math.round(u.end - performance.now()) : 0; lastUndo = null;
+    if (left > 0) { clearTimeout(toastT); $('#toast').hidden = true; }
+    NATIVE.homeIsWanted(left > 0 ? JSON.stringify({ r: JSON.stringify(u.e), i: u.i, left }) : '');
+  } catch (e) { logErr('bridge.front', e); }
+}
+/* The user went back before the document was here: it is closed again, and nothing of it is left. */
+window.bitikHome = () => { clearStack(); if (cur) cur.fromPicker = false; if (!$('#viewer').hidden) closeViewer(true); };
+/* May the app do without this page, to give its memory back? Only when nothing is open and nothing is on its way. */
+window.bitikIdle = () => $('#viewer').hidden && !favBusy;
 /* r: {uri, path, external} or {editor: true}. Answers 'opened', 'editor', 'skip' (something newer is already on
    screen) or 'gone' (the file can no longer be read: the home page stays, without a message). */
 window.bitikRestore = json => {
@@ -3899,6 +3921,7 @@ addEventListener('keydown', e => {
 }, true);
 if (TH) TH.init({ call: nativeCall, favs: loadFav, recents: loadRecent, favOf, kind: (n, m) => detect(n, m).kind, cur: () => $('#viewer').hidden ? null : cur });
 saveRecent(loadRecent());
+if (NATIVE_HOME) { $('#home').hidden = true; if (window.BitikErr) BitikErr.keep(); }
 renderFav();
 renderRecent();
 syncBars();
