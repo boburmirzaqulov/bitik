@@ -363,7 +363,7 @@ hozirgidek darhol hujjatni ochadi.
 | Fonga oʻtganda | Tizim xotira soʻraganda (`TRIM_MEMORY_BACKGROUND`) WebView faqat sahifaning oʻzi «bosh sahifa kerak» degan va undan keyin hech narsa boshlanmagan boʻlsa yoʻq qilinadi. `shown` boʻshligi yetarli belgi emas: u muharrirda, litsenziyalarda va tokensiz faylda ham boʻsh. Muharrir ochiq, fayl ochilayotgan, tiklanayotgan, tanlanayotgan, saqlanayotgan yoki tanlanganlarga qoʻshilayotgan boʻlsa — hech qachon |
 | Fayl ochish | Manzil native tomonda, fon oqimida tekshiriladi va token oladi. WebView ga faqat `WebHost` tegadi, navbat ham uning ichida: WebView hali yoʻq yoki sahifa tayyor boʻlmasa, fayl kutadi va «Oçilmoqda…» koʻrinadi, Back ham yiqitmaydi |
 | Hujjat yopilganda | Sahifa oʻz bosh sahifasini emas, «bosh sahifa kerak» deb aytadi. Umumiy qoida: hujjatsiz `index.html` = native bosh sahifa. Muharrirdan qaytish ham shunga tushadi |
-| Back | Native: oyna → til menyusi → qidiruv → Sozlamalar → ilova fonga. Hujjatda hozirgi `handleBack` |
+| Back | Bitta egasi bor: `MainActivity.handleBack` (pastda). Native: oyna → til menyusi → qidiruv → Sozlamalar → ilova fonga |
 | Burish, tungi rejim, shrift | Oyna qayta yaratilmaydi. Android 7 shrift oʻzgarganini aytmasligi mumkin, shuning uchun `syncText` tekshiradigan joylarda Composeʼga ham yangi sozlama beriladi |
 | Jarayon oʻldirilgan | Hujjat ochiq boʻlgan boʻlsa — bosh sahifa koʻrinmasdan hujjat tiklanadi (hozirgi `ST_URI`, qayta-qayta yiqilishdan himoya bilan). Aks holda bosh sahifaning boshi: qidiruv va Sozlamalar hozir ham tiklanmaydi |
 | Fayl tanlash oynasi | Hozirgi `REQ_OPEN` yoʻli; hujjat yopilganda oʻsha papkaga qaytish ham qoladi |
@@ -376,6 +376,21 @@ hozirgidek darhol hujjatni ochadi.
 **WebView oyna tirik turganda almashtirilsa** (2.4 va 2.9; hozir oyna qayta yaratiladi, shuning uchun bu shart emas), bitta «sahifa yoʻq boʻldi» joyi eski sahifadan
 qolganini tozalaydi: `pickCallback`, `restoring`, `restoringEditor` va diskdagi `busy` belgisi, `shown`, `onEditor`, `textTold`, `textAsked`; javobsiz `ask` lar `null` oladi.
 `Bridge.setOpenDoc` va `textSizes` esa soʻragan sahifa hozirgisi ekanini tekshiradi: eski sahifaning kechikkan chaqiruvi yangisining holatini buzmasin.
+
+**Qaysi biri oldinda** — bitta joyda, `Front.kt` da hal qilinadi (`HOME`, `OPENING`, `PAGE`). Unda Android yoʻq, shuning uchun sahifa kech javob bergan, oʻlgan yoki
+ikki marta gapirgan tartiblar oddiy sinovda koʻriladi (`FrontTest`, 3000 ta tasodifiy ketma-ketlik ham). Qoida: sahifada soʻralgan narsa turgan boʻlsa — u, aks holda native bosh sahifa.
+- Native bosh sahifa oldinda turganda WebView `INVISIBLE`. Hujjat soʻralganda u native sahifaning ostida koʻrinadigan qilinadi, native sahifa esa WebView
+  chizib boʻlgach olinadi (`postVisualStateCallback`, koʻpi bilan 700 ms): orada boʻsh kadr yoʻq. 400 ms dan uzoq ochilsa, «Oçilmoqda…» chiqadi.
+- Sahifa oʻz bosh sahifasini umuman koʻrsatmaydi (`nativeHome`), faqat `documentIsShown()` va `homeIsWanted(…)` deydi. Kechikib ochilgan hujjatni `bitikHome()` yopadi;
+  sahifani olib qoʻyish mumkinligini uning oʻzi aytadi (`bitikIdle()`).
+
+**Back ning egasi bitta.** Android 13 dan `OnBackInvokedDispatcher` dagi `Back33`, undan oldin `onBackPressed()`; ikkalasi ham `handleBack` ga boradi, native sahifa oʻz javobini
+`NativeHome.back()` orqali beradi. `ComponentActivity` ning oʻz dispetcheriga (`BackHandler`, `OnBackPressedCallback`) **hech kim yozilmaydi**: Android 7–12 da uni hech kim soʻramaydi,
+13 dan esa u bizniki bilan yonma-yon turadi va qaysi biri oldin yozilgani natijani hal qiladi. `StartTest.nobodyElseTakesBack` buni bizning sinflarda ushlaydi. Compose ning
+oynalari (dialog, menyu) alohida oyna: Back avval ularga boradi.
+
+**Yoqish.** Native bosh sahifa oʻchirilgan. Uni `no_backup/home.native` fayli yoqadi (`HomeLook.kt`), ilovada bu faylni hech narsa yaratmaydi: hozircha faqat emulyator sinovlari.
+`shared_prefs` da emas, chunki u yerdagi fayl yangi oʻrnatilgan ilovani «yangi emas» qilib qoʻyadi (`Install`). Koʻrinadigan qator va oʻzi vebga qaytishi — 2.10.
 
 Foydalanuvchi uchun boshqa hech narsa oʻzgarmaydi: tartib, yozuvlar, bosib turish, qidiruv, saralash, vazifalar roʻyxatidagi koʻrinish.
 
@@ -401,7 +416,7 @@ beradi, u hajmini cheklab va qaytadan tozalab (`Journal.scrub`) saqlaydi. «Maʼ
 Qoidalari Android sinflariga bogʻlanmagan, iOS da ham shu mantiq kerak boʻladi.
 - Ekranda doim ombordagi holat turadi: amal omborga boradi, natija ombordan qaytadi. Ombor rad etsa, vebdagi soʻzlar chiqadi; faylni roʻyxatdan
   olib tashlash va sozlamalar uchun vebda ham soʻz yoʻq — yozuv yoki tugma joyida qoladi.
-- `HomeHost` ni 2.9 da `MainActivity` amalga oshiradi. Bir bosishdan keyin ikki soniya yoki `inFront()` gacha boshqa bosish qabul qilinmaydi. Fayl 20 soniyada ochilmasa, kutish toʻxtaydi va xabar chiqadi.
+- `HomeHost` ni `:app` dagi `PhoneHome` amalga oshiradi (`MainActivity` uni `NativeHome` interfeysi orqali biladi, shuning uchun veb bosh sahifada Compose yuklanmaydi). Bir bosishdan keyin ikki soniya yoki `inFront()` gacha boshqa bosish qabul qilinmaydi. Fayl 20 soniyada ochilmasa, kutish toʻxtaydi va xabar chiqadi.
 - Sahifa gapirmasidan oldin native tomonda tanlangan sozlama saqlanadi: sahifa keyin eskisini aytsa ham (`BeforeTheMove.settings`), masalan oʻchirilgan rasmlar oʻchiq qoladi.
 - Kichik rasmlar: faqat koʻrinib turganlari oʻqiladi, koʻzdan ketganlaridan 7 MB gacha xotirada qoladi.
 - **Til oynasi** (`LanguageScreen`, egasining qarori) — yangi foydalanuvchi koʻradigan birinchi narsa: besh til, telefonniki tanlab qoʻyilgan, bitta tugma. Tugma bosilmaguncha har
@@ -413,7 +428,7 @@ Qoidalari Android sinflariga bogʻlanmagan, iOS da ham shu mantiq kerak boʻladi
   «til hali soʻralmagan» belgisi (`no_backup/ask.language`) tushmaydi, tiklangan ilova oynani koʻrsatmaydi.
 - Yangi oʻrnatilgan ilovada (`HomeStart.isNew`) sahifa kutilmaydi. Manba hali aniq boʻlmasa va roʻyxat boʻsh boʻlsa, salomlashuv oʻrniga boʻsh joy turadi.
 
-**2.9 da ulanadigan ishlar.** Bittasi unutilsa, hech narsa ogohlantirmaydi:
+**2.9 da ulangan ishlar.** Hammasi ulandi (`PhoneHome.kt`, `MainActivity`). Roʻyxat qoladi: bittasi keyin buzilsa, hech narsa ogohlantirmaydi:
 
 | Ish | Unutilsa |
 |---|---|
@@ -435,7 +450,7 @@ Qoidalari Android sinflariga bogʻlanmagan, iOS da ham shu mantiq kerak boʻladi
 
 **Bogʻliqliklar.** Bitta yangi qator: `androidx.activity` — Compose uni baribir olib keladi, biz versiyasini aniq yozamiz (`ComponentActivity`). Navigatsiya, DI va rasm yuklash kutubxonalari kerak emas: uchta ekran va 80 KB gacha fayllar.
 
-`:app` ga Compose kompilyatori ulanmagan: `ComposeView` ni toʻldiradigan funksiya `:feature:home` da boʻladi. Kompilyator ulansa, `:app` ning har bir
+`:app` ga Compose kompilyatori ulanmagan: `ComposeView` ni toʻldiradigan funksiya `:feature:home` da (`HomeView`). Kompilyator ulansa, `:app` ning har bir
 sinfiga Compose nomi yoziladi va «Compose kerak boʻlguncha yuklanmaydi» degan sinov (`StartTest`) maʼnosini yoʻqotadi.
 
 **Manifest.** Kutubxonalar qoʻshgan hamma narsa `tools:node="remove"` bilan olib tashlandi, paketda bitta ham yangi komponent yoki ruxsat yoʻq:
@@ -458,6 +473,15 @@ Olib tashlangan narsa kerak boʻlib qolsa, `check_package.py` («code found by n
 Oxirgisi olindi (`packageScope`): `uz.bitik.muharrir`, `uz.bitik.data` va `uz.bitik.rules` dagi qator raqamlari jurnalda haqiqiy boʻlib qoladi, toʻliq
 optimallashtirishda esa ular yoʻqoladi (`-keep` qoidasi ham ularni saqlamaydi: sinab koʻrildi). `check_package.py` raqamlarni manba bilan solishtiradi.
 
+**Jurnaldagi qatorni oʻqish.** `home`, `design`, `i18n` va kutubxonalarning qatorlarida fayl nomi oʻrnida `r8-map-id-…` turadi, raqam ham manbaniki emas. Ularni faqat oʻsha
+relizning xaritasi ochadi, u `.aab` ichida. **Shuning uchun har bir chiqarilgan `.aab` saqlanadi** (repozitoriyda emas): yoʻqolsa, oʻsha versiyaning bunday xatosi oʻqilmaydi.
+
+```bash
+unzip -p Bitik.aab BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map > xarita.txt
+grep pg_map_id xarita.txt                                   # jurnaldagi r8-map-id- dan keyingi son bilan bir xil boʻlishi shart
+"$ANDROID_HOME"/cmdline-tools/latest/bin/retrace xarita.txt qatorlar.txt          # jurnaldan koʻchirilgan «at …» qatorlari
+```
+
 2.4 da haqiqiy ilovada oʻlchandi:
 
 | Yigʻish | Bayt |
@@ -467,8 +491,14 @@ optimallashtirishda esa ular yoʻqoladi (`-keep` qoidasi ham ularni saqlamaydi: 
 | Bosh sahifa va Sozlamalar ulangan (sinov uchun, 2.9 dan keyingi holatga yaqin) | 8 050 091 |
 | shu, `libandroidx.graphics.path.so` (36 KB) va AndroidX matnlarining 80 ta ortiqcha tili (60 KB) siz | **7 922 770** |
 
-Zaxira 77 KB. Yana kerak boʻlsa: oʻz sinflarimizdan Kotlin metadatasini olib tashlash 20 KB beradi (oʻlchandi). Asosiysi 2.10 dan keyin:
-veb bosh sahifaning kodi paketdan chiqadi.
+2.9 da, hammasi haqiqatan ulangach:
+
+| Yigʻish | Bayt |
+|---|---|
+| Ikkala bosh sahifa, til oynasi bilan | 7 922 842 |
+| shu, oʻz sinflarimizdagi Kotlin metadatasisiz (`NoKotlinMetadata`, `app/build.gradle.kts`: uni faqat boshqa kompilyator oʻqiydi) | **7 902 132** |
+
+Zaxira 98 KB. Keyingi katta tejash 2.10 dan keyin: veb bosh sahifaning kodi paketdan chiqadi.
 
 ### Ish tartibi
 
@@ -485,7 +515,7 @@ Har bir qadam ishlaydigan ilova qoldiradi va alohida koʻrib chiqiladi.
 | 2.6 | Bosh sahifa ekrani, nom berish va amallar oynasi (sinov holati bilan) — tayyor: `:feature:home` | 2.2 | Butun ekran parity, `LargeTextCheck` |
 | 2.7 | Sozlamalar, til menyusi, Diagnostika — tayyor: `:feature:home`; jurnal nusxasi 2.5 da | 2.2, jurnal uchun 2.5 | Shu; Diagnostika matni — `tests/fixtures/diag.tsv` |
 | 2.8 | `HomeModel` va amallar: ochish, qoʻshish, nom, olib tashlash va qaytarish, tekshirish, rasmlar; yangi foydalanuvchiga til oynasi — tayyor: `:feature:home` | 2.3, 2.6 | Birlik sinovlari, model haqiqiy ombor ustida (`LibraryHomeStoreTest`); oynaning rasmlari va `LanguageBehaves` (vebda bunday oyna yoʻq) |
-| 2.9 | Hammasi `MainActivity` da birlashadi, «sahifa yoʻq boʻldi» joyi bilan; standart holatda oʻchirilgan | 2.4, 2.7, 2.8 | Qurilma ssenariylari ikkala bosh sahifada; hujjatda olib tashlab, bosh sahifada qaytarish; muharrirda matn bilan fonga oʻtish; sahifa tayyor boʻlmasdan fayl va Back |
+| 2.9 | Hammasi `MainActivity` da birlashadi, «sahifa yoʻq boʻldi» joyi bilan; standart holatda oʻchirilgan (tayyor) | 2.4, 2.7, 2.8 | `FrontTest`, `StartTest`, `tests/nativehome.test.js`; emulyatorda `native.test.js` (API 35): til oynasi, Sozlamalar, hujjat, burish, jarayon oʻlimi, chizuvchi jarayon oʻlimi, hujjatda olib tashlab bosh sahifada qaytarish, muharrirda matn bilan fonga oʻtish, sahifa tayyor boʻlmasdan fayl va Back; `oldest.test.js` (API 24): Back, menyu, oyna, shrift |
 | 2.10 | Native bosh sahifa yoqiladi, eskisiga qaytish; TalkBack yozuvlari, jarayon oʻlimi, API 24 da native ekranlar | 2.9 | API 35 va 24; 3.13.0 ni oʻtkazib yuborgan yangilanish: 3.12.4 dan va 3.11.0 dan eskisidan toʻgʻridan-toʻgʻri |
 | 2.11 | Oʻlchovlar solishtiriladi, telefonda sinov → **3.14.0** | 2.10 | Quyidagi sonlar |
 
@@ -509,7 +539,8 @@ egasining telefonidagi natija shundan olinadi.
 | Android zaxirasidan tiklangach ombor, zaxira nusxa va `localStorage` birga qaytishi | 2.5, emulyatorda `bmgr` bilan (yangi ssenariy) |
 | Android 7 emulyatorida koʻchirish (sahifalar u yerda ishlamaydi, `store.js` esa, `getItem` ga javob berishi bilan birga, ishlashi shart; `getItem` DevTools orqali soʻraladi, u boʻlmasa sinov «NOT CHECKED» deydi) | 2.5, `oldest.test.js` |
 | WebView papkasi hamma ishlab chiqaruvchida bir xil nomda ekani | Bilib boʻlmaydi: shuning uchun qaror unga tayanmaydi, papka faqat kutmaslik uchun qaraladi |
-| WebView yoʻq qilinganda muharrir va boshlangan ishlar yoʻqolmasligi | 2.9, API 35 da xotira soʻralgan ssenariy (`am send-trim-memory`) |
+| WebView yoʻq qilinganda muharrir va boshlangan ishlar yoʻqolmasligi | 2.9, `native.test.js`, API 35 da xotira soʻralgan ssenariy (`am send-trim-memory`) |
+| Native bosh sahifa va WebView almashganda miltillash yoʻqligi, klaviatura va chetki boʻshliqlar, haqiqiy telefonda | 2.10 va 2.11, telefon (emulyator sinovlari ekranda nima borligini koʻradi, orada nima chaqnaganini emas) |
 | Dialog va menyuning haqiqiy oynasi: qorongʻilashishi, oʻlchami, chetki boʻshliqlari, klaviatura (rasmlarda ular ekranning ichida chiziladi); TalkBack | 2.10, emulyator va telefon |
 
 ### Loyiha egasi hal qiladigan savollar (2-bosqich)
