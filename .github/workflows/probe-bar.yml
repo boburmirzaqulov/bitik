@@ -1,22 +1,12 @@
-name: Start time of two versions
+name: Probe of the viewer's bar (claude/probe-viewer-bar only, not to be merged)
 
 # Started by hand (Actions > this workflow > Run workflow, on the branch that holds the new version): builds an older commit
 # and the branch, and measures both on one emulator in turns, because two CI machines cannot be compared
 # (tests/device/start-time.js, docs/native-migration.md). The table is in the run's summary. With the branch's own commit as
 # "before" it shows how large a difference is only noise.
 on:
-  workflow_dispatch:
-    inputs:
-      before:
-        description: Commit of the older version, its Home still the web page (3.12.4 as released)
-        default: c770add9e4bfbaea6a1211aaf17917db5e5f0ca9
-      rounds:
-        description: Rounds; one takes about 14 minutes
-        default: '5'
-      compile:
-        description: How Android compiles both apps before the starts
-        type: choice
-        options: [as installed, speed-profile, speed]
+  push:
+    branches: [claude/probe-viewer-bar]
 
 permissions:
   contents: read
@@ -28,11 +18,11 @@ jobs:
     timeout-minutes: 30
     strategy:
       matrix:
-        which: [before, after]
+        which: [after]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.which == 'before' && inputs.before || github.sha }}
+          ref: ${{ github.sha }}
 
       # the steps of the build job in ci.yml, whose comments say why
       - uses: actions/setup-java@v4
@@ -72,7 +62,11 @@ jobs:
     name: Measure
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        compile: ['', speed-profile]
     steps:
       - uses: actions/checkout@v4
 
@@ -105,8 +99,8 @@ jobs:
       - name: Measure on the emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          ROUNDS: ${{ inputs.rounds }}
-          COMPILE: ${{ inputs.compile != 'as installed' && inputs.compile || '' }}
+          ROUNDS: 4
+          COMPILE: ${{ matrix.compile }}
         with:
           api-level: 35
           target: google_apis
@@ -115,12 +109,12 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
           emulator-boot-timeout: 300
           disable-animations: true
-          script: node tests/device/start-time.js --rounds "$ROUNDS" ${COMPILE:+--compile "$COMPILE"} apks/apk-before/Bitik-sinov.apk apks/apk-after/Bitik-sinov.apk
+          script: node tests/device/start-time.js --rounds "$ROUNDS" ${COMPILE:+--compile "$COMPILE"} apks/apk-after/Bitik-sinov.apk
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: start-time
+          name: start-time-${{ matrix.compile || 'installed' }}
           path: |
             tests/device/out/start-time.json
             tests/device/out/failures/

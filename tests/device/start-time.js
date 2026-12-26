@@ -183,7 +183,7 @@ async function run({ apks, rounds, count, compile, caller, first = firstStart, f
   const ui = t => d.ui(t, env.locale);
   const isHome = s => s.has(ui('Fayl oçiş')) && s.has(ui('Sozlamalar'));
   const HOME = `am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n ${MAIN}`;
-  const VIEW = `am start -W -a android.intent.action.VIEW -d ${uri} -t application/pdf -n ${OPEN} --grant-read-uri-permission`;
+  const VIEW = `am start -W -a android.intent.action.VIEW -d ${uri} -t application/pdf -n ${OPEN} --grant-read-uri-permission --ei probe `;
   const screens = {
     empty: s => isHome(s) && s.has(ui('Birinçi faylni oçing')),
     full: s => isHome(s) && s.has({ contains: 'Tanlangan 1' }) && s.has({ contains: 'Hujjat 1.' }) && !s.has({ contains: ui('Oçib bölmaydi') }),
@@ -208,6 +208,7 @@ async function run({ apks, rounds, count, compile, caller, first = firstStart, f
       if (!r.ok || (kind !== 'back' && r.state && r.state !== 'COLD')) throw new Error(`${kind}: not the start that was asked for (ok ${r.ok}, ${r.state})`);
       const kb = memory(before);
       if (!await finished(r, known, `${kind}, ${where.state}`, shown)) { again(++cut, `${kind}, ${where.state}`); continue; }
+      log('# ' + where.apk + ' ' + Math.round(r.ms) + ' ms; ' + (sh('logcat -d -s Bitik', { allowFail: true }).match(/probe \d: .*/g) || []).slice(-1));
       if (got++ >= 0) samples.push({ ...where, kind, usable: r.ms, frame: r.frame, step: r.step, changes: r.changes, ...(kind === 'back' ? {} : kb) });
     }
   }
@@ -270,7 +271,7 @@ async function run({ apks, rounds, count, compile, caller, first = firstStart, f
   try {
     for (let round = 0; round < rounds; round++) {
       for (const apk of round % 2 ? [...apks].reverse() : apks) {
-        for (const state of ['empty', 'full']) {
+        for (const state of ['empty']) {
           adb(['uninstall', PKG], { allowFail: true });
           adb(['install', '-r', apks[0].file], { timeout: 180000 });
           await first(env.locale);
@@ -279,14 +280,12 @@ async function run({ apks, rounds, count, compile, caller, first = firstStart, f
           if (compile) sh(`cmd package compile -f -m ${compile} ${PKG}`, { timeout: 180000 });
           apk.version = (sh(`dumpsys package ${PKG}`).match(/versionName=(\S+)/) || [])[1];
           const where = { apk: apk.label, state, round }, known = new Set();
-          await measure(where, 'home', HOME, count.home, 1, known, screens[state]);
-          await measure(where, 'back', HOME, count.back, 0, known, screens[state]);
-          if (state === 'full') {
+                              if (state === 'full') {
             await settled(where, count.memory || 0, known);
             await scrolled(where, count.scroll || 0);
             if (count.tap || count.later) { await add(); await tapped(where, count); }
           }
-          await measure(where, 'file', VIEW, count.file, 1, new Set(), screens.file);          // last: the file enters the recent list
+          await measure(where, 'file', VIEW + apk.probe, count.file, 1, new Set(), screens.file);          // last: the file enters the recent list
           log(`# round ${round + 1}/${rounds}: ${apk.label}, ${state}: done`);
         }
       }
@@ -339,8 +338,8 @@ async function main() {
   const files = positionals.length ? positionals : [path.join(ROOT, 'Bitik-sinov.apk')], rounds = +o.rounds;
   if (files.length > 2 || !(rounds >= 1) || (o.compile && !/^[a-z-]+$/.test(o.compile))) throw new Error('usage: start-time.js [--rounds N] [--compile MODE] [first.apk [second.apk]]');
   const began = Date.now(), use = files.length === 2 ? signAlike(files, path.join(d.OUT, 'start-time-apks')) : files;
-  const apks = files.map((f, i) => ({ label: files.length === 2 ? ['before', 'after'][i] : 'this build', file: use[i], bytes: fs.statSync(f).size }));
-  const count = files.length === 2 ? { home: 4, back: 3, file: 3, memory: 1, scroll: 2, tap: 3, later: 1 } : { home: 3, back: 2, file: 2, memory: 1, scroll: 1, tap: 1, later: 1 };
+  const apks = [0, 1, 2, 3].map(probe => ({ probe, label: ['today', 'Compose before', 'Compose after', 'plain views'][probe], file: files[0], bytes: fs.statSync(files[0]).size })); /*(({ label: files.length === 2 ? ['before', 'after'][i] : 'this build', file: use[i], bytes: fs.statSync(f).size }));*/
+  const count = true ? { file: 6 } : files.length === 2 ? { home: 4, back: 3, file: 3, memory: 1, scroll: 2, tap: 3, later: 1 } : { home: 3, back: 2, file: 2, memory: 1, scroll: 1, tap: 1, later: 1 };
   const caller = process.env.CALLER_APK || path.join(d.OUT, 'caller.apk');
   if (!fs.existsSync(caller)) throw new Error(`missing ${caller}: tests/device/build-caller.sh`);
   const { env, samples } = await run({ apks, rounds, count, compile: o.compile, caller });

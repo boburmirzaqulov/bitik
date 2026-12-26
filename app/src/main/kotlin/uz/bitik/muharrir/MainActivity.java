@@ -173,11 +173,14 @@ public class MainActivity extends ComponentActivity {
         setupBack();
         StoreHost.start(this);
         if (!isExternalLaunch() && HomeLook.of(this).startsNative()) startHome();
+        probe = isExternalLaunch() ? getIntent().getIntExtra("probe", 0) : 0;
+        if (probe == 1 || probe == 3) probeBar();
         if (home == null) {
             if (host.start()) { if (!isExternalLaunch()) StoreHost.languageIsNotAsked(this); }
             else if (!isExternalLaunch()) startHome();          // the old one was chosen, and there is no WebView for it now
             if (home == null && !host.isThere()) { sayNoPage(); finish(); return; }
         }
+        if (probe == 2) root.post(this::probeBar);
         // the application is told of every change of the phone's settings, this screen not always: see syncText
         textWatch = new ComponentCallbacks() {
             @Override public void onConfigurationChanged(Configuration c) { syncText("application", c); }
@@ -195,6 +198,32 @@ public class MainActivity extends ComponentActivity {
             if (home != null) askForRestored();
         }
     }
+
+    /* PROBE, not to be merged. 0: as it is; 1: a Compose bar before the WebView is made; 2: right after; 3: the same bar of plain views */
+    private int probe;
+    private View bar;
+    private void probeBar() {
+        long t0 = SystemClock.elapsedRealtime();
+        if (probe == 3) {
+            android.widget.LinearLayout l = new android.widget.LinearLayout(this);
+            l.setGravity(Gravity.CENTER_VERTICAL);
+            l.setBackgroundColor(barTop);
+            android.widget.ImageButton b = new android.widget.ImageButton(this), m = new android.widget.ImageButton(this);
+            b.setImageResource(android.R.drawable.ic_media_previous); m.setImageResource(android.R.drawable.ic_menu_more);
+            android.widget.TextView t = new android.widget.TextView(this);
+            t.setText("qidiruv.pdf\n3 sahifa"); t.setMaxLines(2);
+            l.addView(b); l.addView(t, new android.widget.LinearLayout.LayoutParams(0, FrameLayout.LayoutParams.WRAP_CONTENT, 1)); l.addView(m);
+            bar = l;
+        } else bar = uz.bitik.home.ProbeBar.make(this);
+        root.addView(bar, 1, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, probeHeight(), Gravity.TOP));
+        root.requestApplyInsets();
+        final long made = SystemClock.elapsedRealtime() - t0;
+        bar.getViewTreeObserver().addOnDrawListener(new ViewTreeObserver.OnDrawListener() {
+            boolean told;
+            @Override public void onDraw() { if (told) return; told = true; Log.i("Bitik", "probe " + probe + ": made in " + made + " ms, first drawing after " + (SystemClock.elapsedRealtime() - t0) + " ms"); }
+        });
+    }
+    private int probeHeight() { return Math.round(57 * getResources().getDisplayMetrics().density); }
 
     /* ---------------- a native home page over the WebView (Front says when) ---------------- */
 
@@ -681,7 +710,8 @@ public class MainActivity extends ComponentActivity {
                     t = Math.max(t, insets.getDisplayCutout().getSafeInsetTop());
                 }
             }
-            host.setMargins(l, t, r, bt);
+            host.setMargins(l, bar == null ? t : t + probeHeight(), r, bt);
+            if (bar != null) { FrameLayout.LayoutParams bp = (FrameLayout.LayoutParams) bar.getLayoutParams(); if (bp.topMargin != t) { bp.topMargin = t; bar.setLayoutParams(bp); } }
             if (home != null) {
                 FrameLayout.LayoutParams hp = (FrameLayout.LayoutParams) home.getView().getLayoutParams();
                 if (hp.leftMargin != l || hp.topMargin != t || hp.rightMargin != r || hp.bottomMargin != bt) { hp.setMargins(l, t, r, bt); home.getView().setLayoutParams(hp); }
