@@ -78,7 +78,7 @@ private class StuckAt(interaction: Interaction?) : MutableInteractionSource {
 
 /**
  * The phone's font size is doubled here. Bars: the font scale that text gets, 100 dp for a scale of 1. The first four (read by
- * tests/design.test.js) with the theme pinned to 1: in the theme, in BitikPopup, in BitikDialog and, to show that the picture can tell, in
+ * tests/web/design.test.js) with the theme pinned to 1: in the theme, in BitikPopup, in BitikDialog and, to show that the picture can tell, in
  * Compose's own Popup. The others with the theme as a screen has it, following the phone: in the theme, BitikPopup and BitikDialog.
  */
 @PreviewTest

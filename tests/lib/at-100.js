@@ -39,7 +39,7 @@ const launch = (dpr, width, height = HIGH) => chromium.launch({ args: [`--blink-
 const windowed = browser => ({ newContext: o => browser.newContext({ ...o, viewport: null }) });
 
 /* Runs in the page: every box that is laid out, in the order of the page. Not the letters of the document being written (they are
-   the document's: tests/textsize.test.js), not the inside of a picture. A document that the viewer shows is in it, with all its
+   the document's: tests/web/textsize.test.js), not the inside of a picture. A document that the viewer shows is in it, with all its
    boxes. Classes are left out: 3.12.0 gave some elements a new one. sizes: with the font size of each element behind its box. */
 function boxes(sizes) {
   const out = [];

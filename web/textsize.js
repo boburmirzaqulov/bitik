@@ -7,7 +7,7 @@
    The phone does the sum (TextSizes.kt: Android's own conversion, a table since Android 14, a plain factor before), so
    there is no curve here to be wrong. This script asks it for every half size from 8 to 40 and puts the ones that are
    not what they are at 100 % on <html> as --sp8 ... --sp15-5 ... --sp40 (and --x8 ...); without one the value behind the comma counts, so
-   at 100 %, and in a plain browser, nothing is set at all. tests/textsize.test.js fails for a size outside this range,
+   at 100 %, and in a plain browser, nothing is set at all. tests/web/textsize.test.js fails for a size outside this range,
    for a name that does not fit its px, and for a font size written without it.
    WebView's own text zoom stays at 100: it would enlarge the documents too.
    Loaded without defer in the <head> of every page, so the sizes are right before the first paint. When the setting
@@ -28,7 +28,7 @@ let now = { scale: 1, phone: 1, px: SP };
    window.bitikTextSizes is there for the tests: a phone's setting without the rest of a phone (a bridge would switch on what only
    the app on a phone does). It is in what ships, and is no door for anybody else: under the pages' Content-Security-Policy only the
    app's own script files run, so nothing that is opened can define a function; an element of a document named like it is an
-   element, not a function, and is not asked (tests/textsize.test.js opens such a document); and whatever answered here could do
+   element, not a function, and is not asked (tests/web/textsize.test.js opens such a document); and whatever answered here could do
    no more than the phone's settings can: give the text another size, between half and three times its own. */
 function ask(){
   const b = window.BitikAndroid, arg = JSON.stringify(SP);

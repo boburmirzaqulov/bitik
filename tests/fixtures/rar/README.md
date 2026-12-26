@@ -1,4 +1,4 @@
-Archives for `tests/archive-password.test.js` and `tests/rarunpack.test.js`. The other archives of those tests are written by `tests/lib/archives.js`.
+Archives for `tests/web/archive-password.test.js` and `tests/web/rarunpack.test.js`. The other archives of those tests are written by `tests/lib/archives.js`.
 
 | File | Password | Made by |
 |---|---|---|

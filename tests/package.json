@@ -4,7 +4,7 @@
   "description": "Browser tests for the Bitik web app (viewer + editor) as built into assets/",
   "scripts": {
     "samples": "python3 make_samples.py",
-    "test": "node --test --test-concurrency=1 units.test.js security.test.js zipdocs.test.js regression.test.js home.test.js home2.test.js home3.test.js find.test.js position.test.js image.test.js rotate.test.js fullscreen.test.js lang.test.js zoom.test.js reading.test.js errlog.test.js restore.test.js viewmenu.test.js thumbs.test.js favname.test.js i18n.test.js design.test.js store.test.js stored.test.js data-parity.test.js rules.test.js diag.test.js icons.test.js parity/compare.test.js textsize.test.js largetext-home.test.js largetext-viewer.test.js largetext-settings.test.js largetext-editor.test.js rarunpack.test.js archive-password.test.js start-time.test.js nativehome.test.js"
+    "test": "node --test --test-concurrency=1 web/units.test.js web/security.test.js web/zipdocs.test.js web/regression.test.js web/home.test.js web/home2.test.js web/home3.test.js web/find.test.js web/position.test.js web/image.test.js web/rotate.test.js web/fullscreen.test.js web/lang.test.js web/zoom.test.js web/reading.test.js web/errlog.test.js web/restore.test.js web/viewmenu.test.js web/thumbs.test.js web/favname.test.js web/i18n.test.js web/design.test.js web/store.test.js web/stored.test.js web/data-parity.test.js web/rules.test.js web/diag.test.js web/icons.test.js parity/compare.test.js web/textsize.test.js web/largetext-home.test.js web/largetext-viewer.test.js web/largetext-settings.test.js web/largetext-editor.test.js web/rarunpack.test.js web/archive-password.test.js web/start-time.test.js web/nativehome.test.js"
   },
   "devDependencies": {
     "playwright": "1.63.0"

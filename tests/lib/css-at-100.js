@@ -132,7 +132,7 @@ const ALLOWED = [
   ['web/index.html', '.h-fab>button', 'height:52px', 'min-height:52px', HIGHER + 'one line of 16 px letters beside an icon of 20 px (the main button), or an icon alone'],
   // 30 px letters: -.5 px is a sixtieth of them, and written as a part of the letters it grows with them. At 100 % the same number.
   ['web/index.html', '.h-top h1', 'letter-spacing:-.5px', 'letter-spacing:calc(-1em / 60)', 'the same length at 100 %: a sixtieth of 30 px is .5 px, to the last bit (docs/large-text.md: no px for a letter spacing)'],
-  // Two old faults of 100 % that were mended on purpose; tests/largetext-home.test.js has a test for each, and lays the old sheet
+  // Two old faults of 100 % that were mended on purpose; tests/web/largetext-home.test.js has a test for each, and lays the old sheet
   // over the page with these two put in.
   ['web/index.html', '.dlg.act-sheet', null, 'min-width:0', 'accepted: the sheet of a file with a long name stays on the screen and the name ends in "…" (it made the sheet wider than the screen); a name that fits changes nothing'],
   ['web/index.html', '.toast', null, 'overflow-wrap:break-word', 'accepted: a word wider than the widest toast (a file name without spaces) is broken instead of written on past its edge; words that fit change nothing'],

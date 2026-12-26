@@ -21,7 +21,7 @@ class Flags(val icons: List<Icon>, val row: Pair<Int, Int>, val menu: Pair<Int, 
  * have a rule about `fill` or `stroke` that the names do not know. So an icon written in a new way is an error, not a gap.
  *
  * Pictures that are not inline SVG at all (a mask, a glyph in `content`, an .svg file, elements made by a script) are errors too.
- * Which icon a place shows is in [uses]. How large it is, is compared by CssDriftTest and tests/icons.test.js.
+ * Which icon a place shows is in [uses]. How large it is, is compared by CssDriftTest and tests/web/icons.test.js.
  *
  * Not looked at: web/editor-src.html (the editor stays in the web engine: docs/native-migration.md, decision 2) and
  * web/licenses.html (a web page; its one icon is the arrow of `#backBtn`).

@@ -17,7 +17,7 @@ import com.android.tools.screenshot.PreviewTest
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.BitikType
 
-// tests/design.test.js reads these lists from this file and lays the same lines out with the web app's own CSS rules
+// tests/web/design.test.js reads these lists from this file and lays the same lines out with the web app's own CSS rules
 val WIDTH_STRINGS = listOf(
     "Sönggi öqilgan fayllar, yoruğ rejim",
     "Сўнгги ўқилган файллар, ёруғ режим",

@@ -47,7 +47,7 @@ fun RadiiAndSpacing() = Sheet(dark = false, "Radii") {
     }
 }
 
-/** White boxes of 96 x 40 on white, 120 dp apart: tests/design.test.js draws the same with CSS. (8 dp are 21 whole pixels here.) */
+/** White boxes of 96 x 40 on white, 120 dp apart: tests/web/design.test.js draws the same with CSS. (8 dp are 21 whole pixels here.) */
 @PreviewTest
 @Preview(device = PHONE, heightDp = 1580)
 @Composable

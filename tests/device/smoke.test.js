@@ -243,7 +243,7 @@ function wordSizes(s) {
    on Android 15 the name and the facts under it are 111 device px high together, the buttons beside them 110.25, so the bar
    grows by 0.75 device px, every line under it moves down by that, and the first line's box goes from 21 to 22 CSS px.
    In CI it went from 73 to 76 device px (28 to 29 CSS px), and no line of the document had changed: the browser tests compare every
-   line box of every kind of document to a thousandth of a px (tests/textsize.test.js). One CSS px is ceil(density) device px,
+   line box of every kind of document to a thousandth of a px (tests/web/textsize.test.js). One CSS px is ceil(density) device px,
    and one more for the rounding of the box's two edges. Nothing else is let through: a document that took the phone's size
    would be 30 % larger, 8 CSS px in the line and more than 150 in the run. Each run prints where the line was (report). */
 let cssPx = 0;

@@ -12,7 +12,7 @@ import uz.bitik.design.CssDriftTest.Companion.web
  * compares. When it fails:
  * 1. "new on the web" or "not on the web any more": change the list in WebIconNames.kt and run the test again;
  * 2. "BitikIcons.kt is not what the web draws": the new file is in core/design/build/icons/. Copy it over the old one;
- * 3. draw the gallery's icon sheets again and run tests/icons.test.js, which compares them with the browser.
+ * 3. draw the gallery's icon sheets again and run tests/web/icons.test.js, which compares them with the browser.
  */
 class IconDriftTest {
     @Test fun `the icons are the web's`() {
@@ -38,7 +38,7 @@ class IconDriftTest {
     @Test fun `every place shows the icon it did`() {
         val (now, known) = WebIcons(web.index, web.scripts).uses() to ICON_USES.sorted()
         assertTrue(now.size > 30, "only ${now.size} places were found")
-        if (now != known) throw AssertionError("The web takes other icons than ICON_USES in WebIconNames.kt says. Do the same on the native screens and in tests/icons.test.js, then change the list.\n" +
+        if (now != known) throw AssertionError("The web takes other icons than ICON_USES in WebIconNames.kt says. Do the same on the native screens and in tests/web/icons.test.js, then change the list.\n" +
             "new on the web:\n${more(now, known).joinToString("\n")}\nnot on the web any more:\n${more(known, now).joinToString("\n")}")
     }
     /** What [a] has and [b] has not, or fewer times. */

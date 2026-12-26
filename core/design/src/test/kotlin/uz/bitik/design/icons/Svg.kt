@@ -25,7 +25,7 @@ private data class Style(val fill: Paint = Paint.Solid(0), val stroke: Paint = P
 private val PAINT_ATTRIBUTES = setOf("fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin")
 /**
  * What `<svg>` may have. `class`, `aria-hidden`, `width` and `height` are let through without a look: they do not change the
- * drawing, only its size, which native code chooses by itself (compared by CssDriftTest and tests/icons.test.js).
+ * drawing, only its size, which native code chooses by itself (compared by CssDriftTest and tests/web/icons.test.js).
  */
 private val ROOT_ATTRIBUTES = PAINT_ATTRIBUTES + setOf("viewBox", "class", "aria-hidden", "width", "height")
 private val SHAPES = mapOf(

@@ -15,7 +15,7 @@ Nima qayerda turadi, qaysi modul qaysisiga tayanishi mumkin va yangi fayl qayerg
 | `core/data/` | Native ombor (Room) |
 | `core/rules/`, `core/i18n/` | Qoidalar va tarjimalar, oddiy Kotlin: Android kerak emas |
 | `gallery/` | Ilovaga kirmaydi: Compose qismlarini rasmga oladi |
-| `tests/` | Brauzer sinovlari, paket tekshiruvi (`check_package.py`), veb va Composeʼni solishtirish (`parity/`), qurilma sinovlari va ularning ikkita yordamchi ilovasi (`device/`), kutilgan javoblar (`fixtures/`), umumiy yordamchilar (`lib/`). Kotlin sinovlari oʻz moduli ichida |
+| `tests/` | Brauzer sinovlari (`web/`), paket tekshiruvi (`check_package.py`), veb va Composeʼni solishtirish (`parity/`), qurilma sinovlari va ularning ikkita yordamchi ilovasi (`device/`), kutilgan javoblar (`fixtures/`), umumiy yordamchilar (`lib/`). Kotlin sinovlari oʻz moduli ichida |
 
 ## Kim kimga tayanadi
 
