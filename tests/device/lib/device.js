@@ -104,12 +104,13 @@ function screen() {
   }
 }
 
-/** What the reader answers, once it answers the same twice, a quarter of a second apart: a sheet that is still sliding in would be tapped beside the mark. kept: from its memory, as TalkBack; stand: it goes there first (Reader.java). */
+/** What the reader answers, once it answers the same twice, 0.3 s apart: a sheet that is still sliding in, or grows by an answer that comes later, would be tapped beside the mark. That is
+ *  longer than any movement of the app's, for a page tells the reader at once where a thing will be, not where it is. kept: from its memory, as TalkBack; stand: it goes there first (Reader.java). */
 function look({ kept = false, stand = '' } = {}) {
   const how = (kept ? ' --ez kept true' : '') + (stand ? ` --es stand '${stand.replace(/'/g, `'\\''`)}'` : '');
   let last = null;
   for (let i = 0; i < 6; i++) {
-    const m = sh((i ? 'sleep 0.25; ' : '') + 'am broadcast -f 0x10000000 -a uz.bitik.devtest.LOOK' + how, { allowFail: true, timeout: 30000 }).match(/data="(<hierarchy[\s\S]*<\/hierarchy>)"/), xml = m && m[1];
+    const m = sh((i ? 'sleep 0.3; ' : '') + 'am broadcast -f 0x10000000 -a uz.bitik.devtest.LOOK' + how, { allowFail: true, timeout: 30000 }).match(/data="(<hierarchy[\s\S]*<\/hierarchy>)"/), xml = m && m[1];
     if (xml && xml === last) break;
     last = xml;
   }
@@ -179,7 +180,9 @@ function pidof(pkg) {
 }
 
 const home = () => sh('input keyevent KEYCODE_HOME');
-const back = () => sh('input keyevent KEYCODE_BACK');
+/** Back at a person's pace, when nothing on the screen moves any more. A page hears a tap later than it hears Back: a tap goes through its queue of touches first, so with a Back a few
+ *  hundredths of a second behind it on a busy machine, Back closes the menu and the tap on its row is lost (seen in CI). Whoever wants to be quick sends the key itself. */
+const back = () => { if (listens) look(); sh((listens ? '' : 'sleep 0.4; ') + 'input keyevent KEYCODE_BACK'); };
 /** Starts an app exactly as the launcher icon does (brings its task to the front if it exists). */
 const launchCmd = component => `am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n ${component}`;
 const launch = component => sh(launchCmd(component));
