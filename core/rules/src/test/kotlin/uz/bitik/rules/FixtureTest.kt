@@ -37,7 +37,7 @@ class FixtureTest {
     }
 
     @Test fun `no kind of record is left unread`() = assertEquals<Set<String>>(
-        setOf("limit", "family", "type", "size", "fold", "base", "title", "temporary", "key", "day", "recent", "favourite", "position", "home", "allowed", "opened", "forget"), records.keys)
+        setOf("limit", "family", "type", "size", "fold", "base", "title", "temporary", "folder", "key", "day", "recent", "favourite", "position", "home", "allowed", "opened", "forget"), records.keys)
 
     @Test fun `limits and families`() {
         val limits = mapOf("title" to TITLE_MAX, "positions" to POSITIONS_MAX, "pictures" to PICTURES_MAX, "grace" to PICTURE_GRACE, "fold" to SHELF_FOLD)
@@ -61,6 +61,7 @@ class FixtureTest {
         for ((n, base) in of("base", 30)) { same("base name of $n", base, baseName(n!!)); same("label of $n", base, favouriteLabel(n, "")) }
         for ((typed, name, title) in of("title", 15)) same("title '$typed' for $name", title, cleanTitle(typed!!, name!!))
         for ((uri, passing) in of("temporary", 10)) same(uri, passing, isTemporaryFile(uri!!).toString())
+        for ((uri, folder) in of("folder", 20)) same(uri, folder, ownCopyFolder(uri!!).orEmpty())
         for ((name, size, archive, key) in of("key", 10)) same("$archive / $name", key, fileKey(name!!, size?.toLong(), archive))
     }
 
