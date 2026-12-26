@@ -191,9 +191,10 @@ scenario('a favourite taken off in a document is brought back on the home page',
 scenario('a file tapped and Back before there is a page: the home page stays, nothing comes later; tapped again it opens', async () => {
   const s = await withFile(), [x1, y1, x2, y2] = row(s, 'qidiruv.pdf').bounds, at = `${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`;
   let early = false;
-  for (const wait of ['0.3', '0.6', '0.9', '1.2', '0.1', '1.5']) {          // the list must be there already, the page not yet
+  // The list must be there already, the page not yet: that is about half a second, and each "input" takes a fifth of it to start. So both start almost together.
+  for (const wait of ['0.1', '0.2', '0', '0.3', '0.5', '0.8', '1.2', '0.1', '0.2', '0', '0.3', '0.5']) {
     d.forceStop(PKG); d.clearLog();
-    d.sh(`${d.launchCmd(MAIN)}; sleep ${wait}; input tap ${at}; input keyevent KEYCODE_BACK`);
+    d.sh(`${d.launchCmd(MAIN)}; sleep ${wait}; input tap ${at} & sleep 0.06; input keyevent KEYCODE_BACK; wait`);
     await d.sleep(4000);
     if (notes(/^back: the page is not ready$/).length) { early = true; break; }
   }

@@ -20,7 +20,14 @@ const OUT = path.resolve(__dirname, '..', 'out');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function adb(args, { timeout = 60000, allowFail = false, binary = false } = {}) {
-  const r = spawnSync('adb', args, { encoding: binary ? 'buffer' : 'utf8', timeout, maxBuffer: 256 << 20 });
+  const run = () => spawnSync('adb', args, { encoding: binary ? 'buffer' : 'utf8', timeout, maxBuffer: 256 << 20 });
+  let r = run();
+  // A busy emulator drops the line for a moment now and then. adb says so before it has run anything, so the same command can follow once the line is back.
+  if (!r.error && r.status !== 0 && /^(adb|error): device offline\s*$/m.test(String(r.stderr))) {
+    console.log(`# adb: the emulator was offline for a moment (${args[0]})`);
+    spawnSync('adb', ['wait-for-device'], { timeout: 60000 });
+    r = run();
+  }
   if (r.error) throw new Error(`adb ${args.join(' ')}: ${r.error.message}`);
   if (r.status !== 0 && !allowFail) throw new Error(`adb ${args.join(' ')} exited ${r.status}: ${String(r.stderr || r.stdout).trim()}`);
   return binary ? r.stdout : String(r.stdout).replace(/\r\n/g, '\n');
