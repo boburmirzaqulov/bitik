@@ -1,0 +1,82 @@
+# Loyihaning tuzilishi
+
+Nima qayerda turadi, qaysi modul qaysisiga tayanishi mumkin va yangi fayl qayerga qoʻyiladi. Har bir faylning vazifasi:
+[README](../README.md#tuzilishi). Native ilovaga oʻtish rejasi: [native-migration.md](native-migration.md).
+
+## Nima qayerda
+
+| Joy | Nima |
+|---|---|
+| `web/` | Veb qismning hamma manbasi: uchta sahifa (`index.html` — koʻruvchi va eski bosh sahifa, `editor-src.html` — muharrir, `licenses.html`), umumiy skriptlar, arxiv va rasm uchun alohida oqimlar (`…worker.js`, `rarunpack.js`), lugʻat (`i18n-dict.js`), shriftlar (`fonts/`) |
+| `assets/`, `libs/` | Hosil qilinadi va yuklab olinadi, repozitoriyda yoʻq: `build.sh --assets` va `setup-libs.sh`. Bu yerda hech narsa qoʻlda oʻzgartirilmaydi |
+| `app/` | Ilovaning oʻzi: `Activity` lar, WebView va uning koʻprigi, fayllar, native ekranlarni telefon bilan ulash |
+| `feature/home/` | Native ekranlar va ularning modeli. Har bir ekranning oʻz paketi bor: `uz.bitik.home` (bosh sahifa va hammasiga umumiy qism), `.settings` (Sozlamalar, Diagnostika), `.language` (birinchi ochilishdagi til oynasi) |
+| `core/design/` | Ranglar, shriftlar, ikonkalar va komponentlar (Compose) |
+| `core/data/` | Native ombor (Room) |
+| `core/rules/`, `core/i18n/` | Qoidalar va tarjimalar, oddiy Kotlin: Android kerak emas |
+| `gallery/` | Ilovaga kirmaydi: Compose qismlarini rasmga oladi |
+| `tests/` | Brauzer sinovlari, paket tekshiruvi (`check_package.py`), veb va Composeʼni solishtirish (`parity/`), qurilma sinovlari va ularning ikkita yordamchi ilovasi (`device/`), kutilgan javoblar (`fixtures/`), umumiy yordamchilar (`lib/`). Kotlin sinovlari oʻz moduli ichida |
+
+## Kim kimga tayanadi
+
+```
+:app ──► :feature:home ──► :core:design
+  │            └─────────► :core:rules ──► :core:i18n
+  ├────► :core:data ─────► :core:rules
+  └────► :core:i18n
+:gallery ► :feature:home, :core:design, :core:i18n
+```
+
+- Oʻq faqat pastga qaraydi: `core` hech qachon `feature` ga ham, `app` ga ham tayanmaydi; bitta `feature` ikkinchisiga tayanmaydi, ularni
+  `app` ulaydi. Yagona istisno sinovda: `:core:data` sinovlari `:feature:home` modelini haqiqiy ombor bilan tekshiradi.
+- `:feature:home` omborni `compileOnly` bilan koʻradi (`LibraryHomeStore`): kutubxonani unga `app` beradi.
+- `:app` da `PhoneHome` dan boshqa hech bir sinf Composeʼni nomlamaydi, aks holda Telegramdan ochilgan fayl ham uni yuklaydi (`StartTest`).
+- `core/rules` va `core/i18n` ga Android sinfi kirmaydi.
+- Moduldan tashqariga kerak boʻlmagan narsa `internal` yoki `private` boʻladi.
+
+## Yangi fayl qayerga
+
+| Nima | Qayerga |
+|---|---|
+| Yangi native ekran, bosh sahifadan ochiladi va uning modelidan foydalanadi | `feature/home`, oʻz paketi (`uz.bitik.home.<ekran>`): ekran va uning holati |
+| Oʻz modeli bor katta qism (masalan, koʻruvchi) | yangi `feature/<nom>` moduli |
+| Bir nechta ekranga kerak boʻladigan qism: tugma, qator, oyna | `core/design`, `components/`, har komponentga bitta fayl; juftligi `tests/parity/targets.js` da |
+| Androidʼsiz hal boʻladigan qoida | `core/rules` |
+| Saqlanadigan maʼlumot | `core/data`; jadval oʻzgarsa, yangi sxema va koʻchirish sinovi bilan |
+| `Context`, `Uri`, `Intent` yoki WebView kerak boʻlgan kod | `app` |
+| Veb skript | `web/`; yoniga `build.sh` va `tests/check_package.py` dagi qatori |
+| Matn | faqat `web/i18n-dict.js` |
+| Kutubxona, yigʻish vositasi yoki SDK versiyasi | `gradle/libs.versions.toml` |
+
+Kotlin fayli paketiga mos papkada, `src/main/kotlin` ostida turadi. `:app` dagi Java fayllar ham shu yerda, Kotlin fayllar yonida; oxirgisi
+Kotlinʼga oʻtganda `app/build.gradle.kts` dagi `java.directories` qatori oʻchiriladi.
+
+## Nomini oʻzgartirib boʻlmaydigan narsalar
+
+Ularga foydalanuvchining telefoni yoki boshqa ilova bogʻlangan: ilova identifikatori, manifestdagi toʻrt sinf (`MainActivity`, `OpenActivity`,
+`PlayerActivity`, `FavProvider`: ishga tushirish belgisi va boshqa ilovalarga berilgan ruxsatlar), `uz.bitik.data.BitikDatabase` va jadvallar, koʻprik
+metodlari, paket ichidagi `assets/` nomlari, telefondagi sozlama va fayl nomlari.
+
+Paket nomi kodda ham yozilgan. Paket koʻchirilsa, shu joylar qaraladi: `packageScope` (`app/build.gradle.kts`), `TRUE_LINES` va `MADE_BY_NAME`
+(`tests/check_package.py`), `StartTest`, `Journal.ours`, `gallery` dagi rasmlar papkasi (u sinf nomidan yasaladi).
+
+## Nega bunday emas
+
+- **`app` ichida vazifa boʻyicha paketlar yoʻq.** Javaʼda «faqat shu modul» degan chegara yoʻq: fayllar boʻlinsa, 80 ga yaqin metod va maydon hammaga
+  ochiq boʻlib qoladi. Kotlinʼga oʻtgach `internal` yetadi va boʻlish faqat `import` larni oʻzgartiradi. Shungacha guruhlar: veb
+  sahifa (`WebHost`, `WebRoom`, `Bridge`, `PageQueue`, `TextSizes`), native ekranlar (`NativeHome`, `PhoneHome`, `HomeLook`, `Front`, `WarmUp`, `PhoneFacts`),
+  fayllar (`AppFiles`, `FavCopies`, `LookUp`), ombor (`StoreHost`, `Install`), umumiy (`Journal`, `I18n`, `Back33`).
+- **Sozlamalar va til oynasi alohida modul emas.** Uchala ekranning modeli, ombori va telefon bilan aloqasi bitta (`HomeModel`, `HomeStore`,
+  `HomeHost`). Modul koʻpaysa, sozlash ishi koʻpayadi, chegara esa paydo boʻlmaydi.
+- **`core/data` boʻlinmagan.** U kichik, Room sxemasining papkasi esa sinfning toʻliq nomidan yasaladi.
+- **`components/` ichida papkalar yoʻq.** Har komponent bitta fayl va nomi bilan topiladi.
+- **Gradle uchun umumiy plagin (convention plugin) yoʻq.** Takrorlanadigani har modulda bir necha qator; alohida yigʻma esa oʻz sozlamasi va nazorat
+  yigʻindilarini talab qiladi. Modullar koʻpaysa, qayta koʻriladi.
+- **`index.html` boʻlinmagan.** Har yangi fayl paketni va CSPʼni oʻzgartiradi. Ichidagi eski bosh sahifa oʻchirilgach koʻriladi.
+- **`web/` ichida papkalar yoʻq.** Fayllar kam, ularning yoʻli esa yigʻish va sinovlarda koʻp joyda yozilgan.
+
+## iOS
+
+`web/` ning hammasi, lugʻat ham, Androidga bogʻliq emas: iOS ilovasi veb qism va shriftlarni shu papkadan oladi va oʻz papkasida (`ios/`),
+`app/` yonida turadi. Ekranlar har tizimda native boʻladi. `core/rules` va `core/i18n` oddiy Kotlin boʻlgani uchun ularni ulashish yoʻli ochiq
+qoladi; bu qaror hali qabul qilinmagan.

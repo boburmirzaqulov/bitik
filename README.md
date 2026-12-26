@@ -13,6 +13,8 @@ lotin ↔ kirill oʻgirish, eski ↔ yangi alifboga oʻtkazish.
 
 ## Tuzilishi
 
+Modullar bir-biriga qanday tayanadi, yangi fayl qayerga qoʻyiladi va nega shunday: [docs/architecture.md](docs/architecture.md).
+
 | Papka / fayl | Vazifasi |
 |---|---|
 | `web/index.html` | Koʻruvchi (WebView ichida ishlaydi) |
