@@ -132,6 +132,9 @@ internal class Living(private val of: View, private var width: Int, private var 
     /** What a screen reader does on a double tap. */
     fun click(text: String) = checkNotNull(find(text).first().config[SemanticsActions.OnClick].action)().also { settle() }
     fun type(text: String) = checkNotNull(nodes().first { SemanticsActions.SetText in it.config }.config[SemanticsActions.SetText].action)(androidx.compose.ui.text.AnnotatedString(text)).also { settle() }
+    fun field(): Rect = nodes().first { SemanticsActions.SetText in it.config }.boundsInRoot
+    /** The cursor is in a field. */
+    fun isTyping(): Boolean = nodes().any { SemanticsActions.SetText in it.config && it.config.getOrNull(SemanticsProperties.Focused) == true }
     fun typed(): String = nodes().first { SemanticsActions.SetText in it.config }.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
 
     private companion object { const val FRAME = 16 }

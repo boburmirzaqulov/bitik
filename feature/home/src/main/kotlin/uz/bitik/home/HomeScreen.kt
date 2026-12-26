@@ -24,6 +24,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -31,7 +34,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
@@ -79,11 +81,15 @@ fun HomeScreen(
     val shown = rememberShown(known)
     /** Not before the last file has gone, for which there was a page. */
     val welcome = known != null && known.firstRun && !shown.someGo
-    val focus = LocalFocusManager.current
+    /**
+     * Takes the focus from the field. Not `clearFocus()`: with a keyboard attached Android gives the focus of a window back to where it was at once, and the search
+     * would never end, Back after Back.
+     */
+    val nothing = remember { FocusRequester() }
     val field = remember { TextFieldState(state.query) }
     val fieldSource = remember { MutableInteractionSource() }
     val focused by fieldSource.collectIsFocusedAsState()
-    SearchText(state, welcome, field) { say(it) }
+    SearchText(state, welcome, field, nothing) { say(it) }
 
     // The floating buttons step aside for the keyboard, and after a tap elsewhere come back a moment later, so that none appears under the
     // finger: syncSearching() of web/index.html.
@@ -99,18 +105,18 @@ fun HomeScreen(
     }
     DisposableEffect(Unit) { onDispose { if (lastTap.searched) say(HomeEvent.Searching(false)) } }
 
-    Box(modifier.fillMaxSize().background(BitikTheme.colors.desk).windowInsetsPadding(insets)) {
+    Box(modifier.fillMaxSize().focusRequester(nothing).focusTarget().background(BitikTheme.colors.desk).windowInsetsPadding(insets)) {
         HomePane(
             place.rows,
-            Modifier.onGloballyPositioned { lastTap.page = it }.tapped { if (focused && !lastTap.isInField(it)) focus.clearFocus(); lastTap.now() },
+            Modifier.onGloballyPositioned { lastTap.page = it }.tapped { if (focused && !lastTap.isInField(it)) nothing.requestFocus(); lastTap.now() },
             header = { HomeHeader("Bitik", Words.t("Sozlamalar", lang), { say(HomeEvent.Settings) }, Modifier.semantics { isTraversalGroup = true }) },
             search = {
                 if (searchable) HomeSearch(Modifier.semantics { isTraversalGroup = true }.onPreviewKeyEvent {
                     val escape = it.key == Key.Escape && searching
-                    if (escape && it.type == KeyEventType.KeyDown) { field.clearText(); focus.clearFocus(); say(HomeEvent.SearchClosed) }
+                    if (escape && it.type == KeyEventType.KeyDown) { field.clearText(); nothing.requestFocus(); say(HomeEvent.SearchClosed) }
                     escape
                 }) {
-                    SearchField(field, Words.t("Fayl nomi böyiça qidiriş", lang), Words.t("Tozalaş", lang), Modifier.onGloballyPositioned { lastTap.field = it }, interactionSource = fieldSource)
+                    SearchField(field, Words.t("Fayl nomi böyiça qidiriş", lang), Words.t("Tozalaş", lang), Modifier.onGloballyPositioned { lastTap.field = it }, onSearch = { nothing.requestFocus() }, interactionSource = fieldSource)
                 }
             },
             list = {
@@ -160,8 +166,7 @@ private class LastTap {
 
 /** The text of the field goes to the state at every change, and comes from there only in a new round ([HomeState.searchRound]) and with the welcome, which has no field. */
 @Composable
-private fun SearchText(state: HomeState, welcome: Boolean, field: TextFieldState, say: (HomeEvent) -> Unit) {
-    val focus = LocalFocusManager.current
+private fun SearchText(state: HomeState, welcome: Boolean, field: TextFieldState, nothing: FocusRequester, say: (HomeEvent) -> Unit) {
     var round by remember { mutableIntStateOf(state.searchRound) }
     val sent = remember { arrayOf(state.query) }
     LaunchedEffect(state.searchRound) {
@@ -169,7 +174,7 @@ private fun SearchText(state: HomeState, welcome: Boolean, field: TextFieldState
         round = state.searchRound
         sent[0] = state.query
         field.setTextAndPlaceCursorAtEnd(state.query)
-        focus.clearFocus()
+        nothing.requestFocus()
     }
     LaunchedEffect(welcome) { if (welcome) field.clearText() }
     LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { if (it != sent[0]) { sent[0] = it; say(HomeEvent.SearchTyped(it)) } } }

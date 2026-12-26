@@ -69,7 +69,7 @@ private class HomeBehaviour(private val host: View) {
             "a new favourite is in sight" to { newFavourite() }, "a new favourite is in sight when the page comes back" to { newWhileAway() },
             "the list stands where it stood when the page comes back" to { openedWhileAway() }, "the focus passes over a file that goes" to { unfocusable() }, "a file that goes cannot be tapped" to { untouchable() }, "a cover that goes cannot be tapped" to { untouchableCover() },
             "the last file goes like the others" to { lastFile() }, "two go one after the other" to { two() }, "a search is no removal" to { search() },
-            "a search does not come back by itself" to { restored() }, "a window answers once" to { answers() }, "a toast stays when the screen changes" to { toast() }, "the page says when it no longer searches" to { away() },
+            "a search does not come back by itself" to { restored() }, "a search that is closed lets go of the field" to { closed() }, "a window answers once" to { answers() }, "a toast stays when the screen changes" to { toast() }, "the page says when it no longer searches" to { away() },
             "places for pictures come and go in pairs" to { pictures() },
         )) {
             case = name
@@ -117,6 +117,14 @@ private class HomeBehaviour(private val host: View) {
         expect(place("Tan 2")?.left == first) { "when the first has gone, the next stands at ${place("Tan 2")?.left}, not at $first" }
         state = files(1..1, 1..8); run(64)
         expect(place("Tan 1")?.left == first) { "brought back it stands at ${place("Tan 1")?.left}, not at $first" }
+    }
+
+    /** That Android does not give the focus back to it, as it does with a keyboard attached, is seen on a device alone (tests/device/native.test.js). */
+    private fun Page.closed() = live(files(1..4)) {
+        tap(field().center); run(48); type("zzz"); run(48)
+        expect(isTyping() && state.query == "" && events.last() == HomeEvent.SearchTyped("zzz")) { "the field never had the focus: ${events.takeLast(3)}" }
+        state = state.copy(query = "", searchRound = state.searchRound + 1); run(64)
+        expect(!isTyping() && typed().isEmpty()) { "the field still has the focus, with ${typed()}" }
     }
 
     private fun Page.newWhileAway() { place = HomePlace(); live(files(recent = 1..1, favourites = 2..8)) {
