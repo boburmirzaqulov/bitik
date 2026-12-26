@@ -195,6 +195,8 @@ function androidSide(manifestXml, mainJava) {
   for (const [name, call] of [['onConfigurationChanged', 'syncText("changed", c)'], ['onResume', 'syncText("resume", null)'], ['onWindowFocusChanged', 'syncText("focus", null)']]) need(body(name).includes(call), `${name} does not call ${call}`);
   need(/(?<!un)registerComponentCallbacks\(textWatch\)/.test(main) && /unregisterComponentCallbacks\(textWatch\)/.test(main), 'the application\'s callback is not registered, or not taken away');
   need(/public void onConfigurationChanged\(Configuration c\) \{ syncText\("application", c\); \}/.test(main), 'the application\'s callback does not call syncText("application", c)');
+  need(/if \(TextSizes\.KEY\.equals\(key\)\) syncText\("chosen", null\);/.test(main), 'a size chosen in Settings does not call syncText("chosen", null)');
+  need(/(?<!un)registerOnSharedPreferenceChangeListener\(textChosen\)/.test(main) && /unregisterOnSharedPreferenceChangeListener\(textChosen\)/.test(main), 'the choice is not listened to, or the listener is not taken away');
   need(/host\.page\.ask\(REFRESH_TEXT,/.test(body('syncText')), 'syncText does not ask the page');
   return bad;
 }
@@ -212,6 +214,8 @@ test('the Android side: no text zoom for the pages, a new font size does not res
     ['s.setTextZoom(100);', 's.setTextZoom(100); s.setTextZoom(fontPercent);', /setTextZoom\(100\), once/],
     ['getApplicationContext().registerComponentCallbacks(textWatch);', '// getApplicationContext().registerComponentCallbacks(textWatch);', /callback is not registered/],
     ['{ syncText("application", c); }', '{ /* syncText("application", c); */ }', /does not call syncText\("application", c\)/],
+    ['if (TextSizes.KEY.equals(key)) syncText("chosen", null);', '/* syncText("chosen", null); */', /a size chosen in Settings does not call/],
+    ['TextSizes.prefs(this).registerOnSharedPreferenceChangeListener(textChosen);', '', /the choice is not listened to/],
     ['host.page.ask(REFRESH_TEXT,', '// host.page.ask(REFRESH_TEXT,\n        host.page.ask("0",', /syncText does not ask the page/],
   ]) assert.match(androidSide(manifest, without(main, piece, other)).join('\n'), message, other);
   // a comment that names a call, or a string with "//" in it, is not taken for code or for a comment
@@ -340,6 +344,29 @@ test('every answer of Android\'s own tables is one that the page takes: the scal
   assert.ok(n >= 27, n + ' tables');
   // since Android 14 the large sizes stay where they are while the small ones grow: "every size is larger" would refuse a real phone
   assert.equal(L.table(1.15)[30], 30); assert.ok(L.table(1.15)[14] > 14);
+});
+
+/* "Yozuv kattaligi" (TextSetting.kt): the native side then answers with a size that is not the phone's. */
+test('a size that was chosen in Settings: the interface has it whatever the phone is set to, at 100 % nothing is set, and a document keeps its look and its place', T, async () => {
+  const offered = [...read('core/rules/src/main/kotlin/uz/bitik/rules/TextSetting.kt').matchAll(/\bP(\d+)\((\d+)\)/g)].map(m => { assert.equal(m[1], m[2]); return +m[1] / 100; });
+  assert.deepEqual(offered, [1, 1.15, 1.3, 1.5, 1.75, 2]);
+  const n = await openNative(browser, { ...PHONE, seed: L.seed(1.5, { phone: 1 }) }), page = n.page;          // chosen before: a cold start
+  const body = () => page.evaluate(() => [getComputedStyle(document.body).fontSize, BitikText.scale, BitikText.phone]);
+  assert.deepEqual(await body(), [L.table(1.5)[15] + 'px', 1.5, 1]);
+  await n.open('oqish.docx'); await page.waitForTimeout(1500);
+  const at = () => page.evaluate(() => { const b = document.querySelector('#vbody'); return { top: Math.round(b.scrollTop), high: b.scrollHeight, open: !document.querySelector('#viewer').hidden, mark: window.__mark }; });
+  await page.evaluate(() => { window.__mark = 1; document.querySelector('#vbody').scrollTop = 500; }); await page.waitForTimeout(300);
+  const was = await at(), texts = (await L.texts(page)).filter(t => t.doc); assert.ok(was.open && was.top > 400 && texts.length, JSON.stringify(was));
+  for (const phone of [1, 2.5]) for (const scale of offered) {
+    await L.setPhone(page, scale, { phone }); await page.waitForTimeout(200);
+    assert.deepEqual(await body(), [L.table(scale)[15] + 'px', scale, phone]);
+    const now = await at(); assert.deepEqual({ ...now, high: was.high }, was, `at ${scale}`);
+    assert.deepEqual((await L.texts(page)).filter(t => t.doc).map(t => t.size), texts.map(t => t.size), `the document at ${scale}`);
+  }
+  await L.setPhone(page, 1, { phone: 2 });
+  assert.deepEqual(await page.evaluate(() => [document.documentElement.getAttribute('style') || '', document.documentElement.getAttribute('data-text')]), ['', null], '100 % on a phone at 200 %: the released page');
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
 });
 
 test('the page asks the Android bridge, with its own object', T, async () => {
