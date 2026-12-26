@@ -18,6 +18,7 @@ const BRIDGE = `(() => {
   const files = {}, nat = (...a) => window.__nat ? window.__nat(...a) : new Promise(() => {}), cb = (id, v) => setTimeout(() => window.bitikCb && window.bitikCb(id, JSON.stringify(v)), 5);
   const ask = (...a) => { if (window.__leaving) return ''; const x = new XMLHttpRequest(); x.open('POST', '/__store', false); x.send(JSON.stringify(a)); return x.responseText; };
   const own = {
+    hasNewHome() { return true; },          // the launcher's screen
     favAdd(token, id) { const f = files[token]; cb(id, f ? { uri: f.uri, name: f.name, mime: f.mime, size: f.size, copied: false } : { error: 'gone' }); },
     favCheck(json, id) { cb(id, JSON.parse(json).map(() => true)); },
     openUri(uri) { const f = Object.values(files).find(x => x.uri === uri); return f ? JSON.stringify({ token: f.token, url: '/__file/' + f.token, name: f.name, mime: f.mime, size: f.size, uri }) : ''; },

@@ -640,7 +640,7 @@ test('Diagnostika says how large the text is, in every language, and copies it',
   const want = { uz: ['Şrift ölçami: 130%', 'Şrift ölçami: 200% (telefon sozlamasida 250%)'], uzc: ['Шрифт ўлчами: 130%', 'Шрифт ўлчами: 200% (телефон созламасида 250%)'], kaa: ['Shrift ólshemi: 130%', 'Shrift ólshemi: 200% (telefon sazlawlarında 250%)'],
     ru: ['Размер шрифта: 130%', 'Размер шрифта: 200% (в настройках телефона 250%)'], en: ['Font size: 130%', 'Font size: 200% (the phone is set to 250%)'] };
   for (const [lang, [plain, beyond]] of Object.entries(want)) {
-    const page = await L.openAt(browser, 'index.html', 1.3, { ...PHONE, lang, seed: 'window.__copied = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => k === "copy" ? s => window.__copied.push(s) : () => {} });' });
+    const page = await L.openAt(browser, 'index.html', 1.3, { ...PHONE, lang, seed: 'window.__copied = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => k === "copy" ? s => window.__copied.push(s) : () => k === "hasNewHome" || undefined });' });
     await page.click('#setBtn'); await page.click('#diagBtn'); await page.waitForSelector('.diag-text');
     const lines = async () => (await page.textContent('.diag-text')).split('\n');
     assert.ok((await lines()).includes(plain), lang + ': ' + (await lines()).slice(0, 8).join(' | '));

@@ -21,7 +21,7 @@ const BRIDGE = `window.__calls = [];
     journal: [{ t: Date.now() - 60000, l: Date.now() - 30000, n: 2, p: 'android', k: 'caught', w: 'favAdd', e: 'java.io.IOException', m: 'no stream', s: 'at uz.bitik.muharrir.MainActivity$Bridge.lambda$favAdd$0(MainActivity.java:840)', x: '', v: '9.9.9' }] };
   window.BitikAndroid = new Proxy({}, { get: (t, k) => (...a) => {
     window.__calls.push([k, ...a]);
-    if (k === 'openUri') return '';
+    if (k === 'openUri') return ''; if (k === 'hasNewHome') return true;
     if (k === 'diagInfo') return JSON.stringify(window.__diag);
     if (k === 'diagClear') window.__diag.journal = [];
     return undefined;
