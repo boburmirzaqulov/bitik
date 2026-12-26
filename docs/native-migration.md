@@ -412,7 +412,8 @@ Qoidalari Android sinflariga bogʻlanmagan, iOS da ham shu mantiq kerak boʻladi
 - **Kim yangi** (`Install.kt`): bu qoida bor versiya telefonda birinchi ishga tushganda Bitikdan hech qanday iz boʻlmasa. Ombor va sahifadan oldin, bir marta hal qilinadi va yozib
   qoʻyiladi. Izlar: WebView papkasi, ombor, sozlamalar fayli, shaxsiy nusxalar — bittasi boʻlsa ham yangi emas; bilib boʻlmasa ham yangi emas. Yangi oʻrnatilgan ilova oʻzbek
   kirill telefonda kirillcha ochiladi (`Lang.phone`), yangilanganda esa til oʻzgarmaydi (lotincha). Belgi zaxiraga tushadi, shuning uchun tiklanganda til oʻzgarmaydi;
-  «til hali soʻralmagan» belgisi (`no_backup/ask.language`) tushmaydi, tiklangan ilova oynani koʻrsatmaydi.
+  «til hali soʻralmagan» belgisi (`no_backup/ask.language`) tushmaydi, tiklangan ilova oynani koʻrsatmaydi. Belgida oʻrnatilgan versiya raqami turadi: yangilangandan keyin
+  oyna chiqmaydi, oldin javob berilmagan boʻlsa ham. Javob til diskka yozilgandan keyingina belgilanadi.
 - Yangi oʻrnatilgan ilovada (`HomeStart.isNew`) sahifa kutilmaydi. Manba hali aniq boʻlmasa va roʻyxat boʻsh boʻlsa, salomlashuv oʻrniga boʻsh joy turadi.
 
 **2.9 da ulanadigan ishlar.** Bittasi unutilsa, hech narsa ogohlantirmaydi:
@@ -429,6 +430,7 @@ Qoidalari Android sinflariga bogʻlanmagan, iOS da ham shu mantiq kerak boʻladi
 | Ombor manba boʻlmaguncha birinchi ochilishda sahifa kam xotirali telefonda ham yaratiladi (`isLowRamDevice`) | Koʻchirish hech qachon boʻlmaydi, nusxalar oʻchirilmaydi, salomlashuv chiqmaydi |
 | `isNew` = `StoreHost.install(…)?.isFirstStart`: `Install` WebView va ombordan oldin hal qiladi | Fayli bor odamga salomlashuv yoki 10 soniya boʻsh sahifa |
 | Til oynasi: `HomeStart.asksLanguage` = `install.asks`; `HomeStart.lang` va `HomeHost.phoneLanguage()` `StoreHost.phoneLanguage` dan; `HomeHost.languageIsChosen()` = `install.answered()` | Oyna chiqmaydi, har safar chiqadi yoki boshqa tilni tanlab turadi |
+| Veb bosh sahifa koʻrsatilsa (native oʻchirilgan yoki ochilmagan), `install.answered()` chaqiriladi: u yerda oyna yoʻq | Shu versiyaning oʻzida native sahifa keyin yoqilsa, ilovani ishlatib yurgan odamga oyna chiqadi (yangilanishda chiqmaydi) |
 | `AppState.language` bor paytda ikkala ekran oʻrniga `LanguageScreen` chiziladi (`AppToasts` ichida); boshqa ilovadan kelgan hujjat uning ustida ochiladi; `back()` `false` desa, ilovadan chiqiladi | Oynasiz boʻsh sahifa; hujjat oynani kutib qoladi |
 | Sana, vaqt, mintaqa va til oʻzgarganda `phoneChanged()` | Kechagi fayllar «Bugun» ostida |
 | `removedInDocument`: `left` hech kim oʻzgartirmaydigan soatdan (`elapsedRealtime`), sahifaning oʻz bildirishnomasi yashiriladi | Muddati uzun yoki ikkita «Qaytariş» |
