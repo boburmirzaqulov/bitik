@@ -78,6 +78,12 @@ final class Bridge {
         screen.runOnUiThread(() -> { if (screen.host.page.ready(page)) screen.pageReady(); });
     }
 
+    /** Can this screen go over to the new home page? Not the one of another app's file, on which the page shows its own when the file cannot be read. */
+    @JavascriptInterface
+    public boolean hasNewHome() {
+        return !screen.isExternalLaunch();
+    }
+
     /** Diagnostika of the old home page: back to the new one, at once. */
     @JavascriptInterface
     public void newHome() {

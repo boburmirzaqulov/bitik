@@ -405,7 +405,7 @@ Veb bosh sahifa yana bitta versiya paketda turadi. **Qaytish faqat koʻrinishni 
 oʻqiydi va unga yozadi (`store.js`), shuning uchun ular bir-biridan uzoqlasha olmaydi.
 
 - **Foydalanuvchi oʻzi.** Diagnostika oynasida «Eski boş sahifa» tugmasi, eskisining Diagnostikasida «Yangi boş sahifa» (`Bridge.newHome`). Ekran darhol qayta yaraladi, tanlov `home.old`
-  fayli bilan yangilanishdan keyin ham turadi.
+  fayli bilan yangilanishdan keyin ham turadi. Boshqa ilovadan kelgan fayl ekranida bu tugma yoʻq (`Bridge.hasNewHome`): fayl oʻqilmasa, u yerda eskisi koʻrinadi, lekin almashtiradigan narsa yoʻq.
 - **Ilovaning oʻzi.** Native bosh sahifa ochilayotganda (birinchi 10 soniya, undan biror narsa ochilguncha yoki ilovadan chiqilguncha) ilova xato bilan yopilsa, keyingi ochilishda eskisi chiqadi:
   Sozlamalarga yetib boʻlmaydigan sahifa odamni qamab qoʻymasin. `home.failed` ichida versiya raqami bor, keyingi versiya yana nativeʼdan boshlaydi. Jurnalda `the native home page failed as it came up`
   qatori qoladi. WebView yaratilmagani uchun yopilsa, oʻtilmaydi: eskisi busiz umuman ishlamaydi. Bitta yopilish yetarli: roʻyxatlar oʻsha ombordan keladi, qaytish ham bitta tugma.
@@ -421,7 +421,7 @@ oʻqiydi va unga yozadi (`store.js`), shuning uchun ular bir-biridan uzoqlasha o
   `getHistoricalProcessExitReasons` aytishi mumkin edi; bir versiya yashaydigan sahifa uchun qilinmadi.
 - Native sahifa yaratilayotganda xato ushlansa (`PhoneHome.open`), eskisi shu zahoti chiqadi, keyingi ochilish yana nativeʼdan boshlaydi.
 
-Bir versiyadan keyin (3.15) olib tashlanadi: `HomeLook`, ikkala tugma va ularning soʻzlari, `Bridge.newHome`, sahifadagi bosh sahifa va Sozlamalar.
+Bir versiyadan keyin (3.15) olib tashlanadi: `HomeLook`, ikkala tugma va ularning soʻzlari, `Bridge.newHome` va `hasNewHome`, sahifadagi bosh sahifa va Sozlamalar.
 
 ### Modullar
 

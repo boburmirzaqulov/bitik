@@ -12,10 +12,10 @@ before(async () => { app.requireBuild(); browser = await app.launch(); });
 after(async () => { await browser.close(); });
 
 const FAV = { id: 'f1', uri: 'content://test.files/a.txt', src: 'content://test.files/a.txt', name: 'a.txt', mime: 'text/plain', size: 5, t: 1700000000000, copied: false };
-const bridge = native => `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => typeof k !== 'string' || k === 'storeOpen' ? undefined : (...a) => { window.__calls.push([k, ...a]);
-  return k === 'nativeHome' ? ${native} : undefined; } });
+const bridge = (native, external) => `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => typeof k !== 'string' || k === 'storeOpen' ? undefined : (...a) => { window.__calls.push([k, ...a]);
+  return k === 'nativeHome' ? ${native} : k === 'hasNewHome' ? ${!external} : undefined; } });
   if (!localStorage.getItem('bitik.fav.v1')) localStorage.setItem('bitik.fav.v1', ${JSON.stringify(JSON.stringify([FAV]))});`;
-const start = (native = true) => app.open(browser, 'index.html', { seed: bridge(native) });
+const start = (native = true, external = false) => app.open(browser, 'index.html', { seed: bridge(native, external) });
 const FRONT = ['documentIsShown', 'homeIsWanted'];
 const front = page => page.evaluate(names => window.__calls.filter(c => names.includes(c[0])), FRONT);
 const open = page => page.evaluate(f => window.bitikIncoming(JSON.stringify({ url: 'data:text/plain,salom', name: f.name, mime: f.mime, size: 5, uri: f.uri, token: '0123456789abcdef' })), FAV).then(() => page.waitForTimeout(600));
@@ -59,9 +59,12 @@ test('Diagnostika of the old home page leads to the new one, where there is one'
   assert.equal(await page.locator('.dlg.diag').count(), 0);
   assert.deepEqual(page.errors, []);
   await page.context().close();
-  const browserOnly = await app.open(browser, 'index.html');
-  assert.deepEqual(await offers(browserOnly), ['Nusxalaş', 'Tozalaş', 'Yopiş']);
-  await browserOnly.context().close();
+  // a file from another app that cannot be read leaves the page's own home page on that app's screen, which has no other one
+  for (const none of [await start(false, true), await app.open(browser, 'index.html')]) {
+    assert.deepEqual(await offers(none), ['Nusxalaş', 'Tozalaş', 'Yopiş']);
+    assert.deepEqual(none.errors, []);
+    await none.context().close();
+  }
 });
 
 test('"Qaytariş" goes along to the home page, once, with the time that is left', { timeout: 60000 }, async () => {
