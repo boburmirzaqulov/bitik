@@ -337,6 +337,8 @@ yetarli emas: muharrir qoralamasi joyni toʻldirganda sahifa 3 ta tanlangandan 1
   Aks holda bir lahza eski roʻyxat koʻrinadi va shu ochilishda tozalash oʻtmaydi.
 - **`register()` nomni oʻzi qisqartiradi** (`limitedName`). Roʻyxat qisqa nomni, oʻqish joyi uzunini eslab qolsa, bosh sahifa qaysi betda toʻxtaganini
   aytolmaydi; yuz minglab belgili nom esa joylar matnini omborga sigʻdirmaydi va tozalash har ochilishda toʻxtaydi.
+- **Ombor hali tayyor boʻlmaganda yozilgan matn ham eski raqami bilan yangi yigʻindi oladi** (`pass`, `store.js`): jarayon ombor oʻqilguncha oʻldirilsa, keyingi
+  ochilish sahifa koʻproq bilishini koʻradi va birlashtiradi. Raqamsiz matn raqamsiz qoladi.
 - `licenses.html` da ham `store.js` `theme.js` dan oldin turadi: usiz u eski mavzuni Android sozlamasiga qaytarib yozar edi.
 - Ikki omborga yozish reja boʻyicha: shu maʼlumotni koʻrsatadigan oxirgi veb ekran almashtirilgan relizdan keyin yana bitta reliz. Keyin faqat shu kalitlar
   oʻchiriladi: qoralama va xatolar jurnali ham `localStorage` da.
