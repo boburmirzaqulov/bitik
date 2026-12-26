@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "uz.bitik.data"
-    compileSdk = 36
+    compileSdk = 36          // not the 37.1 of the others, which only Compose needs: nothing here does
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -54,9 +54,9 @@ dependencies {
     testImplementation(libs.coroutines.test)
     testImplementation(project(":feature:home"))          // its model over the real store, which only this module can make
     // SQLite itself, for the JVM: the queries, transactions and migrations run for real in the unit tests
-    testImplementation("androidx.sqlite:sqlite-bundled-jvm:2.6.2")
+    testImplementation(libs.sqlite.jvm)
     // src/androidTest: the same database over the phone's own SQLite (:core:data:connectedDebugAndroidTest)
-    androidTestImplementation("androidx.test:runner:1.7.0")
-    androidTestImplementation("androidx.test:core:1.7.0")
-    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.junit)
 }
