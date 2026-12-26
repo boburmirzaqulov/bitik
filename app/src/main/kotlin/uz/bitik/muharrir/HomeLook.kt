@@ -20,18 +20,25 @@ import java.io.IOException
  * Not in the preferences: a folder of those that is not empty means that Bitik has run here (Install), and a backup must not bring it to another phone.
  */
 internal class HomeLook(private val folder: File, /** The version code; 0: not known. */ private val version: Int, private val elapsed: () -> Long) {
-    val isNative: Boolean get() = !File(folder, OLD).exists() && !failed()
+    /**
+     * For the launcher's screen, which now shows what this says. After a failure that may be the old one's only start on trust, and then it is used up: whoever
+     * shows nothing asks [isNative], or somebody who opens a file from another app would lose that start without having seen it.
+     */
+    fun startsNative(): Boolean = !File(folder, OLD).exists() && !failed(shows = true)
 
-    /** Does this start have the old one because the native one failed? One answer as long as the process lives. */
+    /** The same without a trace: what the launcher's screen has, or will have when it comes next. */
+    val isNative: Boolean get() = !File(folder, OLD).exists() && !failed(shows = false)
+
+    /** Does this start have the old one because the native one failed? One answer as long as the process lives, once it has been shown. */
     private var answer: Boolean? = null
-    @Synchronized private fun failed(): Boolean = answer ?: hasFailed().also { answer = it }
+    @Synchronized private fun failed(shows: Boolean): Boolean = answer ?: hasFailed(shows).also { if (shows) answer = it }
 
-    private fun hasFailed(): Boolean {
+    private fun hasFailed(shows: Boolean): Boolean {
         val file = File(folder, FAILED)
         return try {
             when (if (file.exists()) file.readText() else "") {
-                "$version" -> { if (!hasOld) file.writeText("$version$TRIED"); true }
-                "$version$TRIED" -> hasOld.also { if (!it) file.delete() }
+                "$version" -> { if (shows && !hasOld) file.writeText("$version$TRIED"); true }
+                "$version$TRIED" -> hasOld.also { if (shows && !it) file.delete() }
                 else -> false
             }
         } catch (_: IOException) { hasOld }          // on trust once only: what cannot be noted would come at every start

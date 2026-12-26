@@ -413,6 +413,7 @@ oʻqiydi va unga yozadi (`store.js`), shuning uchun ular bir-biridan uzoqlasha o
   oʻsha ekranda qolib ketardi. Bunday telefonda «Eski boş sahifa» tugmasi koʻrinmaydi.
   Xatodan keyin esa eskisi bu belgisiz ham **bir marta** koʻrsatiladi: sahifa nativeʼning birinchi kadridan keyin yaratiladi, 3.13 dan yangilangan yoki yangi oʻrnatgan odamda belgi hali yoʻq.
   Sahifa shunda ishlasa, eskisi qoladi; ishlamasa, keyingi ochilish yana native (`HomeLook.hasFailed`).
+  Bu bir martani faqat bosh sahifa ekrani sarflaydi (`startsNative`); boshqalar iz qoldirmasdan soʻraydi (`isNative`).
 - **WebView yoʻq boʻlsa** (Android uni yangilayotganda yoki oʻchirib qoʻyilganda) bosh sahifa turaveradi, fayl bosilganda sababi aytiladi, keyingi bosishda yana urinib koʻriladi. Eskisi tanlangan
   boʻlsa ham shu ochilishda nativeʼi chiqadi. Boshqa ilovadan kelgan faylda sababi aytiladi va oʻsha ilovaga qaytiladi.
 - **Nimani ushlamaydi:** qotib qolish (ANR), tizim kutubxonasidagi yopilish va xatosiz boʻsh ekran. U paytda Java kodi ishlamaydi, belgi qoʻyilmaydi.

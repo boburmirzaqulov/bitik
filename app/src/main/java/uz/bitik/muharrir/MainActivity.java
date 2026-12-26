@@ -172,7 +172,7 @@ public class MainActivity extends ComponentActivity {
         setupEdgeToEdge();
         setupBack();
         StoreHost.start(this);
-        if (!isExternalLaunch() && HomeLook.of(this).isNative()) startHome();
+        if (!isExternalLaunch() && HomeLook.of(this).startsNative()) startHome();
         if (home == null) {
             if (host.start()) { if (!isExternalLaunch()) StoreHost.languageIsNotAsked(this); }
             else if (!isExternalLaunch()) startHome();          // the old one was chosen, and there is no WebView for it now
