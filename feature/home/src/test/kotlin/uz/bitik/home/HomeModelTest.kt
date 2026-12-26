@@ -11,6 +11,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.junit.Test
 import uz.bitik.data.WebSetting
 import uz.bitik.i18n.Lang
+import uz.bitik.rules.Thumbnail
 
 private const val GONE = "Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing."
 private const val STARRED_GONE = "Fayl endi mavjud emas yoki unga ruxsat yöq. U tanlanganlarda qoladi — kerak bölmasa, uni bosib turib olib taşlang."
@@ -99,9 +100,42 @@ class HomeModelTest {
     @Test fun `coming back to the app while a document is still being opened does not let a second one in`() {
         val p = Pretended(three()); p.phone.wait = CompletableDeferred()
         p.on(HomeEvent.Open(p.file("a"))); p.inFront(); p.on(HomeEvent.Open(p.file("b")))
-        p.phone.wait!!.complete(Unit); p.run()
+        p.phone.wait!!.complete(Unit); p.run(); p.on(HomeEvent.Open(p.file("b")))
         assertEquals(listOf("open a null"), p.phone.went)
         p.inFront(); p.on(HomeEvent.Open(p.file("b"))); assertEquals(2, p.phone.went.size)
+    }
+
+    @Test fun `the page is never dead - a tap that comes later counts, whoever forgot to say that it is in front`() {
+        val p = Pretended(three()); p.on(HomeEvent.Open(p.file("a"))); p.pass(1_900); p.on(HomeEvent.Open(p.file("b"))); assertEquals(1, p.phone.went.size)
+        p.pass(200); p.on(HomeEvent.Open(p.file("b"))); assertEquals(2, p.phone.went.size); p.inFront()
+        // a file in the cloud that never comes
+        p.phone.wait = CompletableDeferred(); p.on(HomeEvent.Open(p.file("c"))); p.inFront(); p.pass(19_900); assertNull(p.toast)
+        p.pass(200); assertEquals(GONE, p.toast); assertEquals(3, p.recent()!!.size, "it is not known to be gone"); p.on(HomeEvent.PickFile); assertEquals("pick", p.phone.went.last())
+    }
+
+    @Test fun `an error while a file is opened is said, and the file stays`() {
+        val p = Pretended(three()); p.phone.wait = CompletableDeferred<Unit>().also { it.completeExceptionally(IllegalStateException("content://secret")) }
+        p.on(HomeEvent.Open(p.file("a"))); assertEquals(GONE, p.toast); assertEquals(3, p.recent()!!.size); assertEquals(listOf("home.open"), p.phone.failures)
+        assertTrue(Regex("java.lang.IllegalStateException at \\w+\\.kt:\\d+").matches(p.phone.said.single()), p.phone.said.single())
+        p.phone.wait = null; p.on(HomeEvent.Open(p.file("b"))); assertEquals("open b null", p.phone.went.single())
+    }
+
+    @Test fun `one thing that fails ends nothing else`() {
+        val broken = object : AbstractList<uz.bitik.rules.RecentFile>() { override val size get() = 1; override fun get(index: Int) = error("content://secret") }
+        val books = shelf().copy(pictures = mapOf("a.pdf|1000" to Thumbnail("a".repeat(24), false, 1, 1)))
+        val p = Pretended(books, pageWasLate = true) { pictures.give = { error("content://secret") } }
+        p.on(HomeEvent.PictureInSight(p.cover("a").pictureKey)); assertEquals(listOf("home.picture"), p.phone.failures)
+        p.store.library = books.copy(isSource = false, recent = broken); p.run(); assertEquals(3, p.shelf()!!.size, "what was known stays")
+        assertTrue("home.lists" in p.phone.failures && p.phone.said.none { "secret" in it }, "${p.phone.failures} ${p.phone.said}")
+        p.store.library = books.copy(recent = listOf(recentFile("z"))); p.run(); assertEquals(listOf("z"), p.recent())
+        p.act(p.cover("c"), FileAction.Unfavourite); assertEquals(REMOVED, p.toast)
+    }
+
+    @Test fun `it can begin at once, on the thread of whoever makes it`() {
+        val key = "b.pdf|1000"; val books = shelf().copy(pictures = mapOf(key to Thumbnail("a".repeat(24), false, 1, 1)))
+        val p = Pretended(books, atOnce = true); assertEquals(emptyList(), p.phone.said)
+        p.act(p.cover("b"), FileAction.Unfavourite); p.pass(1_000); p.tapToast()
+        assertEquals(emptyList(), p.pictures.dropped); assertEquals(setOf(key), p.store.library.pictures.keys, "it comes back with its cover")
     }
 
     @Test fun `a recent file that is gone leaves the list, a favourite stays and is marked`() {
@@ -157,6 +191,14 @@ class HomeModelTest {
         assertEquals("Fayl juda katta: uni tanlanganlarga saqlab bölmaydi.", p.toast)
         p.phone.kept = { Kept.Failed }; p.act(p.file("a"), FileAction.Favourite); p.on(HomeEvent.Named("")); assertEquals(NOT_ADDED, p.toast)
         p.act(p.file("a"), FileAction.Favourite); p.on(HomeEvent.WindowClosed); p.on(HomeEvent.Named("x")); assertEquals(emptyList(), p.shelf(), "the window was closed")
+    }
+
+    @Test fun `a file is saved once, also when its window was opened while that went on`() {
+        val p = Pretended(three()); var copies = 0; p.phone.kept = { Kept.File("${COPY}k${++copies}/a.pdf", FileFacts("a.pdf", "", null), true) }
+        p.act(p.file("a"), FileAction.Favourite); p.phone.wait = CompletableDeferred(); p.on(HomeEvent.Named(""))
+        val was = p.file("a"); p.act(was, FileAction.Favourite); assertEquals("Saqlanmoqda…", p.toast); assertNull(p.home.window)
+        p.on(HomeEvent.Hold(was)); p.phone.wait!!.complete(Unit); p.phone.wait = null; p.run(); p.on(HomeEvent.Action(was, FileAction.Favourite))
+        assertNull(p.home.window, "it is one already"); assertEquals(1 to 1, copies to p.shelf()!!.size)
     }
 
     @Test fun `a name is given, taken away and refused`() {
@@ -220,6 +262,8 @@ class HomeModelTest {
         p.model.removedInDocument("d", 1, 0); p.run(); assertNull(p.now.toast)
         p.model.removedInDocument("d", 1, 1_800); p.run(); assertEquals(AppToast(1, REMOVED, "Qaytariş", 1_800), p.now.toast)
         p.tapToast(); assertEquals(listOf("a", "d", "b", "c"), p.shelf())
+        // nobody says that the toast is gone: no screen drew it
+        p.model.removedInDocument("e", 1, 1_800); p.pass(1_700); assertNotNull(p.now.toast); p.pass(200); assertNull(p.now.toast, "the page has deleted the copy by now")
     }
 
     @Test fun `forgotten is forgotten, and when the store refuses it stays to be seen`() {

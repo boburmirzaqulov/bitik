@@ -99,6 +99,8 @@ internal class Living(private val of: View, private val width: Int, private val 
     fun find(text: String): List<SemanticsNode> = nodes().filter { it.says(text) }.toList()
     /** Where that is, whole, also where an edge cuts it. */
     fun place(text: String): Rect? = find(text).firstOrNull()?.let { Rect(it.positionInRoot, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }
+    /** What a screen reader reads where the keys are. */
+    fun focusedText(): String? = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true }?.let { nodes(it).flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } + n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.joinToString() }
     /** Everything there is to read. */
     fun texts(): List<String> = nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }.toList()
 

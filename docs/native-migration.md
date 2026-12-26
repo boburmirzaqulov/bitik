@@ -401,9 +401,37 @@ beradi, u hajmini cheklab va qaytadan tozalab (`Journal.scrub`) saqlaydi. «Maʼ
 Qoidalari Android sinflariga bogʻlanmagan, iOS da ham shu mantiq kerak boʻladi.
 - Ekranda doim ombordagi holat turadi: amal omborga boradi, natija ombordan qaytadi. Ombor rad etsa, vebdagi soʻzlar chiqadi; faylni roʻyxatdan
   olib tashlash va sozlamalar uchun vebda ham soʻz yoʻq — yozuv yoki tugma joyida qoladi.
-- `HomeHost` ni 2.9 da `MainActivity` amalga oshiradi. Sahifa yana oldinga chiqqanda `inFront()` chaqirilishi shart: ungacha boshqa bosish qabul qilinmaydi.
+- `HomeHost` ni 2.9 da `MainActivity` amalga oshiradi. Bir bosishdan keyin ikki soniya yoki `inFront()` gacha boshqa bosish qabul qilinmaydi. Fayl 20 soniyada ochilmasa, kutish toʻxtaydi va xabar chiqadi.
+- Sahifa gapirmasidan oldin native tomonda tanlangan sozlama saqlanadi: sahifa keyin eskisini aytsa ham (`BeforeTheMove.settings`), masalan oʻchirilgan rasmlar oʻchiq qoladi.
 - Kichik rasmlar: faqat koʻrinib turganlari oʻqiladi, koʻzdan ketganlaridan 7 MB gacha xotirada qoladi.
+- **Til oynasi** (`LanguageScreen`, egasining qarori) — yangi foydalanuvchi koʻradigan birinchi narsa: besh til, telefonniki tanlab qoʻyilgan, bitta tugma. Tugma bosilmaguncha har
+  ochilganda chiqadi, keyin hech qachon; Back ilovadan chiqaradi va hech narsani tanlamaydi. Faqat native bosh sahifa oldida chiqadi: boshqa ilovadan ochilgan hujjat
+  uni kutmaydi. Ombor oʻqilmasa yoki javobni olmasa, oyna yoʻl toʻsmaydi, keyingi ochilishda yana soʻraladi.
+- **Kim yangi** (`Install.kt`): bu qoida bor versiya telefonda birinchi ishga tushganda Bitikdan hech qanday iz boʻlmasa. Ombor va sahifadan oldin, bir marta hal qilinadi va yozib
+  qoʻyiladi. Izlar: WebView papkasi, ombor, sozlamalar fayli, shaxsiy nusxalar — bittasi boʻlsa ham yangi emas; bilib boʻlmasa ham yangi emas. Yangi oʻrnatilgan ilova oʻzbek
+  kirill telefonda kirillcha ochiladi (`Lang.phone`), yangilanganda esa til oʻzgarmaydi (lotincha). Belgi zaxiraga tushadi, shuning uchun tiklanganda til oʻzgarmaydi;
+  «til hali soʻralmagan» belgisi (`no_backup/ask.language`) tushmaydi, tiklangan ilova oynani koʻrsatmaydi.
 - Yangi oʻrnatilgan ilovada (`HomeStart.isNew`) sahifa kutilmaydi. Manba hali aniq boʻlmasa va roʻyxat boʻsh boʻlsa, salomlashuv oʻrniga boʻsh joy turadi.
+
+**2.9 da ulanadigan ishlar.** Bittasi unutilsa, hech narsa ogohlantirmaydi:
+
+| Ish | Unutilsa |
+|---|---|
+| `inFront()` — `onResume` boʻlmaydigan joylarda ham: «Ilovadan çiqasizmi?» ga «yoʻq», hujjat yoki litsenziyalar yopilgani, parol bekor qilingani | Kunlar va mavjud boʻlmagan fayllar yangilanmaydi, ikki soniyagacha bosish qabul qilinmaydi |
+| `open()` hujjat yopilishi mumkin boʻlgunicha javob beradi va doim tugaydi; bekor qilinsa, keyin hech narsa ochmaydi | Bosishlar 20 soniyagacha oʻlik; fayl foydalanuvchi boshqa ish boshlaganda ochiladi |
+| Til tanlangach `I18n.setLang` chaqiriladi: hozir buni faqat sahifaning yoʻli (`StoreHost.set`) qiladi | Ilovaning oʻz oynalari eski tilda qoladi |
+| Mavzu tanlangach Androidning `theme` sozlamasi yoziladi va panellar boʻyaladi: oʻzgarish tashqaridan kelsa, `theme.js` `tellNative()` ni chaqirmaydi | Keyingi ochilish eski ranglarda boshlanadi |
+| `onDestroy` da `scope` bekor qilinadi (`locale` `configChanges` da yoʻq: telefon tili oʻzgarsa, yangi activity yaraladi) | Bitta ombor ustida ikkita model |
+| `work` — haqiqatan bitta oqim | Oʻzgarishlar tartibi buziladi |
+| `lang`, `theme` va `pageWasLate` eslab qolinadi | Boshqa til bir lahza koʻrinadi; har ochilishda 10 soniya kutish |
+| Ombor manba boʻlmaguncha birinchi ochilishda sahifa kam xotirali telefonda ham yaratiladi (`isLowRamDevice`) | Koʻchirish hech qachon boʻlmaydi, nusxalar oʻchirilmaydi, salomlashuv chiqmaydi |
+| `isNew` = `StoreHost.install(…)?.isFirstStart`: `Install` WebView va ombordan oldin hal qiladi | Fayli bor odamga salomlashuv yoki 10 soniya boʻsh sahifa |
+| Til oynasi: `HomeStart.asksLanguage` = `install.asks`; `HomeStart.lang` va `HomeHost.phoneLanguage()` `StoreHost.phoneLanguage` dan; `HomeHost.languageIsChosen()` = `install.answered()` | Oyna chiqmaydi, har safar chiqadi yoki boshqa tilni tanlab turadi |
+| `AppState.language` bor paytda ikkala ekran oʻrniga `LanguageScreen` chiziladi (`AppToasts` ichida); boshqa ilovadan kelgan hujjat uning ustida ochiladi; `back()` `false` desa, ilovadan chiqiladi | Oynasiz boʻsh sahifa; hujjat oynani kutib qoladi |
+| Sana, vaqt, mintaqa va til oʻzgarganda `phoneChanged()` | Kechagi fayllar «Bugun» ostida |
+| `removedInDocument`: `left` hech kim oʻzgartirmaydigan soatdan (`elapsedRealtime`), sahifaning oʻz bildirishnomasi yashiriladi | Muddati uzun yoki ikkita «Qaytariş» |
+| `deleteCopy` — `StoreHost.removeCopy` orqali; ilovadan chiqilganda `flush()` | Ekran oqimida disk ishi; oxirgi soniyalar yoʻqoladi |
+| Bitta `HomePlace` sahifa olib qoʻyilganda ham saqlanadi | Hujjatdan qaytganda sahifa boshiga sakraydi |
 
 **Bogʻliqliklar.** Bitta yangi qator: `androidx.activity` — Compose uni baribir olib keladi, biz versiyasini aniq yozamiz (`ComponentActivity`). Navigatsiya, DI va rasm yuklash kutubxonalari kerak emas: uchta ekran va 80 KB gacha fayllar.
 
@@ -456,7 +484,7 @@ Har bir qadam ishlaydigan ilova qoldiradi va alohida koʻrib chiqiladi.
 | 2.4 | `ComponentActivity`, Compose (`:app` ham `compileSdk` 37.1 ga oʻtadi), R8 va manifest; koʻrinish oʻzgarmaydi (tayyor) | 2.5 | Hamma mavjud sinov, `check_package.py` («code found by name»), `StartTest`: `:app` da hech narsa Composeʼni nomlamaydi |
 | 2.6 | Bosh sahifa ekrani, nom berish va amallar oynasi (sinov holati bilan) — tayyor: `:feature:home` | 2.2 | Butun ekran parity, `LargeTextCheck` |
 | 2.7 | Sozlamalar, til menyusi, Diagnostika — tayyor: `:feature:home`; jurnal nusxasi 2.5 da | 2.2, jurnal uchun 2.5 | Shu; Diagnostika matni — `tests/fixtures/diag.tsv` |
-| 2.8 | `HomeModel` va amallar: ochish, qoʻshish, nom, olib tashlash va qaytarish, tekshirish, rasmlar | 2.3, 2.6 | Birlik sinovlari |
+| 2.8 | `HomeModel` va amallar: ochish, qoʻshish, nom, olib tashlash va qaytarish, tekshirish, rasmlar; yangi foydalanuvchiga til oynasi — tayyor: `:feature:home` | 2.3, 2.6 | Birlik sinovlari, model haqiqiy ombor ustida (`LibraryHomeStoreTest`); oynaning rasmlari va `LanguageBehaves` (vebda bunday oyna yoʻq) |
 | 2.9 | Hammasi `MainActivity` da birlashadi, «sahifa yoʻq boʻldi» joyi bilan; standart holatda oʻchirilgan | 2.4, 2.7, 2.8 | Qurilma ssenariylari ikkala bosh sahifada; hujjatda olib tashlab, bosh sahifada qaytarish; muharrirda matn bilan fonga oʻtish; sahifa tayyor boʻlmasdan fayl va Back |
 | 2.10 | Native bosh sahifa yoqiladi, eskisiga qaytish; TalkBack yozuvlari, jarayon oʻlimi, API 24 da native ekranlar | 2.9 | API 35 va 24; 3.13.0 ni oʻtkazib yuborgan yangilanish: 3.12.4 dan va 3.11.0 dan eskisidan toʻgʻridan-toʻgʻri |
 | 2.11 | Oʻlchovlar solishtiriladi, telefonda sinov → **3.14.0** | 2.10 | Quyidagi sonlar |
@@ -477,7 +505,7 @@ egasining telefonidagi natija shundan olinadi.
 | Ochilish vaqti va xotiradagi foyda; WebView yaratilishi bosh sahifani qotirib qoʻymasligi | 2.1 va 2.11, CI emulyatori va telefon |
 | Android SQLiteʼida buzilgan faylning chetga olinishi va disk toʻlgandagi xatolar shu nomlar bilan kelishi | 2.3, `PhoneDatabaseTest`, API 24 va 35 |
 | Telefondagi WebView `localStorage` ni qachon diskka yozishi (fonga oʻtgandan keyin yozilgani mavjud qurilma sinovidan koʻrinadi) | 2.5, oldingi planda oʻldirish ssenariysi |
-| Oʻzbek kirill telefonda sahifa va `Lang.pick` bir xil tilni topishi | 2.5, API 35 da `uz-Cyrl` |
+| Oʻzbek kirill telefonda sahifa va `Lang.pick` bir xil tilni topishi | 2.5, API 35 da `uz-Cyrl`: yangilangan va yangi oʻrnatilgan ilova |
 | Android zaxirasidan tiklangach ombor, zaxira nusxa va `localStorage` birga qaytishi | 2.5, emulyatorda `bmgr` bilan (yangi ssenariy) |
 | Android 7 emulyatorida koʻchirish (sahifalar u yerda ishlamaydi, `store.js` esa, `getItem` ga javob berishi bilan birga, ishlashi shart; `getItem` DevTools orqali soʻraladi, u boʻlmasa sinov «NOT CHECKED» deydi) | 2.5, `oldest.test.js` |
 | WebView papkasi hamma ishlab chiqaruvchida bir xil nomda ekani | Bilib boʻlmaydi: shuning uchun qaror unga tayanmaydi, papka faqat kutmaslik uchun qaraladi |

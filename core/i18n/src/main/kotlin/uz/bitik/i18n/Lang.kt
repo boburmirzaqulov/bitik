@@ -18,15 +18,8 @@ enum class Lang(val code: String, val label: String, val short: String, val tag:
         fun ofCode(code: String?): Lang? = entries.firstOrNull { it.code == code }
 
         /**
-         * The language the user chose ([saved], a [code]), else the phone's ([systemLocaleTag], BCP 47), else Uzbek.
-         *
-         * Two things are open until the first native screen calls this:
-         * - [saved] must be the user's EXPLICIT choice, null when there is none. The web side keeps that only in
-         *   localStorage "bitik.lang". The Android preference "lang" is NOT it: the page rewrites it at every start
-         *   with the language in effect, so passing it here would ignore every later change of the phone's language.
-         * - [systemLocaleTag] must be derived the way the WebView derives `navigator.language`. The two differ: a
-         *   phone set to Uzbek Cyrillic tells the page "uz-UZ" (Chromium leaves the script out) while its list of languages starts with "uz-Cyrl-UZ", and
-         *   then the native screen would be in Cyrillic and the page in Latin.
+         * The language the user chose ([saved], a [code]; null: none), else the phone's ([systemLocaleTag], BCP 47, see [phone]), else Uzbek.
+         * [saved] must be the user's own choice: the Android preference "lang" is not, it holds the language in effect.
          */
         fun pick(saved: String?, systemLocaleTag: String?): Lang {
             ofCode(saved)?.let { return it }
@@ -39,5 +32,18 @@ enum class Lang(val code: String, val label: String, val short: String, val tag:
                 else -> UZ
             }
         }
+
+        /**
+         * The phone's language as Bitik takes it, for [pick]. [page]: what a page heard from the WebView (navigator.language; null: no page was asked),
+         * [list]: the first of the phone's own list. They differ in one thing: Chromium leaves the script out, so a phone in Uzbek Cyrillic
+         * tells the page "uz-UZ". Bitik has been in Latin letters there since its first version, and an update must not change that: the
+         * script counts only where Bitik was installed new since 3.14 ([newInstall]).
+         */
+        fun phone(page: String?, list: String?, newInstall: Boolean): String? {
+            val inCyrillic = list.orEmpty().startsWith(CYRILLIC, ignoreCase = true)
+            return if (inCyrillic && newInstall) list else page ?: if (inCyrillic) "uz" + list.orEmpty().drop(CYRILLIC.length) else list
+        }
+
+        private const val CYRILLIC = "uz-Cyrl"
     }
 }

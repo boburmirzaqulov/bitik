@@ -165,6 +165,12 @@ function changed(now){
 }
 
 open();
+/* The pages are written in Uzbek Latin and are translated when they are whole (i18n-core.js, which takes this away again): until then whoever
+   reads another language would see that for a moment. "load": should that script be missing. */
+if (language && language !== 'uz') {
+  const cover = document.createElement('style'); cover.id = 'bk-cover'; cover.textContent = 'body>*{visibility:hidden}';
+  document.head.appendChild(cover); addEventListener('load', () => cover.remove());
+}
 /* lang: the language to start in: what the user chose, else the phone's. One place decides, the Android side (Lang.pick) */
 window.BitikStore = { changed: changed, digest: digest, keys: KEYS.slice(), get lang(){ return language; } };
 })();

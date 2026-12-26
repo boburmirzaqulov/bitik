@@ -376,6 +376,7 @@ const R = [
 ['Varaqlar', 'Sheets', 'Листы', 'Paraqlar'],
 ['Slaydlar', 'Slides', 'Слайды', 'Slaydlar'],
 ['Davomiyligi', 'Duration', 'Длительность', 'Dawamlılıǵı'],
+['Davom etiş', 'Continue', 'Продолжить', 'Dawam etiw'],
 ['Fayllar', 'Files', 'Файлы', 'Fayllar'],
 ['Topiş', 'Find', 'Найти', 'Tabıw'],
 ['Topiş…', 'Find…', 'Найти…', 'Tabıw…'],

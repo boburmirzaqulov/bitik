@@ -18,6 +18,7 @@ class LibraryHomeStore(private val store: LibraryStore) : HomeStore {
 
     private class Known(private val l: Library) : HomeLibrary {
         override val isRead get() = l.read
+        override val isWhole get() = l.whole
         override val isSource get() = l.moved
         override val recent get() = l.recentFiles
         override val favourites get() = l.favourites

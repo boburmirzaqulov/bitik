@@ -49,6 +49,10 @@ final class I18n {
         return v == null ? key : v[index(c)];
     }
 
+    static boolean hasLang(Context c) {
+        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains("lang");
+    }
+
     static void setLang(Context c, String lang) {
         SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (!lang.equals(p.getString("lang", ""))) p.edit().putString("lang", lang).apply();

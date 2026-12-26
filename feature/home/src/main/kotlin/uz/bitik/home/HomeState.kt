@@ -51,7 +51,7 @@ enum class FileAction { Favourite, Rename, Unfavourite, Forget }
  * What the user did.
  *
  * Who stops a second tap: a window ([HomeWindow]) answers once, with an [Action], a name or that it is closed, and whoever hears it must take the
- * window away then. What leads away from the page ([Settings], [NewDocument], [PickFile], [Open]) comes as often as it is tapped, because the
+ * window away then, and be seen without it for a frame: an equal one in the same frame is the one that has answered, and says nothing any more. What leads away from the page ([Settings], [NewDocument], [PickFile], [Open]) comes as often as it is tapped, because the
  * page cannot know when the user is back: the view model takes the first and no other until the page is in front again.
  */
 sealed interface HomeEvent {

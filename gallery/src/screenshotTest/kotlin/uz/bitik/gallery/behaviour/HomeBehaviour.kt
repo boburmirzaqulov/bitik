@@ -8,7 +8,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
@@ -22,17 +28,23 @@ import uz.bitik.home.AppToast
 import uz.bitik.home.AppToasts
 import uz.bitik.home.HomeEvent
 import uz.bitik.home.HomeLists
+import uz.bitik.home.HomePlace
 import uz.bitik.home.HomeScreen
 import uz.bitik.home.HomeState
 import uz.bitik.home.HomeWindow
 import uz.bitik.home.SettingsScreen
 import uz.bitik.home.SettingsState
+import uz.bitik.home.ToastEvent
 import uz.bitik.home.homeLists
+import uz.bitik.home.rememberHomePlace
 import uz.bitik.i18n.Lang
 import uz.bitik.rules.Favourite
 import uz.bitik.rules.RecentFile
 import uz.bitik.rules.extensionOf
 import uz.bitik.rules.fileKey
+
+/** As with a keyboard: by touch nothing here takes the focus. */
+private object Keys : InputModeManager { override val inputMode get() = InputMode.Keyboard; override fun requestInputMode(inputMode: InputMode) = true }
 
 /**
  * What the home page does when its state changes and when it is tapped, which no picture shows. A broken expectation stops the drawing of the
@@ -54,7 +66,8 @@ private class HomeBehaviour(private val host: View) {
 
     fun all(): List<String> {
         for ((name, body) in listOf<Pair<String, Page.() -> Unit>>(
-            "a new favourite is in sight" to { newFavourite() }, "a file that goes cannot be tapped" to { untouchable() }, "a cover that goes cannot be tapped" to { untouchableCover() },
+            "a new favourite is in sight" to { newFavourite() }, "a new favourite is in sight when the page comes back" to { newWhileAway() },
+            "the list stands where it stood when the page comes back" to { openedWhileAway() }, "the focus passes over a file that goes" to { unfocusable() }, "a file that goes cannot be tapped" to { untouchable() }, "a cover that goes cannot be tapped" to { untouchableCover() },
             "the last file goes like the others" to { lastFile() }, "two go one after the other" to { two() }, "a search is no removal" to { search() },
             "a search does not come back by itself" to { restored() }, "a window answers once" to { answers() }, "a toast stays when the screen changes" to { toast() }, "the page says when it no longer searches" to { away() },
             "places for pictures come and go in pairs" to { pictures() },
@@ -72,17 +85,22 @@ private class HomeBehaviour(private val host: View) {
         var there by mutableStateOf(true)
         var settings by mutableStateOf(false)
         val events = ArrayList<HomeEvent>()
+        val toasts = ArrayList<ToastEvent>()
+        /** Kept while the page is away, as the app keeps it; null: the page keeps it itself. */
+        var place: HomePlace? = null
+        lateinit var focus: FocusManager
         fun opened() = events.filterIsInstance<HomeEvent.Open>().map { it.file.name }
 
         fun live(first: HomeState, test: Living.() -> Unit) {
             state = first
             Living(host, WIDE, HIGH) {
                 BitikTheme(dark = false) {
-                    CompositionLocalProvider(LocalDialogsInPlace provides true) {
+                    CompositionLocalProvider(LocalDialogsInPlace provides true, LocalInputModeManager provides Keys) {
                         val kept = rememberSaveableStateHolder()
-                        AppToasts(toast, {}, insets = WindowInsets(0)) {
+                        focus = LocalFocusManager.current
+                        AppToasts(toast, { toasts += it }, insets = WindowInsets(0)) {
                             if (settings) SettingsScreen(SettingsState(Lang.UZ, version = "1"), {}, insets = WindowInsets(0))
-                            else if (there) kept.SaveableStateProvider("home") { HomeScreen(state, { events += it }, insets = WindowInsets(0)) }
+                            else if (there) kept.SaveableStateProvider("home") { HomeScreen(state, { events += it }, insets = WindowInsets(0), place = place ?: rememberHomePlace()) }
                         }
                     }
                 }
@@ -99,6 +117,27 @@ private class HomeBehaviour(private val host: View) {
         expect(place("Tan 2")?.left == first) { "when the first has gone, the next stands at ${place("Tan 2")?.left}, not at $first" }
         state = files(1..1, 1..8); run(64)
         expect(place("Tan 1")?.left == first) { "brought back it stands at ${place("Tan 1")?.left}, not at $first" }
+    }
+
+    private fun Page.newWhileAway() { place = HomePlace(); live(files(recent = 1..1, favourites = 2..8)) {
+        val first = place("Tan 2")!!.left
+        there = false; run(32); state = files(1..1, 1..8); run(32); there = true; run(64)
+        expect(place("Tan 1")?.left == first) { "it stands at ${place("Tan 1")?.left}, not at $first" }
+    } }
+
+    private fun Page.openedWhileAway() { val kept = HomePlace(); place = kept; live(files(1..60)) {
+        kept.list.requestScrollToItem(10, 20); run(48)
+        there = false; run(32); state = files(listOf(10) + (1..9) + (11..60)); run(32); there = true; run(64)
+        expect(kept.list.firstVisibleItemIndex == 10 && kept.list.firstVisibleItemScrollOffset == 20) { "it stands at ${kept.list.firstVisibleItemIndex} + ${kept.list.firstVisibleItemScrollOffset}" }
+    } }
+
+    private fun Page.unfocusable() = live(files(1..4)) {
+        fun focused() = focusedText()
+        repeat(12) { if (focused()?.contains("Fayl 1.pdf") != true) { focus.moveFocus(FocusDirection.Next); run(32) } }
+        expect(focused()?.contains("Fayl 1.pdf") == true) { "the keys do not come to a file here at all: ${focused()}" }
+        state = files(listOf(1, 3, 4)); run(48)
+        focus.moveFocus(FocusDirection.Next); frame()
+        expect(focused()?.contains("Fayl 3.pdf") == true) { "it is at ${focused()}" }
     }
 
     private fun Page.untouchable() = live(files(1..5)) {
@@ -184,10 +223,12 @@ private class HomeBehaviour(private val host: View) {
     }
 
     private fun Page.toast() = live(files(1..3)) {
-        toast = AppToast(1, "Tanlanganlardan olib taşlandi", "Qaytariş"); run(48)
+        toast = AppToast(1, "Tanlanganlardan olib taşlandi", "Qaytariş", 60_000); run(48)          // its time is the machine's
         expect("Tanlanganlardan olib taşlandi" in texts()) { "there is none: ${texts()}" }
         settings = true; run(48)
         expect("Sozlamalar" in texts() && "Tanlanganlardan olib taşlandi" in texts()) { "${texts()}" }
+        click("Qaytariş")
+        expect(toasts == listOf<ToastEvent>(ToastEvent.Action(1))) { "tapped it says $toasts" }
     }
 
     private fun Page.away() = live(files(1..3)) {
