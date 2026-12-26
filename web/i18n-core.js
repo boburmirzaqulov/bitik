@@ -141,6 +141,7 @@ function start(){
   if (lang === 'uz') return;                  // the page is written in Uzbek: nothing to do until the language changes
   walk(document.body);
   observe();
+  const cover = document.querySelector('#bk-cover'); if (cover) cover.remove();          // store.js
 }
 
 /* ---- dates ---- */
