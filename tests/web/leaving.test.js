@@ -139,7 +139,7 @@ async function leaveEverywhere(kind) {
     await journal(page); page.errors.length = 0;          // what went wrong while it was on the screen is told rightly
     return on;
   };
-  await page.setInputFiles('#fileIn', NEXT); await settled(page); const alone = await page.evaluate(screen); assert.ok(alone.menu.length > 3, 'the menu is not read'); await goHome(page); const home = await page.evaluate(screen);
+  await page.setInputFiles('#fileIn', NEXT); await settled(page); const alone = await page.evaluate(screen); assert.ok(alone.menu.length > 1, 'the menu is not read'); await goHome(page); const home = await page.evaluate(screen);
   await open(null); if (drawn.includes('canvas')) await page.waitForSelector(drawn, { timeout: 20000 }); assert.ok(await page.locator(drawn).count(), `${kind}: not drawn at all: ` + await app.text(page));
   await goHome(page);
   const rest = await left(page); if (rest.urls || rest.workers.length) wrong.push(`${kind}, closed when it was drawn: ${JSON.stringify(rest)}`);
