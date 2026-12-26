@@ -76,6 +76,13 @@ final class WebHost {
         web.addJavascriptInterface(new Bridge(screen, mine), "BitikAndroid");
         web.setWebChromeClient(new WebChromeClient() {
             @Override
+            public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {          // MEASUREMENT ONLY: what store.js collected, words and times
+                if (!m.message().startsWith("trace-page ")) return false;
+                android.util.Log.i("Bitik", m.message());
+                return true;
+            }
+
+            @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (pickCallback != null) pickCallback.onReceiveValue(null);
                 pickCallback = callback;

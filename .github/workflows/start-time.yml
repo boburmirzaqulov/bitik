@@ -1,4 +1,4 @@
-name: Start time of two versions
+name: Start time of two versions (this branch: the steps of a start)
 
 # Started by hand (Actions > this workflow > Run workflow, on the branch that holds the new version): builds an older commit
 # and the branch, and measures both on one emulator in turns, because two CI machines cannot be compared
@@ -11,8 +11,12 @@ on:
         description: Commit of the older version, its Home still the web page (3.12.4 as released)
         default: c770add9e4bfbaea6a1211aaf17917db5e5f0ca9
       rounds:
-        description: Rounds; one takes about 8 minutes
-        default: '5'
+        description: Rounds; one takes about 11 minutes
+        default: '6'
+      cores:
+        description: Processor cores of the emulator (the action's own default is 2; a phone has 6 to 8)
+        type: choice
+        options: ['2', '4']
       compile:
         description: How Android compiles both apps before the starts
         type: choice
@@ -111,17 +115,18 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: ${{ inputs.cores }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
           emulator-boot-timeout: 300
           disable-animations: true
-          script: node tests/device/start-time.js --rounds "$ROUNDS" ${COMPILE:+--compile "$COMPILE"} apks/apk-before/Bitik-sinov.apk apks/apk-after/Bitik-sinov.apk
+          script: node tests/device/start-trace.js --rounds "$ROUNDS" ${COMPILE:+--compile "$COMPILE"} apks/apk-before/Bitik-sinov.apk apks/apk-after/Bitik-sinov.apk
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: start-time
           path: |
-            tests/device/out/start-time.json
+            tests/device/out/start-trace.json
             tests/device/out/failures/
           retention-days: 90
           if-no-files-found: ignore

@@ -44,7 +44,7 @@ function readWatch(out) {
   const from = i ? pics[i - 1].t : t0, to = pics[i].t;
   const num = k => { const m = out.match(new RegExp(`^${k}: (\\d+)`, 'm')); return m ? +m[1] : null; };
   const changes = pics.filter((p, k) => !k || p.h !== pics[k - 1].h).map(p => Math.round(p.t - t0));
-  return { ms: (from + to) / 2 - t0, step: to - from, picture: last, changes, frame: num('TotalTime'), ok: /^Status: ok/m.test(out), state: (out.match(/^LaunchState: (\w+)/m) || [])[1] || '' };
+  return { t0, ms: (from + to) / 2 - t0, step: to - from, picture: last, changes, frame: num('TotalTime'), ok: /^Status: ok/m.test(out), state: (out.match(/^LaunchState: (\w+)/m) || [])[1] || '' };
 }
 /** Total PSS in KB from `dumpsys meminfo <process>`. */
 function readPss(out) { const m = out.match(/TOTAL PSS:\s+(\d+)/) || out.match(/^\s*TOTAL:?\s+(\d+)/m); return m ? +m[1] : null; }
@@ -133,7 +133,7 @@ async function fillApp(isHome) {
 /* ---------------- measuring ---------------- */
 
 /** Measures the APKs in turns (A B, B A, A B...). Answers { env, samples }; one sample is one start. */
-async function run({ apks, rounds, count, compile, fill = fillApp, pause = 1500, log = console.log }) {
+async function run({ apks, rounds, count, compile, fill = fillApp, pause = 1500, log = console.log, trace = null }) {
   adb(['wait-for-device'], { timeout: 180000 });
   if (!d.isEmulator()) throw new Error('This is not an emulator: the measurement uninstalls Bitik and its data. It never runs on a phone.');
   const env = await d.prepareDevice({ bitikApk: apks[0].file });
@@ -159,6 +159,25 @@ async function run({ apks, rounds, count, compile, fill = fillApp, pause = 1500,
   const pss = p => readPss(sh('dumpsys meminfo ' + p, { allowFail: true }));
 
   const samples = [];
+  /** MEASUREMENT ONLY (start-trace.js). One start with a PDF, the lists full: the times of its steps, in ms from the start. */
+  async function traced(where, variant, known, counts) {
+    for (let cut = 0; ; cut++) {
+      d.home(); await sleep(1500);        // the lists are written when the app goes to the background, and only then is it stopped
+      d.forceStop(PKG); await sleep(pause);
+      d.clearLog();
+      const r = watch(`${VIEW} --ei bitik.variant ${variant}`, [...known]);
+      if (!r.ok || (r.state && r.state !== 'COLD')) throw new Error(`file: not the start that was asked for (ok ${r.ok}, ${r.state})`);
+      if (!known.has(r.picture)) {
+        await d.waitScreen('file, full', screens.file);
+        const now = watch('true', [], 0).picture;
+        known.add(now);
+        if (now !== r.picture) { if (cut > 2) throw new Error('file, full: the finished screen looks different every time'); continue; }
+      }
+      if (counts) samples.push({ ...where, variant, usable: r.ms, frame: r.frame, step: r.step, changes: r.changes, steps: trace.read(sh('logcat -d -v raw -s Bitik:I', { allowFail: true }), r.t0) });
+      return;
+    }
+  }
+
   /** One kind of start, `n` times and `skip` more before that which do not count. */
   async function measure(where, kind, cmd, n, skip, known, shown) {
     for (let got = -skip, cut = 0; got < n;) {
@@ -186,7 +205,7 @@ async function run({ apks, rounds, count, compile, fill = fillApp, pause = 1500,
   try {
     for (let round = 0; round < rounds; round++) {
       for (const apk of round % 2 ? [...apks].reverse() : apks) {
-        for (const state of ['empty', 'full']) {
+        for (const state of trace ? ['full'] : ['empty', 'full']) {
           adb(['uninstall', PKG], { allowFail: true });
           adb(['install', '-r', apks[0].file], { timeout: 180000 });
           if (state === 'full') await fill(isHome);
@@ -194,6 +213,16 @@ async function run({ apks, rounds, count, compile, fill = fillApp, pause = 1500,
           if (compile) sh(`cmd package compile -f -m ${compile} ${PKG}`, { timeout: 180000 });
           apk.version = (sh(`dumpsys package ${PKG}`).match(/versionName=(\S+)/) || [])[1];
           const where = { apk: apk.label, state, round }, known = new Set();
+          if (trace) {
+            const variants = apk.label === 'before' ? Array(trace.before).fill(0) : trace.order(round);
+            await traced(where, 0, known, false); await traced(where, 0, known, false);
+            for (const v of variants) {
+              await traced(where, v, known, true);
+              if (v === 5) await traced(where, 0, known, false);          // what the page wrote without the store is taken over now, and not in the next one's time
+            }
+            log(`# round ${round + 1}/${rounds}: ${apk.label}: done, ${samples.length} starts`);
+            continue;
+          }
           await measure(where, 'home', HOME, count.home, 1, known, screens[state]);
           await measure(where, 'back', HOME, count.back, 0, known, screens[state]);
           await measure(where, 'file', VIEW, count.file, 1, new Set(), screens.file);          // last: the file enters the recent list

@@ -1387,7 +1387,9 @@ async function openFile(f, opts = {}){
   const d = detect(f.name, f.mime);
   cur = { ...f, d, buf: null, restore: opts.restore || null };
   noteView();
-  if (!f.inArchive && !opts.restore) addRecent(f);
+  const tr = window.__trace; if (tr) tr.mark('js-file');
+  if (!f.inArchive && !opts.restore) { if (tr && tr.list && (tr.variant === 6 || tr.variant === 7)) tr.late = () => addRecent(f); else addRecent(f); }
+  if (tr) tr.mark('js-recent');
   $('#viewer').classList.toggle('photo', d.kind === 'image');          // set before syncBars: the system bars go black
   $('#home').hidden = true; $('#viewer').hidden = false; syncBars();
   reportOpen(opts.child || opts.restore ? null : f);
@@ -2091,8 +2093,10 @@ const VIEW = {};
 VIEW.pdf = async function(password){
   const me = cur;
   await need('pdfjs/pdf.min.js');
+  if (window.__trace) window.__trace.mark('js-pdfjs');
   const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = 'pdfjs/pdf.worker.min.js';
   const data = new Uint8Array((await getBuf()).slice(0));
+  if (window.__trace) window.__trace.mark('js-bytes');
   let pdf;
   try { pdf = await lib.getDocument({ data, password, cMapUrl: 'pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: 'pdfjs/standard_fonts/', isEvalSupported: false }).promise; }
   catch (e) { if (e && e.name === 'PasswordException') return askPassword(e.code === 2); throw e; }
@@ -2121,7 +2125,7 @@ VIEW.pdf = async function(password){
     const task = page.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp }); p.task = task;
     try { await task.promise; } catch (e) { if (!(e && e.name === 'RenderingCancelledException')) logErr('pdf.render', e); return; }
     if (p.task !== task) return;
-    if (p.canvas) { p.canvas.width = 0; p.canvas.remove(); } p.canvas = c; p.key = key; p.el.prepend(c);
+    if (p.canvas) { p.canvas.width = 0; p.canvas.remove(); } p.canvas = c; p.key = key; p.el.prepend(c); if (window.__trace) window.__trace.drawn();
   }
   function release(p){ if (p.task) { try { p.task.cancel(); } catch { /* already finished */ } p.task = null; } if (p.canvas) { p.canvas.width = 0; p.canvas.remove(); p.canvas = null; p.key = ''; } }
   const visible = new Set();
@@ -3898,11 +3902,13 @@ addEventListener('keydown', e => {
   if (closeSearch() || closeSettings()) e.preventDefault();
 }, true);
 if (TH) TH.init({ call: nativeCall, favs: loadFav, recents: loadRecent, favOf, kind: (n, m) => detect(n, m).kind, cur: () => $('#viewer').hidden ? null : cur });
+if (window.__trace) window.__trace.mark('js-home<');
 saveRecent(loadRecent());
 renderFav();
 renderRecent();
 syncBars();
 checkFav();
+if (window.__trace) window.__trace.mark('js-home>');
 /* The private copies of what was taken off before the last stop go once no other screen can undo it any more. Copies that no list refers to at all
    (the app died while one was made) are the Android side's business: FavCopies.kt. */
 const goneBefore = goneIds(); if (goneBefore.length) setTimeout(finishGone, 6000, goneBefore);

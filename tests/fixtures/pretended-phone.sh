@@ -35,6 +35,8 @@ am)
   fi
   case "$*" in *action.VIEW*) echo file;; *) echo home;; esac > "$PHONE/kind"
   : > "$PHONE/front"
+  v=$(echo "$*" | sed -n 's/.*variant \([0-9]*\).*/\1/p'); echo "${v:-0}" >> "$PHONE/variants"
+  n=$(($(ns) / 1000000)); printf 'trace create< %s\ntrace write< %s\ntrace write< %s\nother line\ntrace-page js %s page %s\n' $((n + 10 + ${v:-0})) $((n + 20)) $((n + 30)) $((n + 40)) $((n + 50)) > "$PHONE/trace"
   printf 'Status: ok\nLaunchState: %s\nTotalTime: 123\nComplete\n' $state;;
 input) rm -f "$PHONE/front";;
 screencap) # 10 x 100: the clock in the first tenth, which must not count, and as the last fifth something that never stands still
@@ -58,6 +60,7 @@ ls) echo /system/bin/pidof;;
 getprop) case "$1" in ro.kernel.qemu) cat "$PHONE/qemu";; sys.boot_completed) echo 1;; *sdk) echo 35;; *locale) echo en-US;; esac;;
 wm) echo 'Physical size: 10x100';;
 pm) echo package:android;;
+logcat) cat "$PHONE/trace" 2>/dev/null;;
 content) echo 'Row: 0 _id=7';;
 cmd) echo 'launcher.app/.Home';;
 esac

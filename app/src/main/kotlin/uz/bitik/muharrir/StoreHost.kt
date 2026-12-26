@@ -10,6 +10,7 @@ import android.os.SystemClock
 import android.util.Log
 import uz.bitik.data.LibraryStore
 import uz.bitik.data.PageStore
+import uz.bitik.data.StartTrace
 import uz.bitik.i18n.Lang
 import java.io.File
 import java.util.concurrent.Executors
@@ -65,6 +66,8 @@ internal object StoreHost {
     @JvmStatic
     fun open(context: Context, said: String?): String = quietly("open", "") {
         Log.i(TAG, "store: a page asks")
+        StartTrace.mark("open<")
+        if (!StartTrace.hasStore) return@quietly "{\"lang\":\"uz\",\"variant\":5}"
         val began = SystemClock.elapsedRealtime()
         val o = open(context).pages.open(said.orEmpty())
         Log.i(TAG, "store: ${if (o.values == null) "not yet" else "answered"} after ${SystemClock.elapsedRealtime() - began} ms")
@@ -72,7 +75,8 @@ internal object StoreHost {
         I18n.setLang(context, lang.code)
         Log.i(TAG, "store: language ${lang.code}, ${if (o.language == null) "the phone's" else "chosen"}, page ${tag(o.phone)}, phone ${tag(LocaleList.getDefault()[0].toLanguageTag())}")          // the first of the list: Locale.getDefault() is only the first one this app has words for in its resources
         if (o.values != null) main.post { pruneOnce(context.applicationContext) }
-        "{\"lang\":\"${lang.code}\"" + (o.values?.let { ",\"values\":$it" } ?: "") + "}"
+        StartTrace.mark("open>")
+        "{\"variant\":${StartTrace.variant},\"lang\":\"${lang.code}\"" + (o.values?.let { ",\"values\":$it" } ?: "") + "}"
     }
 
     /** The page's word, and it may be anything. */
@@ -81,7 +85,8 @@ internal object StoreHost {
     @JvmStatic
     fun set(context: Context, key: String?, old: String?, new: String?): String = quietly("set", "") {
         if (key == null) return@quietly PageStore.REFUSED
-        val answer = open(context).pages.set(key, old.orEmpty(), new)
+        if (!StartTrace.hasStore) return@quietly ""
+        val answer = StartTrace.of("set") { open(context).pages.set(key, old.orEmpty(), new) }
         if (answer == PageStore.REFUSED) Log.i(TAG, "store: refused")
         else if (key == LANGUAGE) Lang.ofCode(new)?.let { I18n.setLang(context, it.code) }
         answer

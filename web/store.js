@@ -18,6 +18,17 @@
    which cannot run the pages themselves, and so tests the store there. Keep it plain ASCII. */
 (function(){
 'use strict';
+/* MEASUREMENT ONLY: the steps of a start, told to the log in one line when the first page of a file is on the screen */
+const T = window.__trace = { list: [], variant: 0, late: null, mark(step){ T.list.push(step + ' ' + Date.now()); }, drawn(){
+  if (!T.list) return;
+  T.mark('page');
+  requestAnimationFrame(() => setTimeout(() => {
+    if (!T.list) return;
+    T.mark('frame'); console.log('trace-page ' + T.list.join(' ')); T.list = null; T.mark = () => {};
+    if (T.late) { const f = T.late; T.late = null; setTimeout(f, 300); }
+  }, 0));
+} };
+T.mark('js');
 /* These keys and no others, the same list as WebKeys in :core:data, which refuses the rest. Not the editor's draft (bitik.doc.v1): it is
    the user's document itself, up to megabytes, written at every pause in typing; and not the error journal (bitik.errlog.v1). */
 const KEYS = ['bitik.fav.v1', 'bitik.recent.v1', 'bitik.pos.v1', 'bitik.thumbs.v1', 'bitik.fav.gone', 'bitik.lang', 'bitik.theme', 'bitik.night', 'bitik.awake', 'bitik.thumbs', 'bitik.read', 'bitik.readsize', 'bitik.fullHint'];
@@ -84,7 +95,9 @@ function open(){
     });
     said.values = has;
   } catch (e) { failed(e); }          // "not read" is another thing than "empty"
+  T.mark('js-open<');
   try { a = JSON.parse(N.storeOpen(JSON.stringify(said)) || 'null'); } catch (e) { failed(e); }
+  T.mark('js-open>'); T.variant = a && a.variant || 0;
   if (a && typeof a.lang === 'string') language = a.lang;
   if (!a || !a.values) return false;
   mine = {};
@@ -100,7 +113,8 @@ function tell(k, was, now){
 }
 /* '': taken, but the store has not answered in time; null: it was not reached at all */
 function send(k, old, t){
-  try { return String((t === null ? N.storeRemove(k, old || '') : N.storeSet(k, old || '', t)) || ''); } catch (e) { failed(e); return null; }
+  T.mark('js-set<');
+  try { return String((t === null ? N.storeRemove(k, old || '') : N.storeSet(k, old || '', t)) || ''); } catch (e) { failed(e); return null; } finally { T.mark('js-set>'); }
 }
 function write(k, t){
   const was = mine[k]; if (was.t === t) return;
@@ -165,6 +179,7 @@ function changed(now){
 }
 
 open();
+T.mark('js-store');
 /* lang: the language to start in: what the user chose, else the phone's. One place decides, the Android side (Lang.pick) */
 window.BitikStore = { changed: changed, digest: digest, keys: KEYS.slice(), get lang(){ return language; } };
 })();

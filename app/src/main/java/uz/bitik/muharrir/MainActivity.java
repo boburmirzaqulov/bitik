@@ -136,7 +136,11 @@ public class MainActivity extends ComponentActivity {
 
     @Override
     protected void onCreate(Bundle state) {
+        uz.bitik.data.StartTrace.variant = getIntent().getIntExtra("bitik.variant", 0);
+        uz.bitik.data.StartTrace.processStart();
+        uz.bitik.data.StartTrace.mark("create<");
         super.onCreate(state);
+        uz.bitik.data.StartTrace.mark("create-super");
         Journal.init(this);
         // recreated: the Word landscape toggle is not restored (the system keeps the requested orientation)
         if (state != null) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
@@ -150,8 +154,10 @@ public class MainActivity extends ComponentActivity {
         setContentView(root);
         setupEdgeToEdge();
         setupBack();
-        StoreHost.start(this);
+        if (uz.bitik.data.StartTrace.getReadsEarly()) StoreHost.start(this);
+        uz.bitik.data.StartTrace.mark("webview<");
         host.start();
+        uz.bitik.data.StartTrace.mark("webview>");
         // the application is told of every change of the phone's settings, this screen not always: see syncText
         textWatch = new ComponentCallbacks() {
             @Override public void onConfigurationChanged(Configuration c) { syncText("application", c); }
@@ -167,6 +173,7 @@ public class MainActivity extends ComponentActivity {
             if (isExternalLaunch()) lastIncoming = host.page.getWaiting();
             host.page.setWaiting(null);
         }
+        uz.bitik.data.StartTrace.mark("create>");
     }
 
     /* ---------------- incoming files ---------------- */
@@ -206,15 +213,18 @@ public class MainActivity extends ComponentActivity {
     /* ---------------- what WebHost and Bridge tell of the page ---------------- */
 
     void pageStarted(String url) {
+        uz.bitik.data.StartTrace.mark("page-started");
         shown = null;                  // a new page shows no document until it reports one
         onEditor = WebHost.isEditorUrl(url);
     }
 
     void pageFinished(String url) {
+        uz.bitik.data.StartTrace.mark("page-finished");
         if (restoringEditor && WebHost.isEditorUrl(url)) { restoringEditor = false; restoring = null; leaveRestore(); }   // the draft is up
     }
 
     void pageReady() {
+        uz.bitik.data.StartTrace.mark("page-ready");
         if (host.page.getWaiting() != null) pendingRestore = null;   // a file handed over is newer than a saved one
         if (pendingRestore != null) { deliverRestore(); return; }
         if (host.page.getWaiting() == null && isExternalLaunch() && lastIncoming != null) host.page.setWaiting(lastIncoming);

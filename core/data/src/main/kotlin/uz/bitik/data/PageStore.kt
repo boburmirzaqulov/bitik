@@ -36,13 +36,13 @@ class PageStore(private val store: LibraryStore, private val line: ExecutorServi
         // a text that would be refused as a change is not taken here either: nothing is, and the page goes on with what it has, as if it could not be read
         val fits = (page.orEmpty().entries.map { it.key to it.value.text.orEmpty() } + bad.toList()).all { (key, text) -> text.length <= WebKeys.longest(key) }
         val answer = within(if (slow) AGAIN else FIRST) { store.move(page.takeIf { fits }, bad) }
-        if (answer != null && !rehearsed) { rehearsed = true; line.execute(store::rehearse) }          // while the page goes on loading
+        if (answer != null && !rehearsed && StartTrace.rehearses) { rehearsed = true; line.execute(store::rehearse) }          // while the page goes on loading
         if (late == null && slow) setSlow(false) else if (late != null && !slow) setSlow(true)
         return Opened(answer?.let(::json), (answer ?: page)?.get(WebSetting.LANGUAGE.key)?.text, JsonText.string(f["lang"]))
     }
 
     /** A page had read [old] ("": nothing) and wants [new] (null: removed). Answers [REFUSED]; or "": taken, but nothing more is known yet; or [revision], or [revision, text] if the text is another one now. */
-    fun set(key: String, old: String, new: String?): String = within(CHANGE) {
+    fun set(key: String, old: String, new: String?): String = if (!StartTrace.answers) { line.execute { store.change(key, old, new) }; "" } else within(CHANGE) {
         val v = store.change(key, old, new)
         if (v == null) REFUSED else if (!store.library.value.moved) "" else if (v.text == new) "[${v.revision}]" else json(v)
     } ?: ""

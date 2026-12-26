@@ -77,6 +77,7 @@ class LibraryStore internal constructor(
     fun change(key: String, old: String?, new: String?): Value? {
         if (key !in WebKeys.ALL || new != null && (new.length > WebKeys.longest(key) || !Records.isReadable(key, new))) { report("refused", IllegalArgumentException()); return null }
         load()
+        StartTrace.mark("change-readable")
         val next = synchronized(lock) {
             val was = state.value.values[key] ?: Value(0, null)
             val text = Records.changed(key, was.text, old, new, clock())
@@ -84,12 +85,13 @@ class LibraryStore internal constructor(
             if (!state.value.moved) note(key, was.text, text)
             Value(was.revision + 1, text).also { put(mapOf(key to it), state.value.moved) }
         }
-        later(0, ::write)
+        StartTrace.mark("change-made")
+        later(StartTrace.writesAfter, ::write)
         return next
     }
 
     /** Loads what a change needs, and changes nothing. In a cold process that is most of the time of the first one, for which the page stands still: a file that was just tapped is put on the recent list before it is drawn. */
-    internal fun rehearse() { Records.isReadable(WebKeys.RECENT, REHEARSAL); Records.changed(WebKeys.RECENT, "[]", "", REHEARSAL, clock()) }
+    internal fun rehearse() = StartTrace.of("rehearse") { Records.isReadable(WebKeys.RECENT, REHEARSAL); Records.changed(WebKeys.RECENT, "[]", "", REHEARSAL, clock()) }
 
     /**
      * A page says at its start what it has: [page] by key, with the revisions it knows (0: none), null if its storage could not be read; [bad]: the texts
@@ -190,7 +192,7 @@ class LibraryStore internal constructor(
 
     // ---------------------------------------------------------------- reading
 
-    internal fun load() { if (!loaded) synchronized(disk) { if (!loaded) { second = attemptTo("second") { files.readSecond() }; read(); loaded = true; later(0, ::dropKept) } } }
+    internal fun load() { if (!loaded) synchronized(disk) { if (!loaded) { second = StartTrace.of("second-read") { attemptTo("second") { files.readSecond() } }; StartTrace.of("read") { read() }; loaded = true; later(0, ::dropKept) } } }
     private fun dropKept() { synchronized(disk) { if (reachable) attempt("kept") { files.dropKept() } } }
 
     /** The database and what the second file held at the start become the state; what was changed in between is applied to that as a difference. */
@@ -263,7 +265,7 @@ class LibraryStore internal constructor(
 
     // ---------------------------------------------------------------- writing
 
-    private fun write() = synchronized(disk) {
+    private fun write() = StartTrace.of("write") { synchronized(disk) {
         if (!reachable) read()
         if (reachable) {
             writeDirty()
@@ -272,7 +274,7 @@ class LibraryStore internal constructor(
         }
         if (!reachable || synchronized(lock) { dirty.isNotEmpty() }) retry()
         if (behind && !secondWaits) { secondWaits = true; later(SECOND_AFTER) { secondWaits = false; writeSecond() } }
-    }
+    } }
 
     /** Each key by itself: a list that does not fit on the disk keeps nothing else from being written. */
     private fun writeDirty() {
@@ -293,7 +295,7 @@ class LibraryStore internal constructor(
         synchronized(disk) {
             val now = state.value
             if (!behind || !now.moved) return
-            if (attempt("second") { files.writeSecond(now.values, reachable) }) { synchronized(lock) { behind = state.value !== now }; dropAside() } else retry()
+            if (StartTrace.of("second-write") { attempt("second") { files.writeSecond(now.values, reachable) } }) { synchronized(lock) { behind = state.value !== now }; dropAside() } else retry()
         }
     }
 
