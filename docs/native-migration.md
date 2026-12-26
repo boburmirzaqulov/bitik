@@ -126,7 +126,7 @@ Endi:
 - **Joylashuv qoidalari bitta.** Matn sigʻmaganda nima qayerga tushishi (roʻyxat qatoridagi vaqt, sozlama qiymati, dialog
   tugmalari, «Fayl oçiş» tugmasi va hokazo) veb va native uchun bitta roʻyxatda yozilgan: [large-text.md](large-text.md).
 - **Diagnostika** ishlatilayotgan shrift oʻlchamini koʻrsatadi.
-- **Oʻlchamni Bitikning oʻzida ham tanlash mumkin** (3.14.0 dan keyin): Sozlamalar › «Yozuv kattaligi». Baʼzi telefonlar oʻz ekranlarini
+- **Oʻlchamni Bitikning oʻzida ham tanlash mumkin** (3.14.1 dan): Sozlamalar › «Yozuv kattaligi». Baʼzi telefonlar oʻz ekranlarini
   ilovalarga aytganidan koʻproq kattalashtiradi. Tanlanmaguncha hammasi telefondagidek. Tafsiloti: [large-text.md](large-text.md#the-users-own-choice).
 
 Loyiha egasining telefonida sinalgan; emulyatorda Android 15 va Android 7 da ssenariylar oʻtadi. Hali sinalmagani: boshqa

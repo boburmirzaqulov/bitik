@@ -49,6 +49,7 @@ what Android draws for us (the link dialog, the player). Documents do not change
   so does anything that is not one of the six numbers. It is not in the store: no page has this setting.
 - **A new choice** reaches every open screen of the app through a listener on that file, which calls `syncText("chosen", …)`: the way
   that a change of the phone's font size takes. The `font:` lines of the log then also say `chosen 150`, or `none chosen` when it is taken back.
+- Diagnostika says that the size was chosen in Bitik, and what the phone is set to.
 - The menu stays open after a choice. So one size after the other can be looked at, and at 200 % the way back is still under the finger.
 - The old web home page follows, but has no row for it. Neither have the pictures of `tests/parity`: `SettingsState.text` is null there.
 
