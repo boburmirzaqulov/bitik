@@ -89,13 +89,14 @@ const HYPHEN = {          // the same in the previews (Sheets.kt)
 };
 
 /* What the Diagnostika sheet says, in place of what it says about the machine that takes the pictures. The previews have the same phone and the
-   same errors (Screens.kt), from which :feature:home writes this text; that it writes what the page would is diag.test.js's matter. */
+   same errors (Screens.kt), from which :feature:home writes this text; that it writes what the page would is diag.test.js's matter.
+   No line ends at a hyphen before a digit ("1-10 MB") at any of the widths: Chromium breaks there and Android does not (README, Monospace). */
 const VERSION = ['text', '.s-ver span:first-child', 'Bitik 3.14.0'];          // not this build's: each release would make the previews wrong
 const PHONE_LINES = 'Bitik 3.14.0 (57)\nAndroid 15 (API 35) · Google Pixel 8\nWebView com.google.android.webview 143.0.7499.34\nLocale uz-UZ · UI uz · 412×892 @2.63\nŞrift ölçami: 100%\nTime 2026-03-12 15:30 UTC+05:00\n\n';
 const ERROR = { t: Date.parse(NOW) - 5e6, l: Date.parse(NOW) - 5e6, n: 1, p: 'index', k: 'caught', w: 'pdf.open', e: 'TypeError', m: 'x is not a function', s: '', x: '', v: '3.14.0' };
 const DIAGNOSIS = {
   clean: PHONE_LINES + 'Page errors: 0\n\nAndroid errors: 0',
-  errors: PHONE_LINES + 'Page errors: 2\n#1 2026-03-12 14:06:40 ×12 (last 15:29:59) · index · pdf.open · caught · pdf .pdf 1-10 MB · v3.14.0\nTypeError: undefined is not a function (reading getPage)\n  at openDocument (index.html:2210:14)\n  at async pdfjs/pdf.min.js:1:104822\n#2 2026-03-11 09:12:30 · index · window · error · v3.14.0\nError\n\n'
+  errors: PHONE_LINES + 'Page errors: 2\n#1 2026-03-12 14:06:40 ×12 (last 15:29:59) · index · pdf.open · caught · pdf .pdf <100 KB · v3.14.0\nTypeError: undefined is not a function (reading getPage)\n  at openDocument (index.html:2210:14)\n  at async pdfjs/pdf.min.js:1:104822\n#2 2026-03-11 09:12:30 · index · window · error · v3.14.0\nError\n\n'
     + 'Android errors: 1\n#1 2026-03-10 18:00:05 · MainActivity · renderer · crash · docx .docx 100 KB-1 MB · v3.13.0\nRenderProcessGone: didCrash=false\n  at uz.bitik.muharrir.MainActivity.open(MainActivity.java:469)'
 };
 const STATES = {

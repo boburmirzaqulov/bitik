@@ -1,5 +1,8 @@
 [
   { "target": "toast-action", "variant": "w394d325-light-t130-uz", "native": "3245ba0507f96cf3", "piece": "627389c2e5df65fa",
     "reason": "looked at: one column of the line under \"Qaytariş\", 3 px beside the tail of the y (264 on the web, 263 here), and nothing else. Chromium takes the y to be wider than it is where the line begins .070 to .075 em under the baseline (18 of 141 sizes of text measured, by .03 to .15 px, WebUnderline.kt): here by .13 px, so its gap ends at 263.59 there and at 263.46 here",
-    "checks": { "text \"Qaytariş\" letters": 0.35 } }
+    "checks": { "text \"Qaytariş\" letters": 0.35 } },
+  { "target": "screen-language", "variant": "w360-light-t200-uz", "native": "0bf24933c1e8023f", "piece": "ba21c5a6b7c5506a",
+    "reason": "looked at: a stem of a letter of the page under the menu, cut lengthwise by the menu's left edge. What is left of it is half a pixel wide and is smoothed differently, 20 px one under the other; the edge and the letter stand where they do on the web",
+    "checks": { "largest lump": 26 } }
 ]

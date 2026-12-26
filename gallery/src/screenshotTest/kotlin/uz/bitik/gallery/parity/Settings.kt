@@ -31,7 +31,7 @@ internal val WITH_ERRORS = HEALTHY.copy(
     page = listOf(
         JournalEntry(at(11, 9, 12, 30), page = "index", where = "window", kind = "error", version = "3.14.0"),
         JournalEntry(
-            at(12, 14, 6, 40), at(12, 15, 29, 59), 12, "index", "pdf.open", "caught", "pdf .pdf 1-10 MB", "3.14.0", "TypeError", "undefined is not a function (reading getPage)",
+            at(12, 14, 6, 40), at(12, 15, 29, 59), 12, "index", "pdf.open", "caught", "pdf .pdf <100 KB", "3.14.0", "TypeError", "undefined is not a function (reading getPage)",
             "at openDocument (index.html:2210:14)\nat async pdfjs/pdf.min.js:1:104822",
         ),
     ),
