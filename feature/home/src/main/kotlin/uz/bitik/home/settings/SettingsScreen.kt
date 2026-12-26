@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.components.DiagnosticsDialog
 import uz.bitik.design.components.DiagnosticsWords
-import uz.bitik.design.components.LanguageChoice
 import uz.bitik.design.components.LanguageMenu
 import uz.bitik.design.components.MenuAnchor
 import uz.bitik.design.components.SettingsCaption
@@ -26,9 +25,9 @@ import uz.bitik.design.components.SettingsPane
 import uz.bitik.design.components.SettingsRow
 import uz.bitik.design.components.SettingsVersion
 import uz.bitik.design.components.SwitchRow
-import uz.bitik.design.icons.BitikFlags
 import uz.bitik.design.icons.BitikIcons
-import uz.bitik.design.icons.BitikSvg
+import uz.bitik.home.LANGUAGES
+import uz.bitik.home.flag
 import uz.bitik.i18n.Lang
 import uz.bitik.i18n.Words
 
@@ -89,9 +88,3 @@ private fun Cards(state: SettingsState, anchor: MenuAnchor, say: (SettingsEvent)
     }
     SettingsVersion("Bitik ${state.version} · ${Words.t("internetga ulanmaydi", lang)}")
 }
-
-/** The five, in the order of [Lang]. */
-internal val LANGUAGES = Lang.entries.map { LanguageChoice(it.label, it.flag, it.tag) }
-
-/** The web's `LANGS`: one flag for both ways to write Uzbek. */
-private val Lang.flag: BitikSvg get() = when (this) { Lang.UZ, Lang.UZC -> BitikFlags.Uz; Lang.KAA -> BitikFlags.Kk; Lang.RU -> BitikFlags.Ru; Lang.EN -> BitikFlags.Gb }

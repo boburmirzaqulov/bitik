@@ -34,7 +34,7 @@ import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.components.LanguageCard
 import uz.bitik.design.components.PrimaryButton
-import uz.bitik.home.settings.LANGUAGES
+import uz.bitik.home.LANGUAGES
 import uz.bitik.i18n.Lang
 import uz.bitik.i18n.Words
 
