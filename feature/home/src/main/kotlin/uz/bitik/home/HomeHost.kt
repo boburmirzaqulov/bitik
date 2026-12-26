@@ -1,0 +1,73 @@
+package uz.bitik.home
+
+import uz.bitik.i18n.Lang
+
+/**
+ * What only the phone can do, for [HomeModel]. The activity implements it (step 2.9). Everything is called on the screen's thread; what takes time
+ * suspends. A function may throw: it counts as not done, and [failed] hears of it.
+ *
+ * What leads away from the page answers whether something came in front of it. Then the model takes no second tap until [HomeModel.inFront] says that the page
+ * is in front again: that has to be called for everything that goes, a window of the app itself too.
+ */
+interface HomeHost {
+    /** The phone's file chooser; what is chosen is opened without the model. */
+    fun pickFile(): Boolean
+    fun newDocument(): Boolean
+    /** Shows the document. false: the file is gone or may not be read any more, and nothing has happened. [favouriteId]: it was opened from the shelf. */
+    suspend fun open(uri: String, favouriteId: String?): Boolean
+    /** Asks first whether to leave the app, as for every link. */
+    fun openPrivacyPolicy(): Boolean
+    fun openLicences(): Boolean
+
+    /** What the phone says about the file at [uri]; null: it cannot be read any more. */
+    suspend fun look(uri: String): FileFacts?
+    /** Makes a lasting favourite of it: a reference if the app may keep it, otherwise a copy of its own. */
+    suspend fun keep(uri: String): Kept
+    /** Which of them can be opened now, in their order; null: that cannot be told. */
+    suspend fun available(uris: List<String>): List<Boolean>?
+    /** Deletes the app's own copy at this address, if the store agrees that nobody needs it (`LibraryStore.removeCopy`). */
+    fun deleteCopy(uri: String)
+
+    /** The app, the phone, the window and both journals as they are now, for Diagnostika. */
+    suspend fun diagnostics(lang: Lang, theme: ThemeChoice): Diagnostics
+    fun clearJournals()
+    /** false: the clipboard did not take it. */
+    fun copy(text: String): Boolean
+
+    /** The phone's language now, a BCP 47 tag. */
+    fun phoneLanguage(): String?
+    /** The page did not come in time: the next start need not wait for it. To be remembered. */
+    fun pageIsLate()
+
+    /** [place]: a word of the app's own. The message of [error] may quote what the user stored: only its class may be recorded. */
+    fun failed(place: String, error: Throwable)
+}
+
+data class FileFacts(val name: String, val mime: String, val size: Long?)
+
+sealed interface Kept {
+    data class File(val uri: String, val facts: FileFacts, val copied: Boolean) : Kept
+    data object TooBig : Kept
+    data object Failed : Kept
+}
+
+/** The time, for everything the model says about it. */
+interface HomeClock {
+    /** ms since 1970. */
+    fun now(): Long
+    /** ms since some moment: never set, never back. */
+    fun elapsed(): Long
+    fun zone(): java.util.TimeZone
+}
+
+/** What the activity knows before the store has been read. */
+class HomeStart(
+    /** The app's version name. */
+    val version: String,
+    /** As they were the last time, so that nothing changes its language or colour under the user's eyes. */
+    val lang: Lang, val theme: ThemeChoice,
+    /** There has never been a page here whose storage could know of files: an empty store is really empty. */
+    val isNew: Boolean,
+    /** A page was late once ([HomeHost.pageIsLate]). */
+    val pageWasLate: Boolean,
+)

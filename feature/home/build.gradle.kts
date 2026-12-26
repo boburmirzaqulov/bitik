@@ -26,8 +26,10 @@ dependencies {
     // api: the state holds the rules' types and pictures, the screen takes a Modifier
     api(project(":core:design"))
     api(project(":core:rules"))
+    api(project(":core:data"))
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
+    testImplementation(libs.coroutines.test)
 }
 
 tasks.withType<Test>().configureEach {
