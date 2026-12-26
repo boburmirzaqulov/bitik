@@ -480,7 +480,7 @@ public class MainActivity extends ComponentActivity {
             if (restoring == r) restoring = null;
             Log.i("Bitik", "restore: " + v);                   // opened / editor / skip / gone (no file names in the log)
             if ("\"opened\"".equals(v)) return;                // restoreDone() lifts the guard once it is drawn
-            if ("\"editor\"".equals(v)) { onEditor = true; return; }   // onPageFinished lifts the guard
+            if ("\"editor\"".equals(v)) { if (restoringEditor) onEditor = true; return; }   // onPageFinished lifts the guard
             restoringEditor = false;
             leaveRestore();
             if (!"\"skip\"".equals(v)) restoreFailed();
@@ -749,6 +749,8 @@ public class MainActivity extends ComponentActivity {
             if (front.getAt() == Front.At.OPENING) {
                 if (!host.page.isReady()) Log.i("Bitik", "back: the page is not ready");
                 host.page.setWaiting(null); pendingRestore = null;
+                // left: neither shown again next time nor a reason to skip that
+                if (restoring != null || restoringEditor) { restoring = null; restoringEditor = false; leaveRestore(); }
                 home.openingLeft();
                 front.home();
             } else if (!home.back()) moveTaskToBack(true);

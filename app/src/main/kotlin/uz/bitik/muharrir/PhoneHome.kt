@@ -93,7 +93,7 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
         ),
         scope, WORK, Dispatchers.IO, Clock,
     )
-    private val home = HomeView(screen, model)
+    private val home = try { HomeView(screen, model) } catch (e: Throwable) { scope.cancel(); throw e }          // the model has begun already
     override val view: View get() = home.view
 
     init {
