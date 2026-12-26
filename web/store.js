@@ -113,9 +113,10 @@ function write(k, t){
 }
 /* Not the source yet: localStorage is, and has been written already. The new text keeps the revision that the old one had, unless the store has
    confirmed another: if nobody took the change before the process ended, the next start says that this page knows more. A text of no known
-   revision stays one. */
+   revision stays one. The marks are read again first: another page may work without the store too, and its marks are not to be undone. */
 function pass(k, was, t){
   if (was === t) return;
+  readMarks();
   const r = markOf(k, was), a = send(k, was, t);
   if (a === 'no') return;
   const v = a ? JSON.parse(a) : [r];
