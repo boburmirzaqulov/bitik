@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import uz.bitik.i18n.Lang
 import uz.bitik.rules.Favourite
 import uz.bitik.rules.ReadingPosition
@@ -65,7 +66,7 @@ internal class PretendedStore(books: Books) : HomeStore {
     }
     class Ticket(val favourite: Favourite, val at: Int) : TakenOff { override val uri get() = favourite.uri }
     override fun removedByPage(record: String, index: Int) = if (record.isEmpty()) null else Ticket(star(record), index)
-    override fun restore(removed: TakenOff) = (removed as Ticket).run { edit { copy(favourites = favourites.toMutableList().apply { add(minOf(at, size), favourite) }) } }
+    override fun restore(removed: TakenOff) = (removed as Ticket).run { edit { copy(favourites = if (favourites.any { it.uri == favourite.uri }) favourites else favourites.toMutableList().apply { add(minOf(at, size), favourite) }) } }
     override fun forget(uri: String) = edit { copy(recent = recent.filter { it.uri != uri }) }
     override fun choose(choice: Choice) = edit {
         copy(settings = when (choice) {
@@ -92,6 +93,7 @@ internal class PretendedPhone : HomeHost {
     val gone = HashSet<String>()
     val deleted = ArrayList<String>()
     val failures = ArrayList<String>()
+    val said = ArrayList<String>()
     val copied = ArrayList<String>()
     var comes = true
     var late = 0
@@ -118,7 +120,7 @@ internal class PretendedPhone : HomeHost {
     override fun copy(text: String): Boolean { if (clipboard) copied += text; return clipboard }
     override fun phoneLanguage() = language
     override fun pageIsLate() { late++ }
-    override fun failed(place: String, error: Throwable) { failures += place }
+    override fun failed(place: String, what: String) { failures += place; said += what }
 }
 
 internal class PretendedPicture(override val width: Int = 258, override val height: Int = 336) : ImageBitmap {
@@ -154,7 +156,7 @@ private class Watched(private val store: PretendedStore) : HomeStore by store {
 
 /** The model with everything around it, and a clock that goes only when it is told to. */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class Pretended(books: Books = Books(), isNew: Boolean = false, pageWasLate: Boolean = false, prepare: Pretended.() -> Unit = {}) {
+internal class Pretended(books: Books = Books(), isNew: Boolean = false, pageWasLate: Boolean = false, atOnce: Boolean = false, prepare: Pretended.() -> Unit = {}) {
     val time = TestCoroutineScheduler()
     private val job = Job()
     /** Which of the three threads runs now. */
@@ -165,8 +167,9 @@ internal class Pretended(books: Books = Books(), isNew: Boolean = false, pageWas
     private val held = ArrayList<() -> Unit>()
     /** Where the store and the pictures' files were asked. */
     val threads = HashSet<String>()
-    private inner class Named(val name: String) : CoroutineDispatcher() {
+    private inner class Named(val name: String, private val atOnce: Boolean) : CoroutineDispatcher() {
         private val real = StandardTestDispatcher(time, name)
+        override fun isDispatchNeeded(context: CoroutineContext) = !atOnce
         override fun dispatch(context: CoroutineContext, block: Runnable) { if (name == "reading" && stuck) held.add { dispatch(context, block) } else real.dispatch(context, Runnable { thread = name; try { block.run() } finally { thread = "screen" } }) }
     }
     val store = PretendedStore(books); val phone = PretendedPhone(); val pictures = PretendedPictures()
@@ -177,7 +180,7 @@ internal class Pretended(books: Books = Books(), isNew: Boolean = false, pageWas
     init {
         store.onCall = { threads += thread }; pictures.onCall = { threads += thread }
         prepare()
-        model = HomeModel(Watched(store), phone, pictures, HomeStart("3.13.0", Lang.UZ, ThemeChoice.System, isNew, pageWasLate), CoroutineScope(StandardTestDispatcher(time) + job), Named("work"), Named("reading"), clock)
+        model = HomeModel(Watched(store), phone, pictures, HomeStart("3.13.0", Lang.UZ, ThemeChoice.System, isNew, pageWasLate), CoroutineScope((if (atOnce) UnconfinedTestDispatcher(time) else StandardTestDispatcher(time)) + job), Named("work", atOnce), Named("reading", atOnce), clock)
         time.runCurrent()
     }
 

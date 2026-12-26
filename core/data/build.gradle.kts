@@ -52,6 +52,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.coroutines.test)
+    testImplementation(project(":feature:home"))          // its model over the real store, which only this module can make
     // SQLite itself, for the JVM: the queries, transactions and migrations run for real in the unit tests
     testImplementation("androidx.sqlite:sqlite-bundled-jvm:2.6.2")
     // src/androidTest: the same database over the phone's own SQLite (:core:data:connectedDebugAndroidTest)
