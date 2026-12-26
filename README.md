@@ -23,7 +23,7 @@ lotin ↔ kirill oʻgirish, eski ↔ yangi alifboga oʻtkazish.
 | `core/i18n/` | Tarjimalar Kotlinʼda: lugʻat yigʻish vaqtida `web/i18n-dict.js` dan hosil qilinadi, lotin → kirill oʻgirish, sanalar. Android kerak emas (oddiy Kotlin/JVM) |
 | `core/rules/` | Bosh sahifa qoidalari, Android sinflarisiz: fayl turi, kunlar, qidiruv, nomlar, chegaralar, qaysi kichik rasm turishi mumkin, maʼlumotning ikki nusxasini birlashtirish. Sahifa javoblari bilan bir xil |
 | `core/design/` | Dizayn tizimi Jetpack Composeʼda: ranglar, shriftlar, oʻlchamlar, soyalar, ikonkalar (veb ilovaning oʻz SVGʼlaridan) va komponentlar (`components/`). Qiymatlar veb ilovaning CSSʼi bilan test orqali bogʻlangan. Batafsil: [core/design/README.md](core/design/README.md) |
-| `core/data/` | Native ombor (Room): soʻnggi fayllar, tanlanganlar, oʻqish joylari, sozlamalar. Hozircha `localStorage` ning nusxasi (pastga qarang); manba boʻladigan `LibraryStore` tayyor, lekin hali yoqilmagan |
+| `core/data/` | Native ombor (Room): soʻnggi fayllar, tanlanganlar, oʻqish joylari, sozlamalar. 3.13.0 dan beri asosiy manba shu (`LibraryStore`); sahifaning `localStorage` i uning nusxasi |
 | `web/store.js` | Roʻyxatlar va sozlamalar native omborda: sahifa ochilishda undan oladi, oʻzgarishni unga yuboradi. Qolgan kod `localStorage` bilan ishlayveradi, bu kalitlar uchun unga `store.js` javob beradi |
 | `web/rarworker.js` | .rar arxivlar (RAR5 va RAR4), parolli va parolsiz: sarlavhalarni oʻqiydi, roʻyxatni tuzadi va shifrni ochadi, alohida oqimda; parol hech qayerga yozilmaydi. Siqilgan faylni `rarunpack.js` ochadi; har bir fayl arxivdagi nazorat yigʻindisi bilan solishtiriladi, mos kelmagani koʻrsatilmaydi. Sarlavhalari oxirigacha oʻqilmaydigan arxiv libarchive ga qoladi |
 | `web/rarunpack.js` | RAR siqqan maʼlumotni ochadi: RAR5 (LZ, toʻrtta filtr) va RAR 2.9–4.x (LZ, PPMd, oltita standart filtr), «solid» arxivlar bilan. libarchive RAR4 da 4 MB dan katta fayllarda xato bayt beradi va «solid» arxivni ochmaydi; RAR5 da oynasi oʻzgaradigan «solid» arxivni buzilgan deydi, hajmi aytilmagan faylni ochmaydi, baʼzi buzilgan arxivda toʻxtamay aylanadi. Oyna uchun xotira chiqadigan maʼlumotdan oshmaydi va koʻpi bilan 256 MB; undan uzoqqa qaraydigan fayl ochilmaydi. RAR7 ning yangi usuli (1-versiya) ham ochilmaydi. `rarworker.js` uni birinchi kerak boʻlganda yuklaydi |
@@ -40,8 +40,8 @@ lotin ↔ kirill oʻgirish, eski ↔ yangi alifboga oʻtkazish.
 Hozir foydalanuvchi koʻradigan interfeysning hammasi WebView ichida ishlaydi. U koʻrinishini oʻzgartirmasdan, qismma-qism native
 Kotlinʼga oʻtkazilmoqda: qarorlar, bosqichlar va ularning holati — [docs/native-migration.md](docs/native-migration.md).
 1-bosqichda poydevor qurildi (`core/` modullari): native komponentlar tayyor va veb asli bilan solishtirilgan, lekin hali
-birorta ekran almashtirilmagan. Native ombor ham hozircha faqat kuzatuvchi: asosiy manba — sahifaning `localStorage` i,
-ombor uning nusxasini saqlaydi va Sozlamalar › Diagnostika ikkalasi mos kelishini koʻrsatadi.
+birorta ekran almashtirilmagan. Roʻyxatlar va sozlamalar esa 3.13.0 dan beri native omborda: asosiy manba — ombor, sahifaning
+`localStorage` i uning nusxasi. Sozlamalar › Diagnostika ombor oʻzining diskdagi ikki fayliga mos kelishini koʻrsatadi.
 
 ## Yigʻish
 
