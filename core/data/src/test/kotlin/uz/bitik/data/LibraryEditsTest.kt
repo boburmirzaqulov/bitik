@@ -61,6 +61,37 @@ class LibraryEditsTest {
         assertNull(edits.removedByPage("{\"id\":", 0))
     }
 
+    @Test fun `every answer is about the record that was meant`() {
+        // two favourites of one id: only damaged data have them
+        with(WebKeys.FAVOURITES to list(fav("a", 1), fav("b", 2), fav("c", 3).replace("\"fc\"", "\"fa\""), """{"uri":"content://d","name":"d.pdf","t":4}"""))
+        val (a, _, c, d) = favourites
+        assertEquals("content://a", assertNotNull(edits.removeFavourite(a), "it is gone, although the other one is there").uri)
+        assertEquals("content://c", assertNotNull(edits.removeFavourite(c.copy(uri = "content://elsewhere")), "known by its id").uri)
+        assertTrue(edits.renameFavourite(d, "D")); assertEquals("D", named("d").title, "known by its address"); assertNotNull(edits.removeFavourite(d))
+        val old = named("b"); p.store.change(WebKeys.FAVOURITES, p.text(WebKeys.FAVOURITES), list(fav("b", 2, "Boşqa")))
+        val r = assertNotNull(edits.removeFavourite(old)); assertTrue("Boşqa" in r.record, "what the page wrote meanwhile is what comes back")
+        p.store.change(WebKeys.FAVOURITES, p.text(WebKeys.FAVOURITES), list(fav("b", 9)))
+        assertTrue(edits.restoreFavourite(r)); assertEquals(list(fav("b", 9)), p.text(WebKeys.FAVOURITES), "a page has starred it again")
+        assertTrue(edits.addFavourite(Favourite("f1", "content://e", null, "e.pdf", null, "pdf", "", null, 5, false, "")))
+        assertEquals("\"\"", JsonText.fields(JsonText.items(p.text(WebKeys.FAVOURITES)!!)!![0])!!["src"], "the page asks for its length")
+    }
+
+    @Test fun `an address twice and a picture that two entries name`() {
+        val id = "0123456789abcdef01234567"
+        with(WebKeys.THUMBNAILS to """{"a|1":{"id":"$id","t":1,"k":"c"},"b|1":{"id":"$id","t":2,"k":"p"}}""", WebKeys.RECENT to list(fav("a", 3)))
+        assertEquals(emptyList(), edits.dropPictures(listOf("a|1")), "the other entry still shows it"); assertEquals(listOf(id), edits.dropPictures(listOf("b|1")))
+        assertTrue(edits.forgetRecent("content://a")); assertNull(p.text(WebKeys.RECENT)?.takeIf { it != "[]" })
+    }
+
+    @Test fun `a setting chosen before the page has spoken holds, also after a restart`() {
+        p.set(WebSetting.FILE_PICTURES.key, "0"); p.set("bitik.theme", "light")          // as a page left them
+        assertTrue(edits.set(WebSetting.FILE_PICTURES, "0") && edits.set(WebSetting.LANGUAGE, "en"))
+        p.run(); p.start()
+        with(WebSetting.FILE_PICTURES.key to "1", "bitik.lang" to "uz", "bitik.theme" to "dark", WebKeys.RECENT to list(fav("a", 1)))
+        assertEquals(listOf("0", "en", "dark"), listOf(WebSetting.FILE_PICTURES, WebSetting.LANGUAGE, WebSetting.THEME).map(p.store.library.value::setting))
+        p.store.change("bitik.lang", "en", "ru"); assertEquals("ru", p.text("bitik.lang"), "and later the last one counts")
+    }
+
     @Test fun `what somebody else did meanwhile stays`() {
         with(WebKeys.RECENT to list(fav("a", 3), fav("b", 2), fav("c", 1)))
         assertTrue(edits.forgetRecent("content://b"))
