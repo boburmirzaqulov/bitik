@@ -10,8 +10,8 @@ ekran eni, yorugʻ va tungi mavzu, kerakli joyda besh til, klaviatura fokusi). O
 yigʻilgan komponentlar — `MenuSheet` / `MenuPanel` (butun menyu), `TitledDialog`, `ActionSheet`, `ViewerPhotoBar`, `ToastHost` —
 butunligicha solishtirilmagan, faqat ichidagi qismlari (menyu qatori, dialog paneli, amallar paneli, surat ustidagi tugma, toast);
 menyudagi qatorlar joylashuvi birlik sinovlari va `gallery` dagi rasm bilan ushlab turiladi. `ActionSheet` va `NameDialog` bosh
-sahifa ustida butun ekran boʻlib solishtiriladi (`screen-sheet`, `screen-name`). Birinchi ekran — `:feature:home` dagi `HomeScreen`;
-ilovaga 2-bosqichda kiradi.
+sahifa ustida, `LanguageMenu` va `DiagnosticsDialog` Sozlamalar ustida butun ekran boʻlib solishtiriladi (`screen-sheet`, `screen-name`,
+`screen-language`, `screen-diagnostics`). Ekranlar — `:feature:home` dagi `HomeScreen` va `SettingsScreen`; ilovaga 2-bosqichda kiradi.
 
 | Guruh | Komponentlar |
 |---|---|
@@ -20,7 +20,7 @@ ilovaga 2-bosqichda kiradi.
 | Bosh sahifaning joylashuvi | `HomePane` (sarlavha, qidiruv, roʻyxat, suzuvchi tugmalar), `HomeHeader`, `HomeSearch`, `HomeRow` / `HomeRows`, `CoverStrip`, `CoverRow`, `FloatingButtons`, `NothingFound`, `FirstRun` |
 | Koʻrish oynasi | `ViewerTopBar`, `ViewerPhotoBar`, `PagePill`, `MenuSheet` / `MenuPanel`, `MenuRow` |
 | Pastki oyna va dialog | `ActionSheet` / `ActionSheetPanel`, `SheetRow`, `TitledDialog` / `DialogPanel`, `DialogButtons`, `NameDialog`, `NameField` |
-| Sozlamalar | `SettingsCard`, `SettingsRow`, `SwitchRow`, `SettingsSwitch` |
+| Sozlamalar | `SettingsPane`, `SettingsCard`, `SettingsRow`, `SwitchRow`, `SettingsSwitch`, `LanguageMenu` (`MenuAnchor` ostida), `DiagnosticsDialog`, `SmallButton` |
 | Bildirishnoma | `BitikToast`, `ToastHost` |
 
 Ekran yoki yangi komponent yozuvchi bilishi kerak boʻlganlar (`WrappingText`, `focusRing` va `PixelRows` — modulning ichki
@@ -50,6 +50,9 @@ yordamchilari: yangi komponent shu modulda yoziladi va ulardan foydalanadi):
 - **Uzun roʻyxat — `HomeRow`.** `LazyColumn` har bir qatorni butun pikselga qoʻyadi va kasrlar yoʻqoladi: 157,5 pikselli yuz qator 50
   pikselga siljiydi. `HomeRows` koʻringan qatorlarning yaxlitlanmagan balandligini eslab qoladi, `HomeRow` esa oʻzidan oldingilarning
   yigʻindisidan boshlanadi. Kun kartasi shuning uchun boʻlak-boʻlak chiziladi (`CardPart`).
+- **Ota-ona joyni oʻlchashdan oldin aytadi.** Bola pikselning qaysi qismidan boshlanishini bilsa, balandligini toʻgʻri yaxlitlaydi, lekin bir kadr ichida
+  keyin aytilgani unga yetib bormaydi. Shuning uchun `ExactHeight.putAt` — `measure` dan oldin; joyi faqat joylashtirishda maʼlum boʻladigan
+  narsa (`LanguageMenu`) oʻsha yerning oʻzida oʻlchanadi.
 - **Toast har bir oynada oʻz joyiga ega.** Dialog va menyu alohida oyna: ekran `LocalToasts` ni taʼminlashi kerak, aks holda
   bildirishnoma oyna ostida qoladi (`ToastHost` izohida batafsil).
 - **Tuzatishlarning sababi kodda yozilgan.** Piksel tuzatishlarining deyarli hammasi bitta sababdan: brauzer uzunliklarni qoʻshib

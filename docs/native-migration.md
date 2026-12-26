@@ -350,7 +350,7 @@ koʻrinishda ham bor. Native bosh sahifa ketma-ket ikki marta ochilishda xato bi
 |---|---|---|
 | `:core:rules` (oddiy Kotlin) | Fayl turlari, roʻyxat tartibi va kunlar, qidiruv, «betda qolgansiz» qatori, hajm, nomlar, chegaralar (40, 150, 80), qaysi rasm turishi mumkin, birlashtirish qoidalari | Sahifaning oʻzi hosil qilgan `tests/fixtures/rules.tsv` (`tests/rules.test.js` sahifani, `FixtureTest` Kotlinʼni ushlaydi); birlashtirish — tasodifiy ketma-ketliklar bilan |
 | `:core:data` | Xotiradagi holat, ombor, zaxira nusxa, tuzatish, koʻchirish | JVMʼda haqiqiy SQLite; Androidʼning oʻz SQLiteʼi — emulyatorda (`PhoneDatabaseTest`, API 24 va 35) |
-| `:feature:home` (yangi, Compose) | `HomeScreen`, `SettingsScreen`, `DiagnosticsDialog`; `HomeViewModel` bitta `StateFlow<HomeState>` beradi, ekran undan boshqa narsani bilmaydi | Birlik sinovlari; butun ekran `tests/parity` da |
+| `:feature:home` (yangi, Compose) | `HomeScreen`, `SettingsScreen`, `DiagnosticsDialog`; `HomeViewModel` bitta `StateFlow<HomeState>` beradi, ekran undan boshqa narsani bilmaydi. Bildirishnoma ikkala ekranning ustida (`AppToasts`); roʻyxatlar qaysi qidiruv uchun tuzilganini oʻzi aytadi (`HomeLists.query`); yangi roʻyxat holatga `HomeState.with` orqali kiradi; ikki marta bosishni kim toʻxtatishi `HomeEvent` da yozilgan | Birlik sinovlari; bosilgandagi javob — `gallery` ning `behaviour` qismi; butun ekran `tests/parity` da |
 | `:app` | `MainActivity` (qaysi ekran koʻrinadi), `WebHost`, `Bridge`, fayl tokenlari — bitta 1400 qatorli sinfdan ajratiladi | Qurilma ssenariylari |
 
 **Diagnostika.** Sahifaning xatolar jurnali `localStorage` da, sahifasiz uni oʻqib boʻlmaydi: `errlog.js` har yozganda nusxasini native tomonga
@@ -389,7 +389,7 @@ Har bir qadam ishlaydigan ilova qoldiradi va alohida koʻrib chiqiladi.
 | 2.5 | `store.js`: manba almashadi, bosh sahifa hali veb, Compose va R8 oʻzgarishi hali yoʻq → **3.13.0** | 2.3, 2.5a | `mirror.test.js` oʻrniga `store.test.js`: `localStorage` toʻla, ikki sahifa baravar ochilgan, eskirgan sahifa birini olib tashlaydi, native boshqasini qayta nomlaydi, soat oldinga va orqaga. Qurilmada: 3.12.4 dan va 3.11.0 dan eskisidan maʼlumot bilan yangilash, yozish paytida oʻldirish |
 | 2.4 | `ComponentActivity`, Compose (`:app` ham `compileSdk` 37.1 ga oʻtadi), R8 va manifest; koʻrinish oʻzgarmaydi | 2.5 | Hamma mavjud sinov, `check_package.py` |
 | 2.6 | Bosh sahifa ekrani, nom berish va amallar oynasi (sinov holati bilan) — tayyor: `:feature:home` | 2.2 | Butun ekran parity, `LargeTextCheck` |
-| 2.7 | Sozlamalar, til menyusi, Diagnostika; jurnal nusxasi | 2.2, jurnal uchun 2.5 | Shu |
+| 2.7 | Sozlamalar, til menyusi, Diagnostika — tayyor: `:feature:home`; jurnal nusxasi 2.5 da | 2.2, jurnal uchun 2.5 | Shu; Diagnostika matni — `tests/fixtures/diag.tsv` |
 | 2.8 | `HomeViewModel` va amallar: ochish, qoʻshish, nom, olib tashlash va qaytarish, tekshirish, rasmlar | 2.3, 2.6 | Birlik sinovlari |
 | 2.9 | Hammasi `MainActivity` da birlashadi; standart holatda oʻchirilgan | 2.4, 2.7, 2.8 | Qurilma ssenariylari ikkala bosh sahifada; hujjatda olib tashlab, bosh sahifada qaytarish; muharrirda matn bilan fonga oʻtish; sahifa tayyor boʻlmasdan fayl va Back |
 | 2.10 | Native bosh sahifa yoqiladi, eskisiga qaytish; TalkBack yozuvlari, jarayon oʻlimi, API 24 da native ekranlar | 2.9 | API 35 va 24; 3.13.0 ni oʻtkazib yuborgan yangilanish: 3.12.4 dan va 3.11.0 dan eskisidan toʻgʻridan-toʻgʻri |
@@ -416,7 +416,7 @@ egasining telefonidagi natija shundan olinadi.
 | Android 7 emulyatorida koʻchirish (sahifalar u yerda ishlamaydi, `store.js` esa, `getItem` ga javob berishi bilan birga, ishlashi shart) | 2.5, `oldest.test.js` |
 | WebView papkasi hamma ishlab chiqaruvchida bir xil nomda ekani | Bilib boʻlmaydi: shuning uchun qaror unga tayanmaydi, papka faqat kutmaslik uchun qaraladi |
 | WebView yoʻq qilinganda muharrir va boshlangan ishlar yoʻqolmasligi | 2.9, API 35 da xotira soʻralgan ssenariy (`am send-trim-memory`) |
-| Butun ekran parity chegaralarga sigʻishi (veb tomonini suratga olish sinaldi, native tomoni hali yoʻq) | 2.6 |
+| Dialog va menyuning haqiqiy oynasi: qorongʻilashishi, oʻlchami, chetki boʻshliqlari, klaviatura (rasmlarda ular ekranning ichida chiziladi); TalkBack | 2.10, emulyator va telefon |
 
 ### Loyiha egasi hal qiladigan savollar (2-bosqich)
 

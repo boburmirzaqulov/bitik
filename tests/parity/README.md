@@ -103,21 +103,23 @@ variant has, and a card of four rows was 8 px short there while everything at 2.
 
 | Run | Pairs | Here | On CI |
 |---|---|---|---|
-| `run.js` | 421 | 10 min (reckoned) | 11 min (reckoned) |
-| `run.js --large-text --phone` | 868 | 19 min | 23 min (reckoned) |
+| `run.js` | 451 | 10 min (reckoned) | 12 min (reckoned) |
+| `run.js --large-text --phone` | 941 | 21 min (reckoned) | 25 min (reckoned) |
 
-The nine whole screens are 96 of these pairs and 3 to 4 of the minutes.
+The 14 whole screens are 152 of these pairs and about 6 of the minutes. Photographing took 873 s, drawing 130 s; comparing took 430 s before it was made twice as fast (checked: the same results).
 
 Photographing the web takes most of it, about a second a picture (a whole screen: 1.5), one after the other; the render takes 83 to 130 s here
 however many pairs are compared, because it always draws every preview. With the demo
-(6 min on CI, which builds the gallery first) and the setting up its job took 26 of the 45 minutes it is allowed before there were whole screens; 30 now, reckoned.
+(6 min on CI, which builds the gallery first) and the setting up its job took 26 of the 45 minutes it is allowed before there were whole screens; 32 now, reckoned.
+If it comes to more than 35: photograph with two browsers at once on CI, whose machine has four processors and nothing else to do (6 to 7 minutes less, nothing is left out).
+Before any variant goes, for each was added after a fault that no other showed.
 
 **A whole screen** (`screen: true`, the targets `screen-…`) has variants of its own, because its picture is 50 times as large as a button's and
 its parts are targets already. What a screen adds is where they stand beside each other, and what a width changes.
 
 | | Variants |
 |---|---|
-| always | 360 dp at 100 % in light and dark, 130 % in light; `screen-home` and `screen-first` also in `uzc`, `ru`, `en` |
+| always | 360 dp at 100 % in light and dark, 130 % in light; those whose texts' length matters (`langs`) also in `uzc`, `ru`, `en` |
 | `--large-text` | 200 % in light |
 | `--phone` | the owner's phone, `w320d2` (320 × 640 dp) and `w800d2` (a tablet, 800 × 600 dp), both at 2 px per dp |
 | `--large-text --phone` | 200 % on these three |
@@ -125,8 +127,14 @@ its parts are targets already. What a screen adds is where they stand beside eac
 Their preview has `@ParityScreen` (and `@ParityScreenLanguages`). The limits are the same as for a piece, in pixels, whatever the area. Three things differ:
 - What is cut by the edge of the screen or of a list, lies under something else (`over` names what does) or beside something that stands
   askew cannot be measured as a box. It is left to the comparison of the pictures; `leftToThePicture` in its sheet lists it. So is the shadow of what lies over the page, which shows through it.
+  What stands beside another thing of `over` is measured. The *colours* of a box that is left out are in its sheet (`coloursLeft`) and must be in both pictures (check `colour #…`).
+  A line of text that the edge of a scrolling part cuts through has no height to be judged. A box that lies over the page is measured
+  more loosely in its corners, for what is under them is not one colour (`pageRadiusDp`, `pageCornerRest`); its edges are not (`pageBoxPx`).
 - A shadow has room for bands of one colour that are larger than a flat colour needs to be (0.3 % of the picture). Such a colour is asked for pixel by
-  pixel: no further from it in the other picture than two shadows may be (`bandShare` and `shadowSteps` in `thresholds.js`). More than 2 % of the picture is no band.
+  pixel: no further from it in the other picture than two shadows may be (`bandShare` and `shadowSteps` in `thresholds.js`). More than 2 % of the picture is no band; up to 5 % if it is
+  within one step everywhere, for under a dark scrim a shadow has few shades and each is a wide band.
+- `calm areas`: where the web is smooth over 8 × 8 px and holds no text or box, the other picture may not be off by more than 2.5 steps on average in many
+  such squares. It sees half a shadow that is gone, which no colour and no lump shows (noise 7 squares, a shadow of 4 steps gone: 77 and more).
 - Flat colours are the only thing whose limit grows with the area: what covers less than 0.3 % of a screen (5,954 px at 360 dp, two thirds of a file's tile) is
   judged by the box it belongs to, or by the lump it makes.
 
@@ -220,7 +228,11 @@ Compose previews and altered web renders. The limits are in `thresholds.js`; cha
   1 dp too low (2.6 steps), a knob 1 px off its place, a radius off by half a dp.
 - **PASS although it may be meant otherwise**: anything moved by one pixel (0.4 dp) as a whole. Correct pieces do that too. A font size off by 0.2 sp
   on two or three letters. A letter that looks exactly like another (Latin B, Cyrillic В).
-- Motion, touch feedback, scrolling, focus order; TalkBack, contrast, tap targets.
+- **On a whole screen**: a shadow of 2 or 3 steps that is missing (4 are seen); something under a scrim, or both floating buttons together, moved by exactly
+  one pixel, which is the tolerance everywhere.
+- **The real window of a dialog, a sheet or a menu.** In a preview it is drawn in its place in the screen (`LocalDialogsInPlace`): how dark Android makes
+  what lies under it, the window's size, its insets and the keyboard are for a device.
+- Motion, touch feedback, scrolling, focus order; TalkBack, contrast, tap targets. What a tap does is in the gallery's `behaviour/`.
 - A real phone: these are 420 dpi pictures made on a computer. Other densities round differently (`--phone` shows two of them, 480 and 520 dpi).
 - **The width of the owner's phone in pixels.** 394 dp at 3.25 px per dp are 1280.5 px: the capture's browser makes 1281 of them, and a
   phone with a screen of 1280 px calls itself 394 dp too. Which of the two the phone has is not known here. It makes no difference to the
@@ -254,6 +266,11 @@ a dp, and the comparison rounds to 64ths too (`pixelsOf` in `lib/measure.js`): w
 3.25 px per dp, was looked for at 962, and its edge was taken for the shadow of its knob.
 
 One browser is open at a time (one for each width and density, one after the other): the machine is shared.
+
+**Monospace.** The journal of Diagnostika is drawn in the phone's own `monospace`. The previews' renderer has Android's Droid Sans Mono, so a state with
+`mono: true` gives Chromium the same file: `fonts/DroidSansMono.ttf`, from `data/fonts` of `layoutlib-runtime-16.1.0-jdk17.jar` (Apache 2.0). It is in no
+package. Android does not break a line after a hyphen that stands before a digit ("1-10"), Chromium does. On a phone a line of the journal
+may therefore end a word earlier than on the web; the samples avoid it, because a FAIL cannot be accepted and a character put in would be copied along.
 
 **A text the app does not have**, such as one that breaks at a hyphen: the step `['text', selector, text]` puts it in the place of the element's
 only text. Leave a few dp between the end of each line and its room, or the two renderers may break it at different words by a hair.

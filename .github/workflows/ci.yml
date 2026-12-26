@@ -54,7 +54,7 @@ jobs:
   parity:
     name: Looks the same (web against Compose)
     runs-on: ubuntu-latest
-    # measured 26; a slow machine must not be taken for a difference
+    # measured 26 before there were whole screens, 32 reckoned with them; a slow machine must not be taken for a difference
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
