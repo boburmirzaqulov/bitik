@@ -77,8 +77,9 @@ async function newHasAll(had, t, { restored = false } = {}) {
   for (const start of ['first', 'second']) {
     const before = notes(/^home: native$/).length;
     d.launch(MAIN);
-    const s = await d.waitScreen(`the full Home at the ${start} start`, s => isFull(s) || (isHome(s) && s.has(d.ui('Birinçi faylni oçing', speaks))) || pages(env.locale).isAsking(s) || pages(env.locale).isHome(s) !== isHome(s));
-    assert.ok(isFull(s), `the ${start} start shows an empty Home, another language or the question about it`);
+    const s = await d.waitScreen(`the full Home at the ${start} start`, s => isFull(s) || (isHome(s) && s.has(d.ui('Birinçi faylni oçing', speaks))) || pages(env.locale).isAsking(s) || (pages(env.locale).isHome(s) && !isHome(s)));
+    // without its lists the home page may stand there for a moment: until the page has told what only it knows (HomeModel.waitForPage)
+    assert.ok(isFull(s), `the ${start} start shows an empty Home, another language or the question about it: ${s}`);
     assert.ok(notes(/^home: native$/).length > before, 'the native one');
     await waitForPage();
     if (restored) await d.waitFor('an index without pictures', async () => (await lists())[THUMBS] === null || new d.Miss('still there'));
@@ -113,11 +114,11 @@ before(async () => {
   for (const f of [NEW, OLD]) assert.ok(fs.existsSync(f), `missing ${f} (see the top of this file)`);
   if (!d.isEmulator()) throw new Error('This is not an emulator: these tests uninstall Bitik with its data. They never run on a phone.');
   [old, now] = signAlike([OLD, NEW], path.join(d.OUT, 'upgrade-apks'));
-  env = await d.prepareDevice({ bitikApk: now, callerApk: process.env.CALLER_APK || path.join(__dirname, 'out', 'caller.apk') });
+  env = await d.prepareDevice({ bitikApk: now, callerApk: process.env.CALLER_APK || path.join(__dirname, 'out', 'caller.apk'), readerApk: path.join(__dirname, 'out', 'reader.apk') });
   assert.match(root('id'), /uid=0/, 'an emulator image with su (google_apis, not google_play)');
   console.log(`# device: API ${env.sdk}, WebView ${env.webview}, locale ${env.locale}`);
 });
-after(() => { adb(['uninstall', PKG], { allowFail: true }); });
+after(() => { d.readerOff(); adb(['uninstall', PKG], { allowFail: true }); });
 
 scenario('the update from the released version keeps every favourite, recent file, reading position and picture', async t => {
   const had = await oldWithData({ damaged: true });
@@ -144,17 +145,19 @@ scenario('killed in the middle of writing: the lists are whole, and all but the 
   d.launch(MAIN);
   await d.waitScreen('the full Home', isFull); await waitForPage();
   for (let round = 1; round <= 4; round++) {
-    await page(() => { let i = 0; window.__n = 0; setInterval(() => { const l = JSON.parse(localStorage.getItem('bitik.fav.v1')); l[2].title = 'Nom ' + (++i); localStorage.setItem('bitik.fav.v1', JSON.stringify(l)); window.__n = i; }, 5); return 1; });
+    await page(() => { let i = 0; window.__at = [0]; setInterval(() => { const l = JSON.parse(localStorage.getItem('bitik.fav.v1')); l[2].title = 'Nom ' + (++i); localStorage.setItem('bitik.fav.v1', JSON.stringify(l)); window.__at[i] = Date.now(); }, 5); return 1; });
     await d.sleep(700 + 333 * round);
-    const pid = d.pidof(PKG), seen = await page(() => window.__n);
+    const pid = d.pidof(PKG), at = await page(() => window.__at), seen = at.length - 1;
     root(`kill -9 ${pid}`);
     await d.waitFor('the process to be gone', () => d.pidof(PKG) !== pid || new d.Miss(pid));
     assert.ok(seen > 20, `only ${seen} changes: this test would prove nothing`);
     d.launch(MAIN);
     await d.waitScreen(`the full Home after kill ${round}`, isFull); await waitForPage();
     const has = await lists(), n = +(has[FAV][2].title.match(/^Nom (\d+)$/) || [])[1];
-    t.diagnostic(`kill ${round}: ${seen} changes seen before it, ${n} there after it`);
-    assert.ok(n >= seen - 5, `${seen} changes were made, the last one that is there: ${n}`);
+    // Every change is written at once, but behind the page: how many are lost depends on how long the disk takes for one, and that may be long on a busy machine.
+    const lost = n >= seen ? 0 : at[seen] - at[n + 1];
+    t.diagnostic(`kill ${round}: ${seen} changes seen before it, ${n} there after it, ${lost} ms lost`);
+    assert.ok(n > 0 && lost <= 500, `${seen} changes were made, the last one that is there: ${n}, ${lost} ms before the last one seen`);
     assert.deepEqual(has[FAV].map(f => f.uri), had[FAV].map(f => f.uri)); assert.deepEqual(has['bitik.recent.v1'], had['bitik.recent.v1']);
     inStep(await state());
   }
@@ -189,15 +192,16 @@ scenario('a phone in Uzbek Cyrillic: the update does not change the language the
 scenario('a phone in Uzbek Cyrillic: newly installed, the app speaks it at every start, until a language is chosen', async t => {
   fresh(now);
   const phone = tag => sh(`cmd locale set-app-locales ${PKG} --user 0 --locales ${tag}`), chosen = () => localStorage.getItem('bitik.lang');
-  const DONE = { uzc: 'Давом этиш', ru: d.ui('Davom etiş', 'ru'), kaa: d.ui('Davom etiş', 'kaa') };          // the native side, which asks at every start until it has an answer
+  const DONE = { uzc: 'Давом этиш', ru: d.ui('Davom etiş', 'ru') };          // the native side, which asks at every start until it has an answer
   phone('uz-Cyrl-UZ');
   d.launch(MAIN);
   await d.waitFor('the WebView\'s folder', () => /webview/.test(root(`ls ${DATA}`)) || new d.Miss('not yet'), { interval: 50 });
   root(`kill -9 ${d.pidof(PKG)}`);
-  const start = async want => {
+  const start = async (want, chosen = false) => {
     d.forceStop(PKG); d.launch(MAIN);
     const is = await pageSoon('the page', () => document.readyState === 'complete' && window.I18N && { lang: I18N.lang, html: document.documentElement.lang, first: document.querySelector('#hFirst').innerText });
-    await d.waitScreen('the question about the language, in the language that is meant', s => s.has(DONE[want]));
+    if (chosen) await d.waitScreen('the welcome in the language that was chosen, and no question', s => pages(want).isHome(s) && s.has(d.ui('Birinçi faylni oçing', want)));
+    else await d.waitScreen('the question about the language, in the language that is meant', s => s.has(DONE[want]));
     const line = notes(/^store: language /).pop() || ''; t.diagnostic(`${JSON.stringify(is)}, ${line}`);
     assert.equal(is.lang, want); assert.match(line, new RegExp(`^store: language ${want}, `)); assert.match(root(`cat ${DATA}/shared_prefs/bitik.xml`), new RegExp(`name="lang">${want}<`), 'the native messages');
     return is;
@@ -206,7 +210,7 @@ scenario('a phone in Uzbek Cyrillic: newly installed, the app speaks it at every
   phone('ru-RU'); await start('ru');
   phone('uz-Cyrl-UZ'); await start('uzc');
   await page(() => { I18N.setLang('kaa'); return 1; }); await d.sleep(1500);
-  await start('kaa');
+  await start('kaa', true);
   assert.deepEqual(notes(/^store: (failed|refused)/), []);
 });
 

@@ -11,7 +11,7 @@ const { PKG, MAIN, OPEN, CALLER } = d;
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const BITIK_APK = process.env.BITIK_APK || path.join(ROOT, 'Bitik-sinov.apk');
-const CALLER_APK = process.env.CALLER_APK || path.join(__dirname, 'out', 'caller.apk');
+const CALLER_APK = process.env.CALLER_APK || path.join(__dirname, 'out', 'caller.apk'), READER_APK = path.join(__dirname, 'out', 'reader.apk');
 const VERSION = fs.readFileSync(path.join(ROOT, 'version.properties'), 'utf8').match(/^VERSION_NAME=(\S+)/m)[1];
 let env, p;
 const ui = uz => d.ui(uz, env.locale);
@@ -67,13 +67,13 @@ async function openInMain(file, done) {
 }
 
 before(async () => {
-  for (const f of [BITIK_APK, CALLER_APK]) assert.ok(fs.existsSync(f), `missing ${f} (see tests/device/run.sh)`);
-  env = await d.prepareDevice({ bitikApk: BITIK_APK, callerApk: CALLER_APK });
+  for (const f of [BITIK_APK, CALLER_APK, READER_APK]) assert.ok(fs.existsSync(f), `missing ${f} (see tests/device/run.sh)`);
+  env = await d.prepareDevice({ bitikApk: BITIK_APK, callerApk: CALLER_APK, readerApk: READER_APK });
   p = native.pages(env.locale);
   console.log(`# device: API ${env.sdk}, WebView ${env.webview}, locale ${env.locale}, launcher ${env.launcher}`);
 });
 
-after(async () => { try { await d.rotate(0, { display: false }); } catch {} try { await d.setFontScale(1); } catch {} });
+after(async () => { d.readerOff(); try { await d.rotate(0, { display: false }); } catch {} try { await d.setFontScale(1); } catch {} });
 
 scenario('the old home page: a cold start shows it (first run), Settings open from it and Back returns', async () => {
   native.oldHome();

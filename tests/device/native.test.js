@@ -11,7 +11,7 @@ const { PKG, MAIN, OPEN, CALLER, CALLER_PKG } = d;
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const BITIK_APK = process.env.BITIK_APK || path.join(ROOT, 'Bitik-sinov.apk');
-const CALLER_APK = process.env.CALLER_APK || path.join(__dirname, 'out', 'caller.apk');
+const CALLER_APK = process.env.CALLER_APK || path.join(__dirname, 'out', 'caller.apk'), READER_APK = path.join(__dirname, 'out', 'reader.apk');
 const VERSION = fs.readFileSync(path.join(ROOT, 'version.properties'), 'utf8').match(/^VERSION_NAME=(\S+)/m)[1];
 let env, p, ui;
 
@@ -56,12 +56,12 @@ async function open(s) {
 const homeAgain = (what = 'the native home page again') => d.waitScreen(what, s => p.isHome(s) && s.onScreen(row(s, 'qidiruv.pdf')));
 
 before(async () => {
-  for (const f of [BITIK_APK, CALLER_APK]) assert.ok(fs.existsSync(f), `missing ${f} (see tests/device/run.sh)`);
-  env = await d.prepareDevice({ bitikApk: BITIK_APK, callerApk: CALLER_APK });
+  for (const f of [BITIK_APK, CALLER_APK, READER_APK]) assert.ok(fs.existsSync(f), `missing ${f} (see tests/device/run.sh)`);
+  env = await d.prepareDevice({ bitikApk: BITIK_APK, callerApk: CALLER_APK, readerApk: READER_APK });
   p = native.pages(env.locale); ui = p.ui;
   console.log(`# device: API ${env.sdk}, WebView ${env.webview}, locale ${env.locale}`);
 });
-after(async () => { try { await d.rotate(0, { display: false }); } catch {} });
+after(async () => { d.readerOff(); try { await d.rotate(0, { display: false }); } catch {} });
 
 scenario('a new user chooses the language first; Back leaves and chooses nothing; then the welcome, Settings, a sheet, the licences', async () => {
   d.launch(MAIN);
@@ -152,7 +152,7 @@ scenario('memory is short: a text in the editor stays where it is; a page that s
   await homeAgain();
   await d.sleep(2000);                    // the page is loaded once more, for the next document
   d.home(); await d.waitResumed(d.launcher());
-  await d.trim(PKG);
+  await d.trim(PKG, 'MODERATE');
   await d.waitFor('the page to be given up', () => notes(/^home: the page is given up$/).length === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
   d.launch(MAIN);
   await open(await homeAgain());
@@ -280,6 +280,29 @@ scenario('"Eski boş sahifa" in Diagnostika: the old home page with the same fil
   await open(await homeAgain());
 });
 
+/* The page behind the home page is visible for Android, or it could not get ready there; nobody else is to notice it. All other scenarios are read with the reader on. */
+scenario('whoever hears the screen: of the page behind the home page nothing; turned on only when a document is open, that whole', async t => {
+  const s = await withFile(), webs = s => s.nodes.filter(n => n.cls === 'android.webkit.WebView').length;
+  d.clearLog();
+  d.launch(MAIN);
+  await d.sleep(6000);                    // the page has come and got ready (WarmUp.kt)
+  assert.equal(webs(await homeAgain()), 0, 'a web page among what there is to hear');
+  assert.deepEqual(d.webSaid(), [], 'said by itself');
+  const flags = () => (d.sh(`dumpsys activity ${PKG}`).match(/WebView\{\S+ (.)\S* .(.)/) || []).slice(1).join('');
+  for (let i = 0; i < 12; i++) {          // a keyboard walks round the home page and never gets to the page
+    d.sh('input keyevent TAB');
+    assert.equal(flags(), 'V.', 'the page is there, visible for Android, and has not the focus');
+  }
+  d.readerOff(); await d.sleep(1500);
+  d.tap(s, row(s, 'qidiruv.pdf')); await d.sleep(4000);
+  await d.readerOn();
+  const doc = await d.waitScreen('the document that came up while nobody listened', s => PDF(s) && s.has(ui('Boşqa amallar')));
+  assert.ok(webs(doc) > 0 && !p.isHome(doc));
+  d.back(); await open(await homeAgain());
+  t.diagnostic(`a document says by itself: ${[...new Set(d.webSaid())].join(', ')}`);
+  assert.ok(d.webSaid().length, 'a web page is never heard of: this scenario has shown nothing');
+});
+
 scenario('whoever has begun with the old home page is not asked for a language by the new one', async () => {
   native.oldHome();
   d.launch(MAIN);
@@ -311,22 +334,25 @@ scenario('the native home page crashes as it comes up: the next start has the ol
 
 /* ---- no WebView: Android has none for a while when it updates it, and none at all when somebody has turned it off ---- */
 
-/** Turns it off; false: this Android turns it on again by itself. */
+/** For Android's update service: does it have one? It goes on naming the last one as the current one, also when that is off. */
+const hasWebView = () => / is\s+installed\/enabled for all users/.test(d.sh('dumpsys webviewupdate'));
+/** Turns it off. Android turns it on again by itself, but once only. */
 async function withoutWebView(name) {
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     d.sh(`pm disable-user --user 0 ${name}`);
     await d.sleep(3000);
-    if (/Current WebView package is null/.test(d.sh('dumpsys webviewupdate'))) return true;
+    if (!hasWebView()) return;
   }
-  return false;
+  assert.fail('this Android does not let go of its WebView: this scenario has shown nothing');
 }
 
-scenario('without a WebView the home page is there and stays; a tapped file says so and opens when there is one again', async t => {
+scenario('without a WebView the home page is there and stays; a tapped file says so and opens when there is one again', async () => {
   const name = (env.webview.match(/^[\w.]+/) || [])[0];
+  assert.ok(name && hasWebView(), env.webview);
   await withFile();
   d.forceStop(PKG);
   try {
-    if (!name || !await withoutWebView(name)) return t.skip(`NOT CHECKED: this Android keeps its WebView (${env.webview})`);
+    await withoutWebView(name);
     d.clearLog();
     d.launch(MAIN);
     let s = await homeAgain('the home page without a WebView');
@@ -341,7 +367,7 @@ scenario('without a WebView the home page is there and stays; a tapped file says
     d.back(); await homeAgain();
     assert.equal(d.pidof(PKG), pid, 'the same process'); assert.equal(d.creations('MainActivity'), 1, 'and the same screen');
   } finally { d.sh(`pm enable ${name}`, { allowFail: true }); }
-  await d.waitFor('the WebView to be back', () => !/Current WebView package is null/.test(d.sh('dumpsys webviewupdate')) || new d.Miss('null'));
+  await d.waitFor('the WebView to be back', () => hasWebView() || new d.Miss('not yet'));
   d.forceStop(PKG); d.launch(MAIN);
   await open(await homeAgain());
 });

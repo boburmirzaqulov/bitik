@@ -9,7 +9,7 @@
 # for the test caller app. Evidence of failures goes to tests/device/out/failures/.
 set -euo pipefail
 cd "$(dirname "$0")"
-[ -f out/caller.apk ] || ./build-caller.sh
+[ -f out/caller.apk ] && [ -f out/reader.apk ] || ./build-caller.sh
 [ -n "${BITIK_KEEP_EVIDENCE:-}" ] || rm -rf out/failures out/passed          # ci.sh runs several files, one after the other
 mkdir -p out && touch out/started        # CI: the emulator booted (see the retry in .github/workflows/ci.yml)
 exec node --test --test-concurrency=1 --test-reporter=spec "${1:-smoke}.test.js"
