@@ -501,10 +501,10 @@ test('at 100 % the rules of the editor are those of the version before large tex
   // the source is read: what is not behind :root[data-text="larger"] or "smaller" (or in a container query for a container
   // that is one with larger text only) is the text of 3.11.0. tests/lib/css-at-100.js says why the text is compared and not
   // only the boxes, and lists the differences that are allowed, each with its reason.
-  assert.deepEqual(C.check('editor-src.html'), []);
+  assert.deepEqual(C.check('web/editor-src.html'), []);
   // ... and that comparison can fail. The first five were in the source when 3.12.0 was reviewed: least heights read off a text
   // (a third of a px more on a phone with three device px to the px) and sums that a WebView before 79 cannot do (no padding at all)
-  const text = C.read('editor-src.html');
+  const text = C.read('web/editor-src.html');
   for (const [change, message] of [
     [s => s.replace('.tab{border:0;background:none;padding:7px 12px 8px', '.tab{border:0;background:none;min-height:33px;padding:7px 12px 8px'), /\.tab: "min-height:33px" applies at 100 %/],
     [s => s.replace('.tab{border:0;background:none;padding:7px 12px 8px', '.tab{border:0;background:none;padding:7px max(12px,calc(12px + (1 - var(--x13,1)) * 24px)) 8px'), /\.tab: "padding:7px max\(12px,calc\(12px \+ \(1 - 1\) \* 24px\)\) 8px" applies at 100 %/],
@@ -519,7 +519,7 @@ test('at 100 % the rules of the editor are those of the version before large tex
   ]) {
     const other = change(text);
     assert.notEqual(other, text, 'this change changes nothing: ' + change);
-    assert.match(C.check('editor-src.html', other).join('\n'), message);
+    assert.match(C.check('web/editor-src.html', other).join('\n'), message);
   }
 });
 

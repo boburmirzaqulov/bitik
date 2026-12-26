@@ -196,13 +196,13 @@ androidComponents {
             val top = rootProject.layout.projectDirectory
             root = top
             sources.from(
-                top.dir("web"), top.dir("libs"), top.dir("assets/fonts"),
-                top.file("editor-src.html"), top.file("build.sh"), top.file("version.properties"),
+                top.dir("web"), top.dir("libs"),
+                top.file("build.sh"), top.file("version.properties"),
             )
             bash = providers.gradleProperty("bitik.bash").orElse("bash")
             usesService(webBuildLock)
-            // <root>/assets is this task's second product (the browser tests read it), but it cannot be declared
-            // as an output because the fonts in it are an input: at least notice when it is gone
+            // <root>/assets is this task's second product (the browser tests read it), but it is not declared
+            // as an output because the task of every variant writes it: at least notice when it is gone
             outputs.upToDateWhen { top.file("assets/index.html").asFile.isFile }
         }
         variant.sources.assets?.addGeneratedSourceDirectory(webAssets, WebAssets::outputDir)

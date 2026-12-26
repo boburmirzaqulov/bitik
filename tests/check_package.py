@@ -164,7 +164,7 @@ LEFTOVERS = [
 ]
 
 # If the web app moves, these two lines move with it:
-SOURCE_ROOT = ''          # the folder of the repository with web/, editor-src.html, assets/fonts/ and the script that builds them
+SOURCE_ROOT = ''          # the folder of the repository with web/ and the script that builds them
 ASSET_ROOT = 'assets/'    # the folder of the APK they end up in (below base/ in an AAB)
 
 BUILD_SCRIPT = SOURCE_ROOT + 'build.sh'   # its part "--assets" is what own_asset() reproduces
@@ -182,7 +182,7 @@ STORED_SUFFIXES = ('.woff2', '.wasm', '.bcmap')          # keep equal to noCompr
 OWN_ASSETS = {
     'index.html': [SOURCE_ROOT + 'web/index.html'],
     'licenses.html': [SOURCE_ROOT + 'web/licenses.html'],
-    'editor.html': [SOURCE_ROOT + 'editor-src.html'],   # wrapped into a page by editor_page()
+    'editor.html': [SOURCE_ROOT + 'web/editor-src.html'],   # wrapped into a page by editor_page()
     'errlog.js': [SOURCE_ROOT + 'web/errlog.js'],
     'i18n.js': [SOURCE_ROOT + 'web/i18n-dict.js', SOURCE_ROOT + 'web/i18n-core.js'],
     'imgworker.js': [SOURCE_ROOT + 'web/imgworker.js'],
@@ -197,13 +197,13 @@ OWN_ASSETS = {
 }
 STAMPED = ('index.html', 'errlog.js')   # where build.sh (its sed line) replaces __VERSION__
 FONTS = 'fonts/'                        # ours too: compared with the last commit, folder FONT_SOURCE
-FONT_SOURCE = SOURCE_ROOT + 'assets/fonts/'
+FONT_SOURCE = SOURCE_ROOT + 'web/fonts/'
 ASSET_LOCK = 'tests/assets.sha256'      # everything else in assets/
 CODE_SUFFIXES = ('.js', '.mjs', '.wasm', '.html')   # marked in the list of changes of the lock: read those first
 
 # What a package is built from. A release must come from committed sources, so --release fails if one of these differs
 # from the last commit (new files count, ignored ones do not).
-RELEASE_SOURCES = [SOURCE_ROOT + 'web', SOURCE_ROOT + 'editor-src.html', FONT_SOURCE.rstrip('/'), BUILD_SCRIPT, 'version.properties',
+RELEASE_SOURCES = [SOURCE_ROOT + 'web', BUILD_SCRIPT, 'version.properties',
                    'setup-libs.sh', ASSET_LOCK, 'app', 'gradle', 'settings.gradle.kts', 'build.gradle.kts', 'gradle.properties',
                    'tests/check_package.py']   # and this guard itself: a release is not judged by an edited copy
 
@@ -919,7 +919,7 @@ def version_stamps(source, stamped):
 # Where each asset comes from
 # ---------------------------------------------------------------------------------------------------------------
 def editor_page(source):
-    """What the first Python block of build.sh makes of editor-src.html: the same replacements and the same wrapper. If
+    """What the first Python block of build.sh makes of web/editor-src.html: the same replacements and the same wrapper. If
     that block changes, change this one too; tests/test_check_package.py runs both and compares."""
     s = re.sub(r'<link rel="preconnect"[^>]*>\n', '', source)
     s = re.sub(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com[^"]*">', '<link rel="stylesheet" href="fonts/fonts.css">', s)

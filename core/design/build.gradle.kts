@@ -30,7 +30,7 @@ dependencies {
 // CssDriftTest reads the web side's CSS. Gradle has to know: otherwise it would take the test's old result from its cache
 // after a change of the CSS, which is exactly when the test must run.
 tasks.withType<Test>().configureEach {
-    inputs.files(rootProject.files("web/index.html", "editor-src.html"), rootProject.fileTree("web") { include("*.js") })
+    inputs.files(rootProject.files("web/index.html", "web/editor-src.html"), rootProject.fileTree("web") { include("*.js") })
         .withPropertyName("webCss").withPathSensitivity(PathSensitivity.RELATIVE)
     // Android's text sizes, the same file that the browser tests read (tests/lib/font-scale-fixture.js)
     inputs.file(rootProject.file("tests/fixtures/font-scale.json")).withPropertyName("fontScale").withPathSensitivity(PathSensitivity.RELATIVE)

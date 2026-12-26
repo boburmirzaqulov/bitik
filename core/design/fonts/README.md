@@ -1,7 +1,7 @@
 # Interfeys shriftlari
 
 Native ekranlar veb qismi bilan bir xil harflarni chizishi kerak, lekin Android `.woff2` faylni resurs sifatida oʻqiy olmaydi.
-`build_fonts.py` `assets/fonts/` dagi `.woff2` boʻlaklarini (lotin, kengaytirilgan lotin, kirill, kengaytirilgan kirill) har bir
+`build_fonts.py` `web/fonts/` dagi `.woff2` boʻlaklarini (lotin, kengaytirilgan lotin, kirill, kengaytirilgan kirill) har bir
 qalinlik uchun bitta TrueType faylga birlashtiradi va natijani `src/main/res/font/` ga yozadi. Harflar qayta chizilmaydi.
 
 | Fayl | Manba | Qayerda |
@@ -13,7 +13,7 @@ Fayllar statik: Android 8.0 dan eski tizim oʻzgaruvchan (variable) shriftni qo�
 
 ## Qayta yigʻish
 
-`assets/fonts/` yoki lugʻat (`web/i18n-dict.js`) oʻzgarganda, repozitoriy ildizida:
+`web/fonts/` yoki lugʻat (`web/i18n-dict.js`) oʻzgarganda, repozitoriy ildizida:
 
 ```sh
 # node ham kerak: lugʻat veb kodning oʻzi orqali oʻqiladi

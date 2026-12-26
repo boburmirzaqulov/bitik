@@ -2,7 +2,7 @@
 """Builds and verifies the TrueType files of :core:design (src/main/res/font) from the web side's own woff2 files.
 
 Android's font resources cannot be woff2, and the web side ships every weight as four files (Latin, Latin ext, Cyrillic,
-Cyrillic ext) that the browser puts together by the unicode-range of each @font-face in assets/fonts/fonts.css. This
+Cyrillic ext) that the browser puts together by the unicode-range of each @font-face in web/fonts/fonts.css. This
 script does the same once: every character is taken from the file the browser would take it from, with its kerning and
 features, and the four parts become one static file per weight (Android 7 cannot use variable fonts).
 
@@ -21,7 +21,7 @@ from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parents[3]
-WEB_FONTS = ROOT / 'assets' / 'fonts'
+WEB_FONTS = ROOT / 'web' / 'fonts'
 OUT = ROOT / 'core' / 'design' / 'src' / 'main' / 'res' / 'font'
 
 # output file: (CSS family, weight, characters to keep or None for all).

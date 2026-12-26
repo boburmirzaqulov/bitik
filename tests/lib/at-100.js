@@ -277,7 +277,7 @@ async function same(a, b, skip) {
   return { now, was, differ };
 }
 /** The built pages with the style sheet of 3.11.0 in the place of their own: { 'editor.html': html, ... } for walk's `variant`. */
-const baseVariants = () => Object.fromEntries([['editor.html', 'editor-src.html'], ['licenses.html', 'web/licenses.html'], ['index.html', 'web/index.html']]
+const baseVariants = () => Object.fromEntries([['editor.html', 'web/editor-src.html'], ['licenses.html', 'web/licenses.html'], ['index.html', 'web/index.html']]
   .map(([built, file]) => [built, C.baseVariant(file, fs.readFileSync(require('path').join(app.ASSETS, built), 'utf8'))]));
 
 module.exports = { walk, diff, same, boxes, launch, windowed, baseVariants, POPS, openPop, PICTURE, TABS };

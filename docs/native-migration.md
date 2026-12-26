@@ -8,7 +8,7 @@ Asosiy shart bitta: **interfeys va undan foydalanish tartibi oʻzgarmaydi.**
 ## Hozirgi holat va sabab
 
 Interfeysning deyarli hammasi — bosh sahifa, Sozlamalar, koʻrish oynasi, muharrir — bitta WebView ichidagi veb ilova
-(`web/index.html`, `editor-src.html` va JS kutubxonalar: pdf.js, docx-preview, SheetJS, pptx-preview, mammoth,
+(`web/index.html`, `web/editor-src.html` va JS kutubxonalar: pdf.js, docx-preview, SheetJS, pptx-preview, mammoth,
 libarchive.js, JSZip). Android qismi — uning atrofidagi yupqa qobiq; faqat video pleyer allaqachon native (`PlayerActivity`).
 
 - Bosh sahifa ham WebView ichida: u veb sahifa yuklangandan keyingina koʻrinadi. Native ekran tezroq ochilishi kutiladi;

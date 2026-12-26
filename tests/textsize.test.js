@@ -22,7 +22,7 @@ const PHONE = { viewport: { width: 360, height: 740 } };
 /* ================= 1. the sources ================= */
 
 const ROOT = path.join(__dirname, '..');
-const SOURCES = ['web/index.html', 'editor-src.html', 'web/licenses.html', ...fs.readdirSync(path.join(ROOT, 'web')).filter(f => f.endsWith('.js')).map(f => 'web/' + f)];
+const SOURCES = ['web/index.html', 'web/editor-src.html', 'web/licenses.html', ...fs.readdirSync(path.join(ROOT, 'web')).filter(f => f.endsWith('.js')).map(f => 'web/' + f)];
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 /* Font sizes that do NOT follow the phone, all of them, with the reason. A new one must be the content of a document:
@@ -44,22 +44,22 @@ const FIXED = [
   ['web/index.html', 'script { font-size:15px }', 'the text of an XPS page'],
   ['web/index.html', "script { .font = '20px sans-serif' }", 'measures letters for the search marks on a PDF page'],
   ['web/thumbs.js', 'script { font:15px sans-serif }', 'the cover picture of a document'],
-  ['editor-src.html', '.doc { font-size:14pt }', 'the document being written'],
-  ['editor-src.html', '.doc h1 { font-size:20pt }', 'the same'],
-  ['editor-src.html', '.doc h2 { font-size:16pt }', 'the same'],
-  ['editor-src.html', '.doc h3,.doc h4,.doc h5,.doc h6 { font-size:13pt }', 'the same'],
-  ['editor-src.html', '.doc .pb::after { font:500 10px/14px var(--ui) }', 'the label of a page break: lies on the paper and shrinks with it'],
-  ['editor-src.html', '.pmark span { font:500 10px var(--ui) }', 'the number of a page: the same'],
-  ['editor-src.html', 'body { font-size:14pt }', 'the exported document'],
-  ['editor-src.html', 'h1 { font-size:20pt }', 'the same'],
-  ['editor-src.html', 'h2 { font-size:16pt }', 'the same'],
-  ['editor-src.html', 'h3 { font-size:13pt }', 'the same'],
-  ['editor-src.html', "script { fontSize = pendingSize + 'pt' }", 'the size chosen for the document\'s text'],
-  ['editor-src.html', 'script { fontSize = value }', 'the same'],
-  ['editor-src.html', "script { 'fontSize' }", 'the same: the name of the editing command that sets it'],
-  ['editor-src.html', "script { 'fontSize' }", 'the same'],
-  ['editor-src.html', "script { 'fontSize' }", 'the same'],
-  ['editor-src.html', "script { 'fontSize' }", 'the same'],
+  ['web/editor-src.html', '.doc { font-size:14pt }', 'the document being written'],
+  ['web/editor-src.html', '.doc h1 { font-size:20pt }', 'the same'],
+  ['web/editor-src.html', '.doc h2 { font-size:16pt }', 'the same'],
+  ['web/editor-src.html', '.doc h3,.doc h4,.doc h5,.doc h6 { font-size:13pt }', 'the same'],
+  ['web/editor-src.html', '.doc .pb::after { font:500 10px/14px var(--ui) }', 'the label of a page break: lies on the paper and shrinks with it'],
+  ['web/editor-src.html', '.pmark span { font:500 10px var(--ui) }', 'the number of a page: the same'],
+  ['web/editor-src.html', 'body { font-size:14pt }', 'the exported document'],
+  ['web/editor-src.html', 'h1 { font-size:20pt }', 'the same'],
+  ['web/editor-src.html', 'h2 { font-size:16pt }', 'the same'],
+  ['web/editor-src.html', 'h3 { font-size:13pt }', 'the same'],
+  ['web/editor-src.html', "script { fontSize = pendingSize + 'pt' }", 'the size chosen for the document\'s text'],
+  ['web/editor-src.html', 'script { fontSize = value }', 'the same'],
+  ['web/editor-src.html', "script { 'fontSize' }", 'the same: the name of the editing command that sets it'],
+  ['web/editor-src.html', "script { 'fontSize' }", 'the same'],
+  ['web/editor-src.html', "script { 'fontSize' }", 'the same'],
+  ['web/editor-src.html', "script { 'fontSize' }", 'the same'],
 ];
 const FOLLOWS = /^var\(--sp(\d+(?:-5)?),(\d+(?:\.5)?)px\)$/;
 /* "what the parent has". Not `initial`: that is the browser's own 16 px, which follows nothing */
@@ -136,8 +136,8 @@ test('the guard notices a font size that bypasses the mechanism, wherever it is 
   bad('web/index.html', css('font:600 15px/1.2 var(--ui)'), /does not follow/);
   for (const v of ['1.2em', '110%', 'smaller', 'large', '1rem', 'calc(15px * 1.2)', '4vw', 'clamp(12px,4vw,16px)', 'var(--size)']) bad('web/index.html', css('font-size:' + v), /does not follow/);
   bad('web/index.html', '<style>@media (max-width:300px){.new{font-size:15px}}</style>', /does not follow/);
-  bad('editor-src.html', '<script>x = `<style>body{width:${(a - b).toFixed(1)}px;font-size:15px}</style>`</script>', /body \{ font-size:15px \}: does not/);
-  bad('editor-src.html', '<b style="font-size:15px">', /does not follow/);
+  bad('web/editor-src.html', '<script>x = `<style>body{width:${(a - b).toFixed(1)}px;font-size:15px}</style>`</script>', /body \{ font-size:15px \}: does not/);
+  bad('web/editor-src.html', '<b style="font-size:15px">', /does not follow/);
   bad('web/index.html', '<script>x.innerHTML = `<i style="color:red;font-size:13px">`</script>', /does not follow/);
   bad('web/new.js', 'css.textContent = `.x{font:500 13px var(--ui)}`', /does not follow/);
   bad('web/new.js', "e.style.fontSize = '15px'", /does not follow/);

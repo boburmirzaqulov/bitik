@@ -16,7 +16,7 @@ lotin ↔ kirill oʻgirish, eski ↔ yangi alifboga oʻtkazish.
 | Papka / fayl | Vazifasi |
 |---|---|
 | `web/index.html` | Koʻruvchi (WebView ichida ishlaydi) |
-| `editor-src.html` | Muharrir |
+| `web/editor-src.html` | Muharrir |
 | `web/i18n-dict.js`, `web/i18n-core.js` | Tarjimalar: manba til — oʻzbek lotin (yangi alifbo), kirill avtomatik hosil qilinadi |
 | `app/` | Android moduli: `build.gradle.kts`, R8 qoidalari (`proguard-rules.pro`), manifest va resurslar (`src/main/`) |
 | `app/src/main/kotlin/` | Android qismining Java va Kotlin kodi: WebView, fayl koʻprigi, video pleyer, tanlanganlar |
@@ -33,7 +33,7 @@ lotin ↔ kirill oʻgirish, eski ↔ yangi alifboga oʻtkazish.
 | `web/zipworker.js` | .zip dan chiqqan faylni arxivdagi nazorat yigʻindisi (AES da — HMAC kodi) bilan solishtiradi, fayl ochilganda, alohida oqimda: JSZip ham, libarchive ham faylning buzilganini aytmaydi. Ishonchli yigʻindi boʻlmasa, fayl oldingidek ochiladi |
 | `web/textsize.js` | Interfeys matni telefon sozlamasidagi shrift oʻlchamiga ergashadi (hujjatning oʻzi emas): oʻlchamlarni telefondan soʻrab oladi. Qoidalar va CSS yozish tartibi: [docs/large-text.md](docs/large-text.md) |
 | `gallery/` | Ilovaga kirmaydigan modul: Compose qismlarining rasmlari qurilmasiz, shu kompyuterda chiziladi (dizayn tizimi varaqlari repozitoriyda, `tests/parity` uchun rasmlar esa har safar yangidan) |
-| `assets/fonts/` | Oflayn shriftlar (Golos Text, Tinos, Arimo, PT Serif, PT Sans — SIL OFL) |
+| `web/fonts/` | Oflayn shriftlar (Golos Text, Tinos, Arimo, PT Serif, PT Sans — SIL OFL) |
 | `version.properties` | Versiya raqami va nomi — yagona joy; `build.sh` ham, Gradle ham shu yerdan oʻqiydi |
 | `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `gradle/`, `gradlew` | Gradle: sozlamalar, vositalar versiyalari (`gradle/libs.versions.toml`), bogʻliqliklarning sha256 yigʻindilari (`gradle/verification-metadata.xml`), wrapper |
 | `build.sh`, `setup-libs.sh` | Veb qismi va relizni yigʻish; veb kutubxonalarni yuklash |

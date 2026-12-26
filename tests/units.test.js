@@ -56,7 +56,7 @@ test('interface: English singular forms', () => {
 });
 
 test('editor: transliteration between the old alphabet, the new one and Cyrillic', () => {
-  const s = read('editor-src.html');
+  const s = read('web/editor-src.html');
   const code = s.slice(s.indexOf('/* ---------- transliteration'), s.indexOf('function textNodesForOp(){'));
   const F = vm.runInNewContext(code + ';({ lat2cyr, cyr2lat, toNewAlpha, toOldAlpha, fixApos })');
   const OLD = 'Oʻzbekiston, SHAHAR, Choʻl, togʻ', NEW = 'Özbekiston, ŞAHAR, Çöl, toğ', CYR = 'Ўзбекистон, ШАҲАР, Чўл, тоғ';

@@ -213,7 +213,7 @@ Vebdagi biror joy boshqa ikonka ola boshlasa ham sinov yiqiladi: qaysi joy qaysi
 yozilgan. Avval native ekranni moslang, keyin roʻyxatni.
 
 Tushunilmagan SVG (`transform`, `opacity`, `<g>` …) va boshqa yoʻl bilan qoʻyilgan rasm (`.svg` fayl, `mask`, CSSʼdagi `content` belgisi)
-taxmin qilinmaydi, sinov xato beradi. Muharrirning (`editor-src.html`) ikonkalari bu
+taxmin qilinmaydi, sinov xato beradi. Muharrirning (`web/editor-src.html`) ikonkalari bu
 yerda yoʻq: u veb dvigatelda qoladi.
 
 ## CSS bilan mosligi

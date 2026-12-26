@@ -744,7 +744,7 @@ test('at 100 % a button is as high as its words and its paddings, whatever font 
 /* On the page that `page` is: the test above on this file's page, and the last test of the file on the screens of phones. */
 async function wordsHigh() {
   await home();
-  /* The app's words are drawn with Golos Text, which comes with the app (assets/fonts): on the phone as here. The phone's own font
+  /* The app's words are drawn with Golos Text, which comes with the app (web/fonts): on the phone as here. The phone's own font
      draws them until a face has arrived, for letters Golos has not, and for file names in other scripts: Roboto on most phones, whose
      line is 16 px at 14 px where Golos has 17. A least height that is "the height at 100 %", measured with Golos and written for every
      size, made a button 1 px higher there. Such a number belongs behind data-text="smaller" (docs/large-text.md, "Below 100 %"). Arimo

@@ -18,7 +18,7 @@ data class WebSources(
     val index: String,
     /** The scripts web/\*.js by name: they hold the language menu's CSS and templates of HTML. */
     val scripts: Map<String, String>,
-    /** The text of editor-src.html. */
+    /** The text of web/editor-src.html. */
     val editor: String,
 )
 
@@ -51,7 +51,7 @@ class CssDrift(private val written: WebSources, private val kotlin: (name: Strin
     fun problems(): List<String> {
         problems.clear(); usedTokens.clear(); counts.clear()
         fun at100(file: String, text: String) = CssSp.at100(text) { problems += "$file: $it" }
-        web = WebSources(at100("web/index.html", written.index), written.scripts.mapValues { (f, s) -> at100("web/$f", s) }, at100("editor-src.html", written.editor))
+        web = WebSources(at100("web/index.html", written.index), written.scripts.mapValues { (f, s) -> at100("web/$f", s) }, at100("web/editor-src.html", written.editor))
         val menu = MENU.find(web.scripts.getValue("i18n-core.js"))?.groupValues?.get(1) ?: error("the language menu's CSS was not found")
         val css = styleSheets("web/index.html", web.index)
         rules = Css.parse(css) + Css.parse(menu)
@@ -473,7 +473,7 @@ class CssDrift(private val written: WebSources, private val kotlin: (name: Strin
 
     private fun editor(): Int {
         val css = Css.parse(web.editor.substringAfter("<style>").substringBefore("</style>"))
-        declaredElsewhere("editor-src.html", css)
+        declaredElsewhere("web/editor-src.html", css)
         val own = rootProperties(css)
         for ((name, value) in own) when {
             name in EDITOR_CUSTOM_PROPERTIES -> {}
