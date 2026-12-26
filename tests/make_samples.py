@@ -189,6 +189,11 @@ c.drawString(72, 400, 'Kelishuv ikki nusxada tuzildi')
 c.drawString(72, 370, 'Shahar hokimi')
 c.save()
 
+c = canvas.Canvas(out('kitob.pdf'))                        # a book: most of its pages are far from the screen
+for i in range(300):
+    c.drawString(72, 760, f'{i + 1}-sahifa'); c.showPage()
+c.save()
+
 c = canvas.Canvas(out('skaner.pdf'))                       # a "scan": a drawing only, no text
 c.rect(72, 600, 300, 120, fill=1)
 c.save()

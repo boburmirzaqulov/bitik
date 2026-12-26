@@ -39,11 +39,12 @@ lotin ↔ kirill oʻgirish, eski ↔ yangi alifboga oʻtkazish.
 | `build.sh`, `setup-libs.sh` | Veb qismi va relizni yigʻish; veb kutubxonalarni yuklash |
 | `docs/native-migration.md` | Native Kotlin + Jetpack Compose ilovaga bosqichma-bosqich oʻtish rejasi |
 
-Hozir foydalanuvchi koʻradigan interfeysning hammasi WebView ichida ishlaydi. U koʻrinishini oʻzgartirmasdan, qismma-qism native
-Kotlinʼga oʻtkazilmoqda: qarorlar, bosqichlar va ularning holati — [docs/native-migration.md](docs/native-migration.md).
-1-bosqichda poydevor qurildi (`core/` modullari): native komponentlar tayyor va veb asli bilan solishtirilgan, lekin hali
-birorta ekran almashtirilmagan. Roʻyxatlar va sozlamalar esa 3.13.0 dan beri native omborda: asosiy manba — ombor, sahifaning
-`localStorage` i uning nusxasi. Sozlamalar › Diagnostika ombor oʻzining diskdagi ikki fayliga mos kelishini koʻrsatadi.
+Interfeys koʻrinishini oʻzgartirmasdan, qismma-qism WebViewʼdan native Kotlinʼga oʻtkazilmoqda: qarorlar, bosqichlar va ularning
+holati — [docs/native-migration.md](docs/native-migration.md). 3.14.0 dan beri bosh sahifa, Sozlamalar, Diagnostika va birinchi
+ochilishdagi til oynasi native (Jetpack Compose, `feature/home`); hujjatlarni koʻrish va muharrir hali WebView ichida. Eski (veb) bosh
+sahifa bitta versiya davomida qoladi: Sozlamalar › Diagnostika › «Eski boş sahifa». Roʻyxatlar va sozlamalar 3.13.0 dan beri native
+omborda: asosiy manba — ombor, sahifaning `localStorage` i uning nusxasi. Diagnostika ombor oʻzining diskdagi ikki fayliga mos
+kelishini koʻrsatadi.
 
 ## Yigʻish
 

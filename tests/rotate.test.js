@@ -142,6 +142,22 @@ test('PDF: a page that is not drawn yet says so, from the moment the loading sig
   await page.context().close();
 });
 
+/* Each sign is a layer that turns for ever: with one on every sheet of a book the processor of a phone would never rest while it is read. */
+test('PDF: of a long document only the sheets about to be drawn have the sign, and at rest none has', { timeout: 120000 }, async () => {
+  const page = await app.open(browser, 'index.html');
+  await page.evaluate(() => {
+    window.__most = 0;
+    new MutationObserver(() => { window.__most = Math.max(window.__most, document.querySelectorAll('.pdfpage .spin').length); }).observe(document.querySelector('#vbody'), { childList: true, subtree: true });
+  });
+  await app.openFile(page, 'kitob.pdf');
+  const rests = () => page.waitForFunction(() => document.querySelector('.pdfpage canvas') && !document.querySelector('.pdfpage .spin') && !document.getAnimations().some(a => a.animationName === 'sp'), null, { timeout: 20000 });
+  await rests(); assert.equal(await page.evaluate(() => document.querySelectorAll('.pdfpage').length), 300);
+  await page.evaluate(() => { const v = document.querySelector('#vbody'); v.scrollTop = v.scrollHeight / 2; }); await page.waitForTimeout(400); await rests();
+  await turnLeft(page); await page.waitForTimeout(400); await rests();
+  const most = await page.evaluate(() => window.__most); assert.ok(most >= 1 && most <= 24, `${most} signs at once`);
+  await page.context().close();
+});
+
 test('PDF: search marks turn with the page', { timeout: 120000 }, async () => {
   const page = await app.open(browser, 'index.html');
   await app.openFile(page, 'qidiruv.pdf');
