@@ -22,7 +22,7 @@ const sample = name => path.join(SAMPLES, name);
 /* A minimal stand-in for the Android bridge: favourites can be listed, nothing else does anything. */
 const FAKE_BRIDGE = `window.BitikAndroid = new Proxy({}, { get: (t, k) =>
   k === 'favCheck' ? (json, cb) => setTimeout(() => window.bitikCb(cb, JSON.stringify(JSON.parse(json).map(() => true))), 5)
-  : k === 'openUri' ? () => '' : () => {} });`;
+  : k === 'openUri' ? () => '' : k === 'hasNewHome' ? () => true : () => {} });`;
 
 /**
  * Opens an app page in a fresh browser context (opts: before(context), touch, lang, bridge, seed, reducedMotion, viewport, colorScheme or dark).

@@ -20,9 +20,11 @@ lotin ↔ kirill oʻgirish, eski ↔ yangi alifboga oʻtkazish.
 | `web/i18n-dict.js`, `web/i18n-core.js` | Tarjimalar: manba til — oʻzbek lotin (yangi alifbo), kirill avtomatik hosil qilinadi |
 | `app/` | Android moduli: `build.gradle.kts`, R8 qoidalari (`proguard-rules.pro`), manifest va resurslar (`src/main/`) |
 | `app/src/main/java/`, `app/src/main/kotlin/` | Android qismining Java va Kotlin kodi: WebView, fayl koʻprigi, video pleyer, tanlanganlar |
+| `Front.kt`, `PhoneHome.kt`, `HomeLook.kt`, `WarmUp.kt` (`app/src/main/kotlin/`), `WebRoom.java` | Native bosh sahifa WebView ustida: qaysi biri oldinda, native ekranlar telefondan nima soʻraydi, eski (veb) bosh sahifa qachon chiqadi, orqadagi sahifa birinchi hujjatga qachon tayyorlanadi va unga hech kim (barmoq, klaviatura, TalkBack) yetmasligi. Eskisi yana bir versiya turadi: Diagnostikadagi «Eski boş sahifa» yoki yangisi ochilishda xato bilan yopilsa ([reja](docs/native-migration.md)) |
 | `core/i18n/` | Tarjimalar Kotlinʼda: lugʻat yigʻish vaqtida `web/i18n-dict.js` dan hosil qilinadi, lotin → kirill oʻgirish, sanalar. Android kerak emas (oddiy Kotlin/JVM) |
 | `core/rules/` | Bosh sahifa qoidalari, Android sinflarisiz: fayl turi, kunlar, qidiruv, nomlar, chegaralar, qaysi kichik rasm turishi mumkin, maʼlumotning ikki nusxasini birlashtirish. Sahifa javoblari bilan bir xil |
 | `core/design/` | Dizayn tizimi Jetpack Composeʼda: ranglar, shriftlar, oʻlchamlar, soyalar, ikonkalar (veb ilovaning oʻz SVGʼlaridan) va komponentlar (`components/`). Qiymatlar veb ilovaning CSSʼi bilan test orqali bogʻlangan. Batafsil: [core/design/README.md](core/design/README.md) |
+| `feature/home/` | Native bosh sahifa va Sozlamalar: `HomeScreen` (nom berish va amallar oynasi bilan), `SettingsScreen` (til menyusi va Diagnostika bilan), yangi foydalanuvchiga `LanguageScreen` (til tanlash), hammasining ustida bitta bildirishnoma joyi — `AppToasts`. Har biri bitta oʻzgarmas holatdan (`HomeState`, `SettingsState`) chiziladi va hodisa bilan javob beradi. `HomeModel` hodisalarni bajaradi: ombor bilan (`HomeStore`) oʻzi, telefon bilan `HomeHost` orqali. Hali ilovaga ulanmagan |
 | `core/data/` | Native ombor (Room): soʻnggi fayllar, tanlanganlar, oʻqish joylari, sozlamalar. 3.13.0 dan beri asosiy manba shu (`LibraryStore`); sahifaning `localStorage` i uning nusxasi |
 | `web/store.js` | Roʻyxatlar va sozlamalar native omborda: sahifa ochilishda undan oladi, oʻzgarishni unga yuboradi. Qolgan kod `localStorage` bilan ishlayveradi, bu kalitlar uchun unga `store.js` javob beradi |
 | `web/rarworker.js` | .rar arxivlar (RAR5 va RAR4), parolli va parolsiz: sarlavhalarni oʻqiydi, roʻyxatni tuzadi va shifrni ochadi, alohida oqimda; parol hech qayerga yozilmaydi. Siqilgan faylni `rarunpack.js` ochadi; har bir fayl arxivdagi nazorat yigʻindisi bilan solishtiriladi, mos kelmagani koʻrsatilmaydi. Sarlavhalari oxirigacha oʻqilmaydigan arxiv libarchive ga qoladi |
@@ -37,11 +39,12 @@ lotin ↔ kirill oʻgirish, eski ↔ yangi alifboga oʻtkazish.
 | `build.sh`, `setup-libs.sh` | Veb qismi va relizni yigʻish; veb kutubxonalarni yuklash |
 | `docs/native-migration.md` | Native Kotlin + Jetpack Compose ilovaga bosqichma-bosqich oʻtish rejasi |
 
-Hozir foydalanuvchi koʻradigan interfeysning hammasi WebView ichida ishlaydi. U koʻrinishini oʻzgartirmasdan, qismma-qism native
-Kotlinʼga oʻtkazilmoqda: qarorlar, bosqichlar va ularning holati — [docs/native-migration.md](docs/native-migration.md).
-1-bosqichda poydevor qurildi (`core/` modullari): native komponentlar tayyor va veb asli bilan solishtirilgan, lekin hali
-birorta ekran almashtirilmagan. Roʻyxatlar va sozlamalar esa 3.13.0 dan beri native omborda: asosiy manba — ombor, sahifaning
-`localStorage` i uning nusxasi. Sozlamalar › Diagnostika ombor oʻzining diskdagi ikki fayliga mos kelishini koʻrsatadi.
+Interfeys koʻrinishini oʻzgartirmasdan, qismma-qism WebViewʼdan native Kotlinʼga oʻtkazilmoqda: qarorlar, bosqichlar va ularning
+holati — [docs/native-migration.md](docs/native-migration.md). 3.14.0 dan beri bosh sahifa, Sozlamalar, Diagnostika va birinchi
+ochilishdagi til oynasi native (Jetpack Compose, `feature/home`); hujjatlarni koʻrish va muharrir hali WebView ichida. Eski (veb) bosh
+sahifa bitta versiya davomida qoladi: Sozlamalar › Diagnostika › «Eski boş sahifa». Roʻyxatlar va sozlamalar 3.13.0 dan beri native
+omborda: asosiy manba — ombor, sahifaning `localStorage` i uning nusxasi. Diagnostika ombor oʻzining diskdagi ikki fayliga mos
+kelishini koʻrsatadi.
 
 ## Yigʻish
 
@@ -83,7 +86,8 @@ bilan toʻxtaydi. `keys/` papkasi hech qachon repozitoriyga qoʻshilmaydi.
 
 Tayyor paketni `python3 tests/check_package.py Bitik-sinov.apk Bitik.aab` tekshiradi (Java, `git`, `ANDROID_HOME` dagi
 build-tools, .aab uchun bundletool kerak): paket nomi, minSdk/targetSdk va versiya; hech qanday ruxsat yoʻqligi;
-komponentlar va ularning `exported` qiymati; manifest bayroqlari; R8ʼdan keyin JS koʻprigi metodlari joyida ekani;
+komponentlar va ularning `exported` qiymati; manifest bayroqlari; R8ʼdan keyin JS koʻprigi metodlari va nomi bilan topiladigan
+sinflar (Room) joyida ekani, xato izidagi qator raqamlari manbadagidek ekani;
 sahifalar va ularning CSPʼsi; `.woff2`, `.wasm`, `.bcmap` fayllari siqilmagani; ortiqcha fayl, kalit yoki native kod
 yoʻqligi; APK hajmi (8 MB gacha); APK va AAB bitta yigʻishdan ekani. `assets/` dagi har bir fayl hisobga olinadi: oʻz
 fayllarimiz repozitoriydagi manbalar bilan, shriftlar git bilan, kutubxona fayllari esa `tests/assets.sha256` roʻyxati
@@ -94,6 +98,9 @@ oxirgi commit bilan bir xil boʻlishi kerak (commit qilinmagan oʻzgarish boʻls
 Tekshiruvning oʻzi `python3 tests/test_check_package.py Bitik-sinov.apk Bitik.aab` bilan sinaladi: u yuzga yaqin
 ataylab buzilgan paket yasaydi va har birini tekshiruv ushlashini talab qiladi.
 
+Har bir chiqarilgan `.aab` saqlanadi (repozitoriyda emas): jurnaldagi native ekranlarga oid xatoni faqat uning ichidagi xarita bilan oʻqib boʻladi
+([qanday oʻqiladi](docs/native-migration.md#modullar), «Jurnaldagi qatorni oʻqish»).
+
 ### Gradle va Android Studio
 
 Gradleʼni toʻgʻridan-toʻgʻri ham ishlatish mumkin (avval `./setup-libs.sh`; veb qismini Gradle oʻzi yigʻadi).
@@ -103,7 +110,7 @@ reliz imzolanmagan holda chiqadi. Debug APK boshqa kalit bilan imzolanadi, shuni
 ```bash
 ./gradlew :app:assembleDebug     # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:lintRelease       # Android lint
-./gradlew :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest    # modullarning oʻz sinovlari (qurilmasiz)
+./gradlew :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :feature:home:testDebugUnitTest :app:testDebugUnitTest    # modullarning oʻz sinovlari (qurilmasiz)
 ```
 
 Dizayn tizimidagi biror qiymat, ikonka yoki koʻrinish oʻzgarsa, rasmlarni qayta chizib, commit qiling (eski rasmlar avval
@@ -130,7 +137,7 @@ roʻyxatda yoʻq yoki mos kelmagan faylni Gradle rad etadi. `gradle/libs.version
 ```bash
 ./gradlew --gradle-user-home "$(mktemp -d)" --no-daemon --no-build-cache --rerun-tasks --continue --write-verification-metadata sha256 \
   help :app:bundleRelease :app:lintRelease :app:assembleDebug :app:lintDebug \
-  :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest \
+  :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :feature:home:testDebugUnitTest :app:testDebugUnitTest \
   :gallery:updateDebugScreenshotTestDefaultTestSuite :core:data:connectedDebugAndroidTest
 git diff gradle/verification-metadata.xml     # har bir yangi yozuvni koʻrib chiqing
 ```
@@ -198,17 +205,21 @@ npm test
 | `tests/i18n.test.js` | Kotlin tarjimalari veb bilan bir xil ekani: sahifaning oʻzi `tests/fixtures/i18n.tsv` ni hosil qiladi (har bir yozuv besh tilda, kirillga oʻgirish, sanalar, sonlar), `:core:i18n` sinovlari shu faylni kutadi. Lugʻat oʻzgarsa: `node tests/lib/i18n-fixture.js` |
 | `tests/design.test.js` | Dizayn tizimi brauzer bilan: matn qatorining eni va balandligi, ingichka chiziqlar, soyalar, bosilgan holat rangi Composeʼda ham vebdagidek |
 | `tests/icons.test.js` | Har bir ikonka va bayroq Composeʼda brauzerdagidek chizilishi (piksel boʻyicha), kichik oʻzgarish ham sezilishi |
-| `tests/store.test.js` | `web/store.js`: yangilanishdan keyingi birinchi ochilish (boʻsh bosh sahifa bir lahza ham koʻrinmaydi), `localStorage` toʻlgan, rad etilgan yozuv, ikki sahifa va eskirgan sahifa, ombor kechiksa yoki koʻprik xato bersa sahifa ishlayveradi; qoralama va xatolar jurnali omborga yuborilmaydi |
+| `tests/nativehome.test.js` | Sahifa native bosh sahifa ostida: hujjat ochildi va yopildi deb aytishi, oʻz bosh sahifasini koʻrsatmasligi, «Qaytariş» ni topshirishi, xatolar jurnalining nusxasi |
+| `tests/store.test.js` | `web/store.js`: yangilanishdan keyingi birinchi ochilish (boʻsh bosh sahifa bir lahza ham koʻrinmaydi), `localStorage` toʻlgan, rad etilgan yozuv, ikki sahifa va eskirgan sahifa, ombor kechiksa yoki koʻprik xato bersa sahifa ishlayveradi; til birinchi chizishdan toʻgʻri; qoralama va xatolar jurnali omborga yuborilmaydi |
 | `tests/stored.test.js` | Roʻyxat oʻqilmasa yoki yoʻq boʻlsa: tanlanganlarning shaxsiy nusxalari oʻchirilmaydi, buzilgan matn yangi yozuv ostida yoʻqolmaydi (`….bad` kaliti), sahifa ochilaveradi va hujjat ochadi. Native yarmi: `FavCopiesTest`, `LibraryStoreTest` |
 | `tests/data-parity.test.js` | Sahifa roʻyxatlarni qanday saralashi va tozalashi native ombor sinovlari kutgan javoblar bilan bir xil ekani (`core/data/src/test/resources/web-parity.json`) |
 | `tests/rules.test.js` | Bosh sahifa qoidalari Kotlinʼda ham sahifadagidek: sahifaning oʻz funksiyalari `tests/fixtures/rules.tsv` ni hosil qiladi, `:core:rules` sinovlari shu faylni kutadi. Qoida oʻzgarsa: `node tests/lib/rules-fixture.js` |
+| `tests/diag.test.js` | Diagnostika matni Kotlinʼda ham sahifadagidek: sahifaning oʻz funksiyalari `tests/fixtures/diag.tsv` ni hosil qiladi (oʻylab topilgan telefonlar va xatolar bilan), `:feature:home` sinovlari shu faylni kutadi. Matn oʻzgarsa: `node tests/lib/diag-fixture.js` |
+| `gallery` dagi `behaviour/` | Native ekranlar bosilganda va oʻzgarganda nima qilishi, qurilmasiz: qoʻshilgan tanlangan koʻrinadigan joyda turishi, ketayotgan faylni bosib boʻlmasligi, oxirgi fayl ketgach salomlashuv chiqishi, bildirishnoma ekran almashganda qolishi. Rasmlar bilan birga ishlaydi (`:gallery:updateDebugScreenshotTestDefaultTestSuite`); xato boʻlsa, rasm chizilmaydi va vazifa yiqiladi |
 | `tests/parity/` | Native komponent veb aslidek koʻrinishi (pastga qarang); `compare.test.js` — solishtirish vositasining oʻz sinovi |
 | `tests/textsize.test.js` | Katta shrift mexanizmi: har bir interfeys matni telefon bergan oʻlchamda, 100 % da hech narsa oʻrnatilmaydi, hujjatlar (PDF, Word, Excel, slayd, matn) 100 va 200 % da aynan bir xil, 200 % da saqlangan .docx, .xlsx, .html va .txt 100 % dagi bilan bir xil; manbada mexanizmni chetlab oʻtuvchi oʻlcham boʻlsa — xato. Android jadvallari: `tests/fixtures/font-scale.json` |
 | `tests/largetext-*.test.js` | Har bir ekran 85, 115–200 % da, 320 va 360 px da, besh tilda: matn kesilmagan, ustma-ust tushmagan, ekrandan chiqmagan, tugmalar kichraymagan (`home` — bosh sahifa, dialog, toast; `viewer` — hujjat ochiq paytdagi hamma narsa; `settings` — Sozlamalar, Diagnostika, litsenziyalar; `editor` — muharrir). 100 % dagi CSS matni 3.11.0 niki bilan, tanlangan holatlardagi elementlar oʻlchami telefon zichligida solishtiriladi |
 | `tests/archive-password.test.js` | Parolli arxivlar: RAR5, RAR4, ZIP, 7z; toʻgʻri va notoʻgʻri parol, aralash va buzilgan arxivlar, notoʻgʻri paroldan keyingi xabar, arxiv oʻqilayotganda orqaga qaytish, parolning hech qayerda qolmasligi; parolsiz .rar dagi, .zip va .7z dagi buzilgan yoki notoʻgʻri ochilgan fayl koʻrsatilmasligi; «solid» RAR4 va RAR5, 4 MB dan katta fayllar, libarchive toʻxtamay aylanadigan arxiv, bir xil nomli ikki fayl. Namunalar va ularning litsenziyasi: `tests/fixtures/rar/README.md` |
 | `tests/rarunpack.test.js` | `web/rarunpack.js` brauzersiz: RAR ning oʻzi siqqan arxivlar, filtrlar, RAR4 ning 4 MB lik va RAR5 ning oʻzgaruvchan oynasi, «solid» arxivni istalgan fayldan davom ettirish, eʼlon qilingan hajmdan ortiq bayt chiqmasligi, buzilgan maʼlumotda xato bilan (osilib qolmasdan) tugashi |
 | `tests/device/smoke.test.js` | Androidʼda (emulyatorda, pastga qarang): ishga tushish, boshqa ilovadan ochish (VIEW, SEND, MediaStore URI), Ortga chaqirgan ilovaga qaytishi, soʻnggi fayllar (Telegram vaqtinchalik fayli kirmasligi), HOME va qaytish, ekran burilishi, tizim ilovani fonda toʻxtatgandan keyin ochiq hujjatga qaytish (oʻz oynasida va boshqa ilova vazifasida), Sozlamalar va «Diagnostika» oynasi; crash/ANR yoʻqligi |
-| `tests/device/upgrade.test.js` | Foydalanuvchi maʼlumoti (emulyatorda): 3.12.5 dan va ombori yoʻq (3.11.0 dan oldingi) versiyadan yangilash, yozish paytida oʻldirish, oʻzbek kirill telefonda til, Android zaxirasidan tiklash |
+| `tests/device/native.test.js` | Native bosh sahifa: til oynasi, Sozlamalar, hujjat va qaytish, burish, jarayon oʻlimi, xotira soʻralganda muharrir, sahifa tayyor boʻlmasdan Back, sekin keladigan fayl, WebViewʼsiz telefon, TalkBack nimani eshitishi; eski bosh sahifaga oʻtish va qaytish, ochilishda xato bilan yopilsa eskisi chiqishi |
+| `tests/device/upgrade.test.js` | Foydalanuvchi maʼlumoti (emulyatorda): 3.12.5 dan, 3.13.0 dan va ombori yoʻq (3.11.0 dan oldingi) versiyadan toʻgʻridan-toʻgʻri native bosh sahifaga yangilash, tanlangan til va mavzu bilan, yozish paytida oʻldirish, oʻzbek kirill telefonda til (yangilanganda oʻzgarmaydi, yangi oʻrnatilganda kirillcha), Android zaxirasidan tiklash |
 | `tests/device/oldest.test.js` | Eng eski Androidʼda (7.0, API 24 emulyatori) ilovaning Android qismi: oʻrnatilishi, sinflarning eski tizimda yuklanishi, launcherdan va boshqa ilovadan (VIEW, SEND) ishga tushishi, toʻgʻri vazifaga (task) tushishi, Ortga, ekran burilishi; crash yoʻqligi. Sahifaning oʻzi bu yerda tekshirilmaydi (pastga qarang) |
 | `tests/device/start-time.js` | Ochilish vaqti (pastga qarang): sovuq ishga tushish va qaytish — bosh sahifa yoki PDF toʻliq koʻringuncha, ilova va WebView xotirasi, APK hajmi; boʻsh va toʻla ilovada; bitta yoki ikki versiya navbatma-navbat |
 | `tests/start-time.test.js` | Oʻsha oʻlchovning oʻz sinovi, telefonsiz: hisob-kitob, namunaviy roʻyxatlarning haqiqiy sahifaga tushishi, soxta telefonda (`fixtures/pretended-phone.sh`) toʻliq oʻlchov, haqiqiy telefonda ishlashdan bosh tortishi |
@@ -249,15 +260,16 @@ Ilova Android 7.0 dan (API 24) boshlab ishlaydi, shuning uchun CI shu APKʼni AP
 (`tests/device/run.sh oldest`). U yerdagi WebView 2016-yilniki va emulyatorda yangilanmaydi (haqiqiy Android 7 telefonida
 Play Marketʼdan yangisi keladi), u ilova sahifalarini ishga tushira olmaydi. Shuning uchun bu sinov faqat Android qismini
 tekshiradi: paket oʻrnatiladi, sinflar eski tizimda yuklanadi, ekranlar ochiladi va toʻgʻri vazifaga tushadi, Ortga va
-ekran burilishi ishlaydi, crash yoʻq. Kompilyator, R8 yoki kutubxona oʻzgarganda eski tizimda aynan shu buzilishi mumkin.
+ekran burilishi ishlaydi, crash yoʻq. Native bosh sahifaga WebView kerak emas, u shu yerda ham koʻriladi: Ortga, menyu, oyna, shrift. Kompilyator, R8 yoki kutubxona oʻzgarganda eski tizimda aynan shu buzilishi mumkin.
 
-- Ekran `uiautomator dump` bilan oʻqiladi: WebView sahifadagi matn va tugma nomlarini accessibility daraxtida beradi.
+- Ekranni ikkinchi kichik ilova oʻqiydi (`tests/device/reader/`, TalkBack oʻrnidagi xizmat): WebView sahifadagi matn va tugma nomlarini accessibility daraxtida beradi. U doim
+  ulangan turadi; `uiautomator dump` har qarashda ulanib-uziladi, WebView esa shunda baʼzan sahifaning bir qisminigina aytadi. `uiautomator` API 24 da va ochilish vaqtini oʻlchashda qoldi.
   Qaysi oyna ochiqligi va vazifalar `dumpsys activity` dan olinadi. Har bir kutish — muddatli soʻrov, qatʼiy `sleep` yoʻq.
 - Fayl ilovaga ikki yoʻl bilan beriladi: `tests/device/caller/` — faqat sinov uchun kichik ilova («boshqa ilova»:
   Telegram, fayl menejeri), namunani oʻz `content://` provayderidan oʻqish ruxsati bilan VIEW yoki SEND qilib yuboradi;
   yoki `adb push` + MediaStore URI + `am start --grant-read-uri-permission`.
 - Har bir ssenariydan oldin ilova toʻxtatiladi va maʼlumotlari tozalanadi (`pm clear`), oxirida logcatʼda
-  ilovaning crash yoki ANRʼi yoʻqligi tekshiriladi. Yiqilgan ssenariyning skrinshoti, `uiautomator` XML,
+  ilovaning crash yoki ANRʼi yoʻqligi tekshiriladi. Yiqilgan ssenariyning skrinshoti, ekran daraxti (XML),
   `dumpsys` va logcat `tests/device/out/failures/` ga yoziladi (CIʼda artefakt sifatida yuklanadi).
 - Interfeys tili tizim tiliga ergashadi; kutilgan yozuvlar shu til uchun `web/i18n-dict.js` dan olinadi.
 
@@ -266,7 +278,7 @@ Oʻz kompyuterida (emulyator yoki sinov telefoni `adb devices` da koʻrinib turs
 ```bash
 ./build.sh && python3 tests/make_samples.py
 tests/device/run.sh                           # ANDROID_SERIAL=... bir nechta qurilma boʻlsa
-tests/device/run.sh upgrade                   # faqat emulyatorda; eski versiya (3.12.5) `Bitik-old.apk` nomi bilan yonida tursin
+tests/device/run.sh upgrade                   # faqat emulyatorda; eski versiyalar yonida tursin: 3.12.5 `Bitik-old.apk`, 3.13.0 `Bitik-last.apk` nomi bilan
 ```
 
 Testlar Bitikni oʻchirib qayta oʻrnatadi va maʼlumotlarini tozalaydi, shuning uchun haqiqiy telefonda faqat
@@ -283,8 +295,9 @@ node tests/device/start-time.js --rounds 5 eski.apk yangi.apk  # ikki versiya na
 «Tayyor» — ekran oxirgi koʻrinishiga kelgan va boshqa oʻzgarmagan payt: qurilmaning oʻzida ekran ketma-ket suratga
 olinadi, shuning uchun bu son veb va native bosh sahifa uchun bir narsani anglatadi va eski versiyada ham oʻlchanadi. Natija —
 jadval (CIʼda ishning «Summary» sahifasida) va `tests/device/out/start-time.json`. Sonlar faqat bitta oʻlchov ichida
-solishtiriladi: CI mashinalari har xil. Ikki versiyani solishtirish uchun GitHubʼda «Start time of two versions»
-ish jarayoni qoʻlda ishga tushiriladi. Bu oʻlchov haqiqiy telefonda ishlamaydi (`BITIK_DEVICE_WIPE` ham yoqmaydi).
+solishtiriladi: CI mashinalari har xil. Toʻla roʻyxat bilan yana oʻlchanadi: soʻnggi faylni bosh sahifa chiqishi bilan va 10 soniyadan
+keyin bosib ochish, 10 soniyadan keyingi va fondagi xotira, dastlabki soniyalarda surilganda eng uzun kadr.
+Ikki versiyani solishtirish uchun GitHubʼda «Start time of two versions» ish jarayoni qoʻlda ishga tushiriladi. Bu oʻlchov haqiqiy telefonda ishlamaydi (`BITIK_DEVICE_WIPE` ham yoqmaydi).
 
 ## Litsenziya
 

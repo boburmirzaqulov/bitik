@@ -300,17 +300,17 @@ test('Diagnostika: the texts, the journal and the buttons at every size; a dialo
   await page.click('#diagBtn'); await page.waitForSelector('[data-sync]:not([hidden])', { timeout: 12000 });
   let m = await diagButtons(page);
   assert.ok(m.scrolls && m.buttons[2].t > m.dlg.b && near(m.journal, 96), 'this case is meant to be taller than the screen: ' + JSON.stringify(m));
-  assert.deepEqual(m.buttons.map(b => near(b.r, m.acts.r)), [true, true, true], 'each button on a line of its own, at the right');
-  await page.locator('.diag-acts [data-a="close"]').scrollIntoViewIfNeeded();
+  assert.deepEqual(m.buttons.map(b => near(b.r, m.acts.r)), [true, true, true, true], 'each button on a line of its own, at the right');
+  await page.locator('.diag-acts [data-a="home"]').scrollIntoViewIfNeeded();          // the way to the other home page: there for one version, and the last while it is
   m = await diagButtons(page);
-  assert.ok(m.buttons[2].b <= m.dlg.b + .6 && m.buttons[2].t >= m.dlg.t, 'the last button is inside the dialog after scrolling');
+  assert.ok(m.buttons[3].b <= m.dlg.b + .6 && m.buttons[3].t >= m.dlg.t, 'the last button is inside the dialog after scrolling');
   await page.click('.diag-acts [data-a="close"]');
   assert.equal(await page.locator('.dlg.diag').count(), 0);
   // at 100 % the buttons fill the line as before
   await L.setPhone(page, 1); await page.setViewportSize({ width: 600, height: HIGH }); await page.click('#diagBtn');
   m = await diagButtons(page);
-  assert.ok(near(m.buttons[0].l, m.acts.l) && near(m.buttons[2].r, m.acts.r) && near(m.buttons[0].t, m.buttons[2].t), JSON.stringify(m.buttons));
-  // and above it, when all three fit, they are one line at the right
+  assert.ok(near(m.buttons[0].l, m.acts.l) && near(m.buttons[3].r, m.acts.r) && near(m.buttons[0].t, m.buttons[3].t), JSON.stringify(m.buttons));
+  // and above it, when the three that stay fit, they are one line at the right
   await L.setPhone(page, 1.3);
   m = await diagButtons(page);
   assert.ok(m.buttons[0].l > m.acts.l + 1 && near(m.buttons[2].r, m.acts.r) && near(m.buttons[0].t, m.buttons[2].t), JSON.stringify(m.buttons));

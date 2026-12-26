@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Test-only: tells the tests what is on the screen, and stands for whoever hears it (TalkBack). An app of its own, because Android turns a service off
+     for good when its app is stopped, and the tests stop the caller. Never shipped; built by tests/device/build-caller.sh with a throwaway key. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="uz.bitik.devtest.reader">
+
+    <application android:label="Bitik test reader" android:allowBackup="false">
+        <!-- Android binds no service of an app that has never been started since it was installed: device.js starts this empty screen once -->
+        <activity android:name="android.app.Activity" android:exported="true" />
+        <service
+            android:name=".Reader"
+            android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/reader" />
+        </service>
+    </application>
+</manifest>

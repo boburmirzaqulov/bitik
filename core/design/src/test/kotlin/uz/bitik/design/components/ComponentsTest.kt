@@ -221,7 +221,7 @@ class ComponentsTest {
     // ---------- the switch row (the captures of switch-row-off: 360 dp at 2.625 at 100, 130 and 200 %; 394 dp at 3.25) ----------
     @Test fun `a switch row puts its texts and its switch where the browser does`() {
         with(Density(2.625f)) {
-            assertEquals(SwitchRowPlaces(text = 37, textRoom = 619, toggle = 688, toggleEnd = 824, toggleExact = 687.75f), switchRowPlaces(861))
+            assertEquals(SwitchRowPlaces(text = 37, textRoom = 619.5f, toggle = 688, toggleEnd = 824, toggleExact = 687.75f), switchRowPlaces(861))
             // 100 %: the label 48 px, a hint of one line 44.36; 168 px with the line of 2: texts from 34.18, the switch from 41
             val y = switchRowLines(48, 44.36f, border = 2, given = 168)
             assertEquals(listOf(168, 34, 87, 41, 125), listOf(y.height, y.label, y.hint, y.toggle, y.toggleEnd))
@@ -275,6 +275,7 @@ class ComponentsTest {
         // where the text begins in its pixel counts for every line: the second of a hint that begins at .3 is 49.47 + .3 further down
         assertEquals(listOf(0f, 1f), (0..1).map { lineShift(it, 49.47f, 49f, 41, begins = .3f) }); assertEquals(listOf(0f, 0f), (0..1).map { lineShift(it, 49.47f, 49f, 41) })
         // at 3 px per dp a line of 50.7 px has 1 px above its letters of 47, and 2 when it is made 51; a cover's name at 3.25 in the same way
+        assertEquals(listOf(-1f, -1f, 0f), (0..2).map { lineShift(it, 47.25f, 47f, 48) }, "lines lower than their letters: Compose does not draw the first one above the text")
         assertEquals(listOf(-1f, -1f, -2f), (0..2).map { lineShift(it, 50.7f, 51f, 47) }); assertEquals(-1f, lineShift(0, 48.75f, 49f, 47))
     }
 
@@ -337,5 +338,13 @@ class ComponentsTest {
     @Test fun `a name is as long as on the web`() {
         val html = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "web/index.html") }.first { it.isFile }.readText()
         assertEquals(NAME_MAX, Regex("""TITLE_MAX = (\d+)""").find(html)!!.groupValues[1].toInt())
+    }
+
+    /** `flex-wrap` of the small buttons: by their widths before rounding, and one too wide for a line has a line of its own. */
+    @Test fun `things go on in the next line where one has no room`() {
+        assertEquals(listOf(0..1, 2..2), wrapped(listOf(100f, 92f, 10f), 8f, 200f))
+        assertEquals(listOf(0..0, 1..2), wrapped(listOf(100f, 92.1f, 10f), 8f, 200f))
+        assertEquals(listOf(0..0, 1..1, 2..2), wrapped(listOf(10f, 300f, 10f), 8f, 200f))
+        assertEquals(emptyList(), wrapped(emptyList(), 8f, 200f))
     }
 }

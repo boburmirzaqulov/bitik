@@ -428,6 +428,31 @@ temporary	file:///telegram/8	false
 temporary	content://uz.bitik.muharrir/9	false
 temporary	 content://org.telegram/10	false
 temporary	x\ncontent://org.telegram/11	false
+folder		
+folder	content://d/1	
+folder	content://org.telegram.messenger.provider/media/1.pdf	
+folder	CONTENT://Org.TELEGRAM.x/2	
+folder	content://uz.bitik.muharrir.fav/00/a.pdf	00
+folder	content://org.challegram/3	
+folder	content://org.nekogram.x/4	
+folder	content://it.nekox/5	
+folder	content://org.telegram.plus.messenger/6	
+folder	content://com.plusXmessenger/6	
+folder	content://docs/telegram/7	
+folder	file:///telegram/8	
+folder	content://uz.bitik.muharrir/9	
+folder	 content://org.telegram/10	
+folder	x\ncontent://org.telegram/11	
+folder	content://uz.bitik.muharrir.fav/a-B_9/x.pdf	a-B_9
+folder	content://uz.bitik.muharrir.fav/a	
+folder	content://uz.bitik.muharrir.fav/a/	a
+folder	content://uz.bitik.muharrir.fav/a/b/c	
+folder	content://uz.bitik.muharrir.fav//x	
+folder	content://uz.bitik.muharrir.fav/../x	
+folder	content://uz.bitik.muharrir.fav/a b/x	
+folder	content://uz.bitik.muharrir.fav/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+folder	content://uz.bitik.muharrir.fav/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x	
+folder	content://uz.bitik.muharrir.fav	
 key	a.pdf	5	\N	a.pdf|5
 key	a.pdf	0		a.pdf|0
 key	a.pdf	\N	\N	a.pdf|0

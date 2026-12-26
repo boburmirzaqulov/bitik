@@ -1,6 +1,7 @@
 'use strict';
 /* Drives an Android device or emulator from the host with adb only: no instrumentation APK.
-   The screen is read through `uiautomator dump`, which includes the WebView's accessibility tree
+   The screen is read through tests/device/reader, an accessibility service that stays connected, or where there is none (API 24) through
+   `uiautomator dump`; both include the WebView's accessibility tree
    (page text, button labels); the activity stack through `dumpsys activity`. Every wait polls with a deadline. */
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -12,13 +13,21 @@ const MAIN = PKG + '/.MainActivity';
 const OPEN = PKG + '/.OpenActivity';
 const CALLER_PKG = 'uz.bitik.devtest';
 const CALLER = CALLER_PKG + '/.Caller';
+const READER_PKG = CALLER_PKG + '.reader';
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 const OUT = path.resolve(__dirname, '..', 'out');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function adb(args, { timeout = 60000, allowFail = false, binary = false } = {}) {
-  const r = spawnSync('adb', args, { encoding: binary ? 'buffer' : 'utf8', timeout, maxBuffer: 256 << 20 });
+  const run = () => spawnSync('adb', args, { encoding: binary ? 'buffer' : 'utf8', timeout, maxBuffer: 256 << 20 });
+  let r = run();
+  // A busy emulator drops the line for a moment now and then. adb says so before it has run anything, so the same command can follow once the line is back.
+  if (!r.error && r.status !== 0 && /^(adb|error): device offline\s*$/m.test(String(r.stderr))) {
+    console.log(`# adb: the emulator was offline for a moment (${args[0]})`);
+    spawnSync('adb', ['wait-for-device'], { timeout: 60000 });
+    r = run();
+  }
   if (r.error) throw new Error(`adb ${args.join(' ')}: ${r.error.message}`);
   if (r.status !== 0 && !allowFail) throw new Error(`adb ${args.join(' ')} exited ${r.status}: ${String(r.stderr || r.stdout).trim()}`);
   return binary ? r.stdout : String(r.stdout).replace(/\r\n/g, '\n');
@@ -39,7 +48,7 @@ async function waitFor(what, fn, { timeout = 30000, interval = 400, show = v => 
 /** A falsy poll result that still carries what was seen, for the timeout message. */
 class Miss { constructor(seen) { this.seen = seen; } }
 
-/* ---------------- screen (uiautomator) ---------------- */
+/* ---------------- screen ---------------- */
 
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const unxml = s => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e) => e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : +e.slice(1)) : (ENT[e] ?? m));
@@ -48,6 +57,9 @@ class Screen {
   constructor(xml) {
     this.xml = xml;
     this.nodes = [];
+    this.focus = unxml((xml.match(/<hierarchy focus="([^"]*)"/) || [])[1] || '');          // what the reader stands on
+    /** The phone's keyboard is there, also while it goes: it takes the Back key until it has gone. */
+    this.keyboard = /<hierarchy [^>]*keyboard="true"/.test(xml);
     for (const m of xml.matchAll(/<node\b([^>]*?)\/?>/g)) {
       const a = {};
       for (const [, k, v] of m[1].matchAll(/([\w-]+)="([^"]*)"/g)) a[k] = unxml(v);
@@ -79,7 +91,9 @@ class Screen {
 const ci = str => new RegExp('^' + str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'iu');
 
 /** One accessibility snapshot of the screen, or null while the UI is not idle enough to dump. */
+let listens = false;          // the reader is on; uiautomator must not run then, Android disconnects the services for it
 function screen() {
+  if (listens) return look();
   try {
     const msg = sh('uiautomator dump /sdcard/bitik-ui.xml', { allowFail: true, timeout: 30000 });
     if (!/dumped to/i.test(msg)) return null;                 // e.g. "could not get idle state": try again
@@ -89,6 +103,37 @@ function screen() {
     return null;                                              // a hung dump timed out: the caller's deadline decides
   }
 }
+
+/** What the reader answers, once it answers the same twice, 0.3 s apart: a sheet that is still sliding in, or grows by an answer that comes later, would be tapped beside the mark. That is
+ *  longer than any movement of the app's, for a page tells the reader at once where a thing will be, not where it is. kept: from its memory, as TalkBack; stand: it goes there first (Reader.java). */
+function look({ kept = false, stand = '' } = {}) {
+  const how = (kept ? ' --ez kept true' : '') + (stand ? ` --es stand '${stand.replace(/'/g, `'\\''`)}'` : '');
+  let last = null;
+  for (let i = 0; i < 6; i++) {
+    const m = sh((i ? 'sleep 0.3; ' : '') + 'am broadcast -f 0x10000000 -a uz.bitik.devtest.LOOK' + how, { allowFail: true, timeout: 30000 }).match(/data="(<hierarchy[\s\S]*<\/hierarchy>)"/), xml = m && m[1];
+    if (xml && xml === last) break;
+    last = xml;
+  }
+  return last && new Screen(last);
+}
+const readerLog = () => sh('logcat -d -v raw -s BitikReader:I', { allowFail: true }).split('\n');
+/** Once after it was installed: until then Android takes it for a stopped app, whose services it does not bind. */
+const startReader = () => sh(`am start -W -n ${READER_PKG}/android.app.Activity; input keyevent KEYCODE_HOME`);
+/** Turns the reader on (it must be installed) or off: a phone where TalkBack is on, or not. */
+async function readerOn() {
+  readerOff();
+  const had = readerLog().filter(l => l === 'listens').length, name = READER_PKG + '/.Reader';
+  await waitFor('the reader to listen', () => {
+    if (readerLog().filter(l => l === 'listens').length > had) return true;
+    // just after the installation Android may put its own list back, without the reader: then once more
+    if (!sh('settings get secure enabled_accessibility_services', { allowFail: true }).includes(READER_PKG)) sh(`settings put secure enabled_accessibility_services ${name}; settings put secure accessibility_enabled 1`);
+    return new Miss(sh(`dumpsys package ${READER_PKG} | grep -o 'stopped=[a-z]*'; settings get secure enabled_accessibility_services; dumpsys accessibility | grep -E '(Bound|Enabled|Crashed) services'`, { allowFail: true }));
+  }, { interval: 1000 });
+  listens = true;
+}
+function readerOff() { listens = false; sh('settings put secure accessibility_enabled 0; settings delete secure enabled_accessibility_services', { allowFail: true }); }
+/** What web pages have said by themselves since the log was cleared: the types of the events. */
+const webSaid = () => readerLog().filter(l => l.startsWith('web ')).map(l => l.slice(4));
 
 /** Waits until pred(screen) holds; returns that screen. */
 function waitScreen(what, pred, opts = {}) {
@@ -135,7 +180,9 @@ function pidof(pkg) {
 }
 
 const home = () => sh('input keyevent KEYCODE_HOME');
-const back = () => sh('input keyevent KEYCODE_BACK');
+/** Back at a person's pace, when nothing on the screen moves any more. A page hears a tap later than it hears Back: a tap goes through its queue of touches first, so with a Back a few
+ *  hundredths of a second behind it on a busy machine, Back closes the menu and the tap on its row is lost (seen in CI). Whoever wants to be quick sends the key itself. */
+const back = () => { if (listens) look(); sh((listens ? '' : 'sleep 0.4; ') + 'input keyevent KEYCODE_BACK'); };
 /** Starts an app exactly as the launcher icon does (brings its task to the front if it exists). */
 const launchCmd = component => `am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n ${component}`;
 const launch = component => sh(launchCmd(component));
@@ -236,10 +283,13 @@ async function backBeforeReady(cmd) {
 const clearLog = () => adb(['logcat', '-b', 'all', '-c'], { allowFail: true });
 const readLog = () => adb(['logcat', '-b', 'all', '-d', '-v', 'threadtime'], { allowFail: true, timeout: 60000 });
 
+/** Android asks an app in the background for memory. It asks each process only for more than the last time: BACKGROUND, then MODERATE, then COMPLETE. */
+const trim = (pkg, level = 'BACKGROUND') => waitFor('Android to pass on that memory is short', () => { const out = sh(`am send-trim-memory ${pkg} ${level} 2>&1`, { allowFail: true }); return !/rror|xception/.test(out) || new Miss(out.slice(0, 200)); }, { interval: 1000 });
+
 /** How often an activity of the app was created since the scenario began (event log: wm_on_create_called, logged
- *  by the app's own process). A relaunch after a configuration change or process death creates it again. */
+ *  by the app's own process; before Android 9 only the system said so, under other names). A relaunch after a configuration change or process death creates it again. */
 function creations(activity, log = readLog()) {
-  const re = new RegExp(`wm_on_create_called: \\[\\d+,${PKG.replace(/\./g, '\\.')}\\.${activity},`);
+  const pk = PKG.replace(/\./g, '\\.'), re = new RegExp(`wm_on_create_called: \\[\\d+,${pk}\\.${activity},|am_(restart|relaunch|relaunch_resume)_activity: \\[[^\\]]*,${pk}/\\.${activity}\\]`);
   return log.split('\n').filter(l => re.test(l)).length;
 }
 
@@ -278,8 +328,8 @@ function capture(name, log) {
 /** Everything here reinstalls Bitik and clears its data: the callers must know that no real phone is on the cable. */
 const isEmulator = () => sh('getprop ro.kernel.qemu').trim() === '1' || sh('getprop ro.boot.qemu').trim() === '1';
 
-/** callerApk may be left out by a test that needs no other app to send a file. */
-async function prepareDevice({ bitikApk, callerApk }) {
+/** callerApk may be left out by a test that needs no other app to send a file. readerApk: from now on the screen is read through the reader. */
+async function prepareDevice({ bitikApk, callerApk, readerApk }) {
   adb(['wait-for-device'], { timeout: 180000 });
   await waitFor('boot completed', () => sh('getprop sys.boot_completed', { allowFail: true }).trim() === '1', { timeout: 300000, interval: 2000 });
   await waitFor('package manager', () => /package:/.test(sh('pm path android', { allowFail: true })), { timeout: 120000, interval: 2000 });
@@ -287,6 +337,7 @@ async function prepareDevice({ bitikApk, callerApk }) {
   if (!isEmulator() && process.env.BITIK_DEVICE_WIPE !== '1') {
     throw new Error('This is not an emulator: the tests uninstall Bitik and clear its data. Set BITIK_DEVICE_WIPE=1 to allow it on this device.');
   }
+  readerOff();
   for (const k of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) sh(`settings put global ${k} 0`);
   // A busy first boot often leaves "Pixel Launcher isn't responding" on screen; such dialogs would cover the app.
   // Crashes and ANRs are still caught from the log (problems()).
@@ -301,8 +352,9 @@ async function prepareDevice({ bitikApk, callerApk }) {
     await sleep(1000);
   }
   // reinstall from scratch: an installed copy signed with another key could not be updated
-  for (const p of [PKG, CALLER_PKG]) adb(['uninstall', p], { allowFail: true });
-  for (const apk of [bitikApk, callerApk]) if (apk) adb(['install', '-r', apk], { timeout: 180000 });
+  for (const p of [PKG, CALLER_PKG, READER_PKG]) adb(['uninstall', p], { allowFail: true });
+  for (const apk of [bitikApk, callerApk, readerApk]) if (apk) adb(['install', '-r', apk], { timeout: 180000 });
+  if (readerApk) { startReader(); await readerOn(); }
   homeComponent = sh('cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME', { allowFail: true }).trim().split('\n').pop();
   if (!/^[\w.]+\/[\w.$]+$/.test(homeComponent)) {            // an old system cannot be asked: Home shows which one it is
     home();
@@ -359,5 +411,5 @@ function ui(uz, locale) {
 module.exports = {
   Screen, ci, PKG, MAIN, OPEN, CALLER_PKG, CALLER, OUT, sleep, adb, sh, waitFor, Miss, screen, waitScreen, tap, resumed, waitResumed, activities, pidof,
   home, back, launch, launchCmd, viewCmd, backBeforeReady, forceStop, killInBackground, launcher, rotate, setFontScale, density, sendFromCaller, mediaUri, viewFromShell,
-  clearLog, readLog, creations, problems, appLog, appNotes, capture, isEmulator, prepareDevice, reset, ui
+  look, startReader, readerOn, readerOff, webSaid, trim, clearLog, readLog, creations, problems, appLog, appNotes, capture, isEmulator, prepareDevice, reset, ui
 };

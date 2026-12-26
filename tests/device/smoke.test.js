@@ -6,16 +6,18 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const d = require('./lib/device');
+const native = require('./lib/nativehome');
 const { PKG, MAIN, OPEN, CALLER } = d;
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const BITIK_APK = process.env.BITIK_APK || path.join(ROOT, 'Bitik-sinov.apk');
-const CALLER_APK = process.env.CALLER_APK || path.join(__dirname, 'out', 'caller.apk');
+const CALLER_APK = process.env.CALLER_APK || path.join(__dirname, 'out', 'caller.apk'), READER_APK = path.join(__dirname, 'out', 'reader.apk');
 const VERSION = fs.readFileSync(path.join(ROOT, 'version.properties'), 'utf8').match(/^VERSION_NAME=(\S+)/m)[1];
-let env;
+let env, p;
 const ui = uz => d.ui(uz, env.locale);
 
-/* Bitik's screens, as the accessibility tree shows them. The viewer shows the file name in its top bar. The home
+/* Bitik's screens, as the accessibility tree shows them. The home page and Settings are native ones (what is theirs alone is in native.test.js) with the same words as the
+   old ones, the page's own, which are there for one more version: the scenarios that say so begin with those. The viewer shows the file name in its top bar. The home
    page, on first run and with files, has the floating "Fayl oçiş" button at the bottom and the settings button (an
    icon: found by its aria-label) at the top; neither exists while the viewer or Settings show (hidden elements are
    not exposed). Settings: its rows; "Fayl oçiş" is gone. */
@@ -55,7 +57,7 @@ async function openInMain(file, done) {
   await d.waitScreen(`${file} in the viewer`, done);
   d.back();
   await d.waitResumed(CALLER);
-  d.launch(MAIN);
+  await p.enter();
   const s = await d.waitScreen(`${file} in the recent list`, s => isHome(s) && s.onScreen(fileRow(s, file)));
   d.tap(s, fileRow(s, file));
   await d.waitScreen(`${file} reopened from the recent list`, done);
@@ -65,14 +67,16 @@ async function openInMain(file, done) {
 }
 
 before(async () => {
-  for (const f of [BITIK_APK, CALLER_APK]) assert.ok(fs.existsSync(f), `missing ${f} (see tests/device/run.sh)`);
-  env = await d.prepareDevice({ bitikApk: BITIK_APK, callerApk: CALLER_APK });
+  for (const f of [BITIK_APK, CALLER_APK, READER_APK]) assert.ok(fs.existsSync(f), `missing ${f} (see tests/device/run.sh)`);
+  env = await d.prepareDevice({ bitikApk: BITIK_APK, callerApk: CALLER_APK, readerApk: READER_APK });
+  p = native.pages(env.locale);
   console.log(`# device: API ${env.sdk}, WebView ${env.webview}, locale ${env.locale}, launcher ${env.launcher}`);
 });
 
-after(async () => { try { await d.rotate(0, { display: false }); } catch {} try { await d.setFontScale(1); } catch {} });
+after(async () => { d.readerOff(); try { await d.rotate(0, { display: false }); } catch {} try { await d.setFontScale(1); } catch {} });
 
-scenario('cold start shows the home page (first run), Settings open from it and Back returns', async () => {
+scenario('the old home page: a cold start shows it (first run), Settings open from it and Back returns', async () => {
+  native.oldHome();
   const out = d.launch(MAIN);
   assert.match(out, /Status: ok/);
   const s = await d.waitScreen('the home page', isHome);
@@ -137,7 +141,8 @@ scenario('Back from a file opened from the shell leaves Bitik (no home page left
   await d.waitFor('no Bitik activity left', () => d.activities(PKG).length === 0 || new d.Miss(JSON.stringify(d.activities(PKG))));
 });
 
-scenario('Back before the page is ready: from the icon Bitik goes to the background and comes back with its home page', async () => {
+scenario('the old home page: Back before it is ready leaves Bitik in the background, and it comes back with its home page', async () => {
+  native.oldHome();
   await d.backBeforeReady(d.launchCmd(MAIN));
   await d.waitResumed(d.launcher());
   const pid = d.pidof(PKG);
@@ -285,8 +290,8 @@ scenario('font size: changed while a file from another app is on the screen; a s
     await d.waitResumed(OPEN);
     assert.equal(d.creations('OpenActivity'), 1, 'configChanges: the font size does not recreate the file screen');
     const notes = textNotes().length;
-    d.launch(MAIN);                                   // Bitik's own icon: its home page, a new page of its own
-    await d.waitScreen('the home page', isHome);
+    await p.enter();                                  // Bitik's own icon: its home page, and behind it a new page
+    await d.waitFor('the new page', () => textNotes().length > notes || new d.Miss(show(fontNotes())), { timeout: 30000, interval: 700 });
     assert.deepEqual([...new Set(textNotes().slice(notes))], [textNote(1.3)], 'the new page was told the same');
   } finally {
     await d.setFontScale(1);
@@ -344,7 +349,8 @@ scenario('process death: a file opened from another app comes back in that app\'
   await d.waitFor('no Bitik activity left', () => d.activities(PKG).length === 0 || new d.Miss(JSON.stringify(d.activities(PKG))));
 });
 
-scenario('Diagnostika: Settings › Diagnostika shows the phone\'s details; Back closes the sheet, Back again returns home', async () => {
+scenario('the old home page: Settings › Diagnostika shows the phone\'s details; Back closes the sheet, Back again returns home', async () => {
+  native.oldHome();
   d.launch(MAIN);
   const h = await d.waitScreen('the home page', s => isHome(s) && s.onScreen(s.find(ui('Sozlamalar'))));
   d.tap(h, h.find(ui('Sozlamalar')));
@@ -442,8 +448,8 @@ scenario('the lists are in the store: after starring and renaming, and in a new 
     return new d.Miss(s.toString());
   }, { interval: 1200 });
   d.sh('input text Shartnoma7');
-  await tapOn('the new name alone in the field, the button in reach', 'Saqlaş', s => s.has(/^Shartnoma7\b/));
-  await d.waitScreen('the new name in the top bar', s => s.has('Shartnoma7') && !s.has(ui('Saqlaş')));
+  await tapOn('the new name alone in the field, the button in reach', 'Saqlaş', s => s.has(/^Shartnoma7\b/) && s.keyboard);
+  await d.waitScreen('the new name in the top bar, and no keyboard that would take Back', s => s.has('Shartnoma7') && !s.has(ui('Saqlaş')) && !s.keyboard);
   d.back();
   await d.waitScreen('the favourite on the shelf', s => isHome(s) && s.has({ contains: 'Shartnoma7' }));
   const first = await counts();

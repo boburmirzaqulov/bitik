@@ -153,7 +153,8 @@ three behaviours: 13 (7-13), 14, 15 (15 and 16). `FontScaleFixtureTest` holds Co
 answer that the Android side gives the page.
 Parity: `node tests/parity/run.js` compares every native piece with text at 100 % and 130 %; `--large-text` adds 200 % (both sides with the
 sizes of Android 15 and later; the run says so), `--phone` adds the owner's phone (394 dp at 3.25 px per dp) and 360 dp at 3 at 100 %, for
-every piece, and both together also 130 and 200 % on those two phones: 772 pairs, the run of CI. Not compared: Android 7-14's sizes, 320 dp, other
+every piece, and both together also 130 and 200 % on those two phones: 941 pairs, the run of CI. The home page and Settings as a whole (`screen-…`) are among them,
+at 130 and 200 % and, with both options, at 200 % also on 320 and 800 dp. Not compared: Android 7-14's sizes, single pieces at 320 dp, other
 languages at larger text. There only the layout is checked, without the web (`LargeTextCheck` in the gallery: nothing cut, nothing on top of another).
 
 On a device (`tests/device`, CI: API 35 and API 24): the name in the viewer's bar grows and the document under it does not; a change in

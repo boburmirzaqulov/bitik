@@ -31,6 +31,7 @@ import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.BitikType
 import uz.bitik.design.bitikShadow
+import uz.bitik.design.browserAscent
 import uz.bitik.design.icons.BitikIcon
 import uz.bitik.design.icons.BitikIcons
 import kotlin.math.max
@@ -54,6 +55,9 @@ fun OpenFileButton(text: String, onClick: () -> Unit, modifier: Modifier = Modif
     val colors = BitikTheme.colors
     val shape = BitikTheme.shapes.fab
     val larger = LocalDensity.current.isTextLarger
+    // as wide as a browser counts it, for the row of buttons that hangs from the right edge: a text's own width is rounded up
+    val words = exactWidth(text, BitikTheme.type.fab.browserAscent())
+    val wide = with(LocalDensity.current) { (openFileTextStart() + words).toDp() } + BitikDimens.Home.fabOpenPaddingEnd
     Layout(
         content = {
             BitikIcon(BitikIcons.HomeOpen, tint = colors.onFabOpen, size = BitikDimens.Icon.fab)
@@ -63,6 +67,7 @@ fun OpenFileButton(text: String, onClick: () -> Unit, modifier: Modifier = Modif
             else CutText(text, BitikTheme.type.fab, color = colors.onFabOpen)
         },
         modifier = modifier
+            .exactly(wide)
             .focusRing(shape)
             // pressed, all that follows shrinks: shadow and background too
             .clickable(interactionSource, BitikPress.fab, role = Role.Button, onClick = onClick)

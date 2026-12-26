@@ -845,6 +845,12 @@ def library_bridge(w, allow=''):
     return [apk], {'guard': w.other_guard(allow)}
 
 
+def more_code(w, name, body):
+    """One more class in a dex of its own, as if a library or a new line of code had brought it."""
+    package, cls = name.rsplit('.', 1)
+    return [w.build_apk(add={w.next_dex(): w.compile({name.replace('.', '/') + '.java': OBJECT % (package, cls, body)})})]
+
+
 def startup(w, provider_extra, receiver_extra, more):
     dex = w.compile({n.replace('.', '/') + '.java': OBJECT % (*n.rsplit('.', 1), '') for n in (STARTUP, INSTALLER)})
     packages = w.with_manifest(add(STARTUP_XML % provider_extra + INSTALLER_XML % receiver_extra), more=[STARTUP, INSTALLER, *more], dex=dex)
@@ -1106,7 +1112,7 @@ CASES = [
          lambda w: ([w.apk], {'guard': w.other_guard(sources={BRIDGE_JAVA: lambda s: s.replace('@JavascriptInterface', '')})})),
     Case('a method in the dex that the sources do not have', {'JavaScript bridge': 'is not in the sources'},
          lambda w: ([w.apk], {'guard': w.other_guard(sources={BRIDGE_JAVA: lambda s: s.replace('@JavascriptInterface', '', 1)})})),
-    Case('one overload missing', {'JavaScript bridge': 'Bridge.ready() from'},
+    Case('one overload missing', {'JavaScript bridge': 'Bridge.ready() from', 'code found by name': 'Bridge.ready() begins at line'},
          lambda w: ([w.apk], {'guard': w.other_guard(sources={BRIDGE_JAVA: lambda s: s.replace(
              '@JavascriptInterface\n', '@JavascriptInterface public void ready(int x) {}\n@JavascriptInterface\n', 1)})})),
     Case('an anonymous bridge missing, though Bridge has a method of that name', {'JavaScript bridge': '(anonymous).ready()'},
@@ -1120,9 +1126,27 @@ CASES = [
          shows='is size-WZ4Q5Ns() in the dex: Kotlin renamed it'),
     Case('review B6: a library with a bridge of its own', {'JavaScript bridge': 'com.adsdk.web.JsApi.postMessage() of a library'}, library_bridge),
     Case('B6: allowed after review', {}, lambda w: library_bridge(w, "LIBRARY_BRIDGES.add('com.adsdk.web.JsApi')")),
+
+    # -- code found by name, and what the build leaves out of the libraries
+    Case('the class that Room makes from its name is gone', {'code found by name': 'uz.bitik.data.BitikDatabase_Impl is not in the dex'},
+         lambda w: [w.build_apk(change=w.renamed('Luz/bitik/data/BitikDatabase_Impl;')[0])]),
+    Case('... or its constructor is', {'code found by name': 'com.lib.Hidden has no public constructor in the dex'},
+         lambda w: (more_code(w, 'com.lib.Hidden', 'private Hidden() {}'), {'guard': w.other_guard("MADE_BY_NAME['com.lib.Hidden'] = 'x'")})),
+    Case('a list of services with a class that is not there', {'code found by name': 'META-INF/services/com.lib.Service names com.lib.Gone, which is not in the dex'},
+         lambda w: [w.build_apk(add={'META-INF/services/com.lib.Service': b'# a note\ncom.lib.Gone\n'})]),
+    Case('code that walks along a Path, without its native library', {'code found by name': 'needs libandroidx.graphics.path.so'},
+         lambda w: more_code(w, guard.PATH_WALKER[0], '')),
+    Case('code that needs the permission AndroidX would have declared', {'code found by name': 'throws on Android 7 to 12'},
+         lambda w: more_code(w, 'com.lib.Receivers', 'public String of(String p) { return p + ".%s"; }' % guard.RECEIVER_PERMISSION)),
+    Case('R8 has replaced the name of a source file', {'code found by name': 'does not say from which source file uz.bitik.muharrir.MainActivity'},
+         lambda w: [w.build_apk(change=w.renamed('MainActivity.java')[0])]),
+    Case('other line numbers than in the sources', {'code found by name': 'stack traces in the journal would be wrong'},
+         lambda w: ([w.apk], {'guard': w.other_guard(sources={BRIDGE_JAVA: lambda s: '\n' * 40 + s})}), shows='begins at line'),
+    Case('the speed profile is not that of the AAB', {'AAB contents': 'not from one build: assets/dexopt/baseline.prof'},
+         lambda w: [w.build_apk(change={'assets/dexopt/baseline.prof': b'x'}), w.aab]),
     Case('the bridge in a later dex file', {}, lambda w: [two_dex(w, w.compile({'com/lib/Tiny.java': OBJECT % ('com.lib', 'Tiny', '')}))]),
-    Case('a gap between the dex files', {'components': 'without gaps', 'JavaScript bridge': LATER},
-         lambda w: [w.build_apk(add={'classes%d.dex' % (len(w.dex) + 2): next(iter(w.dex.values()))})]),
+    Case('a gap between the dex files', {'components': 'without gaps', 'code found by name': LATER, 'JavaScript bridge': LATER},
+         lambda w: [w.build_apk(add={'classes%d.dex' % (len(w.dex) + 2): w.compile({'com/lib/Tiny.java': OBJECT % ('com.lib', 'Tiny', '')})})]),
 
     # -- storage and contents
     Case('one font compressed', {'storage': '1 of '}, lambda w: [w.build_apk(method={w.font: zipfile.ZIP_DEFLATED})], shows='*.woff2 compressed'),
@@ -1145,7 +1169,7 @@ CASES = [
     Case('review C3: key material', {'contents': 'KEY MATERIAL', 'asset sources': 'unaccounted for'},
          with_extra({n: b'x' for n in ('assets/upload.jks', 'assets/keystore.properties', 'assets/upload.bks', 'assets/key.der', 'assets/parol.txt')}),
          shows='assets/upload.jks, assets/keystore.properties, assets/upload.bks, assets/key.der, assets/parol.txt: KEY MATERIAL'),
-    Case('two entries with one name', {'identity': 'Duplicate entries', 'JavaScript bridge': 'more than once: classes.dex', 'signature': 'apksigner failed',
+    Case('two entries with one name', {'identity': 'Duplicate entries', 'code found by name': LATER, 'JavaScript bridge': 'more than once: classes.dex', 'signature': 'apksigner failed',
                                        **{t: LATER for t in (*MANIFEST_CHECKS, 'web assets', 'storage', 'contents')}}, lambda w: [w.doubled()]),
     Case('the size limit', {'size': 'over the limit'}, lambda w: [w.apk, '--max-apk-mb', '0.1']),
 
@@ -1306,12 +1330,12 @@ CASES = [
     Case('good bundle, no bundletool', {'AAB manifest': '--no-bundletool skips this check on purpose'}, lambda w: ([w.apk, w.aab], without_bundletool(w))),
     Case('--no-bundletool: skipped and said so', {'AAB manifest': 'SKIPPED, not checked: switched off'}, lambda w: ([w.apk, w.aab, '--no-bundletool'], without_bundletool(w)),
          code=0, shows='1 skipped'),
-    Case('no Android SDK', {'identity': 'aapt2 not found', 'JavaScript bridge': 'dexdump not found', 'components': LATER, 'version': LATER, 'permissions': LATER,
+    Case('no Android SDK', {'identity': 'aapt2 not found', 'code found by name': LATER, 'JavaScript bridge': 'dexdump not found', 'components': LATER, 'version': LATER, 'permissions': LATER,
                             'manifest flags': LATER, 'asset sources': LATER, 'storage': 'zipalign not found', 'signature': 'apksigner not found'}, lambda w: ([w.apk], {'env': {'ANDROID_HOME': '/nonexistent'}})),
     Case('aapt2 prints nothing (SDK found by ANDROID_SDK_ROOT)', {'identity': 'could not be read', **{t: LATER for t in MANIFEST_CHECKS}},
          lambda w: ([w.apk], {'env': {'ANDROID_HOME': '', 'ANDROID_SDK_ROOT': w.sdk(aapt2='exit 0')}})),
-    Case('dexdump prints nothing', {'components': 'its header says', 'JavaScript bridge': LATER}, lambda w: ([w.apk], {'env': {'ANDROID_HOME': w.sdk(dexdump='exit 0')}})),
-    Case('dexdump fails', {'components': 'boom', 'JavaScript bridge': LATER}, lambda w: ([w.apk], {'env': {'ANDROID_HOME': w.sdk(dexdump='echo boom >&2; exit 3')}})),
+    Case('dexdump prints nothing', {'components': 'its header says', 'code found by name': LATER, 'JavaScript bridge': LATER}, lambda w: ([w.apk], {'env': {'ANDROID_HOME': w.sdk(dexdump='exit 0')}})),
+    Case('dexdump fails', {'components': 'boom', 'code found by name': LATER, 'JavaScript bridge': LATER}, lambda w: ([w.apk], {'env': {'ANDROID_HOME': w.sdk(dexdump='echo boom >&2; exit 3')}})),
     Case('apksigner prints nothing', {'signature': 'the APK is not signed'}, lambda w: ([w.apk], {'env': {'ANDROID_HOME': w.sdk(apksigner='exit 0')}})),
     Case('no Java and no git', {'asset sources': 'git not found', 'AAB asset sources': LATER, 'committed sources': 'git not found', 'signature': 'apksigner failed', 'AAB manifest': 'java not found', 'AAB signature': 'keytool not found'},
          lambda w: ([w.apk, w.aab], {'env': {'PATH': '/nonexistent', 'JAVA_HOME': ''}})),

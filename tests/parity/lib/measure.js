@@ -19,26 +19,32 @@ const inside = (img, x, y) => x >= 0 && y >= 0 && x < img.w && y < img.h;
 /* ---------- flat colours ---------- */
 /** Colours of areas where a pixel and its eight neighbours are equal: fills, never smoothed edges. Map colour -> pixels. */
 function flats(img, a, skip) {
-  const m = new Map(), { w, data: d } = img;
-  for (let y = a.y + 1; y < a.y + a.h - 1; y++) for (let x = a.x + 1; x < a.x + a.w - 1; x++) {
-    if (skip && skip(x - a.x, y - a.y)) continue;
-    const k = key(d, (y * w + x) * 4); let same = true;
-    for (let j = -1; j <= 1 && same; j++) for (let i = -1; i <= 1; i++) if (key(d, ((y + j) * w + x + i) * 4) !== k) { same = false; break; }
-    if (same) m.set(k, (m.get(k) || 0) + 1);
+  const m = new Map(), { data: d } = img, w = Math.max(0, a.w), h = Math.max(0, a.h), K = new Int32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0, o = ((y + a.y) * img.w + a.x) * 4; x < w; x++, o += 4) K[y * w + x] = key(d, o);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const o = y * w + x, k = K[o];
+    if (K[o + 1] === k && K[o - 1] === k && K[o - w] === k && K[o + w] === k && K[o - w - 1] === k && K[o - w + 1] === k && K[o + w - 1] === k && K[o + w + 1] === k && !(skip && skip(x, y))) m.set(k, (m.get(k) || 0) + 1);
   }
   return m;
 }
 /** declared: the opaque colours the spec sheet names. blended: the sheet has something half transparent, so a colour it does
  *  not name may be a mix, which each renderer rounds for itself. */
-function checkFills(W, N, area, declared = new Set(), blended = false, skip = null, inks = []) {
+function checkFills(W, N, area, declared = new Set(), blended = false, skip = null, inks = [], screen = false) {
   const min = Math.max(TH.flatMinPx, TH.flatShare * area.w * area.h), a = flats(W, area, skip), b = flats(N, area, skip), out = [], done = new Set();
   const big = m => [...m].filter(([, n]) => n >= min).sort((p, q) => q[1] - p[1]).map(([k]) => k);
   const near = (k, m) => [...m].filter(([, n]) => n >= min / 4).map(([c]) => c).sort((p, q) => steps(unkey(p), unkey(k)) - steps(unkey(q), unkey(k)))[0];
   const nearest = (l, k) => l.reduce((m, c) => Math.min(m, steps(c, unkey(k))), 999), grounds = [...declared].map(c => unkey(parseInt(c.slice(1), 16)));
   const letters = k => nearest(inks, k) <= 40 && nearest(inks, k) < nearest(grounds, k) && Math.max(a.get(k) || 0, b.get(k) || 0) < 0.06 * area.w * area.h;          // the inside of letters and icons: they have their own colour check
+  /* A whole screen has room for shadows, and one is a ramp whose steps are bands of one colour, each larger than a flat colour needs to be to
+     count. Where a band ends is a matter of rounding, so such a colour is asked for pixel by pixel: where one picture has it, the other is no
+     further from it than two shadows may be. Only narrow ones: a ground, or what a dialog's scrim makes of it, covers more and must be the very colour. */
+  const band = (k, web, wide = false) => { const [P, Q] = web ? [W, N] : [N, W]; let n = 0, off = 0;
+    for (let y = area.y; y < area.y + area.h; y++) for (let x = area.x; x < area.x + area.w; x++) if (key(P.data, (y * P.w + x) * 4) === k) { n++; if (steps(at(P, x, y), at(Q, x, y)) > (wide ? 1 : TH.shadowSteps.pass)) off++; }
+    return n < (wide ? TH.wideBandShare : TH.bandShare) * area.w * area.h && off < n / 4; };
   if (!big(a).length || !big(b).length) return [{ name: 'fills', verdict: 'FAIL', web: big(a).length + ' flat colours', native: big(b).length + ' flat colours', delta: '', note: 'no flat colour to compare: is this the right picture?' }];
   for (const [from, to, web] of [[a, b, true], [b, a, false]]) for (const k of big(from)) {
     if (letters(k)) continue;
+    if (screen && !declared.has(hex(unkey(k))) && (band(k, web) || band(k, web, true))) continue;
     const mine = hex(unkey(k)), here = from.get(k), there = to.get(k) || 0;
     if (there >= here / 4) { if (web) out.push({ name: 'fill', verdict: 'PASS', web: mine, native: mine, delta: 'equal' }); continue; }
     if (there) { out.push({ name: 'fill', verdict: 'FAIL', web: `${mine} on ${web ? here : there} px`, native: `${mine} on ${web ? there : here} px`, delta: 'area', note: 'the same colour covers far less in one of the pictures' }); continue; }
@@ -47,6 +53,29 @@ function checkFills(W, N, area, declared = new Set(), blended = false, skip = nu
     out.push({ name: 'fill', ...graded(dl, mix ? TH.blendSteps : TH.colorSteps), web: web ? mine : other, native: web ? other : mine, delta: dl + (dl === 1 ? ' step' : ' steps'), ...(mix ? { note: 'a mix with something half transparent' } : {}) });
   }
   return out;
+}
+
+/** Whole screens: the colours of the boxes that are left to the picture. They need not cover enough of a screen to be one of its flat colours, but are there or not. */
+function checkLeft(W, N, colours) {
+  if (!colours.length) return [];
+  const all = img => { const m = new Map(); for (let i = 0; i < img.w * img.h; i++) { const k = key(img.data, i * 4); m.set(k, (m.get(k) || 0) + 1); } return m; }, w = all(W), n = all(N), out = [];
+  for (const c of colours) { const k = parseInt(c.slice(1), 16), here = w.get(k) || 0, there = n.get(k) || 0; if (here >= TH.leftMinPx) out.push({ name: 'colour ' + c, verdict: there >= here / 2 ? 'PASS' : 'FAIL', web: here + ' px', native: there + ' px', delta: '' }); }
+  return out;
+}
+/** Whole screens: what is off by so little that the picture as a whole forgives it, but over an area: half a shadow, a ground without a box. Counted
+ *  in squares of 8 px that are calm in both pictures (no letter, no edge), by the mean of each: noise and the ends of a shadow's bands cancel out. */
+function checkCalm(W, N, where) {
+  const K = 8, w = Math.min(W.w, N.w), h = Math.min(W.h, N.h); let count = 0, most = 0, at0 = null;
+  for (let y = 0; y + K <= h; y += K) for (let x = 0; x + K <= w; x += K) {
+    let mean = 0;
+    for (let c = 0; c < 3 && mean >= 0; c++) {
+      let a = 255, b = 0, p = 255, q = 0, sum = 0;
+      for (let j = y; j < y + K; j++) for (let i = x; i < x + K; i++) { const u = W.data[(j * W.w + i) * 4 + c], v = N.data[(j * N.w + i) * 4 + c]; if (u < a) a = u; if (u > b) b = u; if (v < p) p = v; if (v > q) q = v; sum += u - v; }
+      mean = b - a > TH.calmRange || q - p > TH.calmRange ? -1 : Math.max(mean, Math.abs(sum) / K / K);
+    }
+    if (mean >= TH.calmSteps) { count++; if (mean > most) { most = mean; at0 = [x, y]; } }
+  }
+  return [{ name: 'calm areas', ...graded(count, TH.calmSquares), web: '', native: '', delta: count + ' squares', note: at0 ? `the most, ${f1(most)} steps, at ${where(at0)}` : '' }];
 }
 
 /* ---------- ink: letters and icons ---------- */
@@ -89,11 +118,21 @@ function roomAround(W, a, c) {
 /** Two coverage maps of the same region with b moved by (dx, dy): the sum of the squared differences, and the largest mean
  *  difference of any 3 × 3 pixels. Two renderers smooth an edge differently, but one pixel's too much stands next to
  *  another's too little and the mean stays small; a missing dot, tail or bar is one-sided over 3 × 3 pixels and more.
- *  Each map is moved by half the way, so that both are softened alike. win: only this part ({ x, y, w, h } in the maps). */
-function differ(a, b, dx, dy, win, full) {
-  const { x: X, y: Y, w, h } = win, D = new Float32Array(w * h); let sum = 0;
-  const sample = (m, sx, sy) => { const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0; const g = (x, y) => x < 0 || y < 0 || x >= m.w || y >= m.h ? 0 : m.v[y * m.w + x]; return (g(x0, y0) * (1 - fx) + (fx ? g(x0 + 1, y0) * fx : 0)) * (1 - fy) + (fy ? (g(x0, y0 + 1) * (1 - fx) + (fx ? g(x0 + 1, y0 + 1) * fx : 0)) * fy : 0); };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const d = sample(b, X + x + dx / 2, Y + y + dy / 2) - sample(a, X + x - dx / 2, Y + y - dy / 2); D[y * w + x] = d; sum += d * d; }
+ *  Each map is moved by half the way, so that both are softened alike. win: only this part ({ x, y, w, h } in the maps).
+ *  enough: a sum beyond this is of no interest. (Half of the time of a comparison is spent here.) */
+const shift = (dx, dy) => { const x = Math.floor(dx), y = Math.floor(dy), fx = dx - x, fy = dy - y; return { x, y, p: (1 - fx) * (1 - fy), q: fx * (1 - fy), r: (1 - fx) * fy, s: fx * fy }; };
+function sampleAt(m, x, y, by) {
+  const { v, w, h } = m, l = x + by.x, t = y + by.y, o = t * w + l;
+  if (l >= 0 && t >= 0 && l + 1 < w && t + 1 < h) return v[o] * by.p + v[o + 1] * by.q + v[o + w] * by.r + v[o + w + 1] * by.s;
+  const left = l >= 0 && l < w, right = l + 1 >= 0 && l + 1 < w, up = t >= 0 && t < h, down = t + 1 >= 0 && t + 1 < h;          // outside: nothing
+  return (left && up ? v[o] * by.p : 0) + (right && up ? v[o + 1] * by.q : 0) + (left && down ? v[o + w] * by.r : 0) + (right && down ? v[o + w + 1] * by.s : 0);
+}
+function differ(a, b, dx, dy, win, full, enough = Infinity) {
+  const { x: X, y: Y, w, h } = win, D = full ? new Float32Array(w * h) : null, A = shift(-dx / 2, -dy / 2), B = shift(dx / 2, dy / 2); let sum = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) { const d = sampleAt(b, X + x, Y + y, B) - sampleAt(a, X + x, Y + y, A); if (D) D[y * w + x] = d; sum += d * d; }
+    if (sum > enough) return { sum };          // it only grows: this place is not the best one any more
+  }
   if (!full) return { sum };
   let max = 0, where = [0, 0];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let j = Math.max(0, y - 1); j <= Math.min(h - 1, y + 1); j++) for (let i = Math.max(0, x - 1); i <= Math.min(w - 1, x + 1); i++) s += D[j * w + i]; s = Math.abs(s) / 9; if (s > max) { max = s; where = [x, y]; } }
@@ -101,7 +140,7 @@ function differ(a, b, dx, dy, win, full) {
 }
 /** The place where b fits a best, near (dx, dy), in quarters of a pixel, and what is left of the difference there. */
 function fit(a, b, dx, dy, win, reach = 0.75) {
-  let best = null; const near = (cx, cy, r, step) => { for (let j = -r; j <= r + 1e-9; j += step) for (let i = -r; i <= r + 1e-9; i += step) { const { sum } = differ(a, b, cx + i, cy + j, win); if (!best || sum < best.sum - 1e-9) best = { sum, dx: cx + i, dy: cy + j }; } };
+  let best = null; const near = (cx, cy, r, step) => { for (let j = -r; j <= r + 1e-9; j += step) for (let i = -r; i <= r + 1e-9; i += step) { const { sum } = differ(a, b, cx + i, cy + j, win, false, best ? best.sum : Infinity); if (!best || sum < best.sum - 1e-9) best = { sum, dx: cx + i, dy: cy + j }; } };
   near(dx, dy, reach, 0.75); const c = best; near(c.dx, c.dy, 0.5, 0.25);
   return { ...best, ...differ(a, b, best.dx, best.dy, win, true) };
 }
@@ -149,6 +188,8 @@ function lay(W, N, a, b, reach) {
   let span = 0; const maps = [0, 1, 2].map(c => { const m = map(W, a, c), lo = m.v.reduce((s, v) => Math.min(s, v), 255), hi = m.v.reduce((s, v) => Math.max(s, v), 0); span = Math.max(span, hi - lo); return [m, map(N, b, c), lo]; });
   if (span < 6) return { missing: 'web' };
   for (const [m, n, lo] of maps) for (const k of [m, n]) for (let i = 0; i < k.v.length; i++) k.v[i] = (k.v[i] - lo) / span;
+  // Equal where it lies, to its very edge: it has not moved. Asked first, for stripes (a flag) look the same wherever they are moved along themselves.
+  const still = Math.max(...maps.map(([m, n]) => differ(m, n, 0, 0, { x: 0, y: 0, w: a.w, h: a.h }, true).max)); if (still <= TH.stillRest) return { dx: 0, dy: 0, rest: still };
   let best = null; const e = Math.ceil(reach), win = { x: e, y: e, w: a.w - 2 * e, h: a.h - 2 * e };
   const near = (cx, cy, r, step) => { for (let dy = cy - r; dy <= cy + r + 1e-9; dy += step) for (let dx = cx - r; dx <= cx + r + 1e-9; dx += step) { if (Math.max(Math.abs(dx), Math.abs(dy)) > reach) continue; let sum = 0; for (const [m, n] of maps) sum += differ(m, n, dx, dy, win).sum; if (!best || sum < best.sum) best = { sum, dx, dy }; } };
   near(0, 0, reach, reach > 1 ? 1 : 0.5); near(best.dx, best.dy, 0.5, 0.25);
@@ -230,7 +271,7 @@ function side(img, b, which, outsideAt, want, r, out = 5) {
 /** The radius of a corner, dp, from the area it leaves empty: (1 − π/4) r². cx, cy: the box's corner; dx, dy: the way inwards. */
 function corner(img, cx, cy, dx, dy, size, dpr) {
   if (!inside(img, cx, cy) || !inside(img, cx + dx * size, cy + dy * size)) return NaN;
-  const o = at(img, cx, cy), edge = at(img, cx + dx * size, cy), C = steps(edge, o); if (C < 8) return NaN;
+  const o = at(img, cx, cy), edge = at(img, cx + dx * size, cy), C = steps(edge, o); if (C < TH.cornerSteps) return NaN;
   let empty = 0;
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) { const c = Math.min(1, steps(at(img, cx + dx * i, cy + dy * j), o) / C); empty += 1 - c; if (c >= 0.5) break; }
   // an edge on a fraction of a pixel leaves that fraction empty in every line: not the corner's doing
@@ -290,10 +331,11 @@ function checkBox(W, N, node, px, dpr, blend, name, room, on, centres) {
   if (moved.length) { const m = Math.max(...moved.map(([, v]) => Math.abs(v))); // where its centre went, against the box it lies on: rounding moves the two together, a mistake moves one on the other
     const by = Object.fromEntries(moved), mid = (u, v) => by[u] !== undefined && by[v] !== undefined ? (by[u] - by[v]) / 2 : 0, own = [mid('left', 'right'), mid('top', 'bottom')], base = on ? centres.get(on) || [0, 0] : own, off = Math.max(Math.abs(own[0] - base[0]), Math.abs(own[1] - base[1]));
     centres.set(node, own); centres.set(node.box, by);
-    out.unshift({ name: name + ' edges', ...graded([m, off], [TH.boxPx, TH.boxCentrePx]), web: '', native: moved.map(([k, v]) => Number.isNaN(v) ? k + ' no edge' : `${k} ${f1(v)}`).join(' ') + ' px', delta: Number.isNaN(m) ? 'missing' : f1(m) + ' px', off, note: off > TH.boxCentrePx.pass ? `moved by ${f1(off)} px on the box it lies on` : '' }); }
+    out.unshift({ name: name + ' edges', ...graded([m, off], [node.onThePage ? TH.pageBoxPx : TH.boxPx, TH.boxCentrePx]), web: '', native: moved.map(([k, v]) => Number.isNaN(v) ? k + ' no edge' : `${k} ${f1(v)}`).join(' ') + ' px', delta: Number.isNaN(m) ? 'missing' : f1(m) + ' px', off, note: off > TH.boxCentrePx.pass ? `moved by ${f1(off)} px on the box it lies on` : '' }); }
   if (node.background) {          // its own fill, however small the box is in the picture: the most frequent colour well inside
-    const fillOf = (img, q) => { const m = new Map(); for (let y = q.y + 4; y < q.y + q.h - 4; y++) for (let x = q.x + 4; x < q.x + q.w - 4; x++) if (inside(img, x, y)) { const k = key(img.data, (y * img.w + x) * 4); m.set(k, (m.get(k) || 0) + 1); } const l = [...m].sort((u, v) => v[1] - u[1]); return l.length ? unkey(l[0][0]) : null; };
-    const p = fillOf(W, b), q = fillOf(N, bn), want = parse(node.background);
+    const fillOf = (img, q) => { const m = new Map(); for (let y = q.y + 4; y < q.y + q.h - 4; y++) for (let x = q.x + 4; x < q.x + q.w - 4; x++) if (inside(img, x, y)) { const k = key(img.data, (y * img.w + x) * 4); m.set(k, (m.get(k) || 0) + 1); } const l = [...m].sort((u, v) => v[1] - u[1]); return { most: l.length ? unkey(l[0][0]) : null, all: m }; };
+    // the most frequent colour in there, or one that covers as much of it as in the web picture: half of a box may be of another colour (a knob, a dialog on its scrim)
+    const w = fillOf(W, b), n = fillOf(N, bn), p = w.most, k0 = p && [...w.all].sort((u, v) => v[1] - u[1])[0], q = k0 && (n.all.get(k0[0]) || 0) >= .9 * k0[1] ? p : n.most, want = parse(node.background);
     if (p && q && (seeThrough || node.filter || steps(p, want.rgb) <= 1)) { const d = steps(p, q); out.push({ name: name + ' fill', ...graded(d, seeThrough || node.filter ? TH.blendSteps : TH.colorSteps), web: hex(p), native: hex(q), delta: st(d) }); }
   }
   if (r >= 3) {
@@ -302,11 +344,11 @@ function checkBox(W, N, node, px, dpr, blend, name, room, on, centres) {
     const P = places(0), Q = places(1), ways = ['top left', 'top right', 'bottom right', 'bottom left'], p = P.map(k => corner(W, ...k, size, dpr)), q = Q.map(k => corner(N, ...k, size, dpr));
     // the method is trusted only where it finds, in the web picture, the radius the CSS says
     const each = i => Math.min(typeof radii[i % radii.length] === 'number' ? radii[i % radii.length] : 1e3, r), seen = [0, 1, 2, 3].filter(i => Math.abs(p[i] - each(i)) <= 0.3 + each(i) * 0.07);
-    if (seen.length) { const m = Math.max(...seen.map(i => Math.abs(p[i] - q[i]))); out.push({ name: name + ' radius', ...graded(m, TH.radiusDp), web: seen.map(i => f1(p[i])).join(' ') + ' dp', native: seen.map(i => f1(q[i])).join(' ') + ' dp', delta: f2(m) + ' dp', radii: seen.map(i => [p[i], q[i]]) }); }
+    if (seen.length) { const m = Math.max(...seen.map(i => Math.abs(p[i] - q[i]))); out.push({ name: name + ' radius', ...graded(m, node.onThePage ? TH.pageRadiusDp : TH.radiusDp), web: seen.map(i => f1(p[i])).join(' ') + ' dp', native: seen.map(i => f1(q[i])).join(' ') + ' dp', delta: f2(m) + ' dp', radii: seen.map(i => [p[i], q[i]]) }); }
     // the others (faint, inside a shadow, or letters close by): the corner of one picture laid over that of the other
     for (const i of [0, 1, 2, 3].filter(i => !seen.includes(i))) {
       const n = Math.ceil(r * dpr * 0.6) + 5, at0 = ([x, y, dx, dy]) => ({ x: dx > 0 ? x - 2 : x - n + 3, y: dy > 0 ? y - 2 : y - n + 3, w: n, h: n }), m = lay(W, N, at0(P[i]), at0(Q[i]), 0.5);
-      out.push(m.missing ? { name: `${name} corner ${ways[i]}`, verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'too little contrast: look at it yourself', blind: true } : { name: `${name} corner ${ways[i]}`, ...graded(m.rest, TH.cornerRest), web: '', native: '', delta: f2(m.rest), note: 'its radius cannot be measured here: compared as a picture' });
+      out.push(m.missing ? { name: `${name} corner ${ways[i]}`, verdict: 'REVIEW', web: '', native: 'not measured', delta: '', note: 'too little contrast: look at it yourself', blind: true } : { name: `${name} corner ${ways[i]}`, ...graded(m.rest, node.onThePage ? TH.pageCornerRest : TH.cornerRest), web: '', native: '', delta: f2(m.rest), note: 'its radius cannot be measured here: compared as a picture' });
     }
   }
   return out;
@@ -372,8 +414,8 @@ function channel(img, c, w, h) {
 }
 function range(v, w, h, top) {
   const t = new Float32Array(w * h), o = new Float32Array(w * h), s = top ? 1 : -1;          // the least is the greatest of the negated
-  for (let y = 0; y < h; y++) { const r = y * w; for (let x = 0; x < w; x++) { let m = v[r + x] * s; if (x && v[r + x - 1] * s > m) m = v[r + x - 1] * s; if (x < w - 1 && v[r + x + 1] * s > m) m = v[r + x + 1] * s; t[r + x] = m; } }
-  for (let y = 0; y < h; y++) { const r = y * w; for (let x = 0; x < w; x++) { let m = t[r + x]; if (y && t[r + x - w] > m) m = t[r + x - w]; if (y < h - 1 && t[r + x + w] > m) m = t[r + x + w]; o[r + x] = m * s; } }
+  for (let y = 0; y < h; y++) { const r = y * w, end = r + w - 1; let before = v[r] * s, here = before; for (let i = r; i <= end; i++) { const next = i < end ? v[i + 1] * s : here; let m = before > here ? before : here; if (next > m) m = next; t[i] = m; before = here; here = next; } }
+  for (let y = 0; y < h; y++) { const r = y * w, u = y ? r - w : r, l = y < h - 1 ? r + w : r; for (let x = 0; x < w; x++) { const p = t[u + x], q = t[l + x]; let m = t[r + x]; if (p > m) m = p; if (q > m) m = q; o[r + x] = m * s; } }
   return o;
 }
 /** The first w × h values of a picture that is `from` wide. */
@@ -462,7 +504,7 @@ function compare(W, N, sheet) {
     if (!sheet) add(checkFills(W, N, el));
     else {
       const px = b => pixelsOf(b, sheet.origin, dpr);
-      const declared = new Set([sheet.behind]), inks = [], names = new Map(); const centres = new Map(); let blended = false, found = 0;
+      const declared = new Set([sheet.behind, ...(sheet.coloursLeft || []).filter(c => !/ @/.test(c))]), inks = [], names = new Map(); const centres = new Map(); let blended = false, found = 0;
       const named = s => { const n = (names.get(s) || 0) + 1; names.set(s, n); return n > 1 ? `${s} (${n})` : s; };          // three tiles in a card are three names in the report
       const nodes = []; (function walk(n, parent, blend) {
         const b = blend || (n.opacity !== undefined && n.opacity < 1); nodes.push([n, parent, b]); if (b || n.filter) blended = true;
@@ -473,7 +515,8 @@ function compare(W, N, sheet) {
       })(sheet.spec, null, false);
       // outside the rounded corners of a piece with a shadow there is shadow, not fill
       const R = around0 && typeof sheet.spec.radius === 'number' ? Math.min(sheet.spec.radius * dpr, el.w / 2, el.h / 2) : 0, corner = R ? (x, y) => { const cx = Math.max(R - x, x - (el.w - R), 0), cy = Math.max(R - y, y - (el.h - R), 0); return cx * cx + cy * cy > (R - 2) ** 2; } : null;
-      add(checkFills(W, N, el, declared, blended, corner, inks));
+      add(checkFills(W, N, el, declared, blended, corner, inks, !!sheet.leftToThePicture));
+      if (sheet.leftToThePicture) add([...checkLeft(W, N, (sheet.coloursLeft || []).filter(c => !/ @/.test(c))), ...checkCalm(W, N, where)]);
       for (const [n, parent, blend] of nodes) {
         if (n.svg) { add(checkIcon(W, N, n, px, blend, named('icon'), where)); found++; continue; }
         if ((n.backgroundImage || n.image) && n.box) { add(checkIcon(W, N, n, px, blend, named('picture ' + n.el), where)); found++; }          // lines drawn by a CSS gradient, a thumbnail

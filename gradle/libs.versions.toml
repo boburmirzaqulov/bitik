@@ -4,6 +4,7 @@ agp = "9.5.3"
 kotlin = "2.5.0"
 ksp = "2.3.16"
 composeBom = "2026.12.00"
+activity = "1.13.1"
 room = "2.8.5"
 coroutines = "1.11.0"
 junit = "4.13.2"
@@ -21,6 +22,7 @@ compose-animation = { module = "androidx.compose.animation:animation" }
 compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 screenshot-validation-api = { module = "com.android.tools.screenshot:screenshot-validation-api", version.ref = "screenshot" }
+activity = { module = "androidx.activity:activity", version.ref = "activity" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }

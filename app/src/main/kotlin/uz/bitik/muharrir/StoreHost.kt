@@ -23,12 +23,12 @@ import java.util.function.Consumer
 @SuppressLint("StaticFieldLeak")          // the application context only
 internal object StoreHost {
     private const val TAG = "Bitik"
-    private const val PREFS = "bitik.store"
+    const val PREFS = "bitik.store"
     private const val SLOW = "slow"
     /** The first page is busy with its lists; what nobody waits for comes after that. */
     private const val PRUNE_AFTER = 3000L
 
-    private class Open(val store: LibraryStore, val pages: PageStore)
+    private class Open(val store: LibraryStore, val pages: PageStore, val install: Install)
     @Volatile private var open: Open? = null
     private val main = Handler(Looper.getMainLooper())
     /** The pages that are there now. On the main thread only. */
@@ -38,13 +38,18 @@ internal object StoreHost {
     private fun open(context: Context): Open = open ?: synchronized(this) {
         open ?: run {
             val app = context.applicationContext
+            val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val install = Install.look(prefs, File(app.applicationInfo.dataDir), app.noBackupFilesDir, versionCode(app))          // before anything of ours is there
+            if (install.isNew && !I18n.hasLang(app)) I18n.setLang(app, Lang.pick(null, Lang.phone(null, phone(), true)).code)          // a message may be shown before a page has asked
             val store = LibraryStore.open(app, onFailure = ::failed)
             store.onChange = ::tell
-            val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             fun thread(name: String) = Executors.newSingleThreadExecutor { Thread(it, name).apply { isDaemon = true } }
-            Open(store, PageStore(store, thread("bitik-page"), thread("bitik-files"), { prefs.getBoolean(SLOW, false) }, { slow -> prefs.edit().putBoolean(SLOW, slow).apply(); Log.i(TAG, "store: ${if (slow) "slow, the page goes on without it" else "in time again"}") }))
+            Open(store, PageStore(store, thread("bitik-page"), thread("bitik-files"), { prefs.getBoolean(SLOW, false) }, { slow -> prefs.edit().putBoolean(SLOW, slow).apply(); Log.i(TAG, "store: ${if (slow) "slow, the page goes on without it" else "in time again"}") }), install)
         }.also { open = it }
     }
+
+    @Suppress("DEPRECATION")          // the long one came with Android 9, and ours is short
+    fun versionCode(app: Context): Int = quietly("version", 0) { app.packageManager.getPackageInfo(app.packageName, 0).versionCode }
 
     /** Before the WebView is made: the database is read while the WebView starts, and is usually there when the page asks. */
     @JvmStatic
@@ -68,12 +73,31 @@ internal object StoreHost {
         val began = SystemClock.elapsedRealtime()
         val o = open(context).pages.open(said.orEmpty())
         Log.i(TAG, "store: ${if (o.values == null) "not yet" else "answered"} after ${SystemClock.elapsedRealtime() - began} ms")
-        val lang = Lang.pick(o.language, o.phone)
+        val lang = Lang.pick(o.language, Lang.phone(o.phone, phone(), open(context).install.isNew))
         I18n.setLang(context, lang.code)
-        Log.i(TAG, "store: language ${lang.code}, ${if (o.language == null) "the phone's" else "chosen"}, page ${tag(o.phone)}, phone ${tag(LocaleList.getDefault()[0].toLanguageTag())}")          // the first of the list: Locale.getDefault() is only the first one this app has words for in its resources
+        Log.i(TAG, "store: language ${lang.code}, ${if (o.language == null) "the phone's" else "chosen"}, page ${tag(o.phone)}, phone ${tag(phone())}")
         if (o.values != null) main.post { pruneOnce(context.applicationContext) }
         "{\"lang\":\"${lang.code}\"" + (o.values?.let { ",\"values\":$it" } ?: "") + "}"
     }
+
+    /** The first of the phone's list, or the language set for this app in Android's settings: Locale.getDefault() is only the first one this app has words for in its resources. */
+    private fun phone(): String = LocaleList.getDefault()[0].toLanguageTag()
+
+    /** For the native screens, where no page says it: what `Lang.pick` takes when nothing is chosen. */
+    @JvmStatic
+    fun phoneLanguage(context: Context): String? = quietly("phone", null) { Lang.phone(null, phone(), open(context).install.isNew) }
+
+    /** The store itself, for the native screens. */
+    @JvmStatic
+    fun library(context: Context): LibraryStore = open(context).store
+
+    /** This installation, as far as it is known; null: it is not, and then it is not new. */
+    @JvmStatic
+    fun install(context: Context): Install? = quietly("install", null) { open(context).install }
+
+    /** The web home page is shown, which has no question about the language: whoever goes on to the native one in this version has been using the app by then. */
+    @JvmStatic
+    fun languageIsNotAsked(context: Context) = quietly("install", Unit) { open(context).install.answered() }
 
     /** The page's word, and it may be anything. */
     private fun tag(t: String?) = t?.takeIf { it.length <= 35 && it.all { c -> c == '-' || c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' } } ?: "?"

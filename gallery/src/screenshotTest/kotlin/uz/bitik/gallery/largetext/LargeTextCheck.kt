@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.fontscaling.FontScaleConverterFactory
 import androidx.compose.ui.unit.fontscaling.FontScaleConverterTable
 import com.android.tools.screenshot.PreviewTest
+import kotlin.math.min
 import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.BitikType
@@ -100,6 +101,36 @@ private val ALLOWED = listOf(
     Allowed("ViewerTopBar", "touch") { piece, what -> ", 432 dp" in piece.key && what.startsWith("41×41") },
 )
 
+/** The same for the home page as a whole ([HOME_SAMPLES]), where the parts of [ALLOWED] stand together. */
+private val ALLOWED_AT_HOME = listOf(
+    Allowed("HomeScreen", "…", ::enough), Allowed("HomeScreen", "cut") { _, what -> what.endsWith("more lines than it may have") },
+    // the letters of a type on their own tag, and all of a row on its part of the card, which lies behind it as a box of its own (HomeRow)
+    Allowed("HomeScreen", "over each other") { _, what -> what.startsWith("a thing of ") && Regex("and «(DOCX|PDF|XLSX|PNG)»").containsMatchIn(what) || Regex("a thing of (2[89]|3[0-9])\\d×").containsMatchIn(what) },
+    Allowed("HomeScreen, first run", "over each other") { _, what -> Regex("«(DOCX|PDF|XLSX)»").containsMatchIn(what) },
+    // the button of the shelf's title, and the letters of a wide type: as above
+    Allowed("HomeScreen", "sticks out") { _, what -> what.startsWith("a box of 1 ") && most(what) < 12.4f },
+    Allowed("HomeScreen", "sticks out") { piece, what -> "«XHTML»" in what && most(what) <= .8f * maxOf(1f, piece.percent / 100f) + .2f },
+    // the strip of covers goes on beyond the edge of the screen, and shows fewer of them when they are wider
+    Allowed("HomeScreen", "sticks out") { _, what -> Regex("a box of 1 [\\d.]+ dp on the right").matches(what) },
+    Allowed("HomeScreen, all favourites", "sticks out") { piece, _ -> piece.percent <= 100 && ", ru," in piece.key },          // the Russian warning, as on the web
+    Allowed("HomeScreen with a toast", "over each other") { _, _ -> true },          // it lies over the floating buttons for its three seconds, on the web too
+    Allowed("HomeScreen", "touch") { _, what -> "things to tap" in what },
+)
+
+/** And for Settings ([SETTINGS_SAMPLES]). */
+private val ALLOWED_IN_SETTINGS = listOf(
+    // the scrim, or what takes the taps beside the menu: as large as the screen
+    Allowed("DiagnosticsDialog", "over each other") { _, what -> Regex("a thing of 3[26]0×").containsMatchIn(what) }, Allowed("LanguageMenu", "over each other") { _, what -> Regex("a thing of 3[26]0×").containsMatchIn(what) },
+    // the journal goes on under the lower edge of its box, where it scrolls and is not drawn
+    Allowed("DiagnosticsDialog on a low screen", "over each other") { _, _ -> true },
+    // the parts of the journal are measured in whole pixels a line and drawn where a browser has their lines (summedLines), which are up to half a pixel lower
+    Allowed("DiagnosticsDialog", "over each other") { piece, what -> piece.percent == 200 && Regex(", \\d+×[123] dp$").containsMatchIn(what) },
+    // as on the web, in Karakalpak at 320 dp: a long word runs on under the flag (KDoc of SettingsRow)
+    Allowed("SettingsScreen", "over each other") { piece, what -> piece.percent == 100 && "kaa, 320 dp" in piece.key && Regex("a thing of 22×1[45] dp").containsMatchIn(what) },
+    // the web's `.btn.small`: higher with larger text, but no longer as wide as the line
+    Allowed("DiagnosticsDialog", "touch") { _, what -> what.endsWith("×34 dp at 100 %") || what.endsWith("×39 dp at 100 %") },
+)
+
 /** How many letters a cut text still shows, from "«name» shows 7 letters". */
 private fun shown(what: String): Int = Regex("""shows (\d+) letters$""").find(what)!!.groupValues[1].toInt()
 
@@ -144,23 +175,31 @@ private class Screen(val width: Int, val pixels: Int? = null) {
     override fun toString() = "$width dp" + if (pixels == null) "" else " of $pixels px"
 }
 
+/** The parts of the home page together: nothing of one over another, at the narrowest phone too. Fewer sizes and languages, for the parts are checked above. */
+@PreviewTest @Preview(name = "uz", device = CHECKED, locale = "uz", heightDp = 8) @Preview(name = "ru", device = CHECKED, locale = "ru", heightDp = 8)
+@Composable fun CheckHome() = CheckAll(listOf(Screen(320), Screen(360)), FEW, HOME_SAMPLES, ALLOWED_AT_HOME)
+
+/** Settings, the language menu and Diagnostika; in Karakalpak too, whose words for the three themes are the longest. */
+@PreviewTest @Preview(name = "uz", device = CHECKED, locale = "uz", heightDp = 8) @Preview(name = "kaa", device = CHECKED, locale = "kaa", heightDp = 8) @Preview(name = "ru", device = CHECKED, locale = "ru", heightDp = 8)
+@Composable fun CheckSettings() = CheckAll(listOf(Screen(320), Screen(360)), FEW, SETTINGS_SAMPLES, ALLOWED_IN_SETTINGS)
+
 @Composable
-private fun CheckAll(screens: List<Screen>, sizes: List<TextSize>) {
+private fun CheckAll(screens: List<Screen>, sizes: List<TextSize>, samples: List<Sample> = SAMPLES, allowed: List<Allowed> = ALLOWED) {
     val view = LocalView.current
     val density = LocalDensity.current.density
     val lang = checkNotNull(Lang.ofCode(parityLang()))
     Unseen({
-        val look = LayoutCheck(view, density, ALLOWED)
+        val look = LayoutCheck(view, density, allowed)
         // the render task shows only the name of the exception; without this line the reason would be in gallery/build/reports alone
         fun stop(why: String): Nothing { System.err.println("LargeTextCheck, ${lang.code} at $density px per dp: $why"); error(why) }
-        if (look.pieces < 16 * screens.size * sizes.size || look.texts <= 3 * look.pieces) stop("only ${look.pieces} pieces with ${look.texts} lines of text were seen")
+        if (look.pieces < min(16, samples.size) * screens.size * sizes.size || look.texts <= 3 * look.pieces) stop("only ${look.pieces} pieces with ${look.texts} lines of text were seen")
         // Uzbek has every sample, and among them one of each kind: a kind that is never met has been renamed, and the check is blind to it
         val unmet = LayoutCheck.KINDS - look.kinds
-        if (lang == Lang.UZ && unmet.isNotEmpty()) stop("no node called $unmet was met in any component: LayoutCheck.kt knows these by their class name, which must have changed")
+        if (samples === SAMPLES && lang == Lang.UZ && unmet.isNotEmpty()) stop("no node called $unmet was met in any component: LayoutCheck.kt knows these by their class name, which must have changed")
         val wrong = look.problems()
         if (wrong.isNotEmpty()) stop("${wrong.size} things are wrong with the layout:\n" + wrong.joinToString("\n"))
     }) {
-        for (screen in screens) for (sample in SAMPLES) if ((sample.spoken || lang == Lang.UZ) && (screen.width < 420 || sample.wide)) for (size in sizes) key(screen, sample.name, size) {
+        for (screen in screens) for (sample in samples) if ((sample.spoken || lang == Lang.UZ) && (screen.width < 420 || sample.wide)) for (size in sizes) key(screen, sample.name, size) {
             Sized(size) { OnScreen(screen.width, screen.pixels) {
                 Box(PieceMark(Piece("${sample.name}, ${lang.code}, $screen", size.percent, size.note))) { sample.content(Say(lang)) }
             } }

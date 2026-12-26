@@ -279,7 +279,7 @@ private class MenuPanelLayout(private val told: ExactHeight) : FillsWidth() {
 internal fun Density.handleHeight(rows: Float): Int =
     RowPlaces(gap = 0f, start = BitikDimens.Dialog.menuPaddingBottom.toPx() + rows, upwards = true).least(BitikDimens.Dialog.menuHandleArea.toPx())
 
-private object WholeWindow : PopupPositionProvider {
+internal object WholeWindow : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) = IntOffset.Zero
 }
 

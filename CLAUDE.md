@@ -39,7 +39,7 @@ bash build.sh --assets                # the web part alone, needed before browse
 python3 tests/make_samples.py         # test files
 (cd tests && npm install && npx playwright install chromium)       # once
 (cd tests && node --test --test-concurrency=1 textsize.test.js)    # one browser test file
-./gradlew :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :app:testDebugUnitTest
+./gradlew :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :feature:home:testDebugUnitTest :app:testDebugUnitTest
 node tests/parity/run.js              # web against Compose: must end in 0 REVIEW, 0 FAIL
 ./build.sh && python3 tests/check_package.py Bitik-sinov.apk Bitik.aab    # without keys/ it is signed with a throwaway key
 ```

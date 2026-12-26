@@ -1,8 +1,15 @@
+import com.android.build.api.instrumentation.AsmClassVisitorFactory
+import com.android.build.api.instrumentation.ClassContext
+import com.android.build.api.instrumentation.ClassData
+import com.android.build.api.instrumentation.InstrumentationParameters
+import com.android.build.api.instrumentation.InstrumentationScope
 import java.util.Properties
 import javax.inject.Inject
 import org.gradle.api.services.BuildService
 import org.gradle.api.services.BuildServiceParameters
 import org.gradle.process.ExecOperations
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.Opcodes
 
 plugins {
     alias(libs.plugins.android.application)
@@ -18,7 +25,7 @@ val uploadPassword = rootProject.file("keys/parol.txt")
 
 android {
     namespace = "uz.bitik.muharrir"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 1 } }          // as :core:design, whose Compose asks for it; targetSdk below decides how the app behaves
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
@@ -43,9 +50,16 @@ android {
 
     buildTypes {
         release {
-            // R8 removes unused code and simplifies inside methods, but does not inline, merge or rename:
-            // names and line numbers are kept on purpose, see proguard-rules.pro.
-            isMinifyEnabled = true
+            // R8 removes unused code and optimises, but only in the packages named here: the libraries and the drawing code. Compose is
+            // written for that (without it the package is 1 MB larger). The rest (muharrir, data, rules) stays as it was written, so
+            // that a stack trace in the journal has true line numbers without a mapping file: tests/check_package.py compares them.
+            optimization {
+                enable = true
+                packageScope = setOf(
+                    "android.support.**", "androidx.**", "kotlin.**", "kotlinx.**", "_COROUTINE.**", "org.**",
+                    "uz.bitik.design.**", "uz.bitik.home.**", "uz.bitik.i18n.**",
+                )
+            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("upload")
             // the package is the same whatever commit or folder it was built from
@@ -63,9 +77,15 @@ android {
     androidResources {
         // read straight from the package by the WebView: fonts, the archive reader, PDF character maps
         noCompress += listOf("woff2", "wasm", "bcmap")
+        // Of Bitik's languages, those that AndroidX has its few texts for screen readers in ("Close", "Dropdown menu"...): 80 others were
+        // 60 KB. Bitik's own texts are not among the resources.
+        localeFilters += listOf("en", "ru", "uz")
     }
 
     packaging {
+        // Compose's helper for walking along a path before Android 14: nothing here does, and check_package.py finds it when something will.
+        // Without it the app has no native code at all.
+        jniLibs { excludes += "**/libandroidx.graphics.path.so" }
         resources {
             // Kotlin's reflection tables and build leftovers: nothing in the app reads them
             excludes += setOf("kotlin/**", "META-INF/*.version", "META-INF/*.kotlin_module", "DebugProbesKt.bin", "kotlin-tooling-metadata.json")
@@ -94,6 +114,8 @@ dependencies {
     // the native store that shadows the page's localStorage (Room and coroutines come with it)
     implementation(project(":core:data"))
     implementation(project(":core:i18n"))          // which language, for the pages and for this side
+    implementation(project(":feature:home"))       // the native screens, and Compose with them
+    implementation(libs.activity)                  // ComponentActivity: what a ComposeView needs around it
 
     // TextSizesTest: the part of the text sizes that needs no phone
     testImplementation(libs.junit)
@@ -102,6 +124,7 @@ dependencies {
 // Android's text sizes, the same file that the browser tests read (tests/lib/font-scale-fixture.js)
 tasks.withType<Test>().configureEach {
     inputs.file(rootProject.file("tests/fixtures/font-scale.json")).withPropertyName("fontScale").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(rootProject.file("web/index.html")).withPropertyName("webHome").withPathSensitivity(PathSensitivity.RELATIVE)          // PrivacyPolicyTest
     testLogging { events("passed", "failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 
@@ -150,7 +173,18 @@ val webBuildLock = gradle.sharedServices.registerIfAbsent("webBuildLock", WebBui
     maxParallelUsages = 1
 }
 
+// What Kotlin's compiler writes about our own classes for other compilers and for reflection: nothing reads it in the app, and R8 keeps it where it
+// does not optimise. 20 KB of a package that has little room left (docs/native-migration.md).
+abstract class NoKotlinMetadata : AsmClassVisitorFactory<InstrumentationParameters.None> {
+    override fun createClassVisitor(classContext: ClassContext, nextClassVisitor: ClassVisitor): ClassVisitor = object : ClassVisitor(Opcodes.ASM9, nextClassVisitor) {
+        override fun visitAnnotation(descriptor: String, visible: Boolean) =
+            if (descriptor == "Lkotlin/Metadata;" || descriptor == "Lkotlin/coroutines/jvm/internal/DebugMetadata;") null else super.visitAnnotation(descriptor, visible)
+    }
+    override fun isInstrumentable(classData: ClassData) = classData.className.startsWith("uz.bitik.")
+}
+
 androidComponents {
+    onVariants(selector().withBuildType("release")) { it.instrumentation.transformClassesWith(NoKotlinMetadata::class.java, InstrumentationScope.ALL) {} }
     onVariants { variant ->
         val name = variant.name.replaceFirstChar { it.uppercase() }
         val webAssets = tasks.register<WebAssets>("webAssets$name") {

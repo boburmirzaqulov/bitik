@@ -55,6 +55,9 @@ private const val W412 = "spec:width=412dp,height=892dp,dpi=420"
 private const val W394 = "spec:width=394dp,height=790dp,dpi=560"
 // 3 pixels per dp, the density of most phones: 480 dpi is one of Android's own steps
 private const val W360_3 = "spec:width=360dp,height=800dp,dpi=480"
+// a small old phone and a tablet, for whole screens: 320 dpi, 2 pixels per dp
+private const val W320 = "spec:width=320dp,height=640dp,dpi=320"
+private const val W800 = "spec:width=800dp,height=600dp,dpi=320"
 private const val PHONE_WIDTH = 394
 private const val PHONE_HEIGHT = 790
 private const val PHONE_DENSITY = 3.25f
@@ -100,6 +103,25 @@ annotation class ParityLargeText
 @Preview(name = "w394d325-light-t100-uz", device = W394, locale = "uz", uiMode = UI_MODE_NIGHT_NO)
 @Preview(name = "w360d3-light-t100-uz", device = W360_3, locale = "uz", uiMode = UI_MODE_NIGHT_NO)
 annotation class ParityPhone
+
+/** A whole screen (`screen: true` in targets.js): fewer looks than a piece has, and more widths. */
+@Preview(name = "w360-light-t100-uz", device = W360, locale = "uz", uiMode = UI_MODE_NIGHT_NO)
+@Preview(name = "w360-dark-t100-uz", device = W360, locale = "uz", uiMode = UI_MODE_NIGHT_YES)
+@Preview(name = "w360-light-t130-uz", device = W360, locale = "uz", uiMode = UI_MODE_NIGHT_NO, fontScale = 1.3f)
+@Preview(name = "w360-light-t200-uz", device = W360, locale = "uz", uiMode = UI_MODE_NIGHT_NO, fontScale = 2f)
+@Preview(name = "w394d325-light-t100-uz", device = W394, locale = "uz", uiMode = UI_MODE_NIGHT_NO)
+@Preview(name = "w394d325-light-t200-uz", device = W394, locale = "uz", uiMode = UI_MODE_NIGHT_NO, fontScale = 2f)
+@Preview(name = "w320d2-light-t100-uz", device = W320, locale = "uz", uiMode = UI_MODE_NIGHT_NO)
+@Preview(name = "w320d2-light-t200-uz", device = W320, locale = "uz", uiMode = UI_MODE_NIGHT_NO, fontScale = 2f)
+@Preview(name = "w800d2-light-t100-uz", device = W800, locale = "uz", uiMode = UI_MODE_NIGHT_NO)
+@Preview(name = "w800d2-light-t200-uz", device = W800, locale = "uz", uiMode = UI_MODE_NIGHT_NO, fontScale = 2f)
+annotation class ParityScreen
+
+/** A screen in the other languages whose letters the app's own font has. */
+@Preview(name = "w360-light-t100-uzc", device = W360, locale = "b+uz+Cyrl", uiMode = UI_MODE_NIGHT_NO)
+@Preview(name = "w360-light-t100-ru", device = W360, locale = "ru", uiMode = UI_MODE_NIGHT_NO)
+@Preview(name = "w360-light-t100-en", device = W360, locale = "en", uiMode = UI_MODE_NIGHT_NO)
+annotation class ParityScreenLanguages
 
 /** The app's language code for the preview's locale: uz, uzc (Uzbek in Cyrillic letters), kaa, ru, en. */
 @Composable
@@ -173,7 +195,7 @@ internal fun Stage(behind: BitikColors.() -> Color, gutter: Dp = 0.dp, room: Pad
  * large as the piece, so the renderer's own, coarser screen does not show.
  */
 @Composable
-private fun OnThePhone(content: @Composable () -> Unit) {
+internal fun OnThePhone(content: @Composable () -> Unit) {
     if (LocalConfiguration.current.screenWidthDp != PHONE_WIDTH) return content()
     val fontScale = LocalDensity.current.fontScale
     val window = LocalWindowInfo.current

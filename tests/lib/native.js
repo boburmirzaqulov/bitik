@@ -18,6 +18,7 @@ const BRIDGE = `(() => {
   const files = {}, nat = (...a) => window.__nat ? window.__nat(...a) : new Promise(() => {}), cb = (id, v) => setTimeout(() => window.bitikCb && window.bitikCb(id, JSON.stringify(v)), 5);
   const ask = (...a) => { if (window.__leaving) return ''; const x = new XMLHttpRequest(); x.open('POST', '/__store', false); x.send(JSON.stringify(a)); return x.responseText; };
   const own = {
+    hasNewHome() { return true; },          // the launcher's screen
     favAdd(token, id) { const f = files[token]; cb(id, f ? { uri: f.uri, name: f.name, mime: f.mime, size: f.size, copied: false } : { error: 'gone' }); },
     favCheck(json, id) { cb(id, JSON.parse(json).map(() => true)); },
     openUri(uri) { const f = Object.values(files).find(x => x.uri === uri); return f ? JSON.stringify({ token: f.token, url: '/__file/' + f.token, name: f.name, mime: f.mime, size: f.size, uri }) : ''; },
@@ -68,6 +69,7 @@ function withMissing(key, text, bad) {
 const isRecords = key => LISTS.includes(key) || MAPS.includes(key) || key === GONE;
 /** What PageStore answers, without its finer rules (Merge.kt): data (Map key -> { r, t }), calls (all of them, in order, as [op, ...arguments]), moved.
  *  Knobs: ready = false: the store does not answer in time; refuse: every change is refused; silent: storeState never answers;
+ *  speaks: the language when none is chosen, whatever the page heard of the phone;
  *  onState(answer) may change what Diagnostika is told; navigator: what the pages say of the phone's language. */
 class Store {
   constructor() { this.data = new Map(KEYS.map(k => [k, { r: 0, t: null }])); this.calls = []; this.moved = false; this.ready = true; this.refuse = false; this.silent = false; this.onState = x => x; this.pages = new Set(); }
@@ -82,7 +84,7 @@ class Store {
     this.calls.push([op, a, b, c].filter(x => x !== undefined));
     if (![a, b].every(x => x === undefined || typeof x === 'string')) throw new Error('the bridge takes strings: ' + op);
     if (op === 'open') {
-      const said = JSON.parse(a), lang = l => { const s = LANGS.includes(l) ? l : (this.navigator = said.lang).toLowerCase(); return LANGS.includes(l) ? l : s.startsWith('uz-cyrl') ? 'uzc' : ['kaa', 'ru', 'en'].find(x => s.startsWith(x)) || 'uz'; };
+      const said = JSON.parse(a), lang = l => { const s = LANGS.includes(l) ? l : (this.navigator = said.lang).toLowerCase(); return LANGS.includes(l) ? l : this.speaks || (s.startsWith('uz-cyrl') ? 'uzc' : ['kaa', 'ru', 'en'].find(x => s.startsWith(x)) || 'uz'); };
       for (const k of Object.keys(said.values || {})) if (!KEYS.includes(k)) throw new Error('none of the store\'s business: ' + k);
       const page = said.values || {}, own = page['bitik.lang'];
       if (!this.ready || (!this.moved && !said.values)) return JSON.stringify({ lang: lang(own && own[1]) });

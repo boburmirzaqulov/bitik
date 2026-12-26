@@ -2,6 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- What AndroidX adds to every app that has Compose or ComponentActivity is taken out again, here and at the end of
+         <application>. tests/check_package.py fails when one of them, or something new, is in the package.
+         This permission is for ContextCompat.registerReceiver(..., RECEIVER_NOT_EXPORTED) on Android 7-12, which throws without
+         it; the same check makes sure that nothing in the app can reach that call. -->
+    <permission android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" tools:node="remove" />
+    <uses-permission android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" tools:node="remove" />
+
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
@@ -9,7 +16,8 @@
         android:allowBackup="true"
         android:supportsRtl="false"
         android:enableOnBackInvokedCallback="true"
-        android:theme="@style/AppTheme">
+        android:theme="@style/AppTheme"
+        tools:remove="android:appComponentFactory">
 
         <!-- configChanges: none of these may restart a screen, the open document would be loaded again. onConfigurationChanged
              tells the page what it does not notice itself (dark mode, font size).
@@ -78,5 +86,21 @@
             android:name="androidx.room.MultiInstanceInvalidationService"
             tools:ignore="MissingClass"
             tools:node="remove" />
+        <!-- Code of libraries that would run at every start, before the first screen: a font for emoji looked for in other apps
+             (Compose then uses the phone's own, as the pages do), a watcher for the whole process that nobody asks, and the
+             installer of a speed profile for Compose. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            tools:ignore="MissingClass"
+            tools:node="remove" />
+        <!-- Exported, for the cable tools of a developer -->
+        <receiver
+            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            tools:ignore="MissingClass"
+            tools:node="remove" />
+        <!-- For foldables: only androidx.window asks for them, and nothing here uses it -->
+        <uses-library android:name="androidx.window.extensions" tools:node="remove" />
+        <uses-library android:name="androidx.window.sidecar" tools:node="remove" />
     </application>
 </manifest>

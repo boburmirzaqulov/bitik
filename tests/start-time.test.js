@@ -21,7 +21,7 @@ before(() => {
   fs.copyFileSync(path.join(__dirname, 'fixtures', 'pretended-phone.sh'), path.join(dir, 'phone')); fs.chmodSync(path.join(dir, 'phone'), 0o755);
   for (const f of FAKES) fs.symlinkSync('../phone', path.join(dir, 'bin', f));
   put('boot', String(BigInt(Date.now()) * 1000000n));
-  put('calls', ''); put('old.apk', '1.0 2500'); put('new.apk', '2.0 600');
+  put('calls', ''); put('caller.apk', 'the other app'); put('old.apk', '1.0 2500'); put('new.apk', '2.0 600');
   process.env.PHONE = dir; process.env.PATH = path.join(dir, 'bin') + ':' + PATH;
 });
 after(() => { process.env.PATH = PATH; fs.rmSync(dir, { recursive: true, force: true }); });
@@ -33,8 +33,16 @@ test('usable lies between the last picture that was different and the first of t
   const am = 'Status: ok\nLaunchState: COLD\nTotalTime: 345\n';
   const r = st.readWatch('start 1700000000000000000\n' + pic(10, 'a') + pic(200, 'b') + pic(400, 'c') + pic(600, 'b') + pic(800, 'b') + am);
   assert.deepEqual([Math.round(r.ms), Math.round(r.step), r.picture[0], r.frame, r.ok, r.state], [500, 200, 'b', 345, true, 'COLD']);
-  assert.deepEqual(r.changes, [10, 200, 400, 600]);
+  assert.deepEqual(r.changes, [10, 200, 400, 600]); assert.equal(r.tapped, null);
+  assert.equal(Math.round(st.readWatch('start 1700000000000000000\n' + pic(10, 'a') + 'tap 1700000000150000000\n' + pic(200, 'b') + pic(400, 'c') + am).tapped), 150);
   assert.throws(() => st.readWatch('start 1700000000000000000\n1700000000010000000 d41d8cd98f00b204e9800998ecf8427e\n' + am), /no pictures/);
+});
+
+test('the longest frame of the scroll, and how long the first one was waited for', () => {
+  const out = (...lines) => 'Status\n12.50 40.00\n---PROFILEDATA---\nFlags,IntendedVsync,FrameCompleted,\n' + lines.map(([a, b]) => `0,${a}000000,${b}000000,\n`).join('') + '---PROFILEDATA---\n';
+  const frames = [[12000, 14000], [12600, 12620], [12620, 12650], [12650, 13000], [13000, 13016], [13016, 13030]];
+  assert.deepEqual(st.readFrames(out(...frames) + out(...frames.slice(3))), { longest: 350, answer: 120, frames: 5 }, 'the one before the scroll does not count, and none counts twice');
+  assert.throws(() => st.readFrames(out(...frames.slice(0, 4))), /only 3 frames/);
 });
 
 test('median and quartiles; a missing value does not count', () => {
@@ -68,7 +76,28 @@ test('two versions in turns: the slower one is measured slower, a start cut shor
   assert.ok(row.by[0].median > row.by[1].median + 1000);
   assert.match(text, /\| before \(1\.0\) \| after \(2\.0\) \| difference \|/);
   assert.match(text, /Cold start, Home, full: memory of the app, MB \| \*\*100\*\* \(100–100\), 4× \| .* \| 0 \(0 %\)/);
+  assert.match(text, /Cold start, Home, full: memory of both, MB \| \*\*150\*\*/);
   assert.match(text, /APK, MB \| 6\.00 \| 7\.00 \| 1\.00/);
+});
+
+test('a recent file tapped, the memory later and the frames of a scroll', async () => {
+  put('qemu', '1'); put('calls', '');
+  const apks = APKS(), { samples } = await st.run({ apks, rounds: 1, count: { home: 1, back: 0, file: 1, memory: 1, scroll: 1, tap: 2, later: 1 }, caller: path.join(dir, 'caller.apk'), pause: 50, later: 1200, log: () => {},
+    fill: async () => put('full', ''), add: async () => put('recent', '') });
+  const of = (kind, apk) => samples.filter(s => s.kind === kind && s.apk === apk);
+  for (const [apk, need] of [['before', 2500], ['after', 600]]) {
+    assert.deepEqual(['settled', 'background', 'scroll', 'tap', 'later'].map(k => of(k, apk).length), [1, 1, 1, 2, 1]);
+    for (const s of of('tap', apk)) {          // its row looks different after each start, and Home is known all the same
+      assert.ok(s.tapped >= 700 - s.step && s.tapped < 700 + s.step + 1000, `${s.tapped} ms after the tap, step ${s.step}`);
+      assert.ok(s.usable - s.tapped >= need - 1 && s.usable - s.tapped < need + s.step + 1000, `tapped ${s.usable - s.tapped} ms after the start, Home needs ${need}`);
+    }
+    const [l] = of('later', apk); assert.ok(l.tapped >= 700 - l.step && l.tapped < 700 + l.step + 1000 && l.usable === undefined, JSON.stringify(l));
+    assert.deepEqual(of('settled', apk).concat(of('background', apk)).map(s => [s.app, s.web, s.both]), [[102400, 51200, 153600], [102400, 51200, 153600]]);
+    assert.equal(Math.round(of('scroll', apk)[0].longest), 420);
+  }
+  const text = st.table(apks, st.summarize(apks, samples));
+  assert.match(text, /Recent PDF tapped as soon as Home is there, full: usable, ms after the tap/); assert.match(text, /Home scrolled at once, full: longest frame, ms \| \*\*420\*\*/);
+  assert.match(text, /In the background, memory asked for, full: memory of both, MB \| \*\*150\*\*/); assert.doesNotMatch(text, /undefined|NaN/);
 });
 
 test('the data reaches the real page through DevTools, and Home shows it after a restart', async () => {

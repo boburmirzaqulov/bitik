@@ -9,16 +9,18 @@ Har biri veb ilovadagi aslining nusxasi. Koʻrinadigan qismlari `tests/parity` d
 ekran eni, yorugʻ va tungi mavzu, kerakli joyda besh til, klaviatura fokusi). Oynaning oʻzi boʻlgan yoki bir nechta qismdan
 yigʻilgan komponentlar — `MenuSheet` / `MenuPanel` (butun menyu), `TitledDialog`, `ActionSheet`, `ViewerPhotoBar`, `ToastHost` —
 butunligicha solishtirilmagan, faqat ichidagi qismlari (menyu qatori, dialog paneli, amallar paneli, surat ustidagi tugma, toast);
-menyudagi qatorlar joylashuvi birlik sinovlari va `gallery` dagi rasm bilan ushlab turiladi. Hali birorta ekranda ishlatilmagan:
-ilovaga 2-bosqichda kiradi.
+menyudagi qatorlar joylashuvi birlik sinovlari va `gallery` dagi rasm bilan ushlab turiladi. `ActionSheet` va `NameDialog` bosh
+sahifa ustida, `LanguageMenu` va `DiagnosticsDialog` Sozlamalar ustida butun ekran boʻlib solishtiriladi (`screen-sheet`, `screen-name`,
+`screen-language`, `screen-diagnostics`). Ekranlar — `:feature:home` dagi `HomeScreen` va `SettingsScreen`; ilovaga 2-bosqichda kiradi.
 
 | Guruh | Komponentlar |
 |---|---|
 | Tugmalar | `PrimaryButton`, `SecondaryButton`, `IconButton` (olti xil), `OpenFileButton`, `NewDocumentButton` |
 | Bosh sahifa | `SectionTitle`, `ShelfCaption`, `FavouriteCover`, `FileTile`, `RecentCard`, `RecentRow`, `SearchField` |
+| Bosh sahifaning joylashuvi | `HomePane` (sarlavha, qidiruv, roʻyxat, suzuvchi tugmalar), `HomeHeader`, `HomeSearch`, `HomeRow` / `HomeRows`, `CoverStrip`, `CoverRow`, `FloatingButtons`, `NothingFound`, `FirstRun` |
 | Koʻrish oynasi | `ViewerTopBar`, `ViewerPhotoBar`, `PagePill`, `MenuSheet` / `MenuPanel`, `MenuRow` |
 | Pastki oyna va dialog | `ActionSheet` / `ActionSheetPanel`, `SheetRow`, `TitledDialog` / `DialogPanel`, `DialogButtons`, `NameDialog`, `NameField` |
-| Sozlamalar | `SettingsCard`, `SettingsRow`, `SwitchRow`, `SettingsSwitch` |
+| Sozlamalar | `SettingsPane`, `SettingsCard`, `SettingsRow`, `SwitchRow`, `SettingsSwitch`, `LanguageMenu` (`MenuAnchor` ostida), uning qatorlari sahifa ichida — `LanguageCard` (vebda yoʻq), `DiagnosticsDialog`, `SmallButton` |
 | Bildirishnoma | `BitikToast`, `ToastHost` |
 
 Ekran yoki yangi komponent yozuvchi bilishi kerak boʻlganlar (`WrappingText`, `focusRing` va `PixelRows` — modulning ichki
@@ -45,6 +47,12 @@ yordamchilari: yangi komponent shu modulda yoziladi va ulardan foydalanadi):
   sigʻmay qoladi. Bir necha qatorlisi — `ClampedText`. Composeʼning `TextOverflow.Ellipsis` i bitta joyda qolgan: «Fayl oçiş»
   tugmasi katta shriftda ikki qatorli boʻlganda (`OpenFileButton`) — tugma bir qatorda past turishi kerak, `ClampedText` esa har
   doim ikki qator joy oladi; ilovaning hech bir yozuvi u yerda kesilmaydi.
+- **Uzun roʻyxat — `HomeRow`.** `LazyColumn` har bir qatorni butun pikselga qoʻyadi va kasrlar yoʻqoladi: 157,5 pikselli yuz qator 50
+  pikselga siljiydi. `HomeRows` koʻringan qatorlarning yaxlitlanmagan balandligini eslab qoladi, `HomeRow` esa oʻzidan oldingilarning
+  yigʻindisidan boshlanadi. Kun kartasi shuning uchun boʻlak-boʻlak chiziladi (`CardPart`).
+- **Ota-ona joyni oʻlchashdan oldin aytadi.** Bola pikselning qaysi qismidan boshlanishini bilsa, balandligini toʻgʻri yaxlitlaydi, lekin bir kadr ichida
+  keyin aytilgani unga yetib bormaydi. Shuning uchun `ExactHeight.putAt` — `measure` dan oldin; joyi faqat joylashtirishda maʼlum boʻladigan
+  narsa (`LanguageMenu`) oʻsha yerning oʻzida oʻlchanadi.
 - **Toast har bir oynada oʻz joyiga ega.** Dialog va menyu alohida oyna: ekran `LocalToasts` ni taʼminlashi kerak, aks holda
   bildirishnoma oyna ostida qoladi (`ToastHost` izohida batafsil).
 - **Tuzatishlarning sababi kodda yozilgan.** Piksel tuzatishlarining deyarli hammasi bitta sababdan: brauzer uzunliklarni qoʻshib

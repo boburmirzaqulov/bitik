@@ -101,6 +101,47 @@ test('a colour one step off fails in any channel; where something half transpare
   const off = n => compare(WEB, button({ fill: FILL.map(v => v + n) }), mixed); assert.equal(verdict(off(1), /fill$/), 'PASS'); assert.equal(verdict(off(2), /fill$/), 'FAIL');
 });
 
+test('a whole screen: the bands of a shadow may end elsewhere, a ground must be the very colour', () => {
+  const SCRIM = [148, 151, 150], w = 400, h = 400, sheet = { picture: plain(0), origin: { x: 0, y: 0 }, behind: hex(SCRIM), leftToThePicture: [], spec: { el: 'div', box: { x: 0, y: 0, w: w / DPR, h: h / DPR } } };
+  // two bands of a shadow over the dimmed page, each a step darker than the last, together `high` px high
+  const page = (ends, { ground = SCRIM, step = 1, high = 7 } = {}) => paint(w, h, (x, y) => y > 100 && y < 100 + high ? ground.map(c => c - step - (y > ends ? step : 0)) : ground, []);
+  const fills = (a, b, s = sheet) => compare(a, b, s).checks.filter(c => /^fill/.test(c.name)).map(c => c.verdict), fine = l => assert.ok(l.length && l.every(v => v === 'PASS'), l.join()), bad = l => assert.ok(l.includes('FAIL'), l.join());
+  fine(fills(page(103), page(105))); fine(fills(page(200), page(105))); fine(fills(page(103), page(200)));          // a band is wider, or there is none at all in one of them
+  bad(fills(page(103), page(105), { ...sheet, leftToThePicture: undefined }));          // a component is not judged so
+  bad(fills(page(103), page(105, { step: 4 })));          // the pixels themselves differ by more than two shadows may
+  bad(fills(page(103), page(103, { ground: SCRIM.map(c => c + 1) })));          // everything one step lighter: nobody's rounding
+  bad(fills(page(300, { high: 150 }), page(110, { high: 150 })));          // too large for a band
+  fine(fills(page(112, { high: 25 }), page(300, { high: 25 })));          // two shades of 3 % each, one step apart: the shadow of a dialog under its scrim
+  bad(fills(page(112, { high: 25, step: 2 }), page(300, { high: 25, step: 2 })));          // two steps: a shade that is missing
+});
+
+test('a whole screen: a box that cannot be measured still has its colour, and what is a little off over an area is seen', () => {
+  const G = [228, 232, 230], PAPER = [248, 249, 248], w = 400, h = 400, D = DPR;
+  const page = ({ paper = PAPER, off = 0, tag = [38, 70, 140] } = {}) => paint(w, h, (x, y) => y > 300 ? G.map(c => c - Math.max(0, Math.round((340 - y) / 4) - off)) : G, [[20 / D, 20 / D, 60 / D, 60 / D, 0, paper], [100 / D, 20 / D, 12 / D, 8 / D, 0, tag]]);
+  const sheet = { picture: plain(0), origin: { x: 0, y: 0 }, behind: hex(G), leftToThePicture: ['i', 'b'], coloursLeft: [hex(PAPER), hex([38, 70, 140])], spec: { el: 'div', box: { x: 0, y: 0, w: w / D, h: h / D } } };
+  const bad = (o, s = sheet) => compare(page(), page(o), s).checks.filter(c => c.verdict !== 'PASS' && c.name !== 'spec sheet').map(c => c.name);          // (there is nothing else in this sheet)
+  assert.deepEqual(bad({}), []);
+  assert.ok(bad({ paper: PAPER.map(v => v - 5) }).includes('colour #F8F9F8'), 'askew paper, 5 steps darker');
+  assert.ok(bad({ tag: [43, 75, 145] }).includes('colour #26468C'), 'a tag of 96 px, 5 steps lighter');
+  assert.deepEqual(bad({ tag: [43, 75, 145] }, { ...sheet, coloursLeft: [] }), [], 'without its colour in the sheet nobody would know');
+  assert.ok(bad({ off: 4 }).includes('calm areas'), 'four steps of a shadow gone'); assert.deepEqual(bad({ off: 1 }), []);
+});
+
+test('what lies over a page may have its corners a little off, not its place', () => {
+  const page = JSON.parse(JSON.stringify(BUTTON)); page.leftToThePicture = []; page.spec.onThePage = true; (page.spec.children || []).forEach(c => { c.onThePage = true; });
+  const v = (o, re) => verdict(compare(WEB, button(o), page), re);
+  assert.equal(v({ r: 13 }, /radius$/), 'PASS'); assert.equal(v({ r: 15 }, /radius$/), 'FAIL');
+});
+
+test('the native pictures are out of date when a screen, the design system or a preview has changed', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'parity-sources-')), put = (f, text) => { fs.mkdirSync(path.join(root, path.dirname(f)), { recursive: true }); fs.writeFileSync(path.join(root, f), text); };
+  for (const f of ['feature/home/src/main/kotlin/HomeScreen.kt', 'core/design/src/main/kotlin/Buttons.kt', 'gallery/src/screenshotTest/kotlin/Screens.kt', 'feature/home/src/test/kotlin/HomeTest.kt']) put(f, 'a');
+  const was = fresh.nativeHash(root), after = f => { put(f, 'b'); const now = fresh.nativeHash(root); put(f, 'a'); return now !== was; };
+  assert.ok(after('feature/home/src/main/kotlin/HomeScreen.kt'), 'a screen'); assert.ok(after('core/design/src/main/kotlin/Buttons.kt')); assert.ok(after('gallery/src/screenshotTest/kotlin/Screens.kt'));
+  assert.ok(!after('feature/home/src/test/kotlin/HomeTest.kt'), 'its tests draw nothing');
+  fs.rmSync(root, { recursive: true });
+});
+
 test('size: 1 px is rounding, more is a mistake and nothing else is judged then', () => {
   assert.equal(verdict(judge({ w: 100.4 }), /^size/), 'PASS');
   for (const o of [{ w: 101 }, { h: 54.4 }, { w: 99 }, { w: 40 }]) { const r = judge(o); assert.equal(r.verdict, 'FAIL'); assert.equal(r.score, 0); assert.deepEqual(r.checks.map(c => c.name), ['size']); }
@@ -109,6 +150,15 @@ test('size: 1 px is rounding, more is a mistake and nothing else is judged then'
 test('radius and border thickness', () => {
   for (const r of [14, 10, 13, 11]) assert.equal(verdict(judge({ r }), /radius$/), 'FAIL', 'radius ' + r);
   assert.equal(verdict(judge({ px: 3 / DPR }), /border/), 'FAIL'); assert.equal(verdict(judge({ px: 1 / DPR }), /border/), 'FAIL');
+  // a border of 9 steps on its ground is too faint for the area it leaves empty: its corners are laid over each other
+  const FAINT = BEHIND.map(c => c - 9), sheet = JSON.parse(JSON.stringify(BUTTON)); sheet.spec.border.color = hex(FAINT);
+  const r = o => compare(button({ edge: FAINT }), button({ edge: FAINT, ...o }), sheet);
+  assert.ok(!r({}).checks.some(c => /radius$/.test(c.name))); assert.equal(verdict(r({}), / corner /), 'PASS'); assert.equal(verdict(r({ r: 18 }), / corner /), 'FAIL');
+});
+
+test('a drawing that looks the same wherever it is moved to, such as the stripes of a flag, has not moved when it is equal', () => {
+  const flag = () => { const img = button(); for (let y = 30; y < 110; y++) for (let x = 20; x < 90; x++) for (let k = 0; k < 3; k++) img.data[(y * W + x) * 4 + k] = (y < 70 ? [0, 60, 200] : [250, 250, 250])[k]; return img; };
+  const sheet = JSON.parse(JSON.stringify(BUTTON)); sheet.spec.children[0].manyColours = true; const r = compare(flag(), flag(), sheet); for (const c of find(r, /^icon (position|drawing)/)) assert.equal(c.verdict, 'PASS', c.name + ' ' + c.delta);
 });
 
 test('a hairline on the very edge of the picture: its presence, colour and thickness', () => {
@@ -201,7 +251,7 @@ test('a ringed row that is 137 px high on one side and 136 on the other: the lin
 });
 
 test('a ring belongs to the outline checks only: 1 px off fails there and nowhere else, and the shadow behind it is still judged', () => {
-  const ACCENT = [15, 110, 122], P = v => v / DPR, bw = 210, bh = 116, BOX = [180, 200, 190], failed = r => r.checks.filter(c => c.verdict !== 'PASS').map(c => c.name);
+  const ACCENT = [15, 110, 122], P = v => v / DPR, bw = 210, bh = 116, BOX = [180, 200, 190], failed = r => r.checks.filter(c => c.verdict !== 'PASS' && c.name !== 'spec sheet').map(c => c.name);          // (there is nothing else in this sheet)
   for (const [B, dark, r] of [[13, 0, 32], [13, 0, 0], [60, 40, 32]]) {
     const draw = ({ gap = 5, wide = 5, dx = 0, dy = 0, shade = dark, spread = 500, tint = 0 } = {}) => { const o = gap + wide, soft = BEHIND.map(v => v - tint), at = (x, y) => { const d = Math.hypot(Math.max(0, B - x, x - B - bw), Math.max(0, B - y, y - B - bh)); return d > B - .9 && !shade ? BEHIND : soft.map(v => v - shade * Math.exp(-d * d / spread)); };
       const img = paint(bw + 2 * B, bh + 2 * B, at, [[P(B), P(B), P(bw), P(bh), P(r), BOX], ...write('loi', P(B) + 14, P(B) + 14, INK, BOX)]);
@@ -343,6 +393,7 @@ test('the lists: every target has a state and says what it must contain; names a
     assert.match(id, /^[a-z]+(-[a-z]+)*$/); assert.ok(T.STATES[t.state], `${id}: no state ${t.state}`); used.add(t.state); names.add(T.previewName(id));
     assert.ok(Array.isArray(t.expect) ? t.expect.length : t.expect && t.expect.label, id + ' says nothing about what it is');
     // always: 100 % at two widths in two colour schemes and in the target's languages, and 130 % in both colour schemes unless the target says why not
+    if (t.screen) continue;          // a whole screen has its own variants: the next test
     const ids = T.variantsOf(t).map(T.variantId); assert.equal(new Set(ids).size, ids.length); assert.equal(ids.length, 4 + (t.langs || []).length + (t.oneSize ? 0 : 2)); for (const v of ids) { assert.match(v, /^[a-z0-9-]+$/); assert.match(v, /-t1[03]0-/, '200 % is off by default'); }
     assert.deepEqual(ids.filter(T.isLargeText), t.oneSize ? [] : ['w360-light-t130-uz', 'w360-dark-t130-uz'], id);
     // the optional ones: 200 % in both colour schemes unless the target says why not, two other densities for every target, and larger text at those with both options
@@ -358,7 +409,19 @@ test('the lists: every target has a state and says what it must contain; names a
   assert.equal(names.size, targets.length, 'two targets with one preview name'); assert.equal(T.previewName('fav-cover-table'), 'FavCoverTable');
   assert.deepEqual(Object.keys(T.STATES).filter(s => !used.has(s)), [], 'states without a target');
   // the annotations of the gallery name exactly the variants that exist
-  const kt = fs.readFileSync(path.join(fresh.ROOT, 'gallery/src/screenshotTest/kotlin/uz/bitik/gallery/parity/Parity.kt'), 'utf8'), named = [...kt.matchAll(/@Preview\(name = "([^"]+)"/g)].map(m => m[1]).sort();
+  const kt = fs.readFileSync(path.join(fresh.ROOT, 'gallery/src/screenshotTest/kotlin/uz/bitik/gallery/parity/Parity.kt'), 'utf8'), named = [...new Set([...kt.matchAll(/@Preview\(name = "([^"]+)"/g)].map(m => m[1]))].sort();          // the screens have an annotation of their own, and some variants with the others in common
   assert.deepEqual(named, [...new Set(targets.flatMap(([, t]) => T.variantsOf(t, { largeText: true, phone: true }).map(T.variantId)))].sort());
   for (const id of T.DEMO) assert.ok(T.TARGETS[id], id);
+});
+
+test('the whole screens: few pictures, for they are large, and every size of a screen among them', () => {
+  const screens = Object.entries(T.TARGETS).filter(([, t]) => t.screen); assert.ok(screens.length >= 9);
+  for (const [id, t] of screens) {
+    assert.match(id, /^screen-/); assert.ok(Array.isArray(t.expect), id + ' names texts, not one label'); assert.ok(!t.oneSize && !t.whole && !t.move, id);
+    const of = o => T.variantsOf(t, o).map(T.variantId), langs = (t.langs || []).map(l => `w360-light-t100-${l}`), always = ['w360-light-t100-uz', 'w360-dark-t100-uz', 'w360-light-t130-uz', ...langs], PHONE = ['w394d325', 'w320d2', 'w800d2'];
+    const sorted = l => [...l].sort(); assert.deepEqual(sorted(of()), sorted(always), id); assert.deepEqual(sorted(of({ largeText: true })), sorted([...always, 'w360-light-t200-uz']), id);
+    assert.deepEqual(sorted(of({ phone: true })), sorted([...always, ...PHONE.map(p => p + '-light-t100-uz')]), id);
+    assert.deepEqual(sorted(of({ largeText: true, phone: true })), sorted([...always, 'w360-light-t200-uz', ...PHONE.flatMap(p => [100, 200].map(z => `${p}-light-t${z}-uz`))]), id);
+    for (const v of T.variantsOf(t, { largeText: true, phone: true })) assert.ok(T.HEIGHT[v.width], id);
+  }
 });

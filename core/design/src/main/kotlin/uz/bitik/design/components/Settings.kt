@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
 import uz.bitik.design.BitikDimens
@@ -47,7 +46,8 @@ import uz.bitik.design.icons.BitikSvg
 fun SettingsCard(modifier: Modifier = Modifier, rows: @Composable () -> Unit) {
     val shape = BitikTheme.shapes.card
     // the clip is `overflow:hidden`: a pressed row must not stick out of the round corners
-    PixelRows(modifier.fillMaxWidth().background(BitikTheme.colors.chrome, shape).clip(shape), rows = rows)
+    val told = remember { ExactHeight() }
+    PixelRows(modifier.inPixelRows(told).fillMaxWidth().background(BitikTheme.colors.chrome, shape).clip(shape), told = told, rows = rows)
 }
 
 // The browser adds up paddings, icons and gaps and rounds the place of each thing once; Compose rounds every one of them, and a
@@ -66,6 +66,8 @@ private val SettingsRowSpace = with(BitikDimens.Settings) {
  * text that is wider than what the value leaves is not broken: it runs on under the flag ("Qosımsha tili" on a 320 dp phone). With
  * larger text that would hide the word; there flag and value go under the text as soon as the text does not fit into one line beside
  * them ([ValueRow]), and the text has the whole line.
+ *
+ * [anchor]: for a row that opens a menu, what the menu asks for its place ([LanguageMenu]).
  */
 @Composable
 fun SettingsRow(
@@ -76,6 +78,7 @@ fun SettingsRow(
     value: String? = null,
     flag: BitikSvg? = null,
     divider: Boolean = true,
+    anchor: MenuAnchor? = null,
 ) {
     val colors = BitikTheme.colors
     val sizes = BitikDimens.settings
@@ -96,7 +99,7 @@ fun SettingsRow(
         line = line,
         told = told,
         modifier = modifier.fillMaxWidth().focusRing(RectangleShape, BitikDimens.focusRingOffsetRow).clickable(null, RowPress, role = Role.Button, onClick = onClick).lineBelow(line, colors.desk)
-            .rowMinHeight(sizes.rowMinHeight, told),
+            .then(if (anchor == null) Modifier else anchor.on(told)).rowMinHeight(sizes.rowMinHeight, told),
     )
 }
 
@@ -121,16 +124,17 @@ fun SwitchRow(
     val told = remember { ExactHeight() }
     val at = remember { SubPixel() }
     val hintAt = remember { SubPixel() }
+    val room = remember { ExactRoom() }
     Layout(
         content = {
-            WrappingText(text, BitikTheme.type.body)
-            if (hint != null) WrappingText(hint, BitikTheme.type.switchHint.wholePixelLines(), Modifier.summedLines(BitikTheme.type.switchHint) { hintAt.y }, color = colors.muted)
+            WrappingText(text, BitikTheme.type.body, room = room)
+            if (hint != null) WrappingText(hint, BitikTheme.type.switchHint.wholePixelLines(), Modifier.summedLines(BitikTheme.type.switchHint) { hintAt.y }, color = colors.muted, room = room)
             SettingsSwitch(checked, origin = at)
         },
         modifier = modifier.fillMaxWidth().then(if (stateText == null) Modifier else Modifier.semantics { stateDescription = stateText })
             .focusRing(RectangleShape, BitikDimens.focusRingOffsetRow).toggleable(checked, null, RowPress, role = Role.Switch, onValueChange = onCheckedChange).lineBelow(line, colors.desk)
             .rowMinHeight(sizes.switchRowMinHeight, told),
-        measurePolicy = remember(line, told, at, hintAt) { SwitchRowLayout(line, told, at, hintAt) },
+        measurePolicy = remember(line, told, at, hintAt, room) { SwitchRowLayout(line, told, at, hintAt, room) },
     )
 }
 
@@ -139,14 +143,15 @@ fun SwitchRow(
  * those round the paddings, the 2 dp between the texts and the lines of the hint one by one, and with larger text the switch stood a
  * pixel off and a card of three rows was three pixels lower than the web's. Every place here is one sum of exact lengths, rounded once.
  */
-private class SwitchRowLayout(private val line: Dp, private val told: ExactHeight, private val at: SubPixel, private val hintAt: SubPixel) : FillsWidth() {
+private class SwitchRowLayout(private val line: Dp, private val told: ExactHeight, private val at: SubPixel, private val hintAt: SubPixel, private val textRoom: ExactRoom) : FillsWidth() {
     override fun Density.wide(things: List<IntrinsicMeasurable>, each: (IntrinsicMeasurable) -> Int): Float =
         2 * BitikDimens.Settings.switchRowPaddingH.toPx() + things.dropLast(1).maxOf(each) + BitikSpace.gap12.toPx() + BitikDimens.Settings.toggleWidth.toPx()
 
     override fun MeasureScope.fill(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val width = constraints.maxWidth
         val g = switchRowPlaces(width)
-        val room = Constraints(maxWidth = g.textRoom)
+        textRoom.px = g.textRoom
+        val room = Constraints(maxWidth = g.textRoom.toInt())
         val label = measurables[0].measure(room)
         val hint = if (measurables.size == 3) measurables[1].measure(room) else null
         // the lines of a hint are whole pixels apart here, and 1.3 of the letters' size on the web: counted as the web has them
@@ -164,14 +169,14 @@ private class SwitchRowLayout(private val line: Dp, private val told: ExactHeigh
 }
 
 /** Where the things of a switch row stand from left to right, in pixels; [toggleExact] is the switch's left edge before rounding. */
-internal data class SwitchRowPlaces(val text: Int, val textRoom: Int, val toggle: Int, val toggleEnd: Int, val toggleExact: Float)
+internal data class SwitchRowPlaces(val text: Int, val textRoom: Float, val toggle: Int, val toggleEnd: Int, val toggleExact: Float)
 
 internal fun Density.switchRowPlaces(width: Int): SwitchRowPlaces {
     val sizes = BitikDimens.Settings
     val side = sizes.switchRowPaddingH.toPx()
     val toggle = sizes.toggleWidth.toPx()
     return SwitchRowPlaces(
-        text = side.roundToInt(), textRoom = floor(width - 2 * side - toggle - BitikSpace.gap12.toPx()).toInt().coerceAtLeast(0),
+        text = side.roundToInt(), textRoom = (width - 2 * side - toggle - BitikSpace.gap12.toPx()).coerceAtLeast(0f),
         toggle = (width - side - toggle).roundToInt(), toggleEnd = (width - side).roundToInt(), toggleExact = width - side - toggle,
     )
 }

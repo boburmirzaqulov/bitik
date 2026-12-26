@@ -16,6 +16,8 @@ import java.io.OutputStream;
 
 /** Serves the sample files bundled in assets/ as content://<authority>/<name>, read-only. */
 public class Files extends ContentProvider {
+    static volatile int slow;          // ms; a drive in the network, an app that Android has to start first
+
     @Override public boolean onCreate() { return true; }
 
     private String name(Uri uri) throws FileNotFoundException {
@@ -50,6 +52,7 @@ public class Files extends ContentProvider {
 
     @Override
     public Cursor query(Uri uri, String[] projection, String sel, String[] args, String sort) {
+        android.os.SystemClock.sleep(slow);
         File f;
         try { f = file(uri); } catch (FileNotFoundException e) { return null; }
         String[] cols = projection != null ? projection : new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE};

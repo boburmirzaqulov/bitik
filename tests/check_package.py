@@ -64,12 +64,10 @@ OPENED_TYPES = ('data mimeType=application/*; data mimeType=audio/*; data mimeTy
 # (kind, class) -> its attributes from REACH_ATTRS, and 'children': what stands inside it, written as outline() prints it
 # (a failure prints the outline that was found, so it can be compared and copied).
 #
-# When AndroidX arrives (Compose brings it), two components will be reported. What to know before deciding; this is
-# knowledge about AndroidX, not something this script tested:
-# - provider androidx.startup.InitializationProvider runs start-up code of libraries. Removing it with
-#   tools:node="remove" switches that code off: ProcessLifecycleOwner then never reports anything, and the profile
-#   installer does not run (slower first starts). If it stays, its <meta-data> children are the list of code that runs
-#   at every start: a library adds itself there without a new component, which is why the children are pinned.
+# Compose and ComponentActivity bring two more, and app/src/main/AndroidManifest.xml removes them. If one is wanted again:
+# - provider androidx.startup.InitializationProvider runs start-up code of libraries, before the first screen of the app.
+#   Its <meta-data> children are the list of that code: a library adds itself there without a new component, which is
+#   why the children are pinned.
 # - receiver androidx.profileinstaller.ProfileInstallReceiver is exported. Only its
 #   android:permission="android.permission.DUMP" keeps other apps out, so that attribute must be written here too.
 COMPONENTS = {
@@ -123,6 +121,21 @@ LIBRARY_BRIDGES = set()
 
 NATIVE_LIBRARIES = set()   # paths such as 'lib/arm64-v8a/libexample.so'
 
+# Classes that are made from a name at run time. Nothing in the code points to them, so R8 may take them for unused, and
+# the app would stop only on a phone. Each needs a public constructor.
+MADE_BY_NAME = {
+    'uz.bitik.data.BitikDatabase_Impl': 'Room looks for "BitikDatabase" + "_Impl", and the app would stop when it opens the store',
+    'androidx.lifecycle.ReportFragment': 'Android 7-9 make it again from its name when an activity is recreated',
+}
+
+# What the build takes out of the libraries, and the sign that something in the app has come to need it after all.
+PATH_WALKER = ('androidx.graphics.path.PathIteratorPreApi34Impl', '<init>')   # R8 leaves its shell; somebody makes one when this is there
+RECEIVER_PERMISSION = 'DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'              # the text is in the dex when ContextCompat.registerReceiver is
+
+# Our packages that R8 must leave as they were written: a stack trace in the journal has the lines of the sources.
+# Keep equal to what packageScope in app/build.gradle.kts leaves out.
+TRUE_LINES = ('uz.bitik.muharrir.', 'uz.bitik.data.', 'uz.bitik.rules.')
+
 TOP_LEVEL = {'AndroidManifest.xml', 'META-INF', 'assets', 'res', 'resources.arsc'}   # and classes*.dex, and lib if allowed above
 AAB_TOP_LEVEL = {'BUNDLE-METADATA', 'BundleConfig.pb', 'META-INF', 'base'}   # another name is another module
 AAB_BASE_LEVEL = {'assets', 'assets.pb', 'dex', 'manifest', 'res', 'resources.pb', 'root'}   # and lib, native.pb if allowed above
@@ -133,6 +146,9 @@ AAB_ROOT_FILES = {
     # of the one that hands an uncaught exception to Android 8's handler. Java's ServiceLoader looks them up under these names.
     'base/root/META-INF/services/kotlinx.coroutines.CoroutineExceptionHandler',
     'base/root/META-INF/services/kotlinx.coroutines.internal.MainDispatcherFactory',
+    # the same two, when R8 has joined an interface with the only class that has it (check_names looks into the files)
+    'base/root/META-INF/services/kotlinx.coroutines.android.AndroidExceptionPreHandler',
+    'base/root/META-INF/services/kotlinx.coroutines.android.AndroidDispatcherFactory',
 }
 
 # Must never be in a package (searched in the path, upper and lower case alike). The first group is what "packaging"
@@ -156,6 +172,9 @@ APP_ORIGIN = 'https://appassets.androidplatform.net'
 PAGES = ('index.html', 'editor.html', 'licenses.html')   # the only pages the app navigates to
 PAGE_SUFFIXES = ('.html', '.htm', '.xhtml', '.xht', '.svg', '.xml', '.mhtml', '.mht')   # what a WebView may run scripts in
 PINNED_TO_NONE = ('object-src', 'base-uri', 'form-action')   # the CSP directives that build.sh closes completely
+# Which methods of the libraries are worth compiling when Play installs the app. The Android plugin makes it from the lists in the
+# libraries. {in the APK: in the AAB}
+SPEED_PROFILE = {'assets/dexopt/' + n: 'BUNDLE-METADATA/com.android.tools.build.profiles/' + n for n in ('baseline.prof', 'baseline.profm')}
 STORED_SUFFIXES = ('.woff2', '.wasm', '.bcmap')          # keep equal to noCompress in app/build.gradle.kts
 
 # Every file in assets/ must be accounted for: ours is compared with its source in this repository, a third-party one with
@@ -457,7 +476,7 @@ def permission_problems(manifest):
         name = e.attrs.get('android:name', '(no name)')
         if 'permission' not in e.tag.lower():
             continue
-        if e.tag in ('permission', 'uses-permission') and name.endswith('.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'):
+        if e.tag in ('permission', 'uses-permission') and name.endswith('.' + RECEIVER_PERMISSION):
             receiver.append('<%s>' % e.tag)
         elif e.tag == 'path-permission':
             problems.append('<path-permission> in a <provider>: it opens part of that provider to other apps; it comes from whoever declares the provider')
@@ -465,9 +484,9 @@ def permission_problems(manifest):
             problems.append('<%s> %s: Bitik declares NO permissions. A library probably added it (Media3, for one, does); the '
                             'manifest-merger report names it; remove it in app/src/main/AndroidManifest.xml with tools:node="remove"' % (e.tag, name))
     if receiver:
-        problems.append('%s DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION: AndroidX core added it. Remove BOTH elements, <permission> and <uses-permission>, with '
+        problems.append('%s ' % ' and '.join(receiver) + RECEIVER_PERMISSION + ': AndroidX core added it. Remove BOTH elements, <permission> and <uses-permission>, with '
                         'tools:node="remove". But first search the code and the libraries for ContextCompat.registerReceiver(..., RECEIVER_NOT_EXPORTED): '
-                        'without this permission that call throws on Android 7 to 12 (API 24-32)' % ' and '.join(receiver))
+                        'without this permission that call throws on Android 7 to 12 (API 24-32)')
     # apps that share a user id share their permissions too, so INTERNET could come from another app
     if 'android:sharedUserId' in manifest.attrs:
         problems.append('android:sharedUserId is set: the app would get the permissions of every app that shares it')
@@ -751,15 +770,20 @@ class Dex:
         self.classes = set()
         self.public = collections.Counter()      # (class, method name) -> how many overloads are public
         self.annotated = collections.Counter()   # ... and how many carry @JavascriptInterface
+        self.methods = set()                     # (class, method or field name), public or not
+        self.files = {}                          # class -> the source file that a stack trace shows
+        self.lines = collections.defaultdict(list)   # (class, method name) -> the first line of each overload
+        self.receiver_permission = False
 
 
 def read_dex(raw, path, dex):
     """Adds one classes*.dex (its bytes, also saved as `path`) to `dex`, from the text that dexdump prints."""
     dump = path.with_suffix('.txt')
+    dex.receiver_permission |= RECEIVER_PERMISSION.encode() in raw
     with open(dump, 'wb') as f:
-        run([build_tool('dexdump'), '-a', '-n', str(path)], stdout=f)
+        run([build_tool('dexdump'), '-a', str(path)], stdout=f)
     # dexdump prints "Class #7 annotations:" with method names BEFORE "Class #7 -" with the name of the class
-    current, method, name, count, annotations = None, None, None, 0, []
+    current, method, name, count, annotations, first = None, None, None, 0, [], None
     with open(dump, encoding='utf-8', errors='replace') as lines:
         for line in lines:
             if line.startswith('Class #'):
@@ -777,7 +801,13 @@ def read_dex(raw, path, dex):
                 dex.annotated.update((current, m) for m in annotations)
                 count, annotations = count + 1, []
             elif current and line.startswith('      name '):
-                name = re.search(r"'(.*)'", line).group(1)
+                name = first = re.search(r"'(.*)'", line).group(1)
+                dex.methods.add((current, name))
+            elif current and first and ' line=' in line:
+                dex.lines[current, first].append(int(line.rsplit('=', 1)[1]))
+                first = None
+            elif current and line.startswith('  source_file_idx '):
+                dex.files[current] = line[line.index('(') + 1:].rstrip().rstrip(')')
             elif current and name and line.startswith('      access '):
                 if re.search(r'\bPUBLIC\b', line):   # fields are counted too, which does no harm
                     dex.public[current, name] += 1
@@ -1059,7 +1089,7 @@ def asset_problems(package, folder, p):
             problems[-1] += ' (if build.sh itself was changed, see editor_page() and page_with_policy() in %s)' % THIS
     advice = ('a library changed: if that was intended (setup-libs.sh was updated on purpose), review the change and refresh %s with '
               '--write-asset-lock' % ASSET_LOCK)
-    third = {n for n in files if n not in OWN_ASSETS and not n.startswith(FONTS)}
+    third = {n for n in files if n not in OWN_ASSETS and not n.startswith(FONTS) and files[n] not in SPEED_PROFILE}
     changed = sorted(n for n in third & lock.keys() if hashlib.sha256(package.read(files[n])).hexdigest() != lock[n])
     for names, what in ((changed, 'not the locked file'), (sorted(lock.keys() - third), 'locked, but not in the package')):
         if names:
@@ -1170,7 +1200,7 @@ class Package:
 
     def third_party_hashes(self):
         names = [n[len(ASSET_ROOT):] for n in self.apk_zip.namelist() if n.startswith(ASSET_ROOT)]
-        third = [n for n in names if n not in OWN_ASSETS and not n.startswith(FONTS)]
+        third = [n for n in names if n not in OWN_ASSETS and not n.startswith(FONTS) and 'assets/' + n not in SPEED_PROFILE]
         if not third:
             raise Failed('there is no third-party file in ' + ASSET_ROOT)
         return {n: hashlib.sha256(self.apk_zip.read(ASSET_ROOT + n)).hexdigest() for n in third}
@@ -1289,6 +1319,48 @@ def check_bridge(p):
                             'to LIBRARY_BRIDGES in %s' % (cls, name, JS_INTERFACE, THIS))
     fail_if(problems)
     return 'all %d @%s methods of the sources are in the dex, public and annotated' % (len(promised), JS_INTERFACE)
+
+
+def line_problems(dex):
+    problems = []
+    own = {c: f for c, f in dex.files.items() if c.startswith(TRUE_LINES) and not re.search(r'\$\$|\.R(\$|$)', c)}   # made by R8 ($$) and by the resources (R)
+    odd = sorted(c for c, f in own.items() if not re.fullmatch(r'\w+\.(java|kt)', f))
+    if odd or not own:
+        problems.append('the dex does not say from which source file %s is' % (listed(odd) or 'any class of ours'))
+    # The bridge methods stand for all: where they are in the sources is known already
+    try:
+        methods = bridge_methods_in_sources()
+    except Failed:      # the check of the bridge says why
+        methods = []
+    if methods and not any((m.cls, m.name) in dex.lines for m in methods):      # one that is missing is the business of check_bridge
+        problems.append('there are no line numbers in the dex')
+    for m in methods:
+        start = int(m.where.rsplit(':', 1)[1])
+        found = dex.lines.get((m.cls, m.name), [])
+        if m.exact and found and not any(start <= line <= start + 8 for line in found):
+            problems.append('%s.%s() begins at line %s in the dex, but stands at %s' % (m.cls, m.name, ', '.join(map(str, found)), m.where))
+    return [listed(problems, 3) + ': stack traces in the journal would be wrong; see packageScope in app/build.gradle.kts'] if problems else []
+
+
+def check_names(p):
+    dex, problems = p.dex, []
+    for cls, why in MADE_BY_NAME.items():
+        if cls not in dex.classes:
+            problems.append('%s is not in the dex: %s' % (cls, why))
+        elif not dex.public[cls, '<init>']:
+            problems.append('%s has no public constructor in the dex: %s' % (cls, why))
+    for file in (n for n in p.apk_zip.namelist() if n.startswith('META-INF/services/')):
+        for line in p.apk_zip.read(file).decode('utf-8').splitlines():
+            if line.split('#')[0].strip() and line.split('#')[0].strip() not in dex.classes:
+                problems.append('%s names %s, which is not in the dex' % (file, line))
+    if PATH_WALKER in dex.methods and not NATIVE_LIBRARIES:
+        problems.append('something walks along a Path (androidx.graphics.path), which needs libandroidx.graphics.path.so before Android 14: '
+                        'do without it, or take the library back in app/build.gradle.kts (jniLibs) and add it to NATIVE_LIBRARIES in %s' % THIS)
+    if dex.receiver_permission:
+        problems.append('something can call ContextCompat.registerReceiver(..., RECEIVER_NOT_EXPORTED), which throws on Android 7 to 12, because '
+                        'the manifest removes %s: use Context.registerReceiver' % RECEIVER_PERMISSION)
+    fail_if(problems + line_problems(dex))
+    return '%d classes made by name are there, nothing needs what the build leaves out, our stack traces have the lines of the sources' % len(MADE_BY_NAME)
 
 
 def check_web(p, package=None, folder=ASSET_ROOT):
@@ -1432,6 +1504,7 @@ def check_aab_contents(p):
     same = re.compile(r'assets/|dex/|[^/]*\.dex$')   # everything there, whatever it is called
     apk = digests(p.apk_zip, [n for n in p.apk_zip.namelist() if same.match(n)])
     aab = digests(bundle, [n for n in base if n.startswith('base/dex/') or same.match(in_apk(n))])
+    aab.update((n, hashlib.sha256(bundle.read(at)).hexdigest()) for n, at in SPEED_PROFILE.items() if at in names)
     differ = sorted(n for n in apk.keys() | aab.keys() if apk.get(n) != aab.get(n))   # also what only one of them has
     if differ:
         problems.append('code or assets differ between the APK and the AAB, so they are not from one build: ' + listed(differ))
@@ -1473,6 +1546,7 @@ CHECKS = [
     ('components', check_components),
     ('manifest flags', check_flags),
     ('JavaScript bridge', check_bridge),
+    ('code found by name', check_names),
     ('web assets', check_web),
     ('asset sources', check_sources),
     ('committed sources', check_committed),

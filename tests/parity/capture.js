@@ -35,6 +35,8 @@ const STEPS = {
     const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), l = []; while (w.nextNode()) if (w.currentNode.data.trim()) l.push(w.currentNode);
     if (l.length !== 1) throw new Error(`the element has ${l.length} texts, not one`); l[0].data = s;
   }, s),
+  say: async (n, sel, s) => STEPS.text(n, sel, await n.page.evaluate(s => I18N.T(s), s)),
+  top: (n, sel) => n.page.locator(sel).evaluate(e => { e.scrollTop = 0; }),
   wait: (n, sel) => n.page.waitForSelector(sel, { state: 'visible' })
 };
 
@@ -42,7 +44,7 @@ const STEPS = {
    context's deviceScaleFactor, only enlarges the finished layout: there a 1px border is 3 px wide and line heights are
    rounded to whole CSS px, while a phone lays out in device pixels (border 2 px, a 15 px line 17.5 instead of 18).
    With its own ratio the page must take its size from the window, so there is one browser per width and ratio. */
-const launch = (width, dpr) => chromium.launch({ args: [...app.phoneArgs(dpr), `--window-size=${width},${T.HEIGHT[width]}`] });   // and without hinting: lib/app.js
+const launch = (width, dpr) => chromium.launch({ args: [...app.phoneArgs(dpr), '--disable-lcd-text', `--window-size=${width},${T.HEIGHT[width]}`] });   // without hinting: lib/app.js; and without the coloured edges that a computer's screen gives small letters at 2 px per dp, a phone's never
 /* the tests' harness decides the rest of the page's surroundings; the time and the time zone are added here */
 const withDevice = browser => ({
   newContext: async o => {
@@ -75,10 +77,15 @@ async function reach(browser, stateName, { width, lang, dpr = DPR }) {
     const s = new CSSStyleSheet(); s.replaceSync('*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}');
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
   });
+  // Android's font of `monospace`, which this machine lacks: the previews' renderer has the same file (fonts/, README)
+  if (st.mono) await page.evaluate(async b64 => {
+    const f = new FontFace('Droid Sans Mono', Uint8Array.from(atob(b64), c => c.charCodeAt(0))); document.fonts.add(await f.load());
+    const s = new CSSStyleSheet(); s.replaceSync(':root{--mono:"Droid Sans Mono"!important}'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
+  }, fs.readFileSync(path.join(__dirname, 'fonts', 'DroidSansMono.ttf')).toString('base64'));
   for (const [verb, ...args] of st.steps) await STEPS[verb](n, ...args);
   await atRest(page);
   await page.evaluate(keep => {
-    for (let i = setTimeout(() => {}); i >= window.__firstTimer; i--) clearTimeout(i);          // a toast and the page pill would leave by themselves: they stay
+    for (let i = setTimeout(() => {}); i >= window.__firstTimer; i--) try { clearTimeout(i); } catch { /* the number of a requestIdleCallback (thumbs.js), which the clock of the tests does not let go this way */ }          // a toast and the page pill would leave by themselves: they stay
     if (!keep && document.activeElement) document.activeElement.blur();
   }, !!st.keepFocus);
   return n;
@@ -125,14 +132,14 @@ async function photograph(page, cdp, id, target, v, el, what) {
   await el.evaluate(e => e.scrollIntoView({ block: 'nearest' }));
   await el.evaluate(settleRings, { whole: target.whole || false, top: target.wholeTop || false });          // after the scrolling, which decides where the piece lies
   await page.evaluate(async () => { await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); if (document.fonts.status !== 'loaded') throw new Error('fonts are still loading'); });
-  const s = await el.evaluate(specSheet), fonts = await usedFonts(cdp);
+  const s = await el.evaluate(specSheet, target.screen ? { over: target.over || [], asPicture: target.asPicture || [] } : null), fonts = await usedFonts(cdp);
   // something lying over the element would be photographed as part of it
   const over = await el.evaluate(el => {
     const r = el.getBoundingClientRect(), bad = [];
     for (const fx of [.02, .25, .5, .75, .98]) for (const fy of [.1, .5, .9]) { const t = document.elementsFromPoint(r.left + r.width * fx, r.top + r.height * fy).find(e => getComputedStyle(e).pointerEvents !== 'none'); if (t && !el.contains(t) && !t.contains(el)) bad.push(t.id || t.className); }
     return bad;
   });
-  if (over.length) throw new Error(`${what}: covered by ${[...new Set(over)].join(', ')}`);
+  if (over.length && !target.screen) throw new Error(`${what}: covered by ${[...new Set(over)].join(', ')}`);
   const shot = png.decode(await page.screenshot({ animations: 'disabled', caret: 'hide' }));
   // what the capture saw goes with a complaint about it: a person will want to look
   const seen = message => Object.assign(new Error(message), { shot });
@@ -167,7 +174,7 @@ async function photograph(page, cdp, id, target, v, el, what) {
     picture: { px: [img.w, img.h], perDp: DPR, elementPx: [w, h], bleedPx: bleed, bleedDp: dp(bleed), ...(cutAt.length ? { cutAtScreenEdge: cutAt } : {}) },
     // where the element starts inside its first pixel, for turning the boxes below into pixels of the picture
     origin: { x: +(rect.x * DPR - x0 + bleed.left).toFixed(4), y: +(rect.y * DPR - y0 + bleed.top).toFixed(4) },
-    size: s.root.box.w + ' × ' + s.root.box.h, behind: s.behind, fontsUsed: fonts, spec: s.root
+    size: s.root.box.w + ' × ' + s.root.box.h, ...(target.screen ? { leftToThePicture: s.leftOut, coloursLeft: s.leftColours } : {}), behind: s.behind, fontsUsed: fonts, spec: s.root
   }, null, 1).replace(/\[[^[\]{}]*\]/g, m => m.replace(/\n\s*/g, ' ')).replace(/\{[^[\]{}]*\}/g, m => m.length < 160 ? m.replace(/\n\s*/g, ' ') : m);          // short lists and boxes on one line
   fs.writeFileSync(base + '.json', sheet + '\n');
   return known ? `${what}: ${known}` : null;
@@ -215,6 +222,10 @@ async function main(argv) {
         const [scheme, text] = look.split(' ');
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
         await setPhone(page, +text / 100, { android: T.ANDROID });          // as the phone's own setting does it, with Android's sizes: web/textsize.js
+        // scrolled as far as it goes, again at every text size: the page is longer then
+        const end = T.STATES[list[0][1].state].end; if (end) await page.locator(end).evaluate(e => { e.scrollTop = e.scrollHeight; });
+        // a sheet that writes its text again for the new size (Diagnostika) gets the state's own again
+        for (const [verb, ...args] of T.STATES[list[0][1].state].steps) if (verb === 'text' || verb === 'say') await STEPS[verb](n, ...args);
         await atRest(page);
         for (const [id, target, v] of list) if (v.scheme + ' ' + v.text === look) {
           try { const o = await shoot(page, cdp, id, target, v); if (o) odd.push(o); done++; }

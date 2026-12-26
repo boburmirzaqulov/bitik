@@ -11,7 +11,7 @@ on:
         description: Commit of the older version, its Home still the web page (3.12.4 as released)
         default: c770add9e4bfbaea6a1211aaf17917db5e5f0ca9
       rounds:
-        description: Rounds; one takes about 8 minutes
+        description: Rounds; one takes about 14 minutes
         default: '5'
       compile:
         description: How Android compiles both apps before the starts
@@ -72,7 +72,7 @@ jobs:
     name: Measure
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
@@ -94,11 +94,12 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Build-tools (to sign both alike) and sample files
+      - name: Build-tools (to sign both alike), sample files and the test caller app
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" > /dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
           pip install -r tests/requirements.txt
           python3 tests/make_samples.py
+          JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH" tests/device/build-caller.sh
 
       # the emulator of the device tests in ci.yml
       - name: Measure on the emulator

@@ -71,6 +71,7 @@ fun BitikToast(text: String, modifier: Modifier = Modifier, action: String? = nu
     val shape = BitikTheme.shapes.toast
     val told = remember { ExactHeight() }
     val at = remember { SubPixel() }
+    val line = remember(text) { asOneLine(text) }          // a file's name can be in it, and that can have line breaks
     Box(
         modifier.bitikShadow(BitikTheme.shadows.toast, shape).background(colors.ink, shape)
             .pointerInput(Unit) { }          // a tap on it does not go through to what is below
@@ -80,9 +81,9 @@ fun BitikToast(text: String, modifier: Modifier = Modifier, action: String? = nu
             val measurer = rememberTextMeasurer(cacheSize = 1)
             val density = LocalDensity.current
             val style = BitikTheme.type.secondary.browserAscent()
-            val word = remember(text, style, density) { measurer.longestWord(withWebBreaks(text), style, density) }
-            WrappingText(text, BitikTheme.type.secondary, Modifier.narrowest { word }, colors.chrome)
-        } else TextWithAction(text, action, onAction, told, at)
+            val word = remember(line, style, density) { measurer.longestWord(withWebBreaks(line), style, density) }
+            WrappingText(line, BitikTheme.type.secondary, Modifier.narrowest { word }, colors.chrome)
+        } else TextWithAction(line, action, onAction, told, at)
     }
 }
 
@@ -283,7 +284,7 @@ internal fun toastWidth(word: Int, natural: Int, screen: Int, paddings: Float, i
 /** What a [ToastHost] shows: `toast()` of the web app. There is one at a time, a new one takes the place of the last. */
 @Stable
 class ToastState {
-    internal class Shown(val text: String, val action: String?, val ms: Long, val onAction: () -> Unit) {
+    internal class Shown(val text: String, val action: String?, val ms: Long, val onGone: () -> Unit, val onAction: () -> Unit) {
         private val since = TimeSource.Monotonic.markNow()
         /** Of its time, in milliseconds: another host that takes it over does not start again. */
         fun left(): Long = (ms - since.elapsedNow().inWholeMilliseconds).coerceAtLeast(0)
@@ -299,12 +300,13 @@ class ToastState {
     internal var shown by mutableStateOf<Shown?>(null)
         private set
 
-    /** Shows [text] for [ms] milliseconds. [action] is a button after it: it closes the toast and calls [onAction]. */
-    fun show(text: String, action: String? = null, ms: Long = 3000, onAction: () -> Unit = {}) { shown = Shown(text, action, ms, onAction) }
+    /** Shows [text] for [ms] milliseconds, then calls [onGone]. [action] is a button after it: it closes the toast and calls [onAction] instead. */
+    fun show(text: String, action: String? = null, ms: Long = 3000, onGone: () -> Unit = {}, onAction: () -> Unit = {}) { shown = Shown(text, action, ms, onGone, onAction) }
 
     fun hide() { shown = null }
 
     internal fun act(toast: Shown) { hide(); toast.onAction() }
+    internal fun over(toast: Shown) { hide(); toast.onGone() }
 }
 
 /**
@@ -334,7 +336,7 @@ fun ToastHost(state: ToastState, modifier: Modifier = Modifier) {
     val toast = state.shown ?: return
     if (!state.isOnTop(me)) return
     // by identity: the same text shown again starts its time again
-    LaunchedEffect(toast) { delay(toast.left()); state.hide() }
+    LaunchedEffect(toast) { delay(toast.left()); state.over(toast) }
     Box(modifier.fillMaxSize().padding(bottom = BitikDimens.viewer.toastBottom), Alignment.BottomCenter) {
         BitikToast(toast.text, action = toast.action, onAction = { state.act(toast) })
     }

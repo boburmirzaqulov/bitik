@@ -8,12 +8,13 @@
    exactly what a new compiler, R8 or a new library can break on an old system and what no browser test sees:
    the package installs, every class the app touches loads and verifies on Android 7's runtime, the activities
    start from the launcher and from another app's VIEW and SEND, they land in the right task, Back and rotation
-   work, and nothing crashes. From the day a screen becomes native (Compose), its code runs here too. */
+   work, and nothing crashes. The home page and Settings are native (Compose): their code runs here too. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const d = require('./lib/device');
+const native = require('./lib/nativehome');
 const { inPage } = require('./start-time');
 const { PKG, MAIN, OPEN, CALLER, CALLER_PKG } = d;
 
@@ -85,10 +86,22 @@ scenario('starts from the launcher and stays up; Back leaves it running in the b
   d.back();                                           // the launcher task goes to the back, it is not finished
   await d.waitResumed(d.launcher());
   assert.equal(d.pidof(PKG), pid, 'Back from the home screen keeps the process');
-  assert.ok(d.appNotes().includes('back: the home page is not ready'), 'this WebView\'s page never is: Back works without it');
   assert.match(d.launch(MAIN), /Status: ok/);
   const again = await d.waitResumed(MAIN);
   assert.equal(again.task, r.task, 'the launcher icon brings the same task back');
+});
+
+/* This Android's WebView cannot run the page, so whoever chooses the old home page here has nothing on the screen: Back must work without it. */
+scenario('the old home page, which never becomes ready here: Back leaves the app in the background', async () => {
+  native.oldHome();
+  assert.match(d.launch(MAIN), /Status: ok/);
+  await d.waitResumed(MAIN);
+  const pid = d.pidof(PKG);
+  await d.sleep(SETTLE);
+  d.back();
+  await d.waitResumed(d.launcher());
+  assert.equal(d.pidof(PKG), pid, 'the same process');
+  assert.ok(d.appNotes().includes('back: the home page is not ready'), JSON.stringify(d.appNotes()));
 });
 
 /* The native store on Android 7's own SQLite, through the real bridge. The log says how far it came:
@@ -274,4 +287,45 @@ scenario('Home and back to the app from the launcher while a file from another a
   await d.waitResumed(MAIN);
   await staysUp(MAIN, pid);
   assert.deepEqual(d.activities(PKG).map(a => a.component).sort(), [MAIN, OPEN].sort(), 'both screens live, each in its task');
+});
+
+/* The native home page is Compose on the runtime of Android 7, and needs no WebView: here it can be looked at. */
+scenario('the native home page: the language, Settings with a menu and a sheet; Back closes what is uppermost, one thing at a time', async () => {
+  const p = native.pages(env.locale), { ui } = p;
+  d.launch(MAIN);
+  await d.waitScreen('the question about the language', p.isAsking);
+  d.back();
+  await d.waitResumed(d.launcher());
+  assert.ok((await p.enter()).has(ui('Birinçi faylni oçing')), 'the welcome');
+  await p.tapOn('the home page', ui('Sozlamalar'), p.isHome);
+  await p.languageMenu();
+  await p.tapOn('Settings without the menu', ui('Diagnostika'), p.isSettings);
+  const sheet = await d.waitScreen('the diagnostics', s => s.has({ contains: `(API ${env.sdk})` }) && s.has(ui('Yopiş')));
+  assert.ok(!sheet.has(ui('Eski boş sahifa')), 'the old home page, which this WebView cannot show, is not offered');
+  d.back();
+  await d.waitScreen('Settings without the sheet', s => p.isSettings(s) && !s.has({ contains: `(API ${env.sdk})` }));
+  d.back();
+  await d.waitScreen('the home page after Settings', p.isHome);
+  d.back();
+  await d.waitResumed(d.launcher());
+  assert.equal(d.creations('MainActivity'), 1, 'one screen all the time');
+  assert.deepEqual(notes(/(home|store): failed/), []);
+});
+
+scenario('the native Settings follow the phone\'s font size, also back to 100 %, of which this Android tells no screen', async () => {
+  const p = native.pages(env.locale), { ui } = p;
+  const title = s => { const n = s.find(ui('Sozlamalar')); return n ? n.bounds[3] - n.bounds[1] : 0; };
+  try {
+    await d.setFontScale(1.3);
+    await p.enter();
+    await p.tapOn('the home page', ui('Sozlamalar'), p.isHome);
+    const large = title(await d.waitScreen('Settings at 130 %', s => p.isSettings(s) && title(s) > 0));
+    await d.setFontScale(1);
+    const small = title(await d.waitScreen('a smaller title at 100 %', s => p.isSettings(s) && title(s) > 0 && title(s) < large * .87));
+    await d.setFontScale(1.3);
+    await d.waitScreen('the title of 130 % again', s => p.isSettings(s) && Math.abs(title(s) - large) <= 2);
+    assert.ok(small > 0); assert.equal(d.creations('MainActivity'), 1);
+  } finally {
+    await d.setFontScale(1);
+  }
 });

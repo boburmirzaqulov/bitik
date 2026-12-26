@@ -47,6 +47,15 @@ class PageQueueTest {
         assertEquals(listOf("load", "show(1)"), page.said)
     }
 
+    @Test fun `a page that is about to go gets no file any more, also when it says only now that it is ready`() {
+        val page = Page(); q.attach(page); q.ready(page)
+        q.leave(); q.waiting = "1"; assertNull(q.deliver())
+        assertFalse(q.ready(page)); assertNull(q.deliver())
+        page.url = "https://app/editor.html"; q.started(page); page.load(home)
+        assertTrue(q.ready(page)); assertEquals("1", q.deliver())
+        assertEquals(listOf("load", "show(1)"), page.said)
+    }
+
     @Test fun `without a page Back gets its answer at once, and what is only told is dropped`() {
         val answers = ArrayList<String?>()
         q.ask("back") { answers += it }
@@ -78,5 +87,24 @@ class PageQueueTest {
         assertTrue(q.ready(new)); q.started(old); assertTrue(q.isReady)
         assertEquals("1", q.deliver()); assertEquals(listOf("show(1)"), new.said)
         q.detach(); assertFalse(q.isReady)
+    }
+
+    @Test fun `when the page is gone for good every open question is answered with nothing, once`() {
+        val page = Page(); q.attach(page); q.ready(page)
+        val answers = ArrayList<String?>()
+        q.ask("a") { answers += it }; q.ask("b") { answers += it }
+        page.asked[0].onReceiveValue("1")
+        assertTrue(q.isCurrent(page))
+        q.abandon()
+        assertEquals(listOf("1", null), answers); assertFalse(q.isCurrent(page)); assertFalse(q.isReady)
+        page.asked[1].onReceiveValue("late")
+        assertEquals("its own answer comes too late", listOf("1", null), answers)
+    }
+
+    @Test fun `a question that is asked while the others are given up is for the next page`() {
+        val page = Page(); q.attach(page)
+        val answers = ArrayList<String?>()
+        q.ask("a") { q.ask("again") { a -> answers += a } }
+        q.abandon(); assertEquals(listOf<String?>(null), answers)
     }
 }

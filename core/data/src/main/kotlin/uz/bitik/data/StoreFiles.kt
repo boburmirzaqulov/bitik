@@ -232,10 +232,10 @@ internal class StoreFiles(
 
         fun sum(key: String, v: Value): Long = digest("$key ${v.revision} " + if (v.text == null) "" else "=" + v.text).toULong(16).toLong()
 
-        private fun text(b: BeforeTheMove) = listOf(b.removedRecent, b.removedFavourites, b.renamedFavourites).joinToString(",", "[", "]") { set -> set.joinToString(",", "[", "]") { JsonText.quote(it as String) } }
+        private fun text(b: BeforeTheMove) = listOf(b.removedRecent, b.removedFavourites, b.renamedFavourites, b.settings).joinToString(",", "[", "]") { set -> set.joinToString(",", "[", "]") { JsonText.quote(it as String) } }
         private fun before(text: String?): BeforeTheMove {
             val sets = JsonText.items(text.orEmpty()).orEmpty().map { set -> JsonText.items(set).orEmpty().mapNotNullTo(HashSet<Any>(), JsonText::string) }
-            return if (sets.size == 3) BeforeTheMove(sets[0], sets[1], sets[2]) else BeforeTheMove()
+            return if (sets.size >= 3) BeforeTheMove(sets[0], sets[1], sets[2], sets.getOrNull(3).orEmpty().mapTo(HashSet()) { it as String }) else BeforeTheMove()          // 3.13 wrote three
         }
     }
 }

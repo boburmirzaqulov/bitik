@@ -47,7 +47,10 @@ enum class SectionTitlePlace(internal val top: Dp, internal val bottom: Dp) {
  * (the gutter is the caller's) and is a heading for a screen reader, like the web's `<h2>`. A long one wraps.
  */
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier, place: SectionTitlePlace = SectionTitlePlace.Next) = SectionTitle(text, modifier, place, remember { ExactHeight() })
+fun SectionTitle(text: String, modifier: Modifier = Modifier, place: SectionTitlePlace = SectionTitlePlace.Next) {
+    val told = remember { ExactHeight() }
+    SectionTitle(text, modifier.inPixelRows(told), place, told)
+}
 
 /** [told]: how high it is before rounding, and from its parent where it really begins. */
 @Composable
@@ -102,6 +105,7 @@ private class CaptionRoomNode(var place: SectionTitlePlace, var style: TextStyle
 fun ShelfCaption(title: String, modifier: Modifier = Modifier, action: String? = null, expanded: Boolean = false, onAction: () -> Unit = {}) {
     val titleTold = remember { ExactHeight() }
     val actionTold = remember { ExactHeight() }
+    val told = remember { ExactHeight() }
     Layout(
         content = {
             SectionTitle(title, Modifier, SectionTitlePlace.Shelf, titleTold)
@@ -113,8 +117,8 @@ fun ShelfCaption(title: String, modifier: Modifier = Modifier, action: String? =
                 remember(actionTold) { ActionLayout(actionTold) },
             )
         },
-        modifier = modifier,
-        measurePolicy = remember(titleTold, actionTold) { ShelfCaptionLayout(titleTold, actionTold) },
+        modifier = modifier.inPixelRows(told),
+        measurePolicy = remember(titleTold, actionTold, told) { ShelfCaptionLayout(titleTold, actionTold, told) },
     )
 }
 
@@ -136,9 +140,10 @@ private val ActionPress = BitikPress.fill(BitikShapes.textButton)
 /**
  * `.sh-cap`; the button has negative margins (`-4px -12px -4px 0`), which a Row does not know. The heights are added as the two tell them
  * before rounding ([ExactHeight]): a button of 115.5 px less twice 10.5 makes a row of 94.5, not 95, and both stand in the middle of that.
+ * [told] is that sum for the rows around it, and from them where it really begins.
  * The button's word ends where the content ends: its padding and the margin are the same 12 dp.
  */
-private class ShelfCaptionLayout(private val titleTold: ExactHeight, private val actionTold: ExactHeight) : FillsWidth() {
+private class ShelfCaptionLayout(private val titleTold: ExactHeight, private val actionTold: ExactHeight, private val told: ExactHeight) : FillsWidth() {
     override fun Density.wide(things: List<IntrinsicMeasurable>, each: (IntrinsicMeasurable) -> Int): Float =
         each(things[0]) + if (things.size == 1) 0f else (each(things[1]) - BitikDimens.Home.captionActionOverhangEnd.roundToPx()).toFloat()
 
@@ -153,10 +158,12 @@ private class ShelfCaptionLayout(private val titleTold: ExactHeight, private val
         if (button != null && isTextLarger && measurables[0].minIntrinsicWidth(Constraints.Infinity) > width - taken) {
             val over = measurables[0].measure(Constraints(maxWidth = width))
             val overHeight = over.height + titleTold.spare
-            val top = overHeight - overhang
-            titleTold.putAt(0f, 0)
+            val top = told.begins + overHeight - overhang
+            titleTold.putAt(told.begins, 0)
             actionTold.putAt(top, top.roundToInt())
-            return layout(width, (overHeight + buttonHeight - 2 * overhang).roundToInt()) {
+            val both = overHeight + buttonHeight - 2 * overhang
+            told.tell(both, both.roundToInt())
+            return layout(width, both.roundToInt()) {
                 over.placeRelative(0, 0)
                 button.placeRelative(width - taken, top.roundToInt())
             }
@@ -164,8 +171,9 @@ private class ShelfCaptionLayout(private val titleTold: ExactHeight, private val
         val title = measurables[0].measure(Constraints(maxWidth = (width - taken).coerceAtLeast(0)))
         val titleHeight = title.height + titleTold.spare
         val height = maxOf(home.shelfCaptionMinHeight.toPx(), titleHeight, buttonHeight - 2 * overhang)
-        val titleTop = (height - titleHeight) / 2
-        val buttonTop = (height - buttonHeight) / 2
+        val titleTop = told.begins + (height - titleHeight) / 2
+        val buttonTop = told.begins + (height - buttonHeight) / 2
+        told.tell(height, height.roundToInt())
         titleTold.putAt(titleTop, titleTop.roundToInt())
         actionTold.putAt(buttonTop, buttonTop.roundToInt())
         return layout(width, height.roundToInt()) {

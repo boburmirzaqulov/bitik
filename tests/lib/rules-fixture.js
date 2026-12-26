@@ -23,17 +23,17 @@ function load(src, lang, clock) {
   ctx.window = ctx; vm.createContext(ctx);
   vm.runInContext(src['i18n-dict.js'] + '\n' + src['i18n-core.js'], ctx);
   vm.runInContext([
-    'const T = window.I18N.T, logErr = (where, e) => { throw e; }, TH = null, paintThumb = () => {}, syncHome = () => {}; let favAvail = new Map(), favOpen = false;',
+    'const T = window.I18N.T, logErr = (where, e) => { throw e; }, TH = null, paintThumb = () => {}, syncHome = () => {}, NATIVE_HOME = false; let favAvail = new Map(), favOpen = false;',
     block('const FAM = {', '};'), line('const EXT ='), line('const reg ='), ...page.split('\n').filter(l => l.startsWith("reg('")), block('const MIME = [', '];'), line('const KIND_FAM ='), line('const extOf ='),
     block('function detect('), line('const tagFor ='), line('const esc ='), line('const fmtSize ='), line('const BAD ='), block('function stored('), block('function store('), line('const RKEY ='), line('const TEMP_SOURCE ='), line('const isTempFile ='), line('const loadRecent ='), line('const saveRecent ='), line('function addRecent('),
     line('const WEEKDAYS ='), block('function dayLabel('), block('function recentMeta('), line('const thumbKey ='), line('const tint ='), line('const hhmm ='), line('const STAR_S ='), line('const WARN ='), block('function rowHtml('),
     line("let homeQ = "), line('const nameHit ='), line('let recentShown ='), block('function renderRecent('), line('const FKEY ='), line('const loadFav ='), line('const favOf ='), line('const baseName ='), line('const favLabel ='), line('const TITLE_MAX ='), line('const cleanTitle ='),
-    line('const FAV_FOLD ='), block('function renderFav('), line('const PKEY ='), line('const posKey ='), line('const loadPos ='), line('const NBSP ='), block('function foldText('),
+    line('const GKEY ='), line('const folderOf ='), line('const FAV_FOLD ='), block('function renderFav('), line('const PKEY ='), line('const posKey ='), line('const loadPos ='), line('const NBSP ='), block('function foldText('),
     // the two lines of savePos() that forget the oldest places; the rest of it measures the screen
     'function forgetPos(all){', line('  const keys = Object.keys(all);'), line('  if (keys.length > POS_MAX)'), 'return all; }',
     'const thumbs = (() => { let A = null;', tline('const MAX_N ='), tline('const GRACE ='), tline('const keyOf ='), tblock('function evict('), tblock('function allowed('),
     'return { MAX_N, GRACE, evict, allowed: () => { A = { favs: loadFav, recents: loadRecent, kind: (n, m) => detect(n, m).kind }; return allowed(); } }; })();',
-    'window.api = { FAM, EXT, detect, tagFor, fmtSize, isTempFile, addRecent, dayLabel, hhmm, baseName, cleanTitle, posKey, foldText, forgetPos, thumbs, TITLE_MAX, POS_MAX, FAV_FOLD, search: q => { homeQ = foldText(q.trim()); }, renderRecent, renderFav };'
+    'window.api = { FAM, EXT, detect, tagFor, fmtSize, isTempFile, folderOf, addRecent, dayLabel, hhmm, baseName, cleanTitle, posKey, foldText, forgetPos, thumbs, TITLE_MAX, POS_MAX, FAV_FOLD, search: q => { homeQ = foldText(q.trim()); }, renderRecent, renderFav };'
   ].join('\n'), ctx);
   const set = lists => { for (const [k, v] of Object.entries({ 'bitik.recent.v1': lists.recent, 'bitik.fav.v1': lists.favs, 'bitik.pos.v1': lists.pos })) values.set(k, JSON.stringify(v)); };
   return { api: ctx.api, set, html: sel => node(sel).innerHTML, recentUris: () => JSON.parse(values.get('bitik.recent.v1')).map(r => r.uri) };
@@ -118,6 +118,7 @@ function build(src = sources()) {
   for (let i = 0; i < 0x580; i += 64) { const s = Array.from({ length: 64 }, (_, k) => String.fromCharCode(i + k)).join('-'); add('fold', s, api.foldText(s)); }
   TITLES.forEach(([t, n]) => add('title', t, n, api.cleanTitle(t, n) || null));
   URIS.forEach(u => add('temporary', u, api.isTempFile({ uri: u })));
+  URIS.concat(['a-B_9/x.pdf', 'a', 'a/', 'a/b/c', '/x', '../x', 'a b/x', 'a'.repeat(64) + '/x', 'a'.repeat(65) + '/x'].map(p => 'content://uz.bitik.muharrir.fav/' + p), 'content://uz.bitik.muharrir.fav').forEach(u => add('folder', u, api.folderOf(u)));
   KEYS.forEach(([name, size, inArchive]) => add('key', name, size, inArchive, api.posKey({ name, size, inArchive })));
 
   for (const [zone, clockAt] of CLOCKS) inZone(zone, () => {
@@ -150,5 +151,5 @@ function build(src = sources()) {
   return out.join('\n') + '\n';
 }
 
-module.exports = { FILE, sources, build };
+module.exports = { FILE, sources, build, esc, inZone, LANGS };
 if (require.main === module) { fs.writeFileSync(FILE, build()); console.log('written: ' + path.relative(process.cwd(), FILE)); }

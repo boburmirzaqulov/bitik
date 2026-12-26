@@ -98,6 +98,11 @@ class MergeTest {
         assertEquals(listOf(f, g), migrate(page, copy(favourites = listOf(f, g)), now, BeforeTheMove(removedFavourites = setOf("f", "h"))).favourites.recs(), "removed and starred again")
     }
 
+    @Test fun `a setting that was chosen before the page spoke is the native one, whichever copy is newer`() {
+        val page = copy(listOf(Rec("y", 50)), settings = mapOf("pictures" to "1", "lang" to "uz", "theme" to "dark")); val native = copy(listOf(Rec("x", 5)), settings = mapOf("pictures" to "0", "lang" to "en", "theme" to "light"))
+        assertEquals(mapOf("pictures" to "0", "lang" to "uz", "theme" to "dark"), migrate(page, native, now, BeforeTheMove(settings = setOf("pictures"))).settings)
+    }
+
     @Test fun `titles and settings - the newer copy, the page if they are even`() {
         val a = copy(listOf(Rec("x", 5)), listOf(f.copy(title = "A")), settings = mapOf("k" to "a", "only" to "1")); val b = copy(listOf(Rec("x", 5)), listOf(f.copy(title = "B")), settings = mapOf("k" to "b"))
         assertEquals("A" to "a", migrate(a, b, now).let { it.favourites[0].record.title to it.settings["k"] })
