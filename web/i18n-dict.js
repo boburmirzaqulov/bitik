@@ -63,6 +63,8 @@ const R = [
 
 /* ---------- settings ---------- */
 ['Ilova tili', 'App language', 'Язык приложения', 'Qosımsha tili'],
+['Yozuv kattaligi', 'Text size', 'Размер текста', 'Jazıw ólshemi'],
+['Telefondagidek', 'As on the phone', 'Как в телефоне', 'Telefondaǵıday'],
 ['Körinişi', 'Appearance', 'Оформление', 'Kórinisi'],
 ['Tizimga mos', 'System', 'Как в системе', 'Sistemaǵa sáykes'],
 ['Yoruğ', 'Light', 'Светлая', 'Jaqtı'],
