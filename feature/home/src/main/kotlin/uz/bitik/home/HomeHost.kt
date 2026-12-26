@@ -53,7 +53,7 @@ interface HomeHost {
 enum class Opened {
     /** It is in front, or will be in a moment. */ Yes,
     /** The file is gone or may not be read any more, and nothing has happened. */ Gone,
-    /** Back came first: nothing opens, there is nothing to say, and the next tap counts at once. */ Left,
+    /** Back came first, or there is no WebView, which the host has said: nothing opens, and the next tap counts at once. */ Left,
 }
 
 data class FileFacts(val name: String, val mime: String, val size: Long?)

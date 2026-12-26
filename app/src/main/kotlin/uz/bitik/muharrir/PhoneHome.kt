@@ -144,8 +144,8 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
     // ---------------------------------------------------------------- HomeHost
 
     override fun pickFile() = screen.pickFile(null)
-    override fun newDocument(): Boolean { screen.openOther("editor.html"); return true }
-    override fun openLicences(): Boolean { screen.openOther("licenses.html"); return true }
+    override fun newDocument(): Boolean = screen.openOther("editor.html")
+    override fun openLicences(): Boolean = screen.openOther("licenses.html")
     override fun hasOldHome(): Boolean = HomeLook.of(screen).hasOld
     override fun oldHome(): Boolean = screen.changeHome(true)
     override fun openPrivacyPolicy(): Boolean = screen.confirmExternal(Uri.parse(PRIVACY))
@@ -158,8 +158,8 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
             if (file != null && file.isEmpty()) return Opened.Gone
             settled = true
             if (file == null) return Opened.Left
-            screen.showFile(if (favouriteId == null) file else JSONObject(file).put("favId", favouriteId).toString())
-            return Opened.Yes
+            // Left: without a WebView the home page is in front as before, and has to hear the next tap
+            return if (screen.showFile(if (favouriteId == null) file else JSONObject(file).put("favId", favouriteId).toString())) Opened.Yes else Opened.Left
         } finally {
             if (!settled) screen.front.notFound()          // gone, or it took too long
         }

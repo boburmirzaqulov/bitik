@@ -289,22 +289,23 @@ public class MainActivity extends ComponentActivity {
 
     private void sayNoPage() { Toast.makeText(this, I18n.t(this, "no_webview"), Toast.LENGTH_LONG).show(); }
 
-    /** A file for the page, as AppFiles.register describes it. */
-    void showFile(String json) {
+    /** A file for the page, as AppFiles.register describes it. false: the native home page stays, there is no page to be had. */
+    boolean showFile(String json) {
         pendingRestore = null;                 // newer than a saved one
         host.page.setWaiting(json);
         if (home != null) {
             home.openingLeft();                // and newer than one that is still being looked up
             front.document();
-            if (!orHome(host.isThere() || host.start())) return;
+            if (!orHome(host.isThere() || host.start())) return false;
         }
         deliverIncoming();
+        return true;
     }
 
-    /** The editor or the licences, from the native pages. */
-    void openOther(String page) {
+    /** The editor or the licences, from the native pages. false: these stay, there is no page to be had. */
+    boolean openOther(String page) {
         front.other();
-        orHome(host.open(page));
+        return orHome(host.open(page));
     }
 
     void documentIsShown() { front.shown(); }
