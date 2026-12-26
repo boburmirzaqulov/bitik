@@ -17,7 +17,7 @@ const sources = () => Object.fromEntries(['index.html', 'i18n-dict.js', 'i18n-co
 function load(src, phone) {
   const page = src['index.html'], block = s => cut.block(page, s);
   class Now extends Date { constructor(...a) { if (a.length) super(...a); else super(phone.now); } static now() { return phone.now; } }
-  const ctx = { addEventListener() {}, navigator: { language: 'uz', userAgent: '' }, localStorage: { getItem: () => phone.lang, setItem() {} }, Date: Now,
+  const ctx = { navigator: { language: 'uz', userAgent: '' }, localStorage: { getItem: () => phone.lang, setItem() {} }, Date: Now,
     document: { readyState: 'loading', addEventListener() {}, createElement: () => ({}), head: { appendChild() {} }, documentElement: {} } };
   ctx.window = ctx; ctx.addEventListener = () => {}; vm.createContext(ctx);
   vm.runInContext(src['i18n-dict.js'] + '\n' + src['i18n-core.js'], ctx);
