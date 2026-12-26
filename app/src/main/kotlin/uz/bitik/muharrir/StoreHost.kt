@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
 import android.os.Handler
+import android.os.LocaleList
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
@@ -11,7 +12,6 @@ import uz.bitik.data.LibraryStore
 import uz.bitik.data.PageStore
 import uz.bitik.i18n.Lang
 import java.io.File
-import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.function.Consumer
 
@@ -70,7 +70,7 @@ internal object StoreHost {
         Log.i(TAG, "store: ${if (o.values == null) "not yet" else "answered"} after ${SystemClock.elapsedRealtime() - began} ms")
         val lang = Lang.pick(o.language, o.phone)
         I18n.setLang(context, lang.code)
-        Log.i(TAG, "store: language ${lang.code}, ${if (o.language == null) "the phone's" else "chosen"}, page ${tag(o.phone)}, phone ${tag(Locale.getDefault().toLanguageTag())}")
+        Log.i(TAG, "store: language ${lang.code}, ${if (o.language == null) "the phone's" else "chosen"}, page ${tag(o.phone)}, phone ${tag(LocaleList.getDefault()[0].toLanguageTag())}")          // the first of the list: Locale.getDefault() is only the first one this app has words for in its resources
         if (o.values != null) main.post { pruneOnce(context.applicationContext) }
         "{\"lang\":\"${lang.code}\"" + (o.values?.let { ",\"values\":$it" } ?: "") + "}"
     }

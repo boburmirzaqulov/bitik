@@ -292,7 +292,9 @@ yoʻqolar edi. Sozlama 1000 belgidan uzun boʻlolmaydi. Sahifa ochilishda bundan
 **Til.** Tanlov ombordagi `bitik.lang` da turadi; yozuv yoʻq boʻlsa — telefon tili. Androidʼning `lang` sozlamasi tanlov emas (sahifa uni har
 ochilganda qayta yozar edi): u Java tomondagi yozuvlar uchun hosila boʻlib qoladi va uni endi native tomon yozadi. Tilni bitta
 joy — `Lang.pick` — aniqlaydi va sahifaga tayyor aytadi, shunda native ekran va hujjat oynasi har xil tilda chiqmaydi. Telefon tilini hozircha sahifa
-aytadi (`navigator.language`): 3.12.4 ham shunga qarar edi, foydalanuvchi koʻrgan til oʻzgarmasin. Ikkalasi mosligi jurnal qatorida koʻrinadi.
+aytadi (`navigator.language`): 3.12.4 ham shunga qarar edi, foydalanuvchi koʻrgan til oʻzgarmasin. Bu farq amalda bor: WebView
+sahifaga yozuv turini aytmaydi (Chromium faqat til va davlatni beradi), oʻzbek kirill telefonda sahifa `uz-UZ` eshitadi va ilova hamma versiyada
+lotincha ochiladi; `Locale.getDefault()` esa u yerda inglizcha, chunki ilovaning Android resurslarida oʻzbekcha yoʻq. Ikki tomon koʻrgani jurnal qatorida turadi.
 
 ### Manba qanday almashadi
 
