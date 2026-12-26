@@ -32,7 +32,9 @@ class PageStore(private val store: LibraryStore, private val line: ExecutorServi
         val page = f["values"]?.let(JsonText::fields)?.mapNotNull { (key, raw) -> value(raw)?.takeIf { key in WebKeys.ALL }?.let { key to it } }?.toMap()
         val bad = JsonText.fields(f["bad"].orEmpty()).orEmpty().mapNotNull { (key, raw) -> JsonText.string(raw)?.let { key to it } }.toMap()
         val slow = wasSlow()
-        val answer = within(if (slow) AGAIN else FIRST) { store.move(page, bad) }
+        // a text that would be refused as a change is not taken here either: nothing is, and the page goes on with what it has, as if it could not be read
+        val fits = (page.orEmpty().entries.map { it.key to it.value.text.orEmpty() } + bad.toList()).all { (key, text) -> text.length <= WebKeys.longest(key) }
+        val answer = within(if (slow) AGAIN else FIRST) { store.move(page.takeIf { fits }, bad) }
         if (late == null && slow) setSlow(false) else if (late != null && !slow) setSlow(true)
         return Opened(answer?.let(::json), (answer ?: page)?.get(WebSetting.LANGUAGE.key)?.text, JsonText.string(f["lang"]))
     }

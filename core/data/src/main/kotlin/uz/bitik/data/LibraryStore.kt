@@ -74,7 +74,7 @@ class LibraryStore internal constructor(
      * what the key holds now, which has changes of others in it too; null if [new] was refused, because it cannot be read or is absurdly long.
      */
     fun change(key: String, old: String?, new: String?): Value? {
-        if (key !in WebKeys.ALL || new != null && (new.length > MAX_LENGTH || !Records.isReadable(key, new))) { report("refused", IllegalArgumentException()); return null }
+        if (key !in WebKeys.ALL || new != null && (new.length > WebKeys.longest(key) || !Records.isReadable(key, new))) { report("refused", IllegalArgumentException()); return null }
         load()
         val next = synchronized(lock) {
             val was = state.value.values[key] ?: Value(0, null)

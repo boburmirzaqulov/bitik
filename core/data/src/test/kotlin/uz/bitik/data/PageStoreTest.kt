@@ -63,6 +63,15 @@ class PageStoreTest {
         }
     }
 
+    @Test fun `what is too long to be a change is not taken at the start of a page either, which then goes on with its own`() {
+        val much = list(fav("a", 1, name = "x".repeat(LibraryStore.MAX_LENGTH))); val word = "x".repeat(WebKeys.MAX_SETTING + 1)
+        for (page in listOf(said(WebKeys.FAVOURITES to much), said("bitik.theme" to word), said(bad = "{\"bitik.fav.v1\":${JsonText.quote(much)}}"))) assertNull(pages.open(page).values)
+        assertFalse(p.moved()); assertFalse(slow, "that is no slow disk")
+        assertEquals(PageStore.REFUSED, pages.set("bitik.theme", "", word)); assertEquals("", pages.set("bitik.theme", "", word.drop(1)))
+        val o = pages.open(said(WebKeys.FAVOURITES to list(fav("b", 2)))); assertEquals(list(fav("b", 2)), text(o, WebKeys.FAVOURITES).second)
+        assertEquals(o.values, pages.open(said(WebKeys.FAVOURITES to much, revision = 9)).values, "nor later")
+    }
+
     @Test fun `ids of copies about to be deleted are a set, whoever writes them`() {
         val gone = WebKeys.GONE
         pages.open(said(gone to """["a"]"""))

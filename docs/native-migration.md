@@ -287,7 +287,7 @@ ortiq tanlangan kerak, lekin boshqa ilova bergan juda uzun fayl nomi ham (`regis
 nusxadan tushirib qoldirar edi (3.12.4 dagi `mirror.js:38`). Qaror: kalit `localStorage` sigʻdiradigan hajmgacha (5 million belgi) qabul qilinadi va qatorlarga
 boʻlinadi (sinovda 4900 ta tanlangan, 3,5 million belgi, aynan qaytdi); fayl nomi koʻchirishda ham, yangi yozuvda ham oxirgi 1000 belgigacha
 qisqaradi, kengaytma qoladi (`limitedName`); oʻqish joyi va kichik rasm kaliti ham (`nom|hajm`) xuddi shunday qisqaradi, aks holda koʻchishda joy
-yoʻqolar edi. Shunda ham qatorga sigʻmagan matn faqat zaxira nusxada turadi.
+yoʻqolar edi. Sozlama 1000 belgidan uzun boʻlolmaydi. Sahifa ochilishda bundan uzun matn bersa, undan hech narsa olinmaydi va u oʻz `localStorage` i bilan ishlayveradi. Shunda ham qatorga sigʻmagan matn faqat zaxira nusxada turadi.
 
 **Til.** Tanlov ombordagi `bitik.lang` da turadi; yozuv yoʻq boʻlsa — telefon tili. Androidʼning `lang` sozlamasi tanlov emas (sahifa uni har
 ochilganda qayta yozar edi): u Java tomondagi yozuvlar uchun hosila boʻlib qoladi va uni endi native tomon yozadi. Tilni bitta
