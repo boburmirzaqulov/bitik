@@ -3801,7 +3801,7 @@ function openDiag(){
     + `<p class="diag-note">Bu matn heç qayerga özi yuborilmaydi va unda fayl nomlari yoki hujjat matni yöq.</p>`
     + `<p class="diag-note" data-sync data-noi18n hidden></p>`
     + `<p class="diag-empty" hidden>Hozirça heç qanday xato yozilmagan.</p><pre class="diag-text" data-noi18n tabindex="0"></pre>`
-    + `<div class="diag-acts"><button class="btn small primary" data-a="copy">${svgI(IC.copy)}Nusxalaş</button><button class="btn small" data-a="clear">Tozalaş</button>${NATIVE && NATIVE.newHome ? '<button class="btn small" data-a="home">Yangi boş sahifa</button>' : ''}<button class="btn small" data-a="close">Yopiş</button></div></div>`;
+    + `<div class="diag-acts"><button class="btn small primary" data-a="copy">${svgI(IC.copy)}Nusxalaş</button><button class="btn small" data-a="clear">Tozalaş</button><button class="btn small" data-a="close">Yopiş</button>${NATIVE && NATIVE.newHome ? '<button class="btn small" data-a="home">Yangi boş sahifa</button>' : ''}</div></div>`;
   const me = dlgEl, box = me.querySelector('.dlg');
   let text = '', sync;          // sync: what the Android side found; undefined until it has answered
   const paintSync = () => { const p = me.querySelector('[data-sync]'); p.hidden = sync === undefined; p.textContent = p.hidden ? '' : syncText(sync); };

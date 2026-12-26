@@ -299,9 +299,9 @@ test('Diagnostika: the texts, the journal and the buttons at every size; a dialo
   await page.emulateMedia({ colorScheme: 'light' }); await page.setViewportSize({ width: 320, height: HIGH }); await page.evaluate(() => I18N.setLang('ru')); await L.setPhone(page, 2);
   await page.click('#diagBtn'); await page.waitForSelector('[data-sync]:not([hidden])', { timeout: 12000 });
   let m = await diagButtons(page);
-  assert.ok(m.scrolls && m.buttons[3].t > m.dlg.b && near(m.journal, 96), 'this case is meant to be taller than the screen: ' + JSON.stringify(m));
+  assert.ok(m.scrolls && m.buttons[2].t > m.dlg.b && near(m.journal, 96), 'this case is meant to be taller than the screen: ' + JSON.stringify(m));
   assert.deepEqual(m.buttons.map(b => near(b.r, m.acts.r)), [true, true, true, true], 'each button on a line of its own, at the right');
-  await page.locator('.diag-acts [data-a="close"]').scrollIntoViewIfNeeded();
+  await page.locator('.diag-acts [data-a="home"]').scrollIntoViewIfNeeded();          // the way to the other home page: there for one version, and the last while it is
   m = await diagButtons(page);
   assert.ok(m.buttons[3].b <= m.dlg.b + .6 && m.buttons[3].t >= m.dlg.t, 'the last button is inside the dialog after scrolling');
   await page.click('.diag-acts [data-a="close"]');
@@ -310,10 +310,10 @@ test('Diagnostika: the texts, the journal and the buttons at every size; a dialo
   await L.setPhone(page, 1); await page.setViewportSize({ width: 600, height: HIGH }); await page.click('#diagBtn');
   m = await diagButtons(page);
   assert.ok(near(m.buttons[0].l, m.acts.l) && near(m.buttons[3].r, m.acts.r) && near(m.buttons[0].t, m.buttons[3].t), JSON.stringify(m.buttons));
-  // and above it, where they do not all fit, both lines are at the right
+  // and above it, when the three that stay fit, they are one line at the right
   await L.setPhone(page, 1.3);
   m = await diagButtons(page);
-  assert.ok(m.buttons[0].l > m.acts.l + 1 && near(m.buttons[2].r, m.acts.r) && near(m.buttons[0].t, m.buttons[2].t) && near(m.buttons[3].r, m.acts.r) && m.buttons[3].t > m.buttons[2].b, JSON.stringify(m.buttons));
+  assert.ok(m.buttons[0].l > m.acts.l + 1 && near(m.buttons[2].r, m.acts.r) && near(m.buttons[0].t, m.buttons[2].t), JSON.stringify(m.buttons));
   assert.deepEqual(page.errors, []);
   await page.context().close();
 });
@@ -345,7 +345,7 @@ test('Diagnostika: the journal\'s box gives way down to its 96 px, so that at 20
     await L.setPhone(page, 2);
     await page.click('#diagBtn'); await page.waitForSelector('.dlg.diag');
     const m = await diagButtons(page), lines = await page.evaluate(() => { const e = document.querySelector('.diag-text'); return e.clientHeight / parseFloat(getComputedStyle(e).lineHeight); });
-    assert.ok(!m.scrolls && m.buttons.at(-1).b <= m.dlg.b - 18 + .6 && m.dlg.b <= HIGH - 16 + .6, `${name}: all of it in the screen at 200 %: ${JSON.stringify(m)}`);
+    assert.ok(!m.scrolls && m.buttons[2].b <= m.dlg.b - 18 + .6 && m.dlg.b <= HIGH - 16 + .6, `${name}: all of it in the screen at 200 %: ${JSON.stringify(m)}`);
     // what the rest leaves is the journal's: more than four of its lines (154 px in Russian on 320 px, the tightest)
     assert.ok(m.journal >= 150 && lines >= 4, `${name}: a journal box of ${m.journal} px, ${lines.toFixed(1)} lines`);
     await page.keyboard.press('Escape'); await L.setPhone(page, 1);
@@ -360,10 +360,10 @@ test('Diagnostika at 100 % in a window too low for it (a phone lying on its side
   await page.click('#diagBtn'); await page.waitForSelector('.dlg.diag');
   let m = await diagButtons(page);
   assert.ok(m.dlg.t >= 16 - .6 && m.dlg.b <= 320 - 16 + .6, `the dialog at ${m.dlg.t}..${m.dlg.b}`);
-  assert.ok(m.scrolls && near(m.journal, 96) && near(m.buttons.at(-1).b - m.dlg.b, 24.7, 1), `"Закрыть" ends 25 px under a dialog that scrolls now: ${JSON.stringify(m)}`);
+  assert.ok(m.scrolls && near(m.journal, 96) && near(m.buttons[2].b - m.dlg.b, 24.7, 1), `"Закрыть" ends 25 px under a dialog that scrolls now: ${JSON.stringify(m)}`);
   await page.locator('.diag-acts [data-a="close"]').scrollIntoViewIfNeeded();
   m = await diagButtons(page);
-  assert.ok(m.buttons.at(-1).b <= m.dlg.b + .6 && m.buttons.at(-1).t >= m.dlg.t, `the last button is inside the dialog after scrolling: ${JSON.stringify(m.buttons.at(-1))}`);
+  assert.ok(m.buttons[2].b <= m.dlg.b + .6 && m.buttons[2].t >= m.dlg.t, `the last button is inside the dialog after scrolling: ${JSON.stringify(m.buttons[2])}`);
   await page.click('.diag-acts [data-a="close"]');
   assert.equal(await page.locator('.dlg.diag').count(), 0);
   // where it has room it is what it was: as high as its content, nothing to scroll, the journal with what is left
@@ -371,7 +371,7 @@ test('Diagnostika at 100 % in a window too low for it (a phone lying on its side
     await page.setViewportSize({ width, height });
     await page.click('#diagBtn'); await page.waitForSelector('.dlg.diag');
     m = await diagButtons(page);
-    assert.ok(!m.scrolls && m.journal > 96 && m.buttons.at(-1).b <= m.dlg.b - 18 + .6, `${width} x ${height}: ${JSON.stringify(m)}`);
+    assert.ok(!m.scrolls && m.journal > 96 && m.buttons[2].b <= m.dlg.b - 18 + .6, `${width} x ${height}: ${JSON.stringify(m)}`);
     await page.keyboard.press('Escape');
   }
   assert.deepEqual(page.errors, []);

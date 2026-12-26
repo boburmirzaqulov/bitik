@@ -81,8 +81,8 @@ private fun DiagnosticsPanel(words: DiagnosticsWords, text: List<String>, line: 
             SmallButtons {
                 SmallButton(words.copy, onCopy, icon = BitikIcons.Copy, filled = true)
                 SmallButton(words.clear, onClear)
-                SmallButton(words.oldHome, onOldHome)
                 SmallButton(words.close, onClose)
+                SmallButton(words.oldHome, onOldHome)          // last: the three that stay when it goes have their line to themselves
             }
         },
         Modifier.panel(words.title, BitikDimens.dialog.diagnosticsMaxWidth, screen, DialogRoom.Usual, exact),

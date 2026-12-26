@@ -48,7 +48,7 @@ test('with its own home page the page tells nobody, and shows it', { timeout: 60
 test('Diagnostika of the old home page leads to the new one, where there is one', { timeout: 60000 }, async () => {
   const offers = async page => { await page.click('#setBtn'); await page.click('#diagBtn'); await page.waitForSelector('.dlg.diag'); return page.locator('.diag-acts button').allInnerTexts(); };
   const page = await start(false);
-  assert.deepEqual(await offers(page), ['Nusxalaş', 'Tozalaş', 'Yangi boş sahifa', 'Yopiş']);
+  assert.deepEqual(await offers(page), ['Nusxalaş', 'Tozalaş', 'Yopiş', 'Yangi boş sahifa']);
   await page.click('.diag [data-a="home"]');
   assert.deepEqual(await page.evaluate(() => window.__calls.filter(c => c[0] === 'newHome')), [['newHome']]);
   assert.equal(await page.locator('.dlg.diag').count(), 0);
