@@ -26,24 +26,24 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
-import uz.bitik.home.Diagnostics
 import uz.bitik.home.FileFacts
 import uz.bitik.home.HomeClock
 import uz.bitik.home.HomeHost
 import uz.bitik.home.HomeModel
 import uz.bitik.home.HomeStart
 import uz.bitik.home.HomeView
-import uz.bitik.home.JournalEntry
 import uz.bitik.home.Kept
 import uz.bitik.home.LibraryHomeStore
 import uz.bitik.home.Opened
 import uz.bitik.home.Opening
 import uz.bitik.home.PictureFolder
-import uz.bitik.home.ThemeChoice
 import uz.bitik.i18n.Lang
 import java.io.File
 import java.util.TimeZone
 import java.util.concurrent.Executors
+import uz.bitik.home.settings.Diagnostics
+import uz.bitik.home.settings.JournalEntry
+import uz.bitik.home.settings.ThemeChoice
 
 /**
  * The native home page and Settings of the launcher's screen: joins what :feature:home shows and does with the store, the files and the page of this app.

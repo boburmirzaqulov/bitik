@@ -1,5 +1,5 @@
 #!/bin/sh
-# A pretended phone for tests/start-time.test.js: one script under the name of adb and of every command the measurement runs on
+# A pretended phone for tests/web/start-time.test.js: one script under the name of adb and of every command the measurement runs on
 # a device. An "APK" is a text file, "VERSION MS": after a start, fake Bitik needs MS until its Home is on the screen.
 # The phone's clock runs five times faster than ours, so that a test of forty starts does not take minutes.
 # $PHONE is its folder: installed, running (when it was started), kind (home or file), front, full (it has data), calls (what

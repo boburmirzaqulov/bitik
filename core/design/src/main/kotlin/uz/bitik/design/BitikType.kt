@@ -46,7 +46,7 @@ object BitikFonts {
  * Line height: where the CSS has none ("normal"), none is set here. Both sides then make the line as high as the font's
  * ascent and descent, each rounded to whole device pixels (16 px at density 2.625: 41 + 9 = 50). Where the CSS has one,
  * Compose rounds every line up to a whole pixel and the browser does not: a paragraph of n lines is up to n device
- * pixels higher than on the web. Known and accepted; tests/design.test.js holds it to that. All of this is measured
+ * pixels higher than on the web. Known and accepted; tests/web/design.test.js holds it to that. All of this is measured
  * against desktop Chromium with a real scale factor and Android's renderer on the build machine: the WebView of a real
  * phone still has to confirm it.
  *
@@ -170,7 +170,7 @@ object BitikType {
     /**
      * `.pdfpage .pn`: the number in the corner of a PDF page. It is drawn ON the page and belongs to the document, like a slide's number,
      * the letters over a table's columns and the mark of a page break: none of them follows the phone's font size (plain `px` on the web,
-     * `FIXED` in tests/textsize.test.js); they grow with the page's own zoom. So this style is never given to a text as it is:
+     * `FIXED` in tests/web/textsize.test.js); they grow with the page's own zoom. So this style is never given to a text as it is:
      * `BitikType.pdfPageNumber.onPage()`. The counter over the pages, [pageCounter], is interface and does follow.
      */
     val pdfPageNumber = ui(10.0, 500)

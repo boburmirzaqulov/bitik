@@ -1,5 +1,5 @@
 'use strict';
-/* "At 100 % nothing changes" as a property of the TEXT of the style sheets: the editor (editor-src.html), the licences page, the
+/* "At 100 % nothing changes" as a property of the TEXT of the style sheets: the editor (web/editor-src.html), the licences page, the
    language picker (the style sheet in web/i18n-core.js) and the whole of web/index.html (home, Settings, Diagnostika, the viewer),
    each with the style="..." of its markup and of the HTML its scripts write.
 
@@ -37,9 +37,9 @@ const ROOT = path.join(__dirname, '..', '..');
 const FIXTURES = path.join(__dirname, '..', 'fixtures', 'css-at-100');
 const BASE = '22a5617', RELEASE = '3.11.0';
 
-/* The sources. css(text): the style sheet in the file. inline: every style="..." in the file is held too. */
+/* The sources. css(text): the style sheet in the file. inline: every style="..." in the file is held too. was: its place in 3.11.0. */
 const SOURCES = {
-  'editor-src.html': { css: s => s.match(/<style>\n([^]*?)<\/style>/)[1], inline: true },
+  'web/editor-src.html': { css: s => s.match(/<style>\n([^]*?)<\/style>/)[1], inline: true, was: 'editor-src.html' },
   'web/licenses.html': { css: s => s.match(/<style>\n([^]*?)<\/style>/)[1], inline: true },
   'web/i18n-core.js': { css: s => s.match(/css\.textContent = `([^`]*)`/)[1] },
   'web/index.html': { css: s => s.match(/<style>\n([^]*?)<\/style>/)[1], inline: true },
@@ -116,13 +116,13 @@ const key = r => (r.at.length ? r.at.join(' ') + ' ' : '') + r.sel;
    A rule that 3.11.0 does not have at all: `was` is null, and `is` all of its declarations with ";" between them. */
 const HIGHER = 'a fixed height that holds text becomes a least height with the same number (docs/large-text.md, "What grows"): the box is as high as before while what is in it is lower than the number, and at 100 % it is: ';
 const ALLOWED = [
-  ['editor-src.html', '.sel', 'height:30px', 'min-height:30px', HIGHER + 'one line of 13 px letters and 2 px of borders, 20 px with the tallest font'],
-  ['editor-src.html', '@media (pointer:coarse) .sel', 'height:38px', 'min-height:38px', HIGHER + 'one line of 15 px letters and 2 px of borders'],
-  ['editor-src.html', '.sty', 'height:56px', 'min-height:56px', HIGHER + 'a sample of 17 px at most, a name of 10.5 px, 12 px of paddings and 2 px of borders: 46 px'],
-  ['editor-src.html', '.find input[type=text]', 'height:30px', 'min-height:30px', HIGHER + 'one line of 14 px letters and 2 px of borders'],
-  ['editor-src.html', '@media (pointer:coarse) .find input[type=text]', 'height:38px', 'min-height:38px', HIGHER + 'one line of 16 px letters and 2 px of borders'],
-  ['editor-src.html', '.form input', 'height:32px', 'min-height:32px', HIGHER + 'one line of 14 px letters and 2 px of borders'],
-  ['editor-src.html', '@media (pointer:coarse) .form input', 'height:40px', 'min-height:40px', HIGHER + 'one line of 16 px letters and 2 px of borders'],
+  ['web/editor-src.html', '.sel', 'height:30px', 'min-height:30px', HIGHER + 'one line of 13 px letters and 2 px of borders, 20 px with the tallest font'],
+  ['web/editor-src.html', '@media (pointer:coarse) .sel', 'height:38px', 'min-height:38px', HIGHER + 'one line of 15 px letters and 2 px of borders'],
+  ['web/editor-src.html', '.sty', 'height:56px', 'min-height:56px', HIGHER + 'a sample of 17 px at most, a name of 10.5 px, 12 px of paddings and 2 px of borders: 46 px'],
+  ['web/editor-src.html', '.find input[type=text]', 'height:30px', 'min-height:30px', HIGHER + 'one line of 14 px letters and 2 px of borders'],
+  ['web/editor-src.html', '@media (pointer:coarse) .find input[type=text]', 'height:38px', 'min-height:38px', HIGHER + 'one line of 16 px letters and 2 px of borders'],
+  ['web/editor-src.html', '.form input', 'height:32px', 'min-height:32px', HIGHER + 'one line of 14 px letters and 2 px of borders'],
+  ['web/editor-src.html', '@media (pointer:coarse) .form input', 'height:40px', 'min-height:40px', HIGHER + 'one line of 16 px letters and 2 px of borders'],
   /* web/index.html: the shared pieces and the home page */
   ['web/index.html', '.tag', 'height:28px', 'min-height:28px', HIGHER + 'one line of 11 px capitals with a line height of 1: 11 px'],
   ['web/index.html', '.h-field', 'height:44px', 'min-height:44px', HIGHER + 'one line of 16 px letters in the field, a button of 44 px beside it when there is something to clear'],
@@ -132,7 +132,7 @@ const ALLOWED = [
   ['web/index.html', '.h-fab>button', 'height:52px', 'min-height:52px', HIGHER + 'one line of 16 px letters beside an icon of 20 px (the main button), or an icon alone'],
   // 30 px letters: -.5 px is a sixtieth of them, and written as a part of the letters it grows with them. At 100 % the same number.
   ['web/index.html', '.h-top h1', 'letter-spacing:-.5px', 'letter-spacing:calc(-1em / 60)', 'the same length at 100 %: a sixtieth of 30 px is .5 px, to the last bit (docs/large-text.md: no px for a letter spacing)'],
-  // Two old faults of 100 % that were mended on purpose; tests/largetext-home.test.js has a test for each, and lays the old sheet
+  // Two old faults of 100 % that were mended on purpose; tests/web/largetext-home.test.js has a test for each, and lays the old sheet
   // over the page with these two put in.
   ['web/index.html', '.dlg.act-sheet', null, 'min-width:0', 'accepted: the sheet of a file with a long name stays on the screen and the name ends in "…" (it made the sheet wider than the screen); a name that fits changes nothing'],
   ['web/index.html', '.toast', null, 'overflow-wrap:break-word', 'accepted: a word wider than the widest toast (a file name without spaces) is broken instead of written on past its edge; words that fit change nothing'],
@@ -162,7 +162,7 @@ const ALLOWED = [
 ];
 /* The same for style="..." in the markup, as [file, was, is, how often, why]. */
 const ALLOWED_INLINE = [
-  ['editor-src.html', 'font-family:var(--doc-font);font-size:19px;font-weight:700;color:var(--accent);height:24px', 'font-family:var(--doc-font);font-size:19px;font-weight:700;color:var(--accent);min-height:24px', 5,
+  ['web/editor-src.html', 'font-family:var(--doc-font);font-size:19px;font-weight:700;color:var(--accent);height:24px', 'font-family:var(--doc-font);font-size:19px;font-weight:700;color:var(--accent);min-height:24px', 5,
     HIGHER + 'the sign over the words of a button of "Til": one line of 19 px letters with a line height of 1.2, 22.8 px in every font'],
 ];
 
@@ -237,8 +237,8 @@ if (require.main === module) {
   const { execFileSync } = require('child_process');
   fs.mkdirSync(FIXTURES, { recursive: true });
   for (const [file, src] of Object.entries(SOURCES)) {
-    const text = execFileSync('git', ['show', `${BASE}:${file}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 }), css = src.css(text);
-    let out = `/* ${file} in ${RELEASE} (commit ${BASE}): its style sheet. Written by "node tests/lib/css-at-100.js --write"; not edited by hand. */\n` + css;
+    const was = src.was || file, text = execFileSync('git', ['show', `${BASE}:${was}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 }), css = src.css(text);
+    let out = `/* ${was} in ${RELEASE} (commit ${BASE}): its style sheet. Written by "node tests/lib/css-at-100.js --write"; not edited by hand. */\n` + css;
     if (src.inline) out += '\n/* style="..." in the markup, in its order\n' + inlineOf(text).join('\n') + '\n*/\n';
     fs.writeFileSync(fixtureOf(file), out);
     console.log(fixtureOf(file), rules(css).length, 'rules');

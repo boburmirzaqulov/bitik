@@ -54,7 +54,7 @@ class CssDriftTest {
     @Test fun `a second plain root`() = expect(":root declares --desk 2 times", problems = 4, of = rule(":root{--desk:#000000}"))          // both themes, and the editor's copy
     @Test fun `a broken theme switch`() = expect("is not the theme switch", of = changed(":root[data-theme=\"dark\"]{--L: ;", ":root[data-theme=\"dark\"]{--L:initial;"))
     @Test fun `the editor's palette goes its own way`() = expect("--ink differs", of = web.copy(editor = web.editor.replace("--ink:var(--L,#1A2422)", "--ink:var(--L,#1A2423)")))
-    @Test fun `an override in the editor`() = expect("editor-src.html", "declares --accent", of = web.copy(editor = web.editor.replaceFirst("</style>", ".x{--accent:#FF0000}</style>")))
+    @Test fun `an override in the editor`() = expect("web/editor-src.html", "declares --accent", of = web.copy(editor = web.editor.replaceFirst("</style>", ".x{--accent:#FF0000}</style>")))
 
     // colours in rules
     @Test fun `a new palette pair in a rule`() = expect(".x", "does not know", of = rule(".x{border-color:var(--L,var(--ink)) var(--D,var(--line))}"))
@@ -217,7 +217,7 @@ class CssDriftTest {
         val web = WebSources(
             index = File(repository, "web/index.html").readText(),
             scripts = File(repository, "web").listFiles { f -> f.name.endsWith(".js") }!!.associate { it.name to it.readText() },
-            editor = File(repository, "editor-src.html").readText(),
+            editor = File(repository, "web/editor-src.html").readText(),
         )
     }
 }

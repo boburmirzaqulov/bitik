@@ -58,7 +58,7 @@ object BitikShadows {
 }
 
 /**
- * Draws [shadow] behind the element as a browser does: at most 4 of 255 colour steps apart (tests/design.test.js). Compose's
+ * Draws [shadow] behind the element as a browser does: at most 4 of 255 colour steps apart (tests/web/design.test.js). Compose's
  * plain `dropShadow` with the CSS blur number as its radius was measured within 2.2 steps on other samples, so that is no
  * mistake either. Put it before `clip` and `background`.
  */

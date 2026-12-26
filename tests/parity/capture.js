@@ -160,7 +160,7 @@ async function photograph(page, cdp, id, target, v, el, what) {
     if (Math.max(...behind.map((v, c) => Math.abs(v - p[c]))) > 1) throw seen(`${what}: the ${k} edge of the picture is ${png.hex(p)}, not the background ${s.behind}`);
   }
   const system = fonts.filter(f => f.endsWith('(system)')), known = target.systemFont && target.systemFont[v.lang];
-  if (system.length && !known) throw new Error(`${what}: drawn with a font of this machine, ${system.join(', ')}: not what a phone shows. Is assets/fonts complete? If the app's font really lacks these letters, say so in systemFont`);
+  if (system.length && !known) throw new Error(`${what}: drawn with a font of this machine, ${system.join(', ')}: not what a phone shows. Is web/fonts complete? If the app's font really lacks these letters, say so in systemFont`);
   if (known && !system.length) throw new Error(`${what}: the app's own font draws all of it now: remove its systemFont`);
   const dir = path.join(OUT, id); fs.mkdirSync(dir, { recursive: true });
   const base = path.join(dir, T.variantId(v)), dp = o => Object.fromEntries(SIDES.map(k => [k, +(o[k] / DPR).toFixed(2)]));

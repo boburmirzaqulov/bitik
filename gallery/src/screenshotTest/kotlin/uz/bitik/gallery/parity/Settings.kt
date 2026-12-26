@@ -9,13 +9,13 @@ import com.android.tools.screenshot.PreviewTest
 import java.util.Calendar
 import java.util.TimeZone
 import uz.bitik.design.components.SettingsChoice
-import uz.bitik.home.Diagnostics
-import uz.bitik.home.JournalEntry
-import uz.bitik.home.SettingsScreen
-import uz.bitik.home.SettingsState
-import uz.bitik.home.SettingsWindow
-import uz.bitik.home.StoreCheck
-import uz.bitik.home.ThemeChoice
+import uz.bitik.home.settings.Diagnostics
+import uz.bitik.home.settings.JournalEntry
+import uz.bitik.home.settings.SettingsScreen
+import uz.bitik.home.settings.SettingsState
+import uz.bitik.home.settings.SettingsWindow
+import uz.bitik.home.settings.StoreCheck
+import uz.bitik.home.settings.ThemeChoice
 import uz.bitik.i18n.Lang
 
 // Settings as a whole, and what lies over them, with the phone and the errors of tests/parity/targets.js (DIAGNOSIS).

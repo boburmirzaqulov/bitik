@@ -1,7 +1,7 @@
 'use strict';
 /* The phone's font size in the browser tests, and a judge of what a screen does with it. The guide: docs/large-text.md.
 
-     const L = require('./lib/textsize');
+     const L = require('../lib/textsize');
      const page = await L.openAt(browser, 'index.html', 2, { lang: 'ru', viewport: { width: 320, height: 640 } });
      await L.setPhone(page, 1.3);                    the user changes the setting and comes back
      await L.assertScreen(page, '#settings');        nothing clipped, overlapping, off the screen or harder to tap at 130 % and 200 %

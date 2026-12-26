@@ -54,7 +54,7 @@ class PageStoreTest {
         assertEquals("[2]", pages.set("bitik.night", "", "1")); assertEquals("[3]", pages.set("bitik.night", "1", null)); assertEquals("[3,null]", pages.get("bitik.night"))
     }
 
-    /** The same cut as in tests/store.test.js, whose stand-in for this store must answer like it. */
+    /** The same cut as in tests/web/store.test.js, whose stand-in for this store must answer like it. */
     @Test fun `of a list cut inside its third record the page gets two`() {
         val cut = list(fav("1", 3, "Bir"), fav("2", 2, "Ikki"), fav("3", 1, "Uç")).dropLast(20); val two = list(fav("1", 3, "Bir"), fav("2", 2, "Ikki"))
         for (page in listOf(said(WebKeys.FAVOURITES to cut), said(WebKeys.FAVOURITES to "[]", bad = "{\"bitik.fav.v1\":${JsonText.quote(cut)}}"))) {

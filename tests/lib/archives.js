@@ -1,5 +1,5 @@
 'use strict';
-/* Writes the archives that tests/archive-password.test.js opens: RAR5, RAR4 (the format of RAR 3 and 4) and ZIP, with and without a
+/* Writes the archives that tests/web/archive-password.test.js opens: RAR5, RAR4 (the format of RAR 3 and 4) and ZIP, with and without a
    password, whole and broken on purpose. There is no free program that writes RAR, so the containers are put together here. The
    cryptography is node's own (OpenSSL), not the browser's, and what this file writes was opened with UnRAR and 7-Zip when it was made
    (npm: node-unrar-js, 7z-wasm; `node tests/lib/archives.js <folder>` writes a set to try, password "password"). Files made by the real WinRAR are in tests/fixtures/rar/.

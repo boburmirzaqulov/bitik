@@ -12,8 +12,9 @@ LIBS=${LIBS:-$PWD/libs}   # filled by ./setup-libs.sh
 if [ "${1:-}" = "--assets" ]; then
 
 # 1. web app into assets (offline: local libraries and fonts)
-# everything but the fonts is rebuilt, so nothing left over from an earlier build (or dropped here by hand) ships
-find assets -mindepth 1 -maxdepth 1 ! -name fonts -exec rm -rf {} +
+# all of it is made anew, so nothing left over from an earlier build (or dropped here by hand) ships
+mkdir -p assets
+find assets -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 mkdir -p assets/pdfjs assets/libarchive
 cp "$LIBS/jszip-3.10.1/package/dist/jszip.min.js" assets/
 cp "$LIBS/mammoth-1.6.0/package/mammoth.browser.min.js" assets/
@@ -23,6 +24,7 @@ cp "$LIBS/pptx-preview-1.0.7/package/dist/pptx-preview.umd.js" assets/
 cp "$LIBS/pdfjs-dist-3.11.174/package/legacy/build/pdf.min.js" "$LIBS/pdfjs-dist-3.11.174/package/legacy/build/pdf.worker.min.js" assets/pdfjs/
 cp -r "$LIBS/pdfjs-dist-3.11.174/package/cmaps" "$LIBS/pdfjs-dist-3.11.174/package/standard_fonts" assets/pdfjs/
 cp "$LIBS/libarchive/package/dist/libarchive.js" "$LIBS/libarchive/package/dist/worker-bundle.js" "$LIBS/libarchive/package/dist/libarchive.wasm" assets/libarchive/
+cp -r web/fonts assets/fonts
 cp web/index.html assets/index.html
 [ -f web/licenses.html ] && cp web/licenses.html assets/licenses.html
 cat web/i18n-dict.js web/i18n-core.js > assets/i18n.js
@@ -41,7 +43,7 @@ sed -i.bak "s/__VERSION__/$VERSION_NAME/g" assets/index.html assets/errlog.js
 rm -f assets/index.html.bak assets/errlog.js.bak
 python3 - <<'PY'
 import re
-s = open('editor-src.html', encoding='utf-8').read()
+s = open('web/editor-src.html', encoding='utf-8').read()
 s = re.sub(r'<link rel="preconnect"[^>]*>\n', '', s)
 s = re.sub(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com[^"]*">', '<link rel="stylesheet" href="fonts/fonts.css">', s)
 s = s.replace('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', 'jszip.min.js')

@@ -14,9 +14,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 import uz.bitik.design.BitikTheme
 import uz.bitik.gallery.largetext.Unseen
-import uz.bitik.home.LanguageEvent
-import uz.bitik.home.LanguageScreen
-import uz.bitik.home.LanguageState
+import uz.bitik.home.language.LanguageEvent
+import uz.bitik.home.language.LanguageScreen
+import uz.bitik.home.language.LanguageState
 import uz.bitik.i18n.Lang
 import uz.bitik.i18n.Words
 

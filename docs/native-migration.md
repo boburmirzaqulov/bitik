@@ -8,7 +8,7 @@ Asosiy shart bitta: **interfeys va undan foydalanish tartibi oʻzgarmaydi.**
 ## Hozirgi holat va sabab
 
 Interfeysning deyarli hammasi — bosh sahifa, Sozlamalar, koʻrish oynasi, muharrir — bitta WebView ichidagi veb ilova
-(`web/index.html`, `editor-src.html` va JS kutubxonalar: pdf.js, docx-preview, SheetJS, pptx-preview, mammoth,
+(`web/index.html`, `web/editor-src.html` va JS kutubxonalar: pdf.js, docx-preview, SheetJS, pptx-preview, mammoth,
 libarchive.js, JSZip). Android qismi — uning atrofidagi yupqa qobiq; faqat video pleyer allaqachon native (`PlayerActivity`).
 
 - Bosh sahifa ham WebView ichida: u veb sahifa yuklangandan keyingina koʻrinadi. Native ekran tezroq ochilishi kutiladi;
@@ -184,7 +184,7 @@ Foydalanuvchi koʻradigan hech narsa oʻzgarmadi (Diagnostikadagi bitta yangi qa
 |---|---|---|
 | `:core:i18n` | Lugʻat, lotin → kirill oʻgirish, sanalar. Oddiy Kotlin, Android kerak emas | Lugʻat yigʻish vaqtida `web/i18n-dict.js` dan hosil boʻladi; sahifa hosil qilgan `tests/fixtures/i18n.tsv` dagi har bir javobni Kotlin ham aynan shunday berishi shart |
 | `:core:design` | Ranglar, shriftlar, oʻlchamlar, soyalar, ikonkalar, komponentlar (Compose, Materialʼsiz) | `CssDriftTest` va `IconDriftTest`: CSSʼdagi qiymat yoki SVG oʻzgarsa, sinov yiqiladi; koʻrinish — `tests/parity` |
-| `:core:data` | Room ombori va veb nusxasini qabul qiluvchi qism | `tests/store.test.js`, `tests/data-parity.test.js`, emulyatorda `PhoneDatabaseTest` va qurilma ssenariylari (`upgrade.test.js`) |
+| `:core:data` | Room ombori va veb nusxasini qabul qiluvchi qism | `tests/web/store.test.js`, `tests/web/data-parity.test.js`, emulyatorda `PhoneDatabaseTest` va qurilma ssenariylari (`upgrade.test.js`) |
 | `:gallery` | Rasmlar chiziladigan modul, ilovaga kirmaydi | — |
 
 - **Compose foundation, Materialʼsiz.** Bitikning koʻrinishi Material emas; Material komponentlarini qayta boʻyashdan koʻra
@@ -427,7 +427,7 @@ Bir versiyadan keyin (3.15) olib tashlanadi: `HomeLook`, ikkala tugma va ularnin
 
 | Modul | Nima | Sinov |
 |---|---|---|
-| `:core:rules` (oddiy Kotlin) | Fayl turlari, roʻyxat tartibi va kunlar, qidiruv, «betda qolgansiz» qatori, hajm, nomlar, chegaralar (40, 150, 80), qaysi rasm turishi mumkin, birlashtirish qoidalari | Sahifaning oʻzi hosil qilgan `tests/fixtures/rules.tsv` (`tests/rules.test.js` sahifani, `FixtureTest` Kotlinʼni ushlaydi); birlashtirish — tasodifiy ketma-ketliklar bilan |
+| `:core:rules` (oddiy Kotlin) | Fayl turlari, roʻyxat tartibi va kunlar, qidiruv, «betda qolgansiz» qatori, hajm, nomlar, chegaralar (40, 150, 80), qaysi rasm turishi mumkin, birlashtirish qoidalari | Sahifaning oʻzi hosil qilgan `tests/fixtures/rules.tsv` (`tests/web/rules.test.js` sahifani, `FixtureTest` Kotlinʼni ushlaydi); birlashtirish — tasodifiy ketma-ketliklar bilan |
 | `:core:data` | Xotiradagi holat, ombor, zaxira nusxa, tuzatish, koʻchirish | JVMʼda haqiqiy SQLite; Androidʼning oʻz SQLiteʼi — emulyatorda (`PhoneDatabaseTest`, API 24 va 35) |
 | `:feature:home` (yangi, Compose) | `HomeScreen`, `SettingsScreen`, `DiagnosticsDialog`; `HomeModel` bitta `StateFlow<AppState>` beradi (ikkala ekran va bildirishnoma), ekranlar undan boshqa narsani bilmaydi. Bildirishnoma ikkala ekranning ustida (`AppToasts`); roʻyxatlar qaysi qidiruv uchun tuzilganini oʻzi aytadi (`HomeLists.query`); yangi roʻyxat holatga `HomeState.with` orqali kiradi; ikki marta bosishni kim toʻxtatishi `HomeEvent` da yozilgan | Birlik sinovlari; bosilgandagi javob — `gallery` ning `behaviour` qismi; butun ekran `tests/parity` da |
 | `:app` | `MainActivity` (qaysi ekran koʻrinadi), `WebHost`, `Bridge`, `AppFiles` (fayl tokenlari) — bitta 1400 qatorli sinfdan ajratildi | Qurilma ssenariylari |
@@ -541,7 +541,7 @@ Har bir qadam ishlaydigan ilova qoldiradi va alohida koʻrib chiqiladi.
 | 2.6 | Bosh sahifa ekrani, nom berish va amallar oynasi (sinov holati bilan) — tayyor: `:feature:home` | 2.2 | Butun ekran parity, `LargeTextCheck` |
 | 2.7 | Sozlamalar, til menyusi, Diagnostika — tayyor: `:feature:home`; jurnal nusxasi 2.5 da | 2.2, jurnal uchun 2.5 | Shu; Diagnostika matni — `tests/fixtures/diag.tsv` |
 | 2.8 | `HomeModel` va amallar: ochish, qoʻshish, nom, olib tashlash va qaytarish, tekshirish, rasmlar; yangi foydalanuvchiga til oynasi — tayyor: `:feature:home` | 2.3, 2.6 | Birlik sinovlari, model haqiqiy ombor ustida (`LibraryHomeStoreTest`); oynaning rasmlari va `LanguageBehaves` (vebda bunday oyna yoʻq) |
-| 2.9 | Hammasi `MainActivity` da birlashadi, «sahifa yoʻq boʻldi» joyi bilan; standart holatda oʻchirilgan edi (tayyor) | 2.4, 2.7, 2.8 | `FrontTest`, `StartTest`, `tests/nativehome.test.js`; emulyatorda `native.test.js` (API 35): til oynasi, Sozlamalar, hujjat, burish, jarayon oʻlimi, chizuvchi jarayon oʻlimi, hujjatda olib tashlab bosh sahifada qaytarish, muharrirda matn bilan fonga oʻtish, sahifa tayyor boʻlmasdan fayl va Back; `oldest.test.js` (API 24): Back, menyu, oyna, shrift |
+| 2.9 | Hammasi `MainActivity` da birlashadi, «sahifa yoʻq boʻldi» joyi bilan; standart holatda oʻchirilgan edi (tayyor) | 2.4, 2.7, 2.8 | `FrontTest`, `StartTest`, `tests/web/nativehome.test.js`; emulyatorda `native.test.js` (API 35): til oynasi, Sozlamalar, hujjat, burish, jarayon oʻlimi, chizuvchi jarayon oʻlimi, hujjatda olib tashlab bosh sahifada qaytarish, muharrirda matn bilan fonga oʻtish, sahifa tayyor boʻlmasdan fayl va Back; `oldest.test.js` (API 24): Back, menyu, oyna, shrift |
 | 2.10 | Native bosh sahifa yoqildi, eskisiga qaytish; jarayon oʻlimi, API 24 da native ekranlar (tayyor, qurilma ssenariylari CIʼda oʻtadi) | 2.9 | `HomeLookTest`; `native.test.js`: eskisiga va qaytadan yangisiga, eskisidan boshlagan odamdan til soʻralmasligi, ochilishda yopilish (`am crash`), sekin javob beradigan ilova fayli; `upgrade.test.js`: 3.12.5 dan, 3.13.0 dan (manba allaqachon ombor) va omborsiz (3.11.0 dan eski) maʼlumotdan toʻgʻridan-toʻgʻri nativeʼga, tanlangan til va mavzu bilan; `smoke.test.js` va `oldest.test.js`: endi native bosh sahifa bilan, eskisi uchun alohida ssenariylar |
 | 2.11 | Oʻlchovlar solishtiriladi, telefonda sinov → **3.14.0** | 2.10 | Quyidagi sonlar |
 

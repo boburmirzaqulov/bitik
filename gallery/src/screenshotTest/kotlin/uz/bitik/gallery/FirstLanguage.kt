@@ -12,8 +12,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
 import uz.bitik.design.BitikTheme
-import uz.bitik.home.LanguageScreen
-import uz.bitik.home.LanguageState
+import uz.bitik.home.language.LanguageScreen
+import uz.bitik.home.language.LanguageState
 import uz.bitik.i18n.Lang
 
 // The first window of a new user as a whole. The web has none, so tests/parity cannot see it.

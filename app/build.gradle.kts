@@ -25,16 +25,19 @@ val uploadPassword = rootProject.file("keys/parol.txt")
 
 android {
     namespace = "uz.bitik.muharrir"
-    compileSdk { version = release(37) { minorApiLevel = 1 } }          // as :core:design, whose Compose asks for it; targetSdk below decides how the app behaves
+    compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() } }          // as :core:design, whose Compose asks for it; targetSdk below decides how the app behaves
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
         applicationId = "uz.bitik.muharrir"
-        minSdk = 24
-        targetSdk = 36
+        minSdk = libs.versions.minSdk.get().toInt()
+        targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = appVersion.getProperty("VERSION_CODE").toInt()
         versionName = appVersion.getProperty("VERSION_NAME")
     }
+
+    // The Java files lie beside the Kotlin ones, as in one source root, until they are Kotlin too: this line goes with the last of them.
+    sourceSets { getByName("main") { java.directories.add("src/main/kotlin") } }
 
     signingConfigs {
         if (uploadKey.isFile && uploadPassword.isFile) {
@@ -193,13 +196,13 @@ androidComponents {
             val top = rootProject.layout.projectDirectory
             root = top
             sources.from(
-                top.dir("web"), top.dir("libs"), top.dir("assets/fonts"),
-                top.file("editor-src.html"), top.file("build.sh"), top.file("version.properties"),
+                top.dir("web"), top.dir("libs"),
+                top.file("build.sh"), top.file("version.properties"),
             )
             bash = providers.gradleProperty("bitik.bash").orElse("bash")
             usesService(webBuildLock)
-            // <root>/assets is this task's second product (the browser tests read it), but it cannot be declared
-            // as an output because the fonts in it are an input: at least notice when it is gone
+            // <root>/assets is this task's second product (the browser tests read it), but it is not declared
+            // as an output because the task of every variant writes it: at least notice when it is gone
             outputs.upToDateWhen { top.file("assets/index.html").asFile.isFile }
         }
         variant.sources.assets?.addGeneratedSourceDirectory(webAssets, WebAssets::outputDir)

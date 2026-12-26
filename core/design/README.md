@@ -206,14 +206,14 @@ BitikFlag(BitikFlags.Uz, size = BitikFlags.menu)
 
 1. ikonka yangi yoki oʻchirilgan boʻlsa, `WebIconNames.kt` dagi roʻyxatni toʻgʻrilang va sinovni qayta ishga tushiring;
 2. sinov yangi faylni `core/design/build/icons/` ga yozadi va uni koʻchiradigan buyruqni aytadi;
-3. rasmlarni qayta chizing (pastga qarang) va `tests/icons.test.js` ni ishga tushiring: u har bir ikonkani ikkala mavzuda haqiqiy brauzer
+3. rasmlarni qayta chizing (pastga qarang) va `tests/web/icons.test.js` ni ishga tushiring: u har bir ikonkani ikkala mavzuda haqiqiy brauzer
    bilan piksel boʻyicha solishtiradi. Yangi ikonkani galereyadagi `IconSheet.kt` ga va shu sinovga ham qoʻshing.
 
 Vebdagi biror joy boshqa ikonka ola boshlasa ham sinov yiqiladi: qaysi joy qaysi ikonkani olishi `WebIconNames.kt` dagi `ICON_USES` da
 yozilgan. Avval native ekranni moslang, keyin roʻyxatni.
 
 Tushunilmagan SVG (`transform`, `opacity`, `<g>` …) va boshqa yoʻl bilan qoʻyilgan rasm (`.svg` fayl, `mask`, CSSʼdagi `content` belgisi)
-taxmin qilinmaydi, sinov xato beradi. Muharrirning (`editor-src.html`) ikonkalari bu
+taxmin qilinmaydi, sinov xato beradi. Muharrirning (`web/editor-src.html`) ikonkalari bu
 yerda yoʻq: u veb dvigatelda qoladi.
 
 ## CSS bilan mosligi
@@ -229,7 +229,7 @@ yo token qoʻshiladi, yo qiymat sababi bilan `NOT_A_TOKEN` yoki `NOT_NATIVE` ga 
 Sinov **koʻrmaydigan** narsalar: qoida qaysi tokendan foydalanishi (`var(--chrome)` oʻrniga `var(--desk)`), joylashuv kalit soʻzlari
 (`display`, `-webkit-line-clamp`), skriptlar ish vaqtida beradigan uslublar (`e.style.width = …`) va SVG rasmlarning oʻz ranglari.
 
-`tests/design.test.js` rasmlarni haqiqiy brauzer bilan solishtiradi: matn eni va balandligi, soyalar, bosilgan holat, chegara qalinligi.
+`tests/web/design.test.js` rasmlarni haqiqiy brauzer bilan solishtiradi: matn eni va balandligi, soyalar, bosilgan holat, chegara qalinligi.
 Brauzer `--force-device-scale-factor` bilan ochiladi. Playwrightʼning `deviceScaleFactor` i telefondagidek emas: u chegara va shrift
 balandligini CSS pikselida yaxlitlaydi. Haqiqiy telefondagi WebView bilan solishtirish hali qilinmagan.
 

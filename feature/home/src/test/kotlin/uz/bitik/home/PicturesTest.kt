@@ -6,6 +6,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Test
+import uz.bitik.home.settings.SettingsEvent
 import uz.bitik.rules.Thumbnail
 
 class PicturesTest {

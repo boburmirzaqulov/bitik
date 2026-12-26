@@ -23,7 +23,6 @@ import uz.bitik.data.Pocket.Companion.fav
 import uz.bitik.data.Pocket.Companion.list
 import uz.bitik.data.Pocket.Companion.page
 import uz.bitik.home.Choice
-import uz.bitik.home.Diagnostics
 import uz.bitik.home.FileAction
 import uz.bitik.home.FileFacts
 import uz.bitik.home.HomeClock
@@ -35,11 +34,12 @@ import uz.bitik.home.Kept
 import uz.bitik.home.LibraryHomeStore
 import uz.bitik.home.Opened
 import uz.bitik.home.PictureFiles
-import uz.bitik.home.SettingsEvent
-import uz.bitik.home.StoreCheck
 import uz.bitik.home.TakenOff
-import uz.bitik.home.ThemeChoice
 import uz.bitik.home.ToastEvent
+import uz.bitik.home.settings.Diagnostics
+import uz.bitik.home.settings.SettingsEvent
+import uz.bitik.home.settings.StoreCheck
+import uz.bitik.home.settings.ThemeChoice
 import uz.bitik.i18n.Lang
 import uz.bitik.rules.Favourite
 import uz.bitik.rules.allowedPictures

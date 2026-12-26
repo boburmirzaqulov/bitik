@@ -571,7 +571,7 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
    way earlier than the screen does), and every rule that applies is the one of before large text. With larger text nothing takes
    its size from #viewer: each of its parts has the body's again, or one of its own (.editbar, .cellbar, .zhud). A new part of the
    viewer goes into this list, or has a size of its own.
-   The two blocks say the same and are changed together: tests/largetext-viewer.test.js holds them equal. */
+   The two blocks say the same and are changed together: tests/web/largetext-viewer.test.js holds them equal. */
 :root[data-text="larger"] #viewer{container:viewer/inline-size;font-size:var(--sp14,14px)}
 :root[data-text="larger"] .v-top,:root[data-text="larger"] .findbar,:root[data-text="larger"] .vbody,:root[data-text="larger"] .rdbar,:root[data-text="larger"] .vfoot,:root[data-text="larger"] .pgwrap{font-size:var(--sp15,15px)}
 @container viewer (max-width:29.99em){

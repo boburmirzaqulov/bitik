@@ -1,7 +1,7 @@
 # Working on Bitik
 
 Bitik (`uz.bitik.muharrir`) is an Android document viewer and Word-like editor used by real people. What the user sees is a web app in a
-WebView (`web/`, `editor-src.html`) inside a small Java/Kotlin shell (`app/`). It is being moved to Kotlin and Compose piece by piece:
+WebView (`web/`) inside a small Java/Kotlin shell (`app/`). It is being moved to Kotlin and Compose piece by piece:
 the plan, its phases and the decisions are in `docs/native-migration.md`. Start with `README.md` (file table, build, tests); before
 touching text sizes or layout read `docs/large-text.md`, before the native components `core/design/README.md` and
 `tests/parity/README.md`.
@@ -38,7 +38,7 @@ touching text sizes or layout read `docs/large-text.md`, before the native compo
 bash build.sh --assets                # the web part alone, needed before browser tests
 python3 tests/make_samples.py         # test files
 (cd tests && npm install && npx playwright install chromium)       # once
-(cd tests && node --test --test-concurrency=1 textsize.test.js)    # one browser test file
+(cd tests && node --test --test-concurrency=1 web/textsize.test.js)    # one browser test file
 ./gradlew :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :feature:home:testDebugUnitTest :app:testDebugUnitTest
 node tests/parity/run.js              # web against Compose: must end in 0 REVIEW, 0 FAIL
 ./build.sh && python3 tests/check_package.py Bitik-sinov.apk Bitik.aab    # without keys/ it is signed with a throwaway key

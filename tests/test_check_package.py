@@ -232,11 +232,11 @@ def python_blocks():
     """The two Python blocks of "build.sh --assets": the first makes editor.html, the second adds the policies."""
     script = (guard.REPO / guard.BUILD_SCRIPT).read_text(encoding='utf-8')
     blocks = re.findall(r"<<'PY'\n(.*?)\nPY\n", script, re.S)
-    equal([('editor-src.html' in b, 'Content-Security-Policy' in b) for b in blocks], [(True, False), (False, True)])
+    equal([('web/editor-src.html' in b, 'Content-Security-Policy' in b) for b in blocks], [(True, False), (False, True)])
     # what is copied, joined and stamped around them
     part = script[:script.index('echo "assets ready"')]
-    copied = {guard.SOURCE_ROOT + name for name in re.findall(r'(?<![\w/])web/[\w.-]+', part)} | {guard.SOURCE_ROOT + 'editor-src.html'}
-    equal(copied, {source for sources in guard.OWN_ASSETS.values() for source in sources})
+    copied = {guard.SOURCE_ROOT + name for name in re.findall(r'(?<![\w/])web/[\w.-]+', part)}
+    equal(copied, {source for sources in guard.OWN_ASSETS.values() for source in sources} | {guard.FONT_SOURCE.rstrip('/')})
     stamped = re.findall(r'(?m)^sed .*__VERSION__\S* (.*)$', part)
     equal([line.split() for line in stamped], [['assets/' + name for name in guard.STAMPED]])
     return blocks
@@ -253,10 +253,10 @@ def fast_asset_sources():
                 sources = guard.REPO / guard.SOURCE_ROOT
                 sources.mkdir(parents=True)
                 shutil.copytree(real / 'web', sources / 'web')
-                text = (real / 'editor-src.html').read_text(encoding='utf-8')
+                text = (real / 'web/editor-src.html').read_text(encoding='utf-8')
                 for folder in (sources, build):
-                    folder.mkdir(exist_ok=True)
-                    (folder / 'editor-src.html').write_bytes(text.replace('\n', ends).encode('utf-8'))
+                    (folder / 'web').mkdir(parents=True, exist_ok=True)
+                    (folder / 'web/editor-src.html').write_bytes(text.replace('\n', ends).encode('utf-8'))
                 for name in scripts:
                     (build / 'assets' / name).parent.mkdir(parents=True, exist_ok=True)
                     (build / 'assets' / name).write_bytes(b'')
@@ -380,7 +380,7 @@ def place(name):
 
 
 def source_place(name):
-    return SOURCE_ROOT + name if name.startswith(('web/', 'assets/', 'editor-src.html')) else name
+    return SOURCE_ROOT + name if name.startswith('web/') else name
 
 
 def tool(*command, ok=True, **options):
@@ -780,8 +780,7 @@ class Case:
         done = subprocess.run([sys.executable, str(options.get('guard', GUARD)), *map(str, arguments)], stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, env=environment, cwd=options.get('cwd', workshop.temp), timeout=600)
         output = done.stdout.decode('utf-8', 'replace')
-        for moved, name in ((SOURCE_ROOT + 'web/', 'web/'), (SOURCE_ROOT + 'editor-src.html', 'editor-src.html'), (SOURCE_ROOT + 'assets/', 'assets/'),
-                            (ASSET_ROOT, 'assets/')):
+        for moved, name in ((SOURCE_ROOT + 'web/', 'web/'), (ASSET_ROOT, 'assets/')):
             output = output.replace(moved, name)   # see place()
         found, current, marks = {}, None, 0
         for line in output.splitlines():
@@ -811,8 +810,8 @@ class Case:
 INTERNET = '<uses-permission android:name="android.permission.INTERNET"/>'
 MANIFEST_CHECKS = ('version', 'permissions', 'components', 'manifest flags', 'asset sources')   # that need the manifest, after "identity"
 INDEX, EDITOR = 'assets/index.html', 'assets/editor.html'
-BRIDGE_JAVA = 'java/%s/Bridge.java' % APP
-WEBHOST_JAVA = 'java/%s/WebHost.java' % APP
+BRIDGE_JAVA = 'kotlin/%s/Bridge.java' % APP
+WEBHOST_JAVA = 'kotlin/%s/WebHost.java' % APP
 NEW_KOTLIN = 'kotlin/%s/New.kt' % APP
 MAIN, OPEN, PLAYER, FAV = (PKG + '.' + n for n in ('MainActivity', 'OpenActivity', 'PlayerActivity', 'FavProvider'))
 OBJECT = 'package %s; public class %s { %s }'
@@ -991,7 +990,7 @@ def planted_link(w, name):
 def staged_elsewhere(w, variable):
     """Review T18: the environment points git at another repository, in which the changed font is known."""
     new = b'/* other */'
-    other = w.other_guard(files={'assets/fonts/fonts.css': new}, then=['commit', '-q', '-a', '-m', 'x'] if variable == 'GIT_DIR' else ['add', '-A']).parent.parent
+    other = w.other_guard(files={'web/fonts/fonts.css': new}, then=['commit', '-q', '-a', '-m', 'x'] if variable == 'GIT_DIR' else ['add', '-A']).parent.parent
     value = other / '.git' / ('index' if variable == 'GIT_INDEX_FILE' else '')
     return [w.build_apk(change={'assets/fonts/fonts.css': new})], {'guard': w.other_guard(), 'env': {variable: str(value)}}
 
@@ -1177,7 +1176,7 @@ CASES = [
     Case('CSP loosened in five ways', {'web assets': "CSP script-src has 'unsafe-inline'", 'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in the CSP tag'},
          cut_csp("'wasm-unsafe-eval'", "'unsafe-inline' 'unsafe-eval' 'self' https://cdn.x.com/a.js *"),
          shows=['script-src has %s:' % s for s in ("'unsafe-eval'", "'self'", 'https://cdn.x.com/a.js', '*')]),
-    Case('no CSP in one page, two in another', {'web assets': 'editor.html: 0 Content-Security-Policy tags', 'asset sources': 'editor.html is not what build.sh makes of editor-src.html: first difference in the CSP tag'},
+    Case('no CSP in one page, two in another', {'web assets': 'editor.html: 0 Content-Security-Policy tags', 'asset sources': 'editor.html is not what build.sh makes of web/editor-src.html: first difference in the CSP tag'},
          lambda w: [w.build_apk(change={EDITOR: replaced('Content-Security-Policy', 'X'),
                                         'assets/licenses.html': replaced('<meta http-equiv', '<meta http-equiv="content-security-policy" content="script-src *"><meta http-equiv')})],
          shows='licenses.html: 2 Content-Security-Policy tags'),
@@ -1213,7 +1212,7 @@ CASES = [
          lambda w: [w.build_apk(change={'assets/i18n.js': (guard.REPO / SOURCE_ROOT / 'web/i18n-dict.js').read_bytes()})]),
     Case('one byte of index.html, not in the CSP', {'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in line'},
          cut_csp('<title>Bitik', '<title>Bitjk'), shows=REBUILD),
-    Case('editor.html changed', {'asset sources': 'editor.html is not what build.sh makes of editor-src.html: first difference in line'},
+    Case('editor.html changed', {'asset sources': 'editor.html is not what build.sh makes of web/editor-src.html: first difference in line'},
          cut_csp('initial-scale=1', 'initial-scale=2', EDITOR), shows='see editor_page()'),
     Case('one byte of pdf.min.js', {'asset sources': 'pdfjs/pdf.min.js: not the locked file; a library changed'}, lambda w: [w.build_apk(change={PDF: one_byte})], shows=REVIEW),
     Case('a font changed', {'asset sources': 'is not the file of the last commit; ' + REBUILD}, lambda w: [w.build_apk(change={w.font: one_byte})]),
@@ -1221,7 +1220,7 @@ CASES = [
     Case('an unknown file, APK and AAB', {'asset sources': 'unaccounted for: extra.bin', 'AAB asset sources': 'unaccounted for: extra.bin'},
          lambda w: [w.build_apk(add={'assets/extra.bin': b'x'}), w.build_aab(add={'base/assets/extra.bin': b'x'})]),
     Case('a file next to the fonts that git does not track', {'asset sources': 'unaccounted for: fonts/new.txt; not in the last commit. If the font belongs to the app, commit it'},
-         lambda w: ([w.build_apk(add={'assets/fonts/new.txt': b'x'})], {'guard': w.other_guard(files={'assets/fonts/new.txt': b'x'})})),
+         lambda w: ([w.build_apk(add={'assets/fonts/new.txt': b'x'})], {'guard': w.other_guard(files={'web/fonts/new.txt': b'x'})})),
     Case('our source is newer than the package', {'asset sources': 'theme.js is not what'}, lambda w: ([w.apk], {'guard': w.other_guard(files={'web/theme.js': lambda t: t + '//'})})),
     Case('our source is missing', {'asset sources': 'FileNotFoundError'}, lambda w: ([w.apk], {'guard': w.other_guard(files={'web/safe.js': None})})),
     Case('source and asset both empty', {'asset sources': 'web/safe.js is empty: nothing to compare'},
@@ -1280,15 +1279,15 @@ CASES = [
 
     # -- committed or not
     Case('review T5: a font that was only added, and shipped', {'asset sources': 'unaccounted for: fonts/evil.woff2; not in the last commit'},
-         lambda w: ([w.build_apk(add={'assets/fonts/evil.woff2': b'x'}, stored=['assets/fonts/evil.woff2'])], {'guard': w.other_guard(files={'assets/fonts/evil.woff2': b'x'}, then=['add', '-A'])}),
-         shows='[NOTE] not committed: A assets/fonts/evil.woff2'),
+         lambda w: ([w.build_apk(add={'assets/fonts/evil.woff2': b'x'}, stored=['assets/fonts/evil.woff2'])], {'guard': w.other_guard(files={'web/fonts/evil.woff2': b'x'}, then=['add', '-A'])}),
+         shows='[NOTE] not committed: A web/fonts/evil.woff2'),
     Case('review T5b: a font file changed and added, and shipped', {'asset sources': 'fonts/fonts.css is not the file of the last commit'},
-         lambda w: ([w.build_apk(change={'assets/fonts/fonts.css': b'/* new */'})], {'guard': w.other_guard(files={'assets/fonts/fonts.css': b'/* new */'}, then=['add', '-A'])})),
+         lambda w: ([w.build_apk(change={'assets/fonts/fonts.css': b'/* new */'})], {'guard': w.other_guard(files={'web/fonts/fonts.css': b'/* new */'}, then=['add', '-A'])})),
     Case('review T7: --release from a source that was not committed', {'committed sources': 'these differ from the last commit: M web/safe.js'},
          lambda w: release(w, code=b'/* gutted */', files={'web/safe.js': b'/* gutted */'})),
     Case('T7: without --release a note', {}, lambda w: ([w.build_apk(change={'assets/safe.js': b'/* gutted */'})], {'guard': w.other_guard(files={'web/safe.js': b'/* gutted */'})}),
          shows=['[NOTE] not committed: M web/safe.js', 'the sources in this checkout']),
-    Case('--release: a new file in the app', {'committed sources': '?? app/src/main/java/New.java'}, lambda w: release(w, files={'app/src/main/java/New.java': b'x'})),
+    Case('--release: a new file in the app', {'committed sources': '?? app/src/main/kotlin/New.java'}, lambda w: release(w, files={'app/src/main/kotlin/New.java': b'x'})),
     Case('--release: a file that git ignores does not count', {}, lambda w: release(w, files={'app/build/x.txt': b'x'})),
     Case('--release: a change that git was told to hide', {'committed sources': 'git was told to ignore changes of it) gradle.properties'},
          lambda w: release(w, then=['update-index', '--assume-unchanged', 'gradle.properties'])),

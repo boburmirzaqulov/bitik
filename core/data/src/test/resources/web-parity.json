@@ -1,5 +1,5 @@
 {
- "about": "Made by tests/data-parity.test.js from the page's own functions: do not edit by hand",
+ "about": "Made by tests/web/data-parity.test.js from the page's own functions: do not edit by hand",
  "keys": [
   "bitik.fav.v1",
   "bitik.recent.v1",

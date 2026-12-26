@@ -40,8 +40,7 @@ keys/
 parol.txt
 *.apks
 libs/
-assets/*
-!assets/fonts/
+/assets/
 
 # tests
 tests/.samples/

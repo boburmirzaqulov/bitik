@@ -11,6 +11,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.junit.Test
 import uz.bitik.data.WebSetting
+import uz.bitik.home.settings.SettingsEvent
+import uz.bitik.home.settings.SettingsState
+import uz.bitik.home.settings.SettingsWindow
+import uz.bitik.home.settings.StoreCheck
+import uz.bitik.home.settings.ThemeChoice
 import uz.bitik.i18n.Lang
 import uz.bitik.rules.Thumbnail
 

@@ -16,7 +16,7 @@ of the language, placeholders, English singulars, Cyrillic, dates) are written b
 - `Day.of(millis)` or `Day(2026, 12, 24)`, then `.long(lang)`, `.dayMonth(lang)`, `.short(lang, withYear)`
 
 **Keeping both sides equal.** `tests/fixtures/i18n.tsv` holds what the real JavaScript answers for every key in every
-language and for the tricky cases. `tests/i18n.test.js` fails when the JavaScript no longer answers that;
+language and for the tricky cases. `tests/web/i18n.test.js` fails when the JavaScript no longer answers that;
 `FixtureTest` here fails when Kotlin does not. After a change to a word or a rule on the web side:
 
     node tests/lib/i18n-fixture.js        # writes the fixture again; look at the diff

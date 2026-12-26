@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-/** This module against the page: web-parity.json holds what the page's own functions answer (tests/data-parity.test.js makes it). */
+/** This module against the page: web-parity.json holds what the page's own functions answer (tests/web/data-parity.test.js makes it). */
 class WebParityTest {
     private val fixture = JsonText.fields(assertNotNull(javaClass.getResource("/web-parity.json")).readText().trim())!!
 

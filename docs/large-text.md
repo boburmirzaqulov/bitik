@@ -56,7 +56,7 @@ Below 80 % the smallest letters (10 sp) would fall under 8 px, the least a WebVi
 - **Not** following: icons, switches, paddings, gaps, borders, radii, and everything inside a document. A document starts at
   `.zin` (viewer) and `.doc` (editor), which reset the inherited size to a plain px. What the app draws on the page itself (page number in
   the corner, column letters, slide number, page break) is part of the page.
-- A plain px font size is an error unless it is in `FIXED` in `tests/textsize.test.js`, with its reason: a document's content. The test
+- A plain px font size is an error unless it is in `FIXED` in `tests/web/textsize.test.js`, with its reason: a document's content. The test
   reads the sources and also refuses `initial`, a px line height (also inside `font:… /20px`), px `letter-spacing` and `word-spacing`,
   `rem`, `text-size-adjust`, `<font>`, a `font-size` attribute, and a size that a script sets or puts together in any way.
 - **At 100 % the CSS is the text of 3.11.0.** Everything that is not behind a `data-text` mark, a container query in `em` that cannot
@@ -91,7 +91,7 @@ Below 80 % the smallest letters (10 sp) would fall under 8 px, the least a WebVi
 - **A script that follows the text writes nothing at 100 %, and never an inherited custom property on an ancestor of a document.**
   One such property on the viewer's body restyled every element of an open Word file each time it was written: five taps on full
   screen took 2.2 s instead of 70 ms on a long file, at 100 % too. Set the one length on the one element that needs it, only above
-  100 %, only when it changes; a test counts the style writes (`tests/largetext-viewer.test.js`).
+  100 %, only when it changes; a test counts the style writes (`tests/web/largetext-viewer.test.js`).
 
 ## Testing a screen
 
@@ -102,7 +102,7 @@ walks the states of a page (the viewer's too: `--part viewer`, `--sizes` for the
 build's; each large-text test file keeps one such check.
 
 ```js
-const L = require('./lib/textsize');
+const L = require('../lib/textsize');
 const browser = await L.launch();                        // like app.launch(), with the WebView's least letter size of 8 px
 const page = await L.openAt(browser, 'index.html', 1, { lang: 'ru', viewport: { width: 320, height: 640 } });
 await page.click('#setBtn');

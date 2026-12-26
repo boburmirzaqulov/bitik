@@ -39,7 +39,7 @@ const launch = (dpr, width, height = HIGH) => chromium.launch({ args: [`--blink-
 const windowed = browser => ({ newContext: o => browser.newContext({ ...o, viewport: null }) });
 
 /* Runs in the page: every box that is laid out, in the order of the page. Not the letters of the document being written (they are
-   the document's: tests/textsize.test.js), not the inside of a picture. A document that the viewer shows is in it, with all its
+   the document's: tests/web/textsize.test.js), not the inside of a picture. A document that the viewer shows is in it, with all its
    boxes. Classes are left out: 3.12.0 gave some elements a new one. sizes: with the font size of each element behind its box. */
 function boxes(sizes) {
   const out = [];
@@ -277,7 +277,7 @@ async function same(a, b, skip) {
   return { now, was, differ };
 }
 /** The built pages with the style sheet of 3.11.0 in the place of their own: { 'editor.html': html, ... } for walk's `variant`. */
-const baseVariants = () => Object.fromEntries([['editor.html', 'editor-src.html'], ['licenses.html', 'web/licenses.html'], ['index.html', 'web/index.html']]
+const baseVariants = () => Object.fromEntries([['editor.html', 'web/editor-src.html'], ['licenses.html', 'web/licenses.html'], ['index.html', 'web/index.html']]
   .map(([built, file]) => [built, C.baseVariant(file, fs.readFileSync(require('path').join(app.ASSETS, built), 'utf8'))]));
 
 module.exports = { walk, diff, same, boxes, launch, windowed, baseVariants, POPS, openPop, PICTURE, TABS };

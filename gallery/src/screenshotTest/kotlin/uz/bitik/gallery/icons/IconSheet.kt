@@ -32,7 +32,7 @@ private fun use(name: String, size: Dp, on: BitikColors.() -> Color = { chrome }
 private val icon = BitikDimens.icon
 /**
  * Every icon at every size and in the colour that the app uses it in: six in a row, 64 dp apart, 6 dp from the left and the top
- * of the cell. tests/icons.test.js reads the names from this list and lays the web's icons out in the same order.
+ * of the cell. tests/web/icons.test.js reads the names from this list and lays the web's icons out in the same order.
  */
 private val USES = listOf(
     use("Logo", BitikDimens.home.logo, { desk }) { danger },
