@@ -26,7 +26,9 @@ dependencies {
     // api: the state holds the rules' types and pictures, the screen takes a Modifier
     api(project(":core:design"))
     api(project(":core:rules"))
-    api(project(":core:data"))
+    // for LibraryHomeStore alone. Only the app has a store, and brings it along: the gallery, which draws the screens, would otherwise need Room's build for the JVM
+    compileOnly(project(":core:data"))
+    testImplementation(project(":core:data"))
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.coroutines.test)
