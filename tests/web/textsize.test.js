@@ -228,6 +228,42 @@ test('the Android side: no text zoom for the pages, a new font size does not res
   assert.equal(run({ refresh: () => true, phone: 2.5, scale: 2 }), 'changed 2.5 2'); assert.equal(run({ refresh: () => false, phone: 1, scale: 1 }), 'same 1 1');
 });
 
+/** Where the size that was chosen in Settings has to arrive, and no computer test can follow it: { file: [what must stand there as code, what is wrong without it] }. */
+const CHOSEN = {
+  'app/src/main/kotlin/uz/bitik/muharrir/PhoneHome.kt': [
+    ['text = TextSizes.of(screen),\n        ),', 'the first frame of the native pages'],
+    ['override fun textSize(now: TextSetting) = model.textSize(now)\n', 'the native pages, when the size changes'],
+    ['override fun chooseText(choice: TextChoice) = TextSizes.choose(TextSizes.prefs(screen), choice)', 'the choice itself is not kept'],
+    ['textScale = text.used, phoneTextScale = text.phone, textIsChosen = text.choice != TextChoice.Phone,', 'Diagnostika'],
+  ],
+  'app/src/main/kotlin/uz/bitik/muharrir/TextSizes.kt': [
+    ['fun of(context: Context) = TextSetting(phone(context), chosen(prefs(context)))', 'everything'],
+    ['val setting = of(context)', 'the pages: the setting'],
+    ['val metrics = measuredBy(setting, context) { context.createConfigurationContext(only(it)) }.resources.displayMetrics', 'the pages: the sizes'],
+    ['fun forAndroid(context: Context): Configuration? = chosen(prefs(context)).percent?.let { only(it / 100f) }', 'the player and the link dialog'],
+  ],
+  'app/src/main/kotlin/uz/bitik/muharrir/PlayerActivity.java': [
+    ['Configuration chosen = TextSizes.forAndroid(base);\n        if (chosen != null) applyOverrideConfiguration(chosen);', 'the player'],
+  ],
+  'app/src/main/kotlin/uz/bitik/muharrir/MainActivity.java': [
+    ['if (home != null) home.textSize(now);', 'the native pages, when anybody notices a change'],
+    ['Configuration chosen = TextSizes.forAndroid(this);', 'the link dialog'],
+    ['if (sized != null) sized.applyOverrideConfiguration(chosen);', 'the link dialog'],
+    ['new AlertDialog.Builder(sized == null ? this : sized)', 'the link dialog'],
+  ],
+  'app/src/main/kotlin/uz/bitik/muharrir/Bridge.java': [['screen.textTold = a.setting;', 'the page is asked again for a size it has, or never']],
+  // the pages themselves are tapped in the gallery (SettingsBehave); here only that the app shows those
+  'feature/home/src/main/kotlin/uz/bitik/home/HomeView.kt': [['private fun Pages(model: HomeModel, opening: Opening) = AppPages(model.state.collectAsState().value, opening, model::on, model::on, model::on, model::on)', 'the native pages']],
+};
+const chosenSide = code => Object.entries(CHOSEN).flatMap(([file, needs]) => needs.filter(([piece]) => !javaCode(code(file)).includes(piece)).map(([piece, what]) => `${file}: the chosen size does not reach: ${what} (${piece})`));
+test('the size chosen in Settings: read off the sources that it reaches the first frame, every change, the pages, the player and the link dialog', () => {
+  assert.deepEqual(chosenSide(read), []);
+  for (const [file, needs] of Object.entries(CHOSEN)) for (const [piece] of needs) {
+    const text = read(file); assert.equal(text.split(piece).length, 2, `once in ${file}: ${piece}`);
+    for (const other of ['', `/* ${piece} */`]) assert.equal(chosenSide(f => f === file ? text.replace(piece, () => other) : read(f)).length, 1, `not noticed in ${file}: ${piece} as "${other}"`);
+  }
+});
+
 /* ================= 2. the sizes ================= */
 
 const near = (a, b) => Math.abs(a - b) < .002;

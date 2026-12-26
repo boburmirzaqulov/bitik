@@ -72,7 +72,7 @@ internal object TextSizes {
     fun answer(context: Context, asked: String?): Answer {
         val setting = of(context)
         return try {
-            val metrics = (if (setting.used == setting.phone) context else context.createConfigurationContext(only(setting.used))).resources.displayMetrics
+            val metrics = measuredBy(setting, context) { context.createConfigurationContext(only(it)) }.resources.displayMetrics
             val dp = { sp: Float -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics) / metrics.density }
             val json = reply(setting, asked, dp)
             // Numbers only; the emulator tests compare it with the table that the browser tests use (tests/fixtures/font-scale.json).
@@ -87,6 +87,9 @@ internal object TextSizes {
     }
 
     /* ---- below: no Android in it, so that it can be tested on a computer (TextSizesTest) ---- */
+
+    /** Whom to ask how large a text is: the screen itself ([own]) only where it has the very size that counts, otherwise what [at] makes for that size. */
+    fun <T> measuredBy(setting: TextSetting, own: T, at: (Float) -> T): T = if (setting.used == setting.phone) own else at(setting.used)
 
     /** The answer for the page. [dp]: what the phone makes of a size at the font size in use. Throws for a question that is not a list of sizes. */
     @JvmStatic

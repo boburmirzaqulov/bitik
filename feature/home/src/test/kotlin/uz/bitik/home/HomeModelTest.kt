@@ -363,6 +363,10 @@ class HomeModelTest {
         p.on(SettingsEvent.TextSizes); p.on(SettingsEvent.WindowClosed); assertNull(p.now.settings.window)
     }
 
+    @Test fun `the size of the text is there before the store has said anything`() {
+        assertEquals(TextSetting(1f, TextChoice.P175), Pretended(three(), text = TextSetting(1f, TextChoice.P175)) { stuck = true }.now.settings.text)
+    }
+
     @Test fun `the phone's font size counts until one is chosen, and again when that is taken back`() {
         val p = Pretended(three()); fun used() = p.now.settings.text!!.used
         p.model.textSize(TextSetting(1.3f)); assertEquals(1.3f, used()); assertEquals("a", p.recent()!!.first(), "nothing else changes")

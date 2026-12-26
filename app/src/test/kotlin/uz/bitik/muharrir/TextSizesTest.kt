@@ -67,6 +67,12 @@ class TextSizesTest {
         assertEquals("text: phone 1.0, used 1.75, 14 sp = 24.0 dp", TextSizes.note(TextSetting(1f, TextChoice.P175), 24f))
     }
 
+    @Test fun `a text is measured at the size that counts, not at the phone's`() {
+        fun by(setting: TextSetting) = TextSizes.measuredBy(setting, "the screen") { "$it" }
+        assertEquals(listOf("the screen", "2.0", "0.8"), listOf(1.3f, 2.5f, .5f).map { by(TextSetting(it)) })
+        assertEquals(listOf("1.5", "1.0", "the screen"), listOf(TextSetting(1f, TextChoice.P150), TextSetting(2.5f, TextChoice.P100), TextSetting(1.3f, TextChoice.P130)).map(::by))
+    }
+
     /** What the small settings file holds; as Android's, it throws when something is asked for as another type than it was written. */
     private val kept = HashMap<String, Any>()
     private fun <T> stand(of: Class<T>, answer: (String, List<Any?>, T) -> Any?): T { var me: T? = null; me = of.cast(Proxy.newProxyInstance(of.classLoader, arrayOf(of)) { _, m, a -> answer(m.name, a.orEmpty().toList(), me!!) }); return me!! }
