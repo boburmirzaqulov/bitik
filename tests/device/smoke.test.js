@@ -41,7 +41,7 @@ function scenario(name, fn, opts = {}) {
       log = d.readLog();
       const bad = d.problems(log);
       assert.deepEqual(bad, [], 'crash or ANR in the log');
-      assert.ok(d.pidof(PKG), 'Bitik\'s process is gone at the end of the scenario');
+      await d.processIsThere();
       if (process.env.BITIK_DEVICE_EVIDENCE) d.capture('passed/' + name, log);      // to look at what a green run saw
     } catch (e) {
       t.diagnostic(`evidence: ${path.relative(ROOT, d.capture('failures/' + name, log))}`);

@@ -178,6 +178,18 @@ function pidof(pkg) {
   if (rows.length < 5) rows = sh('ps', { allowFail: true }).split('\n');
   return rows.map(l => l.trim().split(/\s+/)).filter(c => c[c.length - 1] === pkg).map(c => c[1]).join(' ');
 }
+/** The end of a scenario: the app's process must still be there. Once, on Android 7, pidof answered nothing right after Back from another app's file, and the log had been
+ *  read before that: nobody could say whether the app had died or the question had (334 more such ends in CI had no other like it). So an empty answer is asked again in
+ *  another way, and the log is read anew: what ended the process stands there. */
+async function processIsThere(pkg = PKG) {
+  if (pidof(pkg)) return;
+  await sleep(1000);
+  const has = cmd => sh(cmd, { allowFail: true }).split('\n').some(l => l.trim().split(/\s+/).pop() === pkg), alive = has('ps -A') || has('ps');
+  const name = pkg.replace(/\./g, '\\.'), end = readLog().split('\n').filter(l => new RegExp(`(am_proc_died|am_kill|am_crash).*[,: ]${name}\\b|Process ${name} .*has died|Killing \\d+:${name}\\b|>>> ${name} <<<|Fatal signal`).test(l));
+  const said = `the log: ${end.slice(-8).join('\n           ') || '(says nothing of its end)'}`;
+  if (!alive) throw new Error(`Bitik's process is gone at the end of the scenario\n  ${said}`);
+  console.log(`# pidof said nothing of a process that is there; ${said}`);
+}
 
 const home = () => sh('input keyevent KEYCODE_HOME');
 /** Back at a person's pace, when nothing on the screen moves any more. In CI, with a Back a few hundredths of a second behind it on a busy machine, a tap on the row of a menu was lost.
@@ -409,7 +421,7 @@ function ui(uz, locale) {
 }
 
 module.exports = {
-  Screen, ci, PKG, MAIN, OPEN, CALLER_PKG, CALLER, OUT, sleep, adb, sh, waitFor, Miss, screen, waitScreen, tap, resumed, waitResumed, activities, pidof,
+  Screen, ci, PKG, MAIN, OPEN, CALLER_PKG, CALLER, OUT, sleep, adb, sh, waitFor, Miss, screen, waitScreen, tap, resumed, waitResumed, activities, pidof, processIsThere,
   home, back, launch, launchCmd, viewCmd, backBeforeReady, forceStop, killInBackground, launcher, rotate, setFontScale, density, sendFromCaller, mediaUri, viewFromShell,
   look, startReader, readerOn, readerOff, webSaid, trim, clearLog, readLog, creations, problems, appLog, appNotes, capture, isEmulator, prepareDevice, reset, ui
 };
