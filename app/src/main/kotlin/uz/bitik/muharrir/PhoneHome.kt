@@ -152,7 +152,7 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
         val answer = CompletableDeferred<String?>()
         opening = answer
         ASKING.launch { answer.complete(try { screen.files.reopen(uri) } catch (_: Throwable) { "" }) }
-        screen.front.document()
+        screen.front.lookUp()
         var settled = false
         try {
             val file = answer.await()
@@ -163,7 +163,7 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
             return true
         } finally {
             if (opening === answer) opening = null
-            if (!settled) screen.front.nothingToShow()          // gone, or it took too long
+            if (!settled) screen.front.notFound()          // gone, or it took too long
         }
     }
 

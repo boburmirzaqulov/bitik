@@ -63,27 +63,60 @@ class FrontTest {
         front.shown(); saw("page")
     }
 
+    @Test fun `a newer file covers the one that is open`() {
+        front.document(); front.shown(); seen.clear()
+        front.document(); saw("covered"); front.document(); saw("covered")
+        front.home(); front.document(); saw("home", "opening")
+    }
+
+    @Test fun `the page becomes ready while a file is still being looked up`() {
+        front.lookUp(); front.started(index = true); front.nothingToShow(); saw("opening"); at(Front.At.OPENING)
+        front.document(); front.shown(); saw("opening", "page")
+        front.closed(); front.lookUp(); seen.clear(); front.notFound(); saw("home")
+        front.lookUp(); front.home(); seen.clear(); front.notFound(); saw()
+    }
+
+    @Test fun `a page that goes while a file is still being looked up is not missed`() {
+        front.lookUp(); assertEquals(false, front.needsPage)
+        for (ask in listOf(front::document, front::other, front::restore)) { ask(); assertEquals(true, front.needsPage) }
+        front.document(); front.shown(); assertEquals(true, front.needsPage)
+        front.home(); assertEquals(false, front.needsPage)
+    }
+
+    @Test fun `what was left comes while the next file is still being looked up`() {
+        front.document(); front.home(); front.lookUp(); seen.clear()
+        front.shown(); saw("clear"); front.closed(); saw(); at(Front.At.OPENING)
+        front.document(); front.shown(); saw("opening", "page")
+    }
+
     @Test fun `what is restored has no home page before it, and falls back to one`() {
-        front.document(cover = true); saw("covered"); front.nothingToShow(); saw("home")
+        front.restore(); saw("covered"); front.notRestored(); saw("home")
+        front.restore(); front.started(index = true); front.started(index = false); saw("covered", "page")          // the editor
+        front.closed(); front.restore(); front.document(); seen.clear(); front.notRestored(); saw(); at(Front.At.OPENING)          // a newer one is on its way
     }
 
     /** Whatever happens: a tap always leads somewhere, Back always leads to the home page, and what was left is never shown. */
     @Test fun `any order`() {
         for (seed in 1..3000) {
             val random = Random(seed)
-            var asked = false
+            var asked = ""          // the last thing that was asked for, until there is a home page again
             val any = Front(object : Front.Stage {
-                override fun home() { asked = false }
-                override fun opening(cover: Boolean) { asked = true }
-                override fun page() { assertEquals("seed $seed: a page that nobody asked for", true, asked) }
-                override fun clear() { assertEquals("seed $seed: something that was asked for is closed", false, asked) }
+                override fun home() { asked = "" }
+                override fun opening(cover: Boolean) {}
+                override fun page() { assertEquals("seed $seed: a page that nobody can have now", true, asked.isNotEmpty()) }
+                override fun clear() { assertEquals("seed $seed: something that is wanted is closed", true, asked.isEmpty() || asked == "lookUp") }
             })
             repeat(30) {
-                when (random.nextInt(8)) {
-                    0 -> any.document(); 1 -> any.other(); 2 -> any.started(true); 3 -> any.started(false)
-                    4 -> any.shown(); 5 -> any.closed(); 6 -> any.nothingToShow(); else -> any.home()
+                val was = asked; val wasAt = any.at
+                fun ask(what: String, go: () -> Unit) { asked = what; go() }
+                val step = random.nextInt(12)
+                when (step) {
+                    0 -> ask("document", any::document); 1 -> ask("other", any::other); 2 -> ask("restore", any::restore); 3 -> ask("lookUp", any::lookUp)
+                    4 -> any.started(true); 5 -> any.started(false); 6 -> any.shown(); 7 -> any.closed(); 8 -> any.nothingToShow(); 9 -> any.notFound(); 10 -> any.notRestored()
+                    else -> any.home()
                 }
-                assertEquals("seed $seed", asked, any.at != Front.At.HOME)
+                if (was == "lookUp" && wasAt == Front.At.OPENING && step in 6..8) assertEquals("seed $seed: what the page says ends a look-up", Front.At.OPENING, any.at)
+                assertEquals("seed $seed", asked.isEmpty(), any.at == Front.At.HOME)
             }
         }
     }

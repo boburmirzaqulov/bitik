@@ -21,37 +21,59 @@ internal class Front(private val stage: Stage) {
 
     enum class At { HOME, OPENING, PAGE }
 
+    /** What is on its way while something is opening. */
+    private enum class Wanted {
+        /** A tapped file that another app is still asked about: the page knows nothing of it, so nothing that the page says ends the waiting. */
+        LOOKED_UP,
+        /** The page has it, or gets it as soon as it can take one. */
+        DOCUMENT,
+        /** What was there before the process was stopped: a document, or the editor. */
+        RESTORED,
+        /** A page of the app itself: the editor, the licences. */
+        OTHER,
+    }
+
     var at = At.HOME
         private set
-    /** A page of the app itself, not a document, is on its way: the editor, the licences. */
-    private var other = false
+    private var wanted = Wanted.DOCUMENT
+    private var covered = false
 
-    /** A document is asked for. */
-    fun document(cover: Boolean = false) = ask(false, cover)
+    /** Would something be missed that was asked for, if the page went now? */
+    val needsPage get() = at == At.PAGE || at == At.OPENING && wanted != Wanted.LOOKED_UP
 
-    /** The editor or the licences are asked for. */
-    fun other() = ask(true, false)
+    fun lookUp() = ask(Wanted.LOOKED_UP)
+    fun document() = ask(Wanted.DOCUMENT)
+    fun other() = ask(Wanted.OTHER)
+    fun restore() = ask(Wanted.RESTORED, cover = true)
 
-    private fun ask(other: Boolean, cover: Boolean) {
-        this.other = other
+    private fun ask(what: Wanted, cover: Boolean = false) {
+        covered = cover || at == At.PAGE || at == At.OPENING && covered          // no home page between two documents
+        wanted = what
         at = At.OPENING
-        stage.opening(cover)
+        stage.opening(covered)
     }
 
     /** The WebView begins a page. [index]: the one that shows documents. */
     fun started(index: Boolean) {
         when {
-            !index -> shown()
-            at == At.PAGE -> home()          // back from the editor or the licences
-            // OPENING: the page that is to show the document, or one that was still loading when the editor was asked for
+            index -> if (at == At.PAGE) home()          // back from the editor or the licences. OPENING: the page that is to show the document, or one that was still loading when the editor was asked for
+            at == At.HOME -> stage.clear()
+            else -> page()
         }
     }
 
-    /** The page shows a document, or is one of the others. */
+    /** The page shows a document. */
     fun shown() {
-        if (at == At.HOME) { stage.clear(); return }          // Back was quicker
+        when {
+            at == At.HOME || at == At.OPENING && wanted == Wanted.LOOKED_UP -> stage.clear()          // Back was quicker
+            at == At.OPENING && wanted == Wanted.OTHER -> {}          // it is about to go
+            else -> page()
+        }
+    }
+
+    private fun page() {
         val was = at
-        at = At.PAGE; other = false
+        at = At.PAGE
         if (was != At.PAGE) stage.page()
     }
 
@@ -59,8 +81,12 @@ internal class Front(private val stage: Stage) {
     fun closed() { if (at == At.PAGE) home() }
 
     /** The page that shows documents is ready, and there is none for it. */
-    fun nothingToShow() { if (at == At.OPENING && !other) home() }
+    fun nothingToShow() { if (at == At.OPENING && (wanted == Wanted.DOCUMENT || wanted == Wanted.RESTORED)) home() }
+    /** The file that was looked up is gone, or did not come in time. */
+    fun notFound() { if (at == At.OPENING && wanted == Wanted.LOOKED_UP) home() }
+    /** What was to be restored cannot be. */
+    fun notRestored() { if (at == At.OPENING && wanted == Wanted.RESTORED) home() }
 
     /** Also when it is there already: whoever lay over it is gone. */
-    fun home() { at = At.HOME; other = false; stage.home() }
+    fun home() { at = At.HOME; stage.home() }
 }

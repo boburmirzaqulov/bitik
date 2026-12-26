@@ -185,7 +185,7 @@ public class MainActivity extends ComponentActivity {
             pendingRestore = saved;
             if (isExternalLaunch()) lastIncoming = host.page.getWaiting();
             host.page.setWaiting(null);
-            if (home != null) askForDocument(true);
+            if (home != null) askForRestored();
         }
     }
 
@@ -257,8 +257,8 @@ public class MainActivity extends ComponentActivity {
         if (home != null && front.getAt() == Front.At.HOME) home.inFront();
     }
 
-    private void askForDocument(boolean cover) {
-        front.document(cover);
+    private void askForRestored() {
+        front.restore();
         if (!host.isThere()) host.start();
     }
 
@@ -266,7 +266,11 @@ public class MainActivity extends ComponentActivity {
     void showFile(String json) {
         pendingRestore = null;                 // newer than a saved one
         host.page.setWaiting(json);
-        if (home != null) askForDocument(false);
+        if (home != null) {
+            home.openingLeft();                // and newer than one that is still being looked up
+            front.document();
+            if (!host.isThere()) host.start();
+        }
         deliverIncoming();
     }
 
@@ -371,7 +375,7 @@ public class MainActivity extends ComponentActivity {
 
     void pageReady() {
         if (host.page.getWaiting() != null) pendingRestore = null;   // a file handed over is newer than a saved one
-        if (home != null) clearedMeanwhile();
+        if (home != null) { Log.i("Bitik", "home: the page is ready" + (front.getAt() == Front.At.OPENING && !front.getNeedsPage() ? ", a file is looked up" : "")); clearedMeanwhile(); }
         if (pendingRestore != null) { deliverRestore(); return; }
         if (home != null && host.page.getWaiting() == null) { front.nothingToShow(); return; }
         if (host.page.getWaiting() == null && isExternalLaunch() && lastIncoming != null) host.page.setWaiting(lastIncoming);
@@ -398,14 +402,14 @@ public class MainActivity extends ComponentActivity {
     @TargetApi(26)
     private void rendererGoneUnderHome(RenderProcessGoneDetail detail) {
         long now = SystemClock.elapsedRealtime();
-        boolean again = lastRenderGone != 0 && now - lastRenderGone < 15000, wanted = front.getAt() != Front.At.HOME;
+        boolean again = lastRenderGone != 0 && now - lastRenderGone < 15000, wanted = front.getNeedsPage();
         lastRenderGone = now;
         Shown was = toSave();
         boolean reopen = wanted && !again && reopenAfterGone(detail);
         Log.i("Bitik", "renderer gone: crashed=" + (detail != null && detail.didCrash()) + " again=" + again + " reopen=" + reopen);
         pageGone();
         pendingRestore = reopen ? was : null;
-        if (reopen) { askForDocument(true); return; }
+        if (reopen) { askForRestored(); return; }
         host.page.setWaiting(null);
         if (wanted) toastRenderGone();
         if (wanted) front.home(); else if (isStarted && !again) pageWhenIdle();
@@ -485,7 +489,7 @@ public class MainActivity extends ComponentActivity {
     /** The saved document cannot be shown: the main screen stays on home; a file screen shows its intent's file again
      *  (as before this existed: the viewer then says if that file can no longer be read, and Back returns to the sender). */
     private void restoreFailed() {
-        if (home != null) front.nothingToShow();
+        if (home != null) front.notRestored();
         if (isExternalLaunch() && lastIncoming != null && host.page.getWaiting() == null) { host.page.setWaiting(lastIncoming); deliverIncoming(); }
     }
 
