@@ -58,6 +58,8 @@ interface HomeStore {
     fun restore(removed: TakenOff): Boolean
     fun forget(uri: String): Boolean
     fun choose(choice: Choice): Boolean
+    /** Writes what waits; the language that is chosen is on the disk now. */
+    fun languageIsKept(): Boolean
     /** Out of the index; answers the ids of the files that nobody names any more. */
     fun dropPictures(keys: Collection<String>): List<String>
     fun forgetPictures()

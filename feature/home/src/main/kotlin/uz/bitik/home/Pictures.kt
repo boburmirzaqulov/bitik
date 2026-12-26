@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -71,7 +72,7 @@ internal class Pictures(
         if (id in bad || loaded[key]?.id == id || underWay[key]?.id == id) return
         lateinit var mine: Reading
         mine = Reading(id, scope.launch(start = CoroutineStart.LAZY) {
-            val picture = try { withContext(reading) { files.read(id) } } catch (e: CancellationException) { throw e } catch (e: Throwable) { failed(e); null }
+            val picture = try { withContext(reading) { files.read(id) } } catch (e: Throwable) { if (e is CancellationException) ensureActive(); failed(e); null }
             if (underWay[key] !== mine) return@launch
             underWay -= key
             if (picture == null) { bad += id; if (loaded.remove(key) != null) tell(); return@launch }

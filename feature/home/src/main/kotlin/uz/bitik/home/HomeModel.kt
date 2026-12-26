@@ -10,7 +10,9 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -82,23 +84,22 @@ class HomeModel(
         if (!library.isRead) return
         val stored = library.settings
         val lang = Lang.pick(stored.language, attempt("language") { host.phoneLanguage() })
+        // Before the lists and whatever becomes of them: nobody is to stand before a window whose button does nothing. The page under it speaks the new language from its
+        // first picture on: lists with captions in another one come a moment later.
+        val window = languageWindow(library, lang)
+        if (window != shown.value.language) show { copy(language = window, home = home.copy(lang = lang, lists = home.lists?.takeIf { home.lang == lang || it.firstRun }), settings = settings.with(stored, lang)) }
         val known = library.isSource || !asked.waiting
         val lists = if (!known) null else (attempt("lists") {
             withContext(reading) { homeLists(library.recent, library.favourites, library.positions, asked.missing, asked.query, clock.now(), clock.zone(), lang) }
         } ?: return).takeUnless { it.firstRun && !library.isSource && !start.isNew }          // not known is not "no files": no welcome
-        val window = languageWindow(library, lang)
-        show {
-            copy(
-                language = window,
-                // the words change with the lists, all at once
-                home = home.copy(lang = lang).let { if (lists == null) it.copy(lists = null) else it.with(lists) },
-                settings = settings.copy(
-                    lang = lang, theme = ThemeChoice.entries.firstOrNull { it.code == stored.theme } ?: ThemeChoice.System,
-                    nightReading = stored.nightReading, keepAwake = stored.keepAwake, filePictures = stored.filePictures,
-                ),
-            )
-        }
+        // the words change with the lists, all at once
+        show { copy(home = home.copy(lang = lang).let { if (lists == null) it.copy(lists = null) else it.with(lists) }, settings = settings.with(stored, lang)) }
     }
+
+    private fun SettingsState.with(stored: HomeSettings, lang: Lang) = copy(
+        lang = lang, theme = ThemeChoice.entries.firstOrNull { it.code == stored.theme } ?: ThemeChoice.System,
+        nightReading = stored.nightReading, keepAwake = stored.keepAwake, filePictures = stored.filePictures,
+    )
 
     // ---------------------------------------------------------------- the first question
 
@@ -106,12 +107,13 @@ class HomeModel(
     private var picked: Lang? = null
     private var answering = false
 
-    /** There until a language is stored, whoever stores it: the editor of a document that was opened first has a menu too. It goes together with the words of the page under it. */
+    /** There until a language is stored, whoever stores it: the editor of a document that was opened first has a menu too. */
     private fun languageWindow(library: HomeLibrary, lang: Lang): LanguageState? {
         if (!asksLanguage) return null
         if (Lang.ofCode(library.settings.language) == null) return if (library.isWhole) LanguageState(picked ?: lang) else shown.value.language
         asksLanguage = false
-        attempt("language") { host.languageIsChosen() }
+        // only when the language is on the disk: killed in between, the next start would neither know it nor ask. If it is not, that start asks or finds it.
+        scope.launch { if (change { store.languageIsKept() }) attempt("language") { host.languageIsChosen() } }
         return null
     }
 
@@ -176,9 +178,10 @@ class HomeModel(
         if (away) return
         away = true; going = true
         leaving = scope.launch {
-            val went = attempt(place) { go() } == true
-            going = false
-            if (went) delay(AWAY_MS)
+            var went = false
+            try { went = attempt(place) { go() } == true } finally { going = false; if (!went) away = false }
+            if (!went) return@launch
+            delay(AWAY_MS)          // ended by inFront() alone, which gives the page back itself
             away = false
         }
     }
@@ -466,7 +469,9 @@ class HomeModel(
     private suspend fun change(what: () -> Boolean): Boolean = attempt("change") { withContext(work) { what() } } == true
 
     /** null: it failed, and the journal knows. */
-    private inline fun <T> attempt(place: String, what: () -> T): T? = try { what() } catch (e: CancellationException) { throw e } catch (e: Throwable) {
+    /** null: it failed, and the journal knows. A cancellation is one too, unless it is this work that is cancelled: the phone's side may give up something of its own (a page that is gone, a time limit). */
+    private suspend inline fun <T> attempt(place: String, what: () -> T): T? = try { what() } catch (e: Throwable) {
+        if (e is CancellationException) currentCoroutineContext().ensureActive()
         report(place, e)
         null
     }

@@ -6,6 +6,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.junit.Test
@@ -118,6 +119,18 @@ class HomeModelTest {
         p.on(HomeEvent.Open(p.file("a"))); assertEquals(GONE, p.toast); assertEquals(3, p.recent()!!.size); assertEquals(listOf("home.open"), p.phone.failures)
         assertTrue(Regex("java.lang.IllegalStateException at \\w+\\.kt:\\d+").matches(p.phone.said.single()), p.phone.said.single())
         p.phone.wait = null; p.on(HomeEvent.Open(p.file("b"))); assertEquals("open b null", p.phone.went.single())
+    }
+
+    @Test fun `the phone's side may give up something of its own, and nothing here ends with it`() {
+        val p = Pretended(shelf()); p.phone.stops = CancellationException("content://secret")
+        p.on(HomeEvent.Open(p.file("a"))); assertEquals(GONE, p.toast); assertEquals(1, p.recent()!!.size)
+        p.phone.stops = null; p.on(HomeEvent.PickFile); assertEquals(listOf("pick"), p.phone.went); p.inFront()
+        // a time limit of its own
+        p.phone.wait = CompletableDeferred<Unit>().also { it.cancel() }; p.on(HomeEvent.Open(p.file("a"))); p.on(HomeEvent.NewDocument); assertEquals("new", p.phone.went.last()); p.inFront(); p.phone.wait = null
+        val q = Pretended(three()); q.phone.stops = CancellationException(); q.act(q.file("a"), FileAction.Favourite); q.on(HomeEvent.Named("")); assertEquals(NOT_ADDED, q.toast)
+        q.phone.stops = null; q.act(q.file("a"), FileAction.Favourite); q.on(HomeEvent.Named("")); assertEquals(listOf("a"), q.shelf(), "and it can be tried again")
+        p.phone.stops = CancellationException(); p.inFront(); p.phone.stops = null; p.phone.gone += "c"; p.inFront(); assertTrue(p.cover("c").missing, "the favourites are still looked at")
+        assertEquals(listOf("home.open", "home.open", "home.available"), p.phone.failures); assertEquals(listOf("home.keep"), q.phone.failures)
     }
 
     @Test fun `one thing that fails ends nothing else`() {

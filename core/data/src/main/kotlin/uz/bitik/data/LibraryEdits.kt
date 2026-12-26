@@ -54,6 +54,9 @@ class LibraryEdits(private val store: LibraryStore) {
     /** [value] null: as if it had never been touched. */
     fun set(setting: WebSetting, value: String?): Boolean = change(setting.key, value) == value
 
+    /** Writes what waits; false: this one could not be written. */
+    fun isKept(setting: WebSetting): Boolean = store.isKept(setting.key)
+
     /** Out of the index; answers the ids of their files, which nobody names any more. */
     fun dropPictures(keys: Collection<String>): List<String> {
         val gone = keys.toHashSet()

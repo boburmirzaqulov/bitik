@@ -142,6 +142,9 @@ class LibraryStore internal constructor(
     /** The app goes to the background: everything to the disk now. */
     fun flush() = later(0) { write(); writeSecond() }
 
+    /** Writes what waits; the key is on the disk now. */
+    internal fun isKept(key: String): Boolean { load(); return synchronized(disk) { write(); synchronized(lock) { reachable && key !in dirty } } }
+
     /** May private copies that no list names be tidied away? Not in a session that healed, moved or could not write something: a list may still lack one. */
     fun mayPrune(): Boolean { load(); return synchronized(lock) { state.value.moved && !trouble } }
 
