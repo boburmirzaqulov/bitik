@@ -448,8 +448,8 @@ scenario('the lists are in the store: after starring and renaming, and in a new 
     return new d.Miss(s.toString());
   }, { interval: 1200 });
   d.sh('input text Shartnoma7');
-  await tapOn('the new name alone in the field, the button in reach', 'Saqlaş', s => s.has(/^Shartnoma7\b/));
-  await d.waitScreen('the new name in the top bar', s => s.has('Shartnoma7') && !s.has(ui('Saqlaş')));
+  await tapOn('the new name alone in the field, the button in reach', 'Saqlaş', s => s.has(/^Shartnoma7\b/) && s.keyboard);
+  await d.waitScreen('the new name in the top bar, and no keyboard that would take Back', s => s.has('Shartnoma7') && !s.has(ui('Saqlaş')) && !s.keyboard);
   d.back();
   await d.waitScreen('the favourite on the shelf', s => isHome(s) && s.has({ contains: 'Shartnoma7' }));
   const first = await counts();

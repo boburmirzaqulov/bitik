@@ -51,6 +51,8 @@ class Screen {
     this.xml = xml;
     this.nodes = [];
     this.focus = unxml((xml.match(/<hierarchy focus="([^"]*)"/) || [])[1] || '');          // what the reader stands on
+    /** The phone's keyboard is there, also while it goes: it takes the Back key until it has gone. */
+    this.keyboard = /<hierarchy [^>]*keyboard="true"/.test(xml);
     for (const m of xml.matchAll(/<node\b([^>]*?)\/?>/g)) {
       const a = {};
       for (const [, k, v] of m[1].matchAll(/([\w-]+)="([^"]*)"/g)) a[k] = unxml(v);

@@ -138,6 +138,9 @@ scenario('the update from a version without a database', async t => {
   assert.deepEqual(await (async () => { await waitForPage(); return page(() => [I18N.lang, localStorage.getItem('bitik.lang'), localStorage.getItem('bitik.theme')]); })(), ['ru', 'ru', 'dark'], 'what was chosen');
 });
 
+/** The process and its screen: a start that comes in between is handed to the screen that is about to go, and goes with it. */
+const isGone = async pid => { await d.waitFor('the process to be gone', () => d.pidof(PKG) !== pid || new d.Miss(pid)); await d.waitResumed(d.launcher()); };
+
 /* The page changes the list as fast as it can and the process is shot in between, also in the foreground, where nobody was told to save. */
 scenario('killed in the middle of writing: the lists are whole, and all but the last moment is there', async t => {
   const had = await oldWithData();
@@ -150,7 +153,7 @@ scenario('killed in the middle of writing: the lists are whole, and all but the 
     await d.sleep(700 + 333 * round);
     const pid = d.pidof(PKG), at = await page(() => window.__at), seen = at.length - 1;
     root(`kill -9 ${pid}`);
-    await d.waitFor('the process to be gone', () => d.pidof(PKG) !== pid || new d.Miss(pid));
+    await isGone(pid);
     assert.ok(seen > 20, `only ${seen} changes: this test would prove nothing`);
     d.launch(MAIN);
     await d.waitScreen(`the full Home after kill ${round}`, isFull); await waitForPage();
@@ -166,7 +169,7 @@ scenario('killed in the middle of writing: the lists are whole, and all but the 
   await change(); await d.sleep(1000);
   const last = await page(() => { clearInterval(window.__timer); return window.__at.length - 1; }), pid = d.pidof(PKG);
   await d.sleep(1500);
-  root(`kill -9 ${pid}`); await d.waitFor('the process to be gone', () => d.pidof(PKG) !== pid || new d.Miss(pid));
+  root(`kill -9 ${pid}`); await isGone(pid);
   d.launch(MAIN); await d.waitScreen('the full Home after the last kill', isFull); await waitForPage();
   assert.equal((await lists())[FAV][2].title, `Nom ${last}`, 'the change after which nothing came for 1.5 s');
   assert.equal(copies(), 12);

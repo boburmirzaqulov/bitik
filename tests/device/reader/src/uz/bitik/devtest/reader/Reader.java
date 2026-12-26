@@ -11,12 +11,14 @@ import android.os.Build;
 import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 
 /**
  * An accessibility service that stays connected, as TalkBack does. `uiautomator dump` comes and goes with every look, and with it the tree that a WebView keeps
  * of its page; now and then the WebView does not get over that and a part of the page is missing from then on.
  *   am broadcast -a uz.bitik.devtest.LOOK
- * answers with the window in front, written as uiautomator writes it, and with the name of what the reader stands on (focus). --ez kept true: as TalkBack
+ * answers with the window in front, written as uiautomator writes it, with the name of what the reader stands on (focus), and with whether the phone's
+ * keyboard is there. --ez kept true: as TalkBack
  * has it in its memory, where only what the app has said to be another one is asked for again. --es stand NAME: puts the reader on that first.
  * What a web page says by itself (a change, focus, an announcement) is in the log as it comes: "web TYPE".
  */
@@ -31,6 +33,7 @@ public class Reader extends AccessibilityService {
             AccessibilityNodeInfo at = findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
             StringBuilder out = new StringBuilder("<hierarchy");
             attribute(out, "focus", at == null ? null : name(at));
+            attribute(out, "keyboard", String.valueOf(isKeyboardThere()));
             out.append('>');
             Rect window = new Rect();
             root.getBoundsInScreen(window);
@@ -38,6 +41,11 @@ public class Reader extends AccessibilityService {
             setResultData(out.append("</hierarchy>").toString());
         }
     };
+
+    private boolean isKeyboardThere() {
+        for (AccessibilityWindowInfo w : getWindows()) if (w.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) return true;
+        return false;
+    }
 
     private static CharSequence name(AccessibilityNodeInfo n) { return n.getText() != null && n.getText().length() > 0 ? n.getText() : n.getContentDescription(); }
 
