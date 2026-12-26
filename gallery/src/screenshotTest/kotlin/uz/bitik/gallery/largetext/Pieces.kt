@@ -37,6 +37,7 @@ import uz.bitik.design.components.IconButtonKind
 import uz.bitik.design.components.MenuItem
 import uz.bitik.design.components.MenuPanel
 import uz.bitik.design.components.NameDialogContent
+import uz.bitik.design.components.HtmlFoot
 import uz.bitik.design.components.NameDialogWords
 import uz.bitik.design.components.NameField
 import uz.bitik.design.components.NewDocumentButton
@@ -53,8 +54,11 @@ import uz.bitik.design.components.SectionTitle
 import uz.bitik.design.components.SettingsCard
 import uz.bitik.design.components.SettingsRow
 import uz.bitik.design.components.SheetRow
+import uz.bitik.design.components.SheetTabs
 import uz.bitik.design.components.ShelfCaption
 import uz.bitik.design.components.SwitchRow
+import uz.bitik.design.components.TextFoot
+import uz.bitik.design.components.TextFootWords
 import uz.bitik.design.components.ViewerEdit
 import uz.bitik.design.components.ViewerPhotoBar
 import uz.bitik.design.components.ViewerTopBar
@@ -97,6 +101,10 @@ internal fun NameDialogPanel(say: Say, name: String, modifier: Modifier = Modifi
 }
 
 /** After a number that is none of the pages: with everything that can stand in it. */
+@Composable
+private fun Texts(say: Say, pretty: Boolean?) =
+    TextFoot(TextFootWords(say("Çiroyli"), say("Asl"), say("Qatorni öraş"), say("Nusxa")), pretty, true, {}, {}, {}, insets = WindowInsets(0))
+
 @Composable
 internal fun PageDialogPanel(say: Say) = Box(Modifier.padding(horizontal = 16.dp)) {
     val words = PageDialogWords(say("Sahifaga ötiş"), say("Sahifa raqami") + " (1–2048)", say("1 dan {n} gaça raqam yozing.", "n" to 2048), say("Bekor qiliş"), say("Ötiş"))
@@ -204,6 +212,10 @@ internal val SAMPLES: List<Sample> = listOf(
     Sample("ActionSheetPanel on a low screen") { say -> Low(320.dp - 16.dp) { ActionsPanel(say) } },
     Sample("NameDialog, DialogPanel, NameField") { say -> NameDialogPanel(say, LONG_NAME) },
     Sample("NameDialog on a low screen") { say -> Low(320.dp - 32.dp) { NameDialogPanel(say, "") } },
+    Sample("TextFoot", wide = true) { say -> Texts(say, null) },
+    Sample("TextFoot of JSON", wide = true) { say -> Texts(say, true) },
+    Sample("HtmlFoot", wide = true) { say -> HtmlFoot(say("Sahifa"), say("Kod"), true, {}, insets = WindowInsets(0)) },
+    Sample("SheetTabs", wide = true) { _ -> SheetTabs(listOf("Yanvar", "Iyul"), 1, {}, insets = WindowInsets(0)) },
     Sample("PageDialog") { say -> PageDialogPanel(say) },
     Sample("PageDialog on a low screen") { say -> Low(320.dp - 32.dp) { PageDialogPanel(say) } },
     Sample("FactsDialog") { say -> FactsPanel(say) },

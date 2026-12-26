@@ -97,11 +97,13 @@ private val ALLOWED = listOf(
     Allowed("FileTile", "sticks out") { piece, what -> "«XHTML»" in what && most(what) <= .8f * maxOf(1f, piece.percent / 100f) },
     // and half a pixel more in a row, where the tile of 94.5 px begins at 31.5 and is painted 94 wide, as on the web
     Allowed("RecentCard", "sticks out") { piece, what -> "«XHTML»" in what && most(what) <= .8f * maxOf(1f, piece.percent / 100f) + .2f },
-    // with larger text the button of the wide bar is the icon of the narrow one, 42 dp as on every narrower phone
     // the web cuts this placeholder off at 100 % and below, and has an "…" of its own above; at 320 dp there is no room for the word
     Allowed("FindBar", "cut") { piece, what -> piece.percent <= 100 && ", 320 dp" in piece.key && what.endsWith("more lines than it may have") },
     // a wider counter leaves less of the line for the field, never less than five letters (findLines); its height stays
     Allowed("FindBar", "touch") { piece, what -> piece.percent > 100 && Regex("1\\d\\d×40 dp, \\d+×40 dp at 100 %").matches(what) },
+    // as on the web: the bar has one line up to 100 %, and the copy button of JSON runs out of the screen where the words are long
+    Allowed("TextFoot of JSON", "sticks out") { piece, what -> piece.percent <= 100 && what.startsWith("a box of 2 ") && what.endsWith(" dp on the right") },
+    // with larger text the button of the wide bar is the icon of the narrow one, 42 dp as on every narrower phone
     Allowed("ViewerTopBar", "touch") { piece, what -> ", 432 dp" in piece.key && what.startsWith("41×41") },
 )
 

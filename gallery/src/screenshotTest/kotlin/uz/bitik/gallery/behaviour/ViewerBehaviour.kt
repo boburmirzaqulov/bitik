@@ -2,6 +2,7 @@ package uz.bitik.gallery.behaviour
 
 import android.view.KeyEvent
 import android.view.View
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
@@ -23,8 +24,12 @@ import uz.bitik.design.components.FindBar
 import uz.bitik.design.components.FindCount
 import uz.bitik.design.components.FindWords
 import uz.bitik.design.components.ForPreviews
+import uz.bitik.design.components.HtmlFoot
 import uz.bitik.design.components.PageDialog
 import uz.bitik.design.components.PageDialogWords
+import uz.bitik.design.components.SheetTabs
+import uz.bitik.design.components.TextFoot
+import uz.bitik.design.components.TextFootWords
 import uz.bitik.gallery.largetext.Unseen
 
 // What the pieces of the viewer say when they are tapped and typed in, and what a screen reader hears of them: as [HomeBehaves].
@@ -43,7 +48,6 @@ private fun Alive(name: String, content: @Composable () -> Unit, block: Living.(
 
 @OptIn(ForPreviews::class)
 private fun living(view: View, content: @Composable () -> Unit) = Living(view, 945, 2100) { BitikTheme(dark = false) { CompositionLocalProvider(LocalDialogsInPlace provides true, content = content) } }
-
 
 private fun <T> MutableList<String>.same(what: String, right: T, is_: T) { if (is_ != right) this += "$what: $is_, not $right" }
 
@@ -117,5 +121,46 @@ private fun <T> MutableList<String>.same(what: String, right: T, is_: T) { if (i
         wrong.same("what is read", listOf("Fayl haqida", "Nomi", "qidiruv.pdf", "Hajmi", "2,4 KB", "Yopiş"), texts())
         said("Yopiş", "close") { tap(place("Yopiş")!!.center) }
         said("beside the facts", "close") { tap(Offset(400f, 60f)) }
+    }
+}
+
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerFootBehaves() {
+    val heard = ArrayList<String>()
+    var kind by mutableStateOf("text")
+    var pretty by mutableStateOf<Boolean?>(null)
+    var on by mutableStateOf(false)
+    var shown by mutableStateOf(0)
+    val sheets = listOf("Yanvar", "Fevral", "Birinçi çorak yakunlari (2026)", "Aprel", "Hisob-kitob va jami xarajatlar", "Izoh")
+    val scroll = ScrollState(0)
+    Alive("ViewerFootBehaves", {
+        when (kind) {
+            "text" -> TextFoot(TextFootWords("Çiroyli", "Asl", "Qatorni öraş", "Nusxa"), pretty, on, { heard += "pretty $it" }, { heard += "wrap $it" }, { heard += "copy" }, insets = WindowInsets(0))
+            "html" -> HtmlFoot("Sahifa", "Kod", on, { heard += "page $it" }, insets = WindowInsets(0))
+            else -> SheetTabs(sheets, shown, { heard += "sheet $it" }, insets = WindowInsets(0), scroll = scroll)
+        }
+    }) { wrong ->
+        fun said(what: String, vararg right: String, act: () -> Unit) { heard.clear(); act(); run(32); wrong.same(what, right.toList(), heard.toList()) }
+        fun tapped(text: String, vararg right: String) = said(text, *right) { tap(place(text)!!.center) }
+        kind = "text"; pretty = null; on = false; run(32)
+        wrong.same("under a text", listOf("Switch Qatorni öraş"), choices())
+        tapped("Qatorni öraş", "wrap true"); tapped("Nusxa", "copy")
+        pretty = true; on = true; run(32)
+        wrong.same("under JSON", listOf("RadioButton Çiroyli (on)", "RadioButton Asl", "Switch Qatorni öraş (on)"), choices())
+        // the web draws the text again when the pressed one is pressed, which changes nothing: here it is said, and the screen may leave it
+        tapped("Asl", "pretty false"); tapped("Çiroyli", "pretty true"); tapped("Qatorni öraş", "wrap false")
+        wrong.same("what is read", listOf("Çiroyli", "Asl", "Qatorni öraş", "Nusxa"), texts())
+        kind = "html"; on = false; run(32)
+        wrong.same("under a page", listOf("RadioButton Sahifa", "RadioButton Kod (on)"), choices())
+        tapped("Sahifa", "page true"); tapped("Kod", "page false")
+        kind = "sheets"; shown = 1; scroll.dispatchRawDelta(-1e5f); run(64)
+        wrong.same("under a workbook", sheets.mapIndexed { i, it -> "Tab $it" + if (i == 1) " (on)" else "" }, choices())
+        tapped("Yanvar", "sheet 0"); tapped("Fevral", "sheet 1")
+        // the last one lies beyond the edge until the row is drawn along
+        if (place("Izoh")!!.left < 945) wrong += "all the tabs have room: ${place("Izoh")}"
+        said("drawing the row along") { repeat(3) { drag(Offset(800f, 60f), Offset(100f, 60f)) } }
+        if (place("Izoh")!!.right > 945 - 42 + 1) wrong += "the last tab cannot be seen: ${place("Izoh")}"
+        tapped("Izoh", "sheet 5")
+        shown = 5; run(48)
+        wrong.same("the tab that is on", listOf("Tab Izoh (on)"), choices().filter { "(on)" in it })
     }
 }

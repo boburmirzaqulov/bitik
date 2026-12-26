@@ -162,20 +162,20 @@ fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 }
 
 /** What a [SmallButton] tells its row: how wide its icon and its words in one line are before rounding, and where it wants to hear its [place]. */
-private data class SmallButtonWords(val px: Float, val place: SmallButtonPlace) : ParentDataModifier {
+internal data class SmallButtonWords(val px: Float, val place: SmallButtonPlace) : ParentDataModifier {
     override fun Density.modifyParentData(parentData: Any?): Any = this@SmallButtonWords
 }
 
 /** Where a [SmallButton] really stands and how wide it really is; its box is drawn from pixel to pixel. */
 @Stable
-private class SmallButtonPlace {
+internal class SmallButtonPlace {
     /** Null: it stands alone, on whole pixels. */
     var wide: Float? by mutableStateOf(null)
     var aside: Float by mutableFloatStateOf(0f)
 }
 
 /** Border and padding at a side of a [SmallButton]. */
-private fun Density.smallButtonSide(): Float = (BitikDimens.buttonSmallPaddingH + cssBorder(BitikDimens.hairline)).toPx()
+internal fun Density.smallButtonSide(): Float = (BitikDimens.buttonSmallPaddingH + cssBorder(BitikDimens.hairline)).toPx()
 
 /** Icon and words in the middle, their places counted from the button's real edge: rounded once, not with the button first and in it again. */
 private class SmallButtonLayout(private val before: Float, private val letters: Float, private val place: SmallButtonPlace) : MeasurePolicy {
@@ -240,7 +240,7 @@ private class SmallButtonsLayout(private val told: ExactHeight) : FillsWidth() {
                 words[i].place.wide = wide[i]
                 words[i].place.aside = left - left.roundToInt()
                 left += wide[i] + gap
-                high[n] = max(high[n], exactHeight(measurables[i], wide[i].roundToInt()))
+                high[n] = max(high[n], smallButtonHeight(measurables[i], wide[i].roundToInt()))
             }
             if (n > 0) top += gap
             y[n] = top
@@ -251,14 +251,14 @@ private class SmallButtonsLayout(private val told: ExactHeight) : FillsWidth() {
         val placed = lines.flatMapIndexed { n, line -> line.map { i -> n to measurables[i].measure(Constraints.fixed((x[i] + wide[i]).roundToInt() - x[i].roundToInt(), (y[n] + high[n]).roundToInt() - y[n].roundToInt())) } }
         return layout(constraints.maxWidth, top.roundToInt()) { placed.forEachIndexed { i, (n, it) -> it.placeRelative(x[i].roundToInt(), (told.begins + y[n]).roundToInt()) } }
     }
+}
 
-    /** Its paddings and borders, and the icon of 22 dp or the lines of its words, which are whole pixels. */
-    private fun Density.exactHeight(button: Measurable, width: Int): Float {
-        val side = keptHigh(BitikDimens.buttonSmallPaddingV, BitikType.buttonSmall) + cssBorder(BitikDimens.hairline)
-        val asked = button.minIntrinsicHeight(width) - 2 * side.roundToPx()
-        val icon = BitikDimens.icon.standard
-        return 2 * side.toPx() + if (asked == icon.roundToPx()) icon.toPx() else asked.toFloat()
-    }
+/** How high a [SmallButton] is before rounding, [width] pixels wide: its paddings and borders, and the icon of 22 dp or the lines of its words, which are whole pixels. */
+internal fun Density.smallButtonHeight(button: IntrinsicMeasurable, width: Int): Float {
+    val side = keptHigh(BitikDimens.buttonSmallPaddingV, BitikType.buttonSmall) + cssBorder(BitikDimens.hairline)
+    val asked = button.minIntrinsicHeight(width) - 2 * side.roundToPx()
+    val icon = BitikDimens.icon.standard
+    return 2 * side.toPx() + if (asked == icon.roundToPx()) icon.toPx() else asked.toFloat()
 }
 
 /** Which of the things so [wide] stand in which line of [room], [gap] apart: as many as go into it, one at least. */

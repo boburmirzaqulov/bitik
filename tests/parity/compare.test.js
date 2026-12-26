@@ -124,6 +124,8 @@ test('a whole screen: a box that cannot be measured still has its colour, and wh
   assert.ok(bad({ paper: PAPER.map(v => v - 5) }).includes('colour #F8F9F8'), 'askew paper, 5 steps darker');
   assert.ok(bad({ tag: [43, 75, 145] }).includes('colour #26468C'), 'a tag of 96 px, 5 steps lighter');
   assert.deepEqual(bad({ tag: [43, 75, 145] }, { ...sheet, coloursLeft: [] }), [], 'without its colour in the sheet nobody would know');
+  const { leftToThePicture, ...piece } = sheet, cut = { ...piece, cutOff: leftToThePicture };          // a piece with things that are cut off: the same
+  assert.ok(bad({ tag: [43, 75, 145] }, cut).includes('colour #26468C')); assert.ok(bad({ off: 4 }, cut).includes('calm areas'));
   assert.ok(bad({ off: 4 }).includes('calm areas'), 'four steps of a shadow gone'); assert.deepEqual(bad({ off: 1 }), []);
 });
 

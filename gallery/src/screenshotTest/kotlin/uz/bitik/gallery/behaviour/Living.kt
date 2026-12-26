@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -109,6 +110,10 @@ internal class Living(private val of: View, private var width: Int, private var 
     /** What can be pressed there, and what is heard of it: the button's names in the order in which they are read. */
     fun buttons(): List<String> = nodes().filter { it.config.getOrNull(SemanticsProperties.Role) == Role.Button }.map { it.spoken() + if (SemanticsProperties.Disabled in it.config) " (off)" else "" }.toList()
     private fun SemanticsNode.spoken() = (config.getOrNull(SemanticsProperties.ContentDescription) ?: nodes(this).flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }.toList()).joinToString(" ")
+    /** What of a few things is chosen or on, and what kind of thing each is: "RadioButton Asl", "Tab Yanvar (on)". */
+    fun choices(): List<String> = nodes().filter { it.config.getOrNull(SemanticsProperties.Role).let { r -> r == Role.RadioButton || r == Role.Tab || r == Role.Switch } }.map {
+        "${it.config[SemanticsProperties.Role]} ${it.spoken()}" + if (it.config.getOrNull(SemanticsProperties.Selected) == true || it.config.getOrNull(SemanticsProperties.ToggleableState) == ToggleableState.On) " (on)" else ""
+    }.toList()
     /** Everything there is to read. */
     fun texts(): List<String> = nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }.toList()
 

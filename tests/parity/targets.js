@@ -48,6 +48,9 @@
      screen       true: a whole screen, not a piece. It is taken as it stands on the screen, at variants of its own (ON_SCREEN). What its edge or a scrolling
                   part cuts, what lies under something else (over: the selectors of what may lie there) or stands askew, and what asPicture
                   selects (a box without an edge that could be measured), is not judged by itself but only by the comparison of the two pictures; the spec sheet names it (leftToThePicture).
+     cut          true: a piece with things in it that are cut off, by the piece itself (a row that scrolls) or by the edge of the screen. They, and what
+                  asPicture selects (what has a ring that is cut off), are judged as on a whole screen: by the comparison of the pictures and by whether
+                  their colours are there. The spec sheet names them (cutOff). Whatever is in sight is measured as in any piece.
      wholeTop     true: only its upper edge is put on a whole pixel. For a dialog: from left to right it places itself in the middle of
                   the screen (55.5 px at 394 dp and 3.25: `contentEdges`), and must be compared there; but how far down it begins depends
                   on the height of the screen and its own, and the preview begins on a pixel. */
@@ -157,6 +160,16 @@ const STATES = {
   'goto-page-wrong': { seed: 'empty', steps: [...GOTO, ['fill', '#pgIn', '99'], ['click', '.vdlg [data-a="go"]'], ['wait', '#pgErr:not([hidden])']] },
   'file-info': { seed: 'empty', steps: [...FACTS] },
   'file-info-long': { seed: 'empty', steps: [...FACTS, ['text', '.vd-facts dd:nth-of-type(1)', LONG], ['text', '.vd-facts dd:nth-of-type(2)', 'Buyruq_2026-yil_yanvar_fevral_mart_nusxasi_yakuniy.pdf']] },          // a value that wraps between words, and one that has nowhere to
+  // the bar under the document
+  'foot-text': { seed: 'empty', steps: [['open', 'qidiruv.txt'], ['wait', '#copyBtn']] },
+  'foot-json': { seed: 'empty', steps: [['open', 'data.json'], ['wait', '#vfoot [data-m]']] },
+  'foot-json-raw': { seed: 'empty', steps: [['open', 'data.json'], ['click', '#vfoot [data-m="raw"]'], ['click', '#vfoot [data-w]'], ['wait', '#vfoot [data-w][aria-pressed="true"]']] },
+  'foot-html': { seed: 'empty', steps: [['open', 'brick.html'], ['wait', '#vfoot [data-m]']] },
+  'foot-html-code': { seed: 'empty', steps: [['open', 'brick.html'], ['click', '#vfoot [data-m="src"]'], ['wait', '#vfoot [data-m="src"][aria-pressed="true"]']] },
+  'foot-html-keys': { seed: 'empty', keepFocus: true, steps: [['open', 'brick.html'], ['wait', '#vfoot [data-m]'], ['focus', '#vfoot [data-m="view"]']] },
+  'foot-sheets': { seed: 'empty', steps: [['open', 'kop-varaq.xlsx'], ['wait', '#stabs [aria-pressed="true"]']] },
+  'foot-sheets-many': { seed: 'empty', steps: [['open', 'varaqlar.xlsx'], ['wait', '#stabs [aria-pressed="true"]']] },
+  'foot-sheets-keys': { seed: 'empty', keepFocus: true, steps: [['open', 'kop-varaq.xlsx'], ['wait', '#stabs [aria-pressed="true"]'], ['focus', '#stabs button:nth-child(2)']] },
   'viewer-photo': { seed: 'empty', steps: [['open', 'foto-kichik.jpg'], ['wait', '#viewer.photo #backBtn']] },
   'viewer-cells': { seed: 'empty', steps: [['open', 'normal.xlsx'], ['click', '#editBtn'], ['wait', '#editBtn.on']] },
   'viewer-menu-switch': { seed: 'empty', steps: [['open', 'qidiruv.docx'], ['click', '#moreBtn'], ['wait', '.vs-row[data-row="land"]']] },
@@ -257,6 +270,16 @@ const TARGETS = {
   'page-dialog-wrong': { native: true, small: true, wholeTop: true, state: 'goto-page-wrong', sel: '.vdlg', expect: ['Sahifaga ötiş', 'Ötiş'], hide: DIALOG_ALONE, atEdge: true, langs: LANGS },
   'facts-dialog':     { native: true, small: true, wholeTop: true, state: 'file-info', sel: '.vdlg', expect: ['Fayl haqida', 'qidiruv.pdf', 'Turi', 'Yopiş'], hide: DIALOG_ALONE, atEdge: true, langs: LANGS },
   'facts-dialog-long': { native: true, wholeTop: true, state: 'file-info-long', sel: '.vdlg', expect: ['Fayl haqida', 'Hajmi', 'Yopiş'], hide: DIALOG_ALONE, atEdge: true },
+  // the bar under the document
+  'foot-text':        { native: true, small: true, state: 'foot-text', sel: '#vfoot', expect: ['Qatorni öraş', 'Nusxa'], langs: LANGS },
+  'foot-json':        { native: true, cut: true, small: true, state: 'foot-json', sel: '#vfoot', expect: ['Çiroyli', 'Asl', 'Qatorni öraş', 'Nusxa'], langs: LANGS },
+  'foot-json-raw':    { native: true, state: 'foot-json-raw', sel: '#vfoot', expect: ['Çiroyli', 'Asl', 'Qatorni öraş', 'Nusxa'] },          // the other half of each switch
+  'foot-html':        { native: true, small: true, state: 'foot-html', sel: '#vfoot', expect: ['Sahifa', 'Kod'], langs: LANGS },
+  'foot-html-code':   { native: true, state: 'foot-html-code', sel: '#vfoot', expect: ['Sahifa', 'Kod'] },
+  'foot-html-focus':  { native: true, cut: true, asPicture: ['button:focus'], oneSize: RING('foot-html'), state: 'foot-html-keys', sel: '#vfoot', expect: ['Sahifa', 'Kod'] },          // the frame hides the ring but for the side that lies on the neighbour
+  'sheet-tabs':       { native: true, small: true, state: 'foot-sheets', sel: '#vfoot', expect: ['Yanvar', 'Fevral'] },
+  'sheet-tabs-many':  { native: true, cut: true, state: 'foot-sheets-many', sel: '#vfoot', expect: ['Yanvar', 'Fevral'] },          // cut off at the edge of the row, where it scrolls
+  'sheet-tabs-focus': { native: true, cut: true, asPicture: ['button'], oneSize: RING('sheet-tabs'), state: 'foot-sheets-keys', sel: '#vfoot', expect: ['Yanvar', 'Fevral'] },          // the row cuts the ring off, as it does everything
   // home again: a favourite whose file is gone
   'fav-cover-missing': { native: true, whole: true, state: 'home-missing', sel: '#favList>li:nth-child(2) .cov', expect: ['PDF', 'Pasport nusxasi va boşqa hujjatlar', 'Oçib bölmaydi'], hide: ['.toast'], langs: LANGS },
   'fav-cover-narrow': { native: true, oneSize: NARROW, state: 'home', sel: '#favList>li:nth-child(3) .cov', expect: ['XLSX', 'Jadval'], move: { sel: '#favList>li:nth-child(3)', style: { marginLeft: '.19px' } } },          // fav-cover-table a hair before a whole pixel: painted 226 and 262 px wide instead of 227 and 263. Where the cover stands without a move its grid is 1 px further left as well, which no width of ours gives
