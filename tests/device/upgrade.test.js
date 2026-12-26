@@ -1,8 +1,9 @@
 'use strict';
 /* The lists and settings of a user, through what a browser and a JVM cannot show: the update from a released version, a kill in the middle of
-   writing, a phone set to Uzbek in Cyrillic, Android's own backup. Run: tests/device/run.sh upgrade, on an emulator only: it needs the old
-   version's APK beside the new one (BITIK_OLD_APK, else Bitik-old.apk: 3.12.5, built by CI) and "su". Both are signed again with one
-   throwaway key, so that the new one is installed over the old one's data, as an update is.
+   writing, a phone set to Uzbek in Cyrillic, Android's own backup. Run: tests/device/run.sh upgrade, on an emulator only: it needs the APKs of
+   two old versions beside the new one, built by CI, and "su": 3.12.5, whose lists are in the page (BITIK_OLD_APK, else Bitik-old.apk), and 3.13.0,
+   the one before this, whose lists are in the store (BITIK_LAST_APK, else Bitik-last.apk). All are signed again with one throwaway key, so that
+   the new one is installed over the old one's data, as an update is.
    The data goes in, and is asked for, through the page itself (start-time.js: fillHome, inPage). What the user sees after the update is the native home page, never the
    question about the language: that is for whoever is new. The page is made behind it, a moment later (waitForPage). */
 const { test, before, after } = require('node:test');
@@ -16,9 +17,9 @@ const png = require('../parity/lib/png');
 const { PKG, MAIN, sh, adb } = d;
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const NEW = process.env.BITIK_APK || path.join(ROOT, 'Bitik-sinov.apk'), OLD = process.env.BITIK_OLD_APK || path.join(ROOT, 'Bitik-old.apk');
+const NEW = process.env.BITIK_APK || path.join(ROOT, 'Bitik-sinov.apk'), OLD = process.env.BITIK_OLD_APK || path.join(ROOT, 'Bitik-old.apk'), LAST = process.env.BITIK_LAST_APK || path.join(ROOT, 'Bitik-last.apk');
 const DATA = `/data/data/${PKG}`, FAV = 'bitik.fav.v1', THUMBS = 'bitik.thumbs.v1', LISTS = [FAV, 'bitik.recent.v1', 'bitik.pos.v1', THUMBS];
-let env, old, now, speaks;          // speaks: the language of the app in this scenario
+let env, old, last, now, speaks;          // speaks: the language of the app in this scenario
 const isHome = s => pages(speaks).isHome(s);
 const isFull = s => isHome(s) && s.has({ contains: 'Tanlangan 1' }) && s.has({ contains: 'Hujjat 1.' });
 const root = cmd => sh(`su 0 sh -c '${cmd}'`);
@@ -49,10 +50,10 @@ const copies = () => +root(`ls ${DATA}/files/fav | wc -l`).trim();
 const install = apk => adb(['install', '-r', apk], { timeout: 180000 });
 const fresh = apk => { adb(['uninstall', PKG], { allowFail: true }); install(apk); };
 
-/** The old version with 12 favourites (private copies) and 40 recent files, and what its page has. */
+/** An old version, 3.12.5 if nothing else is said, with 12 favourites (private copies) and 40 recent files, and what its page has. */
 let hadPictures = '';
-async function oldWithData({ damaged = false, lang = null } = {}) {
-  fresh(old);
+async function oldWithData({ from = old, damaged = false, lang = null } = {}) {
+  fresh(from);
   d.launch(MAIN);
   await d.waitScreen('the empty Home of the old version', isHome);
   await page(fillHome);
@@ -111,9 +112,9 @@ function scenario(name, fn) {
 }
 
 before(async () => {
-  for (const f of [NEW, OLD]) assert.ok(fs.existsSync(f), `missing ${f} (see the top of this file)`);
+  for (const f of [NEW, OLD, LAST]) assert.ok(fs.existsSync(f), `missing ${f} (see the top of this file)`);
   if (!d.isEmulator()) throw new Error('This is not an emulator: these tests uninstall Bitik with its data. They never run on a phone.');
-  [old, now] = signAlike([OLD, NEW], path.join(d.OUT, 'upgrade-apks'));
+  [old, last, now] = signAlike([OLD, LAST, NEW], path.join(d.OUT, 'upgrade-apks'));
   env = await d.prepareDevice({ bitikApk: now, callerApk: process.env.CALLER_APK || path.join(__dirname, 'out', 'caller.apk'), readerApk: path.join(__dirname, 'out', 'reader.apk') });
   assert.match(root('id'), /uid=0/, 'an emulator image with su (google_apis, not google_play)');
   console.log(`# device: API ${env.sdk}, WebView ${env.webview}, locale ${env.locale}`);
@@ -124,6 +125,16 @@ scenario('the update from the released version keeps every favourite, recent fil
   const had = await oldWithData({ damaged: true });
   install(now);
   await newHasAll(had, t);
+});
+
+/* Where most people come from. The store is the source there already and nothing is handed over: what the native home page shows is what that version left in it. */
+scenario('the update from 3.13.0, whose lists are in the store: everything is there, in the language and the theme that were chosen', async t => {
+  const had = await oldWithData({ from: last, lang: 'ru' });
+  assert.match(sh(`dumpsys package ${PKG}`), /versionName=3\.13\.0\b/, 'another old version: this test would prove nothing');
+  install(now);
+  await newHasAll(had, t);
+  d.launch(MAIN); await d.waitScreen('the full Home', isFull);
+  assert.ok(isDark(), 'the dark theme is drawn');
 });
 
 /* A version older than 3.11.0 had no database: all there is stands in the page's localStorage. */

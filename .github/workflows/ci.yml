@@ -166,31 +166,44 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-      # The released version that the update test starts from (tests/device/upgrade.test.js): 3.12.5, whose lists still live in
-      # the page. Built once and kept in the cache under its commit; it never changes. Its key is another throwaway one, the
-      # test signs both again. A failed build of it says so here, not on the emulator.
-      - name: The released version for the update test, from the cache
+      # The released versions that the update tests start from (tests/device/upgrade.test.js): 3.12.5, whose lists still live in
+      # the page, and 3.13.0, the one before this, whose lists are in the store. Each is built once and kept in the cache under its
+      # commit; it never changes. Their keys are other throwaway ones, the test signs all again. A failed build of one says so
+      # here, not on the emulator.
+      - name: 3.12.5 for the update tests, from the cache
         id: old
         uses: actions/cache@v4
         with:
           path: Bitik-old.apk
           key: bitik-old-a07571d2aea949cb36323d20defd39d25de1f0a0
 
-      - name: Build it (not in the cache)
-        if: steps.old.outputs.cache-hit != 'true'
-        env:
-          OLD: a07571d2aea949cb36323d20defd39d25de1f0a0
+      - name: 3.13.0 for the update tests, from the cache
+        id: last
+        uses: actions/cache@v4
+        with:
+          path: Bitik-last.apk
+          key: bitik-old-4a149280409e8301af59dc42e6a88e443a5968a3
+
+      - name: Build what is not in the cache
+        if: steps.old.outputs.cache-hit != 'true' || steps.last.outputs.cache-hit != 'true'
         run: |
-          git fetch --no-tags --depth 1 origin "$OLD"
-          git worktree add --detach "$RUNNER_TEMP/old" "$OLD"
-          (cd "$RUNNER_TEMP/old" && ./setup-libs.sh && ./build.sh)
-          mv "$RUNNER_TEMP/old/Bitik-sinov.apk" Bitik-old.apk
-          git worktree remove --force "$RUNNER_TEMP/old"
+          build() {
+            [ ! -f "$2" ] || return 0
+            git fetch --no-tags --depth 1 origin "$1"
+            git worktree add --detach "$RUNNER_TEMP/old" "$1"
+            (cd "$RUNNER_TEMP/old" && ./setup-libs.sh && ./build.sh)
+            mv "$RUNNER_TEMP/old/Bitik-sinov.apk" "$2"
+            git worktree remove --force "$RUNNER_TEMP/old"
+          }
+          build a07571d2aea949cb36323d20defd39d25de1f0a0 Bitik-old.apk
+          build 4a149280409e8301af59dc42e6a88e443a5968a3 Bitik-last.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: bitik-old-apk
-          path: Bitik-old.apk
+          path: |
+            Bitik-old.apk
+            Bitik-last.apk
           retention-days: 7
           if-no-files-found: error
 
@@ -266,7 +279,7 @@ jobs:
         with:
           name: bitik-sinov-apk
 
-      # the version that the update test starts from
+      # the versions that the update tests start from
       - uses: actions/download-artifact@v4
         with:
           name: bitik-old-apk
