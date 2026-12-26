@@ -58,7 +58,8 @@ function pages(locale) {
    *  Answers how high the title of Settings is then, in device px. */
   const chooseText = async label => {
     await tapOn('the top of Settings', { contains: ui('Yozuv kattaligi') }, isTop);
-    const row = s => s.nodes.filter(n => n.pkg === PKG && (n.text || n.desc).trim().startsWith(ui(label))).sort((a, b) => b.bounds[1] - a.bounds[1])[0];
+    const words = label.endsWith('%') ? label : ui(label);          // a per cent is no word of the dictionary
+    const row = s => s.nodes.filter(n => n.pkg === PKG && (n.text || n.desc).trim().startsWith(words)).sort((a, b) => b.bounds[1] - a.bounds[1])[0];
     const s = await d.waitScreen('the menu of text sizes', s => isSizes(s) && s.onScreen(row(s)));
     d.tap(s, row(s));
     await d.sleep(1000);
