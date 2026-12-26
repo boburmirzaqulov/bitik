@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
 final class Journal {
     private Journal() { }
 
-    private static final String FILE = "errlog.json", PKG = "uz.bitik.muharrir.";
+    private static final String FILE = "errlog.json", PKG = "uz.bitik.";
     private static final int MAX = 30, MAX_BYTES = 24000, MAX_MSG = 300, MAX_FRAMES = 6, MAX_STACK = 1500;
     private static final String ELL = "\u2026";
 
@@ -163,11 +163,12 @@ final class Journal {
         try { String m = e.getMessage(); return m == null ? "" : m; } catch (Throwable x) { return ""; }
     }
 
-    /** A frame of our own code. R8 puts some calls to newer Android APIs into small classes of its own
-     *  (...$$ExternalSyntheticApiModelOutline0): they carry our package name but say nothing, and would use up a line. */
-    private static boolean ours(StackTraceElement f) {
+    /** A frame of our own code, in any of its modules. What the compiler adds carries our package name too, says nothing and would use up a line: the classes for
+     *  calls to newer Android APIs, and those that only pass a lambda on. In the modules that R8 optimises a lambda's class holds the code itself; its
+     *  frames name the map that decodes them (r8-map-id-..., docs/native-migration.md) and stay. */
+    static boolean ours(StackTraceElement f) {
         String c = f.getClassName();
-        return c.startsWith(PKG) && !c.contains("$$ExternalSynthetic");
+        return c.startsWith(PKG) && !"D8$$SyntheticClass".equals(f.getFileName()) && !c.contains("$$ExternalSyntheticApiModelOutline");
     }
 
     /** Frames of our own package (the system's own frames say little and are many); the first two if there are none. */
