@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -50,7 +51,15 @@ private fun Behaves(name: String) {
                     events.clear(); tap(where.center); run(32); expect("$at $lang: the button", listOf<LanguageEvent>(LanguageEvent.Continue), events)
                 }
                 events.clear(); tap(find(Lang.UZ.label).first().boundsInRoot.center); run(32); expect("$at: a name", listOf<LanguageEvent>(LanguageEvent.Picked(Lang.UZ)), events)
-                events.clear(); click(Lang.EN.label); expect("$at: the last name", listOf<LanguageEvent>(LanguageEvent.Picked(Lang.EN)), events)
+                fun inSight(l: Lang) = find(l.label).first().boundsInRoot.let { it.height > 0 && it.height >= place(l.label)!!.height - 1 }
+                val middle = Offset(width / 2f, place(Words.t("Davom etiş", Lang.EN))!!.top / 2)
+                repeat(12) { if (!inSight(Lang.EN)) drag(middle, middle - Offset(0f, middle.y * .8f)) }
+                if (!inSight(Lang.EN)) wrong += "$at: no finger comes to the last name"
+                else { events.clear(); tap(find(Lang.EN.label).first().boundsInRoot.center); run(32); expect("$at: the last name", listOf<LanguageEvent>(LanguageEvent.Picked(Lang.EN)), events) }
+            }
+            Living(view, width, height) { BitikTheme(dark = false) { LanguageScreen(LanguageState(Lang.EN), {}, insets = WindowInsets(0)) } }.use {
+                run(1_600)
+                if (find(Lang.EN.label).first().boundsInRoot.height < place(Lang.EN.label)!!.height - 1) wrong += "$wide × $high: the chosen one is not in sight: ${find(Lang.EN.label).first().boundsInRoot}"
             }
         }
         check(wrong.isEmpty()) { "${wrong.size} things are wrong:\n${wrong.joinToString("\n")}".also { System.err.println("$name: $it") } }
