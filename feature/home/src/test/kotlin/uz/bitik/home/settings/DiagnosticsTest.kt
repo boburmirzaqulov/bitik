@@ -60,6 +60,17 @@ class DiagnosticsTest {
         assertTrue(with[with.indexOf("Start 412 ms") - 1].startsWith("Time "))
     }
 
+    @Test fun `the font size in the phone's settings is one line more, when it is not the one that the phone tells the app`() {
+        val about = read(records.getValue("text")[1])
+        fun lines(told: Float, inSettings: Float?, used: Float = told) = about.copy(look = about.look.copy(lang = Lang.EN, textScale = used, phoneTextScale = told, settingsTextScale = inSettings)).text.lines()
+        val with = lines(1.5f, 2f)
+        assertEquals("Settings.System.FONT_SCALE: 200%", with[with.indexOf("Font size: 150%") + 1])
+        assertEquals(lines(1.5f, null), with - "Settings.System.FONT_SCALE: 200%")
+        // a chosen size has nothing to do with it; the same number, or one that differs by a float's noise, is no line
+        assertTrue("Font size: 175% (the phone is set to 150%)" in lines(1.5f, 1f, used = 1.75f) && "Settings.System.FONT_SCALE: 100%" in lines(1.5f, 1f, used = 1.75f))
+        for (same in listOf(1.5f, 1.5000001f, 1.501f)) assertEquals(lines(1.5f, null), lines(1.5f, same))
+    }
+
     @Test fun `every entry is a part by itself, and an app without errors says so`() {
         val none = read(records.getValue("text").first())
         assertTrue(none.noErrors)

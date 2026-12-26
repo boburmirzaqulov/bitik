@@ -23,6 +23,7 @@ import android.os.SystemClock;
 import android.provider.DocumentsContract;
 import android.util.Log;
 import android.graphics.Insets;
+import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -39,6 +40,8 @@ import androidx.activity.ComponentActivity;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+
+import uz.bitik.rules.TextSetting;
 
 import java.io.File;
 import java.io.IOException;
@@ -69,13 +72,15 @@ public class MainActivity extends ComponentActivity {
     });
     private boolean isStarted, pageComes;
 
-    /* ---- the phone's font size (TextSizes, web/textsize.js, docs/large-text.md) ----
-       textTold: the font size of the phone for which the page was last given its text sizes; 0 while no page has asked.
-       Written on the bridge thread. textAsked: the font size for which the page has been told to ask again and has not
-       answered yet. textWatch: see syncText. */
-    volatile float textTold;
-    private float textAsked;
+    /* ---- the size of the app's text (TextSizes, web/textsize.js, docs/large-text.md) ----
+       textTold: the phone's font size and the user's choice for which the page was last given its text sizes; null while no page has
+       asked. Written on the bridge thread. textAsked: those for which the page has been told to ask again and has not
+       answered yet. textWatch: see syncText. textChosen: another choice, made on this screen or on another one of the app; kept here,
+       because the settings file holds its listeners weakly. */
+    volatile TextSetting textTold;
+    private TextSetting textAsked;
     private ComponentCallbacks textWatch;
+    private SharedPreferences.OnSharedPreferenceChangeListener textChosen;
     /* Tells the page to fetch its text sizes again and says what came of it: "none" (no page of ours there, or not yet),
        "same" or "changed", then the font size the page has now: the phone's and the one in use. BitikText cannot be an element
        of a document that happens to have this id: textsize.js sets it in the <head>, before the page has a body. */
@@ -106,6 +111,7 @@ public class MainActivity extends ComponentActivity {
         try { if (linkDialog != null && linkDialog.isShowing()) linkDialog.dismiss(); } catch (Exception ignored) { /* window already gone */ }
         linkDialog = null;
         if (textWatch != null) { getApplicationContext().unregisterComponentCallbacks(textWatch); textWatch = null; }
+        if (textChosen != null) { TextSizes.prefs(this).unregisterOnSharedPreferenceChangeListener(textChosen); textChosen = null; }
         if (home != null) home.close();
         host.stop();
         super.onDestroy();
@@ -117,7 +123,10 @@ public class MainActivity extends ComponentActivity {
         String shown = u.toString();
         if (shown.length() > 400) shown = shown.substring(0, 400) + "…";
         String host = u.getHost();
-        linkDialog = new AlertDialog.Builder(this)
+        Configuration chosen = TextSizes.forAndroid(this);
+        ContextThemeWrapper sized = chosen == null ? null : new ContextThemeWrapper(this, R.style.AppTheme);
+        if (sized != null) sized.applyOverrideConfiguration(chosen);
+        linkDialog = new AlertDialog.Builder(sized == null ? this : sized)
                 .setTitle(I18n.t(this, "link_title"))
                 .setMessage((host != null && !host.isEmpty() ? host + "\n\n" : "") + shown + "\n\n" + I18n.t(this, "link_note"))
                 .setPositiveButton(I18n.t(this, "link_open"), (d, w) -> {
@@ -184,6 +193,8 @@ public class MainActivity extends ComponentActivity {
             @Override public void onLowMemory() { }
         };
         getApplicationContext().registerComponentCallbacks(textWatch);
+        textChosen = (p, key) -> { if (TextSizes.KEY.equals(key)) syncText("chosen", null); };
+        TextSizes.prefs(this).registerOnSharedPreferenceChangeListener(textChosen);
         handleIntent(getIntent());
         Shown saved = readSaved(state);
         if (saved != null) {
@@ -342,7 +353,7 @@ public class MainActivity extends ComponentActivity {
         if (restoring != null || restoringEditor) leaveRestore();
         restoring = null; restoringEditor = false;
         shown = null; onEditor = false;
-        textTold = 0; textAsked = 0;
+        textTold = null; textAsked = null;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         if (immersive) { immersive = false; applyImmersive(); }
@@ -750,7 +761,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     /**
-     * The page has the text sizes of one font size of the phone. When the phone has another one now, the page is told to
+     * The page has the text sizes of one font size of the phone, or of the one that was chosen in Settings. When there is another one now, the page is told to
      * ask again: it is not loaded again, the open document stays where it is (web/textsize.js).
      *
      * Called wherever a change can show, because Android does not always say so. On the Android 7 emulator a screen
@@ -766,20 +777,23 @@ public class MainActivity extends ComponentActivity {
      * the emulator tests read them to say which step failed (tests/device).
      */
     private void syncText(String why, Configuration told) {
-        if (home != null) home.textSize(TextSizes.phone(this));
+        TextSetting now = TextSizes.of(this);
+        if (home != null) home.textSize(now);
         if (!host.page.isThere()) return;
-        float page = textTold;
-        if (page == 0) return;                                 // no page has asked yet: it asks at its start
-        float now = TextSizes.phone(this), app = TextSizes.phone(getApplicationContext());
-        float said = told == null || told.fontScale <= 0 ? now : told.fontScale;
-        if (now == page && app == page && said == page) return;
-        boolean ask = now != page && now != textAsked;
-        Log.i("Bitik", "font: " + why + ", screen " + now + ", application " + app + (told == null ? "" : ", told " + said) + ", page " + page
-                + (ask ? ": asking the page" : now == page ? ": nothing new for this screen" : ": already asked"));
+        TextSetting page = textTold;
+        if (page == null) return;                              // no page has asked yet: it asks at its start
+        float screen = now.getPhone(), had = page.getPhone(), app = TextSizes.phone(getApplicationContext());
+        float said = told == null || told.fontScale <= 0 ? screen : told.fontScale;
+        if (now.equals(page) && app == had && said == had) return;
+        boolean ask = !now.equals(page) && !now.equals(textAsked);
+        Integer chosen = now.getChoice().getPercent();
+        Log.i("Bitik", "font: " + why + ", screen " + screen + ", application " + app + (told == null ? "" : ", told " + said) + ", page " + had
+                + (chosen != null ? ", chosen " + chosen : now.getChoice() != page.getChoice() ? ", none chosen" : "")
+                + (ask ? ": asking the page" : now.equals(page) ? ": nothing new for this screen" : ": already asked"));
         if (!ask) return;
         textAsked = now;
         host.page.ask(REFRESH_TEXT, v -> {
-            textAsked = 0;
+            textAsked = null;
             // the answer is the script's own, but it comes from a page that shows documents: only its known shape is written out
             boolean known = v != null && v.matches("\"(none|same|changed)( [0-9.]{1,8}){0,2}\"");
             Log.i("Bitik", "font: the page answered " + (known ? v.replace("\"", "") : "something else"));

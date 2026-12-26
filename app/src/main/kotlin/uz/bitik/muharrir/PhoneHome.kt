@@ -5,7 +5,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -44,6 +43,8 @@ import java.util.concurrent.Executors
 import uz.bitik.home.settings.Diagnostics
 import uz.bitik.home.settings.JournalEntry
 import uz.bitik.home.settings.ThemeChoice
+import uz.bitik.rules.TextChoice
+import uz.bitik.rules.TextSetting
 
 /**
  * The native home page and Settings of the launcher's screen: joins what :feature:home shows and does with the store, the files and the page of this app.
@@ -79,7 +80,6 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
     private val scope = CoroutineScope(SupervisorJob() + main.asCoroutineDispatcher().immediate)
     private val store = LibraryHomeStore(StoreHost.library(screen))
     private val lookUp = LookUp(ASKING)
-    private var text = TextSizes.phone(screen)
 
     private val install = StoreHost.install(screen)
     // the last one, needs all of the above: the model begins at once
@@ -90,6 +90,7 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
             lang = (if (I18n.hasLang(screen)) Lang.ofCode(I18n.lang(screen)) else null) ?: Lang.pick(null, phoneLanguage()),
             theme = ThemeChoice.entries.firstOrNull { it.code == screen.theme() } ?: ThemeChoice.System,
             isNew = install?.isFirstStart == true, asksLanguage = install?.asks == true, pageWasLate = prefs.getBoolean(LATE, false),
+            text = TextSizes.of(screen),
         ),
         scope, WORK, Dispatchers.IO, Clock,
     )
@@ -117,11 +118,7 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
         catch (e: Exception) { failed("home.undo", e.javaClass.name) }          // the message would quote the record
     }
 
-    override fun textSize(phone: Float) {
-        if (phone == text) return
-        text = phone
-        view.dispatchConfigurationChanged(Configuration(screen.resources.configuration))
-    }
+    override fun textSize(now: TextSetting) = model.textSize(now)
 
     /** A phone with little memory has a page only while it is needed. */
     private val sparing get() = (screen.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
@@ -180,15 +177,15 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
 
     override suspend fun diagnostics(lang: Lang, theme: ThemeChoice): Diagnostics {
         val metrics = screen.resources.displayMetrics
-        val phone = TextSizes.phone(screen)
+        val text = TextSizes.of(screen)
         val look = Diagnostics.Look(
             lang, (view.width / metrics.density).toInt(), (view.height / metrics.density).toInt(), metrics.density, screen.night(), theme,
-            textScale = TextSizes.used(phone), phoneTextScale = phone,
+            textScale = text.used, phoneTextScale = text.phone,
         )
         return ask {
             val f = PhoneFacts(screen)
             Diagnostics(
-                Diagnostics.AppAndPhone(f.version.orEmpty(), f.code, f.android, f.sdk, f.maker, f.model, f.webView, f.webViewVersion, f.locale), look,
+                Diagnostics.AppAndPhone(f.version.orEmpty(), f.code, f.android, f.sdk, f.maker, f.model, f.webView, f.webViewVersion, f.locale), look.copy(settingsTextScale = TextSizes.inSettings(screen)),
                 now = System.currentTimeMillis(), zone = TimeZone.getDefault(), page = entries(Journal.pageEntries()), android = entries(Journal.entries()),
             )
         }
@@ -204,6 +201,7 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
 
     override fun clearJournals() { Journal.clear(); Journal.clearPage(); screen.clearPageJournal() }
     override fun copy(text: String) = screen.copy(text)
+    override fun chooseText(choice: TextChoice) = TextSizes.choose(TextSizes.prefs(screen), choice)          // comes back as [textSize]
     override fun phoneLanguage(): String? = StoreHost.phoneLanguage(screen)
     override fun pageIsLate() = prefs.edit().putBoolean(LATE, true).apply()
     override fun languageIsChosen() { install?.answered() }

@@ -3,7 +3,9 @@ package uz.bitik.muharrir;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -36,6 +38,14 @@ public class PlayerActivity extends Activity {
 
     private int dp(int v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
+    }
+
+    /** The name and the buttons are Android's own text: they get the size that was chosen in Settings here. */
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(base);
+        Configuration chosen = TextSizes.forAndroid(base);
+        if (chosen != null) applyOverrideConfiguration(chosen);
     }
 
     @Override

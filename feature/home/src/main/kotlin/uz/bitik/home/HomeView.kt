@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,7 +72,7 @@ private fun Pages(model: HomeModel, opening: Opening) {
     val scroll = remember(state.inSettings) { ScrollState(0) }          // for the licences
     var covered by remember { mutableStateOf(false) }
     LaunchedEffect(opening) { covered = if (opening == Opening.Tapped) { delay(SOON_MS); true } else false }
-    BitikTheme(dark) {
+    BitikTheme(dark, state.settings.text?.used ?: LocalDensity.current.fontScale) {
         AppToasts(state.toast, model::on, insets = NO_ROOM) {
             val language = state.language
             when {

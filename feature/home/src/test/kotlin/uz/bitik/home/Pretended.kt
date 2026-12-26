@@ -28,6 +28,8 @@ import uz.bitik.i18n.Lang
 import uz.bitik.rules.Favourite
 import uz.bitik.rules.ReadingPosition
 import uz.bitik.rules.RecentFile
+import uz.bitik.rules.TextChoice
+import uz.bitik.rules.TextSetting
 import uz.bitik.rules.Thumbnail
 import uz.bitik.rules.fileKey
 
@@ -136,6 +138,9 @@ internal class PretendedPhone : HomeHost {
     override suspend fun diagnostics(lang: Lang, theme: ThemeChoice) = Diagnostics(Diagnostics.AppAndPhone("3.13.0", 1, "16", 36, "x", "y", null, null, "uz"), Diagnostics.Look(lang, 411, 891, 2.6f, false, theme, 1f, 1f), NOON, TimeZone.getTimeZone("UTC"), List(journals) { JournalEntry(NOON, where = "x", error = "y") })
     override fun clearJournals() { journals = 0 }
     override fun copy(text: String): Boolean { if (clipboard) copied += text; return clipboard }
+    /** As the phone's side does it: every screen hears of the choice, this one too. */
+    lateinit var textIs: (TextChoice) -> Unit
+    override fun chooseText(choice: TextChoice) { stops?.let { throw it }; textIs(choice) }
     override fun phoneLanguage() = language
     override fun pageIsLate() { late++ }
     override fun languageIsChosen() { chosen++ }
@@ -199,7 +204,8 @@ internal class Pretended(books: Books = Books(), isNew: Boolean = false, asksLan
     init {
         store.onCall = { threads += thread }; pictures.onCall = { threads += thread }
         prepare()
-        model = HomeModel(Watched(store), phone, pictures, HomeStart("3.13.0", lang, theme, isNew, asksLanguage, pageWasLate), CoroutineScope((if (atOnce) UnconfinedTestDispatcher(time) else StandardTestDispatcher(time)) + job), Named("work", atOnce), Named("reading", atOnce), clock)
+        model = HomeModel(Watched(store), phone, pictures, HomeStart("3.13.0", lang, theme, isNew, asksLanguage, pageWasLate, TextSetting(1f)), CoroutineScope((if (atOnce) UnconfinedTestDispatcher(time) else StandardTestDispatcher(time)) + job), Named("work", atOnce), Named("reading", atOnce), clock)
+        phone.textIs = { model.textSize(TextSetting(now.settings.text!!.phone, it)) }
         time.runCurrent()
     }
 

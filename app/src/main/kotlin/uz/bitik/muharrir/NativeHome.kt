@@ -1,6 +1,7 @@
 package uz.bitik.muharrir
 
 import android.view.View
+import uz.bitik.rules.TextSetting
 
 /** The native home page, as MainActivity knows it. It names nothing that is drawn with Compose: a screen without one must not load that (StartTest). */
 internal interface NativeHome {
@@ -19,8 +20,8 @@ internal interface NativeHome {
     fun back(): Boolean
     /** A favourite was taken off in the document that has just been closed: see `homeIsWanted` in Bridge. */
     fun removedInDocument(undo: String)
-    /** The phone's font size now: Android does not always say so (MainActivity.syncText). */
-    fun textSize(phone: Float)
+    /** What decides the size of the text now: Android does not always say that the phone's has changed (MainActivity.syncText). */
+    fun textSize(now: TextSetting)
 
     /** Is a page needed although nothing is to be shown on it? Then the first document need not wait for one; and as long as the lists are only in the page's storage, it has to hand them over. */
     fun wantsPage(): Boolean

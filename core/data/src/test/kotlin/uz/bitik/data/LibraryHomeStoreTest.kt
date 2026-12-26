@@ -42,6 +42,8 @@ import uz.bitik.home.settings.StoreCheck
 import uz.bitik.home.settings.ThemeChoice
 import uz.bitik.i18n.Lang
 import uz.bitik.rules.Favourite
+import uz.bitik.rules.TextChoice
+import uz.bitik.rules.TextSetting
 import uz.bitik.rules.allowedPictures
 import uz.bitik.rules.ownCopyFolder
 
@@ -109,6 +111,7 @@ class LibraryHomeStoreTest {
             override fun clearJournals() {}
             override fun copy(text: String) = true
             override fun hasOldHome() = true
+            override fun chooseText(choice: TextChoice) {}
             override fun phoneLanguage() = "uz-UZ"
             override fun pageIsLate() {}
             override fun oldHome() = true
@@ -121,7 +124,7 @@ class LibraryHomeStoreTest {
             override fun clear() { files.clear() }
         }
         val model = HomeModel(
-            LibraryHomeStore(p.store), host, pictures, HomeStart("1", Lang.UZ, ThemeChoice.System, isNew = false, asksLanguage = false, pageWasLate = false),
+            LibraryHomeStore(p.store), host, pictures, HomeStart("1", Lang.UZ, ThemeChoice.System, isNew = false, asksLanguage = false, pageWasLate = false, TextSetting(1f)),
             CoroutineScope(StandardTestDispatcher(time) + Job()), StandardTestDispatcher(time), StandardTestDispatcher(time),
             object : HomeClock { override fun now() = began + time.currentTime; override fun elapsed() = time.currentTime; override fun zone(): TimeZone = TimeZone.getTimeZone("Asia/Tashkent") },
         )
