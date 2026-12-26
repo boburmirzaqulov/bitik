@@ -32,6 +32,13 @@ class FavCopiesTest {
         assertEquals(FavCopies.Pruned(0, 0, 2), prune("a1")); assertEquals(emptyList<String>(), names(aside)); assertEquals(listOf("a1"), names(root))
     }
 
+    @Test fun `the folder that is deleted is the one the store was asked about`() {
+        copy("a1"); File(root, "a1/ichki").mkdirs()
+        assertEquals(File(root, "a1"), FavCopies.folder(root, listOf("a1", "Maxfiy.pdf")))
+        for (parts in listOf(listOf("a1/ichki", "x"), listOf("../fav/a1", "x"), listOf("..", "x"), listOf(".", "x"), listOf("", "x"), listOf("a1"), listOf("a1", "b", "c"), emptyList()))
+            assertEquals("$parts", null, FavCopies.folder(root, parts))
+    }
+
     @Test fun `a list that names it again brings it back`() {
         copy("a1"); copy("b2"); prune()
         assertEquals(FavCopies.Pruned(0, 1, 0), prune("a1"))

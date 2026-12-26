@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
 import android.os.Handler
+import android.os.LocaleList
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
@@ -11,7 +12,6 @@ import uz.bitik.data.LibraryStore
 import uz.bitik.data.PageStore
 import uz.bitik.i18n.Lang
 import java.io.File
-import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.function.Consumer
 
@@ -41,8 +41,8 @@ internal object StoreHost {
             val store = LibraryStore.open(app, onFailure = ::failed)
             store.onChange = ::tell
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val line = Executors.newSingleThreadExecutor { Thread(it, "bitik-page").apply { isDaemon = true } }
-            Open(store, PageStore(store, line, { prefs.getBoolean(SLOW, false) }, { slow -> prefs.edit().putBoolean(SLOW, slow).apply(); Log.i(TAG, "store: ${if (slow) "slow, the page goes on without it" else "in time again"}") }))
+            fun thread(name: String) = Executors.newSingleThreadExecutor { Thread(it, name).apply { isDaemon = true } }
+            Open(store, PageStore(store, thread("bitik-page"), thread("bitik-files"), { prefs.getBoolean(SLOW, false) }, { slow -> prefs.edit().putBoolean(SLOW, slow).apply(); Log.i(TAG, "store: ${if (slow) "slow, the page goes on without it" else "in time again"}") }))
         }.also { open = it }
     }
 
@@ -70,7 +70,7 @@ internal object StoreHost {
         Log.i(TAG, "store: ${if (o.values == null) "not yet" else "answered"} after ${SystemClock.elapsedRealtime() - began} ms")
         val lang = Lang.pick(o.language, o.phone)
         I18n.setLang(context, lang.code)
-        Log.i(TAG, "store: language ${lang.code}, ${if (o.language == null) "the phone's" else "chosen"}, page ${tag(o.phone)}, phone ${tag(Locale.getDefault().toLanguageTag())}")
+        Log.i(TAG, "store: language ${lang.code}, ${if (o.language == null) "the phone's" else "chosen"}, page ${tag(o.phone)}, phone ${tag(LocaleList.getDefault()[0].toLanguageTag())}")          // the first of the list: Locale.getDefault() is only the first one this app has words for in its resources
         if (o.values != null) main.post { pruneOnce(context.applicationContext) }
         "{\"lang\":\"${lang.code}\"" + (o.values?.let { ",\"values\":$it" } ?: "") + "}"
     }
@@ -109,10 +109,9 @@ internal object StoreHost {
     @JvmStatic
     fun removeCopy(context: Context, uri: String?) = quietly("copy", Unit) {
         val u = Uri.parse(uri.orEmpty())
-        if (FavProvider.AUTH != u.authority || u.pathSegments.size != 2) return@quietly
+        if (FavProvider.AUTH != u.authority) return@quietly
         val app = context.applicationContext
-        val dir = File(FavProvider.root(app), u.pathSegments[0])
-        if (!dir.canonicalPath.startsWith(FavProvider.root(app).canonicalPath + File.separator)) return@quietly
+        val dir = FavCopies.folder(FavProvider.root(app), u.pathSegments) ?: return@quietly
         // the address as the lists have it, not as it was written here
         open(app).pages.later { store -> quietly("copy", Unit) { if (!store.removeCopy("content://${FavProvider.AUTH}/${dir.name}/x") { AppFiles.deleteTree(dir) }) Log.i(TAG, "store: a copy is still needed") } }
     }

@@ -210,7 +210,6 @@ final class AppFiles extends ContextWrapper {
         } catch (Exception ignored) { /* provider without metadata */ }
         if (name == null) name = uri.getLastPathSegment();
         if (name == null) name = "Fayl";
-        name = NamesKt.limitedName(name);          // here, before anybody remembers it: the lists and the reading position know a file by its name
         String mime = getContentResolver().getType(uri);
         String ext = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
         if (mime == null || mime.equals("application/octet-stream")) {
@@ -222,6 +221,7 @@ final class AppFiles extends ContextWrapper {
             String e = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
             if (e != null) name = name + "." + e;
         }
+        name = NamesKt.limitedName(name);          // here, before anybody remembers it: the lists and the reading position know a file by its name
         if (size < 0) {
             try (android.content.res.AssetFileDescriptor afd = getContentResolver().openAssetFileDescriptor(uri, "r")) {
                 if (afd != null) size = afd.getLength();

@@ -286,12 +286,15 @@ Ombor ochilganda tartib shunday: avval eski versiya belgisi (`lastSnapshot` bosh
 ortiq tanlangan kerak, lekin boshqa ilova bergan juda uzun fayl nomi ham (`register`, `AppFiles.java`) soʻnggi fayllar roʻyxatini butunlay
 nusxadan tushirib qoldirar edi (3.12.4 dagi `mirror.js:38`). Qaror: kalit `localStorage` sigʻdiradigan hajmgacha (5 million belgi) qabul qilinadi va qatorlarga
 boʻlinadi (sinovda 4900 ta tanlangan, 3,5 million belgi, aynan qaytdi); fayl nomi koʻchirishda ham, yangi yozuvda ham oxirgi 1000 belgigacha
-qisqaradi, kengaytma qoladi (`limitedName`). Shunda ham qatorga sigʻmagan matn faqat zaxira nusxada turadi.
+qisqaradi, kengaytma qoladi (`limitedName`); oʻqish joyi va kichik rasm kaliti ham (`nom|hajm`) xuddi shunday qisqaradi, aks holda koʻchishda joy
+yoʻqolar edi. Sozlama 1000 belgidan uzun boʻlolmaydi. Sahifa ochilishda bundan uzun matn bersa, undan hech narsa olinmaydi va u oʻz `localStorage` i bilan ishlayveradi. Shunda ham qatorga sigʻmagan matn faqat zaxira nusxada turadi.
 
 **Til.** Tanlov ombordagi `bitik.lang` da turadi; yozuv yoʻq boʻlsa — telefon tili. Androidʼning `lang` sozlamasi tanlov emas (sahifa uni har
 ochilganda qayta yozar edi): u Java tomondagi yozuvlar uchun hosila boʻlib qoladi va uni endi native tomon yozadi. Tilni bitta
 joy — `Lang.pick` — aniqlaydi va sahifaga tayyor aytadi, shunda native ekran va hujjat oynasi har xil tilda chiqmaydi. Telefon tilini hozircha sahifa
-aytadi (`navigator.language`): 3.12.4 ham shunga qarar edi, foydalanuvchi koʻrgan til oʻzgarmasin. Ikkalasi mosligi jurnal qatorida koʻrinadi.
+aytadi (`navigator.language`): 3.12.4 ham shunga qarar edi, foydalanuvchi koʻrgan til oʻzgarmasin. Bu farq amalda bor: WebView
+sahifaga yozuv turini aytmaydi (Chromium faqat til va davlatni beradi), oʻzbek kirill telefonda sahifa `uz-UZ` eshitadi va ilova hamma versiyada
+lotincha ochiladi; `Locale.getDefault()` esa u yerda inglizcha, chunki ilovaning Android resurslarida oʻzbekcha yoʻq. Ikki tomon koʻrgani jurnal qatorida turadi.
 
 ### Manba qanday almashadi
 
@@ -337,11 +340,16 @@ yetarli emas: muharrir qoralamasi joyni toʻldirganda sahifa 3 ta tanlangandan 1
   Aks holda bir lahza eski roʻyxat koʻrinadi va shu ochilishda tozalash oʻtmaydi.
 - **`register()` nomni oʻzi qisqartiradi** (`limitedName`). Roʻyxat qisqa nomni, oʻqish joyi uzunini eslab qolsa, bosh sahifa qaysi betda toʻxtaganini
   aytolmaydi; yuz minglab belgili nom esa joylar matnini omborga sigʻdirmaydi va tozalash har ochilishda toʻxtaydi.
+- **Ombor hali tayyor boʻlmaganda yozilgan matn ham eski raqami bilan yangi yigʻindi oladi** (`pass`, `store.js`): jarayon ombor oʻqilguncha oʻldirilsa, keyingi
+  ochilish sahifa koʻproq bilishini koʻradi va birlashtiradi. Raqamsiz matn raqamsiz qoladi.
+- **Fayllar ishi (Diagnostika, nusxalarni tozalash) alohida oqimda** (`bitik-files`): shu payt ochilgan sahifa uni kutmaydi, aks holda eski roʻyxat bilan qolar edi.
+- Sovuq jarayonda birinchi oʻzgarish kodni yuklagani uchun sekin (bu yerda 50 ms), sahifa esa uni kutadi: birinchi ochilishdan keyin ombor oʻsha kodni bir marta
+  bekorga yurgizib qoʻyadi (`rehearse`).
 - `licenses.html` da ham `store.js` `theme.js` dan oldin turadi: usiz u eski mavzuni Android sozlamasiga qaytarib yozar edi.
 - Ikki omborga yozish reja boʻyicha: shu maʼlumotni koʻrsatadigan oxirgi veb ekran almashtirilgan relizdan keyin yana bitta reliz. Keyin faqat shu kalitlar
   oʻchiriladi: qoralama va xatolar jurnali ham `localStorage` da.
 
-**Zaxiradan tiklash.** Ombor, zaxira nusxa va `localStorage` Android zaxirasiga birga kiradi. Belgi bor boʻlsa — ombor manba, 3.12.4 da olingan
+**Zaxiradan tiklash.** Ombor, zaxira nusxa va `localStorage` Android zaxirasiga birga kiradi; kichik rasmlar kirmaydi (`no_backup`), sahifa ularning roʻyxatini boʻshatadi va hujjat ochilganda qayta chizadi. Belgi bor boʻlsa — ombor manba, 3.12.4 da olingan
 zaxirada belgi yoʻq — birinchi ochilishdagi yoʻl. **Eski versiyaga qaytish**: Android maʼlumotni saqlab eskisini oʻrnatishga yoʻl qoʻymaydi. Shunda
 ham ombor sxemasi 1-versiyada qoladi (yangi faktlar `mirror_info` ga sigʻadi), eski versiya oʻzgartirgan `lastSnapshot` esa birinchi boʻlib tekshiriladi.
 

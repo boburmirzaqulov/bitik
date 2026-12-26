@@ -3,6 +3,7 @@ package uz.bitik.data
 import uz.bitik.rules.BeforeTheMove
 import uz.bitik.rules.Entry
 import uz.bitik.rules.LibraryCopy
+import uz.bitik.rules.NAME_MAX
 import uz.bitik.rules.PICTURES_MAX
 import uz.bitik.rules.POSITIONS_MAX
 import uz.bitik.rules.RECENT_MAX
@@ -28,8 +29,9 @@ internal object Records {
     /** [current] after somebody who had read [old] (null: that is not known; "": there was nothing) wrote [new], null for removed. */
     fun changed(key: String, current: String?, old: String?, new: String?, now: Long): String? {
         val before = old?.takeIf { it.isEmpty() || isReadable(key, it) }
+        val here = if (key in LISTS) list(current) else emptyList()          // read once if nobody else changed it, as nearly always: the page stands still meanwhile
         val text = when (key) {
-            in LISTS -> text(withChange(list(current), before?.let(::list), list(new), now, if (key == WebKeys.RECENT) RECENT_MAX else Int.MAX_VALUE))
+            in LISTS -> text(withChange(here, if (before == current) here else before?.let(::list), list(new), now, if (key == WebKeys.RECENT) RECENT_MAX else Int.MAX_VALUE))
             in OBJECTS -> text(withChange(byKey(current), before?.let(::byKey), byKey(new), now, if (key == WebKeys.POSITIONS) POSITIONS_MAX else PICTURES_MAX))
             WebKeys.GONE -> { val had = ids(before); val has = ids(new); return idsText(ids(current) - (had - has) + (has - had)) }
             else -> return new
@@ -71,10 +73,17 @@ internal object Records {
         val f = JsonText.fields(raw).orEmpty()
         val uri = JsonText.string(f["uri"])
         if (uri.isNullOrEmpty()) null else Entry(withShortName(raw, f["name"]), uri, null, JsonText.long(f["t"]), !JsonText.string(f["title"]).isNullOrEmpty())
-    }
+    }.distinctBy { it.identity }          // an address twice in a list that somebody damaged: the first one speaks, as in withChange
 
     private fun byKey(text: String?): Map<String, Entry<String>> =
-        JsonText.readable(text.orEmpty(), '{').filter { it.raw.startsWith("{") }.associate { (name, raw) -> name to Entry(raw, time = JsonText.long(JsonText.fields(raw)?.get("t"))) }
+        JsonText.readable(text.orEmpty(), '{').filter { it.raw.startsWith("{") }.associate { (name, raw) -> withShortName(name) to Entry(raw, time = JsonText.long(JsonText.fields(raw)?.get("t"))) }
+
+    /** "name|size" or "archive/name|size" (fileKey in :core:rules): it is cut where the name of the file is, or the place and the picture would no longer be found. */
+    private fun withShortName(key: String): String {
+        if (key.length <= NAME_MAX) return key
+        val end = key.indexOf('/').takeIf { it >= 0 } ?: key.lastIndexOf('|').takeIf { it >= 0 } ?: key.length
+        return limitedName(key.substring(0, end)) + key.substring(end)
+    }
 
     /** Another app may give a file a name of any length, and one such record would make the whole list too long to keep. */
     private fun withShortName(raw: String, name: String?): String {

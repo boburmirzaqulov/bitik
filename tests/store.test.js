@@ -177,6 +177,51 @@ test('a store that is not ready: the page starts from its own localStorage, and 
   await p.context().close();
 });
 
+test('a store that is not ready before the process ends: what was written meanwhile is there at the next start', T, async () => {
+  const day = [fav(3, 1766500000009, 'Yangi')], star = l => { const k = 'bitik.fav.v1', now = JSON.parse(localStorage.getItem(k) || '[]'); localStorage.setItem(k, JSON.stringify([...l, ...now])); };
+  // [what the store has, what is written]: a list that is there, and the very first favourite
+  for (const [what, data] of [['a list', OLD], ['no list yet', { [RECENT]: OLD[RECENT] }]]) {
+    const n = await openNative(browser, { seed: seed(data) }), p = n.page, had = JSON.parse(n.lib.text(FAV) || '[]'), start = async () => { n.lib.calls.length = 0; await p.reload(); await p.waitForTimeout(500); };
+    await same(n, what);
+    // killed before the change was done: the store never hears of it, or this test would prove nothing
+    const real = n.lib.handle; n.lib.ready = false; n.lib.handle = function(page, op, ...a) { if (op === 'set') { this.calls.push([op, ...a]); return ''; } return real.call(this, page, op, ...a); };
+    await start(); assert.equal(await p.evaluate(k => localStorage.getItem(k), FAV), n.lib.text(FAV), what);
+    await p.evaluate(star, day); await p.evaluate(() => { localStorage.setItem('bitik.night', '1'); localStorage.setItem('bitik.night', '0'); localStorage.setItem('bitik.night', '0'); });
+    assert.equal(ops(n).filter(o => o === 'set').length, 3, 'what changes nothing is no change'); assert.equal(n.lib.data.get(FAV).r, 1);
+    // and so for a whole second session
+    await start(); assert.deepEqual((await labels(p))[0], 'Yangi'); await p.evaluate(star, [fav(4, 1766500000010, 'Yana')]);
+    n.lib.handle = real; n.lib.ready = true; await start();
+    assert.ok(JSON.parse(n.lib.calls[0][1]).values[FAV][0] > 0, `${what}: the revision it was made from`);
+    assert.deepEqual(JSON.parse(n.lib.text(FAV)).map(f => f.uri).sort(), ['content://docs/3', 'content://docs/4', ...had.map(f => f.uri)].sort(), what);
+    assert.equal(n.lib.text('bitik.night'), '0', what); await same(n, what); assert.deepEqual(p.errors, []);
+    await p.context().close();
+  }
+});
+
+test('a store that took the change after all, or refused it: its word stands at the next start', T, async () => {
+  const n = await openNative(browser, { seed: seed(OLD) }), p = n.page;
+  n.lib.ready = false; await p.reload(); await p.waitForTimeout(300);
+  await p.evaluate(k => { const l = JSON.parse(localStorage.getItem(k)); l[0].title = 'Kutmasdan'; localStorage.setItem(k, JSON.stringify(l)); }, FAV);
+  assert.equal(JSON.parse(n.lib.text(FAV))[0].title, 'Kutmasdan'); const r = n.lib.data.get(FAV).r;
+  await n.lib.put(FAV, JSON.stringify([fav(1, 1766500000001, 'Kutmasdan')]));          // later "2" was taken off elsewhere
+  n.lib.refuse = true; await p.evaluate(() => localStorage.setItem('bitik.theme', 'dark')); n.lib.refuse = false;
+  n.lib.ready = true; await p.reload(); await p.waitForTimeout(500);
+  assert.deepEqual(await labels(p), ['Kutmasdan'], 'what was taken off does not come back'); assert.equal(n.lib.data.get(FAV).r, r + 1); assert.equal(n.lib.text('bitik.theme'), null);
+  await same(n);
+  // it became the source while this page was there, took one change with an answer, and never heard of the next one
+  n.lib.ready = false; await p.reload(); await p.waitForTimeout(300); n.lib.ready = true;
+  const real = n.lib.handle, size = t => p.evaluate(t => localStorage.setItem('bitik.readsize', t), t), tell = n.lib.tell; n.lib.tell = async () => {};
+  await size('115'); n.lib.handle = function(page, op, ...a) { return op === 'set' ? '' : real.call(this, page, op, ...a); }; await size('130'); assert.equal(n.lib.text('bitik.readsize'), '115');
+  n.lib.handle = real; await p.reload(); await p.waitForTimeout(500); assert.equal(n.lib.text('bitik.readsize'), '130'); await same(n);
+  // a text of which nobody knows how old it is does not become a known one by being changed: the store's word stands
+  await p.evaluate(() => { const f = document.createElement('iframe'); document.body.appendChild(f); f.contentWindow.localStorage.removeItem('bitik.store'); });
+  n.lib.ready = false; n.lib.handle = function(page, op, ...a) { return op === 'set' ? '' : real.call(this, page, op, ...a); }; await p.reload(); await p.waitForTimeout(300); await size('85');
+  n.lib.handle = real; n.lib.ready = true; n.lib.tell = tell; n.lib.calls.length = 0; await p.reload(); await p.waitForTimeout(500);
+  assert.deepEqual(JSON.parse(n.lib.calls[0][1]).values['bitik.readsize'], [0, '85']); assert.equal(n.lib.text('bitik.readsize'), '130');
+  await same(n); assert.deepEqual(p.errors, []);
+  await p.context().close();
+});
+
 test('a bridge that throws: the app works as before, what it wrote is not lost, and the journal hears of it once, without any content', T, async () => {
   const THROWS = `for (const m of ['storeOpen', 'storeSet', 'storeRemove', 'storeGet', 'storeState']) { const real = window.BitikAndroid[m]; Object.defineProperty(window.BitikAndroid, m, { value: (...a) => { if (sessionStorage.getItem('ok')) return real(...a); throw new Error('Java exception about Hisobot.pdf'); } }); }`;
   const n = await openNative(browser, { seed: THROWS + seed(OLD) }), p = n.page;
@@ -203,6 +248,15 @@ test('damaged lists: the damaged text and the one put beside it are handed over,
   assert.ok(!(FAV + '.bad' in await raw(p)), 'the store has it now'); assert.equal(await recents(p), 1);
   await same(n); assert.deepEqual(p.errors, []);
   await p.context().close();
+  // cut inside the third record: two are whole. The same texts as in PageStoreTest, where the real store answers them
+  const three = JSON.stringify([fav(1, 1766500000003, 'Bir'), fav(2, 1766500000002, 'Ikki'), fav(3, 1766500000001, 'Uç')]).slice(0, -20);
+  for (const [how, extra] of [['the list itself', { [FAV]: three }], ['[] beside it', { [FAV]: '[]', [FAV + '.bad']: three }]]) {
+    const m = await openNative(browser, { seed: seed({ [RECENT]: OLD[RECENT] }, extra) }), q = m.page;
+    assert.deepEqual(await labels(q), ['Bir', 'Ikki'], how); await same(m, how);
+    await rename(q, 'Boşqa'); await q.reload(); await q.waitForTimeout(500); assert.deepEqual(await labels(q), ['Boşqa', 'Ikki'], how);
+    assert.ok(!(FAV + '.bad' in await raw(q))); await same(m, how); assert.deepEqual(q.errors, []);
+    await q.context().close();
+  }
 });
 
 test('what the pages may do with localStorage works as before', T, async () => {

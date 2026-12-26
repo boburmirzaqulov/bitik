@@ -2,6 +2,7 @@ package uz.bitik.data
 
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
@@ -15,12 +16,13 @@ import java.util.concurrent.TimeoutException
  * [wasSlow] is remembered from one start to the next: the long wait at the start of a page happens once, not every day on a phone
  * whose disk is ill. Nothing here throws.
  */
-class PageStore(private val store: LibraryStore, private val line: ExecutorService, private val wasSlow: () -> Boolean, private val setSlow: (Boolean) -> Unit) {
+class PageStore(private val store: LibraryStore, private val line: ExecutorService, private val files: Executor, private val wasSlow: () -> Boolean, private val setSlow: (Boolean) -> Unit) {
     /** [values]: a JSON object of [revision, text] by key; null: the store is not the source (yet). [language]: what the user chose (null: nothing), [phone]: what the page takes for the phone's language. */
     class Opened(val values: String?, val language: String?, val phone: String?)
 
     /** The work that kept somebody waiting too long: until it is done nobody waits behind it. What was asked for after it does not count, that is only a queue. */
     @Volatile private var late: Future<*>? = null
+    @Volatile private var rehearsed = false
 
     /**
      * The start of a page. [said]: {"lang": navigator.language, "values": {key: [revision, text]}, "bad": {key: text}}; `values` is null if the page could not
@@ -31,7 +33,10 @@ class PageStore(private val store: LibraryStore, private val line: ExecutorServi
         val page = f["values"]?.let(JsonText::fields)?.mapNotNull { (key, raw) -> value(raw)?.takeIf { key in WebKeys.ALL }?.let { key to it } }?.toMap()
         val bad = JsonText.fields(f["bad"].orEmpty()).orEmpty().mapNotNull { (key, raw) -> JsonText.string(raw)?.let { key to it } }.toMap()
         val slow = wasSlow()
-        val answer = within(if (slow) AGAIN else FIRST) { store.move(page, bad) }
+        // a text that would be refused as a change is not taken here either: nothing is, and the page goes on with what it has, as if it could not be read
+        val fits = (page.orEmpty().entries.map { it.key to it.value.text.orEmpty() } + bad.toList()).all { (key, text) -> text.length <= WebKeys.longest(key) }
+        val answer = within(if (slow) AGAIN else FIRST) { store.move(page.takeIf { fits }, bad) }
+        if (answer != null && !rehearsed) { rehearsed = true; line.execute(store::rehearse) }          // while the page goes on loading
         if (late == null && slow) setSlow(false) else if (late != null && !slow) setSlow(true)
         return Opened(answer?.let(::json), (answer ?: page)?.get(WebSetting.LANGUAGE.key)?.text, JsonText.string(f["lang"]))
     }
@@ -42,11 +47,11 @@ class PageStore(private val store: LibraryStore, private val line: ExecutorServi
         if (v == null) REFUSED else if (!store.library.value.moved) "" else if (v.text == new) "[${v.revision}]" else json(v)
     } ?: ""
 
-    /** [revision, text]; "" if the store is not the source. */
-    fun get(key: String): String = within(CHANGE) { store.library.value.takeIf { it.moved }?.values?.get(key)?.let(::json) } ?: ""
+    /** [revision, text]; "" if the store is not the source. From memory, behind nobody: a page that got no answer would show the old text until the next change. */
+    fun get(key: String): String = store.library.value.takeIf { it.moved }?.values?.get(key)?.let(::json) ?: ""
 
-    /** After all that was asked for before, without waiting for it. */
-    fun later(work: (LibraryStore) -> Unit) { line.execute { work(store) } }
+    /** Work on the files, after all that was asked for before. It has a thread of its own: a page that starts meanwhile must not wait for it, or it would go on with an old list. */
+    fun later(work: (LibraryStore) -> Unit) { line.execute { files.execute { work(store) } } }
 
     private fun <T> within(ms: Long, work: () -> T): T? {
         val early = !store.isReady

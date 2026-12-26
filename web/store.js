@@ -111,10 +111,15 @@ function write(k, t){
   if (copy(k)) writeMarks();
   if (mine[k].t !== t) tell(k, t, mine[k].t);          // there was more to it than this page knew
 }
-/* Not the source yet: localStorage is, and has been written already. */
+/* Not the source yet: localStorage is, and has been written already. The new text keeps the revision that the old one had, unless the store has
+   confirmed another: if nobody took the change before the process ended, the next start says that this page knows more. A text of no known
+   revision stays one. */
 function pass(k, was, t){
-  const m = marks[k], r = markOf(k, was);
-  if (was !== t && send(k, was, t) === null && r) { m[1] = sign(t); writeMarks(); }
+  if (was === t) return;
+  const r = markOf(k, was), a = send(k, was, t);
+  if (a === 'no') return;
+  const v = a ? JSON.parse(a) : [r];
+  if (v.length === 1 && v[0] > 0) { marks[k] = [v[0], sign(t)]; writeMarks(); }
 }
 const ours = (s, k) => s === LS && KEYS.indexOf(k) >= 0;
 P.getItem = function getItem(key){

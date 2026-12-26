@@ -22,6 +22,10 @@ internal object WebKeys {
      * Android reads a row. A list may be longer, up to LibraryStore.MAX_LENGTH: its records have rows of their own.
      */
     const val MAX_TEXT = 512 * 1024
+
+    /** What is taken from a page, in UTF-16 units. A list: what localStorage itself can hold. A setting is a word or a number. */
+    fun longest(key: String) = if (key in KEPT || key == THUMBNAILS || key == GONE) LibraryStore.MAX_LENGTH else MAX_SETTING
+    const val MAX_SETTING = 1000
 }
 
 /** The rows of one typed key. */

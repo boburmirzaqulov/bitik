@@ -205,6 +205,24 @@ class LibraryStoreTest {
         assertEquals("""{"b|1":{"t":2}}""", p.text(WebKeys.POSITIONS))
     }
 
+    @Test fun `the place and the picture of a file with a cut name are found again`() {
+        val long = "x".repeat(3000) + ".pdf"; val cut = "x".repeat(NAME_MAX - 4) + ".pdf"; val arc = "y".repeat(1500) + ".tar"
+        val inside = "papka " + "z".repeat(1200) + ".txt"
+        p.store.move(page(WebKeys.RECENT to list(fav("a", 1, name = long)), WebKeys.POSITIONS to """{"$long|100":{"t":5},"$arc/$inside|7":{"t":6},"qisqa.pdf|1":{"t":7}}""", WebKeys.THUMBNAILS to """{"$long|100":{"id":"0a","t":5}}"""))
+        val name = p.store.library.value.recentFiles.single().name; assertEquals(cut, name)
+        assertEquals(listOf("$name|100", "y".repeat(NAME_MAX - 4) + ".tar/$inside|7", "qisqa.pdf|1"), JsonText.fields(p.text(WebKeys.POSITIONS)!!)!!.keys.toList())
+        assertEquals(setOf("$name|100"), JsonText.fields(p.text(WebKeys.THUMBNAILS)!!)!!.keys)
+        // a page that still has the long one changes it, and takes it away
+        val was = """{"$long|100":{"t":5}}"""
+        assertEquals("""{"t":9}""", JsonText.fields(p.store.change(WebKeys.POSITIONS, was, """{"$long|100":{"t":9}}""")!!.text!!)!!["$name|100"])
+    }
+
+    @Test fun `an address that is twice in a list is there once`() {
+        val twice = list(fav("a", 5), fav("b", 4), fav("a", 3))
+        assertEquals(list(fav("a", 5), fav("b", 4)), p.store.move(page(WebKeys.FAVOURITES to twice))!![WebKeys.FAVOURITES]!!.text)
+        assertEquals(list(fav("c", 6), fav("a", 5), fav("b", 4)), p.store.change(WebKeys.FAVOURITES, list(fav("a", 5), fav("b", 4)), list(fav("c", 6), fav("a", 5), fav("b", 4), fav("a", 3)))!!.text)
+    }
+
     @Test fun `a private copy is deleted only when no favourite refers to it`() {
         val own = "uz.bitik.muharrir.fav/0a/hisobot.pdf"
         settled(WebKeys.FAVOURITES to list(fav(own, 1)))
