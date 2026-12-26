@@ -403,9 +403,28 @@ beradi, u hajmini cheklab va qaytadan tozalab (`Journal.scrub`) saqlaydi. «Maʼ
 Qoidalari Android sinflariga bogʻlanmagan, iOS da ham shu mantiq kerak boʻladi.
 - Ekranda doim ombordagi holat turadi: amal omborga boradi, natija ombordan qaytadi. Ombor rad etsa, vebdagi soʻzlar chiqadi; faylni roʻyxatdan
   olib tashlash va sozlamalar uchun vebda ham soʻz yoʻq — yozuv yoki tugma joyida qoladi.
-- `HomeHost` ni 2.9 da `MainActivity` amalga oshiradi. Sahifa yana oldinga chiqqanda `inFront()` chaqirilishi shart: ungacha boshqa bosish qabul qilinmaydi.
+- `HomeHost` ni 2.9 da `MainActivity` amalga oshiradi. Bir bosishdan keyin ikki soniya yoki `inFront()` gacha boshqa bosish qabul qilinmaydi. Fayl 20 soniyada ochilmasa, kutish toʻxtaydi va xabar chiqadi.
+- Sahifa gapirmasidan oldin native tomonda tanlangan sozlama saqlanadi: sahifa keyin eskisini aytsa ham (`BeforeTheMove.settings`), masalan oʻchirilgan rasmlar oʻchiq qoladi.
 - Kichik rasmlar: faqat koʻrinib turganlari oʻqiladi, koʻzdan ketganlaridan 7 MB gacha xotirada qoladi.
 - Yangi oʻrnatilgan ilovada (`HomeStart.isNew`) sahifa kutilmaydi. Manba hali aniq boʻlmasa va roʻyxat boʻsh boʻlsa, salomlashuv oʻrniga boʻsh joy turadi.
+
+**2.9 da ulanadigan ishlar.** Bittasi unutilsa, hech narsa ogohlantirmaydi:
+
+| Ish | Unutilsa |
+|---|---|
+| `inFront()` — `onResume` boʻlmaydigan joylarda ham: «Ilovadan çiqasizmi?» ga «yoʻq», hujjat yoki litsenziyalar yopilgani, parol bekor qilingani | Kunlar va mavjud boʻlmagan fayllar yangilanmaydi, ikki soniyagacha bosish qabul qilinmaydi |
+| `open()` hujjat yopilishi mumkin boʻlgunicha javob beradi va doim tugaydi; bekor qilinsa, keyin hech narsa ochmaydi | Bosishlar 20 soniyagacha oʻlik; fayl foydalanuvchi boshqa ish boshlaganda ochiladi |
+| Til tanlangach `I18n.setLang` chaqiriladi: hozir buni faqat sahifaning yoʻli (`StoreHost.set`) qiladi | Ilovaning oʻz oynalari eski tilda qoladi |
+| Mavzu tanlangach Androidning `theme` sozlamasi yoziladi va panellar boʻyaladi: oʻzgarish tashqaridan kelsa, `theme.js` `tellNative()` ni chaqirmaydi | Keyingi ochilish eski ranglarda boshlanadi |
+| `onDestroy` da `scope` bekor qilinadi (`locale` `configChanges` da yoʻq: telefon tili oʻzgarsa, yangi activity yaraladi) | Bitta ombor ustida ikkita model |
+| `work` — haqiqatan bitta oqim | Oʻzgarishlar tartibi buziladi |
+| `lang`, `theme` va `pageWasLate` eslab qolinadi | Boshqa til bir lahza koʻrinadi; har ochilishda 10 soniya kutish |
+| Ombor manba boʻlmaguncha birinchi ochilishda sahifa kam xotirali telefonda ham yaratiladi (`isLowRamDevice`) | Koʻchirish hech qachon boʻlmaydi, nusxalar oʻchirilmaydi, salomlashuv chiqmaydi |
+| `isNew` WebView oʻz papkasini yaratmasidan oldin aniqlanadi | Fayli bor odamga salomlashuv yoki 10 soniya boʻsh sahifa |
+| Sana, vaqt, mintaqa va til oʻzgarganda `phoneChanged()` | Kechagi fayllar «Bugun» ostida |
+| `removedInDocument`: `left` hech kim oʻzgartirmaydigan soatdan (`elapsedRealtime`), sahifaning oʻz bildirishnomasi yashiriladi | Muddati uzun yoki ikkita «Qaytariş» |
+| `deleteCopy` — `StoreHost.removeCopy` orqali; ilovadan chiqilganda `flush()` | Ekran oqimida disk ishi; oxirgi soniyalar yoʻqoladi |
+| Bitta `HomePlace` sahifa olib qoʻyilganda ham saqlanadi | Hujjatdan qaytganda sahifa boshiga sakraydi |
 
 **Bogʻliqliklar.** Bitta yangi qator: `androidx.activity` — Compose uni baribir olib keladi, biz versiyasini aniq yozamiz (`ComponentActivity`). Navigatsiya, DI va rasm yuklash kutubxonalari kerak emas: uchta ekran va 80 KB gacha fayllar.
 
