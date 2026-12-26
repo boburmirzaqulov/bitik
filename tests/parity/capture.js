@@ -35,6 +35,7 @@ const STEPS = {
     const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), l = []; while (w.nextNode()) if (w.currentNode.data.trim()) l.push(w.currentNode);
     if (l.length !== 1) throw new Error(`the element has ${l.length} texts, not one`); l[0].data = s;
   }, s),
+  say: async (n, sel, s) => STEPS.text(n, sel, await n.page.evaluate(s => I18N.T(s), s)),
   top: (n, sel) => n.page.locator(sel).evaluate(e => { e.scrollTop = 0; }),
   wait: (n, sel) => n.page.waitForSelector(sel, { state: 'visible' })
 };
@@ -224,7 +225,7 @@ async function main(argv) {
         // scrolled as far as it goes, again at every text size: the page is longer then
         const end = T.STATES[list[0][1].state].end; if (end) await page.locator(end).evaluate(e => { e.scrollTop = e.scrollHeight; });
         // a sheet that writes its text again for the new size (Diagnostika) gets the state's own again
-        for (const [verb, ...args] of T.STATES[list[0][1].state].steps) if (verb === 'text') await STEPS.text(n, ...args);
+        for (const [verb, ...args] of T.STATES[list[0][1].state].steps) if (verb === 'text' || verb === 'say') await STEPS[verb](n, ...args);
         await atRest(page);
         for (const [id, target, v] of list) if (v.scheme + ' ' + v.text === look) {
           try { const o = await shoot(page, cdp, id, target, v); if (o) odd.push(o); done++; }

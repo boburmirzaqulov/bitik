@@ -45,6 +45,20 @@ test('with its own home page the page tells nobody, and shows it', { timeout: 60
   await page.context().close();
 });
 
+test('Diagnostika of the old home page leads to the new one, where there is one', { timeout: 60000 }, async () => {
+  const offers = async page => { await page.click('#setBtn'); await page.click('#diagBtn'); await page.waitForSelector('.dlg.diag'); return page.locator('.diag-acts button').allInnerTexts(); };
+  const page = await start(false);
+  assert.deepEqual(await offers(page), ['Nusxalaş', 'Tozalaş', 'Yangi boş sahifa', 'Yopiş']);
+  await page.click('.diag [data-a="home"]');
+  assert.deepEqual(await page.evaluate(() => window.__calls.filter(c => c[0] === 'newHome')), [['newHome']]);
+  assert.equal(await page.locator('.dlg.diag').count(), 0);
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+  const browserOnly = await app.open(browser, 'index.html');
+  assert.deepEqual(await offers(browserOnly), ['Nusxalaş', 'Tozalaş', 'Yopiş']);
+  await browserOnly.context().close();
+});
+
 test('"Qaytariş" goes along to the home page, once, with the time that is left', { timeout: 60000 }, async () => {
   const page = await start();
   await open(page);

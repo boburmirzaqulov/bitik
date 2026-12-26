@@ -39,7 +39,7 @@ internal object StoreHost {
         open ?: run {
             val app = context.applicationContext
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val install = Install.look(prefs, File(app.applicationInfo.dataDir), app.noBackupFilesDir, version(app))          // before anything of ours is there
+            val install = Install.look(prefs, File(app.applicationInfo.dataDir), app.noBackupFilesDir, versionCode(app))          // before anything of ours is there
             if (install.isNew && !I18n.hasLang(app)) I18n.setLang(app, Lang.pick(null, Lang.phone(null, phone(), true)).code)          // a message may be shown before a page has asked
             val store = LibraryStore.open(app, onFailure = ::failed)
             store.onChange = ::tell
@@ -49,7 +49,7 @@ internal object StoreHost {
     }
 
     @Suppress("DEPRECATION")          // the long one came with Android 9, and ours is short
-    private fun version(app: Context): Int = quietly("version", 0) { app.packageManager.getPackageInfo(app.packageName, 0).versionCode }
+    fun versionCode(app: Context): Int = quietly("version", 0) { app.packageManager.getPackageInfo(app.packageName, 0).versionCode }
 
     /** Before the WebView is made: the database is read while the WebView starts, and is usually there when the page asks. */
     @JvmStatic
@@ -94,6 +94,10 @@ internal object StoreHost {
     /** This installation, as far as it is known; null: it is not, and then it is not new. */
     @JvmStatic
     fun install(context: Context): Install? = quietly("install", null) { open(context).install }
+
+    /** The web home page is shown, which has no question about the language: whoever goes on to the native one in this version has been using the app by then. */
+    @JvmStatic
+    fun languageIsNotAsked(context: Context) = quietly("install", Unit) { open(context).install.answered() }
 
     /** The page's word, and it may be anything. */
     private fun tag(t: String?) = t?.takeIf { it.length <= 35 && it.all { c -> c == '-' || c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' } } ?: "?"

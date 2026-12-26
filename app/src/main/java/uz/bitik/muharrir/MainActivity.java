@@ -170,8 +170,8 @@ public class MainActivity extends ComponentActivity {
         setupEdgeToEdge();
         setupBack();
         StoreHost.start(this);
-        if (!isExternalLaunch() && HomeLook.isNative(this)) startHome();
-        if (home == null) host.start();
+        if (!isExternalLaunch() && HomeLook.of(this).isNative()) startHome();
+        if (home == null) { if (!isExternalLaunch()) StoreHost.languageIsNotAsked(this); host.start(); }
         // the application is told of every change of the phone's settings, this screen not always: see syncText
         textWatch = new ComponentCallbacks() {
             @Override public void onConfigurationChanged(Configuration c) { syncText("application", c); }
@@ -193,8 +193,10 @@ public class MainActivity extends ComponentActivity {
     /* ---------------- a native home page over the WebView (Front says when) ---------------- */
 
     private void startHome() {
+        HomeLook look = HomeLook.of(this);
+        look.comesUp();
         home = PhoneHome.open(this);
-        if (home == null) return;
+        if (home == null) { look.works(); return; }          // the old one is there already
         Log.i("Bitik", "home: native");
         root.addView(home.getView(), 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         host.setSeen(false);
@@ -207,6 +209,14 @@ public class MainActivity extends ComponentActivity {
                 return true;
             }
         });
+    }
+
+    /** From Diagnostika of the one home page to the other. false: it is not to be had. */
+    boolean changeHome(boolean old) {
+        if (isExternalLaunch() || !HomeLook.of(this).choose(old)) return false;
+        Log.i("Bitik", old ? "home: the old one is chosen" : "home: the new one is chosen");
+        recreate();
+        return true;
     }
 
     /** Makes the page before anybody needs it, when the app has nothing else to do. */
@@ -231,6 +241,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showOpening(boolean cover) {
+        HomeLook.of(this).works();
         home.getView().setVisibility(View.VISIBLE);
         home.opening(true, cover);
         host.setSeen(true);          // under the home page: it is drawn, so that it can be there at once
@@ -792,6 +803,7 @@ public class MainActivity extends ComponentActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (home != null) HomeLook.of(this).works();          // whoever has gone on from it has seen it
         host.page.tell("window.bitikFlush && window.bitikFlush()");
     }
 

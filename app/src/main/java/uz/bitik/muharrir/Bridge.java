@@ -78,6 +78,12 @@ final class Bridge {
         screen.runOnUiThread(() -> { if (screen.host.page.ready(page)) screen.pageReady(); });
     }
 
+    /** Diagnostika of the old home page: back to the new one, at once. */
+    @JavascriptInterface
+    public void newHome() {
+        screen.runOnUiThread(() -> { if (screen.host.page.isCurrent(page)) screen.changeHome(false); });
+    }
+
     /** Does this screen have a native home page (HomeLook)? Then the page has none: it shows a document or nothing. */
     @JavascriptInterface
     public boolean nativeHome() {
@@ -393,7 +399,7 @@ final class Bridge {
     /** The page's own error journal, each time it changes (web/errlog.js): a native Diagnostika has no page to ask. */
     @JavascriptInterface
     public void diagKeep(String entries) {
-        if (HomeLook.isNative(screen)) Journal.keepPage(entries);
+        if (HomeLook.of(screen).isNative()) Journal.keepPage(entries);
     }
 
     @JavascriptInterface

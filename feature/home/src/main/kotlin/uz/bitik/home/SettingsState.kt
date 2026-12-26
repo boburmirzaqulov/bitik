@@ -33,7 +33,7 @@ sealed interface SettingsWindow {
     }
 }
 
-/** What the user did in Settings. What leads away from it ([Back], [PrivacyPolicy], [Licences]) is taken once by the view model, as in [HomeEvent]; all else may come twice and means the same. */
+/** What the user did in Settings. What leads away from it ([Back], [PrivacyPolicy], [Licences], [OldHome]) is taken once by the view model, as in [HomeEvent]; all else may come twice and means the same. */
 sealed interface SettingsEvent {
     data object Back : SettingsEvent
     /** The language row: [SettingsWindow.Languages]. */
@@ -53,5 +53,7 @@ sealed interface SettingsEvent {
     /** [text] goes to the clipboard, and nowhere else. */
     data class CopyDiagnosis(val text: String) : SettingsEvent          // answered with a toast, "Nusxa olindi" or "Nusxa olib bölmadi", as clearing is with "Jurnal tozalandi"
     data object ClearJournals : SettingsEvent
+    /** "Eski boş sahifa" in the Diagnostika sheet: a way back for whoever the new home page fails, for one version. */
+    data object OldHome : SettingsEvent
     data object WindowClosed : SettingsEvent
 }

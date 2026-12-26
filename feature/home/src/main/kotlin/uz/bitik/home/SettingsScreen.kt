@@ -57,10 +57,10 @@ fun SettingsScreen(state: SettingsState, onEvent: (SettingsEvent) -> Unit, modif
         is SettingsWindow.Diagnosis -> DiagnosticsDialog(
             DiagnosticsWords(
                 Words.t("Diagnostika", lang), Words.t("Bu matn heç qayerga özi yuborilmaydi va unda fayl nomlari yoki hujjat matni yöq.", lang), Words.t("Hozirça heç qanday xato yozilmagan.", lang),
-                Words.t("Nusxalaş", lang), Words.t("Tozalaş", lang), Words.t("Yopiş", lang),
+                Words.t("Nusxalaş", lang), Words.t("Tozalaş", lang), Words.t("Eski boş sahifa", lang), Words.t("Yopiş", lang),
             ),
             window.about.parts, window.store?.line(lang), window.about.noErrors,
-            onCopy = { say(SettingsEvent.CopyDiagnosis(window.copied(lang))) }, onClear = { say(SettingsEvent.ClearJournals) }, onClose = { say(SettingsEvent.WindowClosed) },
+            onCopy = { say(SettingsEvent.CopyDiagnosis(window.copied(lang))) }, onClear = { say(SettingsEvent.ClearJournals) }, onOldHome = { say(SettingsEvent.OldHome) }, onClose = { say(SettingsEvent.WindowClosed) },
         )
         null -> {}
     }

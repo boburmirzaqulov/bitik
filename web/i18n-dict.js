@@ -230,6 +230,8 @@ const R = [
 ['Word fayli sifatida saqlaş (Ctrl+S)', 'Save as a Word file (Ctrl+S)', 'Сохранить как файл Word (Ctrl+S)', 'Word faylı retinde saqlaw (Ctrl+S)'],
 ['Word (.docx)', 'Word (.docx)', 'Word (.docx)', 'Word (.docx)'],
 ['Boş sahifa', 'Home', 'Главная', 'Bas bet'],
+['Eski boş sahifa', 'Old home page', 'Старая главная', 'Eski bas bet'],
+['Yangi boş sahifa', 'New home page', 'Новая главная', 'Jańa bas bet'],
 ['Qöşiş', 'Insert', 'Вставка', 'Qosıw'],
 ['Til', 'Script', 'Письмо', 'Jazıw'],
 ['Brauzerda saqlandi', 'Saved in this browser', 'Сохранено в браузере', 'Brauzerde saqlandı'],

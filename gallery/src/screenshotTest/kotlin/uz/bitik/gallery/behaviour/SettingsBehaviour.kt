@@ -53,6 +53,7 @@ import uz.bitik.i18n.Lang
             state = state.copy(window = sheet); run(48)
             says("Nusxalaş", SettingsEvent.CopyDiagnosis(sheet.about.text + "\n\n" + IN_STEP.line(Lang.UZ))) { tap(place("Nusxalaş")!!.center) }
             says("Tozalaş", SettingsEvent.ClearJournals) { tap(place("Tozalaş")!!.center) }
+            says("Eski boş sahifa", SettingsEvent.OldHome) { tap(place("Eski boş sahifa")!!.center) }
             says("Yopiş", SettingsEvent.WindowClosed) { tap(place("Yopiş")!!.center) }
         }
         check(wrong.isEmpty()) { "${wrong.size} things are wrong:\n${wrong.joinToString("\n")}".also { System.err.println("SettingsBehave: $it") } }

@@ -51,7 +51,10 @@ final class Journal {
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
             try {
                 JSONObject o = entry(t == Looper.getMainLooper().getThread() ? "crash.main" : "crash.thread", "crash", e, view);
-                synchronized (Journal.class) { load(); takePending(); merge(o); save(); }          // synchronously: the process is about to die
+                synchronized (Journal.class) {          // synchronously: the process is about to die
+                    load(); takePending(); merge(o); save();
+                    if (HomeLook.processCrashed(e)) { merge(entry("home", "event", null, "").put("m", "the native home page failed as it came up: the old one from the next start on")); save(); }
+                }
             } catch (Throwable ignored) { /* the crash itself must still reach the system */ }
             if (prev != null) prev.uncaughtException(t, e);
             else { android.os.Process.killProcess(android.os.Process.myPid()); System.exit(10); }

@@ -43,9 +43,9 @@ import uz.bitik.design.BitikTheme
 import uz.bitik.design.cssBorder
 import uz.bitik.design.icons.BitikIcons
 
-/** The words of [DiagnosticsDialog], in the language of the interface. [empty]: "Hozirça heç qanday xato yozilmagan." */
+/** The words of [DiagnosticsDialog], in the language of the interface. [empty]: "Hozirça heç qanday xato yozilmagan." [oldHome]: "Eski boş sahifa", for one version. */
 @Immutable
-data class DiagnosticsWords(val title: String, val note: String, val empty: String, val copy: String, val clear: String, val close: String)
+data class DiagnosticsWords(val title: String, val note: String, val empty: String, val copy: String, val clear: String, val oldHome: String, val close: String)
 
 /**
  * The Diagnostika sheet (`.dlg.diag`): what the app knows about itself and the phone, and the last errors, as [text] that the user can copy and
@@ -58,16 +58,16 @@ data class DiagnosticsWords(val title: String, val note: String, val empty: Stri
  * @param onClose the button, Back and a tap beside the dialog
  */
 @Composable
-fun DiagnosticsDialog(words: DiagnosticsWords, text: List<String>, line: String?, noErrors: Boolean, onCopy: () -> Unit, onClear: () -> Unit, onClose: () -> Unit) = BitikDialog(onClose) {
+fun DiagnosticsDialog(words: DiagnosticsWords, text: List<String>, line: String?, noErrors: Boolean, onCopy: () -> Unit, onClear: () -> Unit, onOldHome: () -> Unit, onClose: () -> Unit) = BitikDialog(onClose) {
     BoxWithConstraints {
         val screen = maxWidth
-        DialogLayer(onClose, Alignment.Center, DialogRoom.Usual.margin) { DiagnosticsPanel(words, text, line, noErrors, onCopy, onClear, onClose, screen) }
+        DialogLayer(onClose, Alignment.Center, DialogRoom.Usual.margin) { DiagnosticsPanel(words, text, line, noErrors, onCopy, onClear, onOldHome, onClose, screen) }
     }
 }
 
 /** The dialog without its window. */
 @Composable
-private fun DiagnosticsPanel(words: DiagnosticsWords, text: List<String>, line: String?, noErrors: Boolean, onCopy: () -> Unit, onClear: () -> Unit, onClose: () -> Unit, screen: Dp) {
+private fun DiagnosticsPanel(words: DiagnosticsWords, text: List<String>, line: String?, noErrors: Boolean, onCopy: () -> Unit, onClear: () -> Unit, onOldHome: () -> Unit, onClose: () -> Unit, screen: Dp) {
     val exact = remember { ExactRoom() }
     val panel = checkNotNull(LocalPanelHeight.current)
     val muted = BitikTheme.colors.muted
@@ -81,6 +81,7 @@ private fun DiagnosticsPanel(words: DiagnosticsWords, text: List<String>, line: 
             SmallButtons {
                 SmallButton(words.copy, onCopy, icon = BitikIcons.Copy, filled = true)
                 SmallButton(words.clear, onClear)
+                SmallButton(words.oldHome, onOldHome)
                 SmallButton(words.close, onClose)
             }
         },

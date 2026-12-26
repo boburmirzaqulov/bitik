@@ -411,6 +411,7 @@ class HomeModel(
             is SettingsEvent.FilePictures -> choose(Choice.FilePictures(event.on))
             SettingsEvent.PrivacyPolicy -> leave("privacy") { host.openPrivacyPolicy() }
             SettingsEvent.Licences -> leave("licences") { host.openLicences() }
+            SettingsEvent.OldHome -> { closeSheet(); leave("look") { host.oldHome() } }
             SettingsEvent.Diagnosis -> if (!away && shown.value.settings.window == null && diagnosing?.isActive != true) diagnosing = scope.launch { diagnose() }
             is SettingsEvent.CopyDiagnosis -> scope.launch { toast(t(if (attempt("clipboard") { host.copy(event.text) } == true) "Nusxa olindi" else "Nusxa olib bölmadi")) }
             SettingsEvent.ClearJournals -> scope.launch {

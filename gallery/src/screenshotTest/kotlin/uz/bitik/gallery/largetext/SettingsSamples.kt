@@ -43,8 +43,8 @@ private fun InPlace(height: Dp, content: @Composable () -> Unit) = Box(Modifier.
 
 @Composable
 private fun Sheet(say: Say, about: Diagnostics, height: Dp) = InPlace(height) {
-    val words = DiagnosticsWords(say("Diagnostika"), say("Bu matn heç qayerga özi yuborilmaydi va unda fayl nomlari yoki hujjat matni yöq."), say("Hozirça heç qanday xato yozilmagan."), say("Nusxalaş"), say("Tozalaş"), say("Yopiş"))
-    DiagnosticsDialog(words, about.parts, IN_STEP.line(checkNotNull(Lang.ofCode(parityLang()))), about.noErrors, {}, {}, {})
+    val words = DiagnosticsWords(say("Diagnostika"), say("Bu matn heç qayerga özi yuborilmaydi va unda fayl nomlari yoki hujjat matni yöq."), say("Hozirça heç qanday xato yozilmagan."), say("Nusxalaş"), say("Tozalaş"), say("Eski boş sahifa"), say("Yopiş"))
+    DiagnosticsDialog(words, about.parts, IN_STEP.line(checkNotNull(Lang.ofCode(parityLang()))), about.noErrors, {}, {}, {}, {})
 }
 
 internal val SETTINGS_SAMPLES = listOf(
