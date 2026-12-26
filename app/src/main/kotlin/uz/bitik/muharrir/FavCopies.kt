@@ -16,6 +16,12 @@ internal object FavCopies {
     /** How many copies were set aside, brought back and deleted: numbers for the journal. */
     data class Pruned(val aside: Int, val back: Int, val gone: Int)
 
+    /** The folder of a private copy whose address has these parts; null if that is no such address. The id is one name: the store is asked about exactly the folder that would be deleted. */
+    fun folder(root: File, parts: List<String>): File? {
+        if (parts.size != 2 || parts[0].any { it == '/' || it == File.separatorChar } || parts[0] in setOf("", ".", "..")) return null
+        return File(root, parts[0]).takeIf { it.canonicalFile == File(root.canonicalFile, parts[0]) }
+    }
+
     /** [named]: a text in which every folder that is still needed stands as /folder/ (LibraryStore.namedCopies). */
     fun prune(root: File, aside: File, named: String, now: Long): Pruned {
         var set = 0

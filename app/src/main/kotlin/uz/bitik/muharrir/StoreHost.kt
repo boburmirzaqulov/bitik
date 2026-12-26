@@ -109,10 +109,9 @@ internal object StoreHost {
     @JvmStatic
     fun removeCopy(context: Context, uri: String?) = quietly("copy", Unit) {
         val u = Uri.parse(uri.orEmpty())
-        if (FavProvider.AUTH != u.authority || u.pathSegments.size != 2) return@quietly
+        if (FavProvider.AUTH != u.authority) return@quietly
         val app = context.applicationContext
-        val dir = File(FavProvider.root(app), u.pathSegments[0])
-        if (!dir.canonicalPath.startsWith(FavProvider.root(app).canonicalPath + File.separator)) return@quietly
+        val dir = FavCopies.folder(FavProvider.root(app), u.pathSegments) ?: return@quietly
         // the address as the lists have it, not as it was written here
         open(app).pages.later { store -> quietly("copy", Unit) { if (!store.removeCopy("content://${FavProvider.AUTH}/${dir.name}/x") { AppFiles.deleteTree(dir) }) Log.i(TAG, "store: a copy is still needed") } }
     }
