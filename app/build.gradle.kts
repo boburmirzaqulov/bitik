@@ -36,6 +36,9 @@ android {
         versionName = appVersion.getProperty("VERSION_NAME")
     }
 
+    // The Java files lie beside the Kotlin ones, as in one source root, until they are Kotlin too: this line goes with the last of them.
+    sourceSets { getByName("main") { java.directories.add("src/main/kotlin") } }
+
     signingConfigs {
         if (uploadKey.isFile && uploadPassword.isFile) {
             create("upload") {

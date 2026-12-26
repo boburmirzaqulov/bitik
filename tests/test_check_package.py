@@ -811,8 +811,8 @@ class Case:
 INTERNET = '<uses-permission android:name="android.permission.INTERNET"/>'
 MANIFEST_CHECKS = ('version', 'permissions', 'components', 'manifest flags', 'asset sources')   # that need the manifest, after "identity"
 INDEX, EDITOR = 'assets/index.html', 'assets/editor.html'
-BRIDGE_JAVA = 'java/%s/Bridge.java' % APP
-WEBHOST_JAVA = 'java/%s/WebHost.java' % APP
+BRIDGE_JAVA = 'kotlin/%s/Bridge.java' % APP
+WEBHOST_JAVA = 'kotlin/%s/WebHost.java' % APP
 NEW_KOTLIN = 'kotlin/%s/New.kt' % APP
 MAIN, OPEN, PLAYER, FAV = (PKG + '.' + n for n in ('MainActivity', 'OpenActivity', 'PlayerActivity', 'FavProvider'))
 OBJECT = 'package %s; public class %s { %s }'
@@ -1288,7 +1288,7 @@ CASES = [
          lambda w: release(w, code=b'/* gutted */', files={'web/safe.js': b'/* gutted */'})),
     Case('T7: without --release a note', {}, lambda w: ([w.build_apk(change={'assets/safe.js': b'/* gutted */'})], {'guard': w.other_guard(files={'web/safe.js': b'/* gutted */'})}),
          shows=['[NOTE] not committed: M web/safe.js', 'the sources in this checkout']),
-    Case('--release: a new file in the app', {'committed sources': '?? app/src/main/java/New.java'}, lambda w: release(w, files={'app/src/main/java/New.java': b'x'})),
+    Case('--release: a new file in the app', {'committed sources': '?? app/src/main/kotlin/New.java'}, lambda w: release(w, files={'app/src/main/kotlin/New.java': b'x'})),
     Case('--release: a file that git ignores does not count', {}, lambda w: release(w, files={'app/build/x.txt': b'x'})),
     Case('--release: a change that git was told to hide', {'committed sources': 'git was told to ignore changes of it) gradle.properties'},
          lambda w: release(w, then=['update-index', '--assume-unchanged', 'gradle.properties'])),
