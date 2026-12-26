@@ -168,6 +168,30 @@ scenario('a phone in Uzbek Cyrillic: the update does not change the language the
   assert.equal(line, `store: language ${was.lang}, the phone's, page ${was.tag}, phone uz-Cyrl-UZ`, 'the app sees the setting, and both sides speak one language');
 });
 
+/* The same phone, where nobody had Bitik before: Cyrillic from the first start on, also when that is killed as soon as the WebView's folder is there, which is
+   the sign by which an older Bitik is known. */
+scenario('a phone in Uzbek Cyrillic: newly installed, the app speaks it at every start, until a language is chosen', async t => {
+  fresh(now);
+  const phone = tag => sh(`cmd locale set-app-locales ${PKG} --user 0 --locales ${tag}`), chosen = () => localStorage.getItem('bitik.lang');
+  phone('uz-Cyrl-UZ');
+  d.launch(MAIN);
+  await d.waitFor('the WebView\'s folder', () => /webview/.test(root(`ls ${DATA}`)) || new d.Miss('not yet'), { interval: 50 });
+  root(`kill -9 ${d.pidof(PKG)}`);
+  const start = async want => {
+    d.forceStop(PKG); d.launch(MAIN);
+    const is = await pageSoon('the page', () => document.readyState === 'complete' && window.I18N && { lang: I18N.lang, html: document.documentElement.lang, first: document.querySelector('#hFirst').innerText });
+    const line = notes(/^store: language /).pop() || ''; t.diagnostic(`${JSON.stringify(is)}, ${line}`);
+    assert.equal(is.lang, want); assert.match(line, new RegExp(`^store: language ${want}, `)); assert.match(root(`cat ${DATA}/shared_prefs/bitik.xml`), new RegExp(`name="lang">${want}<`), 'the native messages');
+    return is;
+  };
+  for (let i = 0; i < 2; i++) { const is = await start('uzc'); assert.equal(is.html, 'uz-Cyrl'); assert.match(is.first, /файл/i); assert.equal(await page(chosen), null); await d.sleep(1500); }
+  phone('ru-RU'); await start('ru');
+  phone('uz-Cyrl-UZ'); await start('uzc');
+  await page(() => { I18N.setLang('kaa'); return 1; }); await d.sleep(1500);
+  await start('kaa');
+  assert.deepEqual(notes(/^store: (failed|refused)/), []);
+});
+
 /* Any app may hand over a name of any length. It is cut before anybody remembers it: the list and the reading position know the file by one name. */
 scenario('a file with a name of 1200 letters: one name everywhere, and the store takes it', async () => {
   fresh(now);
