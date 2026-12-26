@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -25,6 +27,7 @@ import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -40,6 +43,7 @@ import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
@@ -157,12 +161,17 @@ internal fun LanguagePanel(label: String, choices: List<LanguageChoice>, chosen:
     val told = remember { ExactHeight() }
     val line = BitikTheme.hairline
     val longest = longest(choices, chosen)
+    // The menu of text sizes stays when one is chosen, and its rows grow under the finger: on a low screen the chosen one would be left below the edge.
+    val fontScale = LocalDensity.current.fontScale
+    val ofChosen = remember { BringIntoViewRequester() }
+    val had = remember { floatArrayOf(fontScale) }
+    LaunchedEffect(fontScale) { if (fontScale != had[0]) { had[0] = fontScale; withFrameNanos { }; ofChosen.bringIntoView() } }          // after a frame: then the rows are as high as they will be
     Box(
         modifier.inPixelRows(told).semantics { paneTitle = label }.selectableGroup().bitikShadow(BitikTheme.shadows.languageMenu, shape).background(colors.chrome, shape).border(line, colors.line, shape)
             .borderRoom(),
     ) {
         PixelRows(Modifier.menuWidth(longest, choices.haveFlags, begins).verticalScroll(rememberScrollState()), top = BitikDimens.dialog.languageMenuPadding, bottom = BitikDimens.dialog.languageMenuPadding, told = told) {
-            choices.forEachIndexed { i, it -> LanguageRow(it, i == chosen, { onChoose(i) }, if (i == max(0, chosen)) Modifier.focusRequester(first) else Modifier) }
+            choices.forEachIndexed { i, it -> LanguageRow(it, i == chosen, { onChoose(i) }, if (i == max(0, chosen)) Modifier.focusRequester(first).bringIntoViewRequester(ofChosen) else Modifier) }
         }
     }
 }
