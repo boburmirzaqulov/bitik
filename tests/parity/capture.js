@@ -37,6 +37,7 @@ const STEPS = {
   }, s),
   say: async (n, sel, s) => STEPS.text(n, sel, await n.page.evaluate(s => I18N.T(s), s)),
   top: (n, sel) => n.page.locator(sel).evaluate(e => { e.scrollTop = 0; }),
+  mark: (n, sel, name) => n.page.locator(sel).evaluate((e, name) => e.classList.add(name), name),
   wait: (n, sel) => n.page.waitForSelector(sel, { state: 'visible' })
 };
 
@@ -128,9 +129,9 @@ async function shoot(page, cdp, id, target, v) {
 }
 async function photograph(page, cdp, id, target, v, el, what) {
   const DPR = dprOf(v);
-  if (target.move) await el.evaluate(moveAside, target.move);
+  for (const m of [].concat(target.move || [])) await el.evaluate(moveAside, m);
   await el.evaluate(e => e.scrollIntoView({ block: 'nearest' }));
-  await el.evaluate(settleRings, { whole: target.whole || false, top: target.wholeTop || false, cut: !!target.cut });          // after the scrolling, which decides where the piece lies
+  await el.evaluate(settleRings, { whole: target.whole || false, top: target.wholeTop || false, cut: !!target.cut, noLayer: !!target.noLayer });          // after the scrolling, which decides where the piece lies
   await page.evaluate(async () => { await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); if (document.fonts.status !== 'loaded') throw new Error('fonts are still loading'); });
   const s = await el.evaluate(specSheet, target.screen || target.cut ? { over: target.over || [], asPicture: target.asPicture || [] } : null), fonts = await usedFonts(cdp);
   // something lying over the element would be photographed as part of it

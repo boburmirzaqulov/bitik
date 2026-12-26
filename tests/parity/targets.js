@@ -14,6 +14,7 @@
      ['say', selector, words] the same with words of the interface, in the language of the page
      ['text', selector, text] put another text in the place of the element's only one: for what a layout does with a text the app
                               has none of (a hyphen where the line ends), or for one that is another on each machine. Last, and the target's expect names the new text
+     ['mark', selector, class] give it a class that the app gives it for a moment only (the dots while a long document changes)
    seed        'lists' (recent files and favourites, below) or 'empty' (the first run)
    lists       with seed 'lists': lists that take the place of those of the same key
    end         the selector of a scrolling part that is shown scrolled to its end
@@ -27,6 +28,7 @@
      hide         selectors made invisible (they keep their place) so that only the plain background is behind the piece.
      move         { sel, style }: moved away from the edge of the screen, so that the whole shadow is on the picture. How much
                   is kept around a piece follows from its shadow; the picture is cut at the screen's edge only with atEdge.
+                  A list: several such things; one can also give another ground to what lies behind the piece.
      atEdge       true: the piece reaches so near to an edge of the screen that its shadow does not fit there, and cannot be moved
                   away from it (a dialog as wide as the screen; a toast with larger text, 16 dp from both sides).
      langs        the languages it is captured in besides uz: only where the length of the text matters.
@@ -51,6 +53,7 @@
      cut          true: a piece with things in it that are cut off, by the piece itself (a row that scrolls) or by the edge of the screen. They, and what
                   asPicture selects (what has a ring that is cut off), are judged as on a whole screen: by the comparison of the pictures and by whether
                   their colours are there. The spec sheet names them (cutOff). Whatever is in sight is measured as in any piece.
+     noLayer      true: a ring in the piece gets no layer of its own (settleRings), because the piece lies on a part of a pixel by itself.
      wholeTop     true: only its upper edge is put on a whole pixel. For a dialog: from left to right it places itself in the middle of
                   the screen (55.5 px at 394 dp and 3.25: `contentEdges`), and must be compared there; but how far down it begins depends
                   on the height of the screen and its own, and the preview begins on a pixel. */
@@ -170,6 +173,17 @@ const STATES = {
   'foot-sheets': { seed: 'empty', steps: [['open', 'kop-varaq.xlsx'], ['wait', '#stabs [aria-pressed="true"]']] },
   'foot-sheets-many': { seed: 'empty', steps: [['open', 'varaqlar.xlsx'], ['wait', '#stabs [aria-pressed="true"]']] },
   'foot-sheets-keys': { seed: 'empty', keepFocus: true, steps: [['open', 'kop-varaq.xlsx'], ['wait', '#stabs [aria-pressed="true"]'], ['focus', '#stabs button:nth-child(2)']] },
+  // the reading buttons
+  'reader-page': { seed: 'empty', steps: [['open', 'oqish.docx'], ['click', '.rdseg [data-m="page"]'], ['wait', '.rdseg [data-m="page"][aria-pressed="true"]']] },
+  'reader-read': { seed: 'empty', steps: [['open', 'oqish.docx'], ['click', '.rdseg [data-m="read"]'], ['wait', '.rdseg [data-m="read"][aria-pressed="true"]']] },
+  'reader-busy': { seed: 'empty', steps: [['open', 'oqish.docx'], ['click', '.rdseg [data-m="read"]'], ['wait', '.rdseg [data-m="read"][aria-pressed="true"]'], ['mark', '.rdpill', 'busy']] },
+  'reader-size': { seed: 'empty', steps: [['open', 'oqish.docx'], ['click', '.rdaa'], ['wait', '#rdSize']] },
+  'reader-size-least': { seed: 'empty', steps: [['open', 'oqish.docx'], ['click', '.rdaa'], ['click', '#rdSize .sm'], ['wait', '#rdSize [data-d="-1"]:disabled']] },
+  'reader-size-most': { seed: 'empty', steps: [['open', 'lex.doc'], ['click', '.rdaa'], ['click', '#rdSize .lg'], ['click', '#rdSize .lg'], ['click', '#rdSize .lg'], ['wait', '#rdSize [data-d="1"]:disabled']] },
+  'reader-aa': { seed: 'empty', steps: [['open', 'lex.doc'], ['wait', '.rdaa']] },
+  'reader-keys': { seed: 'empty', keepFocus: true, steps: [['open', 'oqish.docx'], ['click', '.rdseg [data-m="page"]'], ['wait', '.rdseg [data-m="page"][aria-pressed="true"]'], ['press', '.rdseg [data-m="page"]', 'Shift+Tab'], ['wait', '.rdseg [data-m="read"]:focus-visible']] },
+  'reader-lines': { seed: 'empty', steps: [['open', 'oqish.docx'], ['click', '.rdseg [data-m="page"]'], ['wait', '.rdseg [data-m="page"][aria-pressed="true"]'], ['text', '.rdseg [data-m="read"]', 'Çtenie'], ['text', '.rdseg [data-m="page"]', 'Sahifalarini']] },
+  'reader-three': { seed: 'empty', steps: [['open', 'oqish.docx'], ['click', '.rdseg [data-m="page"]'], ['wait', '.rdseg [data-m="page"][aria-pressed="true"]'], ['text', '.rdseg [data-m="read"]', 'Öqiş uçun'], ['text', '.rdseg [data-m="page"]', 'Sahifalar bilan']] },
   'viewer-photo': { seed: 'empty', steps: [['open', 'foto-kichik.jpg'], ['wait', '#viewer.photo #backBtn']] },
   'viewer-cells': { seed: 'empty', steps: [['open', 'normal.xlsx'], ['click', '#editBtn'], ['wait', '#editBtn.on']] },
   'viewer-menu-switch': { seed: 'empty', steps: [['open', 'qidiruv.docx'], ['click', '#moreBtn'], ['wait', '.vs-row[data-row="land"]']] },
@@ -191,6 +205,10 @@ const NARROW = 'its move puts a cover of 226.5 px a hair before a whole pixel, w
 const DIALOG_ALONE = ['#viewer', '#pgPill'];
 /* What can lie over the home page: it covers what is under it, and that has no box of its own in the picture then. */
 const SCREEN = { native: true, screen: true, over: ['#hFab>button', '.toast', '.dlg-back', '.bk-langmenu'] };
+/* The reading buttons float 14 dp above the lower edge: up, so that all of their shadow is there.
+   On the colour of a page, not of the desk: there the shadow has the very colour of the border beside it, and nobody can say where the border ends. */
+const READER = { hide: ['#vbody'], move: [{ sel: '.rdbar', style: { bottom: '80px' } }, { sel: '#viewer', style: { background: 'var(--chrome)' } }], atEdge: true };          // in two lines they are as wide as the screen, less 8 dp on each side
+
 const TARGETS = {
   // whole screens
   'screen-home':      { ...SCREEN, state: 'home', sel: '#homePane', expect: ['Bitik', 'Tanlanganlar', 'Bugun', 'Eslatma.txt'], langs: ['uzc', 'ru', 'en'] },          // (kaa: its captions need a font of the phone)
@@ -271,6 +289,16 @@ const TARGETS = {
   'facts-dialog':     { native: true, small: true, wholeTop: true, state: 'file-info', sel: '.vdlg', expect: ['Fayl haqida', 'qidiruv.pdf', 'Turi', 'Yopiş'], hide: DIALOG_ALONE, atEdge: true, langs: LANGS },
   'facts-dialog-long': { native: true, wholeTop: true, state: 'file-info-long', sel: '.vdlg', expect: ['Fayl haqida', 'Hajmi', 'Yopiş'], hide: DIALOG_ALONE, atEdge: true },
   // the bar under the document
+  'reader':           { native: true, small: true, state: 'reader-page', sel: '.rdpill', expect: ['Öqiş', 'Sahifa', 'Aa'], ...READER, langs: LANGS },
+  'reader-read':      { native: true, state: 'reader-read', sel: '.rdpill', expect: ['Öqiş', 'Sahifa', 'Aa'], ...READER },
+  'reader-busy':      { native: true, state: 'reader-busy', sel: '.rdpill', expect: ['Öqiş', 'Sahifa', 'Aa'], ...READER },          // a long document is being laid out again
+  'reader-size':      { native: true, small: true, state: 'reader-size', sel: '.rdpill', expect: ['A−', '100%', 'A+', 'Aa'], ...READER },
+  'reader-size-least': { native: true, state: 'reader-size-least', sel: '.rdpill', expect: ['A−', '85%', 'A+', 'Aa'], ...READER },
+  'reader-size-most': { native: true, state: 'reader-size-most', sel: '.rdpill', expect: ['A−', '150%', 'A+', 'Aa'], ...READER },          // a document without a view of its pages: no line before Aa
+  'reader-aa':        { native: true, state: 'reader-aa', sel: '.rdpill', expect: ['Aa'], ...READER },
+  'reader-lines':     { native: true, state: 'reader-lines', sel: '.rdpill', expect: ['Çtenie', 'Sahifalarini', 'Aa'], ...READER },          // longer words than the app has in Uzbek: at 200 % Aa goes under them
+  'reader-three':     { native: true, state: 'reader-three', sel: '.rdpill', expect: ['Öqiş uçun', 'Sahifalar bilan', 'Aa'], ...READER },          // and longer than in any language: three lines
+  'reader-focus':     { native: true, noLayer: true, oneSize: RING('reader'), state: 'reader-keys', sel: '.rdpill', expect: ['Öqiş', 'Sahifa', 'Aa'], ...READER },
   'foot-text':        { native: true, small: true, state: 'foot-text', sel: '#vfoot', expect: ['Qatorni öraş', 'Nusxa'], langs: LANGS },
   'foot-json':        { native: true, cut: true, small: true, state: 'foot-json', sel: '#vfoot', expect: ['Çiroyli', 'Asl', 'Qatorni öraş', 'Nusxa'], langs: LANGS },
   'foot-json-raw':    { native: true, state: 'foot-json-raw', sel: '#vfoot', expect: ['Çiroyli', 'Asl', 'Qatorni öraş', 'Nusxa'] },          // the other half of each switch

@@ -46,6 +46,9 @@ import uz.bitik.design.components.PageDialogContent
 import uz.bitik.design.components.PageDialogWords
 import uz.bitik.design.components.PagePill
 import uz.bitik.design.components.PrimaryButton
+import uz.bitik.design.components.ReaderPill
+import uz.bitik.design.components.ReaderView
+import uz.bitik.design.components.ReaderWords
 import uz.bitik.design.components.RecentCard
 import uz.bitik.design.components.RecentRow
 import uz.bitik.design.components.SearchField
@@ -104,6 +107,11 @@ internal fun NameDialogPanel(say: Say, name: String, modifier: Modifier = Modifi
 @Composable
 private fun Texts(say: Say, pretty: Boolean?) =
     TextFoot(TextFootWords(say("Çiroyli"), say("Asl"), say("Qatorni öraş"), say("Nusxa")), pretty, true, {}, {}, {}, insets = WindowInsets(0))
+
+@Composable
+private fun Reading(say: Say, view: ReaderView?, open: Boolean) = ReaderPill(
+    ReaderWords(say("Öqiş"), say("Sahifa"), say("Hujjat körinişi"), say("Matn ölçami"), say("Kiçikroq matn"), say("Kattaroq matn")), view, 100, open, {}, {}, {},
+)
 
 @Composable
 internal fun PageDialogPanel(say: Say) = Box(Modifier.padding(horizontal = 16.dp)) {
@@ -216,6 +224,9 @@ internal val SAMPLES: List<Sample> = listOf(
     Sample("TextFoot of JSON", wide = true) { say -> Texts(say, true) },
     Sample("HtmlFoot", wide = true) { say -> HtmlFoot(say("Sahifa"), say("Kod"), true, {}, insets = WindowInsets(0)) },
     Sample("SheetTabs", wide = true) { _ -> SheetTabs(listOf("Yanvar", "Iyul"), 1, {}, insets = WindowInsets(0)) },
+    Sample("ReaderPill", wide = true) { say -> Reading(say, ReaderView.Page, false) },
+    Sample("ReaderPill with the size open", wide = true) { say -> Reading(say, ReaderView.Read, true) },
+    Sample("ReaderPill of a document with one view", wide = true) { say -> Reading(say, null, true) },
     Sample("PageDialog") { say -> PageDialogPanel(say) },
     Sample("PageDialog on a low screen") { say -> Low(320.dp - 32.dp) { PageDialogPanel(say) } },
     Sample("FactsDialog") { say -> FactsPanel(say) },

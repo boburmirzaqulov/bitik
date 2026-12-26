@@ -3,16 +3,23 @@ package uz.bitik.gallery.behaviour
 import android.view.KeyEvent
 import android.view.View
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
@@ -27,6 +34,9 @@ import uz.bitik.design.components.ForPreviews
 import uz.bitik.design.components.HtmlFoot
 import uz.bitik.design.components.PageDialog
 import uz.bitik.design.components.PageDialogWords
+import uz.bitik.design.components.ReaderPill
+import uz.bitik.design.components.ReaderView
+import uz.bitik.design.components.ReaderWords
 import uz.bitik.design.components.SheetTabs
 import uz.bitik.design.components.TextFoot
 import uz.bitik.design.components.TextFootWords
@@ -162,5 +172,58 @@ private fun <T> MutableList<String>.same(what: String, right: T, is_: T) { if (i
         tapped("Izoh", "sheet 5")
         shown = 5; run(48)
         wrong.same("the tab that is on", listOf("Tab Izoh (on)"), choices().filter { "(on)" in it })
+    }
+}
+
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ReaderPillBehaves() {
+    val heard = ArrayList<String>()
+    var view by mutableStateOf<ReaderView?>(ReaderView.Page)
+    var open by mutableStateOf(false)
+    var percent by mutableStateOf(100)
+    var under = 0
+    val words = ReaderWords("Öqiş", "Sahifa", "Hujjat körinişi", "Matn ölçami", "Kiçikroq matn", "Kattaroq matn")
+    Alive("ReaderPillBehaves", {
+        CompositionLocalProvider(LocalInputModeManager provides Keys) {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { under++ } })          // the document
+                ReaderPill(words, view, percent, open, { heard += "$it" }, { heard += "step $it" }, { heard += "open $it"; open = it }, canShrink = percent > 85, canGrow = percent < 150)
+            }
+        }
+    }) { wrong ->
+        fun said(what: String, vararg right: String, act: () -> Unit) { heard.clear(); act(); run(320); wrong.same(what, right.toList(), heard.toList()) }
+        fun tapped(text: String, vararg right: String) = said(text, *right) { tap(place(text)!!.center) }
+        fun size() = find("Matn ölçami").single().config
+        view = ReaderView.Page; open = false; percent = 100; under = 0; run(320)
+        wrong.same("the views", listOf("RadioButton Öqiş", "RadioButton Sahifa (on)"), choices())
+        wrong.same("the buttons", listOf("Matn ölçami"), buttons())
+        wrong.same("the name of the whole", 1, find("Hujjat körinişi").size)
+        tapped("Öqiş", "Read"); tapped("Sahifa", "Page")
+        view = ReaderView.Read; run(320)
+        wrong.same("the views after reading began", listOf("RadioButton Öqiş (on)", "RadioButton Sahifa"), choices())
+        // Aa opens the size in place of the views, and closes it
+        if (SemanticsActions.Expand !in size() || SemanticsActions.Collapse in size()) wrong += "Aa does not say that it can be opened"
+        tapped("Matn ölçami", "open true")
+        if (SemanticsActions.Collapse !in size() || SemanticsActions.Expand in size()) wrong += "Aa does not say that it can be closed"
+        wrong.same("the views while the size is open", emptyList(), choices())
+        wrong.same("the buttons of the size", listOf("Kiçikroq matn", "Kattaroq matn", "Matn ölçami"), buttons())
+        if (find("100%").none { it.config.getOrElseNullable(SemanticsProperties.LiveRegion) { null } == LiveRegionMode.Polite }) wrong += "nobody hears the size change"
+        tapped("Kiçikroq matn", "step -1"); tapped("Kattaroq matn", "step 1")
+        percent = 85; run(48)
+        wrong.same("Aa at 85", "85%", size()[SemanticsProperties.StateDescription])
+        wrong.same("the buttons at the least size", listOf("Kiçikroq matn (off)", "Kattaroq matn", "Matn ölçami"), buttons()); tapped("Kiçikroq matn")
+        percent = 150; run(48)
+        wrong.same("the buttons at the greatest size", listOf("Kiçikroq matn", "Kattaroq matn (off)", "Matn ölçami"), buttons()); tapped("Kattaroq matn")
+        // between the buttons, on the percent and at the border: nothing, and nothing of it under the pill
+        tapped("150%")
+        wrong.same("taps that went through the pill", 0, under)
+        tapped("Matn ölçami", "open false")
+        // Escape closes the size and leaves the keys on Aa, wherever they were
+        open = true; run(48); find("Kiçikroq matn").first().config[SemanticsActions.RequestFocus].action!!(); run(48)
+        wrong.same("where the keys are", "A−, Kiçikroq matn", focusedText())
+        said("Escape", "open false") { key(KeyEvent.KEYCODE_ESCAPE) }
+        wrong.same("where the keys are after Escape", "Aa, Matn ölçami", focusedText())
+        said("Escape with the size closed") { key(KeyEvent.KEYCODE_ESCAPE) }
+        view = null; run(48)
+        wrong.same("a document with one view", emptyList(), choices()); wrong.same("its buttons", listOf("Matn ölçami"), buttons())
     }
 }

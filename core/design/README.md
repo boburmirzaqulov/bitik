@@ -18,7 +18,7 @@ sahifa ustida, `LanguageMenu` va `DiagnosticsDialog` Sozlamalar ustida butun ekr
 | Tugmalar | `PrimaryButton`, `SecondaryButton`, `IconButton` (olti xil), `OpenFileButton`, `NewDocumentButton` |
 | Bosh sahifa | `SectionTitle`, `ShelfCaption`, `FavouriteCover`, `FileTile`, `RecentCard`, `RecentRow`, `SearchField` |
 | Bosh sahifaning joylashuvi | `HomePane` (sarlavha, qidiruv, roʻyxat, suzuvchi tugmalar), `HomeHeader`, `HomeSearch`, `HomeRow` / `HomeRows`, `CoverStrip`, `CoverRow`, `FloatingButtons`, `NothingFound`, `FirstRun` |
-| Koʻrish oynasi | `ViewerTopBar`, `ViewerPhotoBar`, `FindBar`, `TextFoot` / `HtmlFoot` / `SheetTabs` (pastki panel), `PagePill`, `MenuSheet` / `MenuPanel`, `MenuRow` |
+| Koʻrish oynasi | `ViewerTopBar`, `ViewerPhotoBar`, `FindBar`, `TextFoot` / `HtmlFoot` / `SheetTabs` (pastki panel), `ReaderPill` (oʻqish tugmalari), `PagePill`, `MenuSheet` / `MenuPanel`, `MenuRow` |
 | Pastki oyna va dialog | `ActionSheet` / `ActionSheetPanel`, `SheetRow`, `TitledDialog` / `DialogPanel`, `DialogButtons`, `NameDialog`, `NameField`, `PageDialog` (sahifaga oʻtish), `FactsDialog` (fayl haqida) |
 | Sozlamalar | `SettingsPane`, `SettingsCard`, `SettingsRow`, `SwitchRow`, `SettingsSwitch`, `LanguageMenu` (`MenuAnchor` ostida), uning qatorlari sahifa ichida — `LanguageCard` (vebda yoʻq), `DiagnosticsDialog`, `SmallButton` |
 | Bildirishnoma | `BitikToast`, `ToastHost` |
@@ -162,6 +162,7 @@ hech qachon oʻzicha berilmaydi: `BitikType.pdfPageNumber.onPage()`.
 | `ViewerTopBar` | nomga oʻz harflaridan sakkiztasicha (8 em) joy qolmasa, fayl turi belgisi koʻrsatilmaydi: turni nom ostidagi qator ham aytadi |
 | `FindBar` | maydonga besh harflik (5 em + 26 dp) joy qolmasa, u alohida qatorga, ustga chiqadi; hisob va tugmalar ostida, oʻng chetda. Hisob ham tugmalar yoniga sigʻmasa, u ham oʻz qatorini oladi |
 | `TextFoot` | bir qatorga sigʻmagan narsa keyingisiga tushadi, «Nusxa» doim oʻng chetda. 100 % da va undan kichikda qator bitta: JSON ostida «Nusxa» tor ekranda chetga chiqib ketadi, vebda ham shunday |
+| `ReaderPill` | «Aa» bir qatorga sigʻmasa pastga tushadi va butun qatorni oladi, keyin ikki koʻrinish ham alohida qatorlarga boʻlinadi. Hujjat oxirida shuncha koʻp joy kerak: `readerPillMore` |
 | `FavouriteCover` | ogohlantirishdagi uzun soʻz boʻlinadi (100 % da vebdagidek chetga chiqadi) |
 
 Soʻz faqat butun qatorga sigʻmasa boʻlinadi. «…» faqat 100 % da ham bor joyda; bitta istisno — qidiruv maydonining boʻsh turgandagi yozuvi.

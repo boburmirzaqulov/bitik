@@ -44,7 +44,7 @@ import uz.bitik.rules.extensionOf
 import uz.bitik.rules.fileKey
 
 /** As with a keyboard: by touch nothing here takes the focus. */
-private object Keys : InputModeManager { override val inputMode get() = InputMode.Keyboard; override fun requestInputMode(inputMode: InputMode) = true }
+internal object Keys : InputModeManager { override val inputMode get() = InputMode.Keyboard; override fun requestInputMode(inputMode: InputMode) = true }
 
 /**
  * What the home page does when its state changes and when it is tapped, which no picture shows. A broken expectation stops the drawing of the
