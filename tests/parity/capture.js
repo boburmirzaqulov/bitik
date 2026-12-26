@@ -84,7 +84,7 @@ async function reach(browser, stateName, { width, lang, dpr = DPR }) {
   for (const [verb, ...args] of st.steps) await STEPS[verb](n, ...args);
   await atRest(page);
   await page.evaluate(keep => {
-    for (let i = setTimeout(() => {}); i >= window.__firstTimer; i--) clearTimeout(i);          // a toast and the page pill would leave by themselves: they stay
+    for (let i = setTimeout(() => {}); i >= window.__firstTimer; i--) try { clearTimeout(i); } catch { /* the number of a requestIdleCallback (thumbs.js), which the clock of the tests does not let go this way */ }          // a toast and the page pill would leave by themselves: they stay
     if (!keep && document.activeElement) document.activeElement.blur();
   }, !!st.keepFocus);
   return n;
