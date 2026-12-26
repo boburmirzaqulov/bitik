@@ -1,0 +1,217 @@
+package uz.bitik.rules.viewer
+
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import uz.bitik.i18n.Lang
+import uz.bitik.rules.shownName
+
+/** The bars over a document: in every order in which the page speaks and the user taps. What both sides have written down together is in [ViewerFixtureTest]. */
+class ViewerTest {
+    private val did = ArrayList<String>()
+    private var state = ViewerState()
+    private var isThere = true
+    private val viewer = viewer(all = true)
+    private fun viewer(all: Boolean) = Viewer(object : Viewer.Screen<String> {
+        override fun show(state: ViewerState) { this@ViewerTest.state = state }
+        override fun tell(d: Long, command: Command) { did += "$d ${command.what} ${command.value}" }
+        override fun file(token: String) = if (isThere) "<$token>" else null
+        override fun share(file: String) { did += "share $file" }
+        override fun openWith(file: String) { did += "with $file" }
+        override fun landscape(on: Boolean) { did += "landscape $on" }
+        override fun night(on: Boolean) { did += "night $on" }
+        override fun back() { did += "back" }
+        override fun unreadable() { did += "unreadable" }
+    }, all)
+    private fun did(vararg what: String) { assertEquals(what.toList(), did); did.clear() }
+
+    private fun facts(name: String = "a.pdf", more: String = "") = """{"name":"$name","token":"$name","rows":["find","rot","land","night","fav","name","save"],"pages":9$more}"""
+    private fun Viewer<String>.row(row: ViewerRow) { openMenu(); tap(row) }
+
+    @Test fun `what is shared is what the bar says`() {
+        viewer.facts(1, facts("a.pdf")); viewer.row(ViewerRow.SHARE); did("share <a.pdf>")
+        viewer.openMenu(); viewer.facts(2, facts("b.pdf")); viewer.tap(ViewerRow.SHARE); did()          // the menu was of the other one
+        viewer.row(ViewerRow.OPEN_WITH); did("with <b.pdf>")
+        viewer.facts(2, facts("b.pdf", ""","token":"later"""")); viewer.row(ViewerRow.SHARE); did("share <later>")
+        viewer.facts(3, "broken"); viewer.row(ViewerRow.SHARE); did("unreadable")
+    }
+
+    @Test fun `a file that this screen was never given cannot be shared`() {
+        isThere = false
+        viewer.facts(1, facts()); assertTrue(ViewerRow.SHARE !in state.rows && ViewerRow.OPEN_WITH !in state.rows)
+        viewer.row(ViewerRow.SHARE); viewer.row(ViewerRow.OPEN_WITH); did()
+        isThere = true
+        viewer.facts(2, facts(more = ""","token":""""")); assertTrue(ViewerRow.SHARE !in state.rows)          // from an archive
+    }
+
+    @Test fun `the screen that lies on its side goes back with its document`() {
+        var d = 1L
+        for (end in listOf({ viewer.facts(state.d + 1, facts()) }, { viewer.facts(state.d + 1, "") }, viewer::closed, viewer::started)) {
+            d += 10; viewer.facts(d, facts()); viewer.row(ViewerRow.LANDSCAPE)
+            did("landscape true"); assertEquals(Window.Menu, state.window); assertTrue(state.isOn(ViewerRow.LANDSCAPE))
+            end(); assertTrue("landscape false" in did); assertTrue(!state.isLandscape); did.clear()
+        }
+    }
+
+    @Test fun `night is asked for the other way round than the page says it is`() {
+        viewer.facts(1, facts()); viewer.row(ViewerRow.NIGHT); did("night true")
+        viewer.facts(1, facts(more = ""","on":["night"]""")); viewer.tap(ViewerRow.NIGHT); did("night false")
+    }
+
+    @Test fun `a window goes when the document has nothing for it any more`() {
+        viewer.facts(1, facts()); viewer.openPage(); viewer.facts(1, facts(more = ""","pages":0""")); assertNull(state.window)
+        viewer.facts(1, facts()); viewer.row(ViewerRow.FAVOURITE); assertEquals(Window.Name(true), state.window)
+        viewer.facts(1, facts(more = ""","on":["fav"]""")); assertNull(state.window, "it is one already")          // done on another screen
+        viewer.row(ViewerRow.NAME); viewer.facts(1, facts(more = ""","rows":["fav"]""")); assertNull(state.window)
+        viewer.facts(1, facts()); viewer.openFind(); did.clear(); viewer.facts(1, facts(more = ""","rows":[]""")); assertNull(state.find); did("1 findEnd null")
+        viewer.facts(1, facts(more = ""","ask":{"no":1,"q":"unsaved","of":"close"}""")); viewer.facts(1, facts()); assertNull(state.window); did()
+    }
+
+    @Test fun `Back closes one thing at a time, and leaves full screen once`() {
+        viewer.facts(1, facts(more = ""","full":true""")); viewer.openFind(); viewer.openMenu(); did.clear()
+        assertTrue(viewer.back()); assertNull(state.window); assertTrue(state.find != null); did()
+        assertTrue(viewer.back()); assertNull(state.find); did("1 findEnd null")
+        assertTrue(viewer.back()); did("1 full false")
+        assertTrue(!viewer.back()); did()          // the page has not said yet that it did; the second Back is for the document
+        viewer.facts(1, facts()); viewer.facts(1, facts(more = ""","full":true""")); assertTrue(viewer.back()); did("1 full false")
+    }
+
+    @Test fun `the word is kept for the next document, its hits are not`() {
+        viewer.facts(1, facts()); viewer.openFind(); viewer.type("qaror"); viewer.enter(); viewer.found(1, 2, "done", 1, 5); did.clear()
+        viewer.type("qarori"); viewer.enter(); did("1 find {\"seq\":3,\"text\":\"qarori\"}")          // typed since: not the next hit
+        viewer.found(1, 3, "done", 1, 1); viewer.enter(); did()          // the only one
+        viewer.facts(2, facts()); assertNull(state.find); viewer.openFind(); did("2 find {\"seq\":4,\"text\":\"qarori\"}"); assertNull(state.find!!.found)
+        viewer.openFind(); did()
+    }
+
+    @Test fun `a toast outlives its document, not the page`() {
+        viewer.say(1, "Tanlanganlardan olib taşlandi", "{}", "undo", 5000, false); viewer.facts(1, facts()); viewer.facts(2, facts())
+        assertEquals("Removed from favourites", state.toast!!.said.text(Lang.EN)); viewer.undo(2); did(); viewer.undo(1); viewer.undo(1); did("0 undo 1"); assertNull(state.toast)
+        viewer.say(1, "Nusxa olindi", "{}", "", 3000, false); assertNull(state.toast, "late")
+        viewer.say(2, "Bu matn ilovaniki emas", "{}", "", 3000, false); assertNull(state.toast)
+        viewer.say(3, "«{s}» saqlandi", "{\"s\":\"a\\u202Eb\"}", "", 3000, true); assertEquals("«ab» saqlandi", state.toast!!.said.text(Lang.UZ)); assertTrue(state.toast!!.isWide)
+        viewer.undo(3); did(); viewer.toastIsOver(1); assertTrue(state.toast != null); viewer.toastIsOver(3); assertNull(state.toast)
+        for (end in listOf(viewer::closed, viewer::started)) { viewer.say(9, "Nusxa olindi", "{}", "", 3000, false); assertTrue(state.toast != null); end(); assertNull(state.toast); viewer.started() }
+    }
+
+    @Test fun `the sizes open under pinching fingers and close at the next finger`() {
+        fun reading(preview: Int, mode: String = "read") = facts(more = ""","read":{"mode":"$mode","size":130,"modes":true,"busy":false,"preview":$preview}""")
+        viewer.facts(1, reading(0)); assertTrue(!state.hasSizes); viewer.size(1); did()
+        viewer.facts(1, reading(115)); assertTrue(state.hasSizes); viewer.facts(1, reading(0)); assertTrue(state.hasSizes)
+        viewer.size(1); viewer.size(2); did("1 read {\"step\":1}")
+        viewer.touched(); assertTrue(!state.hasSizes)
+        viewer.facts(1, reading(0, "page")); viewer.sizes(); did("1 read {\"mode\":\"read\"}"); assertTrue(state.hasSizes); viewer.sizes(); did(); assertTrue(!state.hasSizes)
+    }
+
+    @Test fun `what is not in the bar cannot be tapped`() {
+        viewer.facts(1, facts(more = ""","foot":{"tabs":["a","b"],"at":0}"""))
+        viewer.sheet(2); viewer.sheet(-1); viewer.tap(FootButton.RAW); viewer.mode(ReadMode.PAGE); viewer.sizes(); viewer.edit(); did()
+        viewer.sheet(1); did("1 tab 1")
+        viewer.facts(1, facts(more = ""","foot":{"seg":[["raw",false]]},"edit":"cells"""")); viewer.tap(FootButton.PRETTY); did(); viewer.tap(FootButton.RAW); viewer.edit(); did("1 foot \"raw\"", "1 row \"edit\"")
+    }
+
+    @Test fun `about the file, from a page that is late or busy`() {
+        viewer.facts(1, facts()); viewer.row(ViewerRow.ABOUT); did("1 facts null"); viewer.aboutIsLate(); assertEquals(Window.About(null, isLate = true), state.window)
+        viewer.about(1, "[[\"Nomi\",\"a.pdf\"]]"); assertEquals(Window.About(listOf("Nomi" to "a.pdf")), state.window)
+        viewer.language(); did("1 facts null"); viewer.about(1, "false"); assertEquals(Window.About(listOf("Nomi" to "a.pdf"), isLate = true), state.window)
+        viewer.facts(2, facts()); viewer.row(ViewerRow.ABOUT); viewer.about(1, "[[\"Nomi\",\"b.pdf\"]]"); assertEquals(Window.About(null), state.window)
+    }
+
+    @Test fun `the room of the bars is for every page, and only where they are native`() {
+        val room = Command.Room(57.0, 49.0, 0.0, 0.0)
+        viewer.ready(); did(); viewer.room(room); viewer.room(room); did("0 room ${room.value}"); viewer.started(); did(); viewer.ready(); did("0 room ${room.value}")
+        viewer(all = false).room(room); did()
+    }
+
+    @Test fun `a name in one line that says what it is`() {
+        assertEquals("invoiceexe.pdf", shownName("invoice\u202Eexe.pdf")); assertEquals("a b c", shownName("a\nb\u2029c")); assertEquals("ab", shownName("a\u0000\u200F\u061C\u009Fb"))
+        val same = "Oʻzbek — «şartnoma» 😀.docx"; assertTrue(same === shownName(same))
+        assertEquals("x".repeat(299), ViewerFacts.read("""{"name":"${"x".repeat(299)}😀"}""")!!.name)          // never half of a character
+    }
+
+    /** A page that opens documents one after the other, whose words come late, twice, in another order or broken, and a user who taps everything. */
+    @Test fun `any order`() {
+        val reached = HashSet<String>()
+        for (seed in 1..4000) {
+            val random = Random(seed); val all = seed % 4 != 0
+            var newest = 0L; var closed = 0L; var epoch = 0
+            val late = ArrayList<(Viewer<String>) -> Unit>()
+            val answered = HashSet<Long>(); val undone = HashSet<Long>(); var isLying = false; var strip = 0L; var toasts = 0L; var questions = 0L
+            var now = ViewerState()
+            lateinit var v: Viewer<String>
+            fun name(d: Long) = "$epoch-$d"
+            fun ok(what: String, isSo: Boolean) = assertTrue(isSo, "seed $seed: $what\n$now")
+            v = Viewer(object : Viewer.Screen<String> {
+                override fun show(state: ViewerState) {
+                    if (state.d != now.d) ok("a window of another document", state.window == null && state.find == null && !state.hasSizes && !state.isLandscape && state.page.no == 1)
+                    if (state.d != now.d) strip = 0
+                    now = state
+                    ok("another document's name", state.facts == null || state.title == name(state.d))
+                    ok("something without a document", state.d != 0L || state.copy(toast = null) == ViewerState())
+                    ok("rows of nothing", state.facts != null || state.rows.isEmpty())
+                    (state.window as? Window.Question)?.let { ok("a question that is answered", it.unsaved.no !in answered) }
+                    state.window?.let { reached += it::class.simpleName!! }
+                }
+                override fun tell(d: Long, command: Command) {
+                    reached += command::class.simpleName!!
+                    if (command is Command.Undo) { ok("undone twice", d == 0L && undone.add(command.no)); return }
+                    ok("a command for another document: $command to $d", d != 0L && d == now.d)
+                    when (command) {
+                        is Command.Find -> { ok("find where it is the page's", all); strip = d }
+                        is Command.FindEnd -> { ok("find is closed twice", strip == d); strip = 0 }
+                        is Command.Answer -> ok("answered twice", answered.add(command.no))
+                        is Command.Page -> ok("no such page", command.no in 1..now.facts!!.pages)
+                        else -> {}
+                    }
+                }
+                override fun file(token: String) = "<$token>"
+                override fun share(file: String) { reached += "share"; ok("another file: $file", file == "<${now.title}>") }
+                override fun openWith(file: String) = share(file)
+                override fun landscape(on: Boolean) { ok("landscape $on twice", on != isLying); isLying = on }
+                override fun night(on: Boolean) {}
+                override fun back() {}
+                override fun unreadable() {}
+            }, all)
+
+            fun facts(d: Long): String {
+                val rows = ViewerRow.entries.filter { random.nextInt(4) > 0 }.joinToString(",") { "\"${it.id}\"" }
+                val ask = if (random.nextInt(6) == 0) """{"no":${if (random.nextBoolean()) ++questions else questions},"q":"unsaved","of":"close"}""" else "null"
+                val json = """{"name":"${name(d)}","token":"${name(d)}","full":${random.nextBoolean()},"rows":[$rows],"on":[$rows],"pages":${random.nextInt(4)},"edit":"cells","ask":$ask,
+                    "foot":{"tabs":["a","b"]},"read":{"mode":"${if (random.nextBoolean()) "page" else "read"}","modes":true,"preview":${if (random.nextInt(5) == 0) 115 else 0}}}"""
+                return if (random.nextInt(8) == 0) json.take(random.nextInt(json.length)) else json
+            }
+            repeat(60) {
+                val before = now
+                when (random.nextInt(12)) {
+                    0, 1 -> { newest++; val d = newest; val json = facts(d); v.facts(d, json); ok("the newest is not there", now.d == d) }
+                    2 -> if (newest > 0) { val d = newest; val json = facts(d); if (random.nextBoolean()) v.facts(d, json) else late += { it.facts(d, json) } }
+                    3 -> { val d = random.nextLong(newest + 1); val seq = now.find?.seq ?: random.nextInt(8); late += listOf<(Viewer<String>) -> Unit>({ it.page(d, random.nextInt(9), true) }, { it.found(d, seq, "done", 1, 3) }, { it.tapped(d) },
+                        { it.key(d, "menu") }, { it.key(d, "find") }, { it.about(d, "[[\"a\",\"b\"]]") }).random(random) }
+                    4, 5 -> if (late.isNotEmpty()) {
+                        val message = late.random(random); if (random.nextBoolean()) late -= message
+                        message(v)
+                        ok("an older document is back", now.d == before.d || now.d > before.d && now.d > closed)
+                    }
+                    6 -> v.say(if (random.nextInt(3) > 0) ++toasts else toasts, "Nusxa olindi", "{}", if (random.nextBoolean()) "undo" else "", 3000, false)
+                    7 -> when (random.nextInt(6)) {
+                        0 -> { closed = maxOf(closed, now.d); v.closed(); ok("closed", now == ViewerState()) }
+                        1 -> { late.clear(); v.started(); epoch++; newest = 0; closed = 0; toasts = 0; questions = 0; answered.clear(); undone.clear(); ok("begun anew", now == ViewerState()) }
+                    }
+                    8 -> if (!v.back()) ok("Back passed something by", now.window == null && now.find == null)
+                    9, 10 -> { v.openMenu(); v.tap(ViewerRow.entries.random(random)) }
+                    else -> when (random.nextInt(14)) {
+                        0 -> v.openFind(); 1 -> v.type("$it"); 2 -> { v.search(); now.find?.let { f -> v.found(now.d, f.seq, "done", 1, random.nextInt(4)) }; v.step(1) }; 3 -> v.enter(random.nextBoolean()); 4 -> v.typing(random.nextBoolean()); 5 -> v.goTo(random.nextInt(9)); 6 -> v.name("x")
+                        7 -> v.answer(UnsavedAnswer.DROP); 8 -> now.toast?.let { t -> v.undo(t.no) }; 9 -> v.sizes(); 10 -> v.touched(); 11 -> v.edit(); 12 -> v.leave(); else -> v.sheet(1)
+                    }
+                }
+                ok("the state that is shown is the one there is", now == v.state)
+                ok("the screen lies on its side, and the menu does not say so", isLying == now.isLandscape)
+                ok("the strip of the find bar", strip == if (now.find != null) now.d else 0L)
+            }
+        }
+        // or it has tried less than it seems
+        assertEquals(setOf("Menu", "GoToPage", "Name", "About", "Question", "Full", "Find", "Step", "FindEnd", "Typing", "Page", "Row", "Sheet", "Mode", "Answer", "Undo", "Leave", "share") - reached, setOf())
+    }
+}

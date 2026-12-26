@@ -19,6 +19,9 @@ object Words {
         return if (lang == Lang.EN) singular(filled) else filled
     }
 
+    /** Is [source] in the dictionary? For a key that comes from elsewhere: [t] gives back what it does not know. */
+    fun has(source: String): Boolean = source in tables[Lang.UZ.ordinal].value
+
     /** Every key of the dictionary, in its order. */
     internal fun keys(): List<String> = Dictionary.uz().asList()
 

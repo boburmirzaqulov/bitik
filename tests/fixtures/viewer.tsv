@@ -1,0 +1,188 @@
+# What a page tells the native bars over a document, and what they tell it (docs/native-migration.md, "Xabarlar"). The two sides meet in this file: ViewerFixtureTest.kt
+# holds :core:rules to it, the browser test of web/viewerbars.js the page, and later the iOS app its own side. It is written by hand: a change here is a change of the contract.
+# One record per line, fields separated by tabs; JSON is written as JSON.stringify does, so there is no tab in it. The first field says what it is:
+#   limit  NAME NUMBER        the page cuts to this before it sends, the native side cuts again. Never half of a character. Lengths in UTF-16 units.
+#   ids    FIELD ID...        all values of a field, in the order in which they are shown. Anything else is left out by the native side.
+#   facts  NAME JSON          viewerFacts(d, json) as the page sends it: every field, every time. The native side loses nothing of it.
+#   cut    NAME JSON JSON     a page that does not keep to it: what it sent, and what is made of that.
+#   bad    NAME TEXT          these are no facts. With a new d there is only "Orqaga" then, with the same d nothing changes.
+#   about  JSON               what the command "facts" returns: finished texts in the language of the moment, asked for again when that changes.
+#   tell   WHAT SCRIPT        what is run in the page, an example of each command.
+#   play   STORY DO TELLS SHOWS   a story, step by step. DO: a call of the page (facts D @NAME: the record above; page, found, tapped, key, say; closed, started) or of the
+#          user. TELLS: what the page is told by it, "D what value", separated by "; ". SHOWS: d, title, rows, window, find, page, full of the state after it.
+# For the page:
+# - d: a number of its own for each document that is opened, also when it goes back to an archive. It begins at Date.now() when the page starts and then goes up by one.
+#   The first facts of a document are sent at once and before documentIsShown(), not in a frame callback. Later ones when something has changed, once in a frame at most.
+# - A new document begins with full screen as it is, find closed and typing false. The commands of the one before are refused: bitikViewer returns false when d is not the document
+#   that is shown. "room" and "undo" come with d 0 and are always taken.
+# - meta: a piece is [key of the dictionary, {values}], or plain text if it is the same in every language: "PDF", "Word", "Excel", "PowerPoint", "JSON", sizes, encodings, 4000 × 3000. A key that
+#   is not in the dictionary is left out. A number that is written with spaces (12 345) goes in as text.
+# - rows: only those that the page speaks for (ids rows). "page" follows from pages, "edit" from edit, "share" and "with" from token, "info" is always there. on: "night" and "fav".
+# - token: that of the file as it was handed over, "" for a file inside an archive. pages: 0 until the pages are there. preview: the size under pinching fingers, else 0.
+# - ask: no goes up by one with each question, and stays the same while it is open; null as soon as it is answered. The answer is save, drop, or keep: Back, a tap beside it, "Bekor qiliş".
+# - find {seq, text} opens the room for the find bar, also with an empty text; findEnd closes it. Every answer (viewerFound) has the seq of the last question.
+# - viewerSay(no, key, vars, action, ms, wide): every toast of the page, with a document or without one. no goes up by one and begins with the page.
+# - Where only the windows are native (OpenActivity) room, typing, find, step and findEnd never come and viewerFound is not sent; the row of the menu comes as row "find".
+limit	facts	1000000
+limit	name	300
+limit	title	300
+limit	tag	5
+limit	token	300
+limit	sheet	100
+limit	sheets	1000
+limit	piece	100
+limit	meta	12
+limit	values	4
+limit	value	300
+limit	pages	1000000
+limit	found	100000
+limit	word	1000
+limit	about	40
+limit	aboutName	100
+limit	aboutValue	300
+limit	toastMsMin	1000
+limit	toastMsMax	60000
+ids	look	bar	photo
+ids	fam	archive	word	sheet	slide	pdf	text	image	video	audio	other
+ids	edit		open	cells	save
+ids	menu	find	page	rot	land	night	fav	name	share	with	save	edit	info
+ids	rows	find	rot	land	night	fav	name	save
+ids	seg	pretty	raw	wrap	copy	view	src
+ids	mode	read	page
+ids	size	85	100	115	130	150
+ids	of	close	edit	open
+ids	answer	save	drop	keep
+ids	found	busy	done	more
+facts	pdf, loading	{"look":"bar","token":"t1","full":false,"tag":"PDF","fam":"pdf","name":"qidiruv.pdf","title":"","meta":["PDF","2,4 KB"],"edit":"","rows":["fav"],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
+facts	pdf	{"look":"bar","token":"t1","full":false,"tag":"PDF","fam":"pdf","name":"qidiruv.pdf","title":"","meta":["PDF","2,4 KB",["{n} sahifa",{"n":3}]],"edit":"","rows":["find","rot","fav"],"on":[],"pages":3,"foot":null,"read":null,"ask":null}
+facts	docx	{"look":"bar","token":"t2","full":false,"tag":"DOCX","fam":"word","name":"Şartnoma.docx","title":"Ijara","meta":["Word","18 KB",["{n} sahifa",{"n":7}]],"edit":"open","rows":["find","land","night","fav","name"],"on":["night","fav"],"pages":0,"foot":null,"read":{"mode":"page","size":115,"modes":true,"busy":false,"preview":0},"ask":null}
+facts	docx, pinched	{"look":"bar","token":"t2","full":false,"tag":"DOCX","fam":"word","name":"Şartnoma.docx","title":"Ijara","meta":["Word","18 KB",["{n} sahifa",{"n":7}]],"edit":"open","rows":["find","land","night","fav","name"],"on":["night","fav"],"pages":0,"foot":null,"read":{"mode":"read","size":115,"modes":true,"busy":false,"preview":130},"ask":null}
+facts	doc	{"look":"bar","token":"t2","full":false,"tag":"DOC","fam":"word","name":"eski.doc","title":"","meta":["Word","30 KB",["{n} xatboşi",{"n":41}]],"edit":"open","rows":["find","fav"],"on":[],"pages":0,"foot":null,"read":{"mode":"read","size":100,"modes":false,"busy":false,"preview":0},"ask":null}
+facts	sheet	{"look":"bar","token":"t3","full":false,"tag":"XLSX","fam":"sheet","name":"hisob.xlsx","title":"","meta":["Excel","9 KB",["{n} varaq",{"n":2}],["{n} qator",{"n":"12 345"}],["saqlanmagan",{}]],"edit":"save","rows":["find","fav"],"on":[],"pages":0,"foot":{"tabs":["Yanvar","Fevral"],"at":1},"read":null,"ask":null}
+facts	sheet, unsaved	{"look":"bar","token":"t3","full":false,"tag":"XLSX","fam":"sheet","name":"hisob.xlsx","title":"","meta":["Excel","9 KB",["{n} varaq",{"n":2}],["{n} qator",{"n":"12 345"}],["saqlanmagan",{}]],"edit":"save","rows":["find","fav"],"on":[],"pages":0,"foot":{"tabs":["Yanvar","Fevral"],"at":1},"read":null,"ask":{"no":1,"q":"unsaved","of":"close"}}
+facts	sheet, unsaved again	{"look":"bar","token":"t3","full":false,"tag":"XLSX","fam":"sheet","name":"hisob.xlsx","title":"","meta":["Excel","9 KB",["{n} varaq",{"n":2}],["{n} qator",{"n":"12 345"}],["saqlanmagan",{}]],"edit":"save","rows":["find","fav"],"on":[],"pages":0,"foot":{"tabs":["Yanvar","Fevral"],"at":1},"read":null,"ask":{"no":2,"q":"unsaved","of":"edit"}}
+facts	sheet, another file	{"look":"bar","token":"t3","full":false,"tag":"XLSX","fam":"sheet","name":"hisob.xlsx","title":"","meta":["Excel","9 KB",["{n} varaq",{"n":2}],["{n} qator",{"n":"12 345"}],["saqlanmagan",{}]],"edit":"save","rows":["find","fav"],"on":[],"pages":0,"foot":{"tabs":["Yanvar","Fevral"],"at":1},"read":null,"ask":{"no":3,"q":"unsaved","of":"open"}}
+facts	json	{"look":"bar","token":"t4","full":false,"tag":"JSON","fam":"text","name":"data.json","title":"","meta":[["Matn",{}],"1,1 KB","UTF-8",["{n} qator",{"n":"40"}],"JSON"],"edit":"","rows":["find","fav"],"on":[],"pages":0,"foot":{"seg":[["pretty",true],["raw",false],["wrap",false],["copy",false]]},"read":null,"ask":null}
+facts	html	{"look":"bar","token":"t5","full":false,"tag":"HTML","fam":"text","name":"sahifa.html","title":"","meta":[["Matn",{}],"2 KB","UTF-8"],"edit":"open","rows":["fav"],"on":[],"pages":0,"foot":{"seg":[["view",true],["src",false]]},"read":null,"ask":null}
+facts	archive	{"look":"bar","token":"t6","full":true,"tag":"ZIP","fam":"archive","name":"arxiv.zip","title":"","meta":[["Arxiv",{}],"1 MB",["{n} ta fayl",{"n":12}]],"edit":"","rows":["find","fav"],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
+facts	entry	{"look":"bar","token":"","full":true,"tag":"TXT","fam":"text","name":"oʻqing.txt","title":"","meta":[["{s} içida",{"s":"arxiv.zip"}],"300 B","UTF-8",["{n} qator",{"n":"9"}]],"edit":"open","rows":["find","fav","save"],"on":[],"pages":0,"foot":{"seg":[["wrap",true],["copy",false]]},"read":null,"ask":null}
+facts	photo	{"look":"photo","token":"t7","full":false,"tag":"JPG","fam":"image","name":"rasm.jpg","title":"","meta":[["Rasm",{}],"3 MB","4000 × 3000"],"edit":"","rows":["rot","fav"],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
+cut	only a name	{"name":"a.pdf"}	{"look":"bar","token":"","full":false,"tag":"","fam":"other","name":"a.pdf","title":"","meta":[],"edit":"","rows":[],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
+cut	a name that turns the direction of writing, with a line break	{"name":"hisob‮fdp⁦‎‏؜.exe\nx\u0000","title":"‪a"}	{"look":"bar","token":"","full":false,"tag":"","fam":"other","name":"hisobfdp.exe x","title":"a","meta":[],"edit":"","rows":[],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
+cut	values of the wrong kind	{"name":"a","look":7,"token":{},"full":"true","tag":[],"fam":"pdf ","title":1,"meta":{},"edit":null,"rows":"find","on":3,"pages":"9","foot":[],"read":true,"ask":1}	{"look":"bar","token":"","full":false,"tag":"","fam":"other","name":"a","title":"","meta":[],"edit":"","rows":[],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
+cut	rows that it may not ask for	{"name":"a","rows":["share","with","edit","info","page","menu","name","find","find"],"on":["share","fav"]}	{"look":"bar","token":"","full":false,"tag":"","fam":"other","name":"a","title":"","meta":[],"edit":"","rows":["find","name"],"on":["fav"],"pages":0,"foot":null,"read":null,"ask":null}
+cut	numbers out of range	{"name":"a","pages":-3,"foot":{"tabs":["1","2"],"at":99},"read":{"mode":"x","size":9000,"modes":1,"busy":0,"preview":7}}	{"look":"bar","token":"","full":false,"tag":"","fam":"other","name":"a","title":"","meta":[],"edit":"","rows":[],"on":[],"pages":0,"foot":{"tabs":["1","2"],"at":1},"read":{"mode":"read","size":100,"modes":false,"busy":false,"preview":0},"ask":null}
+cut	words that are not the app’s	{"name":"a","meta":[["Parolingizni yozing",{}],"",7,[],["{n} sahifa"],["{n} varaq",{"n":[1],"m":2}]]}	{"look":"bar","token":"","full":false,"tag":"","fam":"other","name":"a","title":"","meta":[["{n} sahifa",{}],["{n} varaq",{"m":2}]],"edit":"","rows":[],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
+cut	buttons twice and unknown	{"name":"a","foot":{"seg":[["raw",true],["raw",false],["x",true],"copy",["copy"]]}}	{"look":"bar","token":"","full":false,"tag":"","fam":"other","name":"a","title":"","meta":[],"edit":"","rows":[],"on":[],"pages":0,"foot":{"seg":[["raw",true]]},"read":null,"ask":null}
+cut	questions that are none	{"name":"a","ask":{"no":0,"q":"unsaved","of":"close"}}	{"look":"bar","token":"","full":false,"tag":"","fam":"other","name":"a","title":"","meta":[],"edit":"","rows":[],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
+cut	another question	{"name":"a","ask":{"no":4,"q":"password","of":"close"}}	{"look":"bar","token":"","full":false,"tag":"","fam":"other","name":"a","title":"","meta":[],"edit":"","rows":[],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
+cut	unknown fields, blanks, escapes	 {"name" : "\u0061\/b" , "x":[1.5e3,-2,null,true] } 	{"look":"bar","token":"","full":false,"tag":"","fam":"other","name":"a/b","title":"","meta":[],"edit":"","rows":[],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
+bad	empty	
+bad	not an object	[]
+bad	no name	{"tag":"PDF"}
+bad	cut off	{"look":"bar","token":"t1","full":false,"tag":"PDF","fam":"p
+bad	two of them	{"name":"a"}{"name":"b"}
+bad	too deep	{"name":"a","meta":[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]}
+bad	no number	{"name":"a","pages":1e999}
+bad	JavaScript	{name:'a'}
+about	[["Nomi","qidiruv.pdf"],["Turi","PDF"],["Hajmi","2,4 KB"],["Sahifalar","3"]]
+tell	room	window.bitikViewer?window.bitikViewer(0,"room",{"top":57,"find":49.33,"foot":0,"read":12.5}):false
+tell	full	window.bitikViewer?window.bitikViewer(1700000000001,"full",true):false
+tell	find	window.bitikViewer?window.bitikViewer(1700000000001,"find",{"seq":4,"text":"\"qaror\" \u2028\\"}):false
+tell	step	window.bitikViewer?window.bitikViewer(1700000000001,"step",-1):false
+tell	findEnd	window.bitikViewer?window.bitikViewer(1700000000001,"findEnd",null):false
+tell	typing	window.bitikViewer?window.bitikViewer(1700000000001,"typing",true):false
+tell	page	window.bitikViewer?window.bitikViewer(1700000000001,"page",12):false
+tell	row	window.bitikViewer?window.bitikViewer(1700000000001,"row","rot"):false
+tell	name	window.bitikViewer?window.bitikViewer(1700000000001,"name",{"as":"add","text":"Ijara"}):false
+tell	name	window.bitikViewer?window.bitikViewer(1700000000001,"name",{"as":"rename","text":""}):false
+tell	foot	window.bitikViewer?window.bitikViewer(1700000000001,"foot","pretty"):false
+tell	tab	window.bitikViewer?window.bitikViewer(1700000000001,"tab",2):false
+tell	read	window.bitikViewer?window.bitikViewer(1700000000001,"read",{"mode":"page"}):false
+tell	read	window.bitikViewer?window.bitikViewer(1700000000001,"read",{"step":1}):false
+tell	zoom	window.bitikViewer?window.bitikViewer(1700000000001,"zoom",0):false
+tell	answer	window.bitikViewer?window.bitikViewer(1700000000001,"answer",{"no":3,"value":"keep"}):false
+tell	undo	window.bitikViewer?window.bitikViewer(0,"undo",8):false
+tell	facts	window.bitikViewer?window.bitikViewer(1700000000001,"facts",null):false
+tell	leave	window.bitikViewer?window.bitikViewer(1700000000001,"leave",null):false
+play	one document after the other	facts 5 @pdf, loading		d=5 | title=qidiruv.pdf | rows=fav share with info | window=- | find=- | page=1 | full=false
+play	one document after the other	facts 5 @pdf		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	one document after the other	page 5 2 true		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=2 | full=false
+play	one document after the other	menu		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=menu | find=- | page=2 | full=false
+play	one document after the other	facts 6 @docx		d=6 | title=Ijara | rows=find land night fav name share with edit info | window=- | find=- | page=1 | full=false
+play	one document after the other	facts 5 @pdf		d=6 | title=Ijara | rows=find land night fav name share with edit info | window=- | find=- | page=1 | full=false
+play	one document after the other	page 5 3 true		d=6 | title=Ijara | rows=find land night fav name share with edit info | window=- | find=- | page=1 | full=false
+play	one document after the other	tapped 5		d=6 | title=Ijara | rows=find land night fav name share with edit info | window=- | find=- | page=1 | full=false
+play	one document after the other	closed		d=0 | title= | rows= | window=- | find=- | page=1 | full=false
+play	one document after the other	facts 6 @docx		d=0 | title= | rows= | window=- | find=- | page=1 | full=false
+play	one document after the other	facts 7 @pdf		d=7 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	facts that cannot be read	facts 5 @pdf		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	facts that cannot be read	menu		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=menu | find=- | page=1 | full=false
+play	facts that cannot be read	facts 5 @!cut off		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=menu | find=- | page=1 | full=false
+play	facts that cannot be read	facts 6 @!cut off		d=6 | title= | rows= | window=- | find=- | page=1 | full=false
+play	facts that cannot be read	menu		d=6 | title= | rows= | window=- | find=- | page=1 | full=false
+play	facts that cannot be read	leave	6 leave null	d=6 | title= | rows= | window=- | find=- | page=1 | full=false
+play	facts that cannot be read	facts 6 @docx		d=6 | title=Ijara | rows=find land night fav name share with edit info | window=- | find=- | page=1 | full=false
+play	find	facts 5 @pdf		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	find	openFind	5 find {"seq":1,"text":""}	d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=1 | page=1 | full=false
+play	find	typing true	5 typing true	d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=1 | page=1 | full=false
+play	find	tapped 5		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=1 | page=1 | full=false
+play	find	type qaror		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=1 | page=1 | full=false
+play	find	search	5 find {"seq":2,"text":"qaror"}	d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=2 | page=1 | full=false
+play	find	found 5 1 done 1 9		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=2 | page=1 | full=false
+play	find	found 5 2 busy 0 3		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=2 busy 0/3 | page=1 | full=false
+play	find	found 5 2 done 1 4		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=2 done 1/4 | page=1 | full=false
+play	find	enter	5 step 1	d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=2 done 1/4 | page=1 | full=false
+play	find	found 5 2 done 2 4		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=2 done 2/4 | page=1 | full=false
+play	find	back	5 typing false; 5 findEnd null	d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	find	found 5 2 done 3 4		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	find	facts 6 @docx		d=6 | title=Ijara | rows=find land night fav name share with edit info | window=- | find=- | page=1 | full=false
+play	find	openFind	6 find {"seq":3,"text":"qaror"}	d=6 | title=Ijara | rows=find land night fav name share with edit info | window=- | find=3 | page=1 | full=false
+play	full screen	facts 5 @pdf		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	full screen	menu		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=menu | find=- | page=1 | full=false
+play	full screen	tapped 5		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=menu | find=- | page=1 | full=false
+play	full screen	back		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	full screen	tapped 5	5 full true	d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	full screen	facts 6 @archive		d=6 | title=arxiv.zip | rows=find fav share with info | window=- | find=- | page=1 | full=true
+play	full screen	back	6 full false	d=6 | title=arxiv.zip | rows=find fav share with info | window=- | find=- | page=1 | full=true
+play	full screen	back	false	d=6 | title=arxiv.zip | rows=find fav share with info | window=- | find=- | page=1 | full=true
+play	full screen	facts 7 @entry		d=7 | title=oʻqing.txt | rows=find fav save edit info | window=- | find=- | page=1 | full=true
+play	what is not saved	facts 5 @sheet		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
+play	what is not saved	menu		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=menu | find=- | page=1 | full=false
+play	what is not saved	facts 5 @sheet, unsaved		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 1 close | find=- | page=1 | full=false
+play	what is not saved	menu		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 1 close | find=- | page=1 | full=false
+play	what is not saved	back	5 answer {"no":1,"value":"keep"}	d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
+play	what is not saved	facts 5 @sheet, unsaved		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
+play	what is not saved	facts 5 @sheet, unsaved again		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 2 edit | find=- | page=1 | full=false
+play	what is not saved	answer save	5 answer {"no":2,"value":"save"}	d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
+play	what is not saved	facts 5 @sheet, another file		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 3 open | find=- | page=1 | full=false
+play	what is not saved	facts 6 @pdf		d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	what is not saved	answer drop		d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	windows	facts 5 @docx		d=5 | title=Ijara | rows=find land night fav name share with edit info | window=- | find=- | page=1 | full=false
+play	windows	menu		d=5 | title=Ijara | rows=find land night fav name share with edit info | window=menu | find=- | page=1 | full=false
+play	windows	row name		d=5 | title=Ijara | rows=find land night fav name share with edit info | window=rename | find=- | page=1 | full=false
+play	windows	name Uy	5 name {"as":"rename","text":"Uy"}	d=5 | title=Ijara | rows=find land night fav name share with edit info | window=- | find=- | page=1 | full=false
+play	windows	menu		d=5 | title=Ijara | rows=find land night fav name share with edit info | window=menu | find=- | page=1 | full=false
+play	windows	row fav	5 row "unfav"	d=5 | title=Ijara | rows=find land night fav name share with edit info | window=- | find=- | page=1 | full=false
+play	windows	facts 6 @pdf		d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	windows	row fav		d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	windows	menu		d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=menu | find=- | page=1 | full=false
+play	windows	row fav		d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=add | find=- | page=1 | full=false
+play	windows	back		d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	windows	menu		d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=menu | find=- | page=1 | full=false
+play	windows	row rot	6 row "rot"	d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=menu | find=- | page=1 | full=false
+play	windows	row page		d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=page | find=- | page=1 | full=false
+play	windows	goTo 99	6 page 3	d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	windows	menu		d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=menu | find=- | page=1 | full=false
+play	windows	row info	6 facts null	d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=about | find=- | page=1 | full=false
+play	windows	row land		d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=about | find=- | page=1 | full=false
+play	the page begins anew, its clock set back	facts 900 @pdf		d=900 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	the page begins anew, its clock set back	started		d=0 | title= | rows= | window=- | find=- | page=1 | full=false
+play	the page begins anew, its clock set back	facts 5 @docx		d=5 | title=Ijara | rows=find land night fav name share with edit info | window=- | find=- | page=1 | full=false
+play	only the windows are native	facts 5 @pdf		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	only the windows are native	key 5 menu		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=menu | find=- | page=1 | full=false
+play	only the windows are native	row find	5 row "find"	d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	only the windows are native	key 5 find		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	only the windows are native	tapped 5	5 full true	d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	only the windows are native	facts 6 @archive		d=6 | title=arxiv.zip | rows=find fav share with info | window=- | find=- | page=1 | full=true
+play	only the windows are native	back	false	d=6 | title=arxiv.zip | rows=find fav share with info | window=- | find=- | page=1 | full=true

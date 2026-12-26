@@ -32,3 +32,17 @@ fun limitedName(name: String): String {
     val end = name.takeLast(NAME_MAX)
     return if (end[0].isLowSurrogate()) end.drop(1) else end          // never half of a character
 }
+
+/**
+ * A name as it may be shown: on one line, and without the characters that turn the direction of writing: with one of them "invoice\u202Efdp.exe" is read
+ * as "invoiceexe.pdf". The file itself keeps its name.
+ */
+fun shownName(name: String): String {
+    if (name.none(::isUnseen)) return name
+    val out = StringBuilder(name.length)
+    for (c in name) if (!isUnseen(c)) out.append(c) else if (c in "\t\n\u000B\u000C\r\u0085\u2028\u2029") out.append(' ')
+    return out.toString()
+}
+
+private fun isUnseen(c: Char) = c < ' ' || c in '\u007F'..'\u009F' || c == '\u2028' || c == '\u2029' ||
+    c in '\u202A'..'\u202E' || c in '\u2066'..'\u2069' || c == '\u200E' || c == '\u200F' || c == '\u061C'
