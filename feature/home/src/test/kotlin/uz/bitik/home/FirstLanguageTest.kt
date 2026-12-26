@@ -67,6 +67,20 @@ class FirstLanguageTest {
         p.on(HomeEvent.PickFile); assertEquals(listOf("pick"), p.phone.went)
     }
 
+    @Test fun `lists that cannot be made do not hold the window`() {
+        val broken = object : AbstractList<uz.bitik.rules.RecentFile>() { override val size get() = 1; override fun get(index: Int) = error("no") }
+        val p = new(nothing.copy(recent = broken)); assertTrue(p.now.language!!.ready)
+        p.on(LanguageEvent.Picked(Lang.EN)); p.on(LanguageEvent.Continue); assertNull(p.now.language); assertEquals(Lang.EN to Lang.EN, p.home.lang to p.now.settings.lang); assertEquals(1, p.phone.chosen)
+        // nor lists that take long, and the page under it does not speak the old language meanwhile
+        val slow = new(nothing.copy(recent = listOf(recentFile("a")))); slow.on(LanguageEvent.Picked(Lang.RU)); slow.stuck = true; slow.on(LanguageEvent.Continue)
+        assertNull(slow.now.language); assertEquals(Lang.RU to null, slow.home.lang to slow.home.lists); slow.stuck = false; slow.run(); assertEquals(listOf("a"), slow.recent())
+    }
+
+    @Test fun `the question is answered only when the language is on the disk`() {
+        val p = new(); p.store.isKept = false; p.on(LanguageEvent.Continue); assertNull(p.now.language); assertEquals(0, p.phone.chosen, "the next start asks, or finds it")
+        val next = new(p.store.library); assertNull(next.now.language); assertEquals(1, next.phone.chosen)
+    }
+
     @Test fun `on a scope that begins at once everything is there already`() {
         val p = Pretended(Books(recent = listOf(recentFile("a")), favourites = listOf(star("s"))), asksLanguage = true, atOnce = true) { store.gone += "old" }
         assertTrue(p.now.language!!.ready); p.on(LanguageEvent.Continue); assertEquals(listOf("a") to listOf("s"), p.recent() to p.shelf()); p.pass(10_000); assertEquals(emptyList(), p.phone.failures); assertEquals(1, p.phone.deleted.size)

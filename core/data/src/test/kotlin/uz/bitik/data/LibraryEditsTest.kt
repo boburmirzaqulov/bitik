@@ -83,6 +83,19 @@ class LibraryEditsTest {
         assertTrue(edits.forgetRecent("content://a")); assertNull(p.text(WebKeys.RECENT)?.takeIf { it != "[]" })
     }
 
+    /** What 3.12 copied from a page, as it was. */
+    private fun mirrored(key: String, text: String) {
+        p.kill(); val db = testDatabase(p.main)
+        MirrorStore({ db }, { 5 }) { place, e -> error("$place $e") }.snapshot("{" + JsonText.quote(key) + ":" + JsonText.quote(text) + "}")
+        db.close(); p.start()
+    }
+
+    @Test fun `an address that stood twice in what 3 12 copied stands there once, so that forgetting it once is enough`() {
+        mirrored(WebKeys.RECENT, list(fav("a", 3), fav("b", 2), fav("a", 1)))
+        assertEquals(list(fav("a", 3), fav("b", 2)), p.text(WebKeys.RECENT))
+        assertTrue(edits.forgetRecent("content://a")); assertEquals(list(fav("b", 2)), p.text(WebKeys.RECENT))
+    }
+
     @Test fun `a setting chosen before the page has spoken holds, also after a restart`() {
         p.set(WebSetting.FILE_PICTURES.key, "0"); p.set("bitik.theme", "light")          // as a page left them
         assertTrue(edits.set(WebSetting.FILE_PICTURES, "0") && edits.set(WebSetting.LANGUAGE, "en"))
@@ -90,6 +103,17 @@ class LibraryEditsTest {
         with(WebSetting.FILE_PICTURES.key to "1", "bitik.lang" to "uz", "bitik.theme" to "dark", WebKeys.RECENT to list(fav("a", 1)))
         assertEquals(listOf("0", "en", "dark"), listOf(WebSetting.FILE_PICTURES, WebSetting.LANGUAGE, WebSetting.THEME).map(p.store.library.value::setting))
         p.store.change("bitik.lang", "en", "ru"); assertEquals("ru", p.text("bitik.lang"), "and later the last one counts")
+    }
+
+    @Test fun `a page that changes a chosen setting takes the choice back`() {
+        assertTrue(edits.set(WebSetting.LANGUAGE, "en")); p.store.change("bitik.lang", "en", "ru")
+        with("bitik.lang" to "kaa"); assertEquals("kaa", p.text("bitik.lang"), "the page had the last word, and may have had one more since")
+    }
+
+    @Test fun `it is told whether a choice is on the disk`() {
+        p.onStep = { throw java.io.IOException("full") }
+        assertTrue(edits.set(WebSetting.LANGUAGE, "en")); assertFalse(edits.isKept(WebSetting.LANGUAGE))
+        p.onStep = {}; assertTrue(edits.isKept(WebSetting.LANGUAGE)); p.start(); assertEquals("en", p.text("bitik.lang"))
     }
 
     @Test fun `what somebody else did meanwhile stays`() {

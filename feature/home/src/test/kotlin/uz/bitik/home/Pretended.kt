@@ -69,6 +69,8 @@ internal class PretendedStore(books: Books) : HomeStore {
     override fun restore(removed: TakenOff) = (removed as Ticket).run { edit { copy(favourites = if (favourites.any { it.uri == favourite.uri }) favourites else favourites.toMutableList().apply { add(minOf(at, size), favourite) }) } }
     override fun forget(uri: String) = edit { copy(recent = recent.filter { it.uri != uri }) }
     var choices = 0
+    var isKept = true
+    override fun languageIsKept(): Boolean { onCall(); return isKept }
     override fun choose(choice: Choice) = edit {
         choices++
         copy(settings = when (choice) {
@@ -107,16 +109,18 @@ internal class PretendedPhone : HomeHost {
     var kept: (String) -> Kept = { Kept.File(it, FileFacts("$it.pdf", "application/pdf", 1000), false) }
     /** What a call that takes time waits for. */
     var wait: CompletableDeferred<Unit>? = null
+    /** What the phone's side ends with instead of an answer. */
+    var stops: Throwable? = null
 
     private fun go(what: String): Boolean { if (comes) went += what; return comes }
     override fun pickFile() = go("pick")
     override fun newDocument() = go("new")
-    override suspend fun open(uri: String, favouriteId: String?): Boolean { wait?.await(); return uri !in gone && go("open $uri $favouriteId") }
+    override suspend fun open(uri: String, favouriteId: String?): Boolean { wait?.await(); stops?.let { throw it }; return uri !in gone && go("open $uri $favouriteId") }
     override fun openPrivacyPolicy() = go("privacy")
     override fun openLicences() = go("licences")
     override suspend fun look(uri: String): FileFacts? { wait?.await(); return if (uri in gone) null else FileFacts("$uri.pdf", "application/pdf", 1000) }
-    override suspend fun keep(uri: String): Kept { wait?.await(); return kept(uri) }
-    override suspend fun available(uris: List<String>): List<Boolean>? { asked++; return uris.map { it !in gone } }
+    override suspend fun keep(uri: String): Kept { wait?.await(); stops?.let { throw it }; return kept(uri) }
+    override suspend fun available(uris: List<String>): List<Boolean>? { asked++; stops?.let { throw it }; return uris.map { it !in gone } }
     override fun deleteCopy(uri: String) { deleted += uri }
     override suspend fun diagnostics(lang: Lang, theme: ThemeChoice) = Diagnostics(Diagnostics.AppAndPhone("3.13.0", 1, "16", 36, "x", "y", null, null, "uz"), Diagnostics.Look(lang, 411, 891, 2.6f, false, theme, 1f, 1f), NOON, TimeZone.getTimeZone("UTC"), List(journals) { JournalEntry(NOON, where = "x", error = "y") })
     override fun clearJournals() { journals = 0 }

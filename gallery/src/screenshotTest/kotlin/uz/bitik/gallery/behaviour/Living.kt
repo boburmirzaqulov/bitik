@@ -110,8 +110,17 @@ internal class Living(private val of: View, private val width: Int, private val 
         touch(MotionEvent.ACTION_DOWN, down, at); between(); touch(MotionEvent.ACTION_UP, down, at)
     }
 
-    private fun touch(what: Int, down: Long, at: Offset) {
-        val event = MotionEvent.obtain(down, down + if (what == MotionEvent.ACTION_DOWN) 0 else 20, what, at.x, at.y, 0)
+    /** A finger that draws the page along, and holds still before it lets go. */
+    fun drag(from: Offset, to: Offset) {
+        val down = SystemClock.uptimeMillis()
+        touch(MotionEvent.ACTION_DOWN, down, from)
+        for (i in 1..10) { touch(MotionEvent.ACTION_MOVE, down, from + (to - from) * (i / 10f), i * 20L); frame() }
+        for (i in 11..20) touch(MotionEvent.ACTION_MOVE, down, to, i * 20L)
+        touch(MotionEvent.ACTION_UP, down, to, 420); run(320)
+    }
+
+    private fun touch(what: Int, down: Long, at: Offset, after: Long = if (what == MotionEvent.ACTION_DOWN) 0 else 20) {
+        val event = MotionEvent.obtain(down, down + after, what, at.x, at.y, 0)
         view.dispatchTouchEvent(event)
         event.recycle()
         settle()

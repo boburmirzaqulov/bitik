@@ -156,14 +156,14 @@ internal fun LanguagePanel(label: String, choices: List<LanguageChoice>, chosen:
 
 /** The same rows as a part of a page: a card as wide as there is room, without a shadow, which does not scroll by itself. */
 @Composable
-fun LanguageCard(choices: List<LanguageChoice>, chosen: Int, onChoose: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun LanguageCard(choices: List<LanguageChoice>, chosen: Int, onChoose: (Int) -> Unit, modifier: Modifier = Modifier, ofChosen: Modifier = Modifier) {
     val colors = BitikTheme.colors
     val shape = BitikTheme.shapes.languageMenu
     val padding = BitikDimens.dialog.languageMenuPadding
     val told = remember { ExactHeight() }
     Box(modifier.inPixelRows(told).fillMaxWidth().selectableGroup().background(colors.chrome, shape).border(BitikTheme.hairline, colors.line, shape).borderRoom()) {
         PixelRows(Modifier.fillMaxWidth().padding(horizontal = padding), top = padding, bottom = padding, told = told) {
-            choices.forEachIndexed { i, it -> LanguageRow(it, i == chosen, { onChoose(i) }, Modifier) }
+            choices.forEachIndexed { i, it -> LanguageRow(it, i == chosen, { onChoose(i) }, if (i == chosen) ofChosen else Modifier) }
         }
     }
 }
