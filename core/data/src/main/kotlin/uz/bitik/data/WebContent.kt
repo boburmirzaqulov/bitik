@@ -3,7 +3,7 @@ package uz.bitik.data
 import uz.bitik.rules.extensionOf
 import uz.bitik.rules.foldForSearch
 
-/** The localStorage keys that are copied: these and no others, the same list as KEYS in web/mirror.js (the tests compare them). */
+/** The localStorage keys that are kept here: these and no others, the same list as KEYS in web/store.js (the tests compare them). */
 internal object WebKeys {
     const val RECENT = "bitik.recent.v1"
     const val FAVOURITES = "bitik.fav.v1"
@@ -18,9 +18,8 @@ internal object WebKeys {
     val KEPT: Set<String> = setOf(RECENT, FAVOURITES, POSITIONS)
 
     /**
-     * The longest text that is taken, in UTF-16 units: 1 MB, as MAX in web/mirror.js. The page writes some 50 KB at
-     * most (favourites have no limit of their own, but this is well over a thousand). At 3 bytes a unit in UTF-8 it still
-     * fits into the 2 MB in which Android reads a row.
+     * The longest text that goes into one row, in UTF-16 units: 1 MB. At 3 bytes a unit in UTF-8 it still fits into the 2 MB in which
+     * Android reads a row. A list may be longer, up to LibraryStore.MAX_LENGTH: its records have rows of their own.
      */
     const val MAX_TEXT = 512 * 1024
 }

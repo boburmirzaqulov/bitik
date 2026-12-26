@@ -43,7 +43,7 @@ internal class StoreFiles(
     }
 
     private fun read(facts: Map<String, Long>, load: (key: String) -> String?): Main {
-        val snapshot = facts[MirrorStore.LAST_SNAPSHOT] ?: 0
+        val snapshot = facts[LAST_SNAPSHOT] ?: 0
         val source = facts[SOURCE]?.let { it == snapshot }
         val keys = WebKeys.ALL.associateWith { key ->
             val text = load(key); val sum = facts["sum:$key"]; val revision = facts["rev:$key"]
@@ -51,7 +51,7 @@ internal class StoreFiles(
             if (source == true && facts[WHOLE] == 1L && text == null && sum == null && revision == null) Found(Value(0, null), null)
             else Found(revision?.let { Value(it, text) }?.takeIf { sum == sum(key, it) }, text, sum)
         }
-        val kept = WebKeys.KEPT.mapNotNull { key -> load(key + MirrorStore.BESIDE)?.let { key to it } }.toMap()
+        val kept = WebKeys.KEPT.mapNotNull { key -> load(key + BESIDE)?.let { key to it } }.toMap()
         return Main(keys, source, before(load(BEFORE)), kept, snapshot)
     }
 
@@ -62,7 +62,7 @@ internal class StoreFiles(
      */
     fun write(values: Map<String, Value>, isSource: Boolean, before: BeforeTheMove, whole: Boolean, strange: Map<String, String> = emptyMap()) {
         val changes = values.map { (key, v) -> ContentChange.between(key, dao.load(key), v.text?.let { content(key, it) }) } +
-            (if (isSource) (WebKeys.KEPT.map { it + MirrorStore.BESIDE } + BEFORE).map { ContentChange(it, null) } else listOf(ContentChange(BEFORE, ValueRow(BEFORE, text(before), false)))) +
+            (if (isSource) (WebKeys.KEPT.map { it + BESIDE } + BEFORE).map { ContentChange(it, null) } else listOf(ContentChange(BEFORE, ValueRow(BEFORE, text(before), false)))) +
             strange.map { (key, text) -> StoredText.of(text.take(WebKeys.MAX_TEXT)).let { ContentChange(key + UNREAD, ValueRow(key + UNREAD, it.stored, it.quoted)) } }
         val facts = values.flatMap { (key, v) -> listOf(InfoRow("rev:$key", v.revision), InfoRow("sum:$key", sum(key, v))) } +
             (if (whole) listOf(InfoRow(WHOLE, 1)) else emptyList()) + strange.keys.map { InfoRow("unread:$it", clock()) }
@@ -224,6 +224,10 @@ internal class StoreFiles(
         private const val ASK_THE_PAGE = -1L
         private const val BEFORE = "#before"
         const val UNREAD = "#unread"
+        /** Written by 3.11 and 3.12, whose database only followed the page: when a page last sent everything it had, */
+        const val LAST_SNAPSHOT = "lastSnapshot"
+        /** and, added to a list's key, the last whole text of a list that was damaged or lost since. */
+        const val BESIDE = "#kept"
         private const val TOGETHER = "1 together"
 
         fun sum(key: String, v: Value): Long = digest("$key ${v.revision} " + if (v.text == null) "" else "=" + v.text).toULong(16).toLong()

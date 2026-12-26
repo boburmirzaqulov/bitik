@@ -87,7 +87,7 @@ class LibraryStoreTest {
         p.start()
         assertTrue(p.moved()); assertEquals(answer, p.store.library.value.values)
         p.store.move(null)
-        val db = testDatabase(p.main); assertNull(db.mirror().load(WebKeys.FAVOURITES + MirrorStore.BESIDE), "used up"); db.close()
+        val db = testDatabase(p.main); assertNull(db.mirror().load(WebKeys.FAVOURITES + StoreFiles.BESIDE), "used up"); db.close()
     }
 
     @Test fun `what was done before the page spoke holds, also after a restart`() {

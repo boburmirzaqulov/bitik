@@ -10,11 +10,10 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 
 /**
- * The app's native store. Version 1 shadows the web app's localStorage (see Tables.kt and MirrorStore).
+ * The app's native store, read and written by StoreFiles. Version 1 was made to follow the web app's localStorage (see Tables.kt).
  *
  * A new version: raise [VERSION], add its migration to [MIGRATIONS], build (Room writes schemas/<version>.json: commit
- * it) and extend MigrationTest. There is no destructive fallback on purpose, although the mirror could be filled again:
- * from step two on this is the only copy of the user's data, and a fallback left behind would delete it silently.
+ * it) and extend MigrationTest. There is no destructive fallback on purpose: this is the user's data.
  */
 @Database(
     entities = [RecentRow::class, FavouriteRow::class, PositionRow::class, ThumbnailRow::class, ValueRow::class, InfoRow::class],
@@ -23,7 +22,6 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 )
 internal abstract class BitikDatabase : RoomDatabase() {
     abstract fun mirror(): MirrorDao
-    abstract fun library(): LibraryDao
 
     companion object {
         const val VERSION = 1
@@ -48,20 +46,18 @@ internal abstract class BitikDatabase : RoomDatabase() {
          * gives no rules, and then everything the app stores is backed up (and moved to a new phone) except the cache
          * folders and getNoBackupFilesDir(). The WebView's storage is app_webview in the same data folder, so
          * localStorage is included today. The database holds the same facts and is treated the same: it is restored
-         * together with localStorage, and if the two were saved at different moments, the snapshot at the first page
-         * start puts that right. In no_backup the user would lose the lists on a new phone once step two makes this
-         * the only copy.
+         * together with localStorage and the second file, and if they were saved at different moments, the revisions say which is newer.
+         * In no_backup the user would lose the lists on a new phone.
          */
         const val FILE = "bitik.db"
 
         /**
          * The answer to a damaged database file is to delete it, in Android's default handler as in Room's
-         * (SupportSQLiteOpenHelper.Callback.onCorruption): the next open finds an empty one. While this is a shadow that is harmless, the next page start fills it again.
-         * [keepDamaged]: it stays, and LibraryStore sets it aside: there it is the source.
+         * (SupportSQLiteOpenHelper.Callback.onCorruption). Here it stays, and LibraryStore sets it aside.
          */
-        fun open(context: Context, file: String = FILE, keepDamaged: Boolean = false): BitikDatabase =
+        fun open(context: Context, file: String = FILE): BitikDatabase =
             Room.databaseBuilder(context, BitikDatabase::class.java, file).addMigrations(*MIGRATIONS)
-                .apply { if (keepDamaged) openHelperFactory(::keepingHelper) }.build()
+                .openHelperFactory(::keepingHelper).build()
 
         private fun keepingHelper(c: SupportSQLiteOpenHelper.Configuration) = FrameworkSQLiteOpenHelperFactory().create(
             SupportSQLiteOpenHelper.Configuration.builder(c.context).name(c.name).callback(KeepingCallback(c.callback)).build(),

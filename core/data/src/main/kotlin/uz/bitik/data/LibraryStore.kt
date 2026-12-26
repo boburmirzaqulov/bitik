@@ -333,7 +333,7 @@ class LibraryStore internal constructor(
             val worker = Executors.newSingleThreadScheduledExecutor { work ->
                 Thread(work, "bitik-store").apply { isDaemon = true }
             }
-            val files = StoreFiles(app.getDatabasePath(name), File(app.filesDir, "$name.copy"), File(app.noBackupFilesDir, "$name.aside"), { BitikDatabase.open(app, it.path, keepDamaged = true) }, ::PhonePlainFile)
+            val files = StoreFiles(app.getDatabasePath(name), File(app.filesDir, "$name.copy"), File(app.noBackupFilesDir, "$name.aside"), { BitikDatabase.open(app, it.path) }, ::PhonePlainFile)
             return LibraryStore(files, { ms, work -> worker.schedule(work, ms, TimeUnit.MILLISECONDS) }, System::currentTimeMillis, onFailure)
                 .also { store -> worker.execute { store.load(); Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) } }          // the first page waits for the reading; the writing after it waits for the page
         }

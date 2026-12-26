@@ -7,8 +7,8 @@ import androidx.room.Query
 import androidx.room.Transaction
 
 /**
- * Everything the mirror reads and writes, blocking: it is only called on the mirror's own thread. No decisions are made
- * here; what a record means is WebMapper's business, what changed is MirrorStore's.
+ * Everything the store reads and writes, blocking. No decisions are made here; what a record means is WebMapper's business,
+ * what changed is ContentChange's.
  */
 @Dao
 internal abstract class MirrorDao {
