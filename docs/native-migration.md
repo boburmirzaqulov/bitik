@@ -389,16 +389,25 @@ ikki marta gapirgan tartiblar oddiy sinovda koʻriladi (`FrontTest`, 3000 ta tas
 13 dan esa u bizniki bilan yonma-yon turadi va qaysi biri oldin yozilgani natijani hal qiladi. `StartTest.nobodyElseTakesBack` buni bizning sinflarda ushlaydi. Compose ning
 oynalari (dialog, menyu) alohida oyna: Back avval ularga boradi.
 
-**Yoqish.** Native bosh sahifa oʻchirilgan. Uni `no_backup/home.native` fayli yoqadi (`HomeLook.kt`), ilovada bu faylni hech narsa yaratmaydi: hozircha faqat emulyator sinovlari.
-`shared_prefs` da emas, chunki u yerdagi fayl yangi oʻrnatilgan ilovani «yangi emas» qilib qoʻyadi (`Install`). Koʻrinadigan qator va oʻzi vebga qaytishi — 2.10.
+**Yoqish.** Native bosh sahifa hammada yoqilgan. Eskisini `no_backup` dagi ikki fayl qaytaradi (`HomeLook.kt`, keyingi boʻlim). `shared_prefs` da emas, chunki u yerdagi fayl yangi
+oʻrnatilgan ilovani «yangi emas» qilib qoʻyadi (`Install`) va zaxira bilan boshqa telefonga oʻtadi.
 
 Foydalanuvchi uchun boshqa hech narsa oʻzgarmaydi: tartib, yozuvlar, bosib turish, qidiruv, saralash, vazifalar roʻyxatidagi koʻrinish.
 
 ### Eski bosh sahifaga qaytish
 
 Veb bosh sahifa yana bitta versiya paketda turadi. **Qaytish faqat koʻrinishni almashtiradi, manbani emas**: ikkala bosh sahifa ham bitta ombordan
-oʻqiydi va unga yozadi (`store.js`), shuning uchun ular bir-biridan uzoqlasha olmaydi. Yoqish — Diagnostikadagi bitta qator, ikkala
-koʻrinishda ham bor. Native bosh sahifa ketma-ket ikki marta ochilishda xato bilan yopilsa, ilova oʻzi vebga oʻtadi va jurnalga yozadi.
+oʻqiydi va unga yozadi (`store.js`), shuning uchun ular bir-biridan uzoqlasha olmaydi.
+
+- **Foydalanuvchi oʻzi.** Diagnostika oynasida «Eski boş sahifa» tugmasi, eskisining Diagnostikasida «Yangi boş sahifa» (`Bridge.newHome`). Ekran darhol qayta yaraladi, tanlov `home.old`
+  fayli bilan yangilanishdan keyin ham turadi.
+- **Ilovaning oʻzi.** Native bosh sahifa ochilayotganda (birinchi 10 soniya, undan biror narsa ochilguncha yoki ilovadan chiqilguncha) ilova xato bilan yopilsa, keyingi ochilishda eskisi chiqadi:
+  Sozlamalarga yetib boʻlmaydigan sahifa odamni qamab qoʻymasin. `home.failed` ichida versiya raqami bor, keyingi versiya yana nativeʼdan boshlaydi. Jurnalda `the native home page failed as it came up`
+  qatori qoladi. WebView yaratilmagani uchun yopilsa, oʻtilmaydi: eskisi busiz umuman ishlamaydi. Bitta yopilish yetarli, chunki qaytishning zarari yoʻq.
+- **Nimani ushlamaydi:** qotib qolish (ANR), tizim kutubxonasidagi yopilish va xatosiz boʻsh ekran. U paytda Java kodi ishlamaydi, belgi qoʻyilmaydi.
+- Native sahifa yaratilayotganda xato ushlansa (`PhoneHome.open`), eskisi shu zahoti chiqadi, keyingi ochilish yana nativeʼdan boshlaydi.
+
+Bir versiyadan keyin (3.15) olib tashlanadi: `HomeLook`, ikkala tugma va ularning soʻzlari, `Bridge.newHome`, sahifadagi bosh sahifa va Sozlamalar.
 
 ### Modullar
 
@@ -443,7 +452,7 @@ Qoidalari Android sinflariga bogʻlanmagan, iOS da ham shu mantiq kerak boʻladi
 | Ombor manba boʻlmaguncha birinchi ochilishda sahifa kam xotirali telefonda ham yaratiladi (`isLowRamDevice`) | Koʻchirish hech qachon boʻlmaydi, nusxalar oʻchirilmaydi, salomlashuv chiqmaydi |
 | `isNew` = `StoreHost.install(…)?.isFirstStart`: `Install` WebView va ombordan oldin hal qiladi | Fayli bor odamga salomlashuv yoki 10 soniya boʻsh sahifa |
 | Til oynasi: `HomeStart.asksLanguage` = `install.asks`; `HomeStart.lang` va `HomeHost.phoneLanguage()` `StoreHost.phoneLanguage` dan; `HomeHost.languageIsChosen()` = `install.answered()` | Oyna chiqmaydi, har safar chiqadi yoki boshqa tilni tanlab turadi |
-| Veb bosh sahifa koʻrsatilsa (native oʻchirilgan yoki ochilmagan), `install.answered()` chaqiriladi: u yerda oyna yoʻq | Shu versiyaning oʻzida native sahifa keyin yoqilsa, ilovani ishlatib yurgan odamga oyna chiqadi (yangilanishda chiqmaydi) |
+| Veb bosh sahifa koʻrsatilsa (eskisi tanlangan yoki native ochilmagan), `install.answered()` chaqiriladi (`StoreHost.languageIsNotAsked`): u yerda oyna yoʻq | Shu versiyaning oʻzida native sahifa keyin yoqilsa, ilovani ishlatib yurgan odamga oyna chiqadi (yangilanishda chiqmaydi) |
 | `AppState.language` bor paytda ikkala ekran oʻrniga `LanguageScreen` chiziladi (`AppToasts` ichida); boshqa ilovadan kelgan hujjat uning ustida ochiladi; `back()` `false` desa, ilovadan chiqiladi | Oynasiz boʻsh sahifa; hujjat oynani kutib qoladi |
 | Sana, vaqt, mintaqa va til oʻzgarganda `phoneChanged()` | Kechagi fayllar «Bugun» ostida |
 | `removedInDocument`: `left` hech kim oʻzgartirmaydigan soatdan (`elapsedRealtime`), sahifaning oʻz bildirishnomasi yashiriladi | Muddati uzun yoki ikkita «Qaytariş» |
@@ -517,8 +526,8 @@ Har bir qadam ishlaydigan ilova qoldiradi va alohida koʻrib chiqiladi.
 | 2.6 | Bosh sahifa ekrani, nom berish va amallar oynasi (sinov holati bilan) — tayyor: `:feature:home` | 2.2 | Butun ekran parity, `LargeTextCheck` |
 | 2.7 | Sozlamalar, til menyusi, Diagnostika — tayyor: `:feature:home`; jurnal nusxasi 2.5 da | 2.2, jurnal uchun 2.5 | Shu; Diagnostika matni — `tests/fixtures/diag.tsv` |
 | 2.8 | `HomeModel` va amallar: ochish, qoʻshish, nom, olib tashlash va qaytarish, tekshirish, rasmlar; yangi foydalanuvchiga til oynasi — tayyor: `:feature:home` | 2.3, 2.6 | Birlik sinovlari, model haqiqiy ombor ustida (`LibraryHomeStoreTest`); oynaning rasmlari va `LanguageBehaves` (vebda bunday oyna yoʻq) |
-| 2.9 | Hammasi `MainActivity` da birlashadi, «sahifa yoʻq boʻldi» joyi bilan; standart holatda oʻchirilgan (tayyor) | 2.4, 2.7, 2.8 | `FrontTest`, `StartTest`, `tests/nativehome.test.js`; emulyatorda `native.test.js` (API 35): til oynasi, Sozlamalar, hujjat, burish, jarayon oʻlimi, chizuvchi jarayon oʻlimi, hujjatda olib tashlab bosh sahifada qaytarish, muharrirda matn bilan fonga oʻtish, sahifa tayyor boʻlmasdan fayl va Back; `oldest.test.js` (API 24): Back, menyu, oyna, shrift |
-| 2.10 | Native bosh sahifa yoqiladi, eskisiga qaytish; TalkBack yozuvlari, jarayon oʻlimi, API 24 da native ekranlar | 2.9 | API 35 va 24; 3.13.0 ni oʻtkazib yuborgan yangilanish: 3.12.4 dan va 3.11.0 dan eskisidan toʻgʻridan-toʻgʻri |
+| 2.9 | Hammasi `MainActivity` da birlashadi, «sahifa yoʻq boʻldi» joyi bilan; standart holatda oʻchirilgan edi (tayyor) | 2.4, 2.7, 2.8 | `FrontTest`, `StartTest`, `tests/nativehome.test.js`; emulyatorda `native.test.js` (API 35): til oynasi, Sozlamalar, hujjat, burish, jarayon oʻlimi, chizuvchi jarayon oʻlimi, hujjatda olib tashlab bosh sahifada qaytarish, muharrirda matn bilan fonga oʻtish, sahifa tayyor boʻlmasdan fayl va Back; `oldest.test.js` (API 24): Back, menyu, oyna, shrift |
+| 2.10 | Native bosh sahifa yoqildi, eskisiga qaytish; jarayon oʻlimi, API 24 da native ekranlar (tayyor, qurilma ssenariylari CIʼda oʻtadi) | 2.9 | `HomeLookTest`; `native.test.js`: eskisiga va qaytadan yangisiga, eskisidan boshlagan odamdan til soʻralmasligi, ochilishda yopilish (`am crash`), sekin javob beradigan ilova fayli; `upgrade.test.js`: 3.12.5 dan va omborsiz (3.11.0 dan eski) maʼlumotdan toʻgʻridan-toʻgʻri nativeʼga, tanlangan til va mavzu bilan; `smoke.test.js` va `oldest.test.js`: endi native bosh sahifa bilan, eskisi uchun alohida ssenariylar |
 | 2.11 | Oʻlchovlar solishtiriladi, telefonda sinov → **3.14.0** | 2.10 | Quyidagi sonlar |
 
 Parallel: 2.1, 2.2; keyin 2.3, 2.5a, 2.6; keyin 2.5, 2.7, 2.8; 2.4 — 3.13.0 dan keyin. `MainActivity` ga tegadigan qadamlar (2.1, 2.5a, 2.5, 2.4, 2.9)
@@ -543,12 +552,12 @@ egasining telefonidagi natija shundan olinadi.
 | WebView papkasi hamma ishlab chiqaruvchida bir xil nomda ekani | Bilib boʻlmaydi: shuning uchun qaror unga tayanmaydi, papka faqat kutmaslik uchun qaraladi |
 | WebView yoʻq qilinganda muharrir va boshlangan ishlar yoʻqolmasligi | 2.9, `native.test.js`, API 35 da xotira soʻralgan ssenariy (`am send-trim-memory`) |
 | Native bosh sahifa va WebView almashganda miltillash yoʻqligi, klaviatura va chetki boʻshliqlar, haqiqiy telefonda | 2.10 va 2.11, telefon (emulyator sinovlari ekranda nima borligini koʻradi, orada nima chaqnaganini emas) |
-| Dialog va menyuning haqiqiy oynasi: qorongʻilashishi, oʻlchami, chetki boʻshliqlari, klaviatura (rasmlarda ular ekranning ichida chiziladi); TalkBack | 2.10, emulyator va telefon |
+| Dialog va menyuning haqiqiy oynasi: qorongʻilashishi, oʻlchami, chetki boʻshliqlari, klaviatura (rasmlarda ular ekranning ichida chiziladi); TalkBack ovoz bilan (nomlar emulyator sinovlarida koʻrinadi) | 2.11, telefon |
 
 ### Loyiha egasi hal qiladigan savollar (2-bosqich)
 
 1. Ikki reliz: avval 3.13.0 (faqat maʼlumot, koʻrinish oʻzgarmaydi), keyin 3.14.0 (native bosh sahifa). Tavsiya: ha.
-2. «Eski bosh sahifa» qatori Diagnostikada turadi va bir versiyadan keyin olib tashlanadi. Tavsiya: ha.
+2. «Eski boş sahifa» tugmasi Diagnostikada turadi va bir versiyadan keyin olib tashlanadi. Tavsiya: ha.
 3. APK 8 MB dan oshsa, chegarani 8,5 MB ga koʻtarish. Tavsiya: faqat haqiqiy yigʻish oshsa.
 
 ## Bosqich qachon tugagan hisoblanadi
