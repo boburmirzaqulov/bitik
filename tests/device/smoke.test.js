@@ -120,6 +120,32 @@ scenario('a file shared to Bitik (SEND) is shown', async () => {
   await d.waitResumed(OPEN);
 });
 
+/* The page alone is tested in tests/web/unsaved.test.js. Here the second file really comes to the screen that shows the table, and that screen, which had covered the
+   page for the new file, shows the table again. */
+scenario('one more file sent to a table with an unsaved change: it is asked first; "Bekor qiliş" keeps the table, "Saqlamasdan çiqiş" opens the file', async () => {
+  const question = ui('Jadvaldagi özgarişlar saqlanmagan.'), leave = ui('Saqlamasdan çiqiş'), stay = ui('Bekor qiliş');
+  const tapOn = async (what, label, ready = () => true) => { const s = await d.waitScreen(what, s => s.onScreen(s.find(label)) && ready(s)); d.tap(s, s.find(label)); };
+  const changed = s => s.has('jadval.csv') && s.has('olma') && s.has('9999') && !s.has(question) && !s.has('OK');
+  d.sendFromCaller('jadval.csv', { action: 'send' });
+  await tapOn('the table, and its button', ui('Tahrirlaş'), s => s.has('jadval.csv') && s.has('4711'));
+  await tapOn('the table while it is edited', '4711', s => s.has(ui('Tugatiş')));
+  await d.waitScreen('the field of the cell', s => s.onScreen(s.find('OK')));
+  d.sh('input text 9999');                            // what was in the field is selected
+  await tapOn('the new value in the field', 'OK', s => s.has('9999'));
+  await d.waitScreen('the changed table, and no keyboard', s => changed(s) && !s.keyboard);
+  for (const answer of [stay, leave]) {
+    d.sendFromCaller('qidiruv.txt', { action: 'send', over: true });
+    await tapOn('the question over the table', answer, s => s.has(question));
+    if (answer === stay) await d.waitScreen('the table with its change', changed);
+  }
+  const s = await d.waitScreen('the new file', TXT);
+  assert.ok(!s.has(question));
+  await d.waitResumed(OPEN);
+  assert.equal(d.creations('OpenActivity'), 1, 'one screen got all the files');
+  d.back();
+  await d.waitResumed(CALLER);
+});
+
 scenario('Back from a file opened by another app returns to that app', async () => {
   d.sendFromCaller('qidiruv.pdf');
   await d.waitScreen('the PDF in the viewer', PDF);

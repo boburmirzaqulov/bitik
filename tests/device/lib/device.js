@@ -267,8 +267,11 @@ function density() {
 /* ---------------- handing files to the app ---------------- */
 
 /** The test caller app (tests/device/caller) sends a bundled sample to Bitik with a read grant, from its own task.
- *  It is started with the launcher's intent (extras aside), so its launcher icon later resumes this same task. */
-function sendFromCaller(file, { action = 'view', source = 'files', persist = false, long = 0 } = {}) {
+ *  It is started with the launcher's intent (extras aside), so its launcher icon later resumes this same task.
+ *  over: the caller lives on, and the screen of Bitik that is over it gets this file too, as a new intent. For that a second screen of the caller comes up in the
+ *  same task (without the launcher's category it is not the same intent, which would only bring the task to the front) and is closed by Android as it sends. */
+function sendFromCaller(file, { action = 'view', source = 'files', persist = false, long = 0, over = false } = {}) {
+  if (over) return sh(`am start -a android.intent.action.MAIN -n ${CALLER} --es file ${file} --es action ${action} --es source ${source} --ez over true`);
   forceStop(CALLER_PKG);
   return sh(`am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${CALLER} --es file ${file} --es action ${action} --es source ${source} --ez persist ${persist}${long ? ' --ei long ' + long : ''}`);
 }
