@@ -267,9 +267,17 @@ private class Moved {
 
 /** As wide as the pill really is, and the [pill] in it, a part of a pixel beside. */
 @Composable
-private fun MovedLayout(moved: Moved, modifier: Modifier, pill: @Composable () -> Unit) = Layout(pill, modifier) { (it), constraints ->
-    val placed = it.measure(constraints.copy(minWidth = 0, minHeight = 0))
-    layout(constraints.constrainWidth(moved.width), constraints.constrainHeight(placed.height)) { if (moved.by == 0f) placed.place(0, 0) else placed.placeWithLayer(0, 0) { translationX = moved.by } }
+private fun MovedLayout(moved: Moved, modifier: Modifier, pill: @Composable () -> Unit) = Layout(pill, modifier, remember(moved) { MovedPolicy(moved) })
+
+/** Who asks for its size is answered by the pill: [Moved] is written only when that is measured, and an answer from it was "no width at all". */
+private class MovedPolicy(private val moved: Moved) : MeasurePolicy {
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val placed = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        return layout(constraints.constrainWidth(moved.width), constraints.constrainHeight(placed.height)) { if (moved.by == 0f) placed.place(0, 0) else placed.placeWithLayer(0, 0) { translationX = moved.by } }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int = measurables.single().minIntrinsicWidth(height)
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int = measurables.single().maxIntrinsicWidth(height)
 }
 
 private val PillMotion = tween<Float>(BitikMotion.toggleMs, easing = BitikMotion.ease)
@@ -314,7 +322,8 @@ private class ReaderLayout(private val wide: List<Float>, private val sizeOpen: 
 
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val frame = frame()
-        val room = if (constraints.hasBoundedWidth) constraints.maxWidth - BitikDimens.Viewer.readerPillWidthInset.toPx() - 2 * frame else Float.MAX_VALUE
+        // a window can be narrower than what is kept free beside the pill (split screen): less than no room is an exception, and the app closes
+        val room = if (constraints.hasBoundedWidth) (constraints.maxWidth - BitikDimens.Viewer.readerPillWidthInset.toPx() - 2 * frame).coerceAtLeast(0f) else Float.MAX_VALUE
         val put = readerPlaces(wide, room, beforeAa(), wraps = !sizeOpen)
         val across = put.wide + 2 * frame
         val high = put.high + 2 * frame

@@ -608,15 +608,15 @@ Hammasining holati sahifada (`web/index.html`): `cur` (ochiq hujjat), `menuEl`, 
 | Tahrirlash tugmasi («Tahrirlaş», jadvalda «Saqlaş») | docx, doc, rtf, odt, matn (JSON emas), html, jadval, csv | shu, `ViewerEdit` | native, 3.6 |
 | Surat ustidagi ikki tugma, qora fon | rasm; ochilmasa oddiy panelga qaytadi | `ViewerPhotoBar`, parityʼda faqat tugmasi | native, 3.6 |
 | ⋮ menyusi | hammasida, qatorlari quyida | `MenuSheet`, `MenuRow`, `MenuMotion` | native, 3.6 |
-| Qidiruv paneli: maydon, «3 / 17», oldingi, keyingi, yopish | pdf, Word turlari, slaydlar, jadval, matn, html kodi, visio, xps, arxiv | **yoʻq** (`SearchField` — bosh sahifaniki, boshqa) | native, 3.6 |
+| Qidiruv paneli: maydon, «3 / 17», oldingi, keyingi, yopish | pdf, Word turlari, slaydlar, jadval, matn, html kodi, visio, xps, arxiv | `FindBar`, parity bor (`SearchField` — bosh sahifaniki, boshqa) | native, 3.6 |
 | Sahifa belgisi «7 / 12» | pdf | `PagePill` | native, 3.6 |
-| «Sahifaga ötiş», «Fayl haqida» | pdf; hammasida | **yoʻq** (`TitledDialog`, `DialogButtons` bor) | native, 3.6 |
+| «Sahifaga ötiş», «Fayl haqida» | pdf; hammasida | `PageDialog`, `FactsDialog`, parity bor | native, 3.6 |
 | Nom berish (qoʻshish, qayta nomlash) | hammasida | `NameDialog` | native, 3.6 |
 | Bildirishnomalar | hammasida | `BitikToast`, `ToastHost` | native, 3.6 |
-| «Saqlanmagan» savoli, uch tugma | jadval, csv | **yoʻq** | native, 3.7 |
-| Pastki panel: Çiroyli / Asl, Qatorni öraş, Nusxa; Sahifa / Kod | matn, JSON; html | **yoʻq** | native, 3.7 |
-| Varaqlar qatori | ikki va undan koʻp varaqli jadval | **yoʻq** | native, 3.7 |
-| Öqiş / Sahifa va Aa | docx; doc da (Word saqlagan HTML ham) faqat Aa | **yoʻq** | native, 3.7 |
+| «Saqlanmagan» savoli, uch tugma | jadval, csv | `QuestionDialog`, parity bor | native, 3.7 |
+| Pastki panel: Çiroyli / Asl, Qatorni öraş, Nusxa; Sahifa / Kod | matn, JSON; html | `TextFoot`, `HtmlFoot`, parity bor | native, 3.7 |
+| Varaqlar qatori | ikki va undan koʻp varaqli jadval | `SheetTabs`, parity bor | native, 3.7 |
+| Öqiş / Sahifa va Aa | docx; doc da (Word saqlagan HTML ham) faqat Aa | `ReaderPill`, parity bor | native, 3.7 |
 | Parol oynasi | pdf, arxiv, arxivdagi fayl | **yoʻq** | native, 3.8 |
 | Zoom foizi | sahifa zoomʼi bor hamma hujjat, rasm | yoʻq | **sahifada qoladi**, 5-bosqichgacha |
 | Jadval tahriri: ustidagi izoh qatori va katak qatori | jadval, csv | yoʻq | **sahifada qoladi**, 6-bosqich |

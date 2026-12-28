@@ -99,6 +99,8 @@ jobs:
       # the phone's font size, and at 100, 130 and 200 % on two phones of 3 and 3.25 px per dp. Without the options (100 and 130 % at
       # 2.625 px per dp) it is the quick run for a desk.
       - name: Every native piece looks like its web piece
+        env:
+          PARITY_BROWSERS: 2          # nobody else needs this machine; with one it would take longer than the job may
         run: node tests/parity/run.js --large-text --phone
 
       - uses: actions/upload-artifact@v4

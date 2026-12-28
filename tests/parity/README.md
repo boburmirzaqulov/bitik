@@ -104,15 +104,16 @@ variant has, and a card of four rows was 8 px short there while everything at 2.
 
 | Run | Pairs | Here | On CI |
 |---|---|---|---|
-| `run.js` | 451 | 10 min (reckoned) | 12 min (reckoned) |
-| `run.js --large-text --phone` | 941 | 21 min (reckoned) | 25 min (reckoned) |
+| `run.js` | 689 | 17 min (reckoned) | 13 min (reckoned) |
+| `run.js --large-text --phone` | 1417 | 30 min | 25 min (reckoned) |
 
-The 14 whole screens are 152 of these pairs and about 6 of the minutes. Photographing took 873 s, drawing 130 s; comparing took 430 s before it was made twice as fast (checked: the same results).
+The 14 whole screens are 152 of these pairs. Measured here: photographing 21 min, drawing 3, comparing 6. The render always draws every
+preview, however many pairs are compared.
 
-Photographing the web takes most of it, about a second a picture (a whole screen: 1.5), one after the other; the render takes 83 to 130 s here
-however many pairs are compared, because it always draws every preview. With the demo
-(6 min on CI, which builds the gallery first) and the setting up its job took 26 of the 45 minutes it is allowed before there were whole screens; 32 now, reckoned.
-If it comes to more than 35: photograph with two browsers at once on CI, whose machine has four processors and nothing else to do (6 to 7 minutes less, nothing is left out).
+Photographing the web takes most of it, about a second a picture. **`PARITY_BROWSERS=2`** lets two browsers take the pictures from one
+queue: 11 minutes instead of 21, with the same results (four of the 1417 pictures were not the same to the bit, by a sixth of what
+the comparison allows at most). CI does that, for the job may take 45 minutes and would have needed all of them; with the demo and the setting
+up it should come to about 33. A desk that others use has one browser, unless you say otherwise.
 Before any variant goes, for each was added after a fault that no other showed.
 
 **A whole screen** (`screen: true`, the targets `screen-…`) has variants of its own, because its picture is 50 times as large as a button's and
@@ -259,6 +260,10 @@ from the rounded left edge to the rounded right edge. Where the place on the pag
 130 %), the target says `whole: true`, and the capture puts the piece on whole device pixels like a ringed one: there it has its size rounded,
 which is what Compose makes of it at every text size and density. No `move` by a part of a pixel that was found for one size. A dialog says
 `wholeTop: true`: it knows where it stands between the sides of the screen, not how far down.
+
+**A piece that is cut off by the edge of the screen or by its own scrolling** (a row of sheet tabs, "Nusxa" under a JSON) says `cut: true`:
+what is not seen is left out of the spec sheet, and what is seen in part is judged by the picture and its colours; `asPicture` names more of
+those. **`noLayer: true`** is for a focus ring in such a row: the ring otherwise gets a layer of its own, and that moved its neighbours by a pixel.
 
 **An edge at exactly half a pixel** comes to JavaScript as 1652.4999999, and the browser, which counts in 64ths of a pixel, paints from 1653.
 The capture rounds to 64ths first; before it did, the picture of such a piece (a toast at 130 %, a dialog at 412 dp) began a row or a column

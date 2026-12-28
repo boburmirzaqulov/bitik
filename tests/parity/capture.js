@@ -199,9 +199,11 @@ async function main(argv) {
     }
   }
   if (!jobs.size) throw new Error('nothing to capture: no target has the variant ' + only.join(', '));
-  // One browser at a time (each is a few hundred megabytes, and the machine is shared): the jobs of one width and pixel ratio together.
+  // One browser at a time (each is a few hundred megabytes, and a desk is shared), or as many as PARITY_BROWSERS says (CI: two): each takes
+  // the next job when it is done with one. The jobs of one width and pixel ratio together: they are a browser's own.
+  const many = Number(process.env.PARITY_BROWSERS || 1); if (!Number.isInteger(many) || many < 1 || many > 8) throw new Error('PARITY_BROWSERS is a number from 1 to 8');
   const browserOf = list => list[0][2].width + ' ' + dprOf(list[0][2]), order = [...jobs.values()].sort((a, b) => browserOf(a) < browserOf(b) ? -1 : browserOf(a) > browserOf(b) ? 1 : 0);
-  const t0 = Date.now(), odd = [], missed = []; let done = 0, browser = null, open = '';
+  const t0 = Date.now(), odd = [], missed = []; let done = 0, next = 0, broken = false;
   /* A piece that cannot be photographed stops the capture, as ever. Not at another font size or on another phone: there "its shadow
      does not fit on the screen" or "something lies over it" is a finding about the piece, and the pairs after it are wanted too. The
      variant gets a sheet that says why, without a picture (and the whole screen as <variant>.screen.png), and compare.js fails the
@@ -213,8 +215,9 @@ async function main(argv) {
     fs.writeFileSync(base + '.json', JSON.stringify({ target: id, variant: { id: T.variantId(v), ...v }, made: webHash(id), cannotCapture: e.message.replace(`${id} ${T.variantId(v)}: `, '') }, null, 1) + '\n');
     missed.push(e.message);
   };
-  try {
-    for (const list of order) {
+  const work = async () => { let browser = null, open = ''; try {
+    while (next < order.length && !broken) {
+      const list = order[next++];
       if (browserOf(list) !== open) { if (browser) await browser.close(); browser = null; browser = await launch(list[0][2].width, dprOf(list[0][2])); open = browserOf(list); }
       const n = await reach(browser, list[0][1].state, list[0][2]), page = n.page, cdp = await page.context().newCDPSession(page);
       await cdp.send('DOM.enable'); await cdp.send('CSS.enable');
@@ -236,7 +239,8 @@ async function main(argv) {
       if (page.errors.length) throw new Error(`${list[0][1].state}: errors on the page: ${page.errors.join('; ')}`);
       await page.context().close();
     }
-  } finally { if (browser) await browser.close(); }
+  } catch (e) { broken = true; throw e; } finally { if (browser) await browser.close(); } };
+  const ends = await Promise.allSettled(Array.from({ length: many }, work)), bad = ends.find(e => e.status === 'rejected'); if (bad) throw bad.reason;
   console.log(`${done} pictures and spec sheets in ${((Date.now() - t0) / 1000).toFixed(0)} s: ${path.relative(process.cwd(), OUT)}`);
   console.log(`large text: the web side has the text sizes of Android ${T.ANDROID} and later (tests/fixtures/font-scale.json)`);
   if (odd.length) console.log(`NOT COMPARABLE (${odd.length}), drawn with a font of this machine:\n  ${odd.join('\n  ')}`);
