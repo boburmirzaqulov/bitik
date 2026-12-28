@@ -44,7 +44,7 @@ fun ViewerBottom(state: ViewerState, lang: Lang, viewer: Viewer<*>, modifier: Mo
     // in another language it is said again, for what is left of its time
     remember(toast?.no, lang) {
         if (toast == null) toasts.hide()
-        else toasts.show(toast.said.text(lang), if (toast.hasUndo) lang.say("Qaytariş") else null, (toast.ms - since.elapsedNow().inWholeMilliseconds).coerceAtLeast(0), onGone = { viewer.toastIsOver(toast.no) }) { viewer.undo(toast.no) }
+        else toasts.show(toast.said.text(lang), if (toast.hasUndo) lang.say("Qaytariş") else null, (toast.ms - since.elapsedNow().inWholeMilliseconds).coerceAtLeast(0), wide = toast.isWide, onGone = { viewer.toastIsOver(toast.no) }) { viewer.undo(toast.no) }
         toast?.no          // lint: something has to be remembered
     }
     CompositionLocalProvider(LocalToasts provides toasts) {
