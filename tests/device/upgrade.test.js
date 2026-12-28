@@ -15,7 +15,7 @@ const d = require('./lib/device');
 const { inPage, fillHome, signAlike } = require('./start-time');
 const { pages } = require('./lib/nativehome');
 const png = require('../parity/lib/png');
-const { PKG, MAIN, sh, adb } = d;
+const { PKG, MAIN, sh, adb, install } = d;
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const NEW = process.env.BITIK_APK || path.join(ROOT, 'Bitik-sinov.apk'), OLD = process.env.BITIK_OLD_APK || path.join(ROOT, 'Bitik-old.apk');
@@ -51,7 +51,6 @@ const chosen = () => [I18N.lang, localStorage.getItem('bitik.lang'), localStorag
 /** The files of the pictures: names and checksums. The index alone would also name pictures that are gone. */
 const pictures = () => root(`cd ${DATA}/no_backup/thumbs 2>/dev/null && md5sum * 2>/dev/null; true`).trim();
 const copies = () => +root(`ls ${DATA}/files/fav | wc -l`).trim();
-const install = apk => adb(['install', '-r', apk], { timeout: 180000 });
 const fresh = apk => { adb(['uninstall', PKG], { allowFail: true }); install(apk); };
 
 /** An old version, 3.12.5 if nothing else is said, with 12 favourites (private copies) and 40 recent files, and what its page has. */
