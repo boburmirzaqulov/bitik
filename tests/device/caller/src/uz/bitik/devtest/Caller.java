@@ -11,9 +11,10 @@ import android.widget.TextView;
  * "The other app". Started by the test harness with extras, it hands one bundled sample to Bitik the way
  * a messenger does: an implicit VIEW or SEND intent limited to Bitik's package, with a read grant and
  * without FLAG_ACTIVITY_NEW_TASK, so Bitik's screen lands in this task.
- *   am start -n uz.bitik.devtest/.Caller --es file qidiruv.pdf [--es action send] [--es source telegram] [--ez persist true] [--ei long 1200] [--ei slow 6000]
+ *   am start -n uz.bitik.devtest/.Caller --es file qidiruv.pdf [--es action send] [--es source telegram] [--ez persist true] [--ei long 1200] [--ei slow 6000] [--ez over true]
  * "telegram" serves the file from an authority Bitik treats as a temporary source; "persist" lets Bitik keep
  * the permission, as the system file picker does; "long" gives the file a display name with that many letters before its own.
+ * "over": the screen of Bitik that is there already, in this task, gets this file too (onNewIntent), and what is above it is closed.
  * "slow", also without a file: from now on, until this process ends, the provider takes so many ms to say what a file is called.
  */
 public class Caller extends Activity {
@@ -23,6 +24,7 @@ public class Caller extends Activity {
             case "pdf": return "application/pdf";
             case "docx": return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
             case "txt": return "text/plain";
+            case "csv": return "text/csv";
             default: return "application/octet-stream";
         }
     }
@@ -60,6 +62,7 @@ public class Caller extends Activity {
         i.setPackage("uz.bitik.muharrir");
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if (in.getBooleanExtra("persist", false)) i.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        if (in.getBooleanExtra("over", false)) i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         try {
             startActivity(i);
             Log.i("BitikCaller", "sent " + i.getAction() + " " + uri);

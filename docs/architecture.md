@@ -66,7 +66,7 @@ Paket nomi kodda ham yozilgan. Paket koʻchirilsa, shu joylar qaraladi: `package
 - **`app` ichida vazifa boʻyicha paketlar yoʻq.** Javaʼda «faqat shu modul» degan chegara yoʻq: fayllar boʻlinsa, 80 ga yaqin metod va maydon hammaga
   ochiq boʻlib qoladi. Kotlinʼga oʻtgach `internal` yetadi va boʻlish faqat `import` larni oʻzgartiradi. Shungacha guruhlar: veb
   sahifa (`WebHost`, `WebRoom`, `Bridge`, `PageQueue`, `TextSizes`), native ekranlar (`NativeHome`, `PhoneHome`, `HomeLook`, `Front`, `WarmUp`, `PhoneFacts`),
-  fayllar (`AppFiles`, `FavCopies`, `LookUp`), ombor (`StoreHost`, `Install`), umumiy (`Journal`, `I18n`, `Back33`).
+  fayllar (`AppFiles`, `FavCopies`, `LookUp`, `SentFiles`), ombor (`StoreHost`, `Install`), umumiy (`Journal`, `I18n`, `Back33`).
 - **Sozlamalar va til oynasi alohida modul emas.** Uchala ekranning modeli, ombori va telefon bilan aloqasi bitta (`HomeModel`, `HomeStore`,
   `HomeHost`). Modul koʻpaysa, sozlash ishi koʻpayadi, chegara esa paydo boʻlmaydi.
 - **`core/data` boʻlinmagan.** U kichik, Room sxemasining papkasi esa sinfning toʻliq nomidan yasaladi.

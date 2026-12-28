@@ -44,9 +44,11 @@ jobs:
       - name: Sample files (hostile and ordinary)
         run: python3 tests/make_samples.py
 
+      # Every file of `npm test`, in two halves side by side: one after the other they took 51 of the job's 60 minutes. Inside a
+      # half it is still one file at a time, because the tests look at times and at what a page does while it waits.
       - name: Run the tests
         working-directory: tests
-        run: npm test
+        run: node lib/in-parts.js 2
 
   # "Nobody may notice": every native piece is laid over a picture of the web piece it replaces, on the same
   # machine, without a device (tests/parity/README.md). Chromium draws the web side, the Compose preview renderer
@@ -167,9 +169,9 @@ jobs:
           if-no-files-found: error
 
       # The released versions that the update tests start from (tests/device/upgrade.test.js): 3.12.5, whose lists still live in
-      # the page, and 3.13.0, the one before this, whose lists are in the store. Each is built once and kept in the cache under its
-      # commit; it never changes. Their keys are other throwaway ones, the test signs all again. A failed build of one says so
-      # here, not on the emulator.
+      # the page; 3.13.0, whose lists are in the store, under the web home page; and 3.14.0, the one before this, with the native home
+      # page. Each is built once and kept in the cache under its commit; it never changes. Their keys are other throwaway ones, the
+      # test signs all again. A failed build of one says so here, not on the emulator.
       - name: 3.12.5 for the update tests, from the cache
         id: old
         uses: actions/cache@v4
@@ -178,14 +180,21 @@ jobs:
           key: bitik-old-a07571d2aea949cb36323d20defd39d25de1f0a0
 
       - name: 3.13.0 for the update tests, from the cache
+        id: mid
+        uses: actions/cache@v4
+        with:
+          path: Bitik-mid.apk
+          key: bitik-old-4a149280409e8301af59dc42e6a88e443a5968a3
+
+      - name: 3.14.0 for the update tests, from the cache
         id: last
         uses: actions/cache@v4
         with:
           path: Bitik-last.apk
-          key: bitik-old-4a149280409e8301af59dc42e6a88e443a5968a3
+          key: bitik-old-5cda129120ee478e99f88bf3912643a531ebfcd5
 
       - name: Build what is not in the cache
-        if: steps.old.outputs.cache-hit != 'true' || steps.last.outputs.cache-hit != 'true'
+        if: steps.old.outputs.cache-hit != 'true' || steps.mid.outputs.cache-hit != 'true' || steps.last.outputs.cache-hit != 'true'
         run: |
           build() {
             [ ! -f "$2" ] || return 0
@@ -196,13 +205,15 @@ jobs:
             git worktree remove --force "$RUNNER_TEMP/old"
           }
           build a07571d2aea949cb36323d20defd39d25de1f0a0 Bitik-old.apk
-          build 4a149280409e8301af59dc42e6a88e443a5968a3 Bitik-last.apk
+          build 4a149280409e8301af59dc42e6a88e443a5968a3 Bitik-mid.apk
+          build 5cda129120ee478e99f88bf3912643a531ebfcd5 Bitik-last.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: bitik-old-apk
           path: |
             Bitik-old.apk
+            Bitik-mid.apk
             Bitik-last.apk
           retention-days: 7
           if-no-files-found: error

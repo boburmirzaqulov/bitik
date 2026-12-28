@@ -23,8 +23,8 @@ val LocalBitikColors = staticCompositionLocalOf<BitikColors> { error("Wrap the c
  *
  * [dark] is only applied here. Who decides it (the phone's mode or the user's choice in Settings) is the app's business.
  *
- * [fontScale] is the phone's font size and follows it by itself. Give a number only to pin it, in a preview or a test: text is then
- * as large as on THIS phone set to that number. A theme inside another one goes on with the outer one's, pinned or not.
+ * [fontScale] is the phone's font size and follows it by itself, unless a number is given: text is then as large as on THIS phone set
+ * to that number. The app gives one, the phone's or the size chosen in Settings (`AppPages` of :feature:home); a preview or a test pins one. A theme inside another one goes on with the outer one's, pinned or not.
  * The sizes are the phone's own, which Compose's are not on every phone: the theme asks the phone ([phoneSizes]) and makes Compose
  * convert as it does ([PhoneText]). What grows with the text and what does not is in `core/design/README.md`.
  * Dialogs and popups: [BitikDialog] and [BitikPopup], which carry the theme into their window.

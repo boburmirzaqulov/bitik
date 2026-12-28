@@ -195,6 +195,8 @@ function androidSide(manifestXml, mainJava) {
   for (const [name, call] of [['onConfigurationChanged', 'syncText("changed", c)'], ['onResume', 'syncText("resume", null)'], ['onWindowFocusChanged', 'syncText("focus", null)']]) need(body(name).includes(call), `${name} does not call ${call}`);
   need(/(?<!un)registerComponentCallbacks\(textWatch\)/.test(main) && /unregisterComponentCallbacks\(textWatch\)/.test(main), 'the application\'s callback is not registered, or not taken away');
   need(/public void onConfigurationChanged\(Configuration c\) \{ syncText\("application", c\); \}/.test(main), 'the application\'s callback does not call syncText("application", c)');
+  need(/if \(TextSizes\.KEY\.equals\(key\)\) syncText\("chosen", null\);/.test(main), 'a size chosen in Settings does not call syncText("chosen", null)');
+  need(/(?<!un)registerOnSharedPreferenceChangeListener\(textChosen\)/.test(main) && /unregisterOnSharedPreferenceChangeListener\(textChosen\)/.test(main), 'the choice is not listened to, or the listener is not taken away');
   need(/host\.page\.ask\(REFRESH_TEXT,/.test(body('syncText')), 'syncText does not ask the page');
   return bad;
 }
@@ -212,6 +214,8 @@ test('the Android side: no text zoom for the pages, a new font size does not res
     ['s.setTextZoom(100);', 's.setTextZoom(100); s.setTextZoom(fontPercent);', /setTextZoom\(100\), once/],
     ['getApplicationContext().registerComponentCallbacks(textWatch);', '// getApplicationContext().registerComponentCallbacks(textWatch);', /callback is not registered/],
     ['{ syncText("application", c); }', '{ /* syncText("application", c); */ }', /does not call syncText\("application", c\)/],
+    ['if (TextSizes.KEY.equals(key)) syncText("chosen", null);', '/* syncText("chosen", null); */', /a size chosen in Settings does not call/],
+    ['TextSizes.prefs(this).registerOnSharedPreferenceChangeListener(textChosen);', '', /the choice is not listened to/],
     ['host.page.ask(REFRESH_TEXT,', '// host.page.ask(REFRESH_TEXT,\n        host.page.ask("0",', /syncText does not ask the page/],
   ]) assert.match(androidSide(manifest, without(main, piece, other)).join('\n'), message, other);
   // a comment that names a call, or a string with "//" in it, is not taken for code or for a comment
@@ -222,6 +226,42 @@ test('the Android side: no text zoom for the pages, a new font size does not res
   const run = BitikText => new Function('window', 'return ' + script)({ BitikText });
   assert.equal(run(undefined), 'none'); assert.equal(run({}), 'none'); assert.equal(run({ refresh: 1 }), 'none', 'an element of a document with this id is not the page\'s own object');
   assert.equal(run({ refresh: () => true, phone: 2.5, scale: 2 }), 'changed 2.5 2'); assert.equal(run({ refresh: () => false, phone: 1, scale: 1 }), 'same 1 1');
+});
+
+/** Where the size that was chosen in Settings has to arrive, and no computer test can follow it: { file: [what must stand there as code, what is wrong without it] }. */
+const CHOSEN = {
+  'app/src/main/kotlin/uz/bitik/muharrir/PhoneHome.kt': [
+    ['text = TextSizes.of(screen),\n        ),', 'the first frame of the native pages'],
+    ['override fun textSize(now: TextSetting) = model.textSize(now)\n', 'the native pages, when the size changes'],
+    ['override fun chooseText(choice: TextChoice) = TextSizes.choose(TextSizes.prefs(screen), choice)', 'the choice itself is not kept'],
+    ['textScale = text.used, phoneTextScale = text.phone, textIsChosen = text.choice != TextChoice.Phone,', 'Diagnostika'],
+  ],
+  'app/src/main/kotlin/uz/bitik/muharrir/TextSizes.kt': [
+    ['fun of(context: Context) = TextSetting(phone(context), chosen(prefs(context)))', 'everything'],
+    ['val setting = of(context)', 'the pages: the setting'],
+    ['val metrics = measuredBy(setting, context) { context.createConfigurationContext(only(it)) }.resources.displayMetrics', 'the pages: the sizes'],
+    ['fun forAndroid(context: Context): Configuration? = chosen(prefs(context)).percent?.let { only(it / 100f) }', 'the player and the link dialog'],
+  ],
+  'app/src/main/kotlin/uz/bitik/muharrir/PlayerActivity.java': [
+    ['Configuration chosen = TextSizes.forAndroid(base);\n        if (chosen != null) applyOverrideConfiguration(chosen);', 'the player'],
+  ],
+  'app/src/main/kotlin/uz/bitik/muharrir/MainActivity.java': [
+    ['if (home != null) home.textSize(now);', 'the native pages, when anybody notices a change'],
+    ['Configuration chosen = TextSizes.forAndroid(this);', 'the link dialog'],
+    ['if (sized != null) sized.applyOverrideConfiguration(chosen);', 'the link dialog'],
+    ['new AlertDialog.Builder(sized == null ? this : sized)', 'the link dialog'],
+  ],
+  'app/src/main/kotlin/uz/bitik/muharrir/Bridge.java': [['screen.textTold = a.setting;', 'the page is asked again for a size it has, or never']],
+  // the pages themselves are tapped in the gallery (SettingsBehave); here only that the app shows those
+  'feature/home/src/main/kotlin/uz/bitik/home/HomeView.kt': [['private fun Pages(model: HomeModel, opening: Opening) = AppPages(model.state.collectAsState().value, opening, model::on, model::on, model::on, model::on)', 'the native pages']],
+};
+const chosenSide = code => Object.entries(CHOSEN).flatMap(([file, needs]) => needs.filter(([piece]) => !javaCode(code(file)).includes(piece)).map(([piece, what]) => `${file}: the chosen size does not reach: ${what} (${piece})`));
+test('the size chosen in Settings: read off the sources that it reaches the first frame, every change, the pages, the player and the link dialog', () => {
+  assert.deepEqual(chosenSide(read), []);
+  for (const [file, needs] of Object.entries(CHOSEN)) for (const [piece] of needs) {
+    const text = read(file); assert.equal(text.split(piece).length, 2, `once in ${file}: ${piece}`);
+    for (const other of ['', `/* ${piece} */`]) assert.equal(chosenSide(f => f === file ? text.replace(piece, () => other) : read(f)).length, 1, `not noticed in ${file}: ${piece} as "${other}"`);
+  }
 });
 
 /* ================= 2. the sizes ================= */
@@ -340,6 +380,29 @@ test('every answer of Android\'s own tables is one that the page takes: the scal
   assert.ok(n >= 27, n + ' tables');
   // since Android 14 the large sizes stay where they are while the small ones grow: "every size is larger" would refuse a real phone
   assert.equal(L.table(1.15)[30], 30); assert.ok(L.table(1.15)[14] > 14);
+});
+
+/* "Yozuv kattaligi" (TextSetting.kt): the native side then answers with a size that is not the phone's. */
+test('a size that was chosen in Settings: the interface has it whatever the phone is set to, at 100 % nothing is set, and a document keeps its look and its place', T, async () => {
+  const offered = [...read('core/rules/src/main/kotlin/uz/bitik/rules/TextSetting.kt').matchAll(/\bP(\d+)\((\d+)\)/g)].map(m => { assert.equal(m[1], m[2]); return +m[1] / 100; });
+  assert.deepEqual(offered, [1, 1.15, 1.3, 1.5, 1.75, 2]);
+  const n = await openNative(browser, { ...PHONE, seed: L.seed(1.5, { phone: 1 }) }), page = n.page;          // chosen before: a cold start
+  const body = () => page.evaluate(() => [getComputedStyle(document.body).fontSize, BitikText.scale, BitikText.phone]);
+  assert.deepEqual(await body(), [L.table(1.5)[15] + 'px', 1.5, 1]);
+  await n.open('oqish.docx'); await page.waitForTimeout(1500);
+  const at = () => page.evaluate(() => { const b = document.querySelector('#vbody'); return { top: Math.round(b.scrollTop), high: b.scrollHeight, open: !document.querySelector('#viewer').hidden, mark: window.__mark }; });
+  await page.evaluate(() => { window.__mark = 1; document.querySelector('#vbody').scrollTop = 500; }); await page.waitForTimeout(300);
+  const was = await at(), texts = (await L.texts(page)).filter(t => t.doc); assert.ok(was.open && was.top > 400 && texts.length, JSON.stringify(was));
+  for (const phone of [1, 2.5]) for (const scale of offered) {
+    await L.setPhone(page, scale, { phone }); await page.waitForTimeout(200);
+    assert.deepEqual(await body(), [L.table(scale)[15] + 'px', scale, phone]);
+    const now = await at(); assert.deepEqual({ ...now, high: was.high }, was, `at ${scale}`);
+    assert.deepEqual((await L.texts(page)).filter(t => t.doc).map(t => t.size), texts.map(t => t.size), `the document at ${scale}`);
+  }
+  await L.setPhone(page, 1, { phone: 2 });
+  assert.deepEqual(await page.evaluate(() => [document.documentElement.getAttribute('style') || '', document.documentElement.getAttribute('data-text')]), ['', null], '100 % on a phone at 200 %: the released page');
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
 });
 
 test('the page asks the Android bridge, with its own object', T, async () => {
