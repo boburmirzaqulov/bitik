@@ -18,7 +18,7 @@ const JARS = {
   15: ['15.2.3', 'e826a88e448a0c1d42abc30c9d047131badbac6fc3922b8e93ac3ea27bb0eb2c'],
   16: ['16.1.0-jdk17', 'cc2f6e01c9d5904b0896a3d66d8b1b169ea8163d762d1ddd3c51548c72ca6182'],
 };
-const SCALES = [.8, .85, 1, 1.1, 1.15, 1.3, 1.5, 1.8, 2];
+const SCALES = [.8, .85, 1, 1.1, 1.15, 1.3, 1.5, 1.75, 1.8, 2];          // those of phones, and those that Settings offer (TextChoice)
 const SP = []; for (let n = 8; n <= 40; n += .5) SP.push(n);          // the sizes web/textsize.js asks for
 const OUT = path.join(__dirname, '..', 'fixtures', 'font-scale.json');
 

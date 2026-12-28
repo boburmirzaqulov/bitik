@@ -3,6 +3,8 @@ package uz.bitik.home
 import uz.bitik.home.settings.Diagnostics
 import uz.bitik.home.settings.ThemeChoice
 import uz.bitik.i18n.Lang
+import uz.bitik.rules.TextChoice
+import uz.bitik.rules.TextSetting
 
 /**
  * What only the phone can do, for [HomeModel]. The activity implements it (step 2.9). Everything is called on the screen's thread; what takes time
@@ -40,6 +42,8 @@ interface HomeHost {
     /** false: the clipboard did not take it. */
     fun copy(text: String): Boolean
 
+    /** "Yozuv kattaligi": from now on the app's text is so large, on this screen and every other one. [HomeModel.textSize] then says so. */
+    fun chooseText(choice: TextChoice)
     /** The phone's language now, as `Lang.phone` of :core:i18n has it. */
     fun phoneLanguage(): String?
     /** The page did not come in time: the next start need not wait for it. To be remembered. */
@@ -87,4 +91,6 @@ class HomeStart(
     val asksLanguage: Boolean,
     /** A page was late once ([HomeHost.pageIsLate]). */
     val pageWasLate: Boolean,
+    /** How large the text is, from the first frame on. */
+    val text: TextSetting,
 )

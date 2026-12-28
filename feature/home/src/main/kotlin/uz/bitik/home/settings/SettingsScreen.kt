@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.components.DiagnosticsDialog
 import uz.bitik.design.components.DiagnosticsWords
+import uz.bitik.design.components.LanguageChoice
 import uz.bitik.design.components.LanguageMenu
 import uz.bitik.design.components.MenuAnchor
 import uz.bitik.design.components.SettingsCaption
@@ -26,10 +27,13 @@ import uz.bitik.design.components.SettingsRow
 import uz.bitik.design.components.SettingsVersion
 import uz.bitik.design.components.SwitchRow
 import uz.bitik.design.icons.BitikIcons
+import uz.bitik.design.icons.NativeIcons
 import uz.bitik.home.LANGUAGES
 import uz.bitik.home.flag
 import uz.bitik.i18n.Lang
 import uz.bitik.i18n.Words
+import uz.bitik.rules.TextChoice
+import uz.bitik.rules.TextSetting
 
 /**
  * Settings with all that can lie over them: `#settings` of web/index.html, the language menu, the Diagnostika sheet. Drawn from [state]
@@ -45,13 +49,18 @@ fun SettingsScreen(state: SettingsState, onEvent: (SettingsEvent) -> Unit, modif
     val say by rememberUpdatedState(onEvent)
     val lang = state.lang
     val anchor = remember { MenuAnchor() }
+    val sizes = remember { MenuAnchor() }
 
     Box(modifier.fillMaxSize().background(BitikTheme.colors.desk).windowInsetsPadding(insets)) {
-        SettingsPane(Words.t("Sozlamalar", lang), Words.t("Orqaga", lang), { say(SettingsEvent.Back) }, anchor.onPage, scroll) { Cards(state, anchor) { say(it) } }
+        SettingsPane(Words.t("Sozlamalar", lang), Words.t("Orqaga", lang), { say(SettingsEvent.Back) }, anchor.onPage.then(sizes.onPage), scroll) { Cards(state, anchor, sizes) { say(it) } }
     }
     when (val window = state.window) {
         SettingsWindow.Languages -> LanguageMenu(
             Words.t("Ilova tili", lang), LANGUAGES, lang.ordinal, { say(SettingsEvent.LanguagePicked(Lang.entries[it])) }, { say(SettingsEvent.WindowClosed) }, anchor,
+        )
+        SettingsWindow.TextSizes -> if (state.text != null) LanguageMenu(
+            Words.t("Yozuv kattaligi", lang), TextChoice.entries.map { LanguageChoice(state.text.said(it, lang), flag = null) }, state.text.choice.ordinal,
+            { say(SettingsEvent.TextSizePicked(TextChoice.entries[it])) }, { say(SettingsEvent.WindowClosed) }, sizes,
         )
         is SettingsWindow.Diagnosis -> DiagnosticsDialog(
             DiagnosticsWords(
@@ -65,10 +74,18 @@ fun SettingsScreen(state: SettingsState, onEvent: (SettingsEvent) -> Unit, modif
     }
 }
 
+/** A size as the row and the menu name it: "130%", "Telefondagidek", and with it what the phone has, unless that is what everybody has. */
+private fun TextSetting.said(choice: TextChoice, lang: Lang): String =
+    if (choice.percent != null) "${choice.percent}%" else Words.t("Telefondagidek", lang) + if (phonePercent == 100) "" else " · $phonePercent%"
+
 @Composable
-private fun Cards(state: SettingsState, anchor: MenuAnchor, say: (SettingsEvent) -> Unit) {
+private fun Cards(state: SettingsState, anchor: MenuAnchor, sizes: MenuAnchor, say: (SettingsEvent) -> Unit) {
     val lang = state.lang
-    SettingsCard { SettingsRow(BitikIcons.SettingsLanguage, Words.t("Ilova tili", lang), { say(SettingsEvent.Languages) }, value = lang.label, flag = lang.flag, divider = false, anchor = anchor) }
+    SettingsCard {
+        SettingsRow(BitikIcons.SettingsLanguage, Words.t("Ilova tili", lang), { say(SettingsEvent.Languages) }, value = lang.label, flag = lang.flag, divider = state.text != null, anchor = anchor)
+        // so near the top that at 200 % nobody has to look for it
+        if (state.text != null) SettingsRow(NativeIcons.SettingsTextSize, Words.t("Yozuv kattaligi", lang), { say(SettingsEvent.TextSizes) }, value = state.text.said(state.text.choice, lang), divider = false, anchor = sizes)
+    }
     val look = Words.t("Körinişi", lang)
     SettingsCaption(look)
     SettingsChoice(

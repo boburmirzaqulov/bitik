@@ -50,6 +50,24 @@ const END = '-- all of it --';
 /** The same for a command in the phone's shell, also one that fails: the last line proves that everything before it is there. */
 const shAsk = cmd => ask(['shell', `${cmd}; echo; echo '${END}'`], out => out.trimEnd().endsWith(END)).trimEnd().slice(0, -END.length).trimEnd();
 
+/** Installs an APK, over the one that is there. On CI's machines this takes 2 to 5 seconds, and once it had no end at all: adb hung until its limit and every scenario of
+ *  the run failed, before the app had been started. Installing over is the same twice, so an install that does not end, or finds the emulator offline, is begun again,
+ *  three times at most. What Android refuses (INSTALL_FAILED_...) is an answer, and fails at once. */
+function install(apk, { limit = 60000, wait = 30000 } = {}) {
+  for (let i = 1; ; i++) {
+    const r = spawnSync('adb', ['install', '-r', apk], { encoding: 'utf8', timeout: limit, maxBuffer: 64 << 20 }), said = String(r.stderr || r.stdout || '').trim();
+    if (!r.error && r.status === 0) return;
+    const hung = !!r.error && r.error.code === 'ETIMEDOUT', lost = hung || (!r.error && /^(adb|error): device offline\s*$/m.test(said));
+    const how = hung ? `no end within ${limit / 1000} s` : r.error ? r.error.message : `exited ${r.status}: ${said}`;
+    if (!lost || i === 3) throw new Error(`adb install -r ${path.basename(apk)}: ${how}${lost ? ', three times' : ''}`);
+    console.log(`# adb: an install did not arrive (${path.basename(apk)}: ${how}), once more`);
+    spawnSync('adb', ['wait-for-device'], { timeout: wait });
+    // "device" is what adb last knew of the emulator. A line on which nothing comes back any more has to be made anew.
+    const line = spawnSync('adb', ['shell', 'echo there'], { encoding: 'utf8', timeout: wait / 3 });
+    if (!/^there/m.test(String(line.stdout))) { console.log('# adb: the line is dead, it is made anew'); spawnSync('adb', ['reconnect'], { timeout: wait / 3 }); spawnSync('sleep', ['1']); spawnSync('adb', ['wait-for-device'], { timeout: wait }); }
+  }
+}
+
 /** Polls fn until it returns something truthy; on timeout the error says what was awaited and what was last seen. */
 async function waitFor(what, fn, { timeout = 30000, interval = 400, show = v => String(v) } = {}) {
   const end = Date.now() + timeout;
@@ -267,8 +285,11 @@ function density() {
 /* ---------------- handing files to the app ---------------- */
 
 /** The test caller app (tests/device/caller) sends a bundled sample to Bitik with a read grant, from its own task.
- *  It is started with the launcher's intent (extras aside), so its launcher icon later resumes this same task. */
-function sendFromCaller(file, { action = 'view', source = 'files', persist = false, long = 0 } = {}) {
+ *  It is started with the launcher's intent (extras aside), so its launcher icon later resumes this same task.
+ *  over: the caller lives on, and the screen of Bitik that is over it gets this file too, as a new intent. For that a second screen of the caller comes up in the
+ *  same task (without the launcher's category it is not the same intent, which would only bring the task to the front) and is closed by Android as it sends. */
+function sendFromCaller(file, { action = 'view', source = 'files', persist = false, long = 0, over = false } = {}) {
+  if (over) return sh(`am start -a android.intent.action.MAIN -n ${CALLER} --es file ${file} --es action ${action} --es source ${source} --ez over true`);
   forceStop(CALLER_PKG);
   return sh(`am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${CALLER} --es file ${file} --es action ${action} --es source ${source} --ez persist ${persist}${long ? ' --ei long ' + long : ''}`);
 }
@@ -376,7 +397,7 @@ async function prepareDevice({ bitikApk, callerApk, readerApk }) {
   }
   // reinstall from scratch: an installed copy signed with another key could not be updated
   for (const p of [PKG, CALLER_PKG, READER_PKG]) adb(['uninstall', p], { allowFail: true });
-  for (const apk of [bitikApk, callerApk, readerApk]) if (apk) adb(['install', '-r', apk], { timeout: 180000 });
+  for (const apk of [bitikApk, callerApk, readerApk]) if (apk) install(apk);
   if (readerApk) { startReader(); await readerOn(); }
   homeComponent = sh('cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME', { allowFail: true }).trim().split('\n').pop();
   if (!/^[\w.]+\/[\w.$]+$/.test(homeComponent)) {            // an old system cannot be asked: Home shows which one it is
@@ -432,7 +453,7 @@ function ui(uz, locale) {
 }
 
 module.exports = {
-  Screen, ci, PKG, MAIN, OPEN, CALLER_PKG, CALLER, OUT, sleep, adb, sh, waitFor, Miss, screen, waitScreen, tap, resumed, waitResumed, activities, pidof, processIsThere,
+  Screen, ci, PKG, MAIN, OPEN, CALLER_PKG, CALLER, OUT, sleep, adb, sh, install, waitFor, Miss, screen, waitScreen, tap, resumed, waitResumed, activities, pidof, processIsThere,
   home, back, launch, launchCmd, viewCmd, backBeforeReady, forceStop, killInBackground, launcher, rotate, setFontScale, density, sendFromCaller, mediaUri, viewFromShell,
   look, startReader, readerOn, readerOff, webSaid, trim, clearLog, readLog, creations, problems, appLog, appNotes, capture, isEmulator, prepareDevice, reset, ui
 };

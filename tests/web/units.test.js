@@ -86,3 +86,65 @@ test('safe.js: link classification', () => {
     '#top': 'hash', 'licenses.html': 'self', '': 'self', 'editor.html?open=data:text/html,x': 'self', '/__file/0123456789abcdef': 'self' };
   for (const [url, kind] of Object.entries(expected)) assert.equal(c(url), kind, JSON.stringify(url));
 });
+
+/* The device tests run on emulators alone, in English: a word that the dictionary has not ends a scenario there, minutes into the run. */
+test('device tests: every word of the app that they look for is in the dictionary, in each language', () => {
+  const d = require('../device/lib/device'), dir = path.join(ROOT, 'tests', 'device'), known = new Set(rows().map(r => r[0]));
+  const files = [...fs.readdirSync(dir), ...fs.readdirSync(path.join(dir, 'lib')).map(f => 'lib/' + f)].filter(f => f.endsWith('.js'));
+  const words = files.flatMap(f => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/\b(?:ui|menu|chooses|chooseText)\('((?:[^'\\]|\\.)*)'/g)].map(m => m[1]));
+  assert.ok(words.length > 100, 'only ' + words.length);
+  assert.deepEqual([...new Set(words)].filter(w => !known.has(w) && !/^\d+%$/.test(w)), []);
+  assert.throws(() => d.ui('150%', 'en-US'), /no en translation/, 'a per cent is not among them: chooseText must not ask for it');
+});
+
+/* A stand-in for adb: what each call of "install" does is in the list, one word for one call; "hang" is an adb that never comes back. */
+test('device tests: an install that hangs or finds the emulator offline is begun again; one that Android refuses is not', () => {
+  const d = require('../device/lib/device'), os = require('os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bitik-adb-')), was = process.env.PATH, log = console.log, calls = path.join(dir, 'calls');
+  fs.writeFileSync(path.join(dir, 'adb'), `#!/bin/sh
+echo "$*" >> '${calls}'
+next() { w=$(head -n 1 "$1"); sed -i 1d "$1"; echo "$w"; }
+case "$1" in
+  install) case "$(next '${dir}/install')" in
+    ok) echo Success;; hang) exec sleep 20;; offline) echo 'adb: device offline' >&2; exit 1;;
+    *) echo 'adb: failed to install x.apk: Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]' >&2; exit 1;; esac;;
+  shell) [ "$(next '${dir}/shell')" = dead ] && exec sleep 20; echo there;;
+esac
+`, { mode: 0o755 });
+  const run = (install, shell = []) => {
+    fs.writeFileSync(path.join(dir, 'install'), install.join('\n') + '\n'); fs.writeFileSync(path.join(dir, 'shell'), shell.join('\n') + '\n'); fs.writeFileSync(calls, '');
+    const said = []; let error = null; console.log = l => said.push(l);
+    try { d.install('/some/where/x.apk', { limit: 400, wait: 1200 }); } catch (e) { error = e.message; } finally { console.log = log; }
+    const all = fs.readFileSync(calls, 'utf8').trim().split('\n'); return { error, said, tries: all.filter(c => c === 'install -r /some/where/x.apk').length, again: all.includes('reconnect') };
+  };
+  try {
+    process.env.PATH = dir + path.delimiter + was;
+    assert.deepEqual(run(['ok']), { error: null, said: [], tries: 1, again: false });
+    assert.deepEqual(run(['hang', 'ok']), { error: null, said: ['# adb: an install did not arrive (x.apk: no end within 0.4 s), once more'], tries: 2, again: false });
+    let r = run(['offline', 'hang', 'ok'], ['dead', 'there']); assert.deepEqual([r.error, r.tries, r.again, r.said.length], [null, 3, true, 3]);
+    r = run(['hang', 'hang', 'hang', 'ok']); assert.deepEqual([r.error, r.tries], ['adb install -r x.apk: no end within 0.4 s, three times', 3]);
+    r = run(['refused', 'ok']); assert.match(r.error, /INSTALL_FAILED_INSUFFICIENT_STORAGE/); assert.deepEqual([r.tries, r.said], [1, []]);
+    r = run(['offline', 'refused', 'ok']); assert.match(r.error, /INSTALL_FAILED/); assert.equal(r.tries, 2);
+  } finally { process.env.PATH = was; fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('device tests: chooseText finds the row, the size and the way back, in the language of any emulator', async () => {
+  const d = require('../device/lib/device'), real = { ...d }, { pages } = require('../device/lib/nativehome');
+  try {
+    for (const locale of ['en-US', 'ru-RU', 'kaa-UZ', 'uz-UZ']) {
+      const ui = uz => real.ui(uz, locale), tapped = [];
+      let chosen = 'Telefondagidek', open = false;
+      const said = c => c.endsWith('%') ? c : ui(c) + ' · 150%', large = () => chosen === '200%' ? 90 : 50;
+      const node = (text, top, high) => `<node text="${text}" package="${d.PKG}" bounds="[40,${top}][1000,${top + high}]" />`;
+      const screen = () => new d.Screen(`<hierarchy><node package="${d.PKG}" bounds="[0,0][1080,2400]" />` + node(ui('Sozlamalar'), 100, large()) + node(ui('Ilova tili'), 300, 60) + node(ui('Yozuv kattaligi'), 500, 60) + node(said(chosen), 500, 60)
+        + (open ? ['Telefondagidek', '100%', '115%', '130%', '150%', '175%', '200%'].map((c, i) => node(said(c), 700 + 120 * i, 100)).join('') : '') + '</hierarchy>');
+      Object.assign(d, {
+        sleep: async () => {}, back: () => { assert.ok(open, 'Back with nothing to close'); open = false; },
+        waitScreen: async (what, ok) => { const s = screen(); assert.ok(ok(s), `${locale}: ${what} is not what is there: ${s}`); return s; },
+        tap: (s, n) => { tapped.push(n.text); if (n.bounds[1] === 500) open = true; else { assert.ok(open && n.bounds[1] >= 700, 'tapped beside the menu: ' + n.text); chosen = ['Telefondagidek', '100%', '115%', '130%', '150%', '175%', '200%'][(n.bounds[1] - 700) / 120]; } },
+      });
+      const p = pages(locale);
+      for (const [size, high] of [['200%', 90], ['130%', 50], ['130%', 50], ['Telefondagidek', 50], ['150%', 50]]) { assert.equal(await p.chooseText(size), high); assert.equal(chosen, size, locale); assert.equal(open, false); }
+      assert.equal(tapped.length, 10);
+    }
+  } finally { Object.assign(d, real); }
+});

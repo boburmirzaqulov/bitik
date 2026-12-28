@@ -2,12 +2,16 @@ package uz.bitik.home.settings
 
 import androidx.compose.runtime.Immutable
 import uz.bitik.i18n.Lang
+import uz.bitik.rules.TextChoice
+import uz.bitik.rules.TextSetting
 
 /** All that Settings show. As with [HomeState][uz.bitik.home.HomeState]: the screen knows nothing else and says what the user does as a [SettingsEvent]. */
 @Immutable
 data class SettingsState(
     val lang: Lang,
     val theme: ThemeChoice = ThemeChoice.System,
+    /** "Yozuv kattaligi": the choice and what it comes to; the whole app is drawn by it (HomeView). null: not known, and no row (the pictures beside the web's Settings, which have none). */
+    val text: TextSetting? = null,
     /** "Tungi öqiş": a document's page is dimmed in the dark theme. */
     val nightReading: Boolean = false,
     val keepAwake: Boolean = false,
@@ -25,6 +29,7 @@ enum class ThemeChoice(val code: String) { System("system"), Light("light"), Dar
 @Immutable
 sealed interface SettingsWindow {
     data object Languages : SettingsWindow
+    data object TextSizes : SettingsWindow
 
     /** [store] is null until the store has answered: there is no row for it then. [oldHome]: it offers the old home page. */
     data class Diagnosis(val about: Diagnostics, val store: StoreCheck? = null, val oldHome: Boolean = false) : SettingsWindow {
@@ -40,6 +45,10 @@ sealed interface SettingsEvent {
     data object Languages : SettingsEvent
     /** Also the one that is chosen already; the menu goes in any case. */
     data class LanguagePicked(val lang: Lang) : SettingsEvent
+    /** The row of the text size: [SettingsWindow.TextSizes]. */
+    data object TextSizes : SettingsEvent
+    /** Shows at once, and the menu stays, so that one size after the other can be looked at: at 200 % the way back is still under the finger. */
+    data class TextSizePicked(val choice: TextChoice) : SettingsEvent
     data class ThemePicked(val theme: ThemeChoice) : SettingsEvent
     data class NightReading(val on: Boolean) : SettingsEvent
     data class KeepAwake(val on: Boolean) : SettingsEvent
