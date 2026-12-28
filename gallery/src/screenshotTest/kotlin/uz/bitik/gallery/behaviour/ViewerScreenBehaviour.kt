@@ -51,13 +51,21 @@ private const val REST = """"token":"t","tag":"PDF","fam":"pdf","meta":["PDF"],"
 /**
  * The bars and the windows of the viewer alive, over something that stands for the document: a tap on each does what the user means by it, and nothing of one document
  * is left when the next one comes. The rules themselves are `ViewerTest`'s; here is what lies between them and a finger. As [HomeBehaves].
+ * In parts: some of it waits for the machine's own time, and a preview that takes more than a few seconds is given up.
  */
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerScreenBehaves() = Behaves("ViewerScreenBehaves") { screen, under -> screen.barsAndMenu(under) }
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerFindBehaves() = Behaves("ViewerFindBehaves") { screen, _ -> screen.search() }
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerCounterBehaves() = Behaves("ViewerCounterBehaves") { screen, _ -> screen.counter() }
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerWindowsBehave() = Behaves("ViewerWindowsBehave") { screen, _ -> screen.aboutAndQuestions() }
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerToastBehaves() = Behaves("ViewerToastBehaves") { screen, _ -> screen.toast(); screen.nextDocument() }
+
 @OptIn(ForPreviews::class)
-@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerScreenBehaves() {
-    val on = Watched()
-    var under = 0
+@Composable private fun Behaves(name: String, part: Hand.(screen: Living, under: () -> Int) -> Unit) {
     val view = LocalView.current
     Unseen({
+        // a preview is drawn twice or more, and this runs each time: from the beginning
+        val on = Watched()
+        var under = 0
         val wrong = ArrayList<String>()
         val screen = Living(view, 945, 2100) {
             BitikTheme(dark = false) {
@@ -70,96 +78,109 @@ private const val REST = """"token":"t","tag":"PDF","fam":"pdf","meta":["PDF"],"
                 }
             }
         }
-        screen.use { viewerScreen(on, wrong) { under } }
-        check(wrong.isEmpty()) { "${wrong.size} things are wrong:\n${wrong.joinToString("\n")}".also { System.err.println("ViewerScreenBehaves: $it") } }
+        screen.use { val hand = Hand(on, wrong); with(hand) { begin() }; hand.part(this) { under } }
+        check(wrong.isEmpty()) { "${wrong.size} things are wrong:\n${wrong.joinToString("\n")}".also { System.err.println("$name: $it") } }
     }) {}
 }
 
-private fun Living.viewerScreen(on: Watched, wrong: MutableList<String>, under: () -> Int) {
-    val viewer = on.viewer
+/** A finger on the screen of a document of twelve pages, and what it finds [wrong]. */
+private class Hand(val on: Watched, val wrong: MutableList<String>) {
+    val viewer get() = on.viewer
     fun <T> same(what: String, right: T, is_: T) { if (is_ != right) wrong += "$what: $is_, not $right" }
     fun facts(name: String = "a.pdf", more: String = "") = ViewerFacts.read("""{"name":"$name","pages":12,$REST$more}""")
-    fun said(what: String, vararg right: String, ms: Int = 400, act: () -> Unit) { on.told.clear(); act(); run(ms); same(what, right.toList(), on.told.toList()) }
-    fun tapped(text: String, vararg right: String) = said(text, *right) { place(text)?.let { tap(it.center) } ?: run { wrong += "«$text» is not there" } }
+    fun Living.said(what: String, vararg right: String, ms: Int = 400, act: () -> Unit) { on.told.clear(); act(); run(ms); same(what, right.toList(), on.told.toList()) }
+    fun Living.tapped(text: String, vararg right: String) = said(text, *right) { place(text)?.let { tap(it.center) } ?: run { wrong += "«$text» is not there" } }
     /** The machine's own time, for what waits with `delay`. */
-    fun wait(ms: Long) { Thread.sleep(ms); run(320) }
-    // a preview is drawn twice, and this runs each time
-    on.lang = Lang.UZ; viewer.started(); viewer.type(""); viewer.facts(1, facts()); run(400)
+    fun Living.wait(ms: Long) { Thread.sleep(ms); run(320) }
+    fun Living.begin() { on.lang = Lang.UZ; viewer.started(); viewer.facts(1, facts()); run(400) }
 
-    same("the bar", listOf("Orqaga", "Tahrirlaş", "Boşqa amallar"), buttons())
-    tapped("Orqaga", "1 leave null"); tapped("Tahrirlaş", "1 row \"edit\"")
-    val before = under()
-    tap(Offset(400f, 1000f)); run(400)
-    same("a tap on an empty place goes to the document", before + 1, under())
+    fun Living.barsAndMenu(under: () -> Int) {
+        same("the bar", listOf("Orqaga", "Tahrirlaş", "Boşqa amallar"), buttons())
+        tapped("Orqaga", "1 leave null"); tapped("Tahrirlaş", "1 row \"edit\"")
+        val before = under()
+        tap(Offset(400f, 1000f)); run(400)
+        same("a tap on an empty place goes to the document", before + 1, under())
 
-    // the menu: a row that stays, a row that opens a window, a row that opens the find bar
-    tapped("Boşqa amallar"); same("the menu", 1, panes("Hujjat menyusi"))
-    tapped("Çapga buriş", "1 row \"rot\""); same("the menu after turning", 1, panes("Hujjat menyusi"))
-    tapped("Ekranni yotqiziş", "landscape true"); same("the switch", listOf("Switch Ekranni yotqiziş (on)"), choices())
-    tapped("Sahifaga ötiş"); same("the menu after a row", 0, panes("Hujjat menyusi")); same("the number in the window", "1", typed())
-    said("another page", "1 page 7") { type("7"); enter() }
-    viewer.openMenu(); run(400)
-    said("beside the menu") { tap(Offset(400f, 60f)) }; same("the menu after a tap beside it", 0, panes("Hujjat menyusi"))
-    viewer.openMenu(); run(400); tapped("Tanlanganlarga qöşiş"); same("the name that is offered", "a", typed())
-    said("its name", """1 name {"as":"add","text":"Ijara"}""") { type("Ijara"); enter() }
+        // the menu: a row that stays, a row that opens a window, a row that opens the find bar
+        tapped("Boşqa amallar"); same("the menu", 1, panes("Hujjat menyusi"))
+        tapped("Çapga buriş", "1 row \"rot\""); same("the menu after turning", 1, panes("Hujjat menyusi"))
+        tapped("Ekranni yotqiziş", "landscape true"); same("the switch", listOf("Switch Ekranni yotqiziş (on)"), choices())
+        tapped("Sahifaga ötiş"); same("the menu after a row", 0, panes("Hujjat menyusi")); same("the number in the window", "1", typed())
+        said("another page", "1 page 7") { type("7"); enter() }
+        viewer.openMenu(); run(400)
+        said("beside the menu") { tap(Offset(400f, 60f)) }; same("the menu after a tap beside it", 0, panes("Hujjat menyusi"))
+        viewer.openMenu(); run(400); tapped("Tanlanganlarga qöşiş"); same("the name that is offered", "a", typed())
+        said("its name", """1 name {"as":"add","text":"Ijara"}""") { type("Ijara"); enter() }
 
-    // find: the field has the focus, a letter is searched for when the fingers rest, Enter does not wait
-    viewer.openMenu(); run(400)
-    said("find", """1 find {"seq":1,"text":""}""", "1 typing true") { tap(place("Hujjatdan qidiriş")!!.center) }
-    if (!isTyping()) wrong += "the find field has not the focus"
-    said("the first letters") { type("so"); type("soz") }
-    said("the fingers rest", """1 find {"seq":2,"text":"soz"}""") { wait(300) }
-    viewer.found(1, 2, "done", 1, 17); run(32); same("the counter", 1, find("1 / 17").size)
-    tapped("Keyingi", "1 step 1"); tapped("Oldingi", "1 step -1")
-    said("Enter", "1 step 1") { enter() }
-    said("Enter at once after a letter, and only one search", """1 find {"seq":3,"text":"sozl"}""") { type("sozl"); enter(); wait(300) }
-    viewer.openMenu(); run(400); on.told.clear(); tap(place("Hujjatdan qidiriş")!!.center); run(400)          // with the bar open under the menu
-    same("find a second time", listOf("""1 find {"seq":4,"text":"sozl"}"""), on.told.filter { " find " in it })
-    if (!isTyping()) wrong += "the find field has not the focus the second time"
-    same("the word, for a letter to take its place", "sozl", selected())
-    said("Escape still held down from something else") { key(KeyEvent.KEYCODE_ESCAPE, repeat = 1) }; same("the find bar after that", 1, find("Keyingi").size)
-    said("Escape", "1 typing false", "1 findEnd null") { key(KeyEvent.KEYCODE_ESCAPE) }
-    same("the find bar after Escape", 0, find("Keyingi").size)
-
-    // the counter comes when the reader moves and goes by itself; its number is there for a screen reader all the time
-    viewer.page(1, 8, true); run(400)
-    tapped("8-sahifa, jami 12. Sahifaga ötiş"); same("the window of the counter", "8", typed())
-    tapped("Bekor qiliş"); wait(2600)
-    same("the counter after a while", 0, find("8-sahifa, jami 12. Sahifaga ötiş").size); same("its number", 1, find("8 / 12").size)
-
-    // about the file: the page is asked, and not waited for for ever
-    viewer.openMenu(); run(400); tapped("Fayl haqida", "1 facts null"); same("before the answer", 0, find("Yopiş").size)
-    wait(1100); same("a page that does not answer", listOf("Nomi", "a.pdf", "Turi", "PDF"), texts().filter { it in setOf("Nomi", "a.pdf", "Turi", "PDF") }.takeLast(4))
-    viewer.about(1, """[["Hajmi","2,4 KB"]]"""); run(48); same("the late answer", 1, find("2,4 KB").size)
-    tapped("Yopiş")
-
-    // the questions; a toast
-    viewer.facts(1, facts(more = ""","ask":{"no":1,"q":"formula","of":""}""")); run(48)
-    same("two answers", 0, find("Bekor qiliş").size); tapped("Formulasiz davom etiş", """1 answer {"no":1,"value":"drop"}""")
-    viewer.facts(1, facts(more = ""","ask":{"no":2,"q":"unsaved","of":"close"}""")); run(48)
-    tapped("Saqlaş", """1 answer {"no":2,"value":"save"}""")
-    viewer.facts(1, facts(more = ""","ask":{"no":3,"q":"unsaved","of":"close"}""")); run(48)
-    tapped("Bekor qiliş", """1 answer {"no":3,"value":"keep"}""")
-    // another question comes while the finger is on the answer to this one
-    viewer.facts(1, facts(more = ""","ask":{"no":4,"q":"formula","of":""}""")); run(48)
-    said("a finger held down while the question changes") {
-        tap(place("Formulasiz davom etiş")!!.center) { viewer.facts(1, facts(more = ""","ask":{"no":5,"q":"unsaved","of":"open"}""")); run(48) }
     }
-    same("the question that came", 1, find("Saqlamasdan çiqiş").size); tapped("Bekor qiliş", """1 answer {"no":5,"value":"keep"}""")
 
-    // a toast is said again in another language, and does not begin its time again
-    viewer.say(1, saidOf("Tanlanganlardan olib taşlandi", "{}"), "", 1500, false); run(48)
-    Thread.sleep(1000); on.lang = Lang.RU; run(48)
-    same("the toast in Russian", 1, find("Убрано из избранного").size); same("and not in Uzbek any more", 0, find("Tanlanganlardan olib taşlandi").size)
-    Thread.sleep(700); run(600); same("the toast after its time", 0, find("Убрано из избранного").size)
-    on.lang = Lang.UZ; run(48)
-    viewer.say(2, saidOf("Tanlanganlardan olib taşlandi", "{}"), "undo", 60_000, false); run(48)
-    tapped("Qaytariş", "0 undo 2"); same("the toast after it", 0, find("Tanlanganlardan olib taşlandi").size)
+    fun Living.search() {
+        // the field has the focus, a letter is searched for when the fingers rest, Enter does not wait
+        viewer.openMenu(); run(400)
+        said("find", """1 find {"seq":1,"text":""}""", "1 typing true") { tap(place("Hujjatdan qidiriş")!!.center) }
+        if (!isTyping()) wrong += "the find field has not the focus"
+        said("the first letters") { type("so"); type("soz") }
+        said("the fingers rest", """1 find {"seq":2,"text":"soz"}""") { wait(300) }
+        viewer.found(1, 2, "done", 1, 17); run(32); same("the counter", 1, find("1 / 17").size)
+        tapped("Keyingi", "1 step 1"); tapped("Oldingi", "1 step -1")
+        said("Enter", "1 step 1") { enter() }
+        said("Enter at once after a letter, and only one search", """1 find {"seq":3,"text":"sozl"}""") { type("sozl"); enter(); wait(300) }
+        viewer.openMenu(); run(400); on.told.clear(); tap(place("Hujjatdan qidiriş")!!.center); run(400)          // with the bar open under the menu
+        same("find a second time", listOf("""1 find {"seq":4,"text":"sozl"}"""), on.told.filter { " find " in it })
+        if (!isTyping()) wrong += "the find field has not the focus the second time"
+        same("the word, for a letter to take its place", "sozl", selected())
+        said("Escape still held down from something else") { key(KeyEvent.KEYCODE_ESCAPE, repeat = 1) }; same("the find bar after that", 1, find("Keyingi").size)
+        said("Escape", "1 typing false", "1 findEnd null") { key(KeyEvent.KEYCODE_ESCAPE) }
+        same("the find bar after Escape", 0, find("Keyingi").size)
+    }
 
-    // the next document: nothing is left of this one, not even a menu that slides out
-    viewer.openFind(); run(48); viewer.openMenu(); run(400)
-    viewer.facts(2, facts("b.pdf")); frame()
-    same("the menu of the document before", 0, panes("Hujjat menyusi")); same("its find bar", 0, find("Keyingi").size); same("its name", 0, find("a.pdf").size); same("the new name", 1, find("b.pdf").size)
-    viewer.facts(2, facts("b.pdf", ""","full":true""")); run(48); same("full screen", emptyList(), buttons())
-    viewer.facts(3, null); run(48); same("a document of which nothing is known", listOf("Orqaga"), buttons()); tapped("Orqaga", "3 leave null")
+    fun Living.counter() {
+        // the counter comes when the reader moves and goes by itself; its number is there for a screen reader all the time
+        viewer.page(1, 8, true); run(400)
+        tapped("8-sahifa, jami 12. Sahifaga ötiş"); same("the window of the counter", "8", typed())
+        tapped("Bekor qiliş"); wait(2600)
+        same("the counter after a while", 0, find("8-sahifa, jami 12. Sahifaga ötiş").size); same("its number", 1, find("8 / 12").size)
+    }
+
+    fun Living.aboutAndQuestions() {
+        // about the file: the page is asked, and not waited for for ever
+        viewer.openMenu(); run(400); tapped("Fayl haqida", "1 facts null"); same("before the answer", 0, find("Yopiş").size)
+        wait(1100); same("a page that does not answer", listOf("Nomi", "a.pdf", "Turi", "PDF"), texts().filter { it in setOf("Nomi", "a.pdf", "Turi", "PDF") }.takeLast(4))
+        viewer.about(1, """[["Hajmi","2,4 KB"]]"""); run(48); same("the late answer", 1, find("2,4 KB").size)
+        tapped("Yopiş")
+
+        // the questions; a toast
+        viewer.facts(1, facts(more = ""","ask":{"no":1,"q":"formula","of":""}""")); run(48)
+        same("two answers", 0, find("Bekor qiliş").size); tapped("Formulasiz davom etiş", """1 answer {"no":1,"value":"drop"}""")
+        viewer.facts(1, facts(more = ""","ask":{"no":2,"q":"unsaved","of":"close"}""")); run(48)
+        tapped("Saqlaş", """1 answer {"no":2,"value":"save"}""")
+        viewer.facts(1, facts(more = ""","ask":{"no":3,"q":"unsaved","of":"close"}""")); run(48)
+        tapped("Bekor qiliş", """1 answer {"no":3,"value":"keep"}""")
+        // another question comes while the finger is on the answer to this one
+        viewer.facts(1, facts(more = ""","ask":{"no":4,"q":"formula","of":""}""")); run(48)
+        said("a finger held down while the question changes") {
+            tap(place("Formulasiz davom etiş")!!.center) { viewer.facts(1, facts(more = ""","ask":{"no":5,"q":"unsaved","of":"open"}""")); run(48) }
+        }
+        same("the question that came", 1, find("Saqlamasdan çiqiş").size); tapped("Bekor qiliş", """1 answer {"no":5,"value":"keep"}""")
+    }
+
+    fun Living.toast() {
+        // a toast is said again in another language, and does not begin its time again
+        viewer.say(1, saidOf("Tanlanganlardan olib taşlandi", "{}"), "", 1500, false); run(48)
+        Thread.sleep(1000); on.lang = Lang.RU; run(48)
+        same("the toast in Russian", 1, find("Убрано из избранного").size); same("and not in Uzbek any more", 0, find("Tanlanganlardan olib taşlandi").size)
+        Thread.sleep(700); run(600); same("the toast after its time", 0, find("Убрано из избранного").size)
+        on.lang = Lang.UZ; run(48)
+        viewer.say(2, saidOf("Tanlanganlardan olib taşlandi", "{}"), "undo", 60_000, false); run(48)
+        tapped("Qaytariş", "0 undo 2"); same("the toast after it", 0, find("Tanlanganlardan olib taşlandi").size)
+    }
+
+    fun Living.nextDocument() {
+        // the next document: nothing is left of this one, not even a menu that slides out
+        viewer.openFind(); run(48); viewer.openMenu(); run(400)
+        viewer.facts(2, facts("b.pdf")); frame()
+        same("the menu of the document before", 0, panes("Hujjat menyusi")); same("its find bar", 0, find("Keyingi").size); same("its name", 0, find("a.pdf").size); same("the new name", 1, find("b.pdf").size)
+        viewer.facts(2, facts("b.pdf", ""","full":true""")); run(48); same("full screen", emptyList(), buttons())
+        viewer.facts(3, null); run(48); same("a document of which nothing is known", listOf("Orqaga"), buttons()); tapped("Orqaga", "3 leave null")
+    }
 }
