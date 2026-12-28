@@ -212,6 +212,8 @@ const NARROW = 'its move puts a cover of 226.5 px a hair before a whole pixel, w
 const DIALOG_ALONE = ['#viewer', '#pgPill'];
 /* What can lie over the home page: it covers what is under it, and that has no box of its own in the picture then. */
 const SCREEN = { native: true, screen: true, over: ['#hFab>button', '.toast', '.dlg-back', '.bk-langmenu'] };
+/* What lies over a document, without the document: that stays the page's. */
+const OVER_DOCUMENT = { native: true, screen: true, over: ['#pgPill', '.toast', '.dlg-back'], sel: 'body', hide: ['#vbody'] }, NO_COUNTER = ['#vbody', '#pgPill'];          // the counter goes by itself after 2.5 s: where a dialog lies over it, it is left out
 /* The reading buttons float 14 dp above the lower edge: up, so that all of their shadow is there.
    On the colour of a page, not of the desk: there the shadow has the very colour of the border beside it, and nobody can say where the border ends. */
 const READER = { hide: ['#vbody'], move: [{ sel: '.rdbar', style: { bottom: '80px' } }, { sel: '#viewer', style: { background: 'var(--chrome)' } }], atEdge: true };          // in two lines they are as wide as the screen, less 8 dp on each side
@@ -232,6 +234,14 @@ const TARGETS = {
   'screen-diagnostics': { ...SCREEN, state: 'diagnostics', sel: 'body', expect: ['Diagnostika', 'Page errors: 2', 'Nusxalaş', 'Tozalaş', 'Yopiş'], langs: ['uzc', 'ru', 'en'] },          // the text is cut and scrolls in its box; the buttons in every language's lines
   'screen-diagnostics-clean': { ...SCREEN, state: 'diagnostics-clean', sel: 'body', expect: ['Hozirça heç qanday xato yozilmagan.', 'Page errors: 0'] },
   'screen-name':      { ...SCREEN, state: 'home-name', sel: 'body', expect: ['Nomini özgartiriş', 'Saqlaş'] },
+  // what lies over an open document (the menu slides in, and a preview has only its first frame: gallery, ViewerScreenBehaves)
+  'screen-viewer':        { ...OVER_DOCUMENT, state: 'viewer-pdf', expect: ['PDF', 'qidiruv.pdf', '1 / 3'], langs: ['uzc', 'ru', 'en'] },
+  'screen-viewer-find':   { ...OVER_DOCUMENT, state: 'viewer-find', hide: ['#vbody', '#vfoot'], expect: ['TXT', 'qidiruv.txt', 'Tahrirlaş'], langs: ['uzc', 'ru', 'en'] },          // (the buttons under a text are native from step 3.7 on)
+  'screen-viewer-notext': { ...OVER_DOCUMENT, state: 'viewer-find-notext', hide: NO_COUNTER, expect: ['skaner.pdf', '0', 'Bu PDF skanerlangan: unda qidiriladigan matn yöq.'] },
+  'screen-viewer-photo':  { ...OVER_DOCUMENT, state: 'viewer-photo', expect: { label: 'Orqaga' } },
+  'screen-viewer-page':   { ...OVER_DOCUMENT, state: 'goto-page', hide: NO_COUNTER, expect: ['qidiruv.pdf', 'Sahifaga ötiş', 'Ötiş'] },
+  'screen-viewer-name':   { ...OVER_DOCUMENT, state: 'name-dialog', hide: NO_COUNTER, expect: ['qidiruv.pdf', 'Tanlanganlarga qöşiş', 'Saqlaş'] },
+  'screen-viewer-about':  { ...OVER_DOCUMENT, state: 'file-info', hide: NO_COUNTER, expect: ['Fayl haqida', 'Hajmi', 'Yopiş'], langs: ['uzc', 'ru', 'en'] },
   // home
   'icon-btn':         { native: true, oneSize: NO_TEXT, state: 'home', sel: '#setBtn', expect: { label: 'Sozlamalar' } },
   'search-field':     { native: true, whole: true, state: 'home', sel: '#hSearch .h-field', expect: { label: 'Fayl nomi böyiça qidiriş' }, langs: LANGS },

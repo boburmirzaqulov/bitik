@@ -1,0 +1,146 @@
+package uz.bitik.gallery.behaviour
+
+import android.view.KeyEvent
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.tooling.preview.Preview
+import com.android.tools.screenshot.PreviewTest
+import uz.bitik.design.BitikTheme
+import uz.bitik.design.LocalDialogsInPlace
+import uz.bitik.design.components.ForPreviews
+import uz.bitik.gallery.largetext.Unseen
+import uz.bitik.i18n.Lang
+import uz.bitik.rules.viewer.Command
+import uz.bitik.rules.viewer.Odd
+import uz.bitik.rules.viewer.Viewer
+import uz.bitik.rules.viewer.ViewerFacts
+import uz.bitik.rules.viewer.ViewerState
+import uz.bitik.rules.viewer.saidOf
+import uz.bitik.viewer.ViewerBottom
+import uz.bitik.viewer.ViewerTop
+
+/** A [Viewer] whose state is drawn, and that notes what the page and the phone are told. */
+private class Watched : Viewer.Screen<String> {
+    var state by mutableStateOf(ViewerState())
+    val told = ArrayList<String>()
+    val viewer: Viewer<String> = Viewer(this)
+    override fun show(state: ViewerState) { this.state = state }
+    override fun tell(d: Long, command: Command) { told += "$d ${command.what} ${command.value}" }
+    override fun file(token: String) = token
+    override fun share(file: String) { told += "share $file" }
+    override fun openWith(file: String) { told += "open $file" }
+    override fun landscape(on: Boolean) { told += "landscape $on" }
+    override fun night(on: Boolean) { told += "night $on" }
+    override fun back() { told += "back" }
+    override fun odd(what: Odd) { told += "$what" }
+}
+
+private const val REST = """"token":"t","tag":"PDF","fam":"pdf","meta":["PDF"],"edit":"open","rows":["find","rot","land","fav"]"""
+
+/**
+ * The bars and the windows of the viewer alive, over something that stands for the document: a tap on each does what the user means by it, and nothing of one document
+ * is left when the next one comes. The rules themselves are `ViewerTest`'s; here is what lies between them and a finger. As [HomeBehaves].
+ */
+@OptIn(ForPreviews::class)
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerScreenBehaves() {
+    val on = Watched()
+    var under = 0
+    val view = LocalView.current
+    Unseen({
+        val wrong = ArrayList<String>()
+        val screen = Living(view, 945, 2100) {
+            BitikTheme(dark = false) {
+                CompositionLocalProvider(LocalDialogsInPlace provides true) {
+                    Box(Modifier.fillMaxSize()) {
+                        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { under++ } })          // the document
+                        ViewerTop(on.state, Lang.UZ, on.viewer)
+                        ViewerBottom(on.state, Lang.UZ, on.viewer)
+                    }
+                }
+            }
+        }
+        screen.use { viewerScreen(on, wrong) { under } }
+        check(wrong.isEmpty()) { "${wrong.size} things are wrong:\n${wrong.joinToString("\n")}".also { System.err.println("ViewerScreenBehaves: $it") } }
+    }) {}
+}
+
+private fun Living.viewerScreen(on: Watched, wrong: MutableList<String>, under: () -> Int) {
+    val viewer = on.viewer
+    fun <T> same(what: String, right: T, is_: T) { if (is_ != right) wrong += "$what: $is_, not $right" }
+    fun facts(name: String = "a.pdf", more: String = "") = ViewerFacts.read("""{"name":"$name","pages":12,$REST$more}""")
+    fun said(what: String, vararg right: String, ms: Int = 400, act: () -> Unit) { on.told.clear(); act(); run(ms); same(what, right.toList(), on.told.toList()) }
+    fun tapped(text: String, vararg right: String) = said(text, *right) { place(text)?.let { tap(it.center) } ?: run { wrong += "«$text» is not there" } }
+    /** The machine's own time, for what waits with `delay`. */
+    fun wait(ms: Long) { Thread.sleep(ms); run(320) }
+    // a preview is drawn twice, and this runs each time
+    viewer.started(); viewer.type(""); viewer.facts(1, facts()); run(400)
+
+    same("the bar", listOf("Orqaga", "Tahrirlaş", "Boşqa amallar"), buttons())
+    tapped("Orqaga", "1 leave null"); tapped("Tahrirlaş", "1 row \"edit\"")
+    val before = under()
+    tap(Offset(400f, 1000f)); run(400)
+    same("a tap on an empty place goes to the document", before + 1, under())
+
+    // the menu: a row that stays, a row that opens a window, a row that opens the find bar
+    tapped("Boşqa amallar"); same("the menu", 1, panes("Hujjat menyusi"))
+    tapped("Çapga buriş", "1 row \"rot\""); same("the menu after turning", 1, panes("Hujjat menyusi"))
+    tapped("Ekranni yotqiziş", "landscape true"); same("the switch", listOf("Switch Ekranni yotqiziş (on)"), choices())
+    tapped("Sahifaga ötiş"); same("the menu after a row", 0, panes("Hujjat menyusi")); same("the number in the window", "1", typed())
+    said("another page", "1 page 7") { type("7"); enter() }
+    viewer.openMenu(); run(400)
+    said("beside the menu") { tap(Offset(400f, 60f)) }; same("the menu after a tap beside it", 0, panes("Hujjat menyusi"))
+    viewer.openMenu(); run(400); tapped("Tanlanganlarga qöşiş"); same("the name that is offered", "a", typed())
+    said("its name", """1 name {"as":"add","text":"Ijara"}""") { type("Ijara"); enter() }
+
+    // find: the field has the focus, a letter is searched for when the fingers rest, Enter does not wait
+    viewer.openMenu(); run(400)
+    said("find", """1 find {"seq":1,"text":""}""", "1 typing true") { tap(place("Hujjatdan qidiriş")!!.center) }
+    if (!isTyping()) wrong += "the find field has not the focus"
+    said("the first letters") { type("so"); type("soz") }
+    said("the fingers rest", """1 find {"seq":2,"text":"soz"}""") { wait(300) }
+    viewer.found(1, 2, "done", 1, 17); run(32); same("the counter", 1, find("1 / 17").size)
+    tapped("Keyingi", "1 step 1"); tapped("Oldingi", "1 step -1")
+    said("Enter", "1 step 1") { enter() }
+    said("Enter at once after a letter, and only one search", """1 find {"seq":3,"text":"sozl"}""") { type("sozl"); enter(); wait(300) }
+    said("Escape", "1 typing false", "1 findEnd null") { key(KeyEvent.KEYCODE_ESCAPE) }
+    same("the find bar after Escape", 0, find("Keyingi").size)
+
+    // the counter comes when the reader moves and goes by itself; its number is there for a screen reader all the time
+    viewer.page(1, 8, true); run(400)
+    tapped("8-sahifa, jami 12. Sahifaga ötiş"); same("the window of the counter", "8", typed())
+    tapped("Bekor qiliş"); wait(2600)
+    same("the counter after a while", 0, find("8-sahifa, jami 12. Sahifaga ötiş").size); same("its number", 1, find("8 / 12").size)
+
+    // about the file: the page is asked, and not waited for for ever
+    viewer.openMenu(); run(400); tapped("Fayl haqida", "1 facts null"); same("before the answer", 0, find("Yopiş").size)
+    wait(1100); same("a page that does not answer", listOf("Nomi", "a.pdf", "Turi", "PDF"), texts().filter { it in setOf("Nomi", "a.pdf", "Turi", "PDF") }.takeLast(4))
+    viewer.about(1, """[["Hajmi","2,4 KB"]]"""); run(48); same("the late answer", 1, find("2,4 KB").size)
+    tapped("Yopiş")
+
+    // the questions; a toast
+    viewer.facts(1, facts(more = ""","ask":{"no":1,"q":"formula","of":""}""")); run(48)
+    same("two answers", 0, find("Bekor qiliş").size); tapped("Formulasiz davom etiş", """1 answer {"no":1,"value":"drop"}""")
+    viewer.facts(1, facts(more = ""","ask":{"no":2,"q":"unsaved","of":"close"}""")); run(48)
+    tapped("Saqlaş", """1 answer {"no":2,"value":"save"}""")
+    viewer.facts(1, facts(more = ""","ask":{"no":3,"q":"unsaved","of":"close"}""")); run(48)
+    tapped("Bekor qiliş", """1 answer {"no":3,"value":"keep"}""")
+    viewer.say(1, saidOf("Tanlanganlardan olib taşlandi", "{}"), "undo", 60_000, false); run(48)
+    tapped("Qaytariş", "0 undo 1"); same("the toast after it", 0, find("Tanlanganlardan olib taşlandi").size)
+
+    // the next document: nothing is left of this one, not even a menu that slides out
+    viewer.openFind(); run(48); viewer.openMenu(); run(400)
+    viewer.facts(2, facts("b.pdf")); frame()
+    same("the menu of the document before", 0, panes("Hujjat menyusi")); same("its find bar", 0, find("Keyingi").size); same("its name", 0, find("a.pdf").size); same("the new name", 1, find("b.pdf").size)
+    viewer.facts(2, facts("b.pdf", ""","full":true""")); run(48); same("full screen", emptyList(), buttons())
+    viewer.facts(3, null); run(48); same("a document of which nothing is known", listOf("Orqaga"), buttons()); tapped("Orqaga", "3 leave null")
+}

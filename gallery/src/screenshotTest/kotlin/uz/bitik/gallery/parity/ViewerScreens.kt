@@ -1,0 +1,86 @@
+package uz.bitik.gallery.parity
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import com.android.tools.screenshot.PreviewTest
+import uz.bitik.design.BitikTheme
+import uz.bitik.i18n.Lang
+import uz.bitik.rules.viewer.Command
+import uz.bitik.rules.viewer.Look
+import uz.bitik.rules.viewer.Odd
+import uz.bitik.rules.viewer.Viewer
+import uz.bitik.rules.viewer.ViewerFacts
+import uz.bitik.rules.viewer.ViewerRow
+import uz.bitik.rules.viewer.ViewerState
+import uz.bitik.rules.viewer.saidOf
+import uz.bitik.viewer.ViewerBottom
+import uz.bitik.viewer.ViewerTop
+
+// The viewer as a whole: everything that lies over a document, without the document. What is seen is what :core:rules makes of the same messages that the page sends
+// (tests/fixtures/viewer.tsv), so this also compares the two sides' ideas of what belongs together. The pieces are compared by themselves in ViewerChrome.kt and its neighbours.
+// The menu is not here: it slides in, and a preview has only the first frame of that. ViewerScreenBehaves opens it.
+
+private class Deaf : Viewer.Screen<String> {
+    override fun show(state: ViewerState) {}
+    override fun tell(d: Long, command: Command) {}
+    override fun file(token: String) = token
+    override fun share(file: String) {}
+    override fun openWith(file: String) {}
+    override fun landscape(on: Boolean) {}
+    override fun night(on: Boolean) {}
+    override fun back() {}
+    override fun odd(what: Odd) { error("$what cannot be read") }
+}
+
+private const val PDF = """{"look":"bar","token":"t1","full":false,"tag":"PDF","fam":"pdf","name":"qidiruv.pdf","title":"","meta":["PDF","2,4 KB",["{n} sahifa",{"n":3}]],"edit":"","rows":["find","rot","fav"],"on":[],"pages":3}"""
+private const val TXT = """{"look":"bar","token":"t2","full":false,"tag":"TXT","fam":"text","name":"qidiruv.txt","title":"","meta":[["Matn",{}],"4,2 KB","UTF-8",["{n} qator",{"n":"202"}]],"edit":"open","rows":["find","fav"],"on":[],"pages":0}"""
+private const val SCAN = """{"look":"bar","token":"t3","full":false,"tag":"PDF","fam":"pdf","name":"skaner.pdf","title":"","meta":["PDF","1,3 KB",["{n} sahifa",{"n":1}]],"edit":"","rows":["find","rot","fav"],"on":[],"pages":1}"""
+private const val PHOTO = """{"look":"photo","token":"t4","full":false,"tag":"JPG","fam":"image","name":"foto-kichik.jpg","title":"","meta":[["Rasm",{}],"105 KB"],"edit":"","rows":["rot","fav"],"on":[],"pages":0}"""
+
+/** The document [facts], and what then happens to it. */
+@Composable
+private fun Bars(facts: String, then: Viewer<String>.() -> Unit = {}) = Screen {
+    val state = remember { Viewer(Deaf()).apply { facts(1, ViewerFacts.read(facts)); then() } }
+    val lang = checkNotNull(Lang.ofCode(parityLang()))
+    val colors = BitikTheme.colors
+    Box(Modifier.fillMaxSize().background(if (state.state.facts!!.look == Look.PHOTO) colors.photoBackground else colors.desk))
+    ViewerTop(state.state, lang, state)
+    ViewerBottom(state.state, lang, state)
+}
+
+/** A PDF just opened: the counter is there for a while. */
+@PreviewTest @ParityScreen @ParityScreenLanguages
+@Composable
+fun ScreenViewer() = Bars(PDF) { page(1, 1, true) }
+
+@PreviewTest @ParityScreen @ParityScreenLanguages
+@Composable
+fun ScreenViewerFind() = Bars(TXT) { openFind() }
+
+/** Nothing can be found in a scanned document, and the page says why. */
+@PreviewTest @ParityScreen
+@Composable
+fun ScreenViewerNotext() = Bars(SCAN) { type("zzzz"); openFind(); found(1, 1, "done", 0, 0); say(1, saidOf("Bu PDF skanerlangan: unda qidiriladigan matn yöq.", "{}"), "", 60_000, false) }
+
+@PreviewTest @ParityScreen
+@Composable
+fun ScreenViewerPhoto() = Bars(PHOTO)
+
+@PreviewTest @ParityScreen
+@Composable
+fun ScreenViewerPage() = Bars(PDF) { openPage() }
+
+@PreviewTest @ParityScreen
+@Composable
+fun ScreenViewerName() = Bars(PDF) { openMenu(); tap(ViewerRow.FAVOURITE) }
+
+@PreviewTest @ParityScreen @ParityScreenLanguages
+@Composable
+fun ScreenViewerAbout() {
+    val rows = listOf(words("Nomi") to "qidiruv.pdf", words("Turi") to "PDF", words("Hajmi") to "2,4 KB", words("Sahifalar") to "3")
+    Bars(PDF) { openMenu(); tap(ViewerRow.ABOUT); about(1, rows.joinToString(",", "[", "]") { (name, value) -> "[\"$name\",\"$value\"]" }) }
+}

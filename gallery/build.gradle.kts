@@ -45,6 +45,7 @@ java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
 dependencies {
     implementation(project(":core:design"))
     implementation(project(":feature:home"))    // whole screens
+    implementation(project(":feature:viewer"))  // the viewer's, without a document
     implementation(project(":core:i18n"))       // previews show the app's own words in every language
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
