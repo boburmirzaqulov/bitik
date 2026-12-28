@@ -34,6 +34,7 @@ import uz.bitik.i18n.Lang
 import uz.bitik.i18n.Words
 import uz.bitik.rules.Favourite
 import uz.bitik.rules.PictureKeeper
+import uz.bitik.rules.TextSetting
 import uz.bitik.rules.allowedPictures
 import uz.bitik.rules.cleanTitle
 import uz.bitik.rules.extensionOf
@@ -62,7 +63,7 @@ class HomeModel(
 ) {
     /** One thing that fails does not end the others. It ends with the scope that was given. */
     private val scope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
-    private val shown = MutableStateFlow(AppState(HomeState(start.lang), SettingsState(start.lang, start.theme, version = start.version), language = if (start.asksLanguage) LanguageState(start.lang, ready = false) else null))
+    private val shown = MutableStateFlow(AppState(HomeState(start.lang), SettingsState(start.lang, start.theme, start.text, version = start.version), language = if (start.asksLanguage) LanguageState(start.lang, ready = false) else null))
     val state: StateFlow<AppState> get() = shown
 
     /** What the lists are made of besides the store. [round] is another one when the day may have changed. */
@@ -413,6 +414,8 @@ class HomeModel(
             SettingsEvent.Back -> if (!away) { closeSheet(); show { copy(inSettings = false) } }
             SettingsEvent.Languages -> if (!away && shown.value.settings.window == null) sheet(SettingsWindow.Languages)
             is SettingsEvent.LanguagePicked -> { closeSheet(); choose(Choice.Language(event.lang.code)) }
+            SettingsEvent.TextSizes -> if (!away && shown.value.settings.window == null) sheet(SettingsWindow.TextSizes)
+            is SettingsEvent.TextSizePicked -> scope.launch { attempt("text") { host.chooseText(event.choice) } }
             is SettingsEvent.ThemePicked -> choose(Choice.Theme(event.theme.code))
             is SettingsEvent.NightReading -> choose(Choice.NightReading(event.on))
             is SettingsEvent.KeepAwake -> choose(Choice.KeepAwake(event.on))
@@ -434,6 +437,9 @@ class HomeModel(
     private var diagnosing: Job? = null
     /** Cannot be stopped, and another one would only wait for it. */
     private var checking: Deferred<StoreCheck?>? = null
+
+    /** The phone's font size has changed, or the choice, on whichever screen: the text of everything here goes by it. */
+    fun textSize(now: TextSetting) = show { copy(settings = settings.copy(text = now)) }
 
     private fun sheet(window: SettingsWindow?) = show { copy(settings = settings.copy(window = window)) }
     private fun closeSheet() { diagnosing?.cancel(); sheet(null) }

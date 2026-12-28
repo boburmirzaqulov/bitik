@@ -86,3 +86,35 @@ test('safe.js: link classification', () => {
     '#top': 'hash', 'licenses.html': 'self', '': 'self', 'editor.html?open=data:text/html,x': 'self', '/__file/0123456789abcdef': 'self' };
   for (const [url, kind] of Object.entries(expected)) assert.equal(c(url), kind, JSON.stringify(url));
 });
+
+/* The device tests run on emulators alone, in English: a word that the dictionary has not ends a scenario there, minutes into the run. */
+test('device tests: every word of the app that they look for is in the dictionary, in each language', () => {
+  const d = require('../device/lib/device'), dir = path.join(ROOT, 'tests', 'device'), known = new Set(rows().map(r => r[0]));
+  const files = [...fs.readdirSync(dir), ...fs.readdirSync(path.join(dir, 'lib')).map(f => 'lib/' + f)].filter(f => f.endsWith('.js'));
+  const words = files.flatMap(f => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/\b(?:ui|menu|chooses|chooseText)\('((?:[^'\\]|\\.)*)'/g)].map(m => m[1]));
+  assert.ok(words.length > 100, 'only ' + words.length);
+  assert.deepEqual([...new Set(words)].filter(w => !known.has(w) && !/^\d+%$/.test(w)), []);
+  assert.throws(() => d.ui('150%', 'en-US'), /no en translation/, 'a per cent is not among them: chooseText must not ask for it');
+});
+
+test('device tests: chooseText finds the row, the size and the way back, in the language of any emulator', async () => {
+  const d = require('../device/lib/device'), real = { ...d }, { pages } = require('../device/lib/nativehome');
+  try {
+    for (const locale of ['en-US', 'ru-RU', 'kaa-UZ', 'uz-UZ']) {
+      const ui = uz => real.ui(uz, locale), tapped = [];
+      let chosen = 'Telefondagidek', open = false;
+      const said = c => c.endsWith('%') ? c : ui(c) + ' · 150%', large = () => chosen === '200%' ? 90 : 50;
+      const node = (text, top, high) => `<node text="${text}" package="${d.PKG}" bounds="[40,${top}][1000,${top + high}]" />`;
+      const screen = () => new d.Screen(`<hierarchy><node package="${d.PKG}" bounds="[0,0][1080,2400]" />` + node(ui('Sozlamalar'), 100, large()) + node(ui('Ilova tili'), 300, 60) + node(ui('Yozuv kattaligi'), 500, 60) + node(said(chosen), 500, 60)
+        + (open ? ['Telefondagidek', '100%', '115%', '130%', '150%', '175%', '200%'].map((c, i) => node(said(c), 700 + 120 * i, 100)).join('') : '') + '</hierarchy>');
+      Object.assign(d, {
+        sleep: async () => {}, back: () => { assert.ok(open, 'Back with nothing to close'); open = false; },
+        waitScreen: async (what, ok) => { const s = screen(); assert.ok(ok(s), `${locale}: ${what} is not what is there: ${s}`); return s; },
+        tap: (s, n) => { tapped.push(n.text); if (n.bounds[1] === 500) open = true; else { assert.ok(open && n.bounds[1] >= 700, 'tapped beside the menu: ' + n.text); chosen = ['Telefondagidek', '100%', '115%', '130%', '150%', '175%', '200%'][(n.bounds[1] - 700) / 120]; } },
+      });
+      const p = pages(locale);
+      for (const [size, high] of [['200%', 90], ['130%', 50], ['130%', 50], ['Telefondagidek', 50], ['150%', 50]]) { assert.equal(await p.chooseText(size), high); assert.equal(chosen, size, locale); assert.equal(open, false); }
+      assert.equal(tapped.length, 10);
+    }
+  } finally { Object.assign(d, real); }
+});

@@ -60,7 +60,7 @@ final class Bridge {
     @JavascriptInterface
     public String textSizes(String sp) {
         TextSizes.Answer a = TextSizes.answer(screen, sp);
-        if (!a.json.isEmpty() && screen.host.page.isCurrent(page)) screen.textTold = a.phone;          // what syncText compares the phone with from now on
+        if (!a.json.isEmpty() && screen.host.page.isCurrent(page)) screen.textTold = a.setting;          // what syncText compares with from now on
         return a.json;
     }
 

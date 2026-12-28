@@ -15,7 +15,7 @@ import uz.bitik.i18n.Words
  * (errlog.js, Journal.java), and the rest is numbers and the names of devices.
  *
  * [text] is, letter for letter, what diagText() of web/index.html writes (tests/fixtures/diag.tsv, held by the page's own functions),
- * but for one line that the page does not have: [startMs].
+ * but for what the page does not have: the lines of [startMs] and [Look.settingsTextScale], and the word that the text size was chosen here ([Look.textIsChosen]).
  */
 @Immutable
 data class Diagnostics(
@@ -47,6 +47,10 @@ data class Diagnostics(
         val lang: Lang, val widthDp: Int, val heightDp: Int, val density: Float, val dark: Boolean, val theme: ThemeChoice,
         /** The font size of the interface, and the one of the phone's setting, which it goes along with up to a limit (TextSizes.kt). */
         val textScale: Float, val phoneTextScale: Float,
+        /** [textScale] was chosen in Bitik's own Settings, whatever the phone's is. */
+        val textIsChosen: Boolean = false,
+        /** The number in the phone's settings itself. Where a phone enlarges its own screens more than it tells the apps, it may be another one than [phoneTextScale]; only then there is a line for it. Null: not known. */
+        val settingsTextScale: Float? = null,
     )
 
     /** Nobody has anything to report: "Hozirça heç qanday xato yozilmagan." */
@@ -62,6 +66,7 @@ data class Diagnostics(
         if (app.webView == null) "WebView: -" else "WebView ${app.webView} ${app.webViewVersion.orEmpty()}".trim(),
         "Locale ${app.locale} · UI ${look.lang.code} · ${look.widthDp}×${look.heightDp} @${density()}" + (if (look.dark) " · dark" else "") + if (look.theme == ThemeChoice.System) "" else " (set)",
         textSize(),
+        look.settingsTextScale?.let { percent(it) }?.takeIf { it != percent(look.phoneTextScale) }?.let { "Settings.System.FONT_SCALE: $it%" },
         "Time ${stamp(now).take(16)} ${offset()}",
         startMs?.let { "Start $it ms" },
     ).joinToString("\n")
@@ -69,9 +74,12 @@ data class Diagnostics(
     /** Two places at most, a half away from nothing: 2.625 is "2.63", 3 is "3". */
     private fun density(): String = BigDecimal(look.density.toDouble()).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
 
+    private fun percent(scale: Float): Long = Math.round(scale * 100.0)
+
     private fun textSize(): String {
-        val n = Math.round(look.textScale * 100.0)
-        val p = Math.round(look.phoneTextScale * 100.0)
+        val n = percent(look.textScale)
+        val p = percent(look.phoneTextScale)
+        if (look.textIsChosen) return Words.t("Şrift ölçami: {n}% (Bitikda tanlangan, telefon sozlamasida {p}%)", look.lang, mapOf("n" to n, "p" to p))
         return if (n == p) Words.t("Şrift ölçami: {n}%", look.lang, mapOf("n" to n)) else Words.t("Şrift ölçami: {n}% (telefon sozlamasida {p}%)", look.lang, mapOf("n" to n, "p" to p))
     }
 
