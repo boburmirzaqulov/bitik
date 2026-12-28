@@ -91,6 +91,8 @@ const R = [
 ['Saqlamasdan çiqiş', 'Leave without saving', 'Выйти без сохранения', 'Saqlamay shıǵıw'],
 ['Saqlamasdan tugatiş', 'Finish without saving', 'Завершить без сохранения', 'Saqlamay tamamlaw'],
 ['Muharrirga ötkazib bölmadi', 'Couldn’t open this in the editor', 'Не удалось открыть в редакторе', 'Redaktorǵa ótkeriw múmkin bolmadı'],
+['Formula oxirigaça yozilmagan.', 'The formula isn’t finished.', 'Формула не дописана.', 'Formula aqırına shekem jazılmaǵan.'],
+['Formulasiz davom etiş', 'Continue without it', 'Продолжить без неё', 'Formulasız dawam etiw'],
 ['Nusxa olindi', 'Copied', 'Скопировано', 'Nusqa alındı'],
 ['Nusxa olib bölmadi', 'Couldn’t copy', 'Не удалось скопировать', 'Nusqa alıw múmkin bolmadı'],
 

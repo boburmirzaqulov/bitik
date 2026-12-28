@@ -1326,11 +1326,12 @@ $('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.ta
 window.bitikPicked = json => {
   if (!json) return;
   const f = typeof json === 'string' ? JSON.parse(json) : json;
-  takeCell();
-  if (!cur || !cur.dirty) { openFile(f); return; }
+  const whole = takeCell();
+  if (whole && (!cur || !cur.dirty)) { openFile(f); return; }
   /* The table stays the open document until the question is answered, and the phone hears so: it has covered the page for the new file, and what it would show again
      after a restart is the table. Of the new file nothing has been read or noted yet. */
-  closeMenu(true); reportOpen(); tellFront(true); askUnsaved(() => openFile(f));
+  closeMenu(true); reportOpen(); tellFront(true);
+  if (whole) askUnsaved(() => openFile(f)); else askFormula(() => window.bitikPicked(f));
 };
 window.bitikIncoming = window.bitikPicked;
 window.bitikBack = () => { if (dlgEl) { closeDlg(); return true; } if (menuEl) { closeMenu(); return true; } if (closeFind()) return true; if (full) { setFull(false); return true; } if (window.bitikBackArchive && window.bitikBackArchive()) return true; if (!$('#viewer').hidden) { closeViewer(); return true; } return false; };
@@ -1377,10 +1378,18 @@ function askUnsaved(then){
   dialog('Jadvaldagi özgarişlar saqlanmagan.', [['Saqlaş', 'primary', () => me.save(then)], ['Saqlamasdan çiqiş', '', then], ['Bekor qiliş', '', null]]);
   dlgEl.then = then;          // a save that is still being written may answer the question by itself (bitikSaved)
 }
-/* What is typed in a cell and not yet confirmed is a change like any other: it goes into the table before anybody asks whether there are changes, or writes them. */
-const takeCell = () => { if (cur && cur.takeCell) cur.takeCell(); };
+/* What is typed in a cell and not yet confirmed is a change like any other: it goes into the table before anybody asks whether there are changes, or writes them.
+   Half a formula does not: it would take the place of what the cell has. false: there is one, and it is still in its field. */
+const takeCell = () => !cur || !cur.takeCell || cur.takeCell();
+/* go: what was wanted. It is asked for once more from its beginning, without the half formula; whoever goes on typing asks for it again later. */
+function askFormula(go){
+  const me = cur;
+  dialog('Formula oxirigaça yozilmagan.', [['Tahrirlaş', 'primary', () => { const i = $('#cellIn'); if (i) i.focus(); }], ['Formulasiz davom etiş', '', () => { me.dropCell(); go(); }]]);
+  dlgEl.then = go;
+}
+const cellFirst = go => takeCell() || (askFormula(go), false);
 function closeViewer(force){
-  savePos(); if (!force) takeCell();
+  savePos(); if (!force && !cellFirst(() => closeViewer())) return;
   if (!force && cur && cur.dirty) return askUnsaved(() => closeViewer(true));
   closeFind(); closeViewerOverlays();
   if (!STACK.length) setFull(false);          // back in an archive keeps full screen; leaving the viewer does not
@@ -3044,13 +3053,15 @@ function showWorkbook(me, wb, enc){
     };
     inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); commit(true); } if (e.key === 'Escape') select(null); };
     $('#cellOk').onclick = () => commit(false);
-    me.takeCell = () => { if (selAddr && inp.isConnected) commit(false); };          // Escape alone gives up what was typed
+    const open = () => !!selAddr && inp.isConnected;
+    me.takeCell = () => { if (open()) { if (inp.value !== before && isHalfFormula(inp.value)) return false; commit(false); } return true; };          // Escape gives up what was typed
+    me.dropCell = () => { if (open()) select(null); };
   }
-  sw.addEventListener('click', e => { const td = e.target.closest('td[data-a]'); takeCell(); select(td || null); });
+  sw.addEventListener('click', e => { const td = e.target.closest('td[data-a]'); takeCell(); select(td || null); });          // half a formula ends here: this tap may have been meant to point at a cell
   vfoot.onclick = e => { const b = e.target.closest('[data-i]'); if (b) { takeCell(); select(null); show(+b.dataset.i); } };
 
   async function save(then){
-    takeCell();
+    if (!cellFirst(() => save(then))) return;
     const isCsv = me.d.kind === 'csv';
     const base = me.name.split('/').pop().replace(/\.[^.]+$/, ''), outName = base + (isCsv ? '.csv' : '.xlsx');
     let data, mime;
@@ -3072,7 +3083,7 @@ function showWorkbook(me, wb, enc){
     show(si, true);
   }
   function stopEdit(){
-    takeCell();
+    if (!cellFirst(stopEdit)) return;
     const done = () => { if (cur !== me) return; editing = false; $('#editBtn').classList.remove('on'); $('#editLbl').textContent = 'Tahrirlaş'; sw.classList.remove('editing'); if (editbar) { editbar.remove(); editbar = null; } select(null); show(si, true); };
     if (me.dirty) return dialog('Özgarişlar saqlanmagan.', [['Saqlaş', 'primary', () => save(false).then(done)], ['Saqlamasdan tugatiş', '', () => { me.dirty = false; reloadOriginal(); done(); }], ['Bekor qiliş', '', null]]);
     done();
@@ -3082,6 +3093,12 @@ function showWorkbook(me, wb, enc){
   me.save = save;
   show(0);
   return () => { cellbar.remove(); if (editbar) editbar.remove(); };
+}
+/* Plainly not finished: "=" alone, an open quote or bracket, an operator or a separator at the end. What is in quotes does not count, and an error value ends with "!". */
+function isHalfFormula(s){
+  const t = s.trim(); if (t[0] !== '=') return false;
+  const f = t.replace(/"[^"]*"|'[^']*'|#[A-Z/0]+!/gi, '0'), n = re => (f.match(re) || []).length;
+  return /["']|[-+*/^&=<>,;:!]$/.test(f) || n(/[({[]/g) > n(/[)}\]]/g);
 }
 /* Files on their way to the phone's storage: { me, edits } for a table, {} for a copy of a file. The table can be changed while its file is being written, so an answer is
    about the changes there were when it was saved. The answers do not say which save they are about, so the saves are kept until all of them are answered: the table
@@ -3099,7 +3116,7 @@ window.bitikSaved = (ok, name) => {
   if (last) { saves.length = answers = 0; failed = false; plan = null; }
   if (!saved) return;
   cur.dirty = false; if (!$('#editBtn').classList.contains('on')) $('#editLbl').textContent = 'Tahrirlaş';
-  if (last && next) { if (dlgEl && dlgEl.then) closeDlg(); next(); }
+  if (last && next) { if (dlgEl && dlgEl.then) closeDlg(); if (cellFirst(next)) next(); }
 };
 /** Hands a file to the phone. Every save gets an answer, also one that did not get there: without it the next answers would be taken for this one's. */
 async function toPhone(blob, name, mime, entry){
@@ -3916,7 +3933,7 @@ function tellFront(shown){
 }
 /* The user went back before the document was here: it is closed again, and nothing of it is left. */
 /* Back came before the page had said what it shows. A table with unsaved changes is not thrown away for that: it stays here, and is asked about when the next file comes. */
-window.bitikHome = () => { takeCell(); if (cur && cur.dirty) { closeDlg(); return; } clearStack(); if (cur) cur.fromPicker = false; if (!$('#viewer').hidden) closeViewer(true); };
+window.bitikHome = () => { if (!takeCell() || (cur && cur.dirty)) { closeDlg(); return; } clearStack(); if (cur) cur.fromPicker = false; if (!$('#viewer').hidden) closeViewer(true); };
 /* May the app do without this page, to give its memory back? Only when nothing is open and nothing is on its way. */
 /* The web home page had paid for a part of the first document before anybody tapped one: the letters were loaded, something had been drawn. Behind a native home page
    nothing is, and the first PDF took a second longer. So the page gets ready while that home page is at rest (WarmUp.kt says when): once with an empty sheet, which nobody

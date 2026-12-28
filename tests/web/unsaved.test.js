@@ -3,6 +3,7 @@
    as saved only when the file that was written has them, and the phone goes on taking the table for the open document as long as it is on the screen. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const app = require('../lib/app');
 const { openNative } = require('../lib/native');
 const { zip } = require('../lib/archives');
@@ -163,4 +164,49 @@ test('the answer to "Qurilmaga saqlaş" is not one about the table', { timeout: 
     assert.equal(await t.name(), leaves ? 'a.zip' : 'jadval.csv', String(answers)); if (!leaves) { assert.equal(await t.cell(), '7'); await t.back(); assert.equal(await t.asked(), 1, 'the change is still an unsaved one'); }
     await end(t);
   }
+});
+
+const HALF = 'Formula oxirigaça yozilmagan.', half = t => t.page.locator('.dlg-back', { hasText: HALF }).count(), reads = async t => { await t.page.click('td[data-a="B2"]'); return t.page.inputValue('#cellIn'); };
+test('a value typed on one sheet is in the file after a tap on another sheet, at its own place', { timeout: 60000 }, async () => {
+  const t = await clean({ file: ['a.xlsx', fs.readFileSync(app.sample('kop-varaq.xlsx'))] }); await type(t, '99'); await t.page.click('#stabs button:nth-child(2)'); assert.equal(await t.cell(), '2000', 'the other sheet is shown');
+  await t.page.click('#editBtn'); await t.written(2);
+  const saved = await t.page.evaluate(() => { const wb = XLSX.read(window.__said.filter(x => x[0] === 'saveFile').pop()[3], { type: 'base64' }); return wb.SheetNames.map(n => wb.Sheets[n].B2.v); });
+  assert.deepEqual(saved, [99, 2000]); await end(t);
+});
+test('half a formula: a tap on another cell drops it and the cell keeps what it had; a whole one is taken', { timeout: 90000 }, async () => {
+  let t = await clean(); let has = '7';
+  for (const text of ['=', ' = ', '=SUM(', '=A1+', '=SUM(A1;', '=SUM(A1:A2', '="a', "='Var", '=IF(A1>', '=Varaq!', '={1;2']) { await type(t, text); await t.page.click('td[data-a="A2"]'); assert.equal(await reads(t), has, text); assert.equal(await half(t), 0); }
+  await t.back(); assert.equal(await gone(t), true, 'and nothing of it is a change'); await end(t);
+  t = await clean();
+  for (const text of ['=A1+1', '=SUM(A1:A2)', '="a+"', '="("&A1', '=50%', '=#REF!', '="it\'s"', 'a+b(', '-']) { await type(t, text); await t.page.click('td[data-a="A2"]'); assert.equal(await reads(t), text); }
+  await end(t);
+  t = await clean({ file: ['a.xlsx', fs.readFileSync(app.sample('kop-varaq.xlsx'))] }); await type(t, '=SUM('); await t.page.click('#stabs button:nth-child(2)'); await t.page.click('#stabs button:nth-child(1)'); assert.equal(await reads(t), has = '7', 'another sheet'); await end(t);
+  t = await clean(); await type(t, '=SUM('); await t.page.click('#cellOk'); assert.equal(await reads(t), '=SUM(', 'OK is the user\'s own word'); await end(t);
+});
+test('half a formula is neither written nor lost without a word, and there is a way on without it', { timeout: 150000 }, async () => {
+  const left = async t => assert.equal(await gone(t), true), written = async t => { await t.written(2); assert.match((await t.files())[1], /olma[;,]7/); }, opened = async t => { await t.settled(); assert.equal(await t.name(), 'yangi.txt'); };
+  const ways = { 'the button': [t => t.page.click('#editBtn'), written], '"Tugatiş"': [t => t.page.click('#editDone'), async t => { await t.page.waitForTimeout(100); assert.equal(await t.page.locator('.editbar').count(), 0); assert.equal(await t.cell(), '7'); }],
+    Back: [t => t.back(), left], 'another file': [t => t.give('yangi.txt', 'yangi hujjat'), opened], 'the native home page, then a file': [async t => { await t.page.evaluate(() => window.bitikHome()); assert.equal(await t.page.evaluate(() => window.bitikIdle()), false); await t.give('yangi.txt', 'yangi hujjat'); }, opened] };
+  for (const [how, [go, after]] of Object.entries(ways)) {
+    const t = await clean(); await type(t, '=SUM('); await t.said();
+    for (const stay of [t => t.press('Tahrirlaş'), t => t.back()]) {          // Back closes the message alone
+      await go(t); assert.equal(await half(t), 1, how); await stay(t); assert.equal(await half(t), 0); assert.equal(await t.page.inputValue('#cellIn'), '=SUM(', how + ': still in its field'); assert.equal(await t.name(), 'jadval.csv');
+    }
+    assert.ok(!(await t.said()).some(x => x[0] === 'saveFile'), how); await t.page.evaluate(() => window.__said.push(['saveFile', '', '', '']));          // so that the next one is the second again
+    await go(t); await t.press('Formulasiz davom etiş'); await after(t); await end(t);
+  }
+  // with another change in the table that one is asked about as ever
+  let t = await changed(); await type(t, '=SUM('); await t.back(); await t.press('Formulasiz davom etiş'); assert.equal(await t.asked(), 1); assert.equal(await t.cell(), '7'); await end(t);
+  // finished after the message
+  t = await clean(); await type(t, '=SUM('); await t.page.click('#editBtn'); await t.press('Tahrirlaş'); assert.equal(await t.page.evaluate(() => document.activeElement.id), 'cellIn'); await t.page.keyboard.type('A1:A2)'); await t.page.click('#editBtn'); await t.written(2); assert.equal(await half(t), 0); await end(t);
+});
+test('half a formula while the file is being written: the answer does not take the table away', { timeout: 60000 }, async () => {
+  let t = await changed(); await t.back(); await t.press('Saqlaş'); await t.written(1); await type(t, '=SUM('); await t.saved(true);
+  assert.equal(await gone(t), false); assert.equal(await half(t), 1); assert.equal(await t.page.inputValue('#cellIn'), '=SUM('); await t.press('Formulasiz davom etiş'); assert.equal(await gone(t), true); await end(t);
+  t = await changed(); await t.back(); await t.press('Saqlaş'); await t.written(1); await type(t, '=SUM('); await t.give('yangi.txt', 'yangi hujjat'); await t.saved(true); assert.equal(await half(t), 1);
+  await t.press('Formulasiz davom etiş'); await t.settled(); assert.equal(await t.name(), 'yangi.txt', 'the newest wish'); await end(t);
+});
+test('two taps on "Saqlaş", of which the phone turned the second away', { timeout: 60000 }, async () => {
+  const t = await changed(); await t.page.click('#editBtn'); await t.page.click('#editBtn'); await t.written(2); await t.saved(false); await t.saved(true);          // Bridge.saveFile
+  await t.back(); assert.equal(await t.asked(), 0); assert.equal(await gone(t), true); await end(t);
 });
