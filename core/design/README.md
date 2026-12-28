@@ -208,6 +208,8 @@ BitikFlag(BitikFlags.Uz, size = BitikFlags.menu)
 - **Nega `ImageVector` emas.** Unda aylana va burchagi yumaloq toʻrtburchak yoʻq, yoy esa egri chiziq bilan taxminan almashtiriladi;
   chizganda butun ikonka avval bitmapga tushadi. `BitikSvg` SVG shakllarini oʻzidek, brauzer tartibida chizadi.
 
+Vebda yoʻq ikonkalar `NativeIcons.kt` da, qoʻlda yoziladi (hozir bitta: «Yozuv kattaligi»).
+
 `BitikIcons.kt` qoʻlda yozilmaydi: u `web/index.html` va `web/i18n-core.js` dagi SVGʼdan yasaladi va repozitoriyda turadi.
 `IconDriftTest` uni har safar qaytadan yasab solishtiradi, shuning uchun vebda ikonka oʻzgarsa, qoʻshilsa yoki oʻchirilsa, sinov yiqiladi:
 

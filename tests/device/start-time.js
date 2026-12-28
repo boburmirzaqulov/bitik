@@ -272,10 +272,10 @@ async function run({ apks, rounds, count, compile, caller, first = firstStart, f
       for (const apk of round % 2 ? [...apks].reverse() : apks) {
         for (const state of ['empty', 'full']) {
           adb(['uninstall', PKG], { allowFail: true });
-          adb(['install', '-r', apks[0].file], { timeout: 180000 });
+          d.install(apks[0].file);
           await first(env.locale);
           if (state === 'full') await fill();
-          adb(['install', '-r', apk.file], { timeout: 180000 });          // also the first one over itself: all are treated alike
+          d.install(apk.file);          // also the first one over itself: all are treated alike
           if (compile) sh(`cmd package compile -f -m ${compile} ${PKG}`, { timeout: 180000 });
           apk.version = (sh(`dumpsys package ${PKG}`).match(/versionName=(\S+)/) || [])[1];
           const where = { apk: apk.label, state, round }, known = new Set();
