@@ -676,11 +676,11 @@ Hujjatga tegishli har birida `d` bor (`Long`): sahifa har ochgan hujjatiga berad
 | Usul | Shakli | Qachon |
 |---|---|---|
 | `viewerFacts(d, json)` | pastda; **hammasi, har safar toʻliq** | Yangi `d` ning birinchisi darrov, `documentIsShown` dan oldin, kadr kutmasdan (ilova koʻrinmay turganda kadr kelmaydi); keyingilari oʻzgarganda, bir kadrda koʻpi bilan bir marta |
-| `viewerPage(d, no, moving)` | son, son, mantiqiy | Sahifa raqami almashganda; `moving` — belgi koʻrinsin |
+| `viewerPage(d, no, moving)` | son, son, mantiqiy | Sahifa raqami almashganda; `moving` — belgi koʻrinsin. Qaytarilgan joy sahifalar soni maʼlum boʻlmasdan oldin ham kelishi mumkin: raqam saqlanadi, son kelganda chegaralanadi |
 | `viewerFound(d, seq, state, at, all)` | `state`: `busy`, `done`, `more` (100 000 dan koʻp) | Qidiruv javobi («skanerlangan, matn yöq» — oddiy bildirishnoma); `seq` — savolning soni. Bitta `seq` ga bir necha javob keladi: varaq yoki «Asl» almashsa, sahifa oʻzi qayta qidiradi; oxirgisi toʻgʻri |
 | `viewerTap(d)` | son | Hujjatning boʻsh joyiga bir marta tegilganda |
 | `viewerKey(d, key)` | `find`, `escape`, `menu`, `page` | Klaviatura sahifada turganda Ctrl+F, Escape; `OpenActivity` da vebning ⋮ tugmasi va belgisi |
-| `viewerSay(no, key, vars, action, ms, wide)` | oʻz raqami, lugʻat kaliti, `{nom: qiymat}`, `""` yoki `"undo"`, son, mantiqiy | Sahifaning **har bir** bildirishnomasi, hujjat ochiq boʻlmaganda ham. `d` si yoʻq: yangi hujjat uni yopmaydi; hujjat yopilsa yoki sahifa yangidan boshlansa tugaydi (qolgan «Qaytariş» ni bosh sahifa oladi, aks holda ikkita boʻlardi). `wide` — butun kenglikda (arxiv xatolari) |
+| `viewerSay(no, key, vars, action, ms, wide)` | oʻz raqami, lugʻat kaliti, `{nom: qiymat}`, `""` yoki `"undo"`, son, mantiqiy | Sahifaning **har bir** bildirishnomasi, hujjat ochiq boʻlmaganda ham. `d` si yoʻq: yangi hujjat uni yopmaydi; hujjat yopilsa yoki sahifa yangidan boshlansa tugaydi, `all` da hujjat yoʻq paytda kelgani esa koʻrsatilmaydi: aks holda keyingi hujjat ustida chiqardi (qolgan «Qaytariş» ni bosh sahifa oladi, aks holda ikkita boʻlardi). `wide` — butun kenglikda (arxiv xatolari) |
 
 `viewerFacts` ichida:
 
@@ -720,13 +720,14 @@ Hujjatga tegishli har birida `d` bor (`Long`): sahifa har ochgan hujjatiga berad
 
 Qoidalar:
 
-- **Toʻliq holat, farq emas.** Yoʻqolgan yoki takrorlangan xabar zarar qilmaydi; native tomonda faqat oxirgisi navbatda turadi, shuning uchun sahifa koʻp gapirsa ham ekran oqimi toʻlmaydi.
+- **Toʻliq holat, farq emas.** Yoʻqolgan yoki takrorlangan xabar zarar qilmaydi; native tomonda faqat oxirgisi navbatda turadi, shuning uchun sahifa koʻp gapirsa ham ekran oqimi toʻlmaydi. Matnni koʻprikning oʻz oqimi oʻqiydi (`ViewerFacts.read`, `saidOf`), ekran oqimiga tayyor faktlar keladi.
 - **Fayl panel bilan birga keladi.** `token` faktlar ichida. Native tomon shu faktlarni qabul qilayotganda token aynan shu ekranga berilganini tekshiradi va faylni `d` bilan birga saqlaydi. Alohida xabar boʻlsa,
   hujjat almashayotganda panelda A turib, «Ulaşiş» B ni joʻnatishi mumkin edi. Begona yoki boʻsh tokenda ulashish qatorlari chiqmaydi.
 - **Har savolning raqami bor.** Javob oʻsha raqam bilan qaytadi va javob berilgan raqam qayta koʻrsatilmaydi: javob yoʻlda turganda kelgan eski faktlar oynani qayta ochmaydi, ikkinchi savol esa birinchisiga oʻxshagani uchun yoʻqolmaydi.
 - **Sahifa raqami son boʻladi.** Bugun burish (`setRot`) va PDF qidiruvi (`first`) uni `#pgLbl` yozuvidan oʻqiydi; belgi native boʻlgach, ular sonni oʻqiydi.
 - **Menyu tayyor holatdan ochiladi**, sahifadan soʻralmaydi: katta hujjat joylashtirilayotganda ham ⋮ darrov ochiladi. Faqat «Fayl haqida» soʻraydi; 1 soniyada javob kelmasa, nom, tur va faktlar qatori bilan ochiladi.
-- **Matn emas, kalit.** Sahifa faktlar qatori va bildirishnomani lugʻat kaliti va qiymatlari bilan beradi, native `Words.t` bilan yozadi; til almashsa, soʻramasdan qayta yozadi. Lugʻatda yoʻq bildirishnoma koʻrsatilmaydi.
+- **Matn emas, kalit.** Sahifa faktlar qatori va bildirishnomani lugʻat kaliti va qiymatlari bilan beradi, native `Words.t` bilan yozadi; til almashsa, soʻramasdan qayta yozadi. Lugʻatda yoʻq bildirishnoma koʻrsatilmaydi,
+  jurnalga faqat kod yoziladi (har sahifada bir marta). Sahifa yuboradigan har bir kalit lugʻatda borligini 3.3b ning sinovi tekshiradi; tayyor gap yuborilmaydi: `«{s}» saqlandi` va qiymati.
   Erkin matn faqat: fayl nomi, tanlanganga berilgan nom, varaq nomi, kodlash va oʻlcham.
 - **Matn tanlash** haqida xabar yoʻq: uni WebView va Androidning oʻz paneli boshqaradi, native panelga kerak emas.
 
@@ -822,7 +823,7 @@ Farqlar shovqin atrofida: tezlashdi deyilmaydi, **sekinlashmadi** deyiladi. Qism
   ham shu yoʻldan yuradi (`viewerTap` → `full`): sahifa native oynani koʻrmaydi. Bu ekranda `Front` yoʻq, uchinchi toʻsiq oʻrnini `isCurrent` va `d` bosadi.
 - **Qidiruv `parts` da vebniki.** U oyna emas, panel va hujjat orasidagi qator: native tomon veb panel qayerda tugashini bilmaydi, ekran oʻquvchi uni panel va hujjat orasida oʻqimasdi, Back esa ikki egaga boʻlinardi. Native menyudagi qator `row` `find` ni yuboradi, sahifa oʻzinikini ochadi.
   `room`, `typing`, `find`, `step`, `findEnd` va `viewerFound` faqat `all` da.
-- **Shartlar.** `Viewer` holati sahifa boshlanganidan yashaydi, Composeʼsiz; faqat koʻrinishlar kechroq yaratiladi. Sahifaning har bir `toast()` i `viewerSay` ga boradi. Ochilish paytidagi bildirishnoma (chala arxiv, `sayCut`) hujjat chizilguncha kutadi: Compose ochilishni sekinlashtirmasin. `NativeViewer.back()` bu ekranda faqat oynalarni yopadi.
+- **Shartlar.** `Viewer` holati sahifa boshlanganidan yashaydi, Composeʼsiz; faqat koʻrinishlar kechroq yaratiladi. Sahifaning har bir `toast()` i `viewerSay` ga boradi. Ochilish paytidagi bildirishnoma (chala arxiv, `sayCut`) hujjat chizilguncha kutadi, uni sahifa ushlab turadi: Compose ochilishni sekinlashtirmasin. `NativeViewer.back()` bu ekranda faqat oynalarni yopadi.
   Veb ⋮ da `aria-expanded` boʻlmaydi: menyu sahifaniki emas.
 - **Nima ikki nusxada qoladi**: yuqori panel, belgi, pastki qatorlar, oʻqish tugmalari va qidiruv paneli: ularning koʻrinishini parity ushlaydi, tartibini ikkala ekrandagi bitta ssenariylar toʻplami. Menyu, oynalar va bildirishnoma bitta boʻladi. Ularning vebdagisi bitta versiya zaxira boʻlib turadi
   (pastda, «Native panellar ishlamasa»), keyin ketadi — **lekin faqat eski bosh sahifa ketgan boʻlsa**: u bilan sahifa hammasini oʻzi koʻrsatadi. Muharrir oʻzinikini saqlaydi. Hammasini vebda qoldirish har oʻzgarishni 6-bosqichgacha ikki marta yozish degani, Telegramdan ochilgan fayl esa native ishning hech birini koʻrmasdi.
@@ -845,7 +846,7 @@ Farqlar shovqin atrofida: tezlashdi deyilmaydi, **sekinlashmadi** deyiladi. Qism
 
 - **Chegarani avval sahifa qoʻyadi, keyin native tomon yana:** nom va berilgan nom 300, varaq nomi 100 belgi, varaqlar 1000 ta, faktlar qatorida 12 boʻlak, «Fayl haqida» da 40 qator, qiymati 300 belgi. Oshgani qirqiladi, rad etilmaydi. Butun
   xabarning chegarasi (1 000 000 belgi) shu boʻlaklar yigʻindisidan katta: oddiy katta jadval unga hech qachon yetmaydi. Sonlar chegaralanadi, notanish `id` tashlanadi.
-- **Oʻqib boʻlmagan xabar eski panelni qoldirmaydi.** `d` JSON ning ichida emas, alohida argument: matn kesilgan yoki buzilgan boʻlsa ham maʼlum. `d` yangi, matn oʻqilmasa, holat boʻshaydi: faqat «Orqaga» qoladi, eski nom, menyu va fayl yangi hujjat ustida turmaydi. `d` oʻsha boʻlsa, oxirgi yaxshi faktlar qoladi. Jurnalga faqat kod yoziladi.
+- **Oʻqib boʻlmagan xabar eski panelni qoldirmaydi.** `d` JSON ning ichida emas, alohida argument: matn kesilgan yoki buzilgan boʻlsa ham maʼlum. `d` yangi, matn oʻqilmasa, holat boʻshaydi: faqat «Orqaga» qoladi, eski nom, menyu va fayl yangi hujjat ustida turmaydi. `d` oʻsha boʻlsa, oxirgi yaxshi faktlar qoladi. Jurnalga faqat kod yoziladi, har hujjatga bir marta.
 - Koʻrsatiladigan nomdan boshqaruvchi va yozuv yoʻnalishini almashtiradigan belgilar (U+202A–202E, U+2066–2069, U+200E, U+200F, U+061C) olib tashlanadi: dastur fayli PDF boʻlib koʻrinmasin. Qoida bitta: `shownName` (`:core:rules`). Bosh sahifada ham xuddi shunday, native va veb birga (3.3b bilan, chunki ikkalasini `rules.tsv` solishtiradi): bitta fayl ikki joyda ikki xil koʻrinmasin. Bu bugungidan ataylab farq qiladigan yagona joy; faylning oʻz nomi oʻzgarmaydi.
 - **Sahifa native tomonga faqat shu ekranga allaqachon berilgan faylni koʻrsata oladi:** notanish token bilan hech narsa ochilmaydi va joʻnatilmaydi, sahifa menyu qatorini bosolmaydi (`OpenActivity` da menyuni ochtira oladi, xolos). Buzilgan sahifa shu ekranda avval ochilgan
   boshqa faylni koʻrsatishi mumkin, bu bugun ham shunday (`Bridge.share`).
@@ -888,7 +889,7 @@ Raqamlar — ish tartibi.
 | 3.3 | Sahifa: a) ikki hujjat aralashmaydi (bugungi xato); b) `web/viewerbars.js`: faktlar, buyruqlar, boʻsh joy (`viewer.tsv` ning boshida nima kerakligi yozilgan); bosh sahifadagi nomlardan yozuv yoʻnalishi belgilari olinadi; `nativeViewer()` boʻlmasa hech narsa oʻzgarmaydi | a: —; b: a va shu hujjatdagi xabarlar | 3.2, 3.4 | a: har bir hujjat turi uchun brauzer sinovi; b: hozirgi brauzer sinovlari oʻzgarishsiz, yangisi soxta native tomon bilan; sahifa `viewer.tsv` dagi buyruqlarni bajaradi va faktlari shu shaklda; panel ketganda matn joyi |
 | 3.4 | Yetishmayotgan qismlar `core/design` da: a) qidiruv paneli; b) «Sahifaga ötiş» va «Fayl haqida»; c) pastki panel va varaqlar; d) oʻqish tugmalari; e) uch tugmali savol va keng bildirishnoma | — | bir-biri bilan ham, har biri oʻz faylida | `tests/parity`: 85, 130, 200 % va besh til |
 | 3.5 | `:feature:viewer`: yuqori va pastki qism, oynalar, soʻzlar | 3.2; 3.4a, b, e | 3.3 | Butun ekran parity, `gallery` ning `behaviour` qismi |
-| 3.6 | Ulanadi (`PhoneViewer`, `MainActivity`), besh qismda: a) panel va menyu; b) toʻliq ekran; c) qidiruv; d) oynalar («saqlanmagan» savollari ham), belgi, bildirishnoma; e) `OpenActivity` da `parts`: menyu, oynalar, bildirishnoma, qidiruvsiz. Oxirgisigacha `nativeViewer()` `false` → **3.16.0** | 3.1, 3.3, 3.5 | 3.4c, d | `StartTest`; `native.test.js` da yangi ssenariylar: menyu, qidiruv va klaviatura, toʻliq ekran, burish, Back tartibi, menyu ochiqligida chizuvchi jarayon oʻlimi, ekran oʻquvchi tartibi; `start-time.js` |
+| 3.6 | Ulanadi (`PhoneViewer`, `MainActivity`), besh qismda: a) panel va menyu; b) toʻliq ekran; c) qidiruv (ochiq turganda yana Ctrl+F bosilsa, fokus maydonga qaytadi); d) oynalar («saqlanmagan» savollari ham), belgi, bildirishnoma; e) `OpenActivity` da `parts`: menyu, oynalar, bildirishnoma, qidiruvsiz. Oxirgisigacha `nativeViewer()` `false` → **3.16.0** | 3.1, 3.3, 3.5 | 3.4c, d | `StartTest`; `native.test.js` da yangi ssenariylar: menyu, qidiruv va klaviatura, toʻliq ekran, burish, Back tartibi, menyu ochiqligida chizuvchi jarayon oʻlimi, ekran oʻquvchi tartibi; `start-time.js` |
 | 3.7 | Pastki panel, varaqlar, oʻqish tugmalari → **3.17.0** | 3.6; 3.4c, d | — | Shu sinovlar, matn va jadval bilan |
 | — | Eski bosh sahifa ketadi → **3.15.0**, 3.1 va 3.3a bilan birga | egasining javobi | 3.2, 3.4, 3.5 | Hamma sinov; `check_package.py` yoʻq boʻlgan usullarni ham ushlaydi |
 

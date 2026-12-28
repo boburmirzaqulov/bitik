@@ -23,11 +23,13 @@ class ViewerTest {
         override fun landscape(on: Boolean) { did += "landscape $on" }
         override fun night(on: Boolean) { did += "night $on" }
         override fun back() { did += "back" }
-        override fun unreadable() { did += "unreadable" }
+        override fun odd(what: Odd) { did += "odd $what" }
     }, all)
     private fun did(vararg what: String) { assertEquals(what.toList(), did); did.clear() }
 
     private fun facts(name: String = "a.pdf", more: String = "") = """{"name":"$name","token":"$name","rows":["find","rot","land","night","fav","name","save"],"pages":9$more}"""
+    private fun Viewer<String>.facts(d: Long, json: String) = facts(d, ViewerFacts.read(json))
+    private fun Viewer<String>.say(no: Long, key: String, vars: String, action: String, ms: Int, wide: Boolean) = say(no, saidOf(key, vars), action, ms, wide)
     private fun Viewer<String>.row(row: ViewerRow) { openMenu(); tap(row) }
 
     @Test fun `what is shared is what the bar says`() {
@@ -35,7 +37,7 @@ class ViewerTest {
         viewer.openMenu(); viewer.facts(2, facts("b.pdf")); viewer.tap(ViewerRow.SHARE); did()          // the menu was of the other one
         viewer.row(ViewerRow.OPEN_WITH); did("with <b.pdf>")
         viewer.facts(2, facts("b.pdf", ""","token":"later"""")); viewer.row(ViewerRow.SHARE); did("share <later>")
-        viewer.facts(3, "broken"); viewer.row(ViewerRow.SHARE); did("unreadable")
+        viewer.facts(3, "broken"); viewer.row(ViewerRow.SHARE); did("odd FACTS")
     }
 
     @Test fun `a file that this screen was never given cannot be shared`() {
@@ -81,19 +83,44 @@ class ViewerTest {
     @Test fun `the word is kept for the next document, its hits are not`() {
         viewer.facts(1, facts()); viewer.openFind(); viewer.type("qaror"); viewer.enter(); viewer.found(1, 2, "done", 1, 5); did.clear()
         viewer.type("qarori"); viewer.enter(); did("1 find {\"seq\":3,\"text\":\"qarori\"}")          // typed since: not the next hit
-        viewer.found(1, 3, "done", 1, 1); viewer.enter(); did()          // the only one
+        viewer.found(1, 3, "done", 0, 0); viewer.enter(); did()
+        viewer.enter(); viewer.found(1, 3, "done", 1, 1); viewer.enter(); did("1 step 1")          // the only one, and the reader has scrolled away from it
         viewer.facts(2, facts()); assertNull(state.find); viewer.openFind(); did("2 find {\"seq\":4,\"text\":\"qarori\"}"); assertNull(state.find!!.found)
         viewer.openFind(); did()
     }
 
     @Test fun `a toast outlives its document, not the page`() {
-        viewer.say(1, "Tanlanganlardan olib taşlandi", "{}", "undo", 5000, false); viewer.facts(1, facts()); viewer.facts(2, facts())
+        viewer.facts(1, facts()); viewer.say(1, "Tanlanganlardan olib taşlandi", "{}", "undo", 5000, false); viewer.facts(2, facts())
         assertEquals("Removed from favourites", state.toast!!.said.text(Lang.EN)); viewer.undo(2); did(); viewer.undo(1); viewer.undo(1); did("0 undo 1"); assertNull(state.toast)
         viewer.say(1, "Nusxa olindi", "{}", "", 3000, false); assertNull(state.toast, "late")
-        viewer.say(2, "Bu matn ilovaniki emas", "{}", "", 3000, false); assertNull(state.toast)
-        viewer.say(3, "«{s}» saqlandi", "{\"s\":\"a\\u202Eb\"}", "", 3000, true); assertEquals("«ab» saqlandi", state.toast!!.said.text(Lang.UZ)); assertTrue(state.toast!!.isWide)
-        viewer.undo(3); did(); viewer.toastIsOver(1); assertTrue(state.toast != null); viewer.toastIsOver(3); assertNull(state.toast)
-        for (end in listOf(viewer::closed, viewer::started)) { viewer.say(9, "Nusxa olindi", "{}", "", 3000, false); assertTrue(state.toast != null); end(); assertNull(state.toast); viewer.started() }
+        viewer.say(2, "Bu matn ilovaniki emas", "{}", "", 3000, false); assertNull(state.toast); did("odd WORDS")
+        viewer.say(3, "Bu ham emas", "{}", "", 3000, false); viewer.say(3, "Nusxa olindi", "{}", "", 3000, false); assertNull(state.toast); did()          // the journal is not theirs to fill
+        viewer.say(4, "«{s}» saqlandi", "{\"s\":\"a\\u202Eb\"}", "", 3000, true); assertEquals("«ab» saqlandi", state.toast!!.said.text(Lang.UZ)); assertTrue(state.toast!!.isWide)
+        viewer.undo(4); did(); viewer.toastIsOver(1); assertTrue(state.toast != null); viewer.toastIsOver(4); assertNull(state.toast)
+        for (end in listOf(viewer::closed, viewer::started)) { viewer.facts(7, facts()); viewer.say(9, "Nusxa olindi", "{}", "", 3000, false); assertTrue(state.toast != null); end(); assertNull(state.toast); viewer.started() }
+    }
+
+    @Test fun `a toast without a document is Home's, where there is one`() {
+        viewer.facts(1, facts()); viewer.closed(); viewer.say(1, "Tanlanganlarga qöşildi", "{}", "", 3000, false); assertNull(state.toast)
+        viewer.facts(2, facts()); assertNull(state.toast, "over a document that it has nothing to do with")
+        viewer(all = false).say(1, "Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.", "{}", "", 3000, false); assertTrue(state.toast != null)
+    }
+
+    @Test fun `what cannot be read is told once`() {
+        viewer.facts(1, "broken"); viewer.facts(1, "broken"); did("odd FACTS"); viewer.facts(1, facts()); viewer.facts(1, "broken"); did()
+        viewer.facts(2, "broken"); did("odd FACTS"); viewer.started(); viewer.facts(2, "broken"); did("odd FACTS")
+    }
+
+    @Test fun `nothing is left over for the next document or the next page`() {
+        val asks = facts(more = ""","ask":{"no":1,"q":"unsaved","of":"close"}""")
+        viewer.facts(1, asks); viewer.answer(UnsavedAnswer.DROP); viewer.facts(1, asks); assertNull(state.window)
+        viewer.started(); viewer.facts(1, asks); assertTrue(state.window is Window.Question, "the new page counts from 1 again, and would wait for ever"); viewer.closeWindow(); did.clear()
+        for (next in listOf({ viewer.facts(2, facts()) }, { viewer.closed(); viewer.facts(3, facts()) })) {
+            viewer.openFind(); viewer.typing(true); next(); viewer.openFind(); did.clear(); viewer.typing(true); did("${state.d} typing true")          // the page begins every document without it
+        }
+        viewer.closed(); did.clear(); viewer.typing(false); did()          // the field loses the focus as it goes, and nobody is there to be told
+        val full = facts(more = ""","full":true""")
+        viewer.facts(4, full); viewer.back(); viewer.facts(5, full); did.clear(); assertTrue(viewer.back(), "full screen of the file before was being left, not of this one"); did("5 full false")
     }
 
     @Test fun `the sizes open under pinching fingers and close at the next finger`() {
@@ -138,7 +165,7 @@ class ViewerTest {
             val random = Random(seed); val all = seed % 4 != 0
             var newest = 0L; var closed = 0L; var epoch = 0
             val late = ArrayList<(Viewer<String>) -> Unit>()
-            val answered = HashSet<Long>(); val undone = HashSet<Long>(); var isLying = false; var strip = 0L; var toasts = 0L; var questions = 0L
+            val answered = HashSet<Long>(); val undone = HashSet<Long>(); var isLying = false; var strip = 0L; var told = 0; var toasts = 0L; var questions = 0L
             var now = ViewerState()
             lateinit var v: Viewer<String>
             fun name(d: Long) = "$epoch-$d"
@@ -149,13 +176,14 @@ class ViewerTest {
                     if (state.d != now.d) strip = 0
                     now = state
                     ok("another document's name", state.facts == null || state.title == name(state.d))
-                    ok("something without a document", state.d != 0L || state.copy(toast = null) == ViewerState())
+                    ok("something without a document", state.d != 0L || (if (all) state else state.copy(toast = null)) == ViewerState())
+                    ok("a page that the document has not got", state.page.no in 1..(state.facts?.pages?.takeIf { it > 0 } ?: PAGES_MAX))
                     ok("rows of nothing", state.facts != null || state.rows.isEmpty())
                     (state.window as? Window.Question)?.let { ok("a question that is answered", it.unsaved.no !in answered) }
                     state.window?.let { reached += it::class.simpleName!! }
                 }
                 override fun tell(d: Long, command: Command) {
-                    reached += command::class.simpleName!!
+                    told++; reached += command::class.simpleName!!
                     if (command is Command.Undo) { ok("undone twice", d == 0L && undone.add(command.no)); return }
                     ok("a command for another document: $command to $d", d != 0L && d == now.d)
                     when (command) {
@@ -171,8 +199,8 @@ class ViewerTest {
                 override fun openWith(file: String) = share(file)
                 override fun landscape(on: Boolean) { ok("landscape $on twice", on != isLying); isLying = on }
                 override fun night(on: Boolean) {}
-                override fun back() {}
-                override fun unreadable() {}
+                override fun back() { told++ }
+                override fun odd(what: Odd) {}
             }, all)
 
             fun facts(d: Long): String {
@@ -187,8 +215,8 @@ class ViewerTest {
                 when (random.nextInt(12)) {
                     0, 1 -> { newest++; val d = newest; val json = facts(d); v.facts(d, json); ok("the newest is not there", now.d == d) }
                     2 -> if (newest > 0) { val d = newest; val json = facts(d); if (random.nextBoolean()) v.facts(d, json) else late += { it.facts(d, json) } }
-                    3 -> { val d = random.nextLong(newest + 1); val seq = now.find?.seq ?: random.nextInt(8); late += listOf<(Viewer<String>) -> Unit>({ it.page(d, random.nextInt(9), true) }, { it.found(d, seq, "done", 1, 3) }, { it.tapped(d) },
-                        { it.key(d, "menu") }, { it.key(d, "find") }, { it.about(d, "[[\"a\",\"b\"]]") }).random(random) }
+                    3 -> { val d = random.nextLong(newest + 1); val seq = now.find?.seq ?: random.nextInt(8); val one = listOf<(Viewer<String>) -> Unit>({ it.page(d, random.nextInt(9), true) }, { it.found(d, seq, "done", 1, 3) }, { it.tapped(d) },
+                        { it.key(d, "menu") }, { it.key(d, "find") }, { it.about(d, "[[\"a\",\"b\"]]") }).random(random); late += { val b = now; val n = told; one(it); if (d != b.d) ok("a late word changed another document", now == b && told == n) } }
                     4, 5 -> if (late.isNotEmpty()) {
                         val message = late.random(random); if (random.nextBoolean()) late -= message
                         message(v)

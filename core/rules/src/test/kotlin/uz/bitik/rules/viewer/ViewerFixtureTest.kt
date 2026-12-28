@@ -29,10 +29,10 @@ class ViewerFixtureTest {
         var tooLong = FACTS_MAX - """{"name":""}""".length
         while (ViewerFacts.read("""{"name":"${"x".repeat(tooLong)}"}""") != null) tooLong++
         val toasts = ArrayList<Toast>()
-        val said = Viewer(screen(show = { s -> s.toast?.let(toasts::add) })).apply { say(1, "Qaytariş", "{}", "", -5, false); say(2, "Qaytariş", "{}", "", Int.MAX_VALUE, false) }
+        val said = Viewer(screen(show = { s -> s.toast?.let(toasts::add) }), all = false).apply { say(1, saidOf("Qaytariş", "{}"), "", -5, false); say(2, saidOf("Qaytariş", "{}"), "", Int.MAX_VALUE, false) }
         assertEquals(2, said.state.toast?.no?.toInt())
         val typed = Viewer(screen()).apply { type(long) }.word
-        val found = Viewer(screen()).run { facts(1, """{"name":"a","rows":["find"]}"""); openFind(); found(1, 1, "more", 1, Int.MAX_VALUE); state.find!!.found!!.all }
+        val found = Viewer(screen()).run { facts(1, ViewerFacts.read("""{"name":"a","rows":["find"]}""")); openFind(); found(1, 1, "more", 1, Int.MAX_VALUE); state.find!!.found!!.all }
         assertEquals(of("limit", 10).associate { (name, n) -> name to n.toInt() }, mapOf(
             "facts" to tooLong - 1 + """{"name":""}""".length, "name" to ViewerFacts.read("""{"name":"$long"}""")!!.name.length, "title" to of("title", "\"$long\"").title.length, "tag" to of("tag", "\"$long\"").tag.length,
             "token" to (1..2000).last { of("token", "\"${"x".repeat(it)}\"").token.isNotEmpty() }, "sheet" to sheets[0].length, "sheets" to sheets.size,
@@ -89,7 +89,7 @@ class ViewerFixtureTest {
         override fun landscape(on: Boolean) {}
         override fun night(on: Boolean) {}
         override fun back() = back()
-        override fun unreadable() {}
+        override fun odd(what: Odd) {}
     }
 
     private fun shows(s: ViewerState): String {
@@ -110,7 +110,7 @@ class ViewerFixtureTest {
                 val (verb, rest) = "$what ".split(' ', limit = 2).map { it.trim() }
                 val a = rest.split(' ')
                 when (verb) {
-                    "facts" -> v.facts(a[0].toLong(), texts.getValue(rest.substringAfter('@')))
+                    "facts" -> v.facts(a[0].toLong(), ViewerFacts.read(texts.getValue(rest.substringAfter('@'))))
                     "page" -> v.page(a[0].toLong(), a[1].toInt(), a[2].toBoolean())
                     "found" -> v.found(a[0].toLong(), a[1].toInt(), a[2], a[3].toInt(), a[4].toInt())
                     "tapped" -> v.tapped(rest.toLong()); "key" -> v.key(a[0].toLong(), a[1])

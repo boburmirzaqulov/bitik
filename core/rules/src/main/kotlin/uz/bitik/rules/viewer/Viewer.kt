@@ -18,10 +18,13 @@ data class Found(val state: State, val at: Int, val all: Int) {
     enum class State(val id: String) { BUSY("busy"), DONE("done"), MORE("more") }
 }
 
-/** "7 / 12". Each time [moves] is another one, it is to be seen again for a while. */
+/** "7 / 12". Each time [moves] is another one, it is to be seen again for a while. [no] may come before the page knows how many there are; it is within them as soon as they are known. */
 data class PageCount(val no: Int, val moves: Int)
 /** [no] tells one from the next with the same words. */
 data class Toast(val no: Long, val said: Said, val hasUndo: Boolean, val ms: Int, val isWide: Boolean)
+
+/** What the page said and nobody can use, for the journal: a code, never the text. [FACTS]: they cannot be read. [WORDS]: a toast that is not in the dictionary. */
+enum class Odd { FACTS, WORDS }
 
 /** What the bars show. [d] 0: there is no document. [facts] null with a [d]: nothing is known of it, and only "Orqaga" is there. */
 data class ViewerState(
@@ -58,8 +61,8 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
         fun night(on: Boolean)
         /** Escape in the page: whatever Back does on this screen. */
         fun back()
-        /** For the journal: facts that could not be read. */
-        fun unreadable()
+        /** For the journal. Once for a document or a page, not for every message. */
+        fun odd(what: Odd)
     }
 
     var state = ViewerState()
@@ -79,15 +82,18 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
     /** Back has asked the page to leave full screen, and it has not said yet that it did. */
     private var isLeavingFull = false
     private var room: Command.Room? = null
+    /** The document whose facts could not be read, and whether an unknown toast has come: each is told once. */
+    private var oddFacts = 0L
+    private var hasOddWords = false
 
     private fun tell(command: Command) = screen.tell(state.d, command)
 
     // ---------------------------------------------------------------- the page speaks
 
-    fun facts(d: Long, json: String) {
+    /** [facts]: from [ViewerFacts.read], which may take a while with a large workbook and is therefore called on the thread of the bridge. null: they could not be read. */
+    fun facts(d: Long, facts: ViewerFacts?) {
         if (d < least) return
-        val facts = ViewerFacts.read(json)
-        if (facts == null) screen.unreadable()
+        if (facts == null && d != oddFacts) { oddFacts = d; screen.odd(Odd.FACTS) }
         val isNew = d != state.d
         if (isNew) next(d) else if (facts == null) return          // the last good ones are of the same document
         if (facts == null) return
@@ -98,7 +104,7 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
         val find = state.find?.takeIf { ViewerRow.FIND in rows }
         if (find == null && state.find != null) endFind()
         state = state.copy(
-            facts = facts, rows = rows, find = find, window = window(facts, rows),
+            facts = facts, rows = rows, find = find, window = window(facts, rows), page = state.page.copy(no = pageOf(state.page.no, facts)),
             hasSizes = facts.reading != null && (state.hasSizes || facts.reading.preview > 0),
         )
     }
@@ -135,10 +141,12 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
     private fun canAdd(facts: ViewerFacts) = ViewerRow.FAVOURITE in facts.rows && ViewerRow.FAVOURITE !in facts.on
 
     fun page(d: Long, no: Int, moving: Boolean) {
-        val facts = state.facts ?: return
-        if (d != state.d || facts.pages == 0) return
-        state = state.copy(page = PageCount(no.coerceIn(1, facts.pages), state.page.moves + if (moving) 1 else 0))
+        if (d != state.d || d == 0L) return
+        state = state.copy(page = PageCount(pageOf(no, state.facts), state.page.moves + if (moving) 1 else 0))
     }
+
+    /** The place where the reader was is said at once, the number of pages with the next facts: until then any page is possible. */
+    private fun pageOf(no: Int, facts: ViewerFacts?) = no.coerceIn(1, facts?.pages?.takeIf { it > 0 } ?: PAGES_MAX)
 
     /** The page may answer one question more than once: it searches again by itself when the text has changed. */
     fun found(d: Long, seq: Int, state: String, at: Int, all: Int) {
@@ -167,11 +175,15 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
         }
     }
 
-    /** It has no document: it may be about one that is closed, or that could not be opened. [vars]: an object as JSON. */
-    fun say(no: Long, key: String, vars: String, action: String, ms: Int, wide: Boolean) {
+    /**
+     * A toast has no document, it may be about the one before. [said]: from [saidOf]; null: it is not in the dictionary, and nobody else's text is shown as the app's own.
+     * With [all] and no document, Home is in front and has toasts of its own: this one would only be seen later, over a document that it has nothing to do with.
+     */
+    fun say(no: Long, said: Said?, action: String, ms: Int, wide: Boolean) {
         if (no <= toasted) return
-        val said = saidOf(key, vars) ?: return
         toasted = no
+        if (said == null) { if (!hasOddWords) { hasOddWords = true; screen.odd(Odd.WORDS) }; return }
+        if (all && state.d == 0L) return
         state = state.copy(toast = Toast(no, said, action == "undo", ms.coerceIn(TOAST_MS_MIN, TOAST_MS_MAX), wide))
     }
 
@@ -189,7 +201,7 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
     fun closed() { if (state.d != 0L) least = state.d + 1; empty() }
 
     /** The page is gone, or it begins anew; its numbers begin anew as well, and possibly lower: somebody may have set the clock back. */
-    fun started() { empty(); least = 1; answered = 0; toasted = 0 }
+    fun started() { empty(); least = 1; answered = 0; toasted = 0; oddFacts = 0; hasOddWords = false }
 
     private fun empty() {
         val hadLandscape = state.isLandscape
@@ -305,7 +317,8 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
     /** Enter: the next hit, or what was typed since. */
     fun enter(back: Boolean = false) { val find = state.find ?: return; if (find.asked == word && find.found != null) step(if (back) -1 else 1) else ask() }
 
-    fun step(by: Int) { if ((state.find?.found?.all ?: 0) > 1) tell(Command.Step(if (by < 0) -1 else 1)) }
+    /** Also to the only hit: the reader may have scrolled away from it. The two buttons are off then, Enter is not. */
+    fun step(by: Int) { if ((state.find?.found?.all ?: 0) > 0) tell(Command.Step(if (by < 0) -1 else 1)) }
 
     fun closeFind() { if (state.find == null) return; state = state.copy(find = null); endFind() }
 

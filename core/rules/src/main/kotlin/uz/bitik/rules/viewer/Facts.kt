@@ -116,8 +116,8 @@ fun readAbout(json: String): List<Pair<String, String>>? {
     return (parsed(json) as? List<*>)?.asSequence()?.mapNotNull(::row)?.take(ABOUT_MAX)?.toList()?.takeIf { it.isNotEmpty() }
 }
 
-/** [key] of the dictionary with [vars], an object as JSON; null: it is no key, and nobody else's text is shown as the app's own. */
-internal fun saidOf(key: String, vars: String): Said? = if (!Words.has(key)) null else Said(key, varsOf(objectOf(vars)))
+/** [key] of the dictionary with [vars], an object as JSON; null: it is no key. */
+fun saidOf(key: String, vars: String): Said? = if (!Words.has(key)) null else Said(key, varsOf(objectOf(vars)))
 
 private fun said(piece: Any?): Said? = when (piece) {
     is String -> shown(piece, SHEET_NAME_MAX)?.takeIf { it.isNotEmpty() }?.let { Said(it, null) }
