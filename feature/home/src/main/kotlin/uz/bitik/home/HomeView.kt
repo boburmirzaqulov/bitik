@@ -32,13 +32,16 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import uz.bitik.design.BitikColors
 import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
+import uz.bitik.home.language.LanguageEvent
 import uz.bitik.home.language.LanguageScreen
+import uz.bitik.home.settings.SettingsEvent
 import uz.bitik.home.settings.SettingsScreen
 import uz.bitik.home.settings.ThemeChoice
 import uz.bitik.i18n.Lang
@@ -64,21 +67,24 @@ class HomeView(context: Context, model: HomeModel) {
 private val NO_ROOM = WindowInsets(0, 0, 0, 0)
 
 @Composable
-private fun Pages(model: HomeModel, opening: Opening) {
-    val state by model.state.collectAsState()
+private fun Pages(model: HomeModel, opening: Opening) = AppPages(model.state.collectAsState().value, opening, model::on, model::on, model::on, model::on)
+
+/** Whatever of [state] is on the screen, in the colours and the text size that were chosen. Apart from [HomeView] only for the gallery, which has no model but taps it. */
+@Composable
+fun AppPages(state: AppState, opening: Opening, onHome: (HomeEvent) -> Unit, onSettings: (SettingsEvent) -> Unit, onLanguage: (LanguageEvent) -> Unit, onToast: (ToastEvent) -> Unit) {
     val dark = when (state.settings.theme) { ThemeChoice.System -> isSystemInDarkTheme(); ThemeChoice.Light -> false; ThemeChoice.Dark -> true }
     val place = remember { HomePlace() }          // out here: it outlives the page, which goes for Settings and for a document
     val scroll = remember(state.inSettings) { ScrollState(0) }          // for the licences
     var covered by remember { mutableStateOf(false) }
     LaunchedEffect(opening) { covered = if (opening == Opening.Tapped) { delay(SOON_MS); true } else false }
-    BitikTheme(dark) {
-        AppToasts(state.toast, model::on, insets = NO_ROOM) {
+    BitikTheme(dark, state.settings.text?.used ?: LocalDensity.current.fontScale) {
+        AppToasts(state.toast, onToast, insets = NO_ROOM) {
             val language = state.language
             when {
                 opening == Opening.Covered || covered && opening == Opening.Tapped -> OpeningPage(state.home.lang)
-                language != null -> LanguageScreen(language, model::on, insets = NO_ROOM)
-                state.inSettings -> SettingsScreen(state.settings, model::on, insets = NO_ROOM, scroll = scroll)
-                else -> HomeScreen(state.home, model::on, insets = NO_ROOM, place = place)
+                language != null -> LanguageScreen(language, onLanguage, insets = NO_ROOM)
+                state.inSettings -> SettingsScreen(state.settings, onSettings, insets = NO_ROOM, scroll = scroll)
+                else -> HomeScreen(state.home, onHome, insets = NO_ROOM, place = place)
             }
             if (opening != Opening.No) Box(Modifier.fillMaxSize().pointerInput(Unit) { })          // what is under it is not touched
         }

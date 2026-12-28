@@ -33,6 +33,40 @@ function adb(args, { timeout = 60000, allowFail = false, binary = false } = {}) 
   return binary ? r.stdout : String(r.stdout).replace(/\r\n/g, '\n');
 }
 const sh = (cmd, opts) => adb(['shell', cmd], opts);
+/** What a question to the phone brings, for questions whose empty answer means something ("no such process", "no such line"). An answer that never came looks the same,
+ *  and on CI's machines some do not come: a process was "gone" that was there, a line "missing" that stood in the log since seconds. whole says whether all of it has
+ *  arrived; if not it is asked again, a question changes nothing, and in the end it is a failure of the line and not of the app. */
+function ask(args, whole, opts) {
+  for (let i = 1; ; i++) {
+    const r = spawnSync('adb', args, { encoding: 'utf8', timeout: 60000, maxBuffer: 256 << 20, ...opts }), out = String(r.stdout || '').replace(/\r\n/g, '\n');
+    if (!r.error && whole(out, r.status)) return out;
+    const how = `${args.slice(0, 2).join(' ').slice(0, 60)}: status ${r.status}, ${out.length} letters, ${String(r.error ? r.error.message : r.stderr).trim().slice(0, 200) || 'nothing said'}`;
+    if (i === 5) throw new Error(`adb has no answer, five times: ${how}`);
+    console.log(`# adb: an answer did not arrive (${how})`);
+    spawnSync('adb', ['wait-for-device'], { timeout: 60000 }); spawnSync('sleep', ['0.5']);
+  }
+}
+const END = '-- all of it --';
+/** The same for a command in the phone's shell, also one that fails: the last line proves that everything before it is there. */
+const shAsk = cmd => ask(['shell', `${cmd}; echo; echo '${END}'`], out => out.trimEnd().endsWith(END)).trimEnd().slice(0, -END.length).trimEnd();
+
+/** Installs an APK, over the one that is there. On CI's machines this takes 2 to 5 seconds, and once it had no end at all: adb hung until its limit and every scenario of
+ *  the run failed, before the app had been started. Installing over is the same twice, so an install that does not end, or finds the emulator offline, is begun again,
+ *  three times at most. What Android refuses (INSTALL_FAILED_...) is an answer, and fails at once. */
+function install(apk, { limit = 60000, wait = 30000 } = {}) {
+  for (let i = 1; ; i++) {
+    const r = spawnSync('adb', ['install', '-r', apk], { encoding: 'utf8', timeout: limit, maxBuffer: 64 << 20 }), said = String(r.stderr || r.stdout || '').trim();
+    if (!r.error && r.status === 0) return;
+    const hung = !!r.error && r.error.code === 'ETIMEDOUT', lost = hung || (!r.error && /^(adb|error): device offline\s*$/m.test(said));
+    const how = hung ? `no end within ${limit / 1000} s` : r.error ? r.error.message : `exited ${r.status}: ${said}`;
+    if (!lost || i === 3) throw new Error(`adb install -r ${path.basename(apk)}: ${how}${lost ? ', three times' : ''}`);
+    console.log(`# adb: an install did not arrive (${path.basename(apk)}: ${how}), once more`);
+    spawnSync('adb', ['wait-for-device'], { timeout: wait });
+    // "device" is what adb last knew of the emulator. A line on which nothing comes back any more has to be made anew.
+    const line = spawnSync('adb', ['shell', 'echo there'], { encoding: 'utf8', timeout: wait / 3 });
+    if (!/^there/m.test(String(line.stdout))) { console.log('# adb: the line is dead, it is made anew'); spawnSync('adb', ['reconnect'], { timeout: wait / 3 }); spawnSync('sleep', ['1']); spawnSync('adb', ['wait-for-device'], { timeout: wait }); }
+  }
+}
 
 /** Polls fn until it returns something truthy; on timeout the error says what was awaited and what was last seen. */
 async function waitFor(what, fn, { timeout = 30000, interval = 400, show = v => String(v) } = {}) {
@@ -172,11 +206,17 @@ function activities(pkg = PKG) {
 /* Old systems have no pidof, and their `ps` lists every process (the new one needs -A): the name is the last column. */
 let hasPidof = null;
 function pidof(pkg) {
-  if (hasPidof === null) hasPidof = /pidof/.test(sh('ls /system/bin/pidof', { allowFail: true }));
-  if (hasPidof) return sh(`pidof ${pkg}`, { allowFail: true }).trim();
-  let rows = sh('ps -A', { allowFail: true }).split('\n');
-  if (rows.length < 5) rows = sh('ps', { allowFail: true }).split('\n');
+  if (hasPidof === null) hasPidof = /^\/system\/bin\/pidof$/m.test(shAsk('ls /system/bin/pidof'));
+  if (hasPidof) return shAsk(`pidof ${pkg}`).trim();
+  let rows = shAsk('ps -A').split('\n');
+  if (rows.length < 5) rows = shAsk('ps').split('\n');
   return rows.map(l => l.trim().split(/\s+/)).filter(c => c[c.length - 1] === pkg).map(c => c[1]).join(' ');
+}
+/** The end of a scenario: the app's process must still be there. If not, the log is read anew: what ended the process stands there. */
+function processIsThere(pkg = PKG) {
+  if (pidof(pkg)) return;
+  const name = pkg.replace(/\./g, '\\.'), end = readLog().split('\n').filter(l => new RegExp(`(am_proc_died|am_kill|am_crash).*[,: ]${name}\\b|Process ${name} .*has died|Killing \\d+:${name}\\b|>>> ${name} <<<|Fatal signal`).test(l));
+  throw new Error(`Bitik's process is gone at the end of the scenario\n  the log: ${end.slice(-8).join('\n           ') || '(says nothing of its end)'}`);
 }
 
 const home = () => sh('input keyevent KEYCODE_HOME');
@@ -245,8 +285,11 @@ function density() {
 /* ---------------- handing files to the app ---------------- */
 
 /** The test caller app (tests/device/caller) sends a bundled sample to Bitik with a read grant, from its own task.
- *  It is started with the launcher's intent (extras aside), so its launcher icon later resumes this same task. */
-function sendFromCaller(file, { action = 'view', source = 'files', persist = false, long = 0 } = {}) {
+ *  It is started with the launcher's intent (extras aside), so its launcher icon later resumes this same task.
+ *  over: the caller lives on, and the screen of Bitik that is over it gets this file too, as a new intent. For that a second screen of the caller comes up in the
+ *  same task (without the launcher's category it is not the same intent, which would only bring the task to the front) and is closed by Android as it sends. */
+function sendFromCaller(file, { action = 'view', source = 'files', persist = false, long = 0, over = false } = {}) {
+  if (over) return sh(`am start -a android.intent.action.MAIN -n ${CALLER} --es file ${file} --es action ${action} --es source ${source} --ez over true`);
   forceStop(CALLER_PKG);
   return sh(`am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${CALLER} --es file ${file} --es action ${action} --es source ${source} --ez persist ${persist}${long ? ' --ei long ' + long : ''}`);
 }
@@ -281,7 +324,8 @@ async function backBeforeReady(cmd) {
 /* ---------------- logs, health, artifacts ---------------- */
 
 const clearLog = () => adb(['logcat', '-b', 'all', '-c'], { allowFail: true });
-const readLog = () => adb(['logcat', '-b', 'all', '-d', '-v', 'threadtime'], { allowFail: true, timeout: 60000 });
+/* never empty: each buffer that holds a line begins with "beginning of", and the system writes all the time */
+const readLog = () => ask(['logcat', '-b', 'all', '-d', '-v', 'threadtime'], (out, status) => status === 0 && /^-+ beginning of /m.test(out) && out.endsWith('\n'));
 
 /** Android asks an app in the background for memory. It asks each process only for more than the last time: BACKGROUND, then MODERATE, then COMPLETE. */
 const trim = (pkg, level = 'BACKGROUND') => waitFor('Android to pass on that memory is short', () => { const out = sh(`am send-trim-memory ${pkg} ${level} 2>&1`, { allowFail: true }); return !/rror|xception/.test(out) || new Miss(out.slice(0, 200)); }, { interval: 1000 });
@@ -317,7 +361,7 @@ function capture(name, log) {
   save('screen.png', () => adb(['exec-out', 'screencap', '-p'], { binary: true }));
   save('ui.xml', () => { const s = screen(); return s ? s.xml : '(uiautomator could not dump)'; });
   save('activities.txt', () => sh('dumpsys activity activities'));
-  log = log || readLog();
+  try { log = log || readLog(); } catch (e) { log = String(e); }          // the scenario's own failure must stay the one that is told
   save('logcat-app.txt', () => appLog(log));
   save('logcat.txt', () => log);
   return dir;
@@ -353,7 +397,7 @@ async function prepareDevice({ bitikApk, callerApk, readerApk }) {
   }
   // reinstall from scratch: an installed copy signed with another key could not be updated
   for (const p of [PKG, CALLER_PKG, READER_PKG]) adb(['uninstall', p], { allowFail: true });
-  for (const apk of [bitikApk, callerApk, readerApk]) if (apk) adb(['install', '-r', apk], { timeout: 180000 });
+  for (const apk of [bitikApk, callerApk, readerApk]) if (apk) install(apk);
   if (readerApk) { startReader(); await readerOn(); }
   homeComponent = sh('cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME', { allowFail: true }).trim().split('\n').pop();
   if (!/^[\w.]+\/[\w.$]+$/.test(homeComponent)) {            // an old system cannot be asked: Home shows which one it is
@@ -409,7 +453,7 @@ function ui(uz, locale) {
 }
 
 module.exports = {
-  Screen, ci, PKG, MAIN, OPEN, CALLER_PKG, CALLER, OUT, sleep, adb, sh, waitFor, Miss, screen, waitScreen, tap, resumed, waitResumed, activities, pidof,
+  Screen, ci, PKG, MAIN, OPEN, CALLER_PKG, CALLER, OUT, sleep, adb, sh, install, waitFor, Miss, screen, waitScreen, tap, resumed, waitResumed, activities, pidof, processIsThere,
   home, back, launch, launchCmd, viewCmd, backBeforeReady, forceStop, killInBackground, launcher, rotate, setFontScale, density, sendFromCaller, mediaUri, viewFromShell,
   look, startReader, readerOn, readerOff, webSaid, trim, clearLog, readLog, creations, problems, appLog, appNotes, capture, isEmulator, prepareDevice, reset, ui
 };

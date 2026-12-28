@@ -60,7 +60,7 @@ final class Bridge {
     @JavascriptInterface
     public String textSizes(String sp) {
         TextSizes.Answer a = TextSizes.answer(screen, sp);
-        if (!a.json.isEmpty() && screen.host.page.isCurrent(page)) screen.textTold = a.phone;          // what syncText compares the phone with from now on
+        if (!a.json.isEmpty() && screen.host.page.isCurrent(page)) screen.textTold = a.setting;          // what syncText compares with from now on
         return a.json;
     }
 
@@ -424,6 +424,8 @@ final class Bridge {
     public void saveFile(String name, String mime, String b64) {
         final byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
         screen.runOnUiThread(() -> {
+            // Two quick taps: one window is about to open already. A second one would have nothing to write for one of the two, and leave an empty file.
+            if (screen.pendingBytes != null) { screen.notifySaved(false, name); return; }
             screen.pendingBytes = bytes;
             screen.pendingName = name;
             Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
@@ -433,6 +435,7 @@ final class Bridge {
             try { screen.startActivityForResult(i, MainActivity.REQ_SAVE); }
             catch (ActivityNotFoundException e) {
                 screen.pendingBytes = null;
+                screen.notifySaved(false, name);          // the page waits for an answer to every save
                 Toast.makeText(screen, I18n.t(screen, "save_fail"), Toast.LENGTH_LONG).show();
             }
         });

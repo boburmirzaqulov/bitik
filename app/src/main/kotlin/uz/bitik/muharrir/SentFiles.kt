@@ -2,9 +2,10 @@ package uz.bitik.muharrir
 
 /**
  * Files that other apps send to one screen (OpenActivity), one after the other. Which of them does the screen come back to: after the editor, when what was
- * saved cannot be shown, when Android makes the screen anew from its intent? The one that is on the page, and that need not be the newest: over a table with
- * unsaved changes the page asks first, and the user may keep the table. The page tells what it shows with every change (setOpenDoc), so nothing else has
- * to be asked. No Android in it, so every order can be tested (SentFilesTest). On the main thread only.
+ * saved cannot be shown, when the screen is made anew while the app lives on and takes the intent that was set here? The one that is on the page, and that need
+ * not be the newest: over a table with unsaved changes the page asks first, and the user may keep the table. The page tells what it shows with every change
+ * (setOpenDoc), so nothing else has to be asked. After the process has died none of this counts: Android then brings the intent the screen was first started
+ * with, and what was shown is in the saved state (MainActivity). No Android in it, so every order can be tested (SentFilesTest). On the main thread only.
  */
 internal class SentFiles<I : Any>(private val setIntent: (I) -> Unit) {
     private class Sent<I>(val token: String, val json: String, val intent: I)

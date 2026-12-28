@@ -27,7 +27,7 @@ function scenario(name, fn) {
       await fn(t);
       log = d.readLog();
       assert.deepEqual(d.problems(log), [], 'crash or ANR in the log');
-      assert.ok(d.pidof(PKG), 'Bitik\'s process is gone at the end of the scenario');
+      d.processIsThere();
       assert.deepEqual(d.appNotes(log).filter(l => /(home|store): failed/.test(l)), [], 'the native side reported a failure');
       assert.ok(!d.appNotes(log).some(l => /qidiruv|content:/.test(l)), 'a name in the app\'s log lines');
     } catch (e) {
@@ -242,9 +242,11 @@ scenario('a file that is slow to come: Back leaves it, the home page works on, a
   const slow = async ms => { d.forceStop(CALLER_PKG); d.sh(`am start -W -n ${CALLER} --ei slow ${ms}`); await d.waitResumed(CALLER); };
   const s = await withFile(), [x1, y1, x2, y2] = row(s, 'qidiruv.pdf').bounds, at = `${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`;
   let looked = false;
-  for (const wait of ['0.6', '0.3', '0.9', '1.2', '0.1', '1.5']) {          // the list must be there already, the page not yet
+  // the list must be there already, the page not yet: some half a second, counted from the app's own word that its home page comes up and not from the start, which takes as long as the machine likes.
+  // Without -W: that waits until the screen is drawn and answers late, when half of the half second is over.
+  for (const wait of ['0.3', '0.6', '0.1', '0.8', '0.45', '1.1', '0', '0.7', '0.2', '1.4']) {
     d.forceStop(PKG); await slow(9000); d.clearLog();
-    d.sh(`${d.launchCmd(MAIN)}; sleep ${wait}; input tap ${at}`);
+    d.sh(`${d.launchCmd(MAIN).replace(' -W', '')}; timeout 15 logcat -s -m 1 -e '^home: native$' Bitik:I > /dev/null; sleep ${wait}; input tap ${at}`);
     try { await d.waitFor('the page to be ready before the file is there', () => notes(/^home: the page is ready, a file is looked up$/).length === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))), { timeout: 6000, interval: 300 }); looked = true; break; } catch { /* another moment */ }
   }
   assert.ok(looked, 'the page was never ready while the file was looked up: this scenario has shown nothing');
@@ -329,11 +331,13 @@ scenario('whoever has begun with the old home page is not asked for a language b
   assert.ok(p.isHome(await d.waitScreen('the native home page', s => p.isHome(s) || p.isAsking(s))), 'asked after all');
 });
 
-/* `am crash` throws on the app's main thread: for the app that is what a mistake in the first drawing is. */
+/* `am crash` throws on the app's main thread: for the app that is what a mistake in the first drawing is. By the number of the process: a name
+   also means the WebView's own process, which has the app's package, and on CI that was once the one that crashed. */
+const CRASH = `am crash $(pidof ${PKG})`;
 scenario('the native home page crashes as it comes up: the next start has the old one and says why in Diagnostika', async () => {
   await withFile();
   d.forceStop(PKG);
-  d.launch(MAIN); d.sh(`am crash ${PKG}`);
+  d.sh(`${d.launchCmd(MAIN)}; ${CRASH}`);
   await d.waitFor('the crash to be noted', () => notes(/^home: failed as it came up, the old one is next$/).length === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
   d.forceStop(PKG);
   assert.equal(d.readLog().split('\n').filter(l => l.includes(`Process: ${PKG}, PID`)).length, 1, 'one crash');
@@ -352,7 +356,7 @@ scenario('the native home page crashes as it comes up: the next start has the ol
 scenario('the native home page crashes at the very first start: the next one has the old one, and it stays when its page runs', async () => {
   const pageRan = () => /page\.runs/.test(d.sh(`su 0 ls /data/data/${PKG}/no_backup`, { allowFail: true }));
   for (let i = 0; ; i++) {
-    d.sh(`${d.launchCmd(MAIN)}; am crash ${PKG}`);
+    d.sh(`${d.launchCmd(MAIN)}; ${CRASH}`);
     await d.waitFor('the crash to be noted', () => notes(/^home: failed as it came up, the old one is next$/).length === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
     d.forceStop(PKG);
     if (!pageRan()) break;

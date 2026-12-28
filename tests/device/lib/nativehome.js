@@ -50,7 +50,25 @@ function pages(locale) {
     d.back();
     await d.waitScreen('Settings without the menu', s => isSettings(s) && !isMenu(s));
   };
-  return { ui, isAsking, isHome, isSettings, tapOn, enter, diagnosis, languageMenu };
+  /* "Yozuv kattaligi". With large text the end of Settings is below the screen, so [isSettings] does not know the page then. A row of the menu is the lowest of what
+     has its words: the row of Settings above it says the size that is chosen now, and the phone may hand that over as a text of its own. */
+  const isSizes = s => s.has('115%') && s.has('175%');
+  const isTop = s => s.has({ contains: ui('Ilova tili') }) && s.has({ contains: ui('Yozuv kattaligi') }) && s.has(ui('Sozlamalar')) && !s.has(ui('Fayl oçiş')) && !isSizes(s);
+  /** From the top of Settings: [label] ("130%", or "Telefondagidek") is chosen without scrolling for the row; the menu is still there afterwards, and Back closes it.
+   *  Answers how high the title of Settings is then, in device px. */
+  const chooseText = async label => {
+    await tapOn('the top of Settings', { contains: ui('Yozuv kattaligi') }, isTop);
+    const words = label.endsWith('%') ? label : ui(label);          // a per cent is no word of the dictionary
+    const row = s => s.nodes.filter(n => n.pkg === PKG && (n.text || n.desc).trim().startsWith(words)).sort((a, b) => b.bounds[1] - a.bounds[1])[0];
+    const s = await d.waitScreen('the menu of text sizes', s => isSizes(s) && s.onScreen(row(s)));
+    d.tap(s, row(s));
+    await d.sleep(1000);
+    await d.waitScreen('the menu of text sizes, still open', isSizes);
+    d.back();
+    return titleOfSettings();
+  };
+  const titleOfSettings = async () => { const [, top, , bottom] = (await d.waitScreen('Settings without the menu', isTop)).find(ui('Sozlamalar')).bounds; return bottom - top; };
+  return { ui, isAsking, isHome, isSettings, tapOn, enter, diagnosis, languageMenu, chooseText, titleOfSettings };
 }
 
 module.exports = { oldHome, pages };

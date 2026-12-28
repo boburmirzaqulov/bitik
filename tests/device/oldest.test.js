@@ -41,7 +41,7 @@ function scenario(name, fn) {
       log = d.readLog();
       assert.deepEqual(d.problems(log), [], 'crash or ANR in the log');
       assert.deepEqual(d.appLog(log).split('\n').filter(l => LINKAGE.test(l) && !WEBVIEW_OWN.test(l)).slice(0, 5), [], 'a class or method of the app did not load on this Android');
-      assert.ok(d.pidof(PKG), 'Bitik\'s process is gone at the end of the scenario');
+      d.processIsThere();
       if (process.env.BITIK_DEVICE_EVIDENCE) d.capture('passed/' + name, log);
     } catch (e) {
       t.diagnostic(`evidence: ${path.relative(ROOT, d.capture('failures/' + name, log))}`);
@@ -229,7 +229,7 @@ scenario('the phone\'s font size is changed while the app is in the background: 
   }
 });
 
-/* Beyond 200 % the interface stays at 200 % (TextSizes.MAX): the sizes then come from a context that the app makes for that
+/* Beyond 200 % the interface stays at 200 % (TextSetting.MOST): the sizes then come from a context that the app makes for that
    font size, another way through Android than above. The phone's own setting is passed on too (Diagnostika shows both). */
 scenario('on a phone set to 250 % the interface has the text of 200 %', async () => {
   try {
@@ -328,4 +328,26 @@ scenario('the native Settings follow the phone\'s font size, also back to 100 %,
   } finally {
     await d.setFontScale(1);
   }
+});
+
+/* The sizes of a chosen font size come from a context that the app makes for it, whatever the phone is set to; the page behind the native screens gets them too. */
+scenario('the size of the text is chosen in Settings: at once, for the page too, and at the next start; then the phone\'s again', async () => {
+  const p = native.pages(env.locale);
+  await p.enter();
+  await p.tapOn('the home page', p.ui('Sozlamalar'), p.isHome);
+  await told('the page to ask for its text sizes', textLine(1));
+  const small = await p.titleOfSettings();
+  let mark = fontNotes().length;
+  const large = await p.chooseText('150%');
+  assert.ok(large > small * 1.3, `the title of Settings is ${large} px high at 150 %, ${small} at 100 %`);
+  await told('the page to be told of the chosen size', textLine(1, 1.5), mark);
+  d.forceStop(PKG); d.clearLog();
+  await p.enter();
+  await told('the page of the next start to be given the chosen size', textLine(1, 1.5));
+  assert.deepEqual(notes(/^font: /), [], 'right from the first, not corrected');
+  await p.tapOn('the home page', p.ui('Sozlamalar'), p.isHome);
+  assert.ok(Math.abs(await p.titleOfSettings() - large) <= 2);
+  mark = fontNotes().length;
+  assert.ok(Math.abs(await p.chooseText('Telefondagidek') - small) <= 2, 'the title is as it was');
+  await told('the page to be told of the phone\'s size', textLine(1), mark);
 });

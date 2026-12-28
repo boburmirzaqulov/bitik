@@ -17,6 +17,8 @@ import uz.bitik.home.settings.SettingsWindow
 import uz.bitik.home.settings.StoreCheck
 import uz.bitik.home.settings.ThemeChoice
 import uz.bitik.i18n.Lang
+import uz.bitik.rules.TextChoice
+import uz.bitik.rules.TextSetting
 import uz.bitik.rules.Thumbnail
 
 private const val GONE = "Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing."
@@ -334,7 +336,7 @@ class HomeModelTest {
         val p = Pretended(); p.on(HomeEvent.Settings)
         p.on(SettingsEvent.ThemePicked(ThemeChoice.Dark)); p.on(SettingsEvent.NightReading(true)); p.on(SettingsEvent.KeepAwake(true)); p.on(SettingsEvent.FilePictures(false))
         assertEquals(HomeSettings(null, "dark", true, true, false), p.store.library.settings)
-        assertEquals(SettingsState(Lang.UZ, ThemeChoice.Dark, true, true, false, "3.13.0"), p.now.settings)
+        assertEquals(SettingsState(Lang.UZ, ThemeChoice.Dark, TextSetting(1f), true, true, false, "3.13.0"), p.now.settings)
         p.store.refuses = true; p.on(SettingsEvent.ThemePicked(ThemeChoice.Light)); p.on(SettingsEvent.KeepAwake(false))
         assertEquals(ThemeChoice.Dark to true, p.now.settings.theme to p.now.settings.keepAwake)
         // and the page's words for them
@@ -348,6 +350,31 @@ class HomeModelTest {
         p.on(HomeEvent.Settings); p.on(SettingsEvent.Languages); p.on(SettingsEvent.LanguagePicked(Lang.EN))
         assertNull(p.now.settings.window); assertEquals(listOf(Lang.EN, Lang.EN), listOf(p.home.lang, p.now.settings.lang)); assertEquals("Today", p.home.lists!!.days[0].title)
         val q = Pretended(three()); q.phone.language = "en-US"; q.model.phoneChanged(); q.run(); assertEquals(Lang.EN, q.home.lang)
+    }
+
+    @Test fun `a size of the text shows at once and the menu stays for the next one, until it is closed`() {
+        val p = Pretended(three()); p.on(HomeEvent.Settings); p.on(SettingsEvent.TextSizes); assertEquals(SettingsWindow.TextSizes, p.now.settings.window)
+        for ((choice, used) in listOf(TextChoice.P200 to 2f, TextChoice.P115 to 1.15f, TextChoice.Phone to 1f, TextChoice.P150 to 1.5f)) {
+            p.on(SettingsEvent.TextSizePicked(choice))
+            assertEquals(Triple(choice, used, SettingsWindow.TextSizes), p.now.settings.run { Triple(text!!.choice, text!!.used, window) }); assertTrue(p.now.inSettings)
+        }
+        p.on(SettingsEvent.Languages); assertEquals(SettingsWindow.TextSizes, p.now.settings.window, "one at a time")
+        assertTrue(p.back()); assertNull(p.now.settings.window); assertTrue(p.now.inSettings); assertEquals(TextChoice.P150, p.now.settings.text!!.choice)
+        p.on(SettingsEvent.TextSizes); p.on(SettingsEvent.WindowClosed); assertNull(p.now.settings.window)
+    }
+
+    @Test fun `the size of the text is there before the store has said anything`() {
+        assertEquals(TextSetting(1f, TextChoice.P175), Pretended(three(), text = TextSetting(1f, TextChoice.P175)) { stuck = true }.now.settings.text)
+    }
+
+    @Test fun `the phone's font size counts until one is chosen, and again when that is taken back`() {
+        val p = Pretended(three()); fun used() = p.now.settings.text!!.used
+        p.model.textSize(TextSetting(1.3f)); assertEquals(1.3f, used()); assertEquals("a", p.recent()!!.first(), "nothing else changes")
+        p.on(HomeEvent.Settings); p.on(SettingsEvent.TextSizePicked(TextChoice.P100)); assertEquals(1f, used())
+        p.model.textSize(TextSetting(1.5f, TextChoice.P100)); assertEquals(1f, used())
+        p.on(SettingsEvent.ThemePicked(ThemeChoice.Dark)); assertEquals(1f, used(), "what the store says of the other settings has nothing to do with it")
+        p.on(SettingsEvent.TextSizePicked(TextChoice.Phone)); assertEquals(1.5f, used())
+        p.phone.stops = IllegalStateException(); p.on(SettingsEvent.TextSizePicked(TextChoice.P200)); assertEquals(1.5f, used()); assertEquals(listOf("home.text"), p.phone.failures)
     }
 
     @Test fun `links lead away once, like files`() {

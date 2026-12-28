@@ -63,6 +63,8 @@ const R = [
 
 /* ---------- settings ---------- */
 ['Ilova tili', 'App language', 'Язык приложения', 'Qosımsha tili'],
+['Yozuv kattaligi', 'App text size', 'Размер текста приложения', 'Qosımsha tekstiniń ólshemi'],
+['Telefondagidek', 'As on the phone', 'Как в телефоне', 'Telefondaǵıday'],
 ['Körinişi', 'Appearance', 'Оформление', 'Kórinisi'],
 ['Tizimga mos', 'System', 'Как в системе', 'Sistemaǵa sáykes'],
 ['Yoruğ', 'Light', 'Светлая', 'Jaqtı'],
@@ -89,6 +91,8 @@ const R = [
 ['Saqlamasdan çiqiş', 'Leave without saving', 'Выйти без сохранения', 'Saqlamay shıǵıw'],
 ['Saqlamasdan tugatiş', 'Finish without saving', 'Завершить без сохранения', 'Saqlamay tamamlaw'],
 ['Muharrirga ötkazib bölmadi', 'Couldn’t open this in the editor', 'Не удалось открыть в редакторе', 'Redaktorǵa ótkeriw múmkin bolmadı'],
+['Formula oxirigaça yozilmagan.', 'The formula isn’t finished.', 'Формула не дописана.', 'Formula aqırına shekem jazılmaǵan.'],
+['Formulasiz davom etiş', 'Continue without it', 'Продолжить без неё', 'Formulasız dawam etiw'],
 ['Nusxa olindi', 'Copied', 'Скопировано', 'Nusqa alındı'],
 ['Nusxa olib bölmadi', 'Couldn’t copy', 'Не удалось скопировать', 'Nusqa alıw múmkin bolmadı'],
 
@@ -253,6 +257,7 @@ const R = [
 ['Şrift ölçami', 'Font size', 'Размер шрифта', 'Shrift ólshemi'],
 ['Şrift ölçami: {n}%', 'Font size: {n}%', 'Размер шрифта: {n}%', 'Shrift ólshemi: {n}%'],
 ['Şrift ölçami: {n}% (telefon sozlamasida {p}%)', 'Font size: {n}% (the phone is set to {p}%)', 'Размер шрифта: {n}% (в настройках телефона {p}%)', 'Shrift ólshemi: {n}% (telefon sazlawlarında {p}%)'],
+['Şrift ölçami: {n}% (Bitikda tanlangan, telefon sozlamasida {p}%)', 'Font size: {n}% (chosen in Bitik, the phone is set to {p}%)', 'Размер шрифта: {n}% (выбран в Bitik, в настройках телефона {p}%)', 'Shrift ólshemi: {n}% (Bitikte tańlanǵan, telefon sazlawlarında {p}%)'],
 ['Qalin (Ctrl+B)', 'Bold (Ctrl+B)', 'Полужирный (Ctrl+B)', 'Qalıń (Ctrl+B)'],
 ['Kursiv (Ctrl+I)', 'Italic (Ctrl+I)', 'Курсив (Ctrl+I)', 'Kursiv (Ctrl+I)'],
 ['Tagiga çizilgan (Ctrl+U)', 'Underline (Ctrl+U)', 'Подчёркнутый (Ctrl+U)', 'Astı sızılǵan (Ctrl+U)'],

@@ -41,7 +41,7 @@ class FontScaleFixtureTest {
         assertEquals(65, sizes.size)
         for (v in listOf("13", "14", "15")) {
             val t = table(v)
-            assertTrue(t.keys.containsAll(listOf(.8, .85, 1.0, 1.1, 1.15, 1.3, 1.5, 1.8, 2.0)), "Android $v: ${t.keys}")
+            assertTrue(t.keys.containsAll(listOf(.8, .85, 1.0, 1.1, 1.15, 1.3, 1.5, 1.75, 1.8, 2.0)), "Android $v: ${t.keys}")
             assertTrue(t.values.all { it.size == sizes.size }, "Android $v")
             assertEquals(sizes, t[1.0], "at 100 % a text of N sp is N dp")
         }

@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import uz.bitik.design.LocalDialogsInPlace
@@ -30,6 +31,7 @@ import uz.bitik.home.settings.SettingsScreen
 import uz.bitik.home.settings.SettingsState
 import uz.bitik.home.settings.SettingsWindow
 import uz.bitik.i18n.Lang
+import uz.bitik.rules.TextSetting
 
 // Settings and, without the page under them, what lies over it: the check would find every word of the page under the sheet. Higher than a phone
 // where all of a thing is to be looked at, for what scrolls is cut by its edge, and once as low as a phone on its side: the journal gives way to the buttons then.
@@ -49,8 +51,11 @@ private fun Sheet(say: Say, about: Diagnostics, height: Dp) = InPlace(height) {
 
 internal val SETTINGS_SAMPLES = listOf(
     Sample("SettingsScreen", whole = true) { Page(settings()) },
+    // with the row that the web has not, and the longest value it has at this size: "as on the phone", and from what per cent on
+    Sample("SettingsScreen, text size", whole = true) { Page(settings().copy(text = TextSetting(LocalDensity.current.fontScale))) },
     Sample("LanguageScreen", whole = true) { InPlace(1000.dp) { LanguageScreen(LanguageState(checkNotNull(Lang.ofCode(parityLang()))), {}, insets = WindowInsets()) } },
     Sample("LanguageMenu", whole = true) { say -> InPlace(800.dp) { LanguageMenu(say("Ilova tili"), Lang.entries.map { LanguageChoice(it.label, BitikFlags.Uz) }, 3, {}, {}, remember { MenuAnchor() }) } },
+    Sample("LanguageMenu of text sizes", whole = true) { say -> InPlace(800.dp) { LanguageMenu(say("Yozuv kattaligi"), listOf(say("Telefondagidek") + " · 130%", "100%", "200%").map { LanguageChoice(it, null) }, 0, {}, {}, remember { MenuAnchor() }) } },
     Sample("DiagnosticsDialog", whole = true) { say -> Sheet(say, HEALTHY, 2400.dp) },
     Sample("DiagnosticsDialog on a low screen", whole = true) { say -> Sheet(say, WITH_ERRORS, 320.dp) },
 )

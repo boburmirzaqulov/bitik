@@ -2,9 +2,9 @@
 
 Bitik (`uz.bitik.muharrir`) is an Android document viewer and Word-like editor used by real people. What the user sees is a web app in a
 WebView (`web/`) inside a small Java/Kotlin shell (`app/`). It is being moved to Kotlin and Compose piece by piece:
-the plan, its phases and the decisions are in `docs/native-migration.md`. Start with `README.md` (file table, build, tests); before
-touching text sizes or layout read `docs/large-text.md`, before the native components `core/design/README.md` and
-`tests/parity/README.md`.
+the plan, its phases and the decisions are in `docs/native-migration.md`. Start with `README.md` (file table, build, tests);
+what lives where, which module may use which and where a new file goes is in `docs/architecture.md`. Before touching text sizes
+or layout read `docs/large-text.md`, before the native components `core/design/README.md` and `tests/parity/README.md`.
 
 ## What must never break
 
@@ -26,7 +26,8 @@ touching text sizes or layout read `docs/large-text.md`, before the native compo
   `node tests/lib/i18n-fixture.js`.
 - What Home decides (order, search, days, limits) is in `web/index.html` and in `:core:rules` alike; after a change on the page run
   `node tests/lib/rules-fixture.js`.
-- Comments and commit messages are in English and say why. The README and `docs/native-migration.md` are in Uzbek.
+- Comments and commit messages are in English and say why. The README, `docs/architecture.md` and
+  `docs/native-migration.md` are in Uzbek.
 - A new asset or bridge method needs its line in `tests/check_package.py`: the guard pins what is in the package.
 - An important test must be able to fail: break the code, see it fail, put it back.
 - No new dependency without a strong reason; `gradle/verification-metadata.xml` holds the checksums.
