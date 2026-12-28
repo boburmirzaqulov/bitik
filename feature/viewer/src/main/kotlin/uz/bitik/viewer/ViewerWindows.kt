@@ -30,14 +30,16 @@ private const val ABOUT_MS = 1000L
 internal fun ViewerWindows(state: ViewerState, lang: Lang, viewer: Viewer<*>) {
     val facts = state.facts ?: return
     key(state.d) {
-        MenuSheet(state.window == Window.Menu, lang.say("Hujjat menyusi"), menuOf(state, lang, viewer::tap), viewer::closeWindow)
+        MenuSheet(state.window == Window.Menu, lang.say("Hujjat menyusi"), menuOf(state, lang, viewer::tap), { viewer.close(Window.Menu) })
         when (val window = state.window) {
-            Window.GoToPage -> PageDialog(pageWords(facts.pages, lang), state.page.no, facts.pages, viewer::closeWindow, viewer::goTo)
+            Window.GoToPage -> PageDialog(pageWords(facts.pages, lang), state.page.no, facts.pages, { viewer.close(window) }, viewer::goTo)
             is Window.Name -> Name(window, facts, lang, viewer)
             is Window.About -> About(window, facts, lang, viewer)
-            is Window.Question -> {
+            // by its number: a finger that came down on one question must not come up on the next
+            is Window.Question -> key(window.ask.no) {
                 val (words, first) = questionOf(window.ask.about, lang)
-                QuestionDialog(words, { viewer.answer(first) }, { viewer.answer(Ask.Answer.DROP) }, viewer::closeWindow)
+                fun answer(answer: Ask.Answer) = viewer.answer(window.ask.no, answer)
+                QuestionDialog(words, { answer(first) }, { answer(Ask.Answer.DROP) }, { answer(Ask.Answer.KEEP) })
             }
             Window.Menu, null -> {}
         }
@@ -48,11 +50,11 @@ internal fun ViewerWindows(state: ViewerState, lang: Lang, viewer: Viewer<*>) {
 @Composable
 private fun Name(window: Window.Name, facts: ViewerFacts, lang: Lang, viewer: Viewer<*>) {
     val own = baseName(facts.name)
-    NameDialog(nameWords(window.adds, lang), remember { TextFieldState(facts.title.ifEmpty { own }) }, own, window.adds, viewer::closeWindow, viewer::name)
+    NameDialog(nameWords(window.adds, lang), remember { TextFieldState(facts.title.ifEmpty { own }) }, own, window.adds, { viewer.close(window) }, viewer::name)
 }
 
 @Composable
 private fun About(window: Window.About, facts: ViewerFacts, lang: Lang, viewer: Viewer<*>) {
     if (window.rows == null && !window.isLate) LaunchedEffect(Unit) { delay(ABOUT_MS); viewer.aboutIsLate() }
-    FactsDialog(lang.say("Fayl haqida"), aboutOf(window, facts, lang) ?: return, lang.say("Yopiş"), viewer::closeWindow)
+    FactsDialog(lang.say("Fayl haqida"), aboutOf(window, facts, lang) ?: return, lang.say("Yopiş"), { viewer.close(window) })
 }

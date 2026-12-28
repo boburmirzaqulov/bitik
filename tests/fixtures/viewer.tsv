@@ -9,7 +9,7 @@
 #   about  JSON               what the command "facts" returns: finished texts in the language of the moment, asked for again when that changes.
 #   tell   WHAT SCRIPT        what is run in the page, an example of each command.
 #   play   STORY DO TELLS SHOWS   a story, step by step. DO: a call of the page (facts D @NAME: the record above; page, found, tapped, key; closed, started) or of the
-#          user. TELLS: what the page is told by it, "D what value", separated by "; ". SHOWS: d, title, rows, window, find, page, full of the state after it.
+#          user (answer NO ID: the question that was read, not the one that is open by now). TELLS: what the page is told by it, "D what value", separated by "; ". SHOWS: d, title, rows, window, find, page, full of the state after it.
 # For the page:
 # - d: a number of its own for each document that is opened, also when it goes back to an archive. It begins at Date.now() when the page starts and then goes up by one.
 #   The first facts of a document are sent at once and before documentIsShown(), not in a frame callback. Later ones when something has changed, once in a frame at most.
@@ -184,23 +184,27 @@ play	what is not saved	menu		d=5 | title=hisob.xlsx | rows=find fav share with e
 play	what is not saved	back	5 answer {"no":1,"value":"keep"}	d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
 play	what is not saved	facts 5 @sheet, unsaved		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
 play	what is not saved	facts 5 @sheet, unsaved again		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 2 edit | find=- | page=1 | full=false
-play	what is not saved	answer save	5 answer {"no":2,"value":"save"}	d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
+play	what is not saved	answer 2 save	5 answer {"no":2,"value":"save"}	d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
 play	what is not saved	facts 5 @sheet, another file		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 3 open | find=- | page=1 | full=false
 play	what is not saved	facts 6 @pdf		d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
-play	what is not saved	answer drop		d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	what is not saved	answer 3 drop		d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
 play	half a formula	facts 5 @sheet		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
 play	half a formula	menu		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=menu | find=- | page=1 | full=false
 play	half a formula	facts 5 @sheet, half a formula		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 4 formula | find=- | page=1 | full=false
-play	half a formula	answer save		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 4 formula | find=- | page=1 | full=false
-play	half a formula	answer edit	5 answer {"no":4,"value":"edit"}	d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
+play	half a formula	answer 4 save		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 4 formula | find=- | page=1 | full=false
+play	half a formula	answer 4 edit	5 answer {"no":4,"value":"edit"}	d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
 play	half a formula	facts 5 @sheet, half a formula		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
 play	half a formula	facts 5 @sheet		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
 play	half a formula	started		d=0 | title= | rows= | window=- | find=- | page=1 | full=false
 play	half a formula	facts 5 @sheet, half a formula		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 4 formula | find=- | page=1 | full=false
-play	half a formula	answer drop	5 answer {"no":4,"value":"drop"}	d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
+play	half a formula	answer 4 drop	5 answer {"no":4,"value":"drop"}	d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
 play	half a formula	facts 5 @sheet, unsaved after the formula		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 5 close | find=- | page=1 | full=false
-play	half a formula	answer edit		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 5 close | find=- | page=1 | full=false
+play	half a formula	answer 5 edit		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 5 close | find=- | page=1 | full=false
 play	half a formula	facts 5 @sheet		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
+play	another question under the finger	facts 5 @sheet, half a formula		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 4 formula | find=- | page=1 | full=false
+play	another question under the finger	facts 5 @sheet, unsaved after the formula		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 5 close | find=- | page=1 | full=false
+play	another question under the finger	answer 4 drop		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 5 close | find=- | page=1 | full=false
+play	another question under the finger	answer 5 drop	5 answer {"no":5,"value":"drop"}	d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
 play	windows	facts 5 @docx		d=5 | title=Ijara | rows=find land night fav name share with edit info | window=- | find=- | page=1 | full=false
 play	windows	menu		d=5 | title=Ijara | rows=find land night fav name share with edit info | window=menu | find=- | page=1 | full=false
 play	windows	row name		d=5 | title=Ijara | rows=find land night fav name share with edit info | window=rename | find=- | page=1 | full=false

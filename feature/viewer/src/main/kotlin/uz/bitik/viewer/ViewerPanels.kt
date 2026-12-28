@@ -23,13 +23,14 @@ internal val NO_ROOM = WindowInsets(0, 0, 0, 0)
  * The bars as views over the WebView, for an activity that is written without Compose (its module does not have the compiler: see StartTest there). Two of them, so that a screen reader
  * can find the document between them.
  *
+ * @param lang what it begins with; [look] says the rest, and every change
  * @param all false: only the windows and the toasts are native, and there is no [top]
  */
-class ViewerPanels(context: Context, private val viewer: Viewer<*>, all: Boolean) {
+class ViewerPanels(context: Context, private val viewer: Viewer<*>, all: Boolean, lang: Lang) {
     private data class Look(val lang: Lang, val dark: Boolean?, val textScale: Float?)
 
     private val shown = MutableStateFlow(viewer.state)
-    private val look = MutableStateFlow(Look(Lang.UZ, null, null))
+    private val look = MutableStateFlow(Look(lang, null, null))
     private val room = BarRoom(viewer)
 
     val top: View? = if (all) view(context) { state, lang -> ViewerTop(state, lang, viewer, room = room) } else null

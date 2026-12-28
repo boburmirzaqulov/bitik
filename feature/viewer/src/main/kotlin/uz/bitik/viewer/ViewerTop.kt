@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.selectAll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -27,6 +28,7 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.layout.onSizeChanged
@@ -109,7 +111,10 @@ private fun Find(state: ViewerState, lang: Lang, viewer: Viewer<*>, insets: Wind
     // what was looked for last is there again, all of it selected: a letter takes its place
     val field = remember { TextFieldState(viewer.word, TextRange(0, viewer.word.length)) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(find.calls) {
+        focus.requestFocus()
+        if (find.calls > 1) field.edit { selectAll() }          // asked for with the bar open
+    }
     LaunchedEffect(field) {
         snapshotFlow { field.text.toString() }.collectLatest {
             viewer.type(it)
@@ -125,14 +130,15 @@ private fun Find(state: ViewerState, lang: Lang, viewer: Viewer<*>, insets: Wind
 }
 
 /**
- * The keys that are the document's, while the focus is in a bar over it: Ctrl+F, Escape, and + − 0 for the zoom. While it is in the document the page hears them and says so. A field
- * takes its letters first.
+ * The keys that are the document's, while the focus is in a bar over it: Ctrl+F, Escape, and + − 0 for the zoom, which goes on while the key is held; the others count once.
+ * While it is in the document the page hears them and says so. A field takes its letters first, and Escape: so one that is held is stopped before it, or it would close one thing after
+ * another.
  */
-internal fun Modifier.documentKeys(viewer: Viewer<*>) = onKeyEvent {
+internal fun Modifier.documentKeys(viewer: Viewer<*>) = onPreviewKeyEvent { it.type == KeyEventType.KeyDown && it.key == Key.Escape && it.nativeKeyEvent.repeatCount > 0 }.onKeyEvent {
     if (it.type != KeyEventType.KeyDown) return@onKeyEvent false
     val d = viewer.state.d
     when {
-        (it.isCtrlPressed || it.isMetaPressed) && it.key == Key.F -> viewer.key(d, "find")
+        (it.isCtrlPressed || it.isMetaPressed) && it.key == Key.F -> if (it.nativeKeyEvent.repeatCount == 0) viewer.key(d, "find")
         it.isCtrlPressed || it.isMetaPressed || it.isAltPressed -> return@onKeyEvent false
         it.key == Key.Escape -> viewer.key(d, "escape")
         else -> viewer.zoom(when (it.utf16CodePoint.toChar()) { '+', '=' -> 1; '-' -> -1; '0' -> 0; else -> return@onKeyEvent false })

@@ -116,7 +116,7 @@ class ViewerFixtureTest {
                     "tapped" -> v.tapped(rest.toLong()); "key" -> v.key(a[0].toLong(), a[1])
                     "closed" -> v.closed(); "started" -> v.started(); "leave" -> v.leave()
                     "menu" -> v.openMenu(); "row" -> v.tap(ViewerRow.entries.first { it.id == rest }); "name" -> v.name(rest); "goTo" -> v.goTo(rest.toInt())
-                    "answer" -> v.answer(Ask.Answer.entries.first { it.id == rest }); "back" -> if (!v.back()) told += "false"
+                    "answer" -> v.answer(a[0].toLong(), Ask.Answer.entries.first { it.id == a[1] }); "back" -> if (!v.back()) told += "false"
                     "openFind" -> v.openFind(); "typing" -> v.typing(rest.toBoolean()); "type" -> v.type(rest); "search" -> v.search(); "enter" -> v.enter()
                     else -> error("unknown step: $what")
                 }

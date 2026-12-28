@@ -142,9 +142,9 @@ internal class Living(private val of: View, private var width: Int, private var 
     }
 
     /** A key of a keyboard, down and up. [shift]: with Shift held. It goes where the focus is. Only one that the piece takes before a text field does: that asks the machine what is written on the key, and there is no machine. */
-    fun key(code: Int, shift: Boolean = false) {
+    fun key(code: Int, shift: Boolean = false, repeat: Int = 0) {
         val now = SystemClock.uptimeMillis()
-        for (what in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) view.dispatchKeyEvent(KeyEvent(now, now, what, code, 0, if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0))
+        for (what in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) view.dispatchKeyEvent(KeyEvent(now, now, what, code, repeat, if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0))
         settle()
     }
 

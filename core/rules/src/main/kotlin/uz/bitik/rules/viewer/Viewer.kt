@@ -11,8 +11,11 @@ sealed interface Window {
     data class Question(val ask: Ask) : Window
 }
 
-/** The find bar. [seq] is the question whose answer counts, [asked] what it was about. */
-data class FindBar(val seq: Int, val asked: String, val found: Found?)
+/**
+ * The find bar. [seq] is the question whose answer counts, [asked] what it was about. [calls]: how often the bar was asked for; each time the field gets the focus, and its text is
+ * selected.
+ */
+data class FindBar(val seq: Int, val asked: String, val found: Found?, val calls: Int = 1)
 data class Found(val state: State, val at: Int, val all: Int) {
     /** [MORE]: there are more than are counted. */
     enum class State(val id: String) { BUSY("busy"), DONE("done"), MORE("more") }
@@ -226,7 +229,7 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
     /** Back. false: nothing of this was open, now the page is asked (a folder up, or the document is closed). */
     fun back(): Boolean {
         when {
-            state.window != null -> closeWindow()
+            state.window != null -> close(state.window!!)
             !all -> return false
             state.find != null -> closeFind()
             state.facts?.isFull == true && !isLeavingFull -> { isLeavingFull = true; tell(Command.Full(false)) }
@@ -243,18 +246,22 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
 
     private fun open(window: Window, isThere: Boolean) { if (isThere && state.window !is Window.Question) state = state.copy(window = window) }
 
-    /** Back, a tap beside it, "Bekor qiliş". A question is answered with that, or the page would wait for ever. */
-    fun closeWindow() {
-        when (state.window) {
-            null -> {}
-            is Window.Question -> answer(Ask.Answer.KEEP)
-            else -> state = state.copy(window = null)
+    /**
+     * Back, a tap beside it, "Bekor qiliş". [seen] is the window in which that was done: another one may have taken its place since it was drawn, and stays.
+     * A question is answered with that, or the page would wait for ever.
+     */
+    fun close(seen: Window) {
+        val now = state.window
+        when {
+            seen is Window.Question -> answer(seen.ask.no, Ask.Answer.KEEP)
+            now == seen || now is Window.About && seen is Window.About -> state = state.copy(window = null)          // its rows may have come meanwhile
         }
     }
 
-    fun answer(answer: Ask.Answer) {
+    /** [no]: the question that was read. The same tap means something else in the next one, where "without it" may give up a whole table. */
+    fun answer(no: Long, answer: Ask.Answer) {
         val ask = (state.window as? Window.Question)?.ask ?: return
-        if (answer !in ask.about.answers) return
+        if (ask.no != no || answer !in ask.about.answers) return
         answered = ask.no
         state = state.copy(window = null)
         tell(Command.Answer(ask.no, answer))
@@ -310,11 +317,17 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
 
     // ---------------------------------------------------------------- find
 
+    /**
+     * From the menu, or Ctrl+F. Also with the bar open: then what is in it is looked for again. In full screen the bar would not be seen, so that ends first; the web opens it unseen.
+     */
     fun openFind() {
         if (ViewerRow.FIND !in state.rows || state.window is Window.Question) return
         if (!all) return tell(Command.Row(ViewerRow.FIND.id))
         state = state.copy(window = null)
-        if (state.find == null) ask()
+        if (state.facts?.isFull == true && !isLeavingFull) { isLeavingFull = true; tell(Command.Full(false)) }
+        val find = state.find ?: return ask()
+        state = state.copy(find = find.copy(calls = find.calls + 1))
+        if (word.isNotBlank()) ask()
     }
 
     /** Every letter; [search] follows when the fingers rest. By then a window may have been opened over the bar, and it stays: a question above all, for which the page waits. */
@@ -332,7 +345,7 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
     /** The find field has the focus, or not any more. */
     fun typing(on: Boolean) { if (on == isTyping || on && state.find == null) return; isTyping = on; tell(Command.Typing(on)) }
 
-    private fun ask() { state = state.copy(find = FindBar(++seq, word, null)); tell(Command.Find(seq, word)) }
+    private fun ask() { state = state.copy(find = FindBar(++seq, word, null, state.find?.calls ?: 1)); tell(Command.Find(seq, word)) }
     private fun endFind() { typing(false); tell(Command.FindEnd) }
 
     // ---------------------------------------------------------------- the bar at the bottom, the reading view

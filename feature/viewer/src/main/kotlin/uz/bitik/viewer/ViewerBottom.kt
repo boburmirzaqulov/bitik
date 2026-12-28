@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.components.LocalToasts
@@ -39,9 +40,11 @@ fun ViewerBottom(state: ViewerState, lang: Lang, viewer: Viewer<*>, modifier: Mo
     val toasts = remember { ToastState() }
     // Not in an effect: that comes a frame later, and the pictures of the previews have only one.
     val toast = state.toast
-    remember(toast?.no) {
+    val since = remember(toast?.no) { TimeSource.Monotonic.markNow() }
+    // in another language it is said again, for what is left of its time
+    remember(toast?.no, lang) {
         if (toast == null) toasts.hide()
-        else toasts.show(toast.said.text(lang), if (toast.hasUndo) lang.say("Qaytariş") else null, toast.ms.toLong(), onGone = { viewer.toastIsOver(toast.no) }) { viewer.undo(toast.no) }
+        else toasts.show(toast.said.text(lang), if (toast.hasUndo) lang.say("Qaytariş") else null, (toast.ms - since.elapsedNow().inWholeMilliseconds).coerceAtLeast(0), onGone = { viewer.toastIsOver(toast.no) }) { viewer.undo(toast.no) }
         toast?.no          // lint: something has to be remembered
     }
     CompositionLocalProvider(LocalToasts provides toasts) {

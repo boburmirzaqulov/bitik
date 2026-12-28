@@ -64,7 +64,7 @@ class ViewerWordsTest {
             viewer.facts(1, facts(everything)); viewer.openMenu(); told.clear()
             val item = menuOf(viewer.state, Lang.UZ, viewer::tap).single { it.id == row.id }
             // MenuSheet closes the menu before it calls a row that does not stay, and the state then has no menu whose row could be tapped
-            if (!item.stay) viewer.closeWindow()
+            if (!item.stay) viewer.close(Window.Menu)
             item.onClick()
             assertTrue(told.isNotEmpty() || viewer.state.window.let { it != null && it != Window.Menu }, "nothing came of ${row.id}")
             assertEquals(row.stays, viewer.state.window == Window.Menu, row.id)

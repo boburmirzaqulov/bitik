@@ -72,7 +72,7 @@ class ViewerTest {
     }
 
     @Test fun `Back closes one thing at a time, and leaves full screen once`() {
-        viewer.facts(1, facts(more = ""","full":true""")); viewer.openFind(); viewer.openMenu(); did.clear()
+        viewer.facts(1, facts()); viewer.openFind(); viewer.openMenu(); viewer.facts(1, facts(more = ""","full":true""")); did.clear()
         assertTrue(viewer.back()); assertNull(state.window); assertTrue(state.find != null); did()
         assertTrue(viewer.back()); assertNull(state.find); did("1 findEnd null")
         assertTrue(viewer.back()); did("1 full false")
@@ -86,7 +86,29 @@ class ViewerTest {
         viewer.found(1, 3, "done", 0, 0); viewer.enter(); did()
         viewer.enter(); viewer.found(1, 3, "done", 1, 1); viewer.enter(); did("1 step 1")          // the only one, and the reader has scrolled away from it
         viewer.facts(2, facts()); assertNull(state.find); viewer.openFind(); did("2 find {\"seq\":4,\"text\":\"qarori\"}"); assertNull(state.find!!.found)
-        viewer.openFind(); did()
+    }
+
+    @Test fun `asked for again, the find bar looks for its word again`() {
+        viewer.facts(1, facts()); viewer.openFind(); viewer.openFind(); assertEquals(FindBar(1, "", null, calls = 2), state.find); did("1 find {\"seq\":1,\"text\":\"\"}")          // nothing to look for
+        viewer.type("a"); viewer.search(); viewer.found(1, 2, "done", 3, 5); did.clear()
+        viewer.openMenu(); viewer.tap(ViewerRow.FIND); assertEquals(FindBar(3, "a", null, calls = 3), state.find); did("1 find {\"seq\":3,\"text\":\"a\"}")
+        viewer.closed(); viewer.facts(2, facts()); viewer.openFind(); assertEquals(1, state.find!!.calls)
+    }
+
+    @Test fun `the find bar is not opened where nobody sees it`() {
+        viewer.facts(1, facts(more = ""","full":true""")); viewer.key(1, "find"); did("1 full false", "1 find {\"seq\":1,\"text\":\"\"}"); viewer.key(1, "find"); did()
+        viewer.facts(1, facts()); viewer.openFind(); did()
+    }
+
+    @Test fun `a tap answers the question in which it was made, and closes no other window`() {
+        fun asks(no: Long, more: String) = facts(more = ""","pages":3,"ask":{"no":$no,$more}""")
+        viewer.facts(1, asks(1, "\"q\":\"formula\",\"of\":\"\"")); val first = state.window!!
+        viewer.facts(1, asks(2, "\"q\":\"unsaved\",\"of\":\"open\"")); val second = state.window!!
+        viewer.answer(1, Ask.Answer.DROP); viewer.answer(1, Ask.Answer.KEEP); viewer.close(first); viewer.close(Window.Menu); did(); assertEquals(second, state.window)
+        viewer.answer(2, Ask.Answer.DROP); did("1 answer {\"no\":2,\"value\":\"drop\"}"); assertNull(state.window)
+        viewer.facts(1, asks(3, "\"q\":\"unsaved\",\"of\":\"open\"")); viewer.close(state.window!!); did("1 answer {\"no\":3,\"value\":\"keep\"}")
+        viewer.openPage(); viewer.close(Window.Menu); viewer.close(second); assertEquals(Window.GoToPage, state.window); viewer.close(Window.GoToPage); assertNull(state.window); did()
+        viewer.row(ViewerRow.ABOUT); val asked = state.window!!; viewer.about(1, "[[\"a\",\"b\"]]"); viewer.close(asked); assertNull(state.window)
     }
 
     @Test fun `a toast outlives its document, not the page`() {
@@ -115,11 +137,11 @@ class ViewerTest {
 
     /** The field searches by itself a moment after the last letter, whatever was opened meanwhile. */
     @Test fun `a search that comes late closes no window`() {
-        viewer.facts(1, facts(more = ""","pages":3""")); viewer.openFind(); viewer.type("a"); viewer.openMenu(); viewer.search(); assertEquals(Window.Menu, state.window); viewer.closeWindow()
+        viewer.facts(1, facts(more = ""","pages":3""")); viewer.openFind(); viewer.type("a"); viewer.openMenu(); viewer.search(); assertEquals(Window.Menu, state.window); viewer.back()
         viewer.type("b"); viewer.facts(1, facts(more = ""","ask":{"no":1,"q":"unsaved","of":"close"}""")); did.clear()
         viewer.search(); assertTrue(state.window is Window.Question && state.find?.asked == "b"); did("1 find {\"seq\":3,\"text\":\"b\"}")
         viewer.back(); did("1 answer {\"no\":1,\"value\":\"keep\"}")
-        viewer.openMenu(); viewer.openFind(); assertNull(state.window, "Ctrl+F with the find bar open"); did()
+        viewer.openMenu(); viewer.openFind(); assertNull(state.window, "Ctrl+F with the find bar open")
     }
 
     @Test fun `a number that no page can count to is none`() {
@@ -129,8 +151,8 @@ class ViewerTest {
 
     @Test fun `nothing is left over for the next document or the next page`() {
         val asks = facts(more = ""","ask":{"no":1,"q":"unsaved","of":"close"}""")
-        viewer.facts(1, asks); viewer.answer(Ask.Answer.DROP); viewer.facts(1, asks); assertNull(state.window)
-        viewer.started(); viewer.facts(1, asks); assertTrue(state.window is Window.Question, "the new page counts from 1 again, and would wait for ever"); viewer.closeWindow(); did.clear()
+        viewer.facts(1, asks); viewer.answer(1, Ask.Answer.DROP); viewer.facts(1, asks); assertNull(state.window)
+        viewer.started(); viewer.facts(1, asks); assertTrue(state.window is Window.Question, "the new page counts from 1 again, and would wait for ever"); viewer.back(); did.clear()
         for (next in listOf({ viewer.facts(2, facts()) }, { viewer.closed(); viewer.facts(3, facts()) })) {
             viewer.openFind(); viewer.typing(true); next(); viewer.openFind(); did.clear(); viewer.typing(true); did("${state.d} typing true")          // the page begins every document without it
         }
@@ -247,7 +269,7 @@ class ViewerTest {
                     9, 10 -> { v.openMenu(); v.tap(ViewerRow.entries.random(random)) }
                     else -> when (random.nextInt(14)) {
                         0 -> v.openFind(); 1 -> v.type("$it"); 2 -> { v.search(); now.find?.let { f -> v.found(now.d, f.seq, "done", 1, random.nextInt(4)) }; v.step(1) }; 3 -> v.enter(random.nextBoolean()); 4 -> v.typing(random.nextBoolean()); 5 -> v.goTo(random.nextInt(9)); 6 -> v.name("x")
-                        7 -> v.answer(Ask.Answer.entries.random(random)); 8 -> now.toast?.let { t -> v.undo(t.no) }; 9 -> v.sizes(); 10 -> v.touched(); 11 -> v.edit(); 12 -> v.leave(); else -> v.sheet(1)
+                        7 -> { val asked = (now.window as? Window.Question)?.ask?.no; val n = told; v.answer(questions - 1, Ask.Answer.entries.random(random)); if (asked != questions - 1) ok("the answer to another question", told == n); asked?.let { q -> v.answer(q, Ask.Answer.entries.random(random)) } }; 8 -> now.toast?.let { t -> v.undo(t.no) }; 9 -> v.sizes(); 10 -> v.touched(); 11 -> v.edit(); 12 -> v.leave(); else -> v.sheet(1)
                     }
                 }
                 (before.window as? Window.Question)?.let { ok("a question goes by an answer, by newer facts or with its document", now.window == it || it.ask.no in answered || now.facts !== before.facts || now.d != before.d) }

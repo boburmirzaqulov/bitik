@@ -32,6 +32,7 @@ import uz.bitik.viewer.ViewerTop
 /** A [Viewer] whose state is drawn, and that notes what the page and the phone are told. */
 private class Watched : Viewer.Screen<String> {
     var state by mutableStateOf(ViewerState())
+    var lang by mutableStateOf(Lang.UZ)
     val told = ArrayList<String>()
     val viewer: Viewer<String> = Viewer(this)
     override fun show(state: ViewerState) { this.state = state }
@@ -63,8 +64,8 @@ private const val REST = """"token":"t","tag":"PDF","fam":"pdf","meta":["PDF"],"
                 CompositionLocalProvider(LocalDialogsInPlace provides true) {
                     Box(Modifier.fillMaxSize()) {
                         Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { under++ } })          // the document
-                        ViewerTop(on.state, Lang.UZ, on.viewer)
-                        ViewerBottom(on.state, Lang.UZ, on.viewer)
+                        ViewerTop(on.state, on.lang, on.viewer)
+                        ViewerBottom(on.state, on.lang, on.viewer)
                     }
                 }
             }
@@ -83,7 +84,7 @@ private fun Living.viewerScreen(on: Watched, wrong: MutableList<String>, under: 
     /** The machine's own time, for what waits with `delay`. */
     fun wait(ms: Long) { Thread.sleep(ms); run(320) }
     // a preview is drawn twice, and this runs each time
-    viewer.started(); viewer.type(""); viewer.facts(1, facts()); run(400)
+    on.lang = Lang.UZ; viewer.started(); viewer.type(""); viewer.facts(1, facts()); run(400)
 
     same("the bar", listOf("Orqaga", "Tahrirlaş", "Boşqa amallar"), buttons())
     tapped("Orqaga", "1 leave null"); tapped("Tahrirlaş", "1 row \"edit\"")
@@ -112,6 +113,11 @@ private fun Living.viewerScreen(on: Watched, wrong: MutableList<String>, under: 
     tapped("Keyingi", "1 step 1"); tapped("Oldingi", "1 step -1")
     said("Enter", "1 step 1") { enter() }
     said("Enter at once after a letter, and only one search", """1 find {"seq":3,"text":"sozl"}""") { type("sozl"); enter(); wait(300) }
+    viewer.openMenu(); run(400); on.told.clear(); tap(place("Hujjatdan qidiriş")!!.center); run(400)          // with the bar open under the menu
+    same("find a second time", listOf("""1 find {"seq":4,"text":"sozl"}"""), on.told.filter { " find " in it })
+    if (!isTyping()) wrong += "the find field has not the focus the second time"
+    same("the word, for a letter to take its place", "sozl", selected())
+    said("Escape still held down from something else") { key(KeyEvent.KEYCODE_ESCAPE, repeat = 1) }; same("the find bar after that", 1, find("Keyingi").size)
     said("Escape", "1 typing false", "1 findEnd null") { key(KeyEvent.KEYCODE_ESCAPE) }
     same("the find bar after Escape", 0, find("Keyingi").size)
 
@@ -134,8 +140,21 @@ private fun Living.viewerScreen(on: Watched, wrong: MutableList<String>, under: 
     tapped("Saqlaş", """1 answer {"no":2,"value":"save"}""")
     viewer.facts(1, facts(more = ""","ask":{"no":3,"q":"unsaved","of":"close"}""")); run(48)
     tapped("Bekor qiliş", """1 answer {"no":3,"value":"keep"}""")
-    viewer.say(1, saidOf("Tanlanganlardan olib taşlandi", "{}"), "undo", 60_000, false); run(48)
-    tapped("Qaytariş", "0 undo 1"); same("the toast after it", 0, find("Tanlanganlardan olib taşlandi").size)
+    // another question comes while the finger is on the answer to this one
+    viewer.facts(1, facts(more = ""","ask":{"no":4,"q":"formula","of":""}""")); run(48)
+    said("a finger held down while the question changes") {
+        tap(place("Formulasiz davom etiş")!!.center) { viewer.facts(1, facts(more = ""","ask":{"no":5,"q":"unsaved","of":"open"}""")); run(48) }
+    }
+    same("the question that came", 1, find("Saqlamasdan çiqiş").size); tapped("Bekor qiliş", """1 answer {"no":5,"value":"keep"}""")
+
+    // a toast is said again in another language, and does not begin its time again
+    viewer.say(1, saidOf("Tanlanganlardan olib taşlandi", "{}"), "", 1500, false); run(48)
+    Thread.sleep(1000); on.lang = Lang.RU; run(48)
+    same("the toast in Russian", 1, find("Убрано из избранного").size); same("and not in Uzbek any more", 0, find("Tanlanganlardan olib taşlandi").size)
+    Thread.sleep(700); run(600); same("the toast after its time", 0, find("Убрано из избранного").size)
+    on.lang = Lang.UZ; run(48)
+    viewer.say(2, saidOf("Tanlanganlardan olib taşlandi", "{}"), "undo", 60_000, false); run(48)
+    tapped("Qaytariş", "0 undo 2"); same("the toast after it", 0, find("Tanlanganlardan olib taşlandi").size)
 
     // the next document: nothing is left of this one, not even a menu that slides out
     viewer.openFind(); run(48); viewer.openMenu(); run(400)
