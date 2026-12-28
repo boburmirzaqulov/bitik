@@ -238,7 +238,7 @@ const TARGETS = {
   'screen-viewer':        { ...OVER_DOCUMENT, state: 'viewer-pdf', expect: ['PDF', 'qidiruv.pdf', '1 / 3'], langs: ['uzc', 'ru', 'en'] },
   'screen-viewer-find':   { ...OVER_DOCUMENT, state: 'viewer-find', hide: ['#vbody', '#vfoot'], expect: ['TXT', 'qidiruv.txt', 'Tahrirlaş'], langs: ['uzc', 'ru', 'en'] },          // (the buttons under a text are native from step 3.7 on)
   'screen-viewer-notext': { ...OVER_DOCUMENT, state: 'viewer-find-notext', hide: NO_COUNTER, expect: ['skaner.pdf', '0', 'Bu PDF skanerlangan: unda qidiriladigan matn yöq.'] },
-  'screen-viewer-photo':  { ...OVER_DOCUMENT, state: 'viewer-photo', expect: { label: 'Orqaga' } },
+  'screen-viewer-photo':  { ...OVER_DOCUMENT, state: 'viewer-photo', expect: ['foto-kichik.jpg'] },          // the name is there for a screen reader only
   'screen-viewer-page':   { ...OVER_DOCUMENT, state: 'goto-page', hide: NO_COUNTER, expect: ['qidiruv.pdf', 'Sahifaga ötiş', 'Ötiş'] },
   'screen-viewer-name':   { ...OVER_DOCUMENT, state: 'name-dialog', hide: NO_COUNTER, expect: ['qidiruv.pdf', 'Tanlanganlarga qöşiş', 'Saqlaş'] },
   'screen-viewer-about':  { ...OVER_DOCUMENT, state: 'file-info', hide: NO_COUNTER, expect: ['Fayl haqida', 'Hajmi', 'Yopiş'], langs: ['uzc', 'ru', 'en'] },
