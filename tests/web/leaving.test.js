@@ -14,6 +14,7 @@ const app = require('../lib/app');
 const parser = require('../lib/parser');
 const { openNative } = require('../lib/native');
 const { rar5, zip, sevenZip, tar } = require('../lib/archives');
+const { ole, oldWord } = require('../lib/oldoffice');
 
 let browser, held;
 before(async () => { app.requireBuild(); browser = await app.launch(); held = heldPage(); });
@@ -47,13 +48,6 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const odf = body => zip([{ name: 'Pictures/a.png', data: png }, { name: 'content.xml', deflate: true, data: `${X}<office:document-content xmlns:office="${O}office:1.0" xmlns:text="${O}text:1.0" xmlns:table="${O}table:1.0" xmlns:draw="${O}drawing:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"><office:body>${body}</office:body></office:document-content>` }]);
 const picture = '<draw:frame><draw:image xlink:href="Pictures/a.png"/></draw:frame>';
 const wav = () => { const n = 8000, b = Buffer.alloc(44 + n, 128); b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40); return b; };
-/** A file of the old Office: a compound file with these streams, by the library that reads it. */
-const ole = streams => { const { CFB } = require(path.join(app.ASSETS, 'xlsx.full.min.js')), c = CFB.utils.cfb_new(); for (const [n, b] of streams) CFB.utils.cfb_add(c, '/' + n, b); return Buffer.from(CFB.write(c, { type: 'buffer' })); };
-function oldWord(text) {
-  const t = Buffer.from(text.replace(/\n/g, '\r'), 'latin1'), wd = Buffer.alloc(2048 + t.length); wd.writeUInt16LE(0xA5EC, 0); wd.writeInt32LE(t.length, 0x4C); wd.writeUInt32LE(0, 0x1A2); wd.writeUInt32LE(21, 0x1A6); t.copy(wd, 2048);
-  const tb = Buffer.alloc(4096); tb[0] = 2; tb.writeUInt32LE(16, 1); tb.writeUInt32LE(0, 5); tb.writeUInt32LE(t.length, 9); tb.writeUInt32LE((2048 * 2 | 0x40000000) >>> 0, 15);
-  return ole([['WordDocument', wd], ['0Table', tb]]);
-}
 function oldSlides(text) { const t = Buffer.from(text, 'latin1'), rec = (ver, type, b) => { const h = Buffer.alloc(8); h.writeUInt16LE(ver, 0); h.writeUInt16LE(type, 2); h.writeUInt32LE(b.length, 4); return Buffer.concat([h, b]); }; return ole([['PowerPoint Document', Buffer.concat([rec(15, 0x03EE, rec(0, 0x0FA8, t)), Buffer.alloc(4096)])]]); }
 const mht = Buffer.from('MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="BB"\r\n\r\n--BB\r\nContent-Type: text/html; charset="utf-8"\r\n\r\n<html><body><p>arxiv sahifa</p><img src="a.png"></body></html>\r\n--BB\r\nContent-Type: image/png\r\nContent-Transfer-Encoding: base64\r\nContent-Location: a.png\r\n\r\n' + png.toString('base64') + '\r\n--BB--\r\n');
 const inside = [{ name: 'papka/ichki.txt', data: 'arxivdagi matn' }, { name: 'ikki.txt', data: 'yana matn' }], locked = inside.map(e => ({ ...e, pw: 'sir' }));
