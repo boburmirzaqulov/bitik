@@ -1,0 +1,67 @@
+package uz.bitik.viewer
+
+import android.content.Context
+import android.view.View
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.flow.MutableStateFlow
+import uz.bitik.design.BitikTheme
+import uz.bitik.i18n.Lang
+import uz.bitik.rules.viewer.Command
+import uz.bitik.rules.viewer.Viewer
+import uz.bitik.rules.viewer.ViewerState
+
+/** Whoever places a view has left the room for the phone's bars, a cutout and the keyboard, for the WebView under it too. */
+internal val NO_ROOM = WindowInsets(0, 0, 0, 0)
+
+/**
+ * The bars as views over the WebView, for an activity that is written without Compose (its module does not have the compiler: see StartTest there). Two of them, so that a screen reader
+ * can find the document between them.
+ *
+ * @param all false: only the windows and the toasts are native, and there is no [top]
+ */
+class ViewerPanels(context: Context, private val viewer: Viewer<*>, all: Boolean) {
+    private data class Look(val lang: Lang, val dark: Boolean?, val textScale: Float?)
+
+    private val shown = MutableStateFlow(viewer.state)
+    private val look = MutableStateFlow(Look(Lang.UZ, null, null))
+    private val room = BarRoom(viewer)
+
+    val top: View? = if (all) view(context) { state, lang -> ViewerTop(state, lang, viewer, room = room) } else null
+    val bottom: View = view(context) { state, lang -> ViewerBottom(state, lang, viewer, bars = all) }
+
+    private fun view(context: Context, bars: @Composable (ViewerState, Lang) -> Unit) = ComposeView(context).apply {
+        setContent {
+            val state by shown.collectAsState()
+            val look by look.collectAsState()
+            BitikTheme(look.dark ?: isSystemInDarkTheme(), look.textScale ?: LocalDensity.current.fontScale) { bars(state, look.lang) }
+        }
+    }
+
+    /** What [Viewer.Screen.show] is told. */
+    fun show(state: ViewerState) { shown.value = state }
+
+    /** [dark] null: as the phone is. [textScale]: `TextSetting.used`, which may have been chosen in Settings; null: the view's own. */
+    fun look(lang: Lang, dark: Boolean?, textScale: Float?) {
+        val isOther = lang != look.value.lang
+        look.value = Look(lang, dark, textScale)
+        if (isOther) viewer.language()
+    }
+}
+
+/** How high the bars are, in dp, which are the page's CSS pixels. 0: not measured yet, the page keeps to its own height. A bar that is away for a moment is as high as it was. */
+class BarRoom(private val viewer: Viewer<*>) {
+    private var room = Command.Room(0.0, 0.0, 0.0, 0.0)
+        set(value) { field = value; viewer.room(value) }
+    var top: Float
+        get() = room.top.toFloat()
+        set(value) { room = room.copy(top = value.toDouble()) }
+    var find: Float
+        get() = room.find.toFloat()
+        set(value) { room = room.copy(find = value.toDouble()) }
+}

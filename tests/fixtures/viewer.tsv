@@ -15,6 +15,7 @@
 #   The first facts of a document are sent at once and before documentIsShown(), not in a frame callback. Later ones when something has changed, once in a frame at most.
 # - A new document begins with full screen as it is, find closed and typing false. The commands of the one before are refused: bitikViewer returns false when d is not the document
 #   that is shown. "room" and "undo" come with d 0 and are always taken.
+# - room: how high each bar is, in CSS pixels. 0: it has not been drawn yet, and the page keeps to the height that its own CSS gives the strip. A bar that is away keeps the height it had.
 # - meta: a piece is [key of the dictionary, {values}], or plain text if it is the same in every language: "PDF", "Word", "Excel", "PowerPoint", "JSON", sizes, encodings, 4000 × 3000. A key that
 #   is not in the dictionary is left out. A number goes in as a number; one that today's page writes with spaces goes in as text: only the lines of a text
 #   file are (12 345), the rows of a sheet are not (12345). The browser test holds the page to it that every key it sends, here and in viewerSay, is in the dictionary.
