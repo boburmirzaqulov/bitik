@@ -22,7 +22,7 @@ import uz.bitik.viewer.ViewerTop
 
 // The viewer as a whole: everything that lies over a document, without the document. What is seen is what :core:rules makes of the same messages that the page sends
 // (tests/fixtures/viewer.tsv), so this also compares the two sides' ideas of what belongs together. The pieces are compared by themselves in ViewerChrome.kt and its neighbours.
-// The menu is not here: it slides in, and a preview has only the first frame of that. ViewerScreenBehaves opens it.
+// The menu is not here: it slides in, and a preview has only the first frame of that. ViewerScreenBehaviour opens it.
 
 private class Deaf : Viewer.Screen<String> {
     override fun show(state: ViewerState) {}

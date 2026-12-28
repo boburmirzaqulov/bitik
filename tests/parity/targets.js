@@ -238,7 +238,7 @@ const TARGETS = {
   'screen-diagnostics-clean': { ...SCREEN, state: 'diagnostics-clean', sel: 'body', expect: ['Hozirça heç qanday xato yozilmagan.', 'Page errors: 0'] },
   'screen-menu':      { ...SCREEN, asPicture: ['.vsheet', '.vs-handle'], state: 'viewer-menu', sel: '.vsheet-back', expect: ['Hujjatdan qidiriş', 'Sahifaga ötiş', '1 / 3', 'Fayl haqida'], hide: ['#viewer'], langs: ['uzc', 'ru', 'en'] },          // over nothing: the document under it is the page's. The sheet's lower corners are the screen's, and its handle is a ::before: neither can be measured as a box
   'screen-name':      { ...SCREEN, state: 'home-name', sel: 'body', expect: ['Nomini özgartiriş', 'Saqlaş'] },
-  // what lies over an open document (the menu slides in, and a preview has only its first frame: gallery, ViewerScreenBehaves)
+  // what lies over an open document (the menu slides in, and a preview has only its first frame: gallery, ViewerScreenBehaviour)
   'screen-viewer':        { ...OVER_DOCUMENT, state: 'viewer-pdf', expect: ['PDF', 'qidiruv.pdf', '1 / 3'], langs: ['uzc', 'ru', 'en'] },
   'screen-viewer-find':   { ...OVER_DOCUMENT, state: 'viewer-find', hide: ['#vbody', '#vfoot'], expect: ['TXT', 'qidiruv.txt', 'Tahrirlaş'], langs: ['uzc', 'ru', 'en'] },          // (the buttons under a text are native from step 3.7 on)
   'screen-viewer-notext': { ...OVER_DOCUMENT, state: 'viewer-find-notext', hide: NO_COUNTER, expect: ['skaner.pdf', '0', 'Bu PDF skanerlangan: unda qidiriladigan matn yöq.'] },
