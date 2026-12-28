@@ -113,7 +113,7 @@ class ViewerTest {
 
     @Test fun `nothing is left over for the next document or the next page`() {
         val asks = facts(more = ""","ask":{"no":1,"q":"unsaved","of":"close"}""")
-        viewer.facts(1, asks); viewer.answer(UnsavedAnswer.DROP); viewer.facts(1, asks); assertNull(state.window)
+        viewer.facts(1, asks); viewer.answer(Ask.Answer.DROP); viewer.facts(1, asks); assertNull(state.window)
         viewer.started(); viewer.facts(1, asks); assertTrue(state.window is Window.Question, "the new page counts from 1 again, and would wait for ever"); viewer.closeWindow(); did.clear()
         for (next in listOf({ viewer.facts(2, facts()) }, { viewer.closed(); viewer.facts(3, facts()) })) {
             viewer.openFind(); viewer.typing(true); next(); viewer.openFind(); did.clear(); viewer.typing(true); did("${state.d} typing true")          // the page begins every document without it
@@ -179,7 +179,7 @@ class ViewerTest {
                     ok("something without a document", state.d != 0L || (if (all) state else state.copy(toast = null)) == ViewerState())
                     ok("a page that the document has not got", state.page.no in 1..(state.facts?.pages?.takeIf { it > 0 } ?: PAGES_MAX))
                     ok("rows of nothing", state.facts != null || state.rows.isEmpty())
-                    (state.window as? Window.Question)?.let { ok("a question that is answered", it.unsaved.no !in answered) }
+                    (state.window as? Window.Question)?.let { ok("a question that is answered", it.ask.no !in answered) }
                     state.window?.let { reached += it::class.simpleName!! }
                 }
                 override fun tell(d: Long, command: Command) {
@@ -189,7 +189,7 @@ class ViewerTest {
                     when (command) {
                         is Command.Find -> { ok("find where it is the page's", all); strip = d }
                         is Command.FindEnd -> { ok("find is closed twice", strip == d); strip = 0 }
-                        is Command.Answer -> ok("answered twice", answered.add(command.no))
+                        is Command.Answer -> ok("answered twice", answered.add(command.no) && command.answer in now.facts!!.ask!!.about.answers)
                         is Command.Page -> ok("no such page", command.no in 1..now.facts!!.pages)
                         else -> {}
                     }
@@ -205,7 +205,7 @@ class ViewerTest {
 
             fun facts(d: Long): String {
                 val rows = ViewerRow.entries.filter { random.nextInt(4) > 0 }.joinToString(",") { "\"${it.id}\"" }
-                val ask = if (random.nextInt(6) == 0) """{"no":${if (random.nextBoolean()) ++questions else questions},"q":"unsaved","of":"close"}""" else "null"
+                val ask = if (random.nextInt(6) == 0) """{"no":${if (random.nextBoolean()) ++questions else questions},${if (random.nextBoolean()) "\"q\":\"unsaved\",\"of\":\"close\"" else "\"q\":\"formula\",\"of\":\"\""}}""" else "null"
                 val json = """{"name":"${name(d)}","token":"${name(d)}","full":${random.nextBoolean()},"rows":[$rows],"on":[$rows],"pages":${random.nextInt(4)},"edit":"cells","ask":$ask,
                     "foot":{"tabs":["a","b"]},"read":{"mode":"${if (random.nextBoolean()) "page" else "read"}","modes":true,"preview":${if (random.nextInt(5) == 0) 115 else 0}}}"""
                 return if (random.nextInt(8) == 0) json.take(random.nextInt(json.length)) else json
@@ -231,7 +231,7 @@ class ViewerTest {
                     9, 10 -> { v.openMenu(); v.tap(ViewerRow.entries.random(random)) }
                     else -> when (random.nextInt(14)) {
                         0 -> v.openFind(); 1 -> v.type("$it"); 2 -> { v.search(); now.find?.let { f -> v.found(now.d, f.seq, "done", 1, random.nextInt(4)) }; v.step(1) }; 3 -> v.enter(random.nextBoolean()); 4 -> v.typing(random.nextBoolean()); 5 -> v.goTo(random.nextInt(9)); 6 -> v.name("x")
-                        7 -> v.answer(UnsavedAnswer.DROP); 8 -> now.toast?.let { t -> v.undo(t.no) }; 9 -> v.sizes(); 10 -> v.touched(); 11 -> v.edit(); 12 -> v.leave(); else -> v.sheet(1)
+                        7 -> v.answer(Ask.Answer.entries.random(random)); 8 -> now.toast?.let { t -> v.undo(t.no) }; 9 -> v.sizes(); 10 -> v.touched(); 11 -> v.edit(); 12 -> v.leave(); else -> v.sheet(1)
                     }
                 }
                 ok("the state that is shown is the one there is", now == v.state)

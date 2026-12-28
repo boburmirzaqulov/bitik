@@ -53,15 +53,24 @@ sealed interface Foot {
 /** The reading view. [hasModes]: "Öqiş / Sahifa" is there too, not only the size. [preview]: what the fingers have reached while they pinch, 0 for none. */
 data class Reading(val mode: ReadMode, val size: Int, val hasModes: Boolean, val isBusy: Boolean, val preview: Int)
 
-/** There are changes that are not saved, and the document is about to be closed, its editing is to end, or another file is to be opened over it. */
-data class Unsaved(val no: Long, val before: Before) {
-    enum class Before(val id: String) { CLOSE("close"), EDIT_END("edit"), OPEN("open") }
+/** What the page has to know before it goes on with what the user wanted. [no] tells one question from the next, which may be about the same. */
+data class Ask(val no: Long, val about: About) {
+    /** [answers]: those that the question has, and no other is sent. [Answer.KEEP] is always among them: Back, a tap beside it. */
+    enum class About(val q: String, val of: String, vararg val answers: Answer) {
+        /** A table has changes that are not saved, and is about to be closed, its editing is to end, or another file is to be opened over it. */
+        CLOSE("unsaved", "close", Answer.SAVE, Answer.DROP, Answer.KEEP), EDIT_END("unsaved", "edit", Answer.SAVE, Answer.DROP, Answer.KEEP), OPEN("unsaved", "open", Answer.SAVE, Answer.DROP, Answer.KEEP),
+        /** Half a formula is typed in a cell, and it would take the place of what the cell has. Two buttons. After [Answer.DROP] the question about unsaved changes may follow. */
+        FORMULA("formula", "", Answer.EDIT, Answer.DROP, Answer.KEEP),
+    }
+
+    /** [DROP]: go on without it. [KEEP]: everything stays as it is. [EDIT]: the same, and the cell has the keyboard again. */
+    enum class Answer(val id: String) { SAVE("save"), DROP("drop"), KEEP("keep"), EDIT("edit") }
 }
 
 /** Everything about the document that the bars show. [rows] and [on]: only of those that the page speaks for. */
 data class ViewerFacts(
     val look: Look, val token: String, val isFull: Boolean, val tag: String, val family: Family, val name: String, val title: String, val meta: List<Said>,
-    val edit: Edit, val rows: Set<ViewerRow>, val on: Set<ViewerRow>, val pages: Int, val foot: Foot?, val reading: Reading?, val unsaved: Unsaved?,
+    val edit: Edit, val rows: Set<ViewerRow>, val on: Set<ViewerRow>, val pages: Int, val foot: Foot?, val reading: Reading?, val ask: Ask?,
 ) {
     companion object {
         /** null: not JSON, too long, or without a name. */
@@ -79,7 +88,7 @@ data class ViewerFacts(
                 edit = o.one("edit", Edit.entries, Edit::id) ?: Edit.NONE,
                 rows = o.rows("rows"), on = o.rows("on"),
                 pages = whole(o["pages"], 0..PAGES_MAX) ?: 0,
-                foot = foot(o["foot"]), reading = reading(o["read"]), unsaved = unsaved(o["ask"]),
+                foot = foot(o["foot"]), reading = reading(o["read"]), ask = ask(o["ask"]),
             )
         }
 
@@ -99,10 +108,9 @@ data class ViewerFacts(
             return Reading(o.one("mode", ReadMode.entries, ReadMode::id) ?: ReadMode.READ, size("size") ?: 100, o["modes"] == true, o["busy"] == true, size("preview") ?: 0)
         }
 
-        private fun unsaved(value: Any?): Unsaved? {
+        private fun ask(value: Any?): Ask? {
             val o = value as? Map<*, *> ?: return null
-            if (o["q"] != "unsaved") return null
-            return Unsaved(number(o["no"]) ?: return null, o.one("of", Unsaved.Before.entries, Unsaved.Before::id) ?: return null)
+            return Ask(number(o["no"]) ?: return null, Ask.About.entries.find { it.q == o["q"] && it.of == o["of"] } ?: return null)
         }
     }
 }

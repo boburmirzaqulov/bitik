@@ -20,7 +20,7 @@ sealed class Command(val what: String, val value: String = "null") {
     data class Mode(val mode: ReadMode) : Command("read", """{"mode":"${mode.id}"}""")
     data class Size(val by: Int) : Command("read", """{"step":$by}""")
     data class Zoom(val by: Int) : Command("zoom", "$by")
-    data class Answer(val no: Long, val answer: UnsavedAnswer) : Command("answer", """{"no":$no,"value":"${answer.id}"}""")
+    data class Answer(val no: Long, val answer: Ask.Answer) : Command("answer", """{"no":$no,"value":"${answer.id}"}""")
     /** "Qaytariş" of a toast. It outlives its document, so d is 0. */
     data class Undo(val no: Long) : Command("undo", "$no")
     /** The page returns the rows of "Fayl haqida": [readAbout]. */
@@ -31,9 +31,6 @@ sealed class Command(val what: String, val value: String = "null") {
     /** Its value is what the page returns: false if [d] is not what it shows, and also from a page that has none of this. */
     fun script(d: Long): String = "window.bitikViewer?window.bitikViewer($d,\"$what\",$value):false"
 }
-
-/** [KEEP]: neither, everything stays as it is. */
-enum class UnsavedAnswer(val id: String) { SAVE("save"), DROP("drop"), KEEP("keep") }
 
 /** Hundredths of a pixel, and never 1.0E-5. */
 private fun short(px: Double): String {

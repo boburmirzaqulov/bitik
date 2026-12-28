@@ -20,7 +20,9 @@
 #   file are (12 345), the rows of a sheet are not (12345). The browser test holds the page to it that every key it sends, here and in viewerSay, is in the dictionary.
 # - rows: only those that the page speaks for (ids rows). "page" follows from pages, "edit" from edit, "share" and "with" from token, "info" is always there. on: "night" and "fav".
 # - token: that of the file as it was handed over, "" for a file inside an archive. pages: 0 until the pages are there; viewerPage may come before them, with the place where the reader was. preview: the size under pinching fingers, else 0.
-# - ask: no goes up by one with each question, and stays the same while it is open; null as soon as it is answered. The answer is save, drop, or keep: Back, a tap beside it, "Bekor qiliş".
+# - ask {no, q, of}: no goes up by one with each question, and stays the same while it is open; null as soon as it is answered, or when the page does not need the answer any more (a save that was
+#   still being written has ended). q "unsaved", of: what is about to happen; the answer is save, drop, or keep: Back, a tap beside it, "Bekor qiliş". q "formula", of "": half a formula is typed in a
+#   cell; the answer is edit ("Tahrirlaş": the cell gets the keyboard again), drop ("Formulasiz davom etiş"; the question about unsaved changes may follow, with the next no) or keep: Back, a tap beside it.
 # - find {seq, text} opens the room for the find bar, also with an empty text; findEnd closes it. Every answer (viewerFound) has the seq of the last question.
 # - viewerSay(no, key, vars, action, ms, wide): every toast of the page, with a document or without one. no goes up by one and begins with the page.
 #   The words are a key and its values, never a finished sentence: "«{s}» saqlandi" with {"s":"a.xlsx"}. A key that is not in the dictionary is not shown; the journal gets a code, not the text.
@@ -55,8 +57,9 @@ ids	rows	find	rot	land	night	fav	name	save
 ids	seg	pretty	raw	wrap	copy	view	src
 ids	mode	read	page
 ids	size	85	100	115	130	150
+ids	q	unsaved	formula
 ids	of	close	edit	open
-ids	answer	save	drop	keep
+ids	answer	save	drop	keep	edit
 ids	found	busy	done	more
 facts	pdf, loading	{"look":"bar","token":"t1","full":false,"tag":"PDF","fam":"pdf","name":"qidiruv.pdf","title":"","meta":["PDF","2,4 KB"],"edit":"","rows":["fav"],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
 facts	pdf	{"look":"bar","token":"t1","full":false,"tag":"PDF","fam":"pdf","name":"qidiruv.pdf","title":"","meta":["PDF","2,4 KB",["{n} sahifa",{"n":3}]],"edit":"","rows":["find","rot","fav"],"on":[],"pages":3,"foot":null,"read":null,"ask":null}
@@ -67,10 +70,12 @@ facts	sheet	{"look":"bar","token":"t3","full":false,"tag":"XLSX","fam":"sheet","
 facts	sheet, unsaved	{"look":"bar","token":"t3","full":false,"tag":"XLSX","fam":"sheet","name":"hisob.xlsx","title":"","meta":["Excel","9 KB",["{n} varaq",{"n":2}],["{n} qator",{"n":12345}],["saqlanmagan",{}]],"edit":"save","rows":["find","fav"],"on":[],"pages":0,"foot":{"tabs":["Yanvar","Fevral"],"at":1},"read":null,"ask":{"no":1,"q":"unsaved","of":"close"}}
 facts	sheet, unsaved again	{"look":"bar","token":"t3","full":false,"tag":"XLSX","fam":"sheet","name":"hisob.xlsx","title":"","meta":["Excel","9 KB",["{n} varaq",{"n":2}],["{n} qator",{"n":12345}],["saqlanmagan",{}]],"edit":"save","rows":["find","fav"],"on":[],"pages":0,"foot":{"tabs":["Yanvar","Fevral"],"at":1},"read":null,"ask":{"no":2,"q":"unsaved","of":"edit"}}
 facts	sheet, another file	{"look":"bar","token":"t3","full":false,"tag":"XLSX","fam":"sheet","name":"hisob.xlsx","title":"","meta":["Excel","9 KB",["{n} varaq",{"n":2}],["{n} qator",{"n":12345}],["saqlanmagan",{}]],"edit":"save","rows":["find","fav"],"on":[],"pages":0,"foot":{"tabs":["Yanvar","Fevral"],"at":1},"read":null,"ask":{"no":3,"q":"unsaved","of":"open"}}
+facts	sheet, half a formula	{"look":"bar","token":"t3","full":false,"tag":"XLSX","fam":"sheet","name":"hisob.xlsx","title":"","meta":["Excel","9 KB",["{n} varaq",{"n":2}],["{n} qator",{"n":12345}],["saqlanmagan",{}]],"edit":"save","rows":["find","fav"],"on":[],"pages":0,"foot":{"tabs":["Yanvar","Fevral"],"at":1},"read":null,"ask":{"no":4,"q":"formula","of":""}}
+facts	sheet, unsaved after the formula	{"look":"bar","token":"t3","full":false,"tag":"XLSX","fam":"sheet","name":"hisob.xlsx","title":"","meta":["Excel","9 KB",["{n} varaq",{"n":2}],["{n} qator",{"n":12345}],["saqlanmagan",{}]],"edit":"save","rows":["find","fav"],"on":[],"pages":0,"foot":{"tabs":["Yanvar","Fevral"],"at":1},"read":null,"ask":{"no":5,"q":"unsaved","of":"close"}}
 facts	json	{"look":"bar","token":"t4","full":false,"tag":"JSON","fam":"text","name":"data.json","title":"","meta":[["Matn",{}],"1,1 KB","UTF-8",["{n} qator",{"n":"40"}],"JSON"],"edit":"","rows":["find","fav"],"on":[],"pages":0,"foot":{"seg":[["pretty",true],["raw",false],["wrap",false],["copy",false]]},"read":null,"ask":null}
 facts	html	{"look":"bar","token":"t5","full":false,"tag":"HTML","fam":"text","name":"sahifa.html","title":"","meta":[["Matn",{}],"2 KB","UTF-8"],"edit":"open","rows":["fav"],"on":[],"pages":0,"foot":{"seg":[["view",true],["src",false]]},"read":null,"ask":null}
 facts	html, its source	{"look":"bar","token":"t5","full":false,"tag":"HTML","fam":"text","name":"sahifa.html","title":"","meta":[["Matn",{}],"2 KB","Windows-1251"],"edit":"open","rows":["find","fav"],"on":[],"pages":0,"foot":{"seg":[["view",false],["src",true]]},"read":null,"ask":null}
-facts	ndjson	{"look":"bar","token":"t8","full":false,"tag":"JSON","fam":"text","name":"voqealar.ndjson","title":"","meta":[["Matn",{}],"5 MB","UTF-8",["{n} qator",{"n":"12 345"}],["{n} ta JSON yozuv",{"n":4115}]],"edit":"","rows":["find","fav"],"on":[],"pages":0,"foot":{"seg":[["pretty",false],["raw",true],["wrap",true],["copy",false]]},"read":null,"ask":null}
+facts	ndjson	{"look":"bar","token":"t8","full":false,"tag":"NDJSO","fam":"text","name":"voqealar.ndjson","title":"","meta":[["Matn",{}],"5 MB","UTF-8",["{n} qator",{"n":"12 345"}],["{n} ta JSON yozuv",{"n":4115}]],"edit":"","rows":["find","fav"],"on":[],"pages":0,"foot":{"seg":[["pretty",false],["raw",true],["wrap",true],["copy",false]]},"read":null,"ask":null}
 facts	csv	{"look":"bar","token":"t9","full":false,"tag":"CSV","fam":"sheet","name":"royxat.csv","title":"","meta":["Excel","40 KB",["{n} varaq",{"n":1}],["{n} qator",{"n":812}],"Windows-1251"],"edit":"cells","rows":["find","fav"],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
 facts	pptx	{"look":"bar","token":"t10","full":false,"tag":"PPTX","fam":"slide","name":"taqdimot.pptx","title":"","meta":["PowerPoint","3 MB",["{n} slayd",{"n":14}]],"edit":"","rows":["find","fav"],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
 facts	rtf	{"look":"bar","token":"t11","full":false,"tag":"RTF","fam":"word","name":"xat.rtf","title":"","meta":["Word","12 KB"],"edit":"open","rows":["find","fav"],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
@@ -88,6 +93,8 @@ cut	numbers out of range	{"name":"a","pages":-3,"foot":{"tabs":["1","2"],"at":99
 cut	words that are not the app’s	{"name":"a","meta":[["Parolingizni yozing",{}],"",7,[],["{n} sahifa"],["{n} varaq",{"n":[1],"m":2}]]}	{"look":"bar","token":"","full":false,"tag":"","fam":"other","name":"a","title":"","meta":[["{n} sahifa",{}],["{n} varaq",{"m":2}]],"edit":"","rows":[],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
 cut	buttons twice and unknown	{"name":"a","foot":{"seg":[["raw",true],["raw",false],["x",true],"copy",["copy"]]}}	{"look":"bar","token":"","full":false,"tag":"","fam":"other","name":"a","title":"","meta":[],"edit":"","rows":[],"on":[],"pages":0,"foot":{"seg":[["raw",true]]},"read":null,"ask":null}
 cut	questions that are none	{"name":"a","ask":{"no":0,"q":"unsaved","of":"close"}}	{"look":"bar","token":"","full":false,"tag":"","fam":"other","name":"a","title":"","meta":[],"edit":"","rows":[],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
+cut	a question about nothing	{"name":"a","ask":{"no":4,"q":"unsaved","of":""}}	{"look":"bar","token":"","full":false,"tag":"","fam":"other","name":"a","title":"","meta":[],"edit":"","rows":[],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
+cut	a formula before something	{"name":"a","ask":{"no":4,"q":"formula","of":"close"}}	{"look":"bar","token":"","full":false,"tag":"","fam":"other","name":"a","title":"","meta":[],"edit":"","rows":[],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
 cut	another question	{"name":"a","ask":{"no":4,"q":"password","of":"close"}}	{"look":"bar","token":"","full":false,"tag":"","fam":"other","name":"a","title":"","meta":[],"edit":"","rows":[],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
 cut	unknown fields, blanks, escapes	 {"name" : "\u0061\/b" , "x":[1.5e3,-2,null,true] } 	{"look":"bar","token":"","full":false,"tag":"","fam":"other","name":"a/b","title":"","meta":[],"edit":"","rows":[],"on":[],"pages":0,"foot":null,"read":null,"ask":null}
 bad	empty	
@@ -180,6 +187,19 @@ play	what is not saved	answer save	5 answer {"no":2,"value":"save"}	d=5 | title=
 play	what is not saved	facts 5 @sheet, another file		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 3 open | find=- | page=1 | full=false
 play	what is not saved	facts 6 @pdf		d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
 play	what is not saved	answer drop		d=6 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	half a formula	facts 5 @sheet		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
+play	half a formula	menu		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=menu | find=- | page=1 | full=false
+play	half a formula	facts 5 @sheet, half a formula		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 4 formula | find=- | page=1 | full=false
+play	half a formula	answer save		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 4 formula | find=- | page=1 | full=false
+play	half a formula	answer edit	5 answer {"no":4,"value":"edit"}	d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
+play	half a formula	facts 5 @sheet, half a formula		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
+play	half a formula	facts 5 @sheet		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
+play	half a formula	started		d=0 | title= | rows= | window=- | find=- | page=1 | full=false
+play	half a formula	facts 5 @sheet, half a formula		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 4 formula | find=- | page=1 | full=false
+play	half a formula	answer drop	5 answer {"no":4,"value":"drop"}	d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
+play	half a formula	facts 5 @sheet, unsaved after the formula		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 5 close | find=- | page=1 | full=false
+play	half a formula	answer edit		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=question 5 close | find=- | page=1 | full=false
+play	half a formula	facts 5 @sheet		d=5 | title=hisob.xlsx | rows=find fav share with edit info | window=- | find=- | page=1 | full=false
 play	windows	facts 5 @docx		d=5 | title=Ijara | rows=find land night fav name share with edit info | window=- | find=- | page=1 | full=false
 play	windows	menu		d=5 | title=Ijara | rows=find land night fav name share with edit info | window=menu | find=- | page=1 | full=false
 play	windows	row name		d=5 | title=Ijara | rows=find land night fav name share with edit info | window=rename | find=- | page=1 | full=false

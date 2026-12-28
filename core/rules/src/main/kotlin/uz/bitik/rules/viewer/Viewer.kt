@@ -8,7 +8,7 @@ sealed interface Window {
     data class Name(val adds: Boolean) : Window
     /** "Fayl haqida". [rows] null: the page has not answered; [isLate]: do not wait for it, say what the facts say. */
     data class About(val rows: List<Pair<String, String>>?, val isLate: Boolean = false) : Window
-    data class Question(val unsaved: Unsaved) : Window
+    data class Question(val ask: Ask) : Window
 }
 
 /** The find bar. [seq] is the question whose answer counts, [asked] what it was about. */
@@ -129,7 +129,7 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
 
     /** A question comes before everything else; what is open goes when the document does not have it any more. */
     private fun window(facts: ViewerFacts, rows: List<ViewerRow>): Window? {
-        facts.unsaved?.takeIf { it.no > answered }?.let { return Window.Question(it) }
+        facts.ask?.takeIf { it.no > answered }?.let { return Window.Question(it) }
         return when (val w = state.window) {
             Window.GoToPage -> w.takeIf { ViewerRow.PAGE in rows }
             is Window.Name -> w.takeIf { if (w.adds) canAdd(facts) else ViewerRow.NAME in rows }
@@ -242,16 +242,17 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
     fun closeWindow() {
         when (state.window) {
             null -> {}
-            is Window.Question -> answer(UnsavedAnswer.KEEP)
+            is Window.Question -> answer(Ask.Answer.KEEP)
             else -> state = state.copy(window = null)
         }
     }
 
-    fun answer(answer: UnsavedAnswer) {
-        val question = state.window as? Window.Question ?: return
-        answered = question.unsaved.no
+    fun answer(answer: Ask.Answer) {
+        val ask = (state.window as? Window.Question)?.ask ?: return
+        if (answer !in ask.about.answers) return
+        answered = ask.no
         state = state.copy(window = null)
-        tell(Command.Answer(question.unsaved.no, answer))
+        tell(Command.Answer(ask.no, answer))
     }
 
     /** A row of the menu. */

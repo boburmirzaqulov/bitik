@@ -43,8 +43,8 @@ class ViewerFixtureTest {
 
     @Test fun `every value of a field, in its order`() = assertEquals(of("ids", 10).associate { it[0] to it.drop(1) }, mapOf(
         "look" to Look.entries.map { it.id }, "fam" to Family.entries.map { it.code }, "edit" to Edit.entries.map { it.id }, "menu" to ViewerRow.entries.map { it.id }, "rows" to ViewerRow.entries.filter { it.byPage }.map { it.id },
-        "seg" to FootButton.entries.map { it.id }, "mode" to ReadMode.entries.map { it.id }, "size" to READ_SIZES.map { "$it" }, "of" to Unsaved.Before.entries.map { it.id },
-        "answer" to UnsavedAnswer.entries.map { it.id }, "found" to Found.State.entries.map { it.id }))
+        "seg" to FootButton.entries.map { it.id }, "mode" to ReadMode.entries.map { it.id }, "size" to READ_SIZES.map { "$it" }, "q" to Ask.About.entries.map { it.q }.distinct(), "of" to Ask.About.entries.map { it.of }.filter { it.isNotEmpty() },
+        "answer" to Ask.Answer.entries.map { it.id }, "found" to Found.State.entries.map { it.id }))
 
     /** The facts as the page would send them. */
     private fun sent(f: ViewerFacts): Map<String, Any?> = mapOf(
@@ -52,7 +52,7 @@ class ViewerFixtureTest {
         "meta" to f.meta.map { if (it.vars == null) it.text else listOf(it.text, it.vars) }, "edit" to f.edit.id, "rows" to f.rows.map { it.id }, "on" to f.on.map { it.id }, "pages" to f.pages.toDouble(),
         "foot" to when (val foot = f.foot) { null -> null; is Foot.Buttons -> mapOf("seg" to foot.buttons.map { (b, on) -> listOf(b.id, on) }); is Foot.Sheets -> mapOf("tabs" to foot.names, "at" to foot.at.toDouble()) },
         "read" to f.reading?.run { mapOf("mode" to mode.id, "size" to size.toDouble(), "modes" to hasModes, "busy" to isBusy, "preview" to preview.toDouble()) },
-        "ask" to f.unsaved?.run { mapOf("no" to no.toDouble(), "q" to "unsaved", "of" to before.id) })
+        "ask" to f.ask?.run { mapOf("no" to no.toDouble(), "q" to about.q, "of" to about.of) })
 
     @Test fun `nothing is lost of what the page sends`() {
         for ((name, json) in of("facts", 10)) assertEquals(Json.read(json), sent(assertNotNull(ViewerFacts.read(json), name)), name)
@@ -74,7 +74,7 @@ class ViewerFixtureTest {
         val all = listOf(
             0L to Command.Room(57.0, 49.333, 0.0, 12.5), d to Command.Full(true), d to Command.Find(4, "\"qaror\" \u2028\\"), d to Command.Step(-1), d to Command.FindEnd, d to Command.Typing(true), d to Command.Page(12), d to Command.Row("rot"),
             d to Command.Name(true, "Ijara"), d to Command.Name(false, ""), d to Command.FootTap(FootButton.PRETTY), d to Command.Sheet(2), d to Command.Mode(ReadMode.PAGE), d to Command.Size(1), d to Command.Zoom(0),
-            d to Command.Answer(3, UnsavedAnswer.KEEP), 0L to Command.Undo(8), d to Command.About, d to Command.Leave)
+            d to Command.Answer(3, Ask.Answer.KEEP), 0L to Command.Undo(8), d to Command.About, d to Command.Leave)
         assertEquals(of("tell", 15).map { it.toList() }, all.map { (d, c) -> listOf(c.what, c.script(d)) })
     }
 
@@ -95,7 +95,7 @@ class ViewerFixtureTest {
     private fun shows(s: ViewerState): String {
         val window = when (val w = s.window) {
             null -> "-"; Window.Menu -> "menu"; Window.GoToPage -> "page"; is Window.Name -> if (w.adds) "add" else "rename"; is Window.About -> "about"
-            is Window.Question -> "question ${w.unsaved.no} ${w.unsaved.before.id}"
+            is Window.Question -> "question ${w.ask.no} ${w.ask.about.of.ifEmpty { w.ask.about.q }}"
         }
         val find = s.find?.run { "$seq" + found?.run { " ${state.id} $at/$all" }.orEmpty() } ?: "-"
         return "d=${s.d} | title=${s.title} | rows=${s.rows.joinToString(" ") { it.id }} | window=$window | find=$find | page=${s.page.no} | full=${s.facts?.isFull == true}"
@@ -116,7 +116,7 @@ class ViewerFixtureTest {
                     "tapped" -> v.tapped(rest.toLong()); "key" -> v.key(a[0].toLong(), a[1])
                     "closed" -> v.closed(); "started" -> v.started(); "leave" -> v.leave()
                     "menu" -> v.openMenu(); "row" -> v.tap(ViewerRow.entries.first { it.id == rest }); "name" -> v.name(rest); "goTo" -> v.goTo(rest.toInt())
-                    "answer" -> v.answer(UnsavedAnswer.entries.first { it.id == rest }); "back" -> if (!v.back()) told += "false"
+                    "answer" -> v.answer(Ask.Answer.entries.first { it.id == rest }); "back" -> if (!v.back()) told += "false"
                     "openFind" -> v.openFind(); "typing" -> v.typing(rest.toBoolean()); "type" -> v.type(rest); "search" -> v.search(); "enter" -> v.enter()
                     else -> error("unknown step: $what")
                 }
