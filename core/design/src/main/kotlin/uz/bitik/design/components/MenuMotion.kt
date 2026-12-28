@@ -21,12 +21,14 @@ import uz.bitik.design.BitikMotion
  * Where the menu's sheet is, apart from how it is drawn. Two things move it, and each has one owner: [slide], which follows
  * the caller's `open` and nothing else, and the hand on the handle ([grab], [pull], [letGo]). The hand can therefore never
  * stop or turn round a sheet that is closing: it would stay on the screen as a window in which nothing answers.
+ *
+ * @param openAtOnce it is open already and does not slide in: for a preview, which has only the first frame
  */
 @Stable
-internal class MenuMotion {
+internal class MenuMotion(openAtOnce: Boolean = false) {
     /** 1 is out of sight. Written by [slide] only. */
-    private val away = Animatable(1f)
-    private val dimmed = Animatable(0f)
+    private val away = Animatable(if (openAtOnce) 0f else 1f)
+    private val dimmed = Animatable(if (openAtOnce) 1f else 0f)
 
     /** The way of the hand in pixels, also above the place where it went down: there the sheet stays, but the way counts. */
     private var way = 0f

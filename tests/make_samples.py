@@ -159,6 +159,9 @@ with zipfile.ZipFile(out('ichma-ich.zip'), 'w') as z:
 with tarfile.open(out('arxiv.tar'), 'w') as t:
     t.add(out('evil.docx'), 'papka/evil.docx')
     t.add(out('data.json'), 'data.json')
+# the same one, ended in the middle of a block: the list is there, and a long message says that something may be missing
+with open(out('arxiv.tar'), 'rb') as whole, open(out('arxiv-kesik.tar'), 'wb') as f:
+    f.write(whole.read()[:-100])
 
 # --- files for the find-in-document tests
 d = docx.Document()

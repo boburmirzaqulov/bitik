@@ -64,18 +64,21 @@ import uz.bitik.design.browserAscent
  * action, which has to be short, stays in one line: it stands after the last word like a word of its own, or alone in a new line. A screen reader reads a new text aloud.
  *
  * Usually shown by a [ToastHost].
+ *
+ * @param wide for a long message (what is wrong with a file in an archive): the half of the screen is no limit then, at the normal text size too
  */
 @Composable
-fun BitikToast(text: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
+fun BitikToast(text: String, modifier: Modifier = Modifier, action: String? = null, wide: Boolean = false, onAction: () -> Unit = {}) {
     val colors = BitikTheme.colors
     val shape = BitikTheme.shapes.toast
     val told = remember { ExactHeight() }
     val at = remember { SubPixel() }
     val line = remember(text) { asOneLine(text) }          // a file's name can be in it, and that can have line breaks
+    val oneLine = if (wide && action == null) exactWidth(line, BitikTheme.type.secondary.browserAscent()) else null
     Box(
         modifier.bitikShadow(BitikTheme.shadows.toast, shape).background(colors.ink, shape)
             .pointerInput(Unit) { }          // a tap on it does not go through to what is below
-            .semantics { liveRegion = LiveRegionMode.Polite }.toastRoom(told, at),
+            .semantics { liveRegion = LiveRegionMode.Polite }.toastRoom(told, at, wide, oneLine),
     ) {
         if (action == null) {
             val measurer = rememberTextMeasurer(cacheSize = 1)
@@ -227,26 +230,28 @@ private class NarrowestNode(var width: Density.() -> Int) : Modifier.Node(), Lay
  * text, added before they are rounded: twice 10 dp are 65 px at 3.25 px per dp, and two paddings of 33 px made the toast a pixel higher.
  * A toast hangs from the bottom of the screen ([ToastHost]), which is a whole pixel, so the edge that a browser rounds is the upper
  * one: half a pixel is lost there, not won ([fromWholeEnd]; 52.5 px at 2.625 are 52). [told]: what the text's height has more than its
- * whole pixels, when there is an action in it. [at]: where the text begins on the screen, by the part of a pixel.
+ * whole pixels, when there is an action in it. [at]: where the text begins on the screen, by the part of a pixel. [oneLine]: the width of a [wide]
+ * toast's text before rounding. Such a toast often is as wide as its text; Compose rounds that up, and it was a pixel wider than on the web.
  */
-private fun Modifier.toastRoom(told: ExactHeight, at: SubPixel): Modifier = this then ToastRoomElement(told, at)
-private data class ToastRoomElement(val told: ExactHeight, val at: SubPixel) : ModifierNodeElement<ToastRoomNode>() {
-    override fun create() = ToastRoomNode(told, at)
-    override fun update(node: ToastRoomNode) { node.told = told; node.at = at }
+private fun Modifier.toastRoom(told: ExactHeight, at: SubPixel, wide: Boolean, oneLine: Float?): Modifier = this then ToastRoomElement(told, at, wide, oneLine)
+private data class ToastRoomElement(val told: ExactHeight, val at: SubPixel, val wide: Boolean, val oneLine: Float?) : ModifierNodeElement<ToastRoomNode>() {
+    override fun create() = ToastRoomNode(told, at, wide, oneLine)
+    override fun update(node: ToastRoomNode) { node.told = told; node.at = at; node.wide = wide; node.oneLine = oneLine }
 }
-private class ToastRoomNode(var told: ExactHeight, var at: SubPixel) : Modifier.Node(), LayoutModifierNode {
+private class ToastRoomNode(var told: ExactHeight, var at: SubPixel, var wide: Boolean, var oneLine: Float?) : Modifier.Node(), LayoutModifierNode {
     private fun Density.paddings() = BitikDimens.viewer.toastPaddingH.toPx() * 2
     private fun Density.above() = BitikDimens.viewer.toastPaddingV.toPx()
 
     private fun Density.width(text: IntrinsicMeasurable, screen: Int): Float {
-        val natural = text.maxIntrinsicWidth(Constraints.Infinity)
+        val natural = oneLine ?: text.maxIntrinsicWidth(Constraints.Infinity).toFloat()
         return if (screen == Constraints.Infinity) natural + paddings()
-        else toastWidth(text.minIntrinsicWidth(Constraints.Infinity), natural, screen, paddings(), BitikDimens.viewer.toastWidthInset.toPx(), isTextLarger)
+        else toastWidth(text.minIntrinsicWidth(Constraints.Infinity), natural, screen, paddings(), BitikDimens.viewer.toastWidthInset.toPx(), isTextLarger || wide)
     }
 
     // The browser breaks the lines at this very width, half a pixel or not. Rounded up with the toast, it would sometimes let
     // one more word into a line. (The hundredth: what was added above may come back a hair smaller.)
-    private fun Density.room(width: Float): Int = floor(width - paddings() + .01f).toInt().coerceAtLeast(0)
+    // One line that fits gets what Compose needs for it.
+    private fun Density.room(width: Float): Int = oneLine?.takeIf { it + paddings() <= width + .01f }?.let { ceil(it).toInt() } ?: floor(width - paddings() + .01f).toInt().coerceAtLeast(0)
 
     override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
         val width = width(measurable, constraints.maxWidth)
@@ -258,7 +263,10 @@ private class ToastRoomNode(var told: ExactHeight, var at: SubPixel) : Modifier.
         val high = if (constraints.hasBoundedHeight) (constraints.maxHeight - ceil(2 * above()).toInt()).coerceAtLeast(0) else Constraints.Infinity
         val text = measurable.measure(Constraints(minWidth = room, maxWidth = room, maxHeight = high))
         val height = fromWholeEnd(text.height + told.spare + 2 * above())
-        return layout(width.roundToInt(), height) { text.place(textX, height - below - text.height) }
+        // `left:50%;transform:translateX(-50%)`: a browser puts it on whole pixels from the middle of the screen on, and then moves it back
+        val middle = constraints.maxWidth / 2f
+        val across = if (wide && !isTextLarger && constraints.hasBoundedWidth) (middle + width).roundToInt() - middle.roundToInt() else width.roundToInt()
+        return layout(across, height) { text.place(textX, height - below - text.height) }
     }
 
     // Only asked, it writes nothing down: the toast on the screen reads [at] and [told] when it is drawn.
@@ -274,17 +282,17 @@ private class ToastRoomNode(var told: ExactHeight, var at: SubPixel) : Modifier.
  *
  * At the normal text size, and below, it is also no wider than half the screen, unless its longest word ([word]) is: `left:50%` leaves
  * only the right half of the screen to grow into (it is moved back to the middle afterwards). That is an accident of how it is put
- * in the middle and is kept at the normal size; with [larger] text it made a toast of two sentences eight lines high, and there the
- * web places it from both edges instead (docs/large-text.md).
+ * in the middle and is kept at the normal size. Not so if it may be as wide [asItLikes]: with larger text it made a toast of two sentences
+ * eight lines high, and there the web places it from both edges instead (docs/large-text.md); and a long message says so itself (`.toast.wide`).
  */
-internal fun toastWidth(word: Int, natural: Int, screen: Int, paddings: Float, inset: Float, larger: Boolean): Float =
-    (if (larger) minOf(natural + paddings, screen - inset)
+internal fun toastWidth(word: Int, natural: Float, screen: Int, paddings: Float, inset: Float, asItLikes: Boolean): Float =
+    (if (asItLikes) minOf(natural + paddings, screen - inset)
     else minOf(natural + paddings, maxOf(word + paddings, screen / 2f), screen - inset)).coerceAtLeast(0f)          // a space narrower than the inset leaves nothing
 
 /** What a [ToastHost] shows: `toast()` of the web app. There is one at a time, a new one takes the place of the last. */
 @Stable
 class ToastState {
-    internal class Shown(val text: String, val action: String?, val ms: Long, val onGone: () -> Unit, val onAction: () -> Unit) {
+    internal class Shown(val text: String, val action: String?, val ms: Long, val wide: Boolean, val onGone: () -> Unit, val onAction: () -> Unit) {
         private val since = TimeSource.Monotonic.markNow()
         /** Of its time, in milliseconds: another host that takes it over does not start again. */
         fun left(): Long = (ms - since.elapsedNow().inWholeMilliseconds).coerceAtLeast(0)
@@ -300,8 +308,8 @@ class ToastState {
     internal var shown by mutableStateOf<Shown?>(null)
         private set
 
-    /** Shows [text] for [ms] milliseconds, then calls [onGone]. [action] is a button after it: it closes the toast and calls [onAction] instead. */
-    fun show(text: String, action: String? = null, ms: Long = 3000, onGone: () -> Unit = {}, onAction: () -> Unit = {}) { shown = Shown(text, action, ms, onGone, onAction) }
+    /** Shows [text] for [ms] milliseconds, then calls [onGone]. [action] is a button after it: it closes the toast and calls [onAction] instead. [wide]: as in [BitikToast]. */
+    fun show(text: String, action: String? = null, ms: Long = 3000, wide: Boolean = false, onGone: () -> Unit = {}, onAction: () -> Unit = {}) { shown = Shown(text, action, ms, wide, onGone, onAction) }
 
     fun hide() { shown = null }
 
@@ -338,6 +346,6 @@ fun ToastHost(state: ToastState, modifier: Modifier = Modifier) {
     // by identity: the same text shown again starts its time again
     LaunchedEffect(toast) { delay(toast.left()); state.over(toast) }
     Box(modifier.fillMaxSize().padding(bottom = BitikDimens.viewer.toastBottom), Alignment.BottomCenter) {
-        BitikToast(toast.text, action = toast.action, onAction = { state.act(toast) })
+        BitikToast(toast.text, action = toast.action, wide = toast.wide, onAction = { state.act(toast) })
     }
 }

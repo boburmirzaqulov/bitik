@@ -284,6 +284,12 @@ internal val SAMPLES: List<Sample> = listOf(
             )) BitikToast(say(t))
         }
     },
+    Sample("BitikToast, wide") { say ->
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            for (t in listOf("Parol notöğri yoki Bitik arxiv içidagini oça olmaydi: u buzilgan yoki boşqaça siqilgan. Parolni tekşirib, qayta kiriting yoki arxivni boşqa ilovada oçing.", "Bu faylning paroli boşqa. Uni kiriting."))
+                BitikToast(say(t), wide = true)
+        }
+    },
     Sample("BitikToast with a hyphen", spoken = false) { Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { BitikToast(HYPHEN_TEXT) } },
     Sample("BitikToast with an action") { say -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { BitikToast(say("Tanlanganlardan olib taşlandi"), action = say("Qaytariş")) } },
 )
