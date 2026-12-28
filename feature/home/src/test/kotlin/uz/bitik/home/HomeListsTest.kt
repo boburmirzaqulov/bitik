@@ -56,6 +56,14 @@ class HomeListsTest {
         assertEquals(listOf("Uy şartnomasi" to true, "Jadval.xlsx" to false), l.days.single().files.map { it.name to it.starred })
     }
 
+    @Test fun `a program does not look like a PDF - the characters that turn the direction of writing are not shown`() {
+        val name = "hisob\u202Efdp.exe"
+        val l = lists(listOf(recent("a", name)), listOf(favourite("b", name), favourite("c", "c.pdf", "\u2067Uy\n1")))
+        assertEquals("hisobfdp.exe" to "hisobfdp.exe", l.days.single().files.single().let { it.name to it.label })
+        assertEquals(listOf("hisobfdp.exe" to "hisobfdp", "Uy 1" to "Uy 1"), l.favourites.map { it.name to it.label })
+        assertEquals(1, lists(listOf(recent("a", name)), query = name).days.size, "it is still found by its own name")
+    }
+
     @Test fun `a favourite that cannot be opened says so instead of its size`() {
         val l = lists(favourites = listOf(favourite("a", "a.pdf"), favourite("b", "b.pdf")), missing = setOf("a"))
         assertEquals(listOf(true, false), l.favourites.map { it.missing })

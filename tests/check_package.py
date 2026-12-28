@@ -196,6 +196,7 @@ OWN_ASSETS = {
     'textsize.js': [SOURCE_ROOT + 'web/textsize.js'],
     'theme.js': [SOURCE_ROOT + 'web/theme.js'],
     'thumbs.js': [SOURCE_ROOT + 'web/thumbs.js'],
+    'viewerbars.js': [SOURCE_ROOT + 'web/viewerbars.js'],
     'zipworker.js': [SOURCE_ROOT + 'web/zipworker.js'],
 }
 STAMPED = ('index.html', 'errlog.js')   # where build.sh (its sed line) replaces __VERSION__

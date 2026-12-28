@@ -20,7 +20,7 @@ fun cleanTitle(typed: String, fileName: String): String? {
     val oneLine = StringBuilder(typed.length)
     for (c in typed) if (!isBlankInJavaScript(c)) oneLine.append(c) else if (oneLine.isNotEmpty() && oneLine.last() != ' ') oneLine.append(' ')
     val title = oneLine.toString().removeSuffix(" ").take(TITLE_MAX)
-    return title.takeIf { it.isNotEmpty() && it != baseName(fileName) }
+    return title.takeIf { it.isNotEmpty() && it != baseName(fileName) && it != shownName(baseName(fileName)) }
 }
 
 /**

@@ -10,6 +10,7 @@
 <script src="theme.js"></script>
 <script src="textsize.js"></script>
 <script src="thumbs.js"></script>
+<script src="viewerbars.js"></script>
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* Text sizes: var(--sp15,15px) is "15 sp", the size at 100 % and the name of what the phone makes of it (textsize.js,
@@ -765,6 +766,13 @@ const NATIVE = window.BitikAndroid || null;
 const NATIVE_HOME = (() => { try { return !!(NATIVE && NATIVE.nativeHome && NATIVE.nativeHome()); } catch (e) { return false; } })();
 const TH = window.BitikThumbs || null;           // thumbs.js: the home page's small pictures
 const logErr = window.logErr || (() => {});          // errlog.js: a missing journal must never break a catch
+/* The bars over a document may be native (viewerbars.js, docs/native-migration.md, phase 3): then this page says what there is to show and does what it is told.
+   null: they are this page's own, as ever. What it is given here is all it knows of the page. */
+const BARS = window.BitikViewerBars ? window.BitikViewerBars(NATIVE, {
+  log: logErr, doc: () => $('#viewer').hidden ? null : cur, facts: docFacts, about: () => fileFacts().map(([k, v]) => [T(k), v]), keepPlace, setFull, leave: () => goBack(),
+  find: showFind, step: stepFind, findEnd: closeFind, zoom: zoomKey, name: nameDoc, unfav: me => { const e = favOf(me); if (e) removeFav(e); },
+  row: id => { const w = menuRows().find(x => x.id === id); if (w) w.run(); }
+}) : null;
 
 /* ---------- formats ---------- */
 const FAM = {
@@ -811,10 +819,16 @@ const famColor = f => `var(${FAM[f].c})`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtSize = n => { if (!(n >= 0)) return ''; const u = ['B','KB','MB','GB']; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return (i ? n.toFixed(n < 10 ? 1 : 0) : n).toString().replace('.', ',') + ' ' + u[i]; };
 const UZ_M = ['yan','fev','mar','apr','may','iyun','iyul','avg','sen','okt','noy','dek'];
+/* Words that are translated where they are shown: a key of the dictionary and what goes into it. The native bars get them like this, never as a finished sentence.
+   A plain string is the same in every language (a size, "PDF"), or for toast() a key without values. */
+const K = (key, vars) => ({ key, vars: vars || {} });
+const inWords = m => typeof m === 'string' ? m : T(m.key, m.vars);
 let toastT;
+/* m: what K() makes, or a key. The only action there is takes something back ("Qaytariş"). */
 function toast(m, action, onAction, ms, wide){
+  if (BARS) { BARS.say(m, onAction, ms, wide); return; }
   let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
-  t.textContent = m; t.classList.toggle('wide', !!wide); t.hidden = false; clearTimeout(toastT);
+  t.textContent = inWords(m); t.classList.toggle('wide', !!wide); t.hidden = false; clearTimeout(toastT);
   if (action) { const b = document.createElement('button'); b.className = 'tact'; b.textContent = action; b.onclick = () => { t.hidden = true; clearTimeout(toastT); onAction(); }; t.appendChild(b); }
   toastT = setTimeout(() => t.hidden = true, ms || 3000);
 }
@@ -955,7 +969,7 @@ function rowHtml(id, r, d, meta, side, cls, label){
   const k = d.fam === 'image' ? ` data-k="${esc(thumbKey(r))}"` : '';
   return `<button class="rmain${cls || ''}" type="button" aria-labelledby="rn${id}" aria-describedby="rm${id}${side ? ' rr' + id : ''} hHold">`
     + `<span class="ft"${k} style="${tint(d.fam)}" aria-hidden="true" data-noi18n>${esc(tagFor(d))}</span>`
-    + `<span class="rtx"><span class="rn" id="rn${id}" data-noi18n>${esc(label || r.name)}</span><span class="rm" id="rm${id}">${esc(meta)}</span></span>`
+    + `<span class="rtx"><span class="rn" id="rn${id}" data-noi18n>${esc(shownName(label || r.name))}</span><span class="rm" id="rm${id}">${esc(meta)}</span></span>`
     + (side ? `<span class="rr" id="rr${id}">${side}</span>` : '') + '</button>';
 }
 let homeQ = '';                // the search in the lists, folded (foldText); '' = everything
@@ -983,7 +997,7 @@ function renderRecent(){
 function starRecent(r, ret){
   const ex = favOf(r); if (ex) { removeFav(ex); return; }
   let res = ''; try { res = NATIVE.openUri(r.uri); } catch (e) { logErr('recent.star.openUri', e); }
-  if (!res) { toast(T('Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.')); return; }
+  if (!res) { toast(K('Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.')); return; }
   addFavAsk(JSON.parse(res), ret);
 }
 function openRecent(r){
@@ -1032,15 +1046,17 @@ const canFav = () => !!(NATIVE && NATIVE.favAdd && cur && (cur.token || cur.blob
    ("2_5287…313.pdf"). It is a label inside Bitik only: the file keeps its name, which is what is shared and saved.
    Without one the favourite goes by the file's name, minus the extension on the shelf (the cover shows the type). */
 const baseName = n => { const s = String(n || '').split('/').pop(), i = s.lastIndexOf('.'); return i > 0 ? s.slice(0, i) : s; };
-const favLabel = e => (e && e.title) || baseName(e && e.name);
+/* a name on the screen: on one line, and without the characters that turn the direction of writing, with which "hisob<U+202E>fdp.exe" is read as a PDF. The file keeps its name. shownName() of :core:rules */
+const shownName = n => String(n).replace(/[\t\n\v\f\r\u0085\u2028\u2029]/g, ' ').replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c]/g, '');
+const favLabel = e => shownName((e && e.title) || baseName(e && e.name));
 const TITLE_MAX = 80;
-const cleanTitle = (v, name) => { const t = String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX); return t && t !== baseName(name) ? t : ''; };
+const cleanTitle = (v, name) => { const t = String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX); return t && t !== baseName(name) && t !== shownName(baseName(name)) ? t : ''; };
 const STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>';
 const WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
 /* the star lives in the ⋮ menu: an open menu shows the current state */
-function syncFavBtn(){ if (menuEl) renderMenu(); syncName(); }
+function syncFavBtn(){ if (menuEl) renderMenu(); syncName(); factsChanged(); }
 /* the top bar says the favourite's own name; "Fayl haqida" has the file's */
-function syncName(){ if (!cur || $('#viewer').hidden) return; const e = favOf(cur); $('#vName').textContent = (e && e.title) || cur.name.split('/').pop(); }
+function syncName(){ if (!cur || $('#viewer').hidden) return; const e = favOf(cur); $('#vName').textContent = shownName((e && e.title) || cur.name.split('/').pop()); }
 let favBusy = false;
 /* Starring asks what to call the favourite, with the file's own name filled in: one tap keeps it. */
 async function addFavAsk(f, ret){
@@ -1050,11 +1066,16 @@ async function addFavAsk(f, ret){
 }
 async function renameFav(e, ret){
   const again = rowFocus(ret), title = await askFavName({ name: e.name, title: e.title, ret }); if (title === undefined) return;
+  nameFav(e, title); again();
+}
+function nameFav(e, title){
   const list = loadFav(), x = list.find(y => y.id === e.id); if (!x) return;
   if (title) x.title = title; else delete x.title;
-  if (!saveFav(list)) toast(T('Tanlanganlar röyxatini saqlab bölmadi.'));
-  syncFavBtn(); renderFav(); renderRecent(); again();
+  if (!saveFav(list)) toast(K('Tanlanganlar röyxatini saqlab bölmadi.'));
+  syncFavBtn(); renderFav(); renderRecent();
 }
+/* the same from the native window: a favourite that is gone by now (taken off on another screen) does not come back for that */
+function nameDoc(me, adds, text){ const e = favOf(me); if (!adds) { if (e) nameFav(e, cleanTitle(text, e.name)); } else if (!e) addFav(me, text); }
 /* The lists are drawn again after a favourite changes, which destroys the row the keyboard focus was on:
    remember which file it was and give the focus to its new row. */
 function rowFocus(el){
@@ -1066,25 +1087,25 @@ async function addFav(f, title){
   if (favBusy) return; favBusy = true;
   try {
     let r;
-    if (f.token) { toast(T('Saqlanmoqda…'), null, null, 60000); r = await nativeCall('favAdd', f.token); }
+    if (f.token) { toast(K('Saqlanmoqda…'), null, null, 60000); r = await nativeCall('favAdd', f.token); }
     else if (f.blob) {
-      if (f.blob.size > 50 * 1024 * 1024) { toast(T('Fayl juda katta: uni tanlanganlarga saqlab bölmaydi.')); return; }
-      toast(T('Saqlanmoqda…'), null, null, 60000);
+      if (f.blob.size > 50 * 1024 * 1024) { toast(K('Fayl juda katta: uni tanlanganlarga saqlab bölmaydi.')); return; }
+      toast(K('Saqlanmoqda…'), null, null, 60000);
       const b64 = await new Promise(res => { const rd = new FileReader(); rd.onload = () => res(String(rd.result).split(',')[1] || ''); rd.readAsDataURL(f.blob); });
       r = await nativeCall('favSaveBlob', f.name.split('/').pop(), f.mime || MIME_OF[extOf(f.name)] || 'application/octet-stream', b64);
     }
-    if (!r || r.error) { toast(T(r && r.error === 'toobig' ? 'Fayl juda katta: uni tanlanganlarga saqlab bölmaydi.' : 'Tanlanganlarga qöşib bölmadi.')); return; }
+    if (!r || r.error) { toast(K(r && r.error === 'toobig' ? 'Fayl juda katta: uni tanlanganlarga saqlab bölmaydi.' : 'Tanlanganlarga qöşib bölmadi.')); return; }
     const list = loadFav().filter(x => x.uri !== r.uri);
     const e = { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), uri: r.uri, src: f.uri || (f.inArchive ? 'arc:' + f.inArchive + '/' + f.name : ''), name: (r.name || f.name).split('/').pop(), mime: r.mime || f.mime || '', size: r.size >= 0 ? r.size : f.size, t: Date.now(), copied: !!r.copied };
     title = cleanTitle(title, e.name); if (title) e.title = title;
     list.unshift(e);
     if (!saveFav(list)) {          // the copy that was just made is on no list
       if (folderOf(r.uri) && r.uri !== f.uri && NATIVE.favRemove && !loadFav().some(x => x.uri === r.uri)) NATIVE.favRemove(r.uri);
-      toast(T('Tanlanganlarga qöşib bölmadi.')); return;
+      toast(K('Tanlanganlarga qöşib bölmadi.')); return;
     }
     if (cur && (cur === f || (f.uri && cur.uri === f.uri))) cur.favId = e.id;          // files in archives have no address: two of them are not the same one for that
     if (TH) TH.faved(e, f);          // the open document's cover, from its first page
-    toast(T(e.copied ? 'Tanlanganlarga qöşildi — nusxasi ilova içida saqlandi' : 'Tanlanganlarga qöşildi'));
+    toast(K(e.copied ? 'Tanlanganlarga qöşildi — nusxasi ilova içida saqlandi' : 'Tanlanganlarga qöşildi'));
   } finally { favBusy = false; syncFavBtn(); renderFav(); renderRecent(); }
 }
 const pendingDelete = new Map();
@@ -1106,7 +1127,7 @@ function finishGone(ids, unwritten){          // unwritten: only this page knows
 function removeFav(e){
   const list = loadFav(), idx = list.findIndex(x => x.id === e.id); if (idx < 0) return;
   list.splice(idx, 1);
-  if (!saveFav(list)) { toast(T('Tanlanganlar röyxatini saqlab bölmadi.')); return; }
+  if (!saveFav(list)) { toast(K('Tanlanganlar röyxatini saqlab bölmadi.')); return; }
   const folder = e.copied ? folderOf(e.uri) : '', written = !folder || setGone(folder, true);
   syncFavBtn(); renderRecent();
   const row = $('#home').hidden ? null : [...$('#favList').children].find(li => li.dataset.id === e.id);
@@ -1114,9 +1135,9 @@ function removeFav(e){
   const timer = setTimeout(() => { pendingDelete.delete(e.id); if (folder) finishGone([folder], !written); }, 5500);
   pendingDelete.set(e.id, timer);
   lastUndo = { e, i: idx, end: performance.now() + 5000 };
-  toast(T('Tanlanganlardan olib taşlandi'), T('Qaytariş'), () => {
+  toast(K('Tanlanganlardan olib taşlandi'), T('Qaytariş'), () => {
     lastUndo = null; clearTimeout(pendingDelete.get(e.id)); pendingDelete.delete(e.id); if (folder) setGone(folder, false);
-    const l = loadFav(); if (!l.some(x => x.id === e.id)) { l.splice(Math.min(idx, l.length), 0, e); if (!saveFav(l)) toast(T('Tanlanganlar röyxatini saqlab bölmadi.')); }
+    const l = loadFav(); if (!l.some(x => x.id === e.id)) { l.splice(Math.min(idx, l.length), 0, e); if (!saveFav(l)) toast(K('Tanlanganlar röyxatini saqlab bölmadi.')); }
     syncFavBtn(); renderFav(); renderRecent();
   }, 5000);
 }
@@ -1160,7 +1181,7 @@ $('#favList').addEventListener('click', e => {
   const card = e.target.closest('.fav-it'); if (!card) return;
   const f = loadFav().find(x => x.id === card.parentNode.dataset.id); if (!f || !NATIVE) return;
   let res = ''; try { res = NATIVE.openUri(f.uri); } catch (err) { logErr('fav.openUri', err); }
-  if (!res) { favAvail.set(f.uri, false); renderFav(); toast(T('Fayl endi mavjud emas yoki unga ruxsat yöq. U tanlanganlarda qoladi — kerak bölmasa, uni bosib turib olib taşlang.'), null, null, 5000); return; }
+  if (!res) { favAvail.set(f.uri, false); renderFav(); toast(K('Fayl endi mavjud emas yoki unga ruxsat yöq. U tanlanganlarda qoladi — kerak bölmasa, uni bosib turib olib taşlang.'), null, null, 5000); return; }
   favAvail.set(f.uri, true);
   openFile({ ...JSON.parse(res), favId: f.id });
 });
@@ -1207,7 +1228,7 @@ function fileSheet(opener, item, isFav){
   acts.push(['x', 'Bekor qiliş']);
   const icon = { fav: STAR, unfav: STAR, ren: svgI(MI.tag), del: svgI(TRASH), x: svgI(IC.x) };
   const me = dlgEl = document.createElement('div'); me.className = 'dlg-back sheet-back';
-  me.innerHTML = `<div class="dlg act-sheet" role="dialog" aria-modal="true" aria-labelledby="asName"><h2 id="asName" data-noi18n>${esc((fav && fav.title) || item.name)}</h2><div class="acts">`
+  me.innerHTML = `<div class="dlg act-sheet" role="dialog" aria-modal="true" aria-labelledby="asName"><h2 id="asName" data-noi18n>${esc(shownName((fav && fav.title) || item.name))}</h2><div class="acts">`
     + acts.map(([a, l]) => `<button type="button" data-a="${a}"${a === 'del' ? ' class="danger"' : ''}>${icon[a]}<span>${esc(T(l))}</span></button>`).join('') + '</div></div>';
   const close = refocus => { if (dlgEl === me) closeDlg(); if (refocus && opener.isConnected && opener.offsetParent) opener.focus({ preventScroll: true }); };
   me.addEventListener('click', e => {
@@ -1331,10 +1352,10 @@ window.bitikPicked = json => {
   /* The table stays the open document until the question is answered, and the phone hears so: it has covered the page for the new file, and what it would show again
      after a restart is the table. Of the new file nothing has been read or noted yet. */
   closeMenu(true); reportOpen(); tellFront(true);
-  if (whole) askUnsaved(() => openFile(f)); else askFormula(() => window.bitikPicked(f));
+  if (whole) askUnsaved('open', () => openFile(f)); else askFormula(() => window.bitikPicked(f));
 };
 window.bitikIncoming = window.bitikPicked;
-window.bitikBack = () => { if (dlgEl) { closeDlg(); return true; } if (menuEl) { closeMenu(); return true; } if (closeFind()) return true; if (full) { setFull(false); return true; } if (window.bitikBackArchive && window.bitikBackArchive()) return true; if (!$('#viewer').hidden) { closeViewer(); return true; } return false; };
+window.bitikBack = () => { if (dlgEl || (BARS && BARS.asked())) { closeDlg(); return true; } if (menuEl) { closeMenu(); return true; } if (closeFind()) return true; if (full) { setFull(false); return true; } if (window.bitikBackArchive && window.bitikBackArchive()) return true; if (!$('#viewer').hidden) { closeViewer(); return true; } return false; };
 
 function syncBars(){
   if (!NATIVE || !NATIVE.setBars) return;
@@ -1360,7 +1381,12 @@ const vbody = $('#vbody'), vfoot = $('#vfoot');
    every wait they have. */
 const GONE = new Error('gone');
 const here = (me, v) => { if (cur !== me) throw GONE; return v; };
-function setMeta(me, extra){ if (cur !== me) return; $('#vMeta').textContent = [me.inArchive ? T('{s} içida', { s: me.inArchive }) : FAM[me.d.fam].name, fmtSize(me.size), extra].filter(Boolean).join(' · '); }
+/* The line under the name: what K() makes, or text that is the same in every language */
+const metaOf = (me, more) => [me.inArchive ? K('{s} içida', { s: me.inArchive }) : /^(word|sheet|slide|pdf)$/.test(me.d.fam) ? FAM[me.d.fam].name : K(FAM[me.d.fam].name), fmtSize(me.size), ...more].filter(Boolean);
+function setMeta(me, ...more){ if (cur !== me) return; me.meta = metaOf(me, more); paintMeta(); factsChanged(); }
+function paintMeta(){ if (cur && cur.meta) $('#vMeta').textContent = cur.meta.map(inWords).join(' · '); }
+document.addEventListener('bitik:lang', paintMeta);
+const factsChanged = () => { if (BARS) BARS.changed(); };
 function loading(msg){ vbody.innerHTML = `<div class="loading"><div><span class="spin"></span>${esc(msg || 'Oçilmoqda…')}</div></div>`; }
 const FULL_LIMIT = 400 * 1024 * 1024;
 async function getHead(me, n){
@@ -1373,10 +1399,15 @@ async function getBuf(me){
   if (!me.buf && me.blob) me.buf = await me.blob.arrayBuffer();
   if (!me.buf && me.size > FULL_LIMIT) throw new Error('toobig'); if (!me.buf) { const r = here(me, await fetch(me.url)); if (!r.ok) throw new Error('read ' + r.status); me.buf = await r.arrayBuffer(); } return me.buf; }
 /* The table on the screen has changes that are in no file. then: what was to happen, once they are saved or given up. */
-function askUnsaved(then){
+function askUnsaved(of, then){
   const me = cur;
-  dialog('Jadvaldagi özgarişlar saqlanmagan.', [['Saqlaş', 'primary', () => me.save(then)], ['Saqlamasdan çiqiş', '', then], ['Bekor qiliş', '', null]]);
-  dlgEl.then = then;          // a save that is still being written may answer the question by itself (bitikSaved)
+  ask('unsaved', of, 'Jadvaldagi özgarişlar saqlanmagan.', [['save', 'Saqlaş', 'primary', () => me.save(then)], ['drop', 'Saqlamasdan çiqiş', '', then], ['keep', 'Bekor qiliş', '', null]], then);
+}
+/* A question about the open table. The native side knows it as q and of, and answers with the id of a button; "keep" is always an answer.
+   then: a save that is still being written may answer the question by itself (bitikSaved). */
+function ask(q, of, text, buttons, then){
+  if (BARS) BARS.ask(cur, q, of, Object.fromEntries(buttons.map(([id, , , fn]) => [id, fn])), then);
+  else { dialog(text, buttons.map(([, ...b]) => b)); dlgEl.then = then; }
 }
 /* What is typed in a cell and not yet confirmed is a change like any other: it goes into the table before anybody asks whether there are changes, or writes them.
    Half a formula does not: it would take the place of what the cell has. false: there is one, and it is still in its field. */
@@ -1384,13 +1415,12 @@ const takeCell = () => !cur || !cur.takeCell || cur.takeCell();
 /* go: what was wanted. It is asked for once more from its beginning, without the half formula; whoever goes on typing asks for it again later. */
 function askFormula(go){
   const me = cur;
-  dialog('Formula oxirigaça yozilmagan.', [['Tahrirlaş', 'primary', () => { const i = $('#cellIn'); if (i) i.focus(); }], ['Formulasiz davom etiş', '', () => { me.dropCell(); go(); }]]);
-  dlgEl.then = go;
+  ask('formula', '', 'Formula oxirigaça yozilmagan.', [['edit', 'Tahrirlaş', 'primary', () => { const i = $('#cellIn'); if (i) i.focus(); }], ['drop', 'Formulasiz davom etiş', '', () => { me.dropCell(); go(); }]], go);
 }
 const cellFirst = go => takeCell() || (askFormula(go), false);
 function closeViewer(force){
   savePos(); if (!force && !cellFirst(() => closeViewer())) return;
-  if (!force && cur && cur.dirty) return askUnsaved(() => closeViewer(true));
+  if (!force && cur && cur.dirty) return askUnsaved('close', () => closeViewer(true));
   closeFind(); closeViewerOverlays();
   if (!STACK.length) setFull(false);          // back in an archive keeps full screen; leaving the viewer does not
   if (ZM) { ZM.destroy(); ZM = null; }
@@ -1403,7 +1433,7 @@ function closeViewer(force){
   const backTo = cur && cur.fromPicker && NATIVE && NATIVE.pickFileAt ? (cur.pickerAt || '') : null;
   /* a file sent by another app (Telegram, file manager…): Back returns to that app */
   const leave = !!(cur && cur.external && NATIVE && NATIVE.finishView);
-  cur = null; $('#viewer').hidden = true; $('#home').hidden = NATIVE_HOME; renderFav(); renderRecent(); syncBars(); checkFav(); noteView();
+  cur = null; if (BARS) BARS.closed(); $('#viewer').hidden = true; $('#home').hidden = NATIVE_HOME; renderFav(); renderRecent(); syncBars(); checkFav(); noteView();
   reportOpen(); tellFront(false);
   syncAwake();
   if (leave) { try { NATIVE.finishView(); } catch (e) { logErr('bridge.finishView', e); } return; }
@@ -1419,18 +1449,19 @@ async function openFile(f, opts = {}){
   if (cleanup) { try { cleanup(); } catch (e) { logErr('viewer.cleanup', e); } cleanup = null; }
   if (cur && cur.url !== f.url && cur.url.startsWith('blob:') && !STACK.some(p => p.f.url === cur.url)) URL.revokeObjectURL(cur.url);          // no list to go back to needs it
   const d = detect(f.name, f.mime);
-  cur = { ...f, d, buf: null, restore: opts.restore || null };
+  cur = { ...f, d, buf: null, restore: opts.restore || null, isPhoto: d.kind === 'image' }; cur.meta = metaOf(cur, []);
   noteView();
   if (!f.inArchive && !opts.restore) addRecent(f);
   $('#viewer').classList.toggle('photo', d.kind === 'image');          // set before syncBars: the system bars go black
   if (warmSheet) warmSheet.remove();
   $('#home').hidden = true; $('#viewer').hidden = false; syncBars();
+  if (BARS) BARS.opened(cur);          // before documentIsShown: the bars come with the page, and with this name
   reportOpen(opts.child || opts.restore ? null : f); tellFront(true);
   syncAwake();
   vfoot.hidden = true; vfoot.innerHTML = ''; vbody.scrollTop = 0;
   const tag = $('#vTag'); tag.textContent = tagFor(d); tag.style.setProperty('--fc', famColor(d.fam));
-  $('#vName').textContent = f.name.split('/').pop(); syncName(); setMeta(cur, '');
-  $('#editBtn').hidden = !EDITABLE.includes(d.kind) || /^(json|jsonl|ndjson|geojson|har)$/.test(d.ext);
+  syncName(); setMeta(cur);
+  $('#editBtn').hidden = !canEdit(d);
   $('#editBtn').classList.remove('on'); $('#editLbl').textContent = 'Tahrirlaş';
   loading();
   const me = cur;
@@ -1439,12 +1470,14 @@ async function openFile(f, opts = {}){
     if (cur !== me) { if (c) c(); return; }
     if (c) cleanup = c;
     restorePos();
+    if (BARS) BARS.drawn(me);
     if (TH) TH.shown();          // a favourite's cover or a photo's picture, made when idle
   } catch (err) {
     if (cur !== me) return;          // it was left: whatever went wrong is nobody's business any more
     console.error(err);
     logOpenErr('viewer.open', err);
     viewUnknown(me, errorText(me, err));
+    if (BARS) BARS.drawn(me);
   }
 }
 /* a file that could not be shown; a password or a file too big for the phone is not a fault */
@@ -1452,7 +1485,7 @@ function logOpenErr(where, err){ if (!/password|encrypt|toobig|multivol|nogz/i.t
 function errorText(me, err){
   const m = String(err && (err.message || err));
   if (/lib /.test(m)) return 'Içki kutubxona yuklanmadi. Ilovani qayta oçib köring.';
-  if (me.d.kind === 'archive' && /^(password|encrypt) /.test(m)) return arcErrorText(err);
+  if (me.d.kind === 'archive' && /^(password|encrypt) /.test(m)) return inWords(arcErrorText(err));
   if (/^arc damaged/.test(m)) return 'Arxiv buzilgan: uni oçib bölmaydi.';
   if (/password|encrypt/i.test(m)) return 'Fayl parol bilan himoyalangan.';
   if (/toobig/.test(m)) return T('Fayl juda katta ({s}): uni içida oçiş uçun telefon xotirasi yetmaydi. «Boşqa ilovada oçiş»ni tanlang.', { s: fmtSize(err && err.size || me.size) });
@@ -1465,7 +1498,9 @@ function errorText(me, err){
 
 /* ---------- top bar actions ---------- */
 const EDITABLE = ['docx','doc','rtf','odt','text','html','sheet','csv'];
-$('#backBtn').onclick = () => { if (!(window.bitikBackArchive && window.bitikBackArchive())) closeViewer(); };
+const canEdit = d => EDITABLE.includes(d.kind) && !/^(json|jsonl|ndjson|geojson|har)$/.test(d.ext);
+const goBack = () => { if (!(window.bitikBackArchive && window.bitikBackArchive())) closeViewer(); };
+$('#backBtn').onclick = goBack;
 $('#editBtn').onclick = () => { if (!cur) return; if (cur.onEdit) cur.onEdit(); else openInEditor(); };
 /* Larger text: when the name would have room for fewer than 8 of its letters beside the type tag, the tag gives it its place; the line of
    facts under the name says the type anyway (docs/large-text.md). CSS cannot ask how wide the tag's letters are, so this is measured. What
@@ -1495,7 +1530,7 @@ function openInEditor(){
   }
   if (cur.url.startsWith('blob:')) {   /* a file from inside an archive lives only in this page: hand it over through IndexedDB */
     const blob = cur.blob, name = cur.name.split('/').pop();
-    idbPut('handoff', { name, blob }).then(() => { if (cur === me) location.href = 'editor.html?handoff=1'; }, e => { logErr('editor.handoff', e); toast(T('Muharrirga ötkazib bölmadi')); });
+    idbPut('handoff', { name, blob }).then(() => { if (cur === me) location.href = 'editor.html?handoff=1'; }, e => { logErr('editor.handoff', e); toast(K('Muharrirga ötkazib bölmadi')); });
     return;
   }
   location.href = 'editor.html?open=' + encodeURIComponent(cur.url) + '&name=' + encodeURIComponent(cur.name);
@@ -1503,7 +1538,7 @@ function openInEditor(){
 function idb(){ return new Promise((res, rej) => { const r = indexedDB.open('bitik', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 async function idbPut(k, v){ const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
 let dlgEl = null;
-function closeDlg(){ if (dlgEl) { const d = dlgEl, ret = d.ret; d.remove(); dlgEl = null; if (ret && ret.isConnected) ret.focus(); if (d.onClose) d.onClose(); } }
+function closeDlg(){ if (BARS) BARS.askEnds(); if (dlgEl) { const d = dlgEl, ret = d.ret; d.remove(); dlgEl = null; if (ret && ret.isConnected) ret.focus(); if (d.onClose) d.onClose(); } }
 function dialog(text, buttons){
   closeDlg();
   dlgEl = document.createElement('div'); dlgEl.className = 'dlg-back'; dlgEl.viewer = true;          // it asks about the open document, and goes with it
@@ -1512,7 +1547,7 @@ function dialog(text, buttons){
   dlgEl.addEventListener('click', e => { if (e.target === dlgEl) closeDlg(); });
   document.body.appendChild(dlgEl);
 }
-$('#moreBtn').onclick = () => { if (menuEl) closeMenu(); else openMenu(); };
+$('#moreBtn').onclick = () => { if (BARS) BARS.key('menu'); else if (menuEl) closeMenu(); else openMenu(); };
 
 /* ================= the document menu (⋮) =================
    One bottom sheet for every viewer: a row appears where the open viewer supports it, always in the same order.
@@ -1532,10 +1567,10 @@ const MI = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
   tag: '<path d="M3 11.5V4h7.5L21 14.5 13.5 22z"/><circle cx="7.6" cy="8.6" r="1.3"/>'
 };
-function menuRows(){
-  const shown = !vbody.querySelector('.loading,.pw,.info-card'), rows = [];
+function menuRows(isNew){
+  const shown = !isNew && !vbody.querySelector('.loading,.pw,.info-card'), rows = [];
   const row = (id, ic, label, run, more) => rows.push({ id, ic, label, run, ...more });
-  if (canFind()) row('find', 'search', 'Hujjatdan qidiriş', openFind);
+  if (!isNew && canFind()) row('find', 'search', 'Hujjatdan qidiriş', openFind);
   if (shown && cur.goPage) row('page', 'page', 'Sahifaga ötiş', askPage, { value: cur.pill.text() });
   if (shown && cur.setRot) row('rot', 'rotl', 'Çapga buriş', () => rotateBy(-90), { stay: true });          // one step per tap: the sheet stays
   if (shown && cur.land) row('land', 'land', 'Ekranni yotqiziş', () => cur.land.set(!cur.land.on), { stay: true, sw: cur.land.on });
@@ -1548,6 +1583,14 @@ function menuRows(){
   if (!$('#editBtn').hidden) row('edit', 'edit', cur.onEdit ? 'Jadvalni tahrirlaş' : 'Bitik muharririda tahrirlaş', () => cur.onEdit ? cur.onEdit() : openInEditor());
   row('info', 'info', 'Fayl haqida', showFileInfo);
   return rows;
+}
+/* What the native bars show of the open document, before viewerbars.js cuts it to size (docs/native-migration.md, viewerFacts). isNew: its number is just being given, and what stands in
+   #vbody is still the one before. The rows are those of the menu here, so there is one list of them. */
+function docFacts(me, isNew){
+  const rows = menuRows(isNew), on = rows.filter(x => x.id === 'night' ? x.sw : x.id === 'fav' && x.fill).map(x => x.id), fav = favOf(me);
+  return { look: me.isPhoto ? 'photo' : 'bar', token: me.token || '', full, tag: tagFor(me.d), fam: me.d.fam, name: me.name.split('/').pop(), title: (fav && fav.title) || '', meta: me.meta,
+    edit: !canEdit(me.d) ? '' : !me.onEdit ? 'open' : me.editing ? 'save' : 'cells', rows: rows.map(x => x.id), on, pages: rows.some(x => x.id === 'page') ? me.pageCount : 0,
+    foot: me.foot && !isNew ? me.foot.get() : null, read: me.read && !isNew ? me.read.get() : null };
 }
 function renderMenu(){
   if (!menuEl || !cur) return;
@@ -1609,7 +1652,7 @@ function closeMenu(instant){
   if (hadFocus && m.ret && m.ret.isConnected) m.ret.focus({ preventScroll: true });
 }
 /* the menu, its dialogs and the page counter belong to the open document */
-function closeViewerOverlays(){ closeMenu(true); if (dlgEl && dlgEl.viewer) closeDlg(); }
+function closeViewerOverlays(){ closeMenu(true); if (!dlgEl || dlgEl.viewer) closeDlg(); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && menuEl) { e.preventDefault(); closeMenu(); } });
 
 /* a small dialog of the viewer; paint(box) fills it and runs again when the language changes */
@@ -1631,7 +1674,7 @@ function viewerDialog(paint, ret){
    An empty field means the file's own name (the placeholder shows it), which is also how a name is taken back. */
 function askFavName(o){
   return new Promise(res => {
-    const base = baseName(o.name), start = o.title || base;
+    const base = shownName(baseName(o.name)), start = o.title || base;
     let done = false; const finish = v => { if (!done) { done = true; res(v); } };
     const box = viewerDialog(b => {
       if (!b.firstChild) {
@@ -1731,20 +1774,21 @@ function showFileInfo(){
    opens "Go to page". The same count also stays in a visually hidden element, so a screen reader (and the device
    tests, which read the accessibility tree) find it whether or not the pill is showing. */
 const PILL_MS = 2500;
-function pagePill(total){
+function pagePill(me, total){
+  if (BARS && BARS.all) return BARS.pages(me, total);
   const wrap = document.createElement('div'); wrap.className = 'pgwrap'; wrap.setAttribute('data-noi18n', '');
   wrap.innerHTML = `<button type="button" class="pgpill" id="pgPill"><span id="pgLbl" aria-hidden="true">1 / ${total}</span></button><span class="sr-only" id="pgNow">1 / ${total}</span>`;
   const btn = wrap.firstChild, lbl = btn.firstChild, now = wrap.lastChild;
   let k = 1, t = 0;
   const api = {
     total, get no(){ return k; }, text: () => lbl.textContent,
-    set(p){ if (p === k) return; k = p; lbl.textContent = now.textContent = `${p} / ${total}`; api.label(); },
+    set(p){ if (p === k) return; k = p; lbl.textContent = now.textContent = `${p} / ${total}`; api.label(); if (BARS) BARS.page(me, p, true); },
     label(){ btn.setAttribute('aria-label', T('{p}-sahifa, jami {n}. Sahifaga ötiş', { p: k, n: total })); },
     show(){ btn.classList.add('show'); clearTimeout(t); t = setTimeout(() => btn.classList.remove('show'), PILL_MS); },
     remove(){ clearTimeout(t); wrap.remove(); }
   };
   api.label();
-  btn.onclick = () => { api.show(); askPage($('#moreBtn')); };
+  btn.onclick = () => { api.show(); if (BARS) BARS.key('page'); else askPage($('#moreBtn')); };
   $('#viewer').appendChild(wrap);
   return api;
 }
@@ -1762,10 +1806,14 @@ document.addEventListener('keydown', e => {
   if ($('#viewer').hidden || menuEl || dlgEl || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target && e.target.closest && e.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
   const f = e.key === '+' || e.key === '=' ? 1.25 : e.key === '-' ? 1 / 1.25 : e.key === '0' ? 0 : null;
-  if (f === null) return;
-  if (ZM) { e.preventDefault(); ZM.to(f ? ZM.z * f : 1); ZM.commit(); zoomHud(ZM.z); }
-  else if (cur && cur.zoomBy) { e.preventDefault(); cur.zoomBy(f); }
+  if (f !== null && zoomKey(f)) e.preventDefault();
 });
+/* f: so many times larger; 0: as it was at first */
+function zoomKey(f){
+  if (ZM) { ZM.to(f ? ZM.z * f : 1); ZM.commit(); zoomHud(ZM.z); return true; }
+  if (cur && cur.zoomBy) { cur.zoomBy(f); return true; }
+  return false;
+}
 
 /* ================= night reading =================
    Shared with Settings: localStorage 'bitik.night' = '1' | '0' (absent: off); whoever changes it dispatches
@@ -1776,7 +1824,7 @@ let nightPref = null;          // the last value announced by 'bitik:night' (sto
 const nightOn = () => { if (nightPref !== null) return nightPref; try { return localStorage.getItem(NIGHT_KEY) === '1'; } catch { return false; } };
 const darkTheme = () => { const t = document.documentElement.dataset.theme; return t === 'dark' || (t !== 'light' && DARK_MQ.matches); };
 const nightPages = () => !!vbody.querySelector('.pdfpage,.docxhost,.paper,.night-page');
-function syncNight(){ $('#viewer').classList.toggle('night', nightOn() && darkTheme()); if (menuEl) renderMenu(); }
+function syncNight(){ $('#viewer').classList.toggle('night', nightOn() && darkTheme()); if (menuEl) renderMenu(); factsChanged(); }
 function setNight(on){
   try { localStorage.setItem(NIGHT_KEY, on ? '1' : '0'); } catch (e) { logErr('night.save', e); }
   document.dispatchEvent(new CustomEvent('bitik:night', { detail: { on: !!on } }));
@@ -1884,15 +1932,16 @@ function setFindCount(){
   findCnt.textContent = !FIND ? '' : n ? `${FIND.i + 1} / ${n}${FIND.hits.more ? '+' : ''}` : '0';
   findBar.classList.toggle('none', !!FIND && !n);
   $('#findPrev').disabled = $('#findNext').disabled = n < 2;
+  if (BARS && FIND) BARS.found(FIND.hits.more ? 'more' : 'done', n ? FIND.i + 1 : 0, n);
 }
 async function runFind(){
   const q = foldText(findIn.value).trim();
   clearFind(); setFindCount();
   if (!q || !cur) return;
   const seq = findSeq, prov = cur.find || domFind;
-  findCnt.textContent = '…';
+  findCnt.textContent = '…'; if (BARS) BARS.found('busy', 0, 0);
   let hits;
-  try { hits = await prov.search(q, c => { if (seq === findSeq) findCnt.textContent = '… ' + c; }, () => seq === findSeq && !findBar.hidden); }
+  try { hits = await prov.search(q, c => { if (seq === findSeq) { findCnt.textContent = '… ' + c; if (BARS) BARS.found('busy', 0, c); } }, () => seq === findSeq && !findBar.hidden); }
   catch (e) { if (seq !== findSeq) return; console.error(e); logErr('find.search', e); hits = []; }          // closed in the middle of it: a PDF then refuses its pages
   if (seq !== findSeq || !hits) return;
   FIND = { prov, hits, i: 0, q };
@@ -1904,10 +1953,15 @@ async function runFind(){
 function stepFind(d){ if (!FIND || !FIND.hits.length) return; const n = FIND.hits.length; FIND.i = (FIND.i + d + n) % n; FIND.prov.show(FIND.hits, FIND.i); setFindCount(); }
 function openFind(){
   if (!canFind()) return;
-  findBar.hidden = false; findIn.focus(); findIn.select();
+  if (BARS && BARS.all) { BARS.key('find'); return; }          // the bar with the field is not here
+  findBar.hidden = false; findIn.focus(); findIn.select(); watchText();
+  if (findIn.value.trim()) runFind();
+}
+/* the native bar searches: here only its room opens, and the word is looked for */
+function showFind(text){ if (!canFind()) return; findBar.hidden = false; findIn.value = text; clearTimeout(findT); watchText(); runFind(); }
+function watchText(){
   if (!findMO) findMO = new MutationObserver(() => { if (findBar.hidden || !cur || cur.find) return; clearTimeout(findT); findT = setTimeout(runFind, 250); });   // the text was redrawn (another sheet, pretty/raw…)
   findMO.observe(vbody, { childList: true, subtree: true });
-  if (findIn.value.trim()) runFind();
 }
 function closeFind(){ if (findBar.hidden) return false; findBar.hidden = true; clearTimeout(findT); if (findMO) findMO.disconnect(); clearFind(); findIn.blur(); return true; }
 findIn.addEventListener('input', () => { clearTimeout(findT); findT = setTimeout(runFind, 180); });
@@ -1985,15 +2039,19 @@ function restorePos(){
    is a double tap (zoom) and toggles nothing; taps on links, buttons and list rows do what they always did. */
 let full = false, fullSelfScroll = false;
 const FULL_SKIP = 'a,button,input,select,textarea,label,summary,video,audio,iframe,[role="button"],[data-dir],[data-file],[contenteditable]:not([contenteditable="false"]),.sheet-wrap.editing,.pw,.info-card';
-function setFull(on){
-  on = !!on; if (on === full) return;
-  const viewer = $('#viewer'), t0 = vbody.getBoundingClientRect().top, st0 = vbody.scrollTop;
-  full = on; viewer.classList.toggle('full', on);
-  // keep the text where it was: the area above it grew or shrank (the browser may already have clamped the scroll)
+/* keeps the text where it was on the screen while the area above it grows or shrinks (the browser may already have clamped the scroll) */
+function keepPlace(change){
+  const t0 = vbody.getBoundingClientRect().top, st0 = vbody.scrollTop;
+  change();
   const t1 = vbody.getBoundingClientRect().top, want = Math.max(0, st0 + t1 - t0);
   if (vbody.scrollTop !== want) { fullSelfScroll = true; vbody.scrollTop = want; }
-  try { NATIVE && NATIVE.setImmersive && NATIVE.setImmersive(on); } catch (e) { logErr('bridge.setImmersive', e); }
-  if (on) { let seen = false; try { seen = !!localStorage.getItem('bitik.fullHint'); localStorage.setItem('bitik.fullHint', '1'); } catch { /* a hint only */ } if (!seen) toast(T('Panellarni qaytariş uçun ekranga yana bir marta bosing.')); }
+}
+function setFull(on){
+  on = !!on; if (on === full) return;
+  keepPlace(() => { full = on; $('#viewer').classList.toggle('full', on); });
+  factsChanged();
+  if (!BARS || !BARS.all) try { NATIVE && NATIVE.setImmersive && NATIVE.setImmersive(on); } catch (e) { logErr('bridge.setImmersive', e); }
+  if (on) { let seen = false; try { seen = !!localStorage.getItem('bitik.fullHint'); localStorage.setItem('bitik.fullHint', '1'); } catch { /* a hint only */ } if (!seen) toast(K('Panellarni qaytariş uçun ekranga yana bir marta bosing.')); }
 }
 (() => {
   let down = null, tapT = 0, lastScroll = 0, lastTap = 0;
@@ -2009,7 +2067,8 @@ function setFull(on){
     if (!cur || menuEl || dlgEl || !findBar.hidden || document.querySelector('.editbar,.cellbar')) return;
     const now = Date.now(); if (now - lastTap < 350) { lastTap = 0; return; }      // the second tap of a double tap
     lastTap = now;
-    tapT = setTimeout(() => { if (!$('#viewer').hidden && !menuEl && !dlgEl) setFull(!full); }, 320);          // the menu may have opened meanwhile
+    const me = cur;
+    tapT = setTimeout(() => { if ($('#viewer').hidden || menuEl || dlgEl) return; if (BARS) BARS.tap(me); else setFull(!full); }, 320);          // the menu may have opened meanwhile
   });
   vbody.addEventListener('pointercancel', () => { down = null; });
 })();
@@ -2135,7 +2194,7 @@ VIEW.pdf = async function(me, password){
   try { pdf = await task.promise; }
   catch (e) { close(); here(me); if (e && e.name === 'PasswordException') return askPassword(me, e.code === 2); throw e; }
   here(me);
-  const n = pdf.numPages; setMeta(me, `${n} sahifa`);
+  const n = pdf.numPages; setMeta(me, K('{n} sahifa', { n }));
   me.thumbPdf = password == null ? pdf : null;          // thumbs.js draws page 1 for a favourite's cover; a locked PDF never gets one
   const first = here(me, await pdf.getPage(1)); const base = first.getViewport({ scale: 1 });
   vbody.innerHTML = '<div class="zwrap"><div class="zin pages" id="pdfPages"></div></div>';
@@ -2182,12 +2241,12 @@ VIEW.pdf = async function(me, password){
   const io = new IntersectionObserver(es => es.forEach(e => { const k = +e.target.dataset.p - 1, p = pages[k]; if (e.isIntersecting) { visible.add(p); render(p); paintMarks(k); } else { visible.delete(p); release(p); const l = p.el.querySelector('.pdfhl'); if (l) l.remove(); } }), { root: vbody, rootMargin: '900px 900px' });
   pages.forEach(p => io.observe(p.el));
   // no footer: the page counter floats over the pages; turning and "go to page" are in the ⋮ menu
-  const pill = pagePill(n);
+  const pill = pagePill(me, n);
   me.pill = pill; me.pageCount = n; me.facts = { pages: n };
   ZM = zoomable(vbody, host, { min: .5, max: 6, onCommit: () => visible.forEach(render), onResize: () => { size(); } });
   me.getRot = () => rot;
   me.setRot = r => {
-    const at = Math.max(0, +$('#pgLbl').textContent.split('/')[0] - 1);       // stay on the same page
+    const at = pill.no - 1;       // stay on the same page
     rot = ((r % 360) + 360) % 360;
     size();
     pages.forEach(release);
@@ -2262,8 +2321,8 @@ VIEW.pdf = async function(me, password){
       paintMarks(hits[i].p);
       const m = pages[hits[i].p].el.querySelector('.pdfhl i.cur'); if (m) revealSpot(m, () => m.getBoundingClientRect());
     },
-    first(hits){ const p = +$('#pgLbl').textContent.split('/')[0] - 1; const k = hits.findIndex(h => h.p >= p); return k < 0 ? 0 : k; },
-    empty(){ return this.noText ? T('Bu PDF skanerlangan: unda qidiriladigan matn yöq.') : ''; },
+    first(hits){ const p = pill.no - 1; const k = hits.findIndex(h => h.p >= p); return k < 0 ? 0 : k; },
+    empty(){ return this.noText ? K('Bu PDF skanerlangan: unda qidiriladigan matn yöq.') : ''; },
     clear(){ fnd = null; host.querySelectorAll('.pdfhl').forEach(x => x.remove()); }
   };
   return () => { io.disconnect(); vbody.removeEventListener('scroll', onScroll); pages.forEach(release); close(); pill.remove(); };
@@ -2408,7 +2467,7 @@ function readPill(o){
     if (seg) for (const b of seg.children) b.setAttribute('aria-pressed', String(b.dataset.m === m));
     size.querySelector('.rdval').textContent = s + '%';
     size.querySelector('[data-d="-1"]').disabled = i <= 0; size.querySelector('[data-d="1"]').disabled = i >= READ_STEPS.length - 1;
-    aa.title = T('Matn ölçami: {n}%', { n: s });
+    aa.title = T('Matn ölçami: {n}%', { n: s }); factsChanged();
   };
   pill.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -2437,8 +2496,10 @@ function readPill(o){
   }) : null;
   if (high) high.observe(pill);
   /* while fingers pinch: the size they have reached, before a long document is laid out again */
-  const preview = s => { open(true); size.querySelector('.rdval').textContent = s + '%'; };
-  return { sync, open, preview, busy: on => { pill.classList.toggle('busy', on); pill.setAttribute('aria-busy', String(on)); }, destroy(){ document.removeEventListener('pointerdown', outside, true); document.removeEventListener('bitik:lang', relang); if (high) { high.disconnect(); const page = end(); if (page && page.style.marginBottom) page.style.marginBottom = ''; } bar.remove(); } };
+  const preview = s => { open(true); size.querySelector('.rdval').textContent = s + '%'; pinched = s; factsChanged(); };
+  let pinched = 0, isBusy = false;
+  o.me.read = { get: () => ({ mode: o.mode(), size: o.size(), modes: !!o.modes, busy: isBusy, preview: pinched }), mode: m => { o.setMode(m); sync(); }, step: d => { o.step(d); sync(); } };
+  return { sync, open, preview, settled(){ pinched = 0; factsChanged(); }, busy: on => { isBusy = on; factsChanged(); pill.classList.toggle('busy', on); pill.setAttribute('aria-busy', String(on)); }, destroy(){ document.removeEventListener('pointerdown', outside, true); document.removeEventListener('bitik:lang', relang); if (high) { high.disconnect(); const page = end(); if (page && page.style.marginBottom) page.style.marginBottom = ''; } bar.remove(); } };
 }
 
 /* Pinch in reading mode changes the text size in steps (each ~25% of finger spread is one step, with a tick), and the
@@ -2489,7 +2550,7 @@ VIEW.docx = async function(me){
   for (const f of tabs) try { f(); } catch (e) { logErr('docx.tabs', e); }
   here(me, await docxTableIndents(buf, host));
   const secs = [...host.querySelectorAll('section.docx')];
-  setMeta(me, secs.length > 1 ? `${secs.length} sahifa` : '');
+  setMeta(me, secs.length > 1 ? K('{n} sahifa', { n: secs.length }) : '');
   const fit = () => { const w = Math.max(...secs.map(x => x.offsetWidth), 1); return Math.min(1, (vbody.clientWidth - 12) / w); };
   const prep = readPrep(host), big = prep.paras.length > READ_BIG;
   const anchor = textAnchor(() => prep.paras);
@@ -2537,12 +2598,12 @@ VIEW.docx = async function(me){
     const pt = y != null ? Math.max(vbody.getBoundingClientRect().top + 1, y) : undefined;
     pend = relayout(() => { size = s; layoutRead(); }, pt).finally(() => { pend = null; });
   };
-  const pill = readPill({ modes: true, mode: () => mode, size: () => size, setMode, step: d => { const i = READ_STEPS.indexOf(size) + d; if (READ_STEPS[i]) setSize(READ_STEPS[i]); } });
+  const pill = readPill({ me, modes: true, mode: () => mode, size: () => size, setMode, step: d => { const i = READ_STEPS.indexOf(size) + d; if (READ_STEPS[i]) setSize(READ_STEPS[i]); } });
   /* + / − / 0 on a keyboard: the text size while reading (in Page mode the keys zoom the page: ZM) */
   me.zoomBy = f => { if (mode !== 'read') return; const s = f ? READ_STEPS[READ_STEPS.indexOf(size) + (f > 1 ? 1 : -1)] : 100; if (s) setSize(s); };
   const unpinch = readPinch({ on: () => mode === 'read', size: () => size,
     preview: (s, x, y) => { pill.preview(s); if (!big) setSize(s, x, y); },      // a long document changes once, when the fingers let go
-    done: (s, x, y) => setSize(s, x, y) });
+    done: (s, x, y) => { pill.settled(); setSize(s, x, y); } });
   /* the screen got wider or narrower (turned, landscape button, split screen): the column follows, on the same text */
   let lw = vbody.clientWidth;
   const ro = new ResizeObserver(() => {
@@ -2602,7 +2663,7 @@ VIEW.doc = async function(me){
              .replace(/\x07/g, '\t').replace(/\x0B/g, '\n').replace(/\x0C/g, '\n\n').replace(/[\x00-\x08\x0E-\x1F]/g, '');
   const paras = text.split('\r');
   vbody.innerHTML = `<div class="note">Eski Word (.doc) formati: matn körsatilmoqda, rasmlar va bezaklar körinmaydi. Töliq köriniş uçun «Boşqa ilovada oçiş»ni tanlang.</div>${ZW(`<div class="paper">${paras.map(p => `<p>${esc(p) || '&nbsp;'}</p>`).join('')}</div>`)}`;
-  setMeta(me, `${paras.length} xatboşi`); zoomFluid();
+  setMeta(me, K('{n} xatboşi', { n: paras.length })); zoomFluid();
   return paperReading(me, vbody.querySelector('.paper'));
 };
 /* Old Word (.doc) text and Word-HTML pages already flow to the width of the screen (there are no sheets to show), so
@@ -2618,7 +2679,7 @@ function paperReading(me, paper){
   paper.classList.add('rdp');
   const apply = () => { paper.style.zoom = size / 100; };
   const setSize = s => { if (s === size) return; readStore(READ_SIZE_KEY, s); if (me.posStop) me.posStop(); const a = anchor.get(); size = s; apply(); if (a) anchor.set(a); pill.sync(); };
-  const pill = readPill({ modes: false, mode: () => 'read', size: () => size, setMode(){}, step: d => { const i = READ_STEPS.indexOf(size) + d; if (READ_STEPS[i]) setSize(READ_STEPS[i]); } });
+  const pill = readPill({ me, modes: false, mode: () => 'read', size: () => size, setMode(){}, step: d => { const i = READ_STEPS.indexOf(size) + d; if (READ_STEPS[i]) setSize(READ_STEPS[i]); } });
   apply();
   return () => pill.destroy();
 }
@@ -2870,7 +2931,7 @@ VIEW.odp = async function(me){
     h += `<div class="slide-card"><div class="sn">${k + 1}-slayd</div>${txt.map(t => `<p>${t}</p>`).join('') || '<p style="color:#888;font-size:14px;font-weight:400">Matn yöq</p>'}</div>`;
   }
   vbody.innerHTML = `<div class="note" style="margin:10px 8px">OpenDocument taqdimoti: slaydlar matni körsatilmoqda.</div>${ZW(`<div class="slides">${h}</div>`)}`;
-  setMeta(me, `${pagesEl.length} slayd`); zoomFluid();
+  setMeta(me, K('{n} slayd', { n: pagesEl.length })); zoomFluid();
   return close;
 };
 
@@ -2885,7 +2946,7 @@ VIEW.pptx = async function(me){
   const close = () => { try { pv.destroy && pv.destroy(); } catch { /* library teardown, best effort */ } }; cleanup = close;
   here(me, await pv.preview(buf));
   const count = host.querySelectorAll('.pptx-preview-slide-wrapper').length;
-  if (count) setMeta(me, `${count} slayd`);
+  if (count) setMeta(me, K('{n} slayd', { n: count }));
   ZM = zoomable(vbody, host, { min: .6, max: 5 });
   return close;
 };
@@ -2923,7 +2984,7 @@ VIEW.ppt = async function(me){
   const cards = groups.map((g, k) => `<div class="slide-card"><div class="sn">${k + 1}-slayd</div>${g.map(t => t.split('\r').map(x => `<p>${esc(x)}</p>`).join('')).join('')}</div>`).join('') || '<p class="note">Bu faylda matn topilmadi.</p>';
   vbody.innerHTML = `<div class="note" style="margin:10px 8px">Eski PowerPoint (.ppt) formati: slaydlar matni körsatilmoqda. Töliq köriniş uçun «Boşqa ilovada oçiş»ni tanlang.</div>${ZW(`<div class="slides">${cards}</div>`)}`;
   zoomFluid();
-  setMeta(me, `${groups.length} slayd`);
+  setMeta(me, K('{n} slayd', { n: groups.length }));
 };
 
 /* ---------- spreadsheets ---------- */
@@ -2990,7 +3051,7 @@ function showWorkbook(me, wb, enc){
     document.querySelectorAll('#stabs button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i ? 'true' : 'false'));
     const ref = ws['!ref'];
     const r = ref ? XLSX.utils.decode_range(ref) : { s: { r: 0, c: 0 }, e: { r: 0, c: 0 } };
-    if (!ref && !editing) { szin.innerHTML = '<p class="note">Bu varaq böş.</p>'; setMeta(me, `${names.length} varaq`); return; }
+    if (!ref && !editing) { szin.innerHTML = '<p class="note">Bu varaq böş.</p>'; setMeta(me, K('{n} varaq', { n: names.length })); return; }
     const extraR = editing ? 20 : 0, extraC = editing ? 5 : 0;
     const rows = Math.min(r.e.r + 1 + extraR, MAXR), cols = Math.min(r.e.c + 1 + extraC, MAXC);
     const span = new Map(), hide = new Set();
@@ -3014,7 +3075,7 @@ function showWorkbook(me, wb, enc){
     szin.innerHTML = h + big;
     if (!keepScroll) sw.scrollTo(0, 0);
     if (selAddr) { const td = szin.querySelector(`td[data-a="${selAddr}"]`); if (td) td.classList.add('sel'); }
-    setMeta(me, [`${names.length} varaq`, `${r.e.r + 1} qator`, enc, me.dirty ? 'saqlanmagan' : ''].filter(Boolean).join(' · '));
+    setMeta(me, K('{n} varaq', { n: names.length }), K('{n} qator', { n: r.e.r + 1 }), enc, me.dirty ? K('saqlanmagan') : '');
   }
 
   function rawOf(cell){
@@ -3058,7 +3119,7 @@ function showWorkbook(me, wb, enc){
     me.dropCell = () => { if (open()) select(null); };
   }
   sw.addEventListener('click', e => { const td = e.target.closest('td[data-a]'); takeCell(); select(td || null); });          // half a formula ends here: this tap may have been meant to point at a cell
-  vfoot.onclick = e => { const b = e.target.closest('[data-i]'); if (b) { takeCell(); select(null); show(+b.dataset.i); } };
+  vfoot.onclick = e => { const b = e.target.closest('[data-i]'); if (b) me.foot.tab(+b.dataset.i); };
 
   async function save(then){
     if (!cellFirst(() => save(then))) return;
@@ -3074,7 +3135,7 @@ function showWorkbook(me, wb, enc){
   }
   function startEdit(){
     if (editing) { save(false); return; }
-    setFull(false); editing = true; $('#editBtn').classList.add('on'); $('#editLbl').textContent = 'Saqlaş'; sw.classList.add('editing');
+    setFull(false); editing = me.editing = true; factsChanged(); $('#editBtn').classList.add('on'); $('#editLbl').textContent = 'Saqlaş'; sw.classList.add('editing');
     editbar = document.createElement('div'); editbar.className = 'editbar gut';
     const ext = me.d.ext;
     editbar.innerHTML = `<span>${esc(T('Tahrirlaş rejimi: katakka bosing.'))}${me.d.kind === 'csv' ? '' : ' ' + esc(T('Fayl .xlsx bölib saqlanadi; şrift va ranglar saqlanmaydi.'))}${(me.d.kind !== 'csv' && ext !== 'xlsx') || me.inArchive ? ' ' + esc(T('Asl fayl özgarmaydi.')) : ''}</span><button class="btn small" id="editDone">${esc(T('Tugatiş'))}</button>`;
@@ -3084,12 +3145,13 @@ function showWorkbook(me, wb, enc){
   }
   function stopEdit(){
     if (!cellFirst(stopEdit)) return;
-    const done = () => { if (cur !== me) return; editing = false; $('#editBtn').classList.remove('on'); $('#editLbl').textContent = 'Tahrirlaş'; sw.classList.remove('editing'); if (editbar) { editbar.remove(); editbar = null; } select(null); show(si, true); };
-    if (me.dirty) return dialog('Özgarişlar saqlanmagan.', [['Saqlaş', 'primary', () => save(false).then(done)], ['Saqlamasdan tugatiş', '', () => { me.dirty = false; reloadOriginal(); done(); }], ['Bekor qiliş', '', null]]);
+    const done = () => { if (cur !== me) return; editing = me.editing = false; factsChanged(); $('#editBtn').classList.remove('on'); $('#editLbl').textContent = 'Tahrirlaş'; sw.classList.remove('editing'); if (editbar) { editbar.remove(); editbar = null; } select(null); show(si, true); };
+    if (me.dirty) return ask('unsaved', 'edit', 'Özgarişlar saqlanmagan.', [['save', 'Saqlaş', 'primary', () => save(false).then(done)], ['drop', 'Saqlamasdan tugatiş', '', () => { me.dirty = false; reloadOriginal(); done(); }], ['keep', 'Bekor qiliş', '', null]]);
     done();
   }
   async function reloadOriginal(){ /* drop edits: reopen the same file */ const { url, name, mime, size, token, uri, blob, way, inArchive, external, fromPicker, pickerAt } = me, f = { url, name, mime, size, token, uri, blob, way, inArchive, external, fromPicker, pickerAt }; setTimeout(() => { if (cur === me) openFile(f, { child: !!inArchive }); }, 0); }          // child: Back goes on leading to the archive
   me.onEdit = startEdit;
+  me.foot = { get: () => names.length < 2 ? null : { tabs: names, at: si }, tab: i => { if (names[i] != null) { takeCell(); select(null); show(i); } } };
   me.save = save;
   show(0);
   return () => { cellbar.remove(); if (editbar) editbar.remove(); };
@@ -3106,17 +3168,17 @@ function isHalfFormula(s){
    plan: { me, then }, what comes after the save of that table: the newest wish of the user. */
 const saves = []; let answers = 0, failed = false, plan = null;
 window.bitikSaved = (ok, name) => {
-  toast(ok ? `«${name}» saqlandi` : 'Saqlaş bekor qilindi');
+  toast(ok ? K('«{s}» saqlandi', { s: name }) : 'Saqlaş bekor qilindi');
   const mine = plan && plan.me === cur;
   if (ok && mine) takeCell();          // the table is about to be left
   const last = ++answers >= saves.length, has = s => !!cur && s.me === cur && s.edits === cur.edits;
   if (!ok) failed = true;
   const saved = last && !failed ? saves.some(has) : ok && saves.length > 0 && saves.every(has);
-  const next = dlgEl && dlgEl.then || mine && plan.then;          // the question about a newer file is answered by this: nothing is unsaved any more
+  const asked = BARS ? BARS.asked() : dlgEl, next = asked && asked.then || mine && plan.then;          // the question about a newer file is answered by this: nothing is unsaved any more
   if (last) { saves.length = answers = 0; failed = false; plan = null; }
   if (!saved) return;
   cur.dirty = false; if (!$('#editBtn').classList.contains('on')) $('#editLbl').textContent = 'Tahrirlaş';
-  if (last && next) { if (dlgEl && dlgEl.then) closeDlg(); if (cellFirst(next)) next(); }
+  if (last && next) { if (asked && asked.then) closeDlg(); if (cellFirst(next)) next(); }
 };
 /** Hands a file to the phone. Every save gets an answer, also one that did not get there: without it the next answers would be taken for this one's. */
 async function toPhone(blob, name, mime, entry){
@@ -3181,7 +3243,7 @@ VIEW.text = async function(me){
     vbody.innerHTML = (cut ? '<div class="note" style="margin:8px">Fayl katta: birinçi 4 MB körsatildi.</div>' : '') + (js && js.mode === 'bad' ? `<div class="note" style="margin:8px">JSON xatosi: ${esc(js.err)}</div>` : '')
       + ZW(`<div class="code${wrap ? ' wrap' : ''}">${gutter}<pre class="src">${hl}</pre></div>`);
     const z = ZM ? ZM.z : 1; if (ZM) ZM.destroy(); ZM = zoomable(vbody, $('#zin'), { fluid: true, min: .5, max: 4, z });
-    setMeta(me, [enc, `${lines.toLocaleString('ru-RU')} qator`, js && js.mode === 'jsonl' ? `${js.count} ta JSON yozuv` : js && js.mode === 'json' ? 'JSON' : ''].filter(Boolean).join(' · '));
+    setMeta(me, enc, K('{n} qator', { n: lines.toLocaleString('ru-RU') }), js && js.mode === 'jsonl' ? K('{n} ta JSON yozuv', { n: js.count }) : js && js.mode === 'json' ? 'JSON' : '');
     syncFoot();
   };
   const syncFoot = () => {
@@ -3192,11 +3254,13 @@ VIEW.text = async function(me){
   vfoot.innerHTML = (js && js.mode !== 'bad' ? '<div class="seg"><button data-m="pretty">Çiroyli</button><button data-m="raw">Asl</button></div>' : '')
     + '<div class="seg"><button data-w="1">Qatorni öraş</button></div><span class="sp"></span>'
     + `<button class="btn small" id="copyBtn">${svgI(IC.copy)}Nusxa</button>`;
-  vfoot.onclick = e => {
-    const m = e.target.closest('[data-m]'); if (m) { mode = m.dataset.m; render(); return; }
-    if (e.target.closest('[data-w]')) { wrap = !wrap; render(); return; }
-    if (e.target.closest('#copyBtn')) { const t = mode === 'pretty' ? js.pretty : text; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Nusxa olindi'), () => { if (NATIVE && NATIVE.copy) { NATIVE.copy(t.slice(0, 900000)); toast('Nusxa olindi'); } else toast('Nusxa olib bölmadi'); }); }
-  };
+  const views = !!js && js.mode !== 'bad';
+  vfoot.onclick = e => { const b = e.target.closest('[data-m],[data-w],#copyBtn'); if (b) me.foot.tap(b.dataset.m || (b.dataset.w ? 'wrap' : 'copy')); };
+  me.foot = { get: () => ({ seg: [...(views ? [['pretty', mode === 'pretty'], ['raw', mode === 'raw']] : []), ['wrap', wrap], ['copy', false]] }), tap: id => {
+    if (views && (id === 'pretty' || id === 'raw')) { mode = id; render(); return; }
+    if (id === 'wrap') { wrap = !wrap; render(); return; }
+    if (id === 'copy') { const t = mode === 'pretty' ? js.pretty : text; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Nusxa olindi'), () => { if (NATIVE && NATIVE.copy) { NATIVE.copy(t.slice(0, 900000)); toast('Nusxa olindi'); } else toast('Nusxa olib bölmadi'); }); }
+  } };
   render();
 };
 VIEW.html = async function(me){
@@ -3208,7 +3272,8 @@ VIEW.html = async function(me){
     vfoot.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.m === 'src') === src ? 'true' : 'false'));
   };
   vfoot.hidden = false; vfoot.innerHTML = '<div class="seg"><button data-m="view">Sahifa</button><button data-m="src">Kod</button></div>';
-  vfoot.onclick = e => { const b = e.target.closest('[data-m]'); if (b) { src = b.dataset.m === 'src'; render(); } };
+  vfoot.onclick = e => { const b = e.target.closest('[data-m]'); if (b) me.foot.tap(b.dataset.m); };
+  me.foot = { get: () => ({ seg: [['view', !src], ['src', src]] }), tap: id => { if (id === 'view' || id === 'src') { src = id === 'src'; render(); factsChanged(); } } };
   setMeta(me, enc); render();
 };
 
@@ -3358,7 +3423,7 @@ VIEW.video = async function(me){
   vbody.innerHTML = '<div class="media"><video id="vid" controls playsinline preload="metadata"></video></div>';
   const v = $('#vid'), close = () => { v.pause(); v.removeAttribute('src'); v.load(); }; cleanup = close;
   here(me, await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('video')); v.src = me.url; }).catch(() => { throw new Error('codec'); }));
-  const t = Math.round(v.duration || 0); setMeta(me, [v.videoWidth ? `${v.videoWidth}×${v.videoHeight}` : '', t ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : ''].filter(Boolean).join(' · '));
+  const t = Math.round(v.duration || 0); setMeta(me, v.videoWidth ? `${v.videoWidth}×${v.videoHeight}` : '', t ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : '');
   return close;
 };
 VIEW.audio = async function(me){
@@ -3381,7 +3446,7 @@ VIEW.vsdx = async function(me){
     zipHeld(h, z, files);
   }
   vbody.innerHTML = `<div class="note" style="margin:10px 8px">Visio çizmasi: şakllardagi matnlar körsatilmoqda.</div>${ZW(`<div class="slides">${h}</div>`)}`;
-  setMeta(me, `${files.length} sahifa`); zoomFluid();
+  setMeta(me, K('{n} sahifa', { n: files.length })); zoomFluid();
 };
 VIEW.xps = async function(me){
   const z = here(me, await openZip(me));
@@ -3394,7 +3459,7 @@ VIEW.xps = async function(me){
     zipHeld(h, z, files);
   }
   vbody.innerHTML = `<div class="note" style="margin:10px 8px">XPS hujjati: sahifalar matni körsatilmoqda.</div>${ZW(`<div class="slides">${h}</div>`)}`;
-  setMeta(me, `${files.length} sahifa`); zoomFluid();
+  setMeta(me, K('{n} sahifa', { n: files.length })); zoomFluid();
 };
 
 /* ---------- archives: ZIP (JSZip), RAR / 7z / TAR / ISO … (libarchive) ---------- */
@@ -3402,7 +3467,7 @@ const SAVE_LIMIT = 150 * 1024 * 1024;
 const ENTRY_LIMIT = 300 * 1024 * 1024;
 const TWICE_LIMIT = 64 * 1024 * 1024;          // all files of an archive at once in memory, see libReader
 async function saveBlob(blob, name){
-  if (blob.size > SAVE_LIMIT) { toast(T('Fayl juda katta: uni arxivdan saqlab bölmaydi.')); return; }
+  if (blob.size > SAVE_LIMIT) { toast(K('Fayl juda katta: uni arxivdan saqlab bölmaydi.')); return; }
   const mime = MIME_OF[extOf(name)] || 'application/octet-stream';
   if (NATIVE) await toPhone(blob, name, mime, {});
   else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
@@ -3499,14 +3564,14 @@ const entryError = (a, err) => !a.rar && noPass(err) ? '' : arcErrorText(err);
 /* What to say about a locked archive or a file in one; '' for any other error. "Wrong" is said only when it is known. */
 function arcErrorText(err){
   const m = String(err && (err.message || err));
-  if (/^password wrong|incorrect passphrase/i.test(m)) return T('Parol notöğri. Qayta kiriting.');
-  if (/^password unsure/.test(m)) return T('Parol notöğri yoki arxiv buzilgan. Parolni tekşirib, qayta kiriting.');
-  if (/^password unable/.test(m)) return T('Parol notöğri yoki Bitik arxiv içidagini oça olmaydi: u buzilgan yoki boşqaça siqilgan. Parolni tekşirib, qayta kiriting yoki arxivni boşqa ilovada oçing.');
-  if (/^password other/.test(m)) return T('Bu faylning paroli boşqa. Uni kiriting.');
-  if (/^encrypt method|encrypted, but|encryption is not supported|encryption not supported/i.test(m)) return T('Bitik bu arxivning şifrini oça olmaydi. Arxivni boşqa ilovada oçing.');
-  if (/^arc method/.test(m)) return T('Bu fayl arxivga Bitik oça olmaydigan usulda siqilgan. Arxivni boşqa ilovada oçing.');
-  if (/^arc split/.test(m)) return T('Bu faylning davomi arxivning boşqa qismida (part2, part3…): uni oçib bölmaydi. Arxivni bitta fayl qilib yuboriş kerak.');
-  if (/^arc damaged/.test(m)) return T('Bu fayl arxiv içida buzilgan: uni oçib bölmaydi.');
+  if (/^password wrong|incorrect passphrase/i.test(m)) return K('Parol notöğri. Qayta kiriting.');
+  if (/^password unsure/.test(m)) return K('Parol notöğri yoki arxiv buzilgan. Parolni tekşirib, qayta kiriting.');
+  if (/^password unable/.test(m)) return K('Parol notöğri yoki Bitik arxiv içidagini oça olmaydi: u buzilgan yoki boşqaça siqilgan. Parolni tekşirib, qayta kiriting yoki arxivni boşqa ilovada oçing.');
+  if (/^password other/.test(m)) return K('Bu faylning paroli boşqa. Uni kiriting.');
+  if (/^encrypt method|encrypted, but|encryption is not supported|encryption not supported/i.test(m)) return K('Bitik bu arxivning şifrini oça olmaydi. Arxivni boşqa ilovada oçing.');
+  if (/^arc method/.test(m)) return K('Bu fayl arxivga Bitik oça olmaydigan usulda siqilgan. Arxivni boşqa ilovada oçing.');
+  if (/^arc split/.test(m)) return K('Bu faylning davomi arxivning boşqa qismida (part2, part3…): uni oçib bölmaydi. Arxivni bitta fayl qilib yuboriş kerak.');
+  if (/^arc damaged/.test(m)) return K('Bu fayl arxiv içida buzilgan: uni oçib bölmaydi.');
   return '';
 }
 const junk = p => /(^|\/)(__MACOSX\/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i.test(p);
@@ -3707,13 +3772,13 @@ VIEW.archive = async function(me){
   renderArchive(me);
   return () => restArchive(arc);
 };
-function stripped(me){ const { d, buf, restore, arc, ...f } = me; return f; }
+function stripped(me){ const { d, buf, restore, arc, meta, no, ...f } = me; return f; }
 const arcToast = text => toast(text, null, null, 6000, true);          // these messages are long: more time, and the whole width
-const sayCut = files => { if (files.cut) arcToast(T('Arxiv töliq emas: ayrim fayllar yöq yoki oçilmasligi mumkin.')); };
+const sayCut = files => { if (files.cut) arcToast(K('Arxiv töliq emas: ayrim fayllar yöq yoki oçilmasligi mumkin.')); };
 /* note: what was wrong with the last one. f: the one file it is for, when that has another password than the rest, or was the first locked one to be opened */
 function askArchivePassword(me, note, f){
   const a = me.arc || me.arcPending, turn = me.arcAsk = {}, gone = () => cur !== me || me.arcAsk !== turn;          // closed, or Back to the list
-  vbody.innerHTML = `<form class="pw" id="pwForm"><b>${esc(T('Arxiv parol bilan himoyalangan'))}</b><input id="pwIn" type="password" placeholder="${esc(T('Parol'))}" autocomplete="off">${note ? `<span style="color:var(--danger);font-size:var(--sp13-5,13.5px)">${esc(note)}</span>` : ''}<button class="btn primary" type="submit">${esc(T('Oçiş'))}</button></form>`;
+  vbody.innerHTML = `<form class="pw" id="pwForm"><b>${esc(T('Arxiv parol bilan himoyalangan'))}</b><input id="pwIn" type="password" placeholder="${esc(T('Parol'))}" autocomplete="off">${note ? `<span style="color:var(--danger);font-size:var(--sp13-5,13.5px)">${esc(inWords(note))}</span>` : ''}<button class="btn primary" type="submit">${esc(T('Oçiş'))}</button></form>`;
   setTimeout(() => { const i = $('#pwIn'); if (i) i.focus(); }, 50);        // the prompt may be gone by then (Back, another file)
   $('#pwForm').onsubmit = async e => {
     e.preventDefault(); const pw = $('#pwIn').value, had = me.arc; if (!pw) return;
@@ -3763,7 +3828,7 @@ function renderArchive(me){
   const a = me.arc; me.arcList = {}; let node = a.tree;          // arcList: this drawing of the list, which a slow entry belongs to
   for (const d of a.folder) node = node.dirs.get(d) || node;
   const total = a.files.length, bytes = a.files.reduce((s2, f) => s2 + (f.size || 0), 0);
-  setMeta(me, T('{n} ta fayl', { n: total }));
+  setMeta(me, K('{n} ta fayl', { n: total }));
   const dirs = [...node.dirs.entries()].sort((x, y) => x[0].localeCompare(y[0], undefined, { numeric: true }));
   const files = node.files.slice().sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
   const crumbs = [a.name, ...a.folder].map((c, i, arr) => `<button data-up="${i}"${i === arr.length - 1 ? ' aria-current="location"' : ''}>${esc(c)}</button>`).join('<span class="sep">›</span>');
@@ -3778,7 +3843,7 @@ function renderArchive(me){
     if (li.dataset.dir != null) { a.folder = [...a.folder, li.dataset.dir]; renderArchive(me); return; }
     const f = files[+li.dataset.file]; if (!f) return;
     // a "zip bomb" entry would exhaust memory; very large entries are not unpacked inside the app
-    if (f.size > ENTRY_LIMIT) { toast(T('Fayl juda katta: uni arxiv içida oçib bölmaydi. Arxivni boşqa ilovada oçing.')); return; }
+    if (f.size > ENTRY_LIMIT) { toast(K('Fayl juda katta: uni arxiv içida oçib bölmaydi. Arxivni boşqa ilovada oçing.')); return; }
     a.scroll = vbody.scrollTop; const list = me.arcList;
     loading(T('Arxivdan çiqarilmoqda…'));
     let blob;
@@ -3788,7 +3853,7 @@ function renderArchive(me){
       if (me.arcList !== list) { if (text) arcToast(text); return; }          // Back to the list, or another row: only said
       if (asksPassword(a, err)) { me.arcPath = [entryKey(a, f)]; askArchivePassword(me, text, f); reportOpen(); return; }          // then the file itself opens
       if (!text) console.error(err);
-      logOpenErr('archive.extract', err); renderArchive(me); if (text) arcToast(text); else toast(T('Bu faylni arxivdan çiqarib bölmadi.')); return;
+      logOpenErr('archive.extract', err); renderArchive(me); if (text) arcToast(text); else toast(K('Bu faylni arxivdan çiqarib bölmadi.')); return;
     }
     if (cur !== me || me.arcList !== list) return;
     STACK.push({ f: stripped(me), arc: a });
@@ -3808,7 +3873,7 @@ function viewUnknown(me, msg){
   if (cur !== me) return null;
   const d = me.d;
   const text = msg === 'codec' || (msg && /codec/.test(msg)) ? T('Bu audio yoki videoni içki pleyer öqiy olmadi.') : msg;
-  vfoot.hidden = true; vfoot.innerHTML = '';
+  vfoot.hidden = true; vfoot.innerHTML = ''; me.foot = me.read = null; factsChanged();
   vbody.innerHTML = `<div class="gut"><div class="info-card"><span class="tag" style="--fc:${famColor(d.fam)}">${esc(tagFor(d))}</span><b>${esc(me.name.split('/').pop())}</b><p>${esc(text || T('Bu turdagi faylni içida körsatib bölmaydi.'))}${me.size ? '<br>' + fmtSize(me.size) : ''}</p><div class="acts">${NATIVE && me.token ? `<button class="btn primary" id="uWith">${svgI(IC.ext)}Boşqa ilovada oçiş</button><button class="btn" id="uShare">${svgI(IC.share)}Ulaşiş</button>` : ''}</div></div></div>`;
   if (NATIVE && NATIVE.playMedia && me.token && /^(video|audio)$/.test(me.d.kind)) {
     const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'Telefon pleyerida oçiş'; b.onclick = () => NATIVE.playMedia(me.token);
@@ -3820,7 +3885,7 @@ function viewUnknown(me, msg){
   if (s) s.onclick = () => NATIVE.share(me.token);
   return null;
 }
-VIEW.image = (orig => async function(me){ try { return await orig(me); } catch (e) { here(me); if (!/HEIC/.test(e.message)) logErr('image.open', e); $('#viewer').classList.remove('photo'); syncBars(); return viewUnknown(me, /HEIC/.test(e.message) ? 'HEIC rasm formatini bu yerda körsatib bölmaydi. «Boşqa ilovada oçiş»ni tanlang.' : 'Rasmni oçib bölmadi.'); } })(VIEW.image);
+VIEW.image = (orig => async function(me){ try { return await orig(me); } catch (e) { here(me); if (!/HEIC/.test(e.message)) logErr('image.open', e); me.isPhoto = false; $('#viewer').classList.remove('photo'); syncBars(); return viewUnknown(me, /HEIC/.test(e.message) ? 'HEIC rasm formatini bu yerda körsatib bölmaydi. «Boşqa ilovada oçiş»ni tanlang.' : 'Rasmni oçib bölmadi.'); } })(VIEW.image);
 VIEW.video = (orig => async function(me){ try { return await orig(me); } catch { return viewUnknown(me, 'codec'); } })(VIEW.video);
 VIEW.audio = (orig => async function(me){ try { return await orig(me); } catch { return viewUnknown(me, 'codec'); } })(VIEW.audio);
 
@@ -3892,10 +3957,10 @@ function openDiag(){
     else if (a.dataset.a === 'clear') {
       if (window.BitikErr) BitikErr.clear();
       try { NATIVE && NATIVE.diagClear && NATIVE.diagClear(); } catch (err) { logErr('bridge.diagClear', err); }
-      render(); toast(T('Jurnal tozalandi'));
+      render(); toast(K('Jurnal tozalandi'));
     } else if (a.dataset.a === 'copy') {
       const all = sync === undefined ? text : text + '\n\n' + syncText(sync);          // all that the sheet says
-      const ok = () => toast(T('Nusxa olindi')), fail = () => toast(T('Nusxa olib bölmadi'));
+      const ok = () => toast(K('Nusxa olindi')), fail = () => toast(K('Nusxa olib bölmadi'));
       if (NATIVE && NATIVE.copy) { try { NATIVE.copy(all); ok(); return; } catch (err) { logErr('bridge.copy', err); } }
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(all).then(ok, err => { logErr('diag.clipboard', err); fail(); });
       else fail();
@@ -3927,7 +3992,7 @@ function tellFront(shown){
   try {
     if (shown) { NATIVE.documentIsShown(); return; }
     const u = lastUndo, left = u ? Math.round(u.end - performance.now()) : 0; lastUndo = null;
-    if (left > 0) { clearTimeout(toastT); const t = $('.toast'); if (t) t.hidden = true; }
+    if (left > 0) { clearTimeout(toastT); const t = $('.toast'); if (t) t.hidden = true; if (BARS) BARS.dropUndo(); }
     NATIVE.homeIsWanted(left > 0 ? JSON.stringify({ r: JSON.stringify(u.e), i: u.i, left }) : '');
   } catch (e) { logErr('bridge.front', e); }
 }
@@ -3997,7 +4062,7 @@ async function reopenEntry(me, path, way){
     if (cur !== me) return null;
     a.folder = folder;
     if (asksPassword(a, err)) { me.arcPath = way; askArchivePassword(me, arcErrorText(err), e); reportOpen(); }
-    else { logOpenErr('restore.extract', err); me.arcNote = true; renderArchive(me); const text = entryError(a, err); if (text) arcToast(text); else toast(T('Bu faylni arxivdan çiqarib bölmadi.')); }
+    else { logOpenErr('restore.extract', err); me.arcNote = true; renderArchive(me); const text = entryError(a, err); if (text) arcToast(text); else toast(K('Bu faylni arxivdan çiqarib bölmadi.')); }
     return null;
   }
   if (cur !== me) return null;

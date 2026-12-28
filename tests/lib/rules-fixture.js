@@ -27,13 +27,13 @@ function load(src, lang, clock) {
     block('const FAM = {', '};'), line('const EXT ='), line('const reg ='), ...page.split('\n').filter(l => l.startsWith("reg('")), block('const MIME = [', '];'), line('const KIND_FAM ='), line('const extOf ='),
     block('function detect('), line('const tagFor ='), line('const esc ='), line('const fmtSize ='), line('const BAD ='), block('function stored('), block('function store('), line('const RKEY ='), line('const TEMP_SOURCE ='), line('const isTempFile ='), line('const loadRecent ='), line('const saveRecent ='), line('function addRecent('),
     line('const WEEKDAYS ='), block('function dayLabel('), block('function recentMeta('), line('const thumbKey ='), line('const tint ='), line('const hhmm ='), line('const STAR_S ='), line('const WARN ='), block('function rowHtml('),
-    line("let homeQ = "), line('const nameHit ='), line('let recentShown ='), block('function renderRecent('), line('const FKEY ='), line('const loadFav ='), line('const favOf ='), line('const baseName ='), line('const favLabel ='), line('const TITLE_MAX ='), line('const cleanTitle ='),
+    line("let homeQ = "), line('const nameHit ='), line('let recentShown ='), block('function renderRecent('), line('const FKEY ='), line('const loadFav ='), line('const favOf ='), line('const baseName ='), line('const shownName ='), line('const favLabel ='), line('const TITLE_MAX ='), line('const cleanTitle ='),
     line('const GKEY ='), line('const folderOf ='), line('const FAV_FOLD ='), block('function renderFav('), line('const PKEY ='), line('const posKey ='), line('const loadPos ='), line('const NBSP ='), block('function foldText('),
     // the two lines of savePos() that forget the oldest places; the rest of it measures the screen
     'function forgetPos(all){', line('  const keys = Object.keys(all);'), line('  if (keys.length > POS_MAX)'), 'return all; }',
     'const thumbs = (() => { let A = null;', tline('const MAX_N ='), tline('const GRACE ='), tline('const keyOf ='), tblock('function evict('), tblock('function allowed('),
     'return { MAX_N, GRACE, evict, allowed: () => { A = { favs: loadFav, recents: loadRecent, kind: (n, m) => detect(n, m).kind }; return allowed(); } }; })();',
-    'window.api = { FAM, EXT, detect, tagFor, fmtSize, isTempFile, folderOf, addRecent, dayLabel, hhmm, baseName, cleanTitle, posKey, foldText, forgetPos, thumbs, TITLE_MAX, POS_MAX, FAV_FOLD, search: q => { homeQ = foldText(q.trim()); }, renderRecent, renderFav };'
+    'window.api = { FAM, EXT, detect, tagFor, fmtSize, isTempFile, folderOf, addRecent, dayLabel, hhmm, baseName, shownName, cleanTitle, posKey, foldText, forgetPos, thumbs, TITLE_MAX, POS_MAX, FAV_FOLD, search: q => { homeQ = foldText(q.trim()); }, renderRecent, renderFav };'
   ].join('\n'), ctx);
   const set = lists => { for (const [k, v] of Object.entries({ 'bitik.recent.v1': lists.recent, 'bitik.fav.v1': lists.favs, 'bitik.pos.v1': lists.pos })) values.set(k, JSON.stringify(v)); };
   return { api: ctx.api, set, html: sel => node(sel).innerHTML, recentUris: () => JSON.parse(values.get('bitik.recent.v1')).map(r => r.uri) };
@@ -47,12 +47,12 @@ function inZone(zone, f) {
 
 /* ---------- the data ---------- */
 const NAMES = ['a.pdf', 'Hisobot 2026.PDF', 'arxiv.tar.gz', 'nom', 'a.', '.env', '.a.b', 'a.çç', 'a.b c', 'a.7z', '', ' ', '/', 'papka/ichki/hujjat.docx', 'papka.x/nom', 'a.b/', '..', '...pdf', 'Oʻzbek O‘g’il`´ ŞAHAR', 'ҲИСОБОТ Ü.xlsx', 'İSTANBUL ΣΑΣ', 'a\u00a0b',
-  'x.constructor', 'x.__proto__', 'a.pdf\n', 'a\u0000.pdf', 'gpj.\u202Eexe.jpg', 'a.PDF ', 'kesik \ud83d', '😀.png', 'x.' + 'e'.repeat(300), 'n'.repeat(3000) + '.docx', '<img src=x>.html', '"&\'.txt', 'a.ſql', 'a.\u212Bt'];
+  'x.constructor', 'x.__proto__', 'a.pdf\n', 'a\u0000.pdf', 'gpj.\u202Eexe.jpg', 'a\u202a\u202b\u202c\u202d\u2066\u2067\u2068\u2069\u200e\u200f\u061cb\u0085c\u2028d\u2029e\u009ff\u200bg.pdf', 'a.PDF ', 'kesik \ud83d', '😀.png', 'x.' + 'e'.repeat(300), 'n'.repeat(3000) + '.docx', '<img src=x>.html', '"&\'.txt', 'a.ſql', 'a.\u212Bt'];
 const MIMES = ['', 'application/pdf', 'APPLICATION/PDF', 'application/zip', 'application/vnd.rar', 'application/x-7z-compressed', 'application/x-tar', 'application/gzip', 'application/x-bzip2', 'application/x-xz', 'application/x-compress', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/msword', 'application/rtf', 'text/rtf', 'application/vnd.oasis.opendocument.text', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel', 'application/vnd.oasis.opendocument.spreadsheet', 'text/csv', 'text/tab-separated-values', 'text/comma-separated-values',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/vnd.ms-powerpoint', 'application/vnd.oasis.opendocument.presentation', 'text/html', 'application/xhtml+xml', 'application/json', 'text/plain', 'image/png', 'image/svg+xml', 'ximage/png', 'video/mp4', 'audio/mpeg', 'application/octet-stream', '*/*', 'opendocumentXtext', 'textXhtml'];
 const SIZES = [null, -1, 0, 1, 1023, 1024, 1075, 1076, 1126, 1127, 10188, 10189, 10239, 10240, 10752, 11776, 82944, 1048575, 1048576, 2516582, 10433331, 10433332, 1073741823, 1073741824, 5e12, 9007199254740991];
-const TITLES = [['', 'a.pdf'], ['  ', 'a.pdf'], ['a', 'a.pdf'], [' a ', 'x/a.pdf'], ['A', 'a.pdf'], ['a.pdf', 'a.pdf'], ['Ijara  \t\n şartnomasi ', 'a.pdf'], ['\ufeffa\u00a0\u3000b\u2028', 'b.pdf'], ['\u001ca\u0085b\u200b', 'b.pdf'], ['x'.repeat(80), 'a'], ['x'.repeat(81), 'a'], ['x'.repeat(79) + ' y', 'a'], ['x'.repeat(79) + '😀', 'a'], [' '.repeat(100) + 'y', 'a'], ['x'.repeat(80) + 'z', 'x'.repeat(80) + '.pdf'], ['env', '.env'], ['.env', '.env']];
+const TITLES = [['', 'a.pdf'], ['  ', 'a.pdf'], ['a', 'a.pdf'], [' a ', 'x/a.pdf'], ['A', 'a.pdf'], ['a.pdf', 'a.pdf'], ['Ijara  \t\n şartnomasi ', 'a.pdf'], ['\ufeffa\u00a0\u3000b\u2028', 'b.pdf'], ['\u001ca\u0085b\u200b', 'b.pdf'], ['x'.repeat(80), 'a'], ['x'.repeat(81), 'a'], ['x'.repeat(79) + ' y', 'a'], ['x'.repeat(79) + '😀', 'a'], [' '.repeat(100) + 'y', 'a'], ['x'.repeat(80) + 'z', 'x'.repeat(80) + '.pdf'], ['gpj.exe', 'gpj.\u202Eexe.jpg'], ['env', '.env'], ['.env', '.env']];
 const URIS = ['', 'content://d/1', 'content://org.telegram.messenger.provider/media/1.pdf', 'CONTENT://Org.TELEGRAM.x/2', 'content://uz.bitik.muharrir.fav/00/a.pdf', 'content://org.challegram/3', 'content://org.nekogram.x/4', 'content://it.nekox/5', 'content://org.telegram.plus.messenger/6', 'content://com.plusXmessenger/6',
   'content://docs/telegram/7', 'file:///telegram/8', 'content://uz.bitik.muharrir/9', ' content://org.telegram/10', 'x\ncontent://org.telegram/11'];
 const KEYS = [['a.pdf', 5, null], ['a.pdf', 0, ''], ['a.pdf', null, null], ['a.pdf', -1, null], ['x.docx', 7, 'arxiv.zip'], ['p/x.docx', 7, 'arxiv.TGZ'], ['x.docx', 7, 'a.tgz/b.tgz'], ['x', 7, 'a.tgzz'], ['a|b', 1, null], ['', 1, null]];
@@ -89,7 +89,7 @@ const SETS = {
 const QUERIES = ['', '   ', ' şartnoma ', 'ikkinçi', 'keyingi', '5287', "o'QUV", 'oʻquv', 'O‘QUV', 'ҳисоб', 'ҲИСОБ', '%_', '%', 'yöq', 'telegram', 'pdf', 'PDF', '\ufeffpdf\ufeff', '\u00a0pdf\u3000', '\u001cpdf', '\u0085pdf', '\u2028pdf', '\u200bpdf', 'şahar', 'SHAHAR', 'shahar ş', 'nom', '{n}', '<b>', '.', '\u0000'];
 
 const esc = v => v === null || v === undefined ? '\\N' : String(v).replace(/[\\\t\n\r]/g, c => ({ '\\': '\\\\', '\t': '\\t', '\n': '\\n', '\r': '\\r' }[c]))
-  .replace(/[\u0000-\u001f\u007f-\u00a0\u200b-\u200f\u2028-\u202f\u3000\ufeff\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+  .replace(/[\u0000-\u001f\u007f-\u00a0\u200b-\u200f\u2028-\u202f\u061c\u2066-\u2069\u3000\ufeff\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
 const unhtml = s => s.replace(/&(amp|lt|gt|quot);/g, (m, n) => ({ amp: '&', lt: '<', gt: '>', quot: '"' }[n]));
 
 /* what stands in the lists, read back from the HTML the page made: a heading, then "number, star | type | name | second line | time";
@@ -113,7 +113,7 @@ function build(src = sources()) {
   const type = (n, m) => { const d = api.detect(n, m); add('type', n, m, d.kind, d.fam, d.ext, api.tagFor(d)); };
   Object.keys(api.EXT).forEach(e => type('x.' + e, 'image/png')); NAMES.forEach(n => type(n, '')); MIMES.forEach(m => type('nom', m));
   SIZES.forEach(n => add('size', n, api.fmtSize(n === null ? undefined : n)));
-  NAMES.forEach(n => { add('fold', n, api.foldText(n)); add('base', n, api.baseName(n)); });
+  NAMES.forEach(n => { add('fold', n, api.foldText(n)); add('base', n, api.baseName(n)); add('shown', n, api.shownName(n)); });
   // every letter of the alphabets a file name here is written in
   for (let i = 0; i < 0x580; i += 64) { const s = Array.from({ length: 64 }, (_, k) => String.fromCharCode(i + k)).join('-'); add('fold', s, api.foldText(s)); }
   TITLES.forEach(([t, n]) => add('title', t, n, api.cleanTitle(t, n) || null));

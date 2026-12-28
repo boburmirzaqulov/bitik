@@ -143,7 +143,7 @@ test('the web pictures are taken only from assets/ that were built from the pres
   const matches = () => fresh.assetsMatchWeb(ASSETS, root), after = (f, change) => { const p = path.join(root, 'web', f), was = fs.readFileSync(p, 'utf8'), now = change(was); assert.notEqual(now, was, f); fs.writeFileSync(p, now); const yes = matches(); fs.writeFileSync(p, was); return yes; };
   try {
     assert.ok(matches(), 'after "bash build.sh --assets" they match: if they do not, run it');
-    for (const f of ['theme.js', 'textsize.js', 'thumbs.js', 'safe.js', 'errlog.js', 'i18n-dict.js', 'i18n-core.js']) assert.ok(!after(f, s => s + '\nvoid 0;\n'), f);
+    for (const f of ['theme.js', 'textsize.js', 'thumbs.js', 'viewerbars.js', 'safe.js', 'errlog.js', 'i18n-dict.js', 'i18n-core.js']) assert.ok(!after(f, s => s + '\nvoid 0;\n'), f);
     assert.ok(!after('index.html', s => s.replace('</style>', '.x { color: red; }\n</style>')), 'a style'); assert.ok(!after('index.html', s => s.replace("'use strict';", "'use strict'; void 0;")), 'a script');
     assert.ok(after('safe.js', s => s.replace(/\n$/, ' // a comment is in no asset\n')) && after('index.html', s => s.replace("'use strict';", "'use strict'; /* nor here */")), 'a comment');
   } finally { fs.rmSync(root, { recursive: true }); }

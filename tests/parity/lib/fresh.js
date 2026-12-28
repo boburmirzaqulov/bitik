@@ -48,9 +48,9 @@ function staleNative(file, root = ROOT) {
     security policy; blanks are not compared where it does. A change of a comment alone changes no asset, so it does not count. */
 function assetsMatchWeb(assets, root = ROOT) {
   const read = f => fs.readFileSync(f, 'utf8'), version = /VERSION_NAME=(\S+)/.exec(read(path.join(root, 'version.properties')))[1], bare = s => s.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/__VERSION__/g, version).replace(/\s+/g, '');
-  const names = ['index.html', 'errlog.js', 'theme.js', 'textsize.js', 'thumbs.js', 'safe.js', 'i18n-dict.js', 'i18n-core.js'], bared = blank(Object.fromEntries(names.map(f => [f, read(path.join(root, 'web', f))])));
+  const names = ['index.html', 'errlog.js', 'theme.js', 'textsize.js', 'thumbs.js', 'viewerbars.js', 'safe.js', 'i18n-dict.js', 'i18n-core.js'], bared = blank(Object.fromEntries(names.map(f => [f, read(path.join(root, 'web', f))])));
   const web = f => bared[f], built = f => read(path.join(assets, f));
-  return bare(web('index.html')) === bare(built('index.html')) && bare(web('errlog.js')) === bare(built('errlog.js')) && ['theme.js', 'textsize.js', 'thumbs.js', 'safe.js'].every(f => web(f) === built(f)) && bare(web('i18n-dict.js') + web('i18n-core.js')) === bare(built('i18n.js'));
+  return bare(web('index.html')) === bare(built('index.html')) && bare(web('errlog.js')) === bare(built('errlog.js')) && ['theme.js', 'textsize.js', 'thumbs.js', 'viewerbars.js', 'safe.js'].every(f => web(f) === built(f)) && bare(web('i18n-dict.js') + web('i18n-core.js')) === bare(built('i18n.js'));
 }
 
 module.exports = { ROOT, hashOf, webHash, nativeHash, fileHash, writeStamp, staleNative, assetsMatchWeb };
