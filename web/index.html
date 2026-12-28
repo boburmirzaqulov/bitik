@@ -1326,6 +1326,7 @@ $('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.ta
 window.bitikPicked = json => {
   if (!json) return;
   const f = typeof json === 'string' ? JSON.parse(json) : json;
+  takeCell();
   if (!cur || !cur.dirty) { openFile(f); return; }
   /* The table stays the open document until the question is answered, and the phone hears so: it has covered the page for the new file, and what it would show again
      after a restart is the table. Of the new file nothing has been read or noted yet. */
@@ -1373,10 +1374,13 @@ async function getBuf(me){
 /* The table on the screen has changes that are in no file. then: what was to happen, once they are saved or given up. */
 function askUnsaved(then){
   const me = cur;
-  return dialog('Jadvaldagi özgarişlar saqlanmagan.', [['Saqlaş', 'primary', () => me.save(then)], ['Saqlamasdan çiqiş', '', then], ['Bekor qiliş', '', null]]);
+  dialog('Jadvaldagi özgarişlar saqlanmagan.', [['Saqlaş', 'primary', () => me.save(then)], ['Saqlamasdan çiqiş', '', then], ['Bekor qiliş', '', null]]);
+  dlgEl.then = then;          // a save that is still being written may answer the question by itself (bitikSaved)
 }
+/* What is typed in a cell and not yet confirmed is a change like any other: it goes into the table before anybody asks whether there are changes, or writes them. */
+const takeCell = () => { if (cur && cur.takeCell) cur.takeCell(); };
 function closeViewer(force){
-  savePos();
+  savePos(); if (!force) takeCell();
   if (!force && cur && cur.dirty) return askUnsaved(() => closeViewer(true));
   closeFind(); closeViewerOverlays();
   if (!STACK.length) setFull(false);          // back in an archive keeps full screen; leaving the viewer does not
@@ -3032,27 +3036,30 @@ function showWorkbook(me, wb, enc){
     if (!editing) { cellbar.innerHTML = `<b>${selAddr}</b><span>${esc(cell ? (cell.f ? '=' + cell.f + '  →  ' : '') + cellText(cell, wb.__preferW) : '')}</span>`; return; }
     cellbar.innerHTML = `<b>${selAddr}</b><input id="cellIn" type="text" enterkeyhint="next" autocomplete="off" aria-label="${selAddr} qiymati"><button class="ok" id="cellOk">OK</button>`;
     const inp = $('#cellIn'); inp.value = rawOf(cell); inp.focus(); inp.select();
+    const before = inp.value;          // what the field made of it: it has no line breaks, and a cell that was only selected must not lose its own
     const commit = move => {
-      const before = rawOf(wb.Sheets[names[si]][selAddr]);
       if (inp.value !== before) { setCell(selAddr, inp.value); td.textContent = cellText(wb.Sheets[names[si]][selAddr] || { t: 's', v: '' }, false); td.classList.add('ed'); }
       if (move) { const p = XLSX.utils.decode_cell(selAddr); const nx = szin.querySelector(`td[data-a="${colName(p.c)}${p.r + 2}"]`); if (nx) { select(nx); nx.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return; } }
       select(null);
     };
     inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); commit(true); } if (e.key === 'Escape') select(null); };
     $('#cellOk').onclick = () => commit(false);
+    me.takeCell = () => { if (selAddr && inp.isConnected) commit(false); };          // Escape alone gives up what was typed
   }
-  sw.addEventListener('click', e => { const td = e.target.closest('td[data-a]'); select(td || null); });
-  vfoot.onclick = e => { const b = e.target.closest('[data-i]'); if (b) { select(null); show(+b.dataset.i); } };
+  sw.addEventListener('click', e => { const td = e.target.closest('td[data-a]'); takeCell(); select(td || null); });
+  vfoot.onclick = e => { const b = e.target.closest('[data-i]'); if (b) { takeCell(); select(null); show(+b.dataset.i); } };
 
   async function save(then){
+    takeCell();
     const isCsv = me.d.kind === 'csv';
     const base = me.name.split('/').pop().replace(/\.[^.]+$/, ''), outName = base + (isCsv ? '.csv' : '.xlsx');
     let data, mime;
     if (isCsv) { data = new Blob(['﻿' + XLSX.utils.sheet_to_csv(wb.Sheets[names[0]], { FS: /;/.test(XLSX.utils.sheet_to_csv(wb.Sheets[names[0]]).split('\n')[0]) ? ';' : ',' })], { type: 'text/csv' }); mime = 'text/csv'; }
     else { data = new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true })]); mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; }
-    saves.push({ me, edits: me.edits, then });
-    if (NATIVE) { const b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(data); }); NATIVE.saveFile(outName, mime, b64); }
-    else { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = outName; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); window.bitikSaved(true, outName); }
+    if (then) plan = { me, then };
+    const entry = { me, edits: me.edits };
+    if (NATIVE) await toPhone(data, outName, mime, entry);
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = outName; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); saves.push(entry); window.bitikSaved(true, outName); }
   }
   function startEdit(){
     if (editing) { save(false); return; }
@@ -3065,6 +3072,7 @@ function showWorkbook(me, wb, enc){
     show(si, true);
   }
   function stopEdit(){
+    takeCell();
     const done = () => { if (cur !== me) return; editing = false; $('#editBtn').classList.remove('on'); $('#editLbl').textContent = 'Tahrirlaş'; sw.classList.remove('editing'); if (editbar) { editbar.remove(); editbar = null; } select(null); show(si, true); };
     if (me.dirty) return dialog('Özgarişlar saqlanmagan.', [['Saqlaş', 'primary', () => save(false).then(done)], ['Saqlamasdan tugatiş', '', () => { me.dirty = false; reloadOriginal(); done(); }], ['Bekor qiliş', '', null]]);
     done();
@@ -3075,17 +3083,32 @@ function showWorkbook(me, wb, enc){
   show(0);
   return () => { cellbar.remove(); if (editbar) editbar.remove(); };
 }
-/* The saves that the phone has not answered yet: { me, edits, then }. The table can be changed while its file is being written, so an answer is about the changes there
-   were when it was saved: with more of them the table still has unsaved ones, and stays. The answer does not say which save it is about. With several under way it is
-   taken for the oldest, which had the fewest changes: at worst the question is asked once more. */
-const saves = [];
+/* Files on their way to the phone's storage: { me, edits } for a table, {} for a copy of a file. The table can be changed while its file is being written, so an answer is
+   about the changes there were when it was saved. The answers do not say which save they are about, so the saves are kept until all of them are answered: the table
+   counts as saved when every one of them has all its changes and one went well, or when they all went well and one has them. At worst the question is asked once more.
+   plan: { me, then }, what comes after the save of that table: the newest wish of the user. */
+const saves = []; let answers = 0, failed = false, plan = null;
 window.bitikSaved = (ok, name) => {
   toast(ok ? `«${name}» saqlandi` : 'Saqlaş bekor qilindi');
-  const s = saves[0], only = saves.length === 1; saves.pop();
-  if (!ok || !s || cur !== s.me || s.me.edits !== s.edits) return;
-  s.me.dirty = false; if (!$('#editBtn').classList.contains('on')) $('#editLbl').textContent = 'Tahrirlaş';
-  if (only && s.then) s.then();
+  const mine = plan && plan.me === cur;
+  if (ok && mine) takeCell();          // the table is about to be left
+  const last = ++answers >= saves.length, has = s => !!cur && s.me === cur && s.edits === cur.edits;
+  if (!ok) failed = true;
+  const saved = last && !failed ? saves.some(has) : ok && saves.length > 0 && saves.every(has);
+  const next = dlgEl && dlgEl.then || mine && plan.then;          // the question about a newer file is answered by this: nothing is unsaved any more
+  if (last) { saves.length = answers = 0; failed = false; plan = null; }
+  if (!saved) return;
+  cur.dirty = false; if (!$('#editBtn').classList.contains('on')) $('#editLbl').textContent = 'Tahrirlaş';
+  if (last && next) { if (dlgEl && dlgEl.then) closeDlg(); next(); }
 };
+/** Hands a file to the phone. Every save gets an answer, also one that did not get there: without it the next answers would be taken for this one's. */
+async function toPhone(blob, name, mime, entry){
+  saves.push(entry);
+  try {
+    const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+    NATIVE.saveFile(name, mime, b64);
+  } catch (e) { logErr('bridge.saveFile', e); window.bitikSaved(false, name); }
+}
 
 /* ---------- text, JSON, code ---------- */
 function jsonPretty(src){
@@ -3364,7 +3387,7 @@ const TWICE_LIMIT = 64 * 1024 * 1024;          // all files of an archive at onc
 async function saveBlob(blob, name){
   if (blob.size > SAVE_LIMIT) { toast(T('Fayl juda katta: uni arxivdan saqlab bölmaydi.')); return; }
   const mime = MIME_OF[extOf(name)] || 'application/octet-stream';
-  if (NATIVE) { const b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.readAsDataURL(blob); }); NATIVE.saveFile(name, mime, b64); }
+  if (NATIVE) await toPhone(blob, name, mime, {});
   else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
 }
 const MIME_OF = { __proto__: null, pdf:'application/pdf', docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc:'application/msword', xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls:'application/vnd.ms-excel', pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation', ppt:'application/vnd.ms-powerpoint', txt:'text/plain', csv:'text/csv', html:'text/html', json:'application/json', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', mp4:'video/mp4', mp3:'audio/mpeg', zip:'application/zip', rar:'application/vnd.rar' };
@@ -3893,7 +3916,7 @@ function tellFront(shown){
 }
 /* The user went back before the document was here: it is closed again, and nothing of it is left. */
 /* Back came before the page had said what it shows. A table with unsaved changes is not thrown away for that: it stays here, and is asked about when the next file comes. */
-window.bitikHome = () => { if (cur && cur.dirty) { closeDlg(); return; } clearStack(); if (cur) cur.fromPicker = false; if (!$('#viewer').hidden) closeViewer(true); };
+window.bitikHome = () => { takeCell(); if (cur && cur.dirty) { closeDlg(); return; } clearStack(); if (cur) cur.fromPicker = false; if (!$('#viewer').hidden) closeViewer(true); };
 /* May the app do without this page, to give its memory back? Only when nothing is open and nothing is on its way. */
 /* The web home page had paid for a part of the first document before anybody tapped one: the letters were loaded, something had been drawn. Behind a native home page
    nothing is, and the first PDF took a second longer. So the page gets ready while that home page is at rest (WarmUp.kt says when): once with an empty sheet, which nobody

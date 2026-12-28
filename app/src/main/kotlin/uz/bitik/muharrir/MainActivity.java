@@ -625,7 +625,7 @@ public class MainActivity extends ComponentActivity {
         }
     }
 
-    private void notifySaved(boolean ok, String name) {
+    void notifySaved(boolean ok, String name) {
         host.page.tell("window.bitikSaved && window.bitikSaved(" + ok + "," + JSONObject.quote(name == null ? "" : name) + ")");
     }
 

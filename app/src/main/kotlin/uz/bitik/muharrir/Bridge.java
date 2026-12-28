@@ -433,6 +433,7 @@ final class Bridge {
             try { screen.startActivityForResult(i, MainActivity.REQ_SAVE); }
             catch (ActivityNotFoundException e) {
                 screen.pendingBytes = null;
+                screen.notifySaved(false, name);          // the page waits for an answer to every save
                 Toast.makeText(screen, I18n.t(screen, "save_fail"), Toast.LENGTH_LONG).show();
             }
         });

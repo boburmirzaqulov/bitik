@@ -103,3 +103,64 @@ test('and on a table that another app sent, Back still leads there', { timeout: 
   const t = await changed({ file: ['jadval.csv', table('olma'), { external: true }] }); await t.page.click('#editDone'); await t.press('Saqlamasdan tugatiş'); await t.page.waitForTimeout(100); await t.settled(); await t.said();
   await t.back(); assert.ok((await t.said()).some(x => x[0] === 'finishView')); await end(t);
 });
+
+const type = async (t, v) => { await t.page.click('td[data-a="B2"]'); await t.page.fill('#cellIn', v); }, gone = async t => { await t.page.waitForTimeout(100); return !await t.page.locator('#viewer').isVisible(); };
+/** The change to 7 is saved, and the table is still being edited. */
+const clean = async opts => { const t = await changed(opts); await t.page.click('#editBtn'); await t.written(1); await t.saved(true); return t; };
+test('a value typed in a cell and not confirmed with OK is a change like any other', { timeout: 120000 }, async () => {
+  const asks = { Back: t => t.back(), 'another file': t => t.give('yangi.txt', 'yangi hujjat'), 'the native home page': t => t.page.evaluate(() => window.bitikHome()).then(() => t.back()) };
+  for (const [how, go] of Object.entries(asks)) {
+    const t = await clean(); await type(t, '99'); await go(t); assert.equal(await t.asked(), 1, how); assert.equal(await t.cell(), '99', how);
+    await t.press('Saqlaş'); await t.written(2); assert.match((await t.files())[1], /olma[;,]99/, how); await end(t);
+  }
+  let t = await clean(); await type(t, '99'); await t.page.click('#editBtn'); await t.written(2); assert.match((await t.files())[1], /olma[;,]99/, 'the button'); await t.saved(true); await t.back(); assert.equal(await gone(t), true); await end(t);
+  t = await clean(); await type(t, '99'); await t.page.click('#editDone'); assert.equal(await t.page.locator('.dlg-back', { hasText: 'Özgarişlar saqlanmagan.' }).count(), 1, '"Tugatiş"'); await t.press('Saqlaş'); await t.written(2); assert.match((await t.files())[1], /olma[;,]99/); await end(t);
+  t = await clean(); await type(t, '99'); await t.page.click('td[data-a="A2"]'); assert.equal(await t.cell(), '99', 'another cell'); await t.back(); assert.equal(await t.asked(), 1); await end(t);
+});
+test('a cell that was only selected, or a value given up with Escape, is no change', { timeout: 60000 }, async () => {
+  const lines = 'ism;soni\n"olma\nqizil";5\n';          // the field cannot show the line break: that is no change either
+  for (const go of [t => t.back(), t => t.page.click('#editDone'), t => t.give('yangi.txt', 'yangi hujjat')]) {
+    const t = await clean({ file: ['jadval.csv', lines] }); await t.page.click('td[data-a="A2"]'); assert.equal(await t.page.inputValue('#cellIn'), 'olmaqizil');
+    await go(t); await t.page.waitForTimeout(100); assert.equal(await t.page.locator('.dlg-back').count(), 0); await end(t);
+  }
+  const t = await clean(); await type(t, '99'); await t.page.press('#cellIn', 'Escape'); assert.equal(await t.cell(), '7'); await t.back(); assert.equal(await t.asked(), 0); assert.equal(await gone(t), true); await end(t);
+});
+test('a value typed while the file is being written keeps the table on the screen', { timeout: 60000 }, async () => {
+  const t = await changed(); await t.back(); await t.press('Saqlaş'); await t.written(1); await type(t, '99'); await t.saved(true);
+  assert.equal(await gone(t), false); assert.equal(await t.cell(), '99'); await t.back(); assert.equal(await t.asked(), 1); await end(t);
+});
+
+test('a save that never reached the phone does not stand for the next answers', { timeout: 60000 }, async () => {
+  const t = await changed(); await t.page.evaluate(() => { const real = BitikAndroid.saveFile; BitikAndroid.saveFile = () => { BitikAndroid.saveFile = real; throw new Error('Java exception was raised during method invocation'); }; });
+  await t.back(); await t.press('Saqlaş'); await t.page.locator('.toast', { hasText: 'Saqlaş bekor qilindi' }).waitFor(); assert.equal(await gone(t), false);
+  await t.edit('8'); await t.back(); assert.equal(await t.asked(), 1); await t.press('Saqlaş'); await t.written(1); await t.saved(true); assert.equal(await gone(t), true, 'one save, one answer');
+  await end(t);
+});
+
+test('a file that came while the table was being saved is not lost to an older wish', { timeout: 120000 }, async () => {
+  const back = t => t.back(), other = t => t.give('ikki.txt', 'ikkinchi');
+  for (const first of [back, other]) {
+    let t = await changed(); await first(t); await t.press('Saqlaş'); await t.written(1); await t.give('uch.txt', 'uchinchi'); assert.equal(await t.asked(), 1);
+    await t.saved(true); await t.settled(); assert.equal(await t.name(), 'uch.txt', 'the save answers the question'); assert.equal(await t.asked(), 0); await end(t);
+    for (const answers of [[true, true], [false, true]]) {
+      t = await changed(); await first(t); await t.press('Saqlaş'); await t.written(1); await t.give('uch.txt', 'uchinchi'); await t.press('Saqlaş'); await t.written(2);
+      for (const ok of answers) await t.saved(ok); await t.settled(); assert.equal(await t.name(), 'uch.txt', 'saved twice: ' + answers); await end(t);
+    }
+  }
+  const t = await changed(); await other(t); await t.press('Saqlaş'); await t.written(1); await t.give('uch.txt', 'uchinchi'); await t.press('Bekor qiliş'); await t.saved(true); await t.settled(); assert.equal(await t.name(), 'ikki.txt', 'only the newer one was called off'); await end(t);
+});
+test('a wish of a table that was left does nothing to the next one', { timeout: 60000 }, async () => {
+  const t = await changed(); await t.back(); await t.press('Saqlaş'); await t.written(1); await t.give('nok.csv', table('nok')); await t.press('Saqlamasdan çiqiş'); await t.settled();
+  await t.page.click('#editBtn'); await t.edit('9'); await t.page.click('#editBtn'); await t.written(2); await t.saved(true); await t.saved(true); assert.equal(await gone(t), false); assert.equal(await t.name(), 'nok.csv');
+  await t.back(); assert.equal(await t.asked(), 0, 'both were written'); assert.equal(await gone(t), true); await end(t);
+});
+
+test('the answer to "Qurilmaga saqlaş" is not one about the table', { timeout: 60000 }, async () => {
+  for (const [answers, leaves] of [[[true, false], false], [[false, true], false], [[true, true], true]]) {
+    const t = await changed({ file: ['a.zip', zip([{ name: 'jadval.csv', data: table('olma') }])], open: t => t.page.locator('.arc-list li').first().click() });
+    await t.page.click('#moreBtn'); await t.page.click('.vs-row[data-row="save"]'); await t.written(1); assert.match((await t.files())[0], /olma;5/, 'the file as it came');
+    await t.back(); await t.press('Saqlaş'); await t.written(2); for (const ok of answers) await t.saved(ok); await t.page.waitForTimeout(100); await t.settled();
+    assert.equal(await t.name(), leaves ? 'a.zip' : 'jadval.csv', String(answers)); if (!leaves) { assert.equal(await t.cell(), '7'); await t.back(); assert.equal(await t.asked(), 1, 'the change is still an unsaved one'); }
+    await end(t);
+  }
+});
