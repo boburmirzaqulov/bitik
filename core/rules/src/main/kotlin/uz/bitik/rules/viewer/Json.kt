@@ -71,7 +71,7 @@ internal object Json {
                         'u' -> {
                             if (at + 4 > text.length) throw Bad()
                             var code = 0
-                            repeat(4) { val d = Character.digit(text[at++], 16); if (d < 0) throw Bad(); code = code * 16 + d }
+                            repeat(4) { val d = "0123456789abcdef".indexOf(text[at++].lowercaseChar()); if (d < 0) throw Bad(); code = code * 16 + d }
                             out.append(code.toChar())
                         }
                         else -> throw Bad()

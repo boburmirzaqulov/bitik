@@ -19,6 +19,8 @@ const val SHEETS_MAX = 1000
 const val META_MAX = 12
 const val ABOUT_MAX = 40
 const val PAGES_MAX = 1_000_000
+/** The highest whole number of JavaScript that has no neighbour which looks the same: no page counts further. */
+const val NUMBER_MAX = 9_007_199_254_740_991L
 /** The page stops counting here ("100000+"). */
 const val FOUND_MAX = 100_000
 /** What can be searched for at once. */

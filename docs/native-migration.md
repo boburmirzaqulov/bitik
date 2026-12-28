@@ -699,9 +699,9 @@ Hujjatga tegishli har birida `d` bor (`Long`): sahifa har ochgan hujjatiga berad
 | `pages` | sahifalar soni, boʻlmasa 0 |
 | `foot` | `null`, `{seg: [[id, yoqilgan]…]}` yoki `{tabs: [nom…], at}` |
 | `read` | `null` yoki `{mode, size, modes, busy, preview}`; `preview` — barmoqlar chimchilayotgandagi, hali qoʻllanmagan oʻlcham, boʻlmasa 0 |
-| `ask` | `null` yoki `{no, q, of}`; `no` — savolning raqami. `q: "unsaved"`, `of`: `"close"`, `"edit"` yoki `"open"` (saqlanmagan jadval ustidan boshqa fayl ochilmoqda: javobgacha ochiq hujjat — jadval, `d` ham oʻsha). `q: "formula"`, `of: ""`: katakda formula oxirigacha yozilmagan. Kutilayotgan saqlash tugasa yoki Home bosilsa, sahifa savolni oʻzi qaytarib oladi |
+| `ask` | `null` yoki `{no, q, of}`; `no` — savolning raqami. `q: "unsaved"`, `of`: `"close"`, `"edit"` yoki `"open"` (saqlanmagan jadval ustidan boshqa fayl ochilmoqda: javobgacha ochiq hujjat — jadval, `d` ham oʻsha). `q: "formula"`, `of: ""`: katakda formula oxirigacha yozilmagan. Kutilayotgan saqlash tugasa yoki `bitikHome()` ishlasa (Back sahifadan tezroq boʻlganda), sahifa savolni oʻzi qaytarib oladi |
 
-`documentIsShown`, `homeIsWanted`, `setBars` hozirgidek qoladi. `setOpenDoc` ham, lekin faqat tiklash uchun: menyudagi ishlar unga qaramaydi.
+`documentIsShown`, `homeIsWanted`, `setBars` hozirgidek qoladi. `setOpenDoc` ham: u tiklash uchun va, 3.14.1 dan, `OpenActivity` ga joʻnatilgan fayllarning qaysi biri koʻrinib turganini aytadi (`SentFiles`). Menyudagi ishlar unga qaramaydi.
 
 **Sahifaga** bitta funksiya: `window.bitikViewer(d, what, value)`; `d` hozirgi hujjat boʻlmasa, hech narsa qilmaydi va `false` qaytaradi (`room` va `undo` dan tashqari).
 
@@ -738,6 +738,9 @@ Qoidalar:
 1. Xabar kelgan sahifa hozirgisi emas (`isCurrent`) — tashlanadi; ekran oqimiga yetgandan keyin yana tekshiriladi.
 2. `d` koʻrsatilayotgandan kichik — tashlanadi. Katta boʻlsa — yangi hujjat: menyu, oyna, qidiruv yopiladi, yotqizilgan ekran qaytadi, sahifa belgisi yangidan boshlanadi. Toʻliq ekran `full` da nima boʻlsa, shu.
 3. `Front` `PAGE` da emas — holat saqlanadi, koʻrsatilmaydi. `closed()` holatni boʻshatadi va oxirgi `d` ni eslab qoladi: yopilgan hujjatning kechikkan faktlari tashlanadi.
+   **3.6 uchun ikki shart.** `closed()` faqat `homeIsWanted` dan chaqiriladi, ochilish paytida Back bosilganda emas: `bitikHome()` saqlanmagan jadvalni oʻsha `d` bilan qoldiradi, `closed()` dan keyin uning
+   keyingi savoli (`of: "open"`) tashlanib, yangi fayl hech qachon ochilmasdi. Faktlar uchun bitta «faqat oxirgisi» joyi boʻlsa, 6-hujjatning faktlari 5-ga atalgan `closed()` dan oʻzib ketib, u bilan yopilishi
+   mumkin: faktlar va `closed()` oʻz tartibida qoladi, faqat ketma-ket kelgan faktlar bir-birining oʻrnini oladi.
    `pageGone()` va boshqa sahifa boshlanishi (`pageStarted`) uni ham unutadi: yangi sahifaning sanogʻi kichikroq boʻlishi mumkin (soat orqaga surilgan boʻlsa).
 
 **Bu toʻsiqlar sahifaning oʻzi ikki hujjatni aralashtirsa yordam bermaydi**, 3.14.0 da ham aralashtirardi: sekin oʻqilayotgan fayldan qaytib, darrov PDF ochilsa, birinchi faylning koʻrsatuvchisi 2,5 soniya ichida

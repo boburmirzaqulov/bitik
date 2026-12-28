@@ -92,7 +92,7 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
 
     /** [facts]: from [ViewerFacts.read], which may take a while with a large workbook and is therefore called on the thread of the bridge. null: they could not be read. */
     fun facts(d: Long, facts: ViewerFacts?) {
-        if (d < least) return
+        if (d < least || d > NUMBER_MAX) return
         if (facts == null && d != oddFacts) { oddFacts = d; screen.odd(Odd.FACTS) }
         val isNew = d != state.d
         if (isNew) next(d) else if (facts == null) return          // the last good ones are of the same document
@@ -197,7 +197,12 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
 
     // ---------------------------------------------------------------- the page comes and goes
 
-    /** The document is closed. What the page still says of it is late. */
+    /**
+     * The document is closed. What the page still says of it is late.
+     *
+     * Only when the page itself has said that it shows none (`homeIsWanted`), never because the user has asked for it: a table with unsaved changes stays open then, under the same number,
+     * and its next question would be thrown away here.
+     */
     fun closed() { if (state.d != 0L) least = state.d + 1; empty() }
 
     /** The page is gone, or it begins anew; its numbers begin anew as well, and possibly lower: somebody may have set the clock back. */
@@ -308,10 +313,11 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
     fun openFind() {
         if (ViewerRow.FIND !in state.rows || state.window is Window.Question) return
         if (!all) return tell(Command.Row(ViewerRow.FIND.id))
+        state = state.copy(window = null)
         if (state.find == null) ask()
     }
 
-    /** Every letter; [search] follows when the fingers rest. */
+    /** Every letter; [search] follows when the fingers rest. By then a window may have been opened over the bar, and it stays: a question above all, for which the page waits. */
     fun type(text: String) { word = cut(text, WORD_MAX) }
     fun search() { if (state.find != null) ask() }
 
@@ -326,7 +332,7 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
     /** The find field has the focus, or not any more. */
     fun typing(on: Boolean) { if (on == isTyping || on && state.find == null) return; isTyping = on; tell(Command.Typing(on)) }
 
-    private fun ask() { state = state.copy(window = null, find = FindBar(++seq, word, null)); tell(Command.Find(seq, word)) }
+    private fun ask() { state = state.copy(find = FindBar(++seq, word, null)); tell(Command.Find(seq, word)) }
     private fun endFind() { typing(false); tell(Command.FindEnd) }
 
     // ---------------------------------------------------------------- the bar at the bottom, the reading view

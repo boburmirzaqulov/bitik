@@ -1,5 +1,7 @@
 package uz.bitik.rules.viewer
 
+import kotlin.math.roundToInt
+
 /** What the page is told: `window.bitikViewer(d, what, value)`. [value] is JavaScript. An example of each stands in tests/fixtures/viewer.tsv. */
 sealed class Command(val what: String, val value: String = "null") {
     /** The room that the bars take, in CSS pixels. For the page and not for a document: d is 0. [read]: what the reading buttons are higher than their usual line. */
@@ -34,6 +36,6 @@ sealed class Command(val what: String, val value: String = "null") {
 
 /** Hundredths of a pixel, and never 1.0E-5. */
 private fun short(px: Double): String {
-    val n = if (px.isFinite()) Math.round(px.coerceIn(0.0, 10_000.0) * 100) else 0
-    return if (n % 100 == 0L) "${n / 100}" else "${n / 100}.${"${n % 100}".padStart(2, '0').trimEnd('0')}"
+    val n = if (px.isFinite()) (px.coerceIn(0.0, 10_000.0) * 100).roundToInt() else 0
+    return if (n % 100 == 0) "${n / 100}" else "${n / 100}.${"${n % 100}".padStart(2, '0').trimEnd('0')}"
 }

@@ -113,6 +113,20 @@ class ViewerTest {
         viewer.started(); viewer.say(1, "Bunday yozuv yöq", "{}", "", 3000, false); did("odd WORDS")          // a page of its own, and possibly another fault
     }
 
+    /** The field searches by itself a moment after the last letter, whatever was opened meanwhile. */
+    @Test fun `a search that comes late closes no window`() {
+        viewer.facts(1, facts(more = ""","pages":3""")); viewer.openFind(); viewer.type("a"); viewer.openMenu(); viewer.search(); assertEquals(Window.Menu, state.window); viewer.closeWindow()
+        viewer.type("b"); viewer.facts(1, facts(more = ""","ask":{"no":1,"q":"unsaved","of":"close"}""")); did.clear()
+        viewer.search(); assertTrue(state.window is Window.Question && state.find?.asked == "b"); did("1 find {\"seq\":3,\"text\":\"b\"}")
+        viewer.back(); did("1 answer {\"no\":1,\"value\":\"keep\"}")
+        viewer.openMenu(); viewer.openFind(); assertNull(state.window, "Ctrl+F with the find bar open"); did()
+    }
+
+    @Test fun `a number that no page can count to is none`() {
+        for (d in listOf(Long.MIN_VALUE, -1, 0, NUMBER_MAX + 1, Long.MAX_VALUE)) { viewer.facts(d, facts()); assertEquals(0, state.d) }
+        viewer.facts(NUMBER_MAX, facts()); assertEquals(NUMBER_MAX, state.d); viewer.closed(); viewer.facts(NUMBER_MAX, facts()); assertEquals(0, state.d); viewer.started(); viewer.facts(1, facts()); assertEquals(1, state.d)
+    }
+
     @Test fun `nothing is left over for the next document or the next page`() {
         val asks = facts(more = ""","ask":{"no":1,"q":"unsaved","of":"close"}""")
         viewer.facts(1, asks); viewer.answer(Ask.Answer.DROP); viewer.facts(1, asks); assertNull(state.window)
@@ -236,6 +250,7 @@ class ViewerTest {
                         7 -> v.answer(Ask.Answer.entries.random(random)); 8 -> now.toast?.let { t -> v.undo(t.no) }; 9 -> v.sizes(); 10 -> v.touched(); 11 -> v.edit(); 12 -> v.leave(); else -> v.sheet(1)
                     }
                 }
+                (before.window as? Window.Question)?.let { ok("a question goes by an answer, by newer facts or with its document", now.window == it || it.ask.no in answered || now.facts !== before.facts || now.d != before.d) }
                 ok("the state that is shown is the one there is", now == v.state)
                 ok("the screen lies on its side, and the menu does not say so", isLying == now.isLandscape)
                 ok("the strip of the find bar", strip == if (now.find != null) now.d else 0L)
