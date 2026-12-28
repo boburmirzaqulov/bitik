@@ -516,7 +516,7 @@ function compare(W, N, sheet) {
       // outside the rounded corners of a piece with a shadow there is shadow, not fill
       const R = around0 && typeof sheet.spec.radius === 'number' ? Math.min(sheet.spec.radius * dpr, el.w / 2, el.h / 2) : 0, corner = R ? (x, y) => { const cx = Math.max(R - x, x - (el.w - R), 0), cy = Math.max(R - y, y - (el.h - R), 0); return cx * cx + cy * cy > (R - 2) ** 2; } : null;
       add(checkFills(W, N, el, declared, blended, corner, inks, !!sheet.leftToThePicture));
-      if (sheet.leftToThePicture) add([...checkLeft(W, N, (sheet.coloursLeft || []).filter(c => !/ @/.test(c))), ...checkCalm(W, N, where)]);
+      if (sheet.leftToThePicture || sheet.cutOff) add([...checkLeft(W, N, (sheet.coloursLeft || []).filter(c => !/ @/.test(c))), ...checkCalm(W, N, where)]);
       for (const [n, parent, blend] of nodes) {
         if (n.svg) { add(checkIcon(W, N, n, px, blend, named('icon'), where)); found++; continue; }
         if ((n.backgroundImage || n.image) && n.box) { add(checkIcon(W, N, n, px, blend, named('picture ' + n.el), where)); found++; }          // lines drawn by a CSS gradient, a thumbnail

@@ -211,6 +211,12 @@ for title in ('Yanvar', 'Fevral'):
         ws.cell(r, 2, r * 1000)
 wb.save(out('kop-varaq.xlsx'))
 
+# more sheets than a phone shows beside each other, one of them with the longest name Excel allows (31 letters)
+wb = openpyxl.Workbook(); wb.remove(wb.active)
+for name in ('Yanvar', 'Fevral', 'Birinçi çorak yakunlari (2026)', 'Aprel', 'Hisob-kitob va jami xarajatlar', 'Izoh'):
+    wb.create_sheet(name)['A1'] = name
+wb.save(out('varaqlar.xlsx'))
+
 # --- big camera-size photos (image viewer tests): a page of text with a red box in the top-left corner
 def photo(name, w, h, orientation=None):
     from PIL import Image, ImageDraw

@@ -138,8 +138,8 @@ internal const val TITLE_LEAST_EM = 8
 internal fun Density.viewerTagGone(titleBox: Int, fit: ViewerBarFit): Boolean =
     isTextLarger && titleBox - (fit.gap + fit.titlePaddingStart + fit.gap).toPx() < TITLE_LEAST_EM * BitikType.viewerTitle.fontSize.toPx()
 
-/** Back, ⋮ and the edit button of the narrow bar: `.icon-btn`, `#editBtn`. 42 dp are 110.25 px and are measured as 110: the bar counts with the fraction. */
-private val BarIconButton: Modifier = Modifier.exactly(IconButtonKind.Plain.size)
+/** Back, ⋮, the edit button of the narrow bar and those of the find bar: `.icon-btn`, `#editBtn`. 42 dp are 110.25 px and are measured as 110: the bar counts with the fraction. */
+internal val BarIconButton: Modifier = Modifier.exactly(IconButtonKind.Plain.size)
 
 /**
  * The bar's five things beside each other in the middle of its height, the name taking what the others leave: a row whose second

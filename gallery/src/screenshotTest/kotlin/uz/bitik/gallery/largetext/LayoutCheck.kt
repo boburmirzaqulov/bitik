@@ -116,7 +116,8 @@ internal class LayoutCheck(view: View, private val density: Float, private val a
                 if (config != null && SemanticsActions.SetText in config) continue          // a field: its text scrolls, and what is in it is looked at as well
                 text(found, laidOut, part.requireLayoutCoordinates().rect(), if (mark == null) parent else null, chain.firstOrNull { it.isA(CUT_LINE) }?.let(::Dots))
             }
-            if (mark == null && parent != null) outside(outer, parent)?.let { found.problems += "sticks out" to "${name(children, chain)} $it" }
+            // (what has no width shows nothing and says no place: the find bar's counter before anything is searched)
+            if (mark == null && parent != null && outer.width > 0) outside(outer, parent)?.let { found.problems += "sticks out" to "${name(children, chain)} $it" }
             // the letters of a text field are drawn by a part that does not say so; its decoration shows the same text again
             val field = chain.any { it.isA(TEXT_FIELD) }
             if (children.isEmpty() && !text && !field && outer.width > 3 && outer.height > 3) found.leaves += Leaf("a thing of ${outer.dp()}", null, outer)

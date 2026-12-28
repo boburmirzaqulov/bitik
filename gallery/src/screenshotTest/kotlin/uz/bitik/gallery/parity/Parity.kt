@@ -95,6 +95,10 @@ annotation class ParityLanguages
 @Preview(name = "w360d3-light-t200-uz", device = W360_3, locale = "uz", uiMode = UI_MODE_NIGHT_NO, fontScale = 2f)
 annotation class ParityLargeText
 
+/** The phone's font size at 85 %: for the targets that say `small`, among them everything for which the page has rules under `data-text="smaller"`. Always compared. */
+@Preview(name = "w360-light-t85-uz", device = W360, locale = "uz", uiMode = UI_MODE_NIGHT_NO, fontScale = .85f)
+annotation class ParitySmallText
+
 /**
  * Other densities than the 2.625 px per dp of everything else here: the owner's phone, 394 dp wide at 3.25, where 6 dp are 19.5 px; and
  * 360 dp at 3, the density of most phones, where every whole dp is whole pixels. Compared with `--phone`, on every preview. Only for

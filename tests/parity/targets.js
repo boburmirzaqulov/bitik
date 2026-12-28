@@ -14,6 +14,7 @@
      ['say', selector, words] the same with words of the interface, in the language of the page
      ['text', selector, text] put another text in the place of the element's only one: for what a layout does with a text the app
                               has none of (a hyphen where the line ends), or for one that is another on each machine. Last, and the target's expect names the new text
+     ['mark', selector, class] give it a class that the app gives it for a moment only (the dots while a long document changes)
    seed        'lists' (recent files and favourites, below) or 'empty' (the first run)
    lists       with seed 'lists': lists that take the place of those of the same key
    end         the selector of a scrolling part that is shown scrolled to its end
@@ -27,6 +28,7 @@
      hide         selectors made invisible (they keep their place) so that only the plain background is behind the piece.
      move         { sel, style }: moved away from the edge of the screen, so that the whole shadow is on the picture. How much
                   is kept around a piece follows from its shadow; the picture is cut at the screen's edge only with atEdge.
+                  A list: several such things; one can also give another ground to what lies behind the piece.
      atEdge       true: the piece reaches so near to an edge of the screen that its shadow does not fit there, and cannot be moved
                   away from it (a dialog as wide as the screen; a toast with larger text, 16 dp from both sides).
      langs        the languages it is captured in besides uz: only where the length of the text matters.
@@ -48,6 +50,10 @@
      screen       true: a whole screen, not a piece. It is taken as it stands on the screen, at variants of its own (ON_SCREEN). What its edge or a scrolling
                   part cuts, what lies under something else (over: the selectors of what may lie there) or stands askew, and what asPicture
                   selects (a box without an edge that could be measured), is not judged by itself but only by the comparison of the two pictures; the spec sheet names it (leftToThePicture).
+     cut          true: a piece with things in it that are cut off, by the piece itself (a row that scrolls) or by the edge of the screen. They, and what
+                  asPicture selects (what has a ring that is cut off), are judged as on a whole screen: by the comparison of the pictures and by whether
+                  their colours are there. The spec sheet names them (cutOff). Whatever is in sight is measured as in any piece.
+     noLayer      true: a ring in the piece gets no layer of its own (settleRings), because the piece lies on a part of a pixel by itself.
      wholeTop     true: only its upper edge is put on a whole pixel. For a dialog: from left to right it places itself in the middle of
                   the screen (55.5 px at 394 dp and 3.25: `contentEdges`), and must be compared there; but how far down it begins depends
                   on the height of the screen and its own, and the preview begins on a pixel. */
@@ -101,6 +107,12 @@ const DIAGNOSIS = {
   errors: PHONE_LINES + 'Page errors: 2\n#1 2026-03-12 14:06:40 ×12 (last 15:29:59) · index · pdf.open · caught · pdf .pdf <100 KB · v3.14.0\nTypeError: undefined is not a function (reading getPage)\n  at openDocument (index.html:2210:14)\n  at async pdfjs/pdf.min.js:1:104822\n#2 2026-03-11 09:12:30 · index · window · error · v3.14.0\nError\n\n'
     + 'Android errors: 1\n#1 2026-03-10 18:00:05 · MainActivity · renderer · crash · docx .docx 100 KB-1 MB · v3.13.0\nRenderProcessGone: didCrash=false\n  at uz.bitik.muharrir.MainActivity.open(MainActivity.java:469)'
 };
+const LONG = 'Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).pptx', HINT = 'Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi.';
+const FIND = [['open', 'qidiruv.txt'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="find"]']];
+const GOTO = [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="page"]'], ['wait', '.vdlg #pgIn']];
+const CELL = [['open', 'kop-varaq.xlsx'], ['click', '#editBtn'], ['click', '#vbody table.grid td[data-a="A1"]']];
+const CHANGED = [...CELL, ['fill', '#cellIn', 'Yangi'], ['click', '#cellOk']];
+const FACTS = [['open', 'qidiruv.pdf'], ['wait', '#pgPill.show'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="info"]'], ['wait', '.vdlg .vd-facts']];
 const STATES = {
   'home': { seed: 'lists', steps: [['wait', '#recent .rrow']] },
   'home-search': { seed: 'lists', keepFocus: true, steps: [['click', '#hq'], ['fill', '#hq', 'şartnoma']] },
@@ -140,6 +152,45 @@ const STATES = {
   'name-dialog-empty': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="fav"]'], ['wait', '.vdlg #fnIn'], ['click', '.vdlg .vd-clr']] },
   'name-dialog-long': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="fav"]'], ['wait', '.vdlg #fnIn'], ['fill', '#fnIn', 'Tanlangan hujjatning juda ham uzun nomi, maydonga siğmaydi']] },
   'viewer-find-none': { seed: 'empty', steps: [['open', 'qidiruv.txt'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="find"]'], ['fill', '#findIn', 'zzzz'], ['wait', '#findNext:disabled']] },
+  // the find bar: Enter in the field searches at once, and once more goes to the next place
+  'viewer-find': { seed: 'empty', steps: [...FIND, ['wait', '#findBar']] },
+  'viewer-find-found': { seed: 'empty', keepFocus: true, steps: [...FIND, ['fill', '#findIn', 'matn'], ['press', '#findIn', 'Enter'], ['press', '#findIn', 'Enter'], ['press', '#findIn', 'Enter'], ['text', '#findCnt', '3 / 200']] },          // the last step changes nothing: it is there to fail if the count is another
+  'viewer-find-busy': { seed: 'empty', steps: [...FIND, ['fill', '#findIn', 'Qator 7:'], ['press', '#findIn', 'Enter'], ['wait', '#findNext:disabled'], ['text', '#findCnt', '… 1280']] },          // what a long PDF says while it is searched; one place found, so the buttons are off as they are then
+  'viewer-find-more': { seed: 'empty', steps: [...FIND, ['fill', '#findIn', 'a'], ['press', '#findIn', 'Enter'], ['text', '#findCnt', '99999 / 100000+']] },
+  'viewer-find-long': { seed: 'empty', steps: [...FIND, ['fill', '#findIn', 'Faylda heç yöq va maydonga siğmaydigan juda uzun matn, yana bir neça söz'], ['press', '#findIn', 'Enter'], ['wait', '#findBar.none']] },
+  'viewer-find-notext': { seed: 'empty', steps: [['open', 'skaner.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="find"]'], ['fill', '#findIn', 'zzzz'], ['wait', '.toast']] },
+  // "Go to page", "About the file"
+  'goto-page': { seed: 'empty', steps: [...GOTO] },
+  'goto-page-focus': { seed: 'empty', keepFocus: true, steps: [...GOTO, ['press', '#pgIn', 'End']] },          // End: the number is selected as it opens
+  'goto-page-wrong': { seed: 'empty', steps: [...GOTO, ['fill', '#pgIn', '99'], ['click', '.vdlg [data-a="go"]'], ['wait', '#pgErr:not([hidden])']] },
+  'file-info': { seed: 'empty', steps: [...FACTS] },
+  'file-info-long': { seed: 'empty', steps: [...FACTS, ['text', '.vd-facts dd:nth-of-type(1)', LONG], ['text', '.vd-facts dd:nth-of-type(2)', 'Buyruq_2026-yil_yanvar_fevral_mart_nusxasi_yakuniy.pdf']] },          // a value that wraps between words, and one that has nowhere to
+  // the bar under the document
+  'foot-text': { seed: 'empty', steps: [['open', 'qidiruv.txt'], ['wait', '#copyBtn']] },
+  'foot-json': { seed: 'empty', steps: [['open', 'data.json'], ['wait', '#vfoot [data-m]']] },
+  'foot-json-raw': { seed: 'empty', steps: [['open', 'data.json'], ['click', '#vfoot [data-m="raw"]'], ['click', '#vfoot [data-w]'], ['wait', '#vfoot [data-w][aria-pressed="true"]']] },
+  'foot-html': { seed: 'empty', steps: [['open', 'brick.html'], ['wait', '#vfoot [data-m]']] },
+  'foot-html-code': { seed: 'empty', steps: [['open', 'brick.html'], ['click', '#vfoot [data-m="src"]'], ['wait', '#vfoot [data-m="src"][aria-pressed="true"]']] },
+  'foot-html-keys': { seed: 'empty', keepFocus: true, steps: [['open', 'brick.html'], ['wait', '#vfoot [data-m]'], ['focus', '#vfoot [data-m="view"]']] },
+  'foot-sheets': { seed: 'empty', steps: [['open', 'kop-varaq.xlsx'], ['wait', '#stabs [aria-pressed="true"]']] },
+  'foot-sheets-many': { seed: 'empty', steps: [['open', 'varaqlar.xlsx'], ['wait', '#stabs [aria-pressed="true"]']] },
+  'foot-sheets-keys': { seed: 'empty', keepFocus: true, steps: [['open', 'kop-varaq.xlsx'], ['wait', '#stabs [aria-pressed="true"]'], ['focus', '#stabs button:nth-child(2)']] },
+  // a changed cell, and then away from the table: with Back, and with "Tugatiş"
+  'question-leave': { seed: 'empty', steps: [...CHANGED, ['click', '#backBtn'], ['wait', '.dlg .acts']] },
+  // half a formula in the cell, and Back
+  'question-formula': { seed: 'empty', steps: [...CELL, ['fill', '#cellIn', '=SUM('], ['click', '#backBtn'], ['wait', '.dlg .acts']] },
+  'question-finish': { seed: 'empty', steps: [...CHANGED, ['click', '#editDone'], ['wait', '.dlg .acts']] },
+  // the reading buttons
+  'reader-page': { seed: 'empty', steps: [['open', 'oqish.docx'], ['click', '.rdseg [data-m="page"]'], ['wait', '.rdseg [data-m="page"][aria-pressed="true"]']] },
+  'reader-read': { seed: 'empty', steps: [['open', 'oqish.docx'], ['click', '.rdseg [data-m="read"]'], ['wait', '.rdseg [data-m="read"][aria-pressed="true"]']] },
+  'reader-busy': { seed: 'empty', steps: [['open', 'oqish.docx'], ['click', '.rdseg [data-m="read"]'], ['wait', '.rdseg [data-m="read"][aria-pressed="true"]'], ['mark', '.rdpill', 'busy']] },
+  'reader-size': { seed: 'empty', steps: [['open', 'oqish.docx'], ['click', '.rdaa'], ['wait', '#rdSize']] },
+  'reader-size-least': { seed: 'empty', steps: [['open', 'oqish.docx'], ['click', '.rdaa'], ['click', '#rdSize .sm'], ['wait', '#rdSize [data-d="-1"]:disabled']] },
+  'reader-size-most': { seed: 'empty', steps: [['open', 'lex.doc'], ['click', '.rdaa'], ['click', '#rdSize .lg'], ['click', '#rdSize .lg'], ['click', '#rdSize .lg'], ['wait', '#rdSize [data-d="1"]:disabled']] },
+  'reader-aa': { seed: 'empty', steps: [['open', 'lex.doc'], ['wait', '.rdaa']] },
+  'reader-keys': { seed: 'empty', keepFocus: true, steps: [['open', 'oqish.docx'], ['click', '.rdseg [data-m="page"]'], ['wait', '.rdseg [data-m="page"][aria-pressed="true"]'], ['press', '.rdseg [data-m="page"]', 'Shift+Tab'], ['wait', '.rdseg [data-m="read"]:focus-visible']] },
+  'reader-lines': { seed: 'empty', steps: [['open', 'oqish.docx'], ['click', '.rdseg [data-m="page"]'], ['wait', '.rdseg [data-m="page"][aria-pressed="true"]'], ['text', '.rdseg [data-m="read"]', 'Çtenie'], ['text', '.rdseg [data-m="page"]', 'Sahifalarini']] },
+  'reader-three': { seed: 'empty', steps: [['open', 'oqish.docx'], ['click', '.rdseg [data-m="page"]'], ['wait', '.rdseg [data-m="page"][aria-pressed="true"]'], ['text', '.rdseg [data-m="read"]', 'Öqiş uçun'], ['text', '.rdseg [data-m="page"]', 'Sahifalar bilan']] },
   'viewer-photo': { seed: 'empty', steps: [['open', 'foto-kichik.jpg'], ['wait', '#viewer.photo #backBtn']] },
   'viewer-cells': { seed: 'empty', steps: [['open', 'normal.xlsx'], ['click', '#editBtn'], ['wait', '#editBtn.on']] },
   'viewer-menu-switch': { seed: 'empty', steps: [['open', 'qidiruv.docx'], ['click', '#moreBtn'], ['wait', '.vs-row[data-row="land"]']] },
@@ -159,9 +210,12 @@ const FAB_ROOM = { sel: '#hFab', style: { right: '40px', bottom: '60px' } }, TOA
 const NARROW = 'its move puts a cover of 226.5 px a hair before a whole pixel, where a browser paints 226; at other text sizes a cover has another width and no such half';
 /* the page counter makes itself visible inside the hidden viewer; at 100 % it lies below the picture of a dialog, under a dialog made taller by larger text in the middle of its shadow */
 const DIALOG_ALONE = ['#viewer', '#pgPill'];
-const LONG = 'Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).pptx', HINT = 'Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi.';
 /* What can lie over the home page: it covers what is under it, and that has no box of its own in the picture then. */
 const SCREEN = { native: true, screen: true, over: ['#hFab>button', '.toast', '.dlg-back', '.bk-langmenu'] };
+/* The reading buttons float 14 dp above the lower edge: up, so that all of their shadow is there.
+   On the colour of a page, not of the desk: there the shadow has the very colour of the border beside it, and nobody can say where the border ends. */
+const READER = { hide: ['#vbody'], move: [{ sel: '.rdbar', style: { bottom: '80px' } }, { sel: '#viewer', style: { background: 'var(--chrome)' } }], atEdge: true };          // in two lines they are as wide as the screen, less 8 dp on each side
+
 const TARGETS = {
   // whole screens
   'screen-home':      { ...SCREEN, state: 'home', sel: '#homePane', expect: ['Bitik', 'Tanlanganlar', 'Bugun', 'Eslatma.txt'], langs: ['uzc', 'ru', 'en'] },          // (kaa: its captions need a font of the phone)
@@ -228,6 +282,42 @@ const TARGETS = {
   'viewer-top-save':  { native: true, state: 'viewer-cells', sel: '#viewer .v-top', expect: ['XLSX', 'normal.xlsx', 'Saqlaş'] },
   'menu-row-off':     { native: true, whole: true, state: 'viewer-menu-switch', sel: '.vs-row[data-row="land"][aria-checked="false"]', expect: ['Ekranni yotqiziş'] },
   'menu-row-on':      { native: true, whole: true, state: 'viewer-menu-switched', sel: '.vs-row[data-row="land"][aria-checked="true"]', expect: ['Ekranni yotqiziş'] },
+  // the find bar
+  'find-bar':         { native: true, small: true, state: 'viewer-find', sel: '#findBar', whole: '#viewer', expect: { label: 'Hujjatdan qidiriş' }, langs: LANGS },          // just opened: the buttons look as if there were something to go to
+  'find-bar-found':   { native: true, small: true, state: 'viewer-find-found', sel: '#findBar', whole: '#viewer', expect: ['3 / 200'] },          // with the focus, and the browser's own button that empties the field
+  'find-bar-busy':    { native: true, state: 'viewer-find-busy', sel: '#findBar', whole: '#viewer', expect: ['… 1280'] },
+  'find-bar-more':    { native: true, state: 'viewer-find-more', sel: '#findBar', whole: '#viewer', expect: ['99999 / 100000+'] },          // the widest count there is
+  'find-bar-none':    { native: true, state: 'viewer-find-long', sel: '#findBar', whole: '#viewer', expect: ['0'] },          // and a text wider than the field, seen from its beginning
+  'find-bar-notext':  { native: true, state: 'viewer-find-notext', sel: '#findBar', whole: '#viewer', expect: ['0'], hide: ['.toast'] },          // a scanned document: as if nothing were found; the toast says why
+  // the viewer's dialogs
+  'page-dialog':      { native: true, small: true, wholeTop: true, state: 'goto-page', sel: '.vdlg', expect: ['Sahifaga ötiş', 'Bekor qiliş', 'Ötiş'], hide: DIALOG_ALONE, atEdge: true, langs: LANGS },
+  'page-dialog-focus': { native: true, wholeTop: true, state: 'goto-page-focus', sel: '.vdlg', expect: ['Sahifaga ötiş', 'Ötiş'], hide: DIALOG_ALONE, atEdge: true },
+  'page-dialog-wrong': { native: true, small: true, wholeTop: true, state: 'goto-page-wrong', sel: '.vdlg', expect: ['Sahifaga ötiş', 'Ötiş'], hide: DIALOG_ALONE, atEdge: true, langs: LANGS },
+  'question-leave':   { native: true, small: true, wholeTop: true, state: 'question-leave', sel: '.dlg', expect: ['Jadvaldagi özgarişlar saqlanmagan.', 'Saqlaş', 'Saqlamasdan çiqiş', 'Bekor qiliş'], hide: ['#viewer'], atEdge: true, langs: LANGS, systemFont: KAA },
+  'question-formula': { native: true, small: true, wholeTop: true, state: 'question-formula', sel: '.dlg', expect: ['Formula oxirigaça yozilmagan.', 'Tahrirlaş', 'Formulasiz davom etiş'], hide: ['#viewer'], atEdge: true, langs: LANGS, systemFont: KAA },
+  'question-finish':  { native: true, wholeTop: true, state: 'question-finish', sel: '.dlg', expect: ['Özgarişlar saqlanmagan.', 'Saqlaş', 'Saqlamasdan tugatiş', 'Bekor qiliş'], hide: ['#viewer'], atEdge: true, langs: LANGS, systemFont: KAA },
+  'facts-dialog':     { native: true, small: true, wholeTop: true, state: 'file-info', sel: '.vdlg', expect: ['Fayl haqida', 'qidiruv.pdf', 'Turi', 'Yopiş'], hide: DIALOG_ALONE, atEdge: true, langs: LANGS },
+  'facts-dialog-long': { native: true, wholeTop: true, state: 'file-info-long', sel: '.vdlg', expect: ['Fayl haqida', 'Hajmi', 'Yopiş'], hide: DIALOG_ALONE, atEdge: true },
+  // the bar under the document
+  'reader':           { native: true, small: true, state: 'reader-page', sel: '.rdpill', expect: ['Öqiş', 'Sahifa', 'Aa'], ...READER, langs: LANGS },
+  'reader-read':      { native: true, state: 'reader-read', sel: '.rdpill', expect: ['Öqiş', 'Sahifa', 'Aa'], ...READER },
+  'reader-busy':      { native: true, state: 'reader-busy', sel: '.rdpill', expect: ['Öqiş', 'Sahifa', 'Aa'], ...READER },          // a long document is being laid out again
+  'reader-size':      { native: true, small: true, state: 'reader-size', sel: '.rdpill', expect: ['A−', '100%', 'A+', 'Aa'], ...READER },
+  'reader-size-least': { native: true, state: 'reader-size-least', sel: '.rdpill', expect: ['A−', '85%', 'A+', 'Aa'], ...READER },
+  'reader-size-most': { native: true, state: 'reader-size-most', sel: '.rdpill', expect: ['A−', '150%', 'A+', 'Aa'], ...READER },          // a document without a view of its pages: no line before Aa
+  'reader-aa':        { native: true, state: 'reader-aa', sel: '.rdpill', expect: ['Aa'], ...READER },
+  'reader-lines':     { native: true, state: 'reader-lines', sel: '.rdpill', expect: ['Çtenie', 'Sahifalarini', 'Aa'], ...READER },          // longer words than the app has in Uzbek: at 200 % Aa goes under them
+  'reader-three':     { native: true, state: 'reader-three', sel: '.rdpill', expect: ['Öqiş uçun', 'Sahifalar bilan', 'Aa'], ...READER },          // and longer than in any language: three lines
+  'reader-focus':     { native: true, noLayer: true, oneSize: RING('reader'), state: 'reader-keys', sel: '.rdpill', expect: ['Öqiş', 'Sahifa', 'Aa'], ...READER },
+  'foot-text':        { native: true, small: true, state: 'foot-text', sel: '#vfoot', expect: ['Qatorni öraş', 'Nusxa'], langs: LANGS },
+  'foot-json':        { native: true, cut: true, small: true, state: 'foot-json', sel: '#vfoot', expect: ['Çiroyli', 'Asl', 'Qatorni öraş', 'Nusxa'], langs: LANGS },
+  'foot-json-raw':    { native: true, state: 'foot-json-raw', sel: '#vfoot', expect: ['Çiroyli', 'Asl', 'Qatorni öraş', 'Nusxa'] },          // the other half of each switch
+  'foot-html':        { native: true, small: true, state: 'foot-html', sel: '#vfoot', expect: ['Sahifa', 'Kod'], langs: LANGS },
+  'foot-html-code':   { native: true, state: 'foot-html-code', sel: '#vfoot', expect: ['Sahifa', 'Kod'] },
+  'foot-html-focus':  { native: true, cut: true, asPicture: ['button:focus'], oneSize: RING('foot-html'), state: 'foot-html-keys', sel: '#vfoot', expect: ['Sahifa', 'Kod'] },          // the frame hides the ring but for the side that lies on the neighbour
+  'sheet-tabs':       { native: true, small: true, state: 'foot-sheets', sel: '#vfoot', expect: ['Yanvar', 'Fevral'] },
+  'sheet-tabs-many':  { native: true, cut: true, state: 'foot-sheets-many', sel: '#vfoot', expect: ['Yanvar', 'Fevral'] },          // cut off at the edge of the row, where it scrolls
+  'sheet-tabs-focus': { native: true, cut: true, asPicture: ['button'], oneSize: RING('sheet-tabs'), state: 'foot-sheets-keys', sel: '#vfoot', expect: ['Yanvar', 'Fevral'] },          // the row cuts the ring off, as it does everything
   // home again: a favourite whose file is gone
   'fav-cover-missing': { native: true, whole: true, state: 'home-missing', sel: '#favList>li:nth-child(2) .cov', expect: ['PDF', 'Pasport nusxasi va boşqa hujjatlar', 'Oçib bölmaydi'], hide: ['.toast'], langs: LANGS },
   'fav-cover-narrow': { native: true, oneSize: NARROW, state: 'home', sel: '#favList>li:nth-child(3) .cov', expect: ['XLSX', 'Jadval'], move: { sel: '#favList>li:nth-child(3)', style: { marginLeft: '.19px' } } },          // fav-cover-table a hair before a whole pixel: painted 226 and 262 px wide instead of 227 and 263. Where the cover stands without a move its grid is 1 px further left as well, which no width of ours gives
@@ -284,11 +374,15 @@ const ON_SCREEN = {
   phone: [PHONE[0], { ...SMALL, text: 100 }, { ...TABLET, text: 100 }],
   both: [{ ...PHONE[0], text: LARGEST }, { ...SMALL, text: LARGEST }, { ...TABLET, text: LARGEST }]
 };
+/* Text below 100 %: the page has rules of its own for it (`:root[data-text="smaller"]`), which keep what is tapped as high as it was. Always
+   compared, for the targets that say `small`: one of each kind of thing with such a rule, and those whose own lengths go down with the text. */
+const SMALL_TEXT = { width: 360, scheme: 'light', text: 85, lang: 'uz' };
 function variantsOf(target, { largeText = false, phone = false } = {}) {
   if (target.screen) return [...ON_SCREEN.always, ...(target.langs || []).map(lang => ({ width: 360, scheme: 'light', text: 100, lang })), ...(largeText ? ON_SCREEN.large : []), ...(phone ? ON_SCREEN.phone : []), ...(phone && largeText ? ON_SCREEN.both : [])];
   const out = [];
   for (const width of WIDTHS) for (const scheme of SCHEMES) out.push({ width, scheme, text: 100, lang: 'uz' });
   for (const lang of target.langs || []) out.push({ width: 360, scheme: 'light', text: 100, lang });
+  if (target.small) out.push(SMALL_TEXT);
   if (!target.oneSize) out.push(...atText(ALWAYS), ...(largeText ? atText(LARGEST) : []));
   if (phone) out.push(...PHONE);
   if (phone && largeText && !target.oneSize) out.push(...PHONE_LARGE);

@@ -19,9 +19,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import uz.bitik.design.BitikText
 import uz.bitik.design.BitikTheme
-import uz.bitik.design.BitikType
 import uz.bitik.design.components.ActionSheetPanel
 import uz.bitik.design.components.BitikToast
 import uz.bitik.design.components.DialogButtons
@@ -29,17 +27,30 @@ import uz.bitik.design.components.DialogPanel
 import uz.bitik.design.components.FavouriteCover
 import uz.bitik.design.components.FileFamily
 import uz.bitik.design.components.FileTile
+import uz.bitik.design.components.Fact
+import uz.bitik.design.components.FactsDialogContent
+import uz.bitik.design.components.FindBar
+import uz.bitik.design.components.FindCount
+import uz.bitik.design.components.FindWords
 import uz.bitik.design.components.IconButton
 import uz.bitik.design.components.IconButtonKind
 import uz.bitik.design.components.MenuItem
 import uz.bitik.design.components.MenuPanel
 import uz.bitik.design.components.NameDialogContent
+import uz.bitik.design.components.HtmlFoot
 import uz.bitik.design.components.NameDialogWords
 import uz.bitik.design.components.NameField
 import uz.bitik.design.components.NewDocumentButton
 import uz.bitik.design.components.OpenFileButton
+import uz.bitik.design.components.PageDialogContent
+import uz.bitik.design.components.PageDialogWords
 import uz.bitik.design.components.PagePill
 import uz.bitik.design.components.PrimaryButton
+import uz.bitik.design.components.QuestionPanel
+import uz.bitik.design.components.QuestionWords
+import uz.bitik.design.components.ReaderPill
+import uz.bitik.design.components.ReaderView
+import uz.bitik.design.components.ReaderWords
 import uz.bitik.design.components.RecentCard
 import uz.bitik.design.components.RecentRow
 import uz.bitik.design.components.SearchField
@@ -48,8 +59,11 @@ import uz.bitik.design.components.SectionTitle
 import uz.bitik.design.components.SettingsCard
 import uz.bitik.design.components.SettingsRow
 import uz.bitik.design.components.SheetRow
+import uz.bitik.design.components.SheetTabs
 import uz.bitik.design.components.ShelfCaption
 import uz.bitik.design.components.SwitchRow
+import uz.bitik.design.components.TextFoot
+import uz.bitik.design.components.TextFootWords
 import uz.bitik.design.components.ViewerEdit
 import uz.bitik.design.components.ViewerPhotoBar
 import uz.bitik.design.components.ViewerTopBar
@@ -92,6 +106,40 @@ internal fun NameDialogPanel(say: Say, name: String, modifier: Modifier = Modifi
 }
 
 @Composable
+private fun Texts(say: Say, pretty: Boolean?) =
+    TextFoot(TextFootWords(say("Çiroyli"), say("Asl"), say("Qatorni öraş"), say("Nusxa")), pretty, true, {}, {}, {}, insets = WindowInsets(0))
+
+@Composable
+private fun Reading(say: Say, view: ReaderView?, open: Boolean) = ReaderPill(
+    ReaderWords(say("Öqiş"), say("Sahifa"), say("Hujjat körinişi"), say("Matn ölçami"), say("Kiçikroq matn"), say("Kattaroq matn")), view, 100, open, {}, {}, {},
+)
+
+@Composable
+internal fun FormulaSample(say: Say) = Box(Modifier.padding(horizontal = 16.dp)) {
+    QuestionPanel(QuestionWords(say("Formula oxirigaça yozilmagan."), say("Tahrirlaş"), say("Formulasiz davom etiş")), {}, {}, {}, screen = screenWidth())
+}
+
+/** With the longest answers there are: "Tugatiş" of a table that was changed. */
+@Composable
+internal fun QuestionSample(say: Say) = Box(Modifier.padding(horizontal = 16.dp)) {
+    QuestionPanel(QuestionWords(say("Jadvaldagi özgarişlar saqlanmagan."), say("Saqlaş"), say("Saqlamasdan tugatiş"), say("Bekor qiliş")), {}, {}, {}, screen = screenWidth())
+}
+
+/** After a number that is none of the pages: with everything that can stand in it. */
+@Composable
+internal fun PageDialogPanel(say: Say) = Box(Modifier.padding(horizontal = 16.dp)) {
+    val words = PageDialogWords(say("Sahifaga ötiş"), say("Sahifa raqami") + " (1–2048)", say("1 dan {n} gaça raqam yozing.", "n" to 2048), say("Bekor qiliş"), say("Ötiş"))
+    DialogPanel(words.title, screen = screenWidth()) { PageDialogContent(words, remember { TextFieldState("999999") }, 2048, {}, {}, wrong = true) }
+}
+
+/** All the names that `fileFacts()` has, though no file has all of them. */
+@Composable
+internal fun FactsPanel(say: Say) = Box(Modifier.padding(horizontal = 16.dp)) {
+    val values = listOf("Nomi" to HYPHEN_TEXT, "Fayl nomi" to LONG_NAME, "Turi" to "Excel (XLSX)", "Hajmi" to "1 024,5 MB", "Sahifalar" to "2048", "Slaydlar" to "12", "Varaqlar" to "3", "Ölçamlari" to "4000 × 3000", "Davomiyligi" to "12:05", "Fayllar" to "1204")
+    DialogPanel(say("Fayl haqida"), screen = screenWidth()) { FactsDialogContent(values.map { (name, value) -> Fact(say(name), value) }, say("Yopiş"), {}) }
+}
+
+@Composable
 internal fun ActionsPanel(say: Say, modifier: Modifier = Modifier) = Box(Modifier.padding(horizontal = 8.dp)) {
     ActionSheetPanel(LONG_NAME, modifier) {
         SheetRow(BitikIcons.Tag, say("Nomini özgartiriş"), {})
@@ -127,6 +175,10 @@ internal fun Cover(say: Say, name: String, tag: String, family: FileFamily, miss
 @Composable
 internal fun Bar(say: Say, tag: String, edit: ViewerEdit?) =
     ViewerTopBar(tag, BitikTheme.colors.files.text.accent, LONG_NAME, "Excel · 5,1 KB · 12 varaq · 1 204 qator", say("Orqaga"), {}, say("Boşqa amallar"), {}, edit = edit, insets = WindowInsets())
+
+@Composable
+internal fun Find(say: Say, text: String, count: FindCount) =
+    FindBar(remember { TextFieldState(text) }, FindWords(say("Qidiriş…"), say("Hujjatdan qidiriş"), say("Tozalaş"), say("Oldingi"), say("Keyingi"), say("Yopiş")), count, {}, {}, {}, insets = WindowInsets())
 
 /** The home page's floating buttons as `.h-fab` lays them out. */
 @Composable
@@ -172,6 +224,8 @@ internal val SAMPLES: List<Sample> = listOf(
     Sample("ViewerTopBar save", wide = true) { say -> Bar(say, "XLSX", ViewerEdit(say("Saqlaş"), editing = true) {}) },
     Sample("ViewerPhotoBar", spoken = false) { say -> ViewerPhotoBar(LONG_NAME, "Rasm", say("Orqaga"), {}, say("Boşqa amallar"), {}) },
     Sample("PagePill", spoken = false) { Gutter { PagePill("1024 / 2048", "1024-sahifa", {}) } },
+    Sample("FindBar", wide = true) { say -> Find(say, "", FindCount.Untouched) },
+    Sample("FindBar with a text", spoken = false, wide = true) { say -> Find(say, LONG_NAME, FindCount.found(99999, 100000, more = true)) },
     Sample("MenuPanel, MenuRow") { say -> MenuPanel(menuItems(say, "1024 / 2048"), {}, insets = WindowInsets()) },
     Sample("MenuPanel on a low screen") { say -> Low(568.dp - 24.dp) { MenuPanel(menuItems(say, "1 / 3"), {}, insets = WindowInsets()) } },
     // sheets and dialogs
@@ -179,16 +233,20 @@ internal val SAMPLES: List<Sample> = listOf(
     Sample("ActionSheetPanel on a low screen") { say -> Low(320.dp - 16.dp) { ActionsPanel(say) } },
     Sample("NameDialog, DialogPanel, NameField") { say -> NameDialogPanel(say, LONG_NAME) },
     Sample("NameDialog on a low screen") { say -> Low(320.dp - 32.dp) { NameDialogPanel(say, "") } },
-    // a TitledDialog that is not the naming dialog: the panel of "go to a page" with the texts it has on the web (`askPage`), without its field
-    Sample("DialogPanel of a TitledDialog") { say ->
-        Box(Modifier.padding(horizontal = 16.dp)) {
-            DialogPanel(say("Sahifaga ötiş"), screen = screenWidth()) {
-                BitikText(say("Sahifa raqami") + " (1–2048)", BitikType.secondary, color = BitikTheme.colors.muted)
-                BitikText(say("1 dan {n} gaça raqam yozing.", "n" to 2048), BitikType.small)
-                DialogButtons(say("Bekor qiliş"), {}, say("Ötiş"), {})
-            }
-        }
-    },
+    Sample("TextFoot", wide = true) { say -> Texts(say, null) },
+    Sample("TextFoot of JSON", wide = true) { say -> Texts(say, true) },
+    Sample("HtmlFoot", wide = true) { say -> HtmlFoot(say("Sahifa"), say("Kod"), true, {}, insets = WindowInsets(0)) },
+    Sample("SheetTabs", wide = true) { _ -> SheetTabs(listOf("Yanvar", "Iyul"), 1, {}, insets = WindowInsets(0)) },
+    Sample("ReaderPill", wide = true) { say -> Reading(say, ReaderView.Page, false) },
+    Sample("ReaderPill with the size open", wide = true) { say -> Reading(say, ReaderView.Read, true) },
+    Sample("ReaderPill of a document with one view", wide = true) { say -> Reading(say, null, true) },
+    Sample("PageDialog") { say -> PageDialogPanel(say) },
+    Sample("PageDialog on a low screen") { say -> Low(320.dp - 32.dp) { PageDialogPanel(say) } },
+    Sample("QuestionDialog") { say -> QuestionSample(say) },
+    Sample("QuestionDialog with two answers") { say -> FormulaSample(say) },
+    Sample("QuestionDialog on a low screen") { say -> Low(320.dp - 32.dp) { QuestionSample(say) } },
+    Sample("FactsDialog") { say -> FactsPanel(say) },
+    Sample("FactsDialog on a low screen") { say -> Low(320.dp - 32.dp) { FactsPanel(say) } },
     Sample("DialogButtons") { say ->
         Box(Modifier.padding(horizontal = 34.dp).widthIn(max = 324.dp)) {
             Column {
