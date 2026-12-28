@@ -424,6 +424,8 @@ final class Bridge {
     public void saveFile(String name, String mime, String b64) {
         final byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
         screen.runOnUiThread(() -> {
+            // Two quick taps: one window is about to open already. A second one would have nothing to write for one of the two, and leave an empty file.
+            if (screen.pendingBytes != null) { screen.notifySaved(false, name); return; }
             screen.pendingBytes = bytes;
             screen.pendingName = name;
             Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
