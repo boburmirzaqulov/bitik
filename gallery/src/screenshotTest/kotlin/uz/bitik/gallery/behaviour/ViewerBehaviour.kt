@@ -248,3 +248,18 @@ private fun <T> MutableList<String>.same(what: String, right: T, is_: T) { if (i
         said("beside the dialog", "cancel") { tap(Offset(400f, 60f)) }
     }
 }
+
+/** Two answers: there is no button for "neither", and Back and a tap beside the dialog still say it. */
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun QuestionOfTwoBehaves() {
+    val heard = ArrayList<String>()
+    val question = "Formula oxirigaça yozilmagan."
+    Alive("QuestionOfTwoBehaves", {
+        QuestionDialog(QuestionWords(question, "Tahrirlaş", "Formulasiz davom etiş"), { heard += "edit" }, { heard += "go on" }, { heard += "cancel" })
+    }) { wrong ->
+        fun said(what: String, vararg right: String, act: () -> Unit) { heard.clear(); act(); run(48); wrong.same(what, right.toList(), heard.toList()) }
+        wrong.same("the buttons", listOf("Tahrirlaş", "Formulasiz davom etiş"), buttons())
+        said("Tahrirlaş", "edit") { tap(place("Tahrirlaş")!!.center) }
+        said("Formulasiz davom etiş", "go on") { tap(place("Formulasiz davom etiş")!!.center) }
+        said("beside the dialog", "cancel") { tap(Offset(400f, 60f)) }
+    }
+}

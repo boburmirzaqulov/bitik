@@ -48,16 +48,21 @@ fun FactsDialog() = Facts("qidiruv.pdf", "PDF")
 fun FactsDialogLong() = Facts("Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa).pptx", "Buyruq_2026-yil_yanvar_fevral_mart_nusxasi_yakuniy.pdf")
 
 @Composable
-private fun Unsaved(question: String, other: String) = QuestionOnScreen {
-    QuestionPanel(QuestionWords(words(question), words("Saqlaş"), words(other), words("Bekor qiliş")), {}, {}, {}, Modifier.requiredWidth(panelWidth()), screenWidth())
+private fun Question(question: String, confirm: String, other: String, cancel: String? = "Bekor qiliş") = QuestionOnScreen {
+    QuestionPanel(QuestionWords(words(question), words(confirm), words(other), cancel?.let { words(it) }), {}, {}, {}, Modifier.requiredWidth(panelWidth()), screenWidth())
 }
 
 /** Leaving a table that was changed. */
 @PreviewTest @Parity360 @Parity412 @ParityLanguages @ParitySmallText @ParityLargeText @ParityPhone
 @Composable
-fun QuestionLeave() = Unsaved("Jadvaldagi özgarişlar saqlanmagan.", "Saqlamasdan çiqiş")
+fun QuestionLeave() = Question("Jadvaldagi özgarişlar saqlanmagan.", "Saqlaş", "Saqlamasdan çiqiş")
 
 /** "Tugatiş" of the same table. */
 @PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText @ParityPhone
 @Composable
-fun QuestionFinish() = Unsaved("Özgarişlar saqlanmagan.", "Saqlamasdan tugatiş")
+fun QuestionFinish() = Question("Özgarişlar saqlanmagan.", "Saqlaş", "Saqlamasdan tugatiş")
+
+/** Half a formula in a cell: two answers. */
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParitySmallText @ParityLargeText @ParityPhone
+@Composable
+fun QuestionFormula() = Question("Formula oxirigaça yozilmagan.", "Tahrirlaş", "Formulasiz davom etiş", cancel = null)

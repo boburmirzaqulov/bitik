@@ -114,6 +114,11 @@ private fun Reading(say: Say, view: ReaderView?, open: Boolean) = ReaderPill(
     ReaderWords(say("Öqiş"), say("Sahifa"), say("Hujjat körinişi"), say("Matn ölçami"), say("Kiçikroq matn"), say("Kattaroq matn")), view, 100, open, {}, {}, {},
 )
 
+@Composable
+internal fun FormulaSample(say: Say) = Box(Modifier.padding(horizontal = 16.dp)) {
+    QuestionPanel(QuestionWords(say("Formula oxirigaça yozilmagan."), say("Tahrirlaş"), say("Formulasiz davom etiş")), {}, {}, {}, screen = screenWidth())
+}
+
 /** With the longest answers there are: "Tugatiş" of a table that was changed. */
 @Composable
 internal fun QuestionSample(say: Say) = Box(Modifier.padding(horizontal = 16.dp)) {
@@ -238,6 +243,7 @@ internal val SAMPLES: List<Sample> = listOf(
     Sample("PageDialog") { say -> PageDialogPanel(say) },
     Sample("PageDialog on a low screen") { say -> Low(320.dp - 32.dp) { PageDialogPanel(say) } },
     Sample("QuestionDialog") { say -> QuestionSample(say) },
+    Sample("QuestionDialog with two answers") { say -> FormulaSample(say) },
     Sample("QuestionDialog on a low screen") { say -> Low(320.dp - 32.dp) { QuestionSample(say) } },
     Sample("FactsDialog") { say -> FactsPanel(say) },
     Sample("FactsDialog on a low screen") { say -> Low(320.dp - 32.dp) { FactsPanel(say) } },

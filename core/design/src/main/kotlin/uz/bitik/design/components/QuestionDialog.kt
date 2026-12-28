@@ -22,13 +22,17 @@ import uz.bitik.design.BitikSpace
 import uz.bitik.design.BitikType
 import uz.bitik.design.cssBorder
 
-/** The words of [QuestionDialog]: "Özgarişlar saqlanmagan.", "Saqlaş", "Saqlamasdan çiqiş", "Bekor qiliş". */
+/**
+ * The words of [QuestionDialog]: "Özgarişlar saqlanmagan.", "Saqlaş", "Saqlamasdan çiqiş", "Bekor qiliş". A question whose first answer already leaves
+ * everything as it is has no third: [cancel] is null for "Formula oxirigaça yozilmagan.", "Tahrirlaş", "Formulasiz davom etiş".
+ */
 @Immutable
-data class QuestionWords(val question: String, val confirm: String, val other: String, val cancel: String)
+data class QuestionWords(val question: String, val confirm: String, val other: String, val cancel: String? = null)
 
 /**
- * A question with three answers under each other (`dialog(text, buttons)`): what is lost when a table is left or finished without saving it. [onConfirm] is the filled
- * button, [onOther] the way on without it. [onCancel]: the last button, Back, a tap beside the dialog. None of them closes it.
+ * A question with two or three answers under each other (`dialog(text, buttons)`): what is lost when a table is left without saving it, or a cell with half a formula
+ * in it. [onConfirm] is the filled button, [onOther] the way on without it. [onCancel]: the last button if there are three, Back, a tap beside the dialog. None of
+ * them closes it.
  *
  * As on the web nothing in it has the focus, so that no key answers it by accident, and it has no title: a screen reader is told the question as its name.
  */
@@ -53,7 +57,7 @@ fun QuestionPanel(words: QuestionWords, onConfirm: () -> Unit, onOther: () -> Un
                 {
                     PrimaryButton(words.confirm, onConfirm)
                     SecondaryButton(words.other, onOther)
-                    SecondaryButton(words.cancel, onCancel)
+                    if (words.cancel != null) SecondaryButton(words.cancel, onCancel)
                 },
                 Modifier.inPixelRows(told),
                 remember(told) { AnswersLayout(told) },
