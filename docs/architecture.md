@@ -9,6 +9,7 @@ Nima qayerda turadi, qaysi modul qaysisiga tayanishi mumkin va yangi fayl qayerg
 |---|---|
 | `web/` | Veb qismning hamma manbasi: uchta sahifa (`index.html` — koʻruvchi va eski bosh sahifa, `editor-src.html` — muharrir, `licenses.html`), umumiy skriptlar, arxiv va rasm uchun alohida oqimlar (`…worker.js`, `rarunpack.js`), lugʻat (`i18n-dict.js`), shriftlar (`fonts/`) |
 | `assets/`, `libs/` | Hosil qilinadi va yuklab olinadi, repozitoriyda yoʻq: `build.sh --assets` va `setup-libs.sh`. Bu yerda hech narsa qoʻlda oʻzgartirilmaydi |
+| `tools/` | Yigʻish paytida ishlaydigan skriptlar: `blank_comments.py` izohlarni paketdan chiqaradi |
 | `app/` | Ilovaning oʻzi: `Activity` lar, WebView va uning koʻprigi, fayllar, native ekranlarni telefon bilan ulash |
 | `feature/home/` | Native ekranlar va ularning modeli. Har bir ekranning oʻz paketi bor: `uz.bitik.home` (bosh sahifa va hammasiga umumiy qism), `.settings` (Sozlamalar, Diagnostika), `.language` (birinchi ochilishdagi til oynasi) |
 | `feature/viewer/` | Ochiq hujjat ustidagi panellar va oynalar (`uz.bitik.viewer`): yuqori panel va qidiruv, sahifa belgisi, bildirishnoma, menyu, oynalar. Hujjatning oʻzi sahifada (WebView). Qoidalari va holati `:core:rules` da (`viewer/`). Ilovaga hali ulanmagan: 3.6-qadam |

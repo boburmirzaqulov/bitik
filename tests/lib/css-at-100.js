@@ -224,8 +224,7 @@ function check(file, text = read(file)) {
  * that the allowed differences and the marks change nothing there.
  */
 function baseVariant(file, html) {
-  const m = /<style>\n[^]*?<\/style>/g;
-  let found = null; for (let x; (x = m.exec(html));) if (x[0].length > 2000) found = x;          // not the three lines that build.sh puts before it
+  const found = /<style>\n[^]*?<\/style>/.exec(html);          // the first with a line of its own: what build.sh puts before it has none, and in editor.html one more follows, in a template of a script
   if (!found) throw new Error('no style sheet in the page built from ' + file);
   return html.slice(0, found.index) + '<style>\n' + fixture(file).css + '</style>' + html.slice(found.index + found[0].length);
 }

@@ -37,7 +37,7 @@ class FixtureTest {
     }
 
     @Test fun `no kind of record is left unread`() = assertEquals<Set<String>>(
-        setOf("limit", "family", "type", "size", "fold", "base", "title", "temporary", "folder", "key", "day", "recent", "favourite", "position", "home", "allowed", "opened", "forget"), records.keys)
+        setOf("limit", "family", "type", "size", "fold", "base", "shown", "title", "temporary", "folder", "key", "day", "recent", "favourite", "position", "home", "allowed", "opened", "forget"), records.keys)
 
     @Test fun `limits and families`() {
         val limits = mapOf("title" to TITLE_MAX, "positions" to POSITIONS_MAX, "pictures" to PICTURES_MAX, "grace" to PICTURE_GRACE, "fold" to SHELF_FOLD)
@@ -59,6 +59,7 @@ class FixtureTest {
         for ((n, text) in of("size", 20)) same("size $n", text, sizeText(n?.toLong()))
         for ((s, folded) in of("fold", 50)) same("fold $s", folded, foldForSearch(s!!))
         for ((n, base) in of("base", 30)) { same("base name of $n", base, baseName(n!!)); same("label of $n", base, favouriteLabel(n, "")) }
+        for ((n, shown) in of("shown", 30)) same("$n on the screen", shown, shownName(n!!))
         for ((typed, name, title) in of("title", 15)) same("title '$typed' for $name", title, cleanTitle(typed!!, name!!))
         for ((uri, passing) in of("temporary", 10)) same(uri, passing, isTemporaryFile(uri!!).toString())
         for ((uri, folder) in of("folder", 20)) same(uri, folder, ownCopyFolder(uri!!).orEmpty())
@@ -97,13 +98,13 @@ class FixtureTest {
                 listOf("# " + g.heading.text(lang)) + g.entries.map { e ->
                     val f = e.file
                     // the page numbers its rows after leaving out the passing files
-                    listOf("${files.filterNot { isTemporaryFile(it.uri) }.indexOf(f)}" + (if (e.favourite != null) "*" else ""), FileType.of(f.name, f.mime).tag, e.label, line(f.name, f.mime, f.size, f.fileKey), clockTime(f.openedAt, zone)).joinToString(" | ")
+                    listOf("${files.filterNot { isTemporaryFile(it.uri) }.indexOf(f)}" + (if (e.favourite != null) "*" else ""), FileType.of(f.name, f.mime).tag, shownName(e.label), line(f.name, f.mime, f.size, f.fileKey), clockTime(f.openedAt, zone)).joinToString(" | ")
                 }
             }
             same("recent files, $set, $lang, '$typed'", r[5], rows.joinToString("\n"))
             val shelf = findFavourites(favs, query).map { f ->
                 val tag = FileType.of(f.name, f.mime).tag
-                (if (query.isEmpty) listOf(f.id, tag, favouriteLabel(f.name, f.title)) else listOf(f.id, tag, f.title?.ifEmpty { null } ?: f.name, line(f.name, f.mime, f.size, f.fileKey), "")).joinToString(" | ")
+                (if (query.isEmpty) listOf(f.id, tag, shownName(favouriteLabel(f.name, f.title))) else listOf(f.id, tag, shownName(f.title?.ifEmpty { null } ?: f.name), line(f.name, f.mime, f.size, f.fileKey), "")).joinToString(" | ")
             }
             same("favourites, $set, $lang, '$typed'", r[6], shelf.joinToString("\n"))
         }

@@ -31,6 +31,7 @@ import base64
 import collections
 import hashlib
 import html.parser
+import importlib.util
 import os
 import pathlib
 import re
@@ -168,6 +169,8 @@ SOURCE_ROOT = ''          # the folder of the repository with web/ and the scrip
 ASSET_ROOT = 'assets/'    # the folder of the APK they end up in (below base/ in an AAB)
 
 BUILD_SCRIPT = SOURCE_ROOT + 'build.sh'   # its part "--assets" is what own_asset() reproduces
+BLANKER = 'tools/blank_comments.py'     # build.sh takes the comments out with it, and own_asset() too: that it changes no program is what
+                                        # tests/web/comments.test.js proves with a parser of its own
 APP_ORIGIN = 'https://appassets.androidplatform.net'
 PAGES = ('index.html', 'editor.html', 'licenses.html')   # the only pages the app navigates to
 PAGE_SUFFIXES = ('.html', '.htm', '.xhtml', '.xht', '.svg', '.xml', '.mhtml', '.mht')   # what a WebView may run scripts in
@@ -193,6 +196,7 @@ OWN_ASSETS = {
     'textsize.js': [SOURCE_ROOT + 'web/textsize.js'],
     'theme.js': [SOURCE_ROOT + 'web/theme.js'],
     'thumbs.js': [SOURCE_ROOT + 'web/thumbs.js'],
+    'viewerbars.js': [SOURCE_ROOT + 'web/viewerbars.js'],
     'zipworker.js': [SOURCE_ROOT + 'web/zipworker.js'],
 }
 STAMPED = ('index.html', 'errlog.js')   # where build.sh (its sed line) replaces __VERSION__
@@ -203,7 +207,7 @@ CODE_SUFFIXES = ('.js', '.mjs', '.wasm', '.html')   # marked in the list of chan
 
 # What a package is built from. A release must come from committed sources, so --release fails if one of these differs
 # from the last commit (new files count, ignored ones do not).
-RELEASE_SOURCES = [SOURCE_ROOT + 'web', BUILD_SCRIPT, 'version.properties',
+RELEASE_SOURCES = [SOURCE_ROOT + 'web', BUILD_SCRIPT, BLANKER, 'version.properties',
                    'setup-libs.sh', ASSET_LOCK, 'app', 'gradle', 'settings.gradle.kts', 'build.gradle.kts', 'gradle.properties',
                    'tests/check_package.py']   # and this guard itself: a release is not judged by an edited copy
 
@@ -956,6 +960,16 @@ def page_with_policy(page, scripts, name):
     return page.replace(charset, charset + '<meta http-equiv="Content-Security-Policy" content="%s">' % csp, 1)
 
 
+def without_comments(name, text):
+    spec = importlib.util.spec_from_file_location('blank_comments', pathlib.Path(__file__).resolve().parent.parent / BLANKER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    try:
+        return module.without_comments(name, text)
+    except ValueError as e:   # build.sh stops there too
+        raise Failed('%s: %s' % (BLANKER, e))
+
+
 def own_asset(name, version, scripts):
     """The bytes that build.sh makes of our sources. scripts: every asset there should be (it uses the *.js)."""
     data = b''.join((REPO / source).read_bytes() for source in OWN_ASSETS[name])
@@ -965,7 +979,8 @@ def own_asset(name, version, scripts):
         data = data.replace(b'__VERSION__', version.encode())
     if name == 'editor.html':   # read as text by build.sh, which turns every kind of line end into LF
         data = editor_page(data.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')).encode('utf-8')
-    return page_with_policy(data.decode('utf-8'), scripts, name).encode('utf-8') if name in PAGES else data
+    text = without_comments(name, data.decode('utf-8'))
+    return (page_with_policy(text, scripts, name) if name in PAGES else text).encode('utf-8')
 
 
 def difference(data, expected):
@@ -1248,7 +1263,7 @@ def check_version(p):
     want = p.version['VERSION_NAME']
     problems, stamps = version_problems(p.manifest, p.version), 0
     for source, asset in ((OWN_ASSETS[name][0], ASSET_ROOT + name) for name in STAMPED):
-        values = version_stamps((REPO / source).read_text(encoding='utf-8'), p.asset(asset))
+        values = version_stamps(without_comments(source, (REPO / source).read_text(encoding='utf-8')), p.asset(asset))
         if not values:
             problems.append('no __VERSION__ placeholder in %s: update STAMPED in %s' % (source, THIS))
         stamps += len(values)

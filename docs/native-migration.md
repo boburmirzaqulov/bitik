@@ -884,11 +884,11 @@ Chegara 8 000 000, 3.14.1 da 7 922 612: **77 388 bayt** qoladi (3.14.0 da 85 580
 | Faqat `ViewerTopBar` ulansa (Compose allaqachon ichida) | +4 136 |
 | Bor hamma qism (panellar, menyu, belgi, oyna) va yetishmayotganlarning qoralamasi | +32 020 |
 | Bosqich oxirida, parity darajasidagi qismlar, holat va koʻprik bilan (**taxmin**) | +75 000…95 000 |
-| Vebdagi izohlarni paketdan olib tashlash (oʻlchandi, siqilgan hajm) | −54 516 |
+| Vebdagi izohlarni paketdan olib tashlash (3.1 da oʻlchandi: APK 7 914 420 → 7 861 172) | −53 248 |
 | Eski bosh sahifa: aniq unikigina boʻlgan qatorlar / u bilan bogʻliq hammasi (**taxmin**) | −12 000 / −20 000 |
 
-Demak zaxira yetmasligi mumkin, eski bosh sahifaning ketishi esa uni toʻldirmaydi. **Shuning uchun birinchi qadam — izohlar (3.1)**: `web/` dagi izohlar hozir paketga ham tushadi. Yigʻishda har bir belgisi
-boʻsh joyga almashtiriladi: qator ham, ustun ham oʻzgarmaydi (jurnal ikkalasini yozadi). Oʻlchandi: 54 516 bayt kamayadi. Undan keyin 130 000 bayt atrofida joy boʻladi. Chegara koʻtarilmaydi.
+Demak zaxira yetmasligi mumkin, eski bosh sahifaning ketishi esa uni toʻldirmaydi. **Shuning uchun birinchi qadam — izohlar (3.1, bajarildi)**: `web/` dagi izohlar endi paketga tushmaydi. Yigʻishda `tools/blank_comments.py` ularning har bir belgisini
+boʻsh joyga almashtiradi: qator ham, ustun ham oʻzgarmaydi (jurnal ikkalasini yozadi). 3.14.1 bilan 130 000 bayt atrofida joy boʻladi. Chegara koʻtarilmaydi.
 
 ### Bosqich qadamlari
 
@@ -897,7 +897,7 @@ Raqamlar — ish tartibi.
 | № | Qadam | Nimadan keyin | Parallel | Nima ushlab turadi |
 |---|---|---|---|---|
 | 3.0 | Qurilmada sinab koʻrish: ikkita `ComposeView` WebView ustida, tashlab yuboriladigan tarmoqda (tayyor) | — | hammasi | natijasi «Sinov nimani koʻrsatdi» da |
-| 3.1 | Izohlar paketdan chiqadi (`build.sh`, CSP xeshlaridan oldin) | — | hammasi | Ikkala matn haqiqiy JS tahlilchisi bilan oʻqiladi va daraxti bir xil; qator va ustunlar oʻrnida; `check_package.py` shu qadamni oʻzi ham bajaradi; begona fayllarga tegilmaydi |
+| 3.1 | Izohlar paketdan chiqadi (`build.sh`, `tools/blank_comments.py`, CSP xeshlaridan oldin; tayyor) | — | hammasi | Ikkala matn haqiqiy JS tahlilchisi bilan oʻqiladi va daraxti bir xil; qator va ustunlar oʻrnida; `check_package.py` shu qadamni oʻzi ham bajaradi; begona fayllarga tegilmaydi |
 | 3.2 | `:core:rules`, `viewer/`: xabarlar, chegaralar, holat; yozuv yoʻnalishi belgilari (tayyor) | — | 3.1, 3.4 | `ViewerTest`, tasodifiy ketma-ketliklar; `viewer.tsv` |
 | 3.3 | Sahifa: a) ikki hujjat aralashmaydi (tayyor, 3.14.1 da chiqdi); b) `web/viewerbars.js`: faktlar, buyruqlar, boʻsh joy (`viewer.tsv` ning boshida nima kerakligi yozilgan); bosh sahifadagi nomlardan yozuv yoʻnalishi belgilari olinadi; `nativeViewer()` boʻlmasa hech narsa oʻzgarmaydi | a: —; b: a va shu hujjatdagi xabarlar | 3.2, 3.4 | a: har bir hujjat turi uchun brauzer sinovi; b: hozirgi brauzer sinovlari oʻzgarishsiz, yangisi soxta native tomon bilan; sahifa `viewer.tsv` dagi buyruqlarni bajaradi va faktlari shu shaklda; panel ketganda matn joyi |
 | 3.4 | Yetishmayotgan qismlar `core/design` da: a) qidiruv paneli; b) «Sahifaga ötiş» va «Fayl haqida»; c) pastki panel va varaqlar; d) oʻqish tugmalari; e) savol, uch yoki ikki tugmali, va keng bildirishnoma | — | bir-biri bilan ham, har biri oʻz faylida | `tests/parity`: 85, 130, 200 % va besh til |
