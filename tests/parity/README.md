@@ -111,9 +111,10 @@ The 14 whole screens are 152 of these pairs. Measured here: photographing 21 min
 preview, however many pairs are compared.
 
 Photographing the web takes most of it, about a second a picture. **`PARITY_BROWSERS=2`** lets two browsers take the pictures from one
-queue: 11 minutes instead of 21, with the same results (four of the 1417 pictures were not the same to the bit, by a sixth of what
-the comparison allows at most). CI does that, for the job may take 45 minutes and would have needed all of them; with the demo and the setting
-up it should come to about 33. A desk that others use has one browser, unless you say otherwise.
+queue: 11 minutes instead of 21. Four of those 1417 pictures were not the same to the bit: three by one step in one pixel, which two runs with one
+browser also give, and an icon by 6 steps at most. CI does that, for the job may take 45 minutes and would have needed all of them;
+with the demo and the setting up it should come to about 33 (reckoned). A desk that others use has one browser, unless you say otherwise.
+
 Before any variant goes, for each was added after a fault that no other showed.
 
 **A whole screen** (`screen: true`, the targets `screen-…`) has variants of its own, because its picture is 50 times as large as a button's and

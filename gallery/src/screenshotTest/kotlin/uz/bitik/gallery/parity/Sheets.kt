@@ -81,7 +81,7 @@ private fun ToastOnScreen(toast: @Composable () -> Unit) {
             val all = screen.roundToPx()
             val placed = it.measure(Constraints(maxWidth = all))
             val reach = room.calculateLeftPadding(LayoutDirection.Ltr).roundToPx()
-            val left = min(reach, (all - placed.width) / 2)
+            val left = min(reach, ((all - placed.width) / 2f).roundToInt())          // as ToastHost's Alignment rounds it
             val right = min(reach, all - placed.width - left)
             layout(left + placed.width + right, placed.height) { placed.place(left, 0) }
         }
@@ -91,6 +91,16 @@ private fun ToastOnScreen(toast: @Composable () -> Unit) {
 @PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText @ParityPhone
 @Composable
 fun Toast() = ToastOnScreen { BitikToast(words("Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.")) }
+
+/** What is said about an archive: as wide as the screen lets it, */
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParitySmallText @ParityLargeText @ParityPhone
+@Composable
+fun ToastWide() = ToastOnScreen { BitikToast(words("Arxiv töliq emas: ayrim fayllar yöq yoki oçilmasligi mumkin."), wide = true) }
+
+/** and as its text where that is less, but more than half of the screen. */
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParitySmallText @ParityLargeText @ParityPhone
+@Composable
+fun ToastWideOneLine() = ToastOnScreen { BitikToast(words("Bu faylning paroli boşqa. Uni kiriting."), wide = true) }
 
 @PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText @ParityPhone
 @Composable

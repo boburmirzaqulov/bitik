@@ -21,7 +21,7 @@ import uz.bitik.design.Css
 
 class ComponentsTest {
     // ---------- toast ----------
-    private fun toast(word: Int, natural: Int, larger: Boolean = false) = toastWidth(word, natural, screen = 945, paddings = 84f, inset = 84f, larger)
+    private fun toast(word: Int, natural: Int, asItLikes: Boolean = false) = toastWidth(word, natural.toFloat(), screen = 945, paddings = 84f, inset = 84f, asItLikes)
 
     @Test fun `a short toast is as wide as its text`() = assertEquals(184f, toast(word = 60, natural = 100))
     @Test fun `a long one takes half of the screen, not rounded`() = assertEquals(472.5f, toast(word = 200, natural = 1500))
@@ -29,15 +29,15 @@ class ComponentsTest {
     @Test fun `and never more than the screen without its margins`() = assertEquals(861f, toast(word = 2000, natural = 3000))
 
     /** docs/large-text.md: at 200 % half of the screen made a toast of two sentences eight lines high. */
-    @Test fun `with larger text a long toast takes the screen without its margins, and a short one is still as wide as its text`() {
-        assertEquals(861f, toast(word = 200, natural = 1500, larger = true))
-        assertEquals(861f, toast(word = 2000, natural = 3000, larger = true), "a word wider than that is broken, not written on")
-        assertEquals(584f, toast(word = 60, natural = 500, larger = true))
-        assertEquals(184f, toast(word = 60, natural = 100, larger = true))
+    @Test fun `with larger text, or a wide one, a long toast takes the screen without its margins, and a short one is still as wide as its text`() {
+        assertEquals(861f, toast(word = 200, natural = 1500, asItLikes = true))
+        assertEquals(861f, toast(word = 2000, natural = 3000, asItLikes = true), "a word wider than that is broken, not written on")
+        assertEquals(584f, toast(word = 60, natural = 500, asItLikes = true))
+        assertEquals(184f, toast(word = 60, natural = 100, asItLikes = true))
     }
 
     @Test fun `a toast without any room has no width, not less than none`() {
-        for (larger in listOf(false, true)) for (screen in listOf(0, 40, 84)) assertEquals(0f, toastWidth(200, 1500, screen, 84f, 84f, larger), "$screen px")
+        for (larger in listOf(false, true)) for (screen in listOf(0, 40, 84)) assertEquals(0f, toastWidth(200, 1500f, screen, 84f, 84f, larger), "$screen px")
     }
 
     /**
@@ -66,11 +66,14 @@ class ComponentsTest {
         state.show("a")
         val first = assertNotNull(state.shown)
         assertEquals(3000, first.ms)
+        assertTrue(!first.wide)
         state.show("a")
         assertTrue(state.shown !== first, "the same text again must start its time again")
         state.show("removed", action = "undo") { state.show("restored") }
         state.act(assertNotNull(state.shown))
         assertEquals("restored", state.shown?.text, "closed before the action, not after it")
+        state.show("long", ms = 6000, wide = true)
+        assertTrue(assertNotNull(state.shown).wide)
         state.hide()
         assertNull(state.shown)
     }

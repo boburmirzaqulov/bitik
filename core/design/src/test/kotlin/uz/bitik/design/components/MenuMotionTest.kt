@@ -14,8 +14,7 @@ import kotlin.test.assertTrue
 
 /** The menu's sheet as [MenuSheet] drives it, with frames made by hand. */
 class MenuMotionTest {
-    private class Stage(private val clock: BroadcastFrameClock, private val scope: CoroutineScope) {
-        val motion = MenuMotion()
+    private class Stage(private val clock: BroadcastFrameClock, private val scope: CoroutineScope, val motion: MenuMotion) {
         var open = false
         var asked = 0
         private var effect: Job? = null
@@ -33,9 +32,9 @@ class MenuMotionTest {
         fun gone() { assertFalse(motion.there, "the window is still there"); assertEquals(0f, motion.dim) }
     }
 
-    private fun stage(test: suspend Stage.() -> Unit) {
+    private fun stage(motion: MenuMotion = MenuMotion(), test: suspend Stage.() -> Unit) {
         val clock = BroadcastFrameClock()
-        runBlocking(clock) { Stage(clock, this).test() }
+        runBlocking(clock) { Stage(clock, this, motion).test() }
     }
 
     @Test fun `it slides in and out`() = stage {
@@ -47,6 +46,14 @@ class MenuMotionTest {
         set(false); frames(100)
         assertTrue(motion.there && motion.shift(HEIGHT) in 1f..HEIGHT - 1)
         frames(300)
+        gone()
+    }
+
+    @Test fun `in a preview it is open from the first frame on, and closes like any other`() = stage(MenuMotion(openAtOnce = true)) {
+        fun open() { assertTrue(motion.there); assertEquals(0f, motion.shift(HEIGHT)); assertEquals(1f, motion.dim) }
+        open()
+        set(true); frames(50); open()
+        set(false); frames(400)
         gone()
     }
 

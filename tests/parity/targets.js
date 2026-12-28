@@ -195,6 +195,9 @@ const STATES = {
   'viewer-cells': { seed: 'empty', steps: [['open', 'normal.xlsx'], ['click', '#editBtn'], ['wait', '#editBtn.on']] },
   'viewer-menu-switch': { seed: 'empty', steps: [['open', 'qidiruv.docx'], ['click', '#moreBtn'], ['wait', '.vs-row[data-row="land"]']] },
   // texts with a hyphen that need two lines: the app has none in these places, and only a browser breaks a line after "2026-"
+  // a tar that ends in the middle of a block; and a shorter message of the same kind
+  'archive-cut': { seed: 'empty', steps: [['open', 'arxiv-kesik.tar'], ['wait', '.toast.wide']] },
+  'archive-cut-short': { seed: 'empty', steps: [['open', 'arxiv-kesik.tar'], ['wait', '.toast.wide'], ['say', '.toast', 'Bu faylning paroli boşqa. Uni kiriting.']] },
   'home-toast-hyphen': { seed: 'lists', steps: [['click', '#recent .rrow[data-i="3"] .rmain'], ['wait', '.toast'], ['text', '.toast', HYPHEN.toast]] },
   'home-sheet-hyphen': { seed: 'lists', steps: [['hold', '#recent .rrow[data-i="1"] .rmain'], ['wait', '.act-sheet'], ['text', '.act-sheet [data-a="ren"]', HYPHEN.row]] },
   'settings-hyphen': { seed: 'lists', steps: [['click', '#setBtn'], ['wait', '#awakeSw'], ['text', '#awakeL', HYPHEN.label], ['text', '#awakeD', HYPHEN.hint]] },
@@ -231,6 +234,7 @@ const TARGETS = {
   'screen-language':  { ...SCREEN, state: 'settings-language', sel: 'body', expect: ['Ilova tili', 'Özbekça', 'Русский', 'English'] },          // under its row, at the row's right edge
   'screen-diagnostics': { ...SCREEN, state: 'diagnostics', sel: 'body', expect: ['Diagnostika', 'Page errors: 2', 'Nusxalaş', 'Tozalaş', 'Yopiş'], langs: ['uzc', 'ru', 'en'] },          // the text is cut and scrolls in its box; the buttons in every language's lines
   'screen-diagnostics-clean': { ...SCREEN, state: 'diagnostics-clean', sel: 'body', expect: ['Hozirça heç qanday xato yozilmagan.', 'Page errors: 0'] },
+  'screen-menu':      { ...SCREEN, asPicture: ['.vsheet', '.vs-handle'], state: 'viewer-menu', sel: '.vsheet-back', expect: ['Hujjatdan qidiriş', 'Sahifaga ötiş', '1 / 3', 'Fayl haqida'], hide: ['#viewer'], langs: ['uzc', 'ru', 'en'] },          // over nothing: the document under it is the page's. The sheet's lower corners are the screen's, and its handle is a ::before: neither can be measured as a box
   'screen-name':      { ...SCREEN, state: 'home-name', sel: 'body', expect: ['Nomini özgartiriş', 'Saqlaş'] },
   // home
   'icon-btn':         { native: true, oneSize: NO_TEXT, state: 'home', sel: '#setBtn', expect: { label: 'Sozlamalar' } },
@@ -335,6 +339,8 @@ const TARGETS = {
   'menu-row-focus':   { native: true, oneSize: RING('menu-row-value'), state: 'viewer-menu-keys', sel: '.vs-row[data-row="page"]', expect: ['Sahifaga ötiş', '1 / 3'] },
   'sheet-row-focus':  { native: true, oneSize: RING('sheet-row'), state: 'home-sheet-keys', sel: '.act-sheet [data-a="ren"]', expect: ['Nomini özgartiriş'] },
   // a line that ends at a hyphen
+  'toast-wide':       { native: true, small: true, state: 'archive-cut', sel: '.toast', expect: ['Arxiv töliq emas: ayrim fayllar yöq yoki oçilmasligi mumkin.'], hide: ['#viewer'], move: TOAST_ROOM, atEdge: true, langs: LANGS },
+  'toast-wide-one-line': { native: true, small: true, state: 'archive-cut-short', sel: '.toast', expect: ['Bu faylning paroli boşqa. Uni kiriting.'], hide: ['#viewer'], move: TOAST_ROOM, atEdge: true, langs: LANGS },
   'toast-hyphen':     { native: true, state: 'home-toast-hyphen', sel: '.toast', expect: [HYPHEN.toast], hide: ['#hMain', '#hFab'], move: TOAST_ROOM, atEdge: true },
   'sheet-row-hyphen': { native: true, whole: true, state: 'home-sheet-hyphen', sel: '.act-sheet [data-a="ren"]', expect: [HYPHEN.row] },
   'switch-row-hyphen': { native: true, whole: true, state: 'settings-hyphen', sel: '#awakeSw', expect: [HYPHEN.label, HYPHEN.hint] },

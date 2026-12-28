@@ -40,6 +40,8 @@ import uz.bitik.design.components.ReaderPill
 import uz.bitik.design.components.ReaderView
 import uz.bitik.design.components.ReaderWords
 import uz.bitik.design.components.SheetTabs
+import uz.bitik.design.components.ToastHost
+import uz.bitik.design.components.ToastState
 import uz.bitik.design.components.TextFoot
 import uz.bitik.design.components.TextFootWords
 import uz.bitik.gallery.largetext.Unseen
@@ -261,5 +263,18 @@ private fun <T> MutableList<String>.same(what: String, right: T, is_: T) { if (i
         said("Tahrirlaş", "edit") { tap(place("Tahrirlaş")!!.center) }
         said("Formulasiz davom etiş", "go on") { tap(place("Formulasiz davom etiş")!!.center) }
         said("beside the dialog", "cancel") { tap(Offset(400f, 60f)) }
+    }
+}
+
+/** A long message about an archive may be wider than half of the screen, and the next message is not, because of it. */
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun WideToastBehaves() {
+    val toasts = ToastState()
+    val text = "Arxiv töliq emas: ayrim fayllar yöq yoki oçilmasligi mumkin."
+    Alive("WideToastBehaves", { ToastHost(toasts) }) { wrong ->
+        fun share() = place(text)?.let { it.width / (360 * 2.625f) } ?: 0f
+        toasts.show(text, ms = 6000, wide = true); run(48)
+        if (share() < .75f) wrong += "a wide one takes ${share()} of the screen"
+        toasts.show(text); run(48)
+        if (share() !in .1f..0.5f) wrong += "a usual one takes ${share()} of the screen"
     }
 }

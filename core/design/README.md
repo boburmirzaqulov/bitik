@@ -153,7 +153,7 @@ hech qachon oʻzicha berilmaydi: `BitikType.pdfPageNumber.onPage()`.
 |---|---|
 | `RecentRow` | yulduzcha va vaqt uchinchi qatorga tushadi — kartadagi HAMMA qatorda birdan, qatorda aslida nima borligidan qatʼi nazar: qator yulduzchali (14 dp va 6 dp oraliq) va vaqti 3 em (13 sp ning uch barobari) deb hisoblanganda matnlarga qator enining yarmidan kam joy qolsa, yaʼni qator eni < 140 dp + 2 × kvadrat + 6 × 13 sp boʻlsa (Android 15 da 130 % — 368,8 dp dan tor ekran, 200 % — 466 dp dan tor). Yonma-yon turganda yulduzcha va vaqt oʻz haqiqiy enini oladi |
 | `OpenFileButton` | yozuv bir qatorga sigʻmasa, ikki qatorga boʻlinadi: tugma berilgan enning hammasini oladi, yozuv chapdan boshlanadi, ustida va ostida 8 dp, balandligi 52 dp dan kam emas, burchagi 26 dp, ikonka balandlikning oʻrtasida. «…» faqat bitta soʻz tugmadan keng boʻlsa. Roʻyxat oxiridagi boʻsh joy: `homeListPaddingBottom()` |
-| `BitikToast` | eni ekranning yarmi emas, ekran − 32 dp gacha (matn bir qatorga sigʻsa, oʻshancha). Bundan keng soʻz boʻlinadi (100 % da ham) |
+| `BitikToast` | eni ekranning yarmi emas, ekran − 32 dp gacha (`wide` bilan 100 % da ham shunday) (matn bir qatorga sigʻsa, oʻshancha). Bundan keng soʻz boʻlinadi (100 % da ham) |
 | `ShelfCaption` | sarlavhaning eng uzun soʻzi sigʻmasa, tugma uning ostiga, oʻng chetga tushadi |
 | `SettingsRow`, `MenuRow` | matn qiymat yonida BIR qatorga sigʻmasa, qiymat (bayroq bilan) matn ostiga tushadi (`ValueRow`); almashtirgich joyidan qoʻzgʻalmaydi |
 | `DialogButtons` | ikki tugma bir qatorga sigʻmasa, ustma-ust turadi, ikkalasi oʻng chetda; har biri oʻz balandligida, lekin toʻldirilgan tugmanikidan past emas (34 dp + 1,26 × 16,5 sp: `dialogButton()`). Soʻzi ikki qatorga boʻlingan tugma ikkinchisidan baland boʻladi |
