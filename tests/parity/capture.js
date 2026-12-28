@@ -37,6 +37,7 @@ const STEPS = {
   }, s),
   say: async (n, sel, s) => STEPS.text(n, sel, await n.page.evaluate(s => I18N.T(s), s)),
   top: (n, sel) => n.page.locator(sel).evaluate(e => { e.scrollTop = 0; }),
+  mark: (n, sel, name) => n.page.locator(sel).evaluate((e, name) => e.classList.add(name), name),
   wait: (n, sel) => n.page.waitForSelector(sel, { state: 'visible' })
 };
 
@@ -128,11 +129,11 @@ async function shoot(page, cdp, id, target, v) {
 }
 async function photograph(page, cdp, id, target, v, el, what) {
   const DPR = dprOf(v);
-  if (target.move) await el.evaluate(moveAside, target.move);
+  for (const m of [].concat(target.move || [])) await el.evaluate(moveAside, m);
   await el.evaluate(e => e.scrollIntoView({ block: 'nearest' }));
-  await el.evaluate(settleRings, { whole: target.whole || false, top: target.wholeTop || false });          // after the scrolling, which decides where the piece lies
+  await el.evaluate(settleRings, { whole: target.whole || false, top: target.wholeTop || false, cut: !!target.cut, noLayer: !!target.noLayer });          // after the scrolling, which decides where the piece lies
   await page.evaluate(async () => { await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); if (document.fonts.status !== 'loaded') throw new Error('fonts are still loading'); });
-  const s = await el.evaluate(specSheet, target.screen ? { over: target.over || [], asPicture: target.asPicture || [] } : null), fonts = await usedFonts(cdp);
+  const s = await el.evaluate(specSheet, target.screen || target.cut ? { over: target.over || [], asPicture: target.asPicture || [] } : null), fonts = await usedFonts(cdp);
   // something lying over the element would be photographed as part of it
   const over = await el.evaluate(el => {
     const r = el.getBoundingClientRect(), bad = [];
@@ -174,7 +175,7 @@ async function photograph(page, cdp, id, target, v, el, what) {
     picture: { px: [img.w, img.h], perDp: DPR, elementPx: [w, h], bleedPx: bleed, bleedDp: dp(bleed), ...(cutAt.length ? { cutAtScreenEdge: cutAt } : {}) },
     // where the element starts inside its first pixel, for turning the boxes below into pixels of the picture
     origin: { x: +(rect.x * DPR - x0 + bleed.left).toFixed(4), y: +(rect.y * DPR - y0 + bleed.top).toFixed(4) },
-    size: s.root.box.w + ' × ' + s.root.box.h, ...(target.screen ? { leftToThePicture: s.leftOut, coloursLeft: s.leftColours } : {}), behind: s.behind, fontsUsed: fonts, spec: s.root
+    size: s.root.box.w + ' × ' + s.root.box.h, ...(target.screen ? { leftToThePicture: s.leftOut, coloursLeft: s.leftColours } : target.cut ? { cutOff: s.leftOut, coloursLeft: s.leftColours } : {}), behind: s.behind, fontsUsed: fonts, spec: s.root
   }, null, 1).replace(/\[[^[\]{}]*\]/g, m => m.replace(/\n\s*/g, ' ')).replace(/\{[^[\]{}]*\}/g, m => m.length < 160 ? m.replace(/\n\s*/g, ' ') : m);          // short lists and boxes on one line
   fs.writeFileSync(base + '.json', sheet + '\n');
   return known ? `${what}: ${known}` : null;
@@ -198,9 +199,11 @@ async function main(argv) {
     }
   }
   if (!jobs.size) throw new Error('nothing to capture: no target has the variant ' + only.join(', '));
-  // One browser at a time (each is a few hundred megabytes, and the machine is shared): the jobs of one width and pixel ratio together.
+  // One browser at a time (each is a few hundred megabytes, and a desk is shared), or as many as PARITY_BROWSERS says (CI: two): each takes
+  // the next job when it is done with one. The jobs of one width and pixel ratio together: they are a browser's own.
+  const many = Number(process.env.PARITY_BROWSERS || 1); if (!Number.isInteger(many) || many < 1 || many > 8) throw new Error('PARITY_BROWSERS is a number from 1 to 8');
   const browserOf = list => list[0][2].width + ' ' + dprOf(list[0][2]), order = [...jobs.values()].sort((a, b) => browserOf(a) < browserOf(b) ? -1 : browserOf(a) > browserOf(b) ? 1 : 0);
-  const t0 = Date.now(), odd = [], missed = []; let done = 0, browser = null, open = '';
+  const t0 = Date.now(), odd = [], missed = []; let done = 0, next = 0, broken = false;
   /* A piece that cannot be photographed stops the capture, as ever. Not at another font size or on another phone: there "its shadow
      does not fit on the screen" or "something lies over it" is a finding about the piece, and the pairs after it are wanted too. The
      variant gets a sheet that says why, without a picture (and the whole screen as <variant>.screen.png), and compare.js fails the
@@ -212,8 +215,9 @@ async function main(argv) {
     fs.writeFileSync(base + '.json', JSON.stringify({ target: id, variant: { id: T.variantId(v), ...v }, made: webHash(id), cannotCapture: e.message.replace(`${id} ${T.variantId(v)}: `, '') }, null, 1) + '\n');
     missed.push(e.message);
   };
-  try {
-    for (const list of order) {
+  const work = async () => { let browser = null, open = ''; try {
+    while (next < order.length && !broken) {
+      const list = order[next++];
       if (browserOf(list) !== open) { if (browser) await browser.close(); browser = null; browser = await launch(list[0][2].width, dprOf(list[0][2])); open = browserOf(list); }
       const n = await reach(browser, list[0][1].state, list[0][2]), page = n.page, cdp = await page.context().newCDPSession(page);
       await cdp.send('DOM.enable'); await cdp.send('CSS.enable');
@@ -235,7 +239,8 @@ async function main(argv) {
       if (page.errors.length) throw new Error(`${list[0][1].state}: errors on the page: ${page.errors.join('; ')}`);
       await page.context().close();
     }
-  } finally { if (browser) await browser.close(); }
+  } catch (e) { broken = true; throw e; } finally { if (browser) await browser.close(); } };
+  const ends = await Promise.allSettled(Array.from({ length: many }, work)), bad = ends.find(e => e.status === 'rejected'); if (bad) throw bad.reason;
   console.log(`${done} pictures and spec sheets in ${((Date.now() - t0) / 1000).toFixed(0)} s: ${path.relative(process.cwd(), OUT)}`);
   console.log(`large text: the web side has the text sizes of Android ${T.ANDROID} and later (tests/fixtures/font-scale.json)`);
   if (odd.length) console.log(`NOT COMPARABLE (${odd.length}), drawn with a font of this machine:\n  ${odd.join('\n  ')}`);

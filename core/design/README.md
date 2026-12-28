@@ -18,8 +18,8 @@ sahifa ustida, `LanguageMenu` va `DiagnosticsDialog` Sozlamalar ustida butun ekr
 | Tugmalar | `PrimaryButton`, `SecondaryButton`, `IconButton` (olti xil), `OpenFileButton`, `NewDocumentButton` |
 | Bosh sahifa | `SectionTitle`, `ShelfCaption`, `FavouriteCover`, `FileTile`, `RecentCard`, `RecentRow`, `SearchField` |
 | Bosh sahifaning joylashuvi | `HomePane` (sarlavha, qidiruv, roʻyxat, suzuvchi tugmalar), `HomeHeader`, `HomeSearch`, `HomeRow` / `HomeRows`, `CoverStrip`, `CoverRow`, `FloatingButtons`, `NothingFound`, `FirstRun` |
-| Koʻrish oynasi | `ViewerTopBar`, `ViewerPhotoBar`, `PagePill`, `MenuSheet` / `MenuPanel`, `MenuRow` |
-| Pastki oyna va dialog | `ActionSheet` / `ActionSheetPanel`, `SheetRow`, `TitledDialog` / `DialogPanel`, `DialogButtons`, `NameDialog`, `NameField` |
+| Koʻrish oynasi | `ViewerTopBar`, `ViewerPhotoBar`, `FindBar`, `TextFoot` / `HtmlFoot` / `SheetTabs` (pastki panel), `ReaderPill` (oʻqish tugmalari), `PagePill`, `MenuSheet` / `MenuPanel`, `MenuRow` |
+| Pastki oyna va dialog | `ActionSheet` / `ActionSheetPanel`, `SheetRow`, `TitledDialog` / `DialogPanel`, `DialogButtons`, `NameDialog`, `NameField`, `PageDialog` (sahifaga oʻtish), `FactsDialog` (fayl haqida), `QuestionDialog` (saqlanmagan oʻzgarishlar) |
 | Sozlamalar | `SettingsPane`, `SettingsCard`, `SettingsRow`, `SwitchRow`, `SettingsSwitch`, `LanguageMenu` (`MenuAnchor` ostida), uning qatorlari sahifa ichida — `LanguageCard` (vebda yoʻq), `DiagnosticsDialog`, `SmallButton` |
 | Bildirishnoma | `BitikToast`, `ToastHost` |
 
@@ -144,6 +144,9 @@ hech qachon oʻzicha berilmaydi: `BitikType.pdfPageNumber.onPage()`.
 - fayl turi kvadrati: 36 dp × harflari necha baravar kattalashgani; 85 % da shuncha kichrayadi;
 - muqova: nomi oʻsganining yarmicha kengroq (84 → 126 dp), hech qachon torroq emas. Enini `shelfCoverWidth` / `allCoversWidth` dan oling.
 
+**100 % dan kichik shriftda** tugma harflari bilan birga pasaymaydi: ustki va ostki boʻshligʻi harflar yoʻqotganining 0,67 qismicha oʻsadi
+(`keptHigh`, vebda `:root[data-text="smaller"]`).
+
 **Joylashuv faqat 100 % dan katta shriftda oʻzgaradi:**
 
 | Qism | Joy yetmaganda |
@@ -154,8 +157,12 @@ hech qachon oʻzicha berilmaydi: `BitikType.pdfPageNumber.onPage()`.
 | `ShelfCaption` | sarlavhaning eng uzun soʻzi sigʻmasa, tugma uning ostiga, oʻng chetga tushadi |
 | `SettingsRow`, `MenuRow` | matn qiymat yonida BIR qatorga sigʻmasa, qiymat (bayroq bilan) matn ostiga tushadi (`ValueRow`); almashtirgich joyidan qoʻzgʻalmaydi |
 | `DialogButtons` | ikki tugma bir qatorga sigʻmasa, ustma-ust turadi, ikkalasi oʻng chetda; har biri oʻz balandligida, lekin toʻldirilgan tugmanikidan past emas (34 dp + 1,26 × 16,5 sp: `dialogButton()`). Soʻzi ikki qatorga boʻlingan tugma ikkinchisidan baland boʻladi |
+| `FactsDialog` | oyna ichi matnning 16,99 em idan tor boʻlsa, qiymat nomining ostiga tushadi (2 dp) va butun qatorni oladi |
 | `ViewerTopBar` | «Tahrirlaş» soʻzi 420 dp × shu soʻz necha baravar oʻsgani boʻlgan ekrandan boshlab koʻrinadi, undan torida faqat ikonka |
 | `ViewerTopBar` | nomga oʻz harflaridan sakkiztasicha (8 em) joy qolmasa, fayl turi belgisi koʻrsatilmaydi: turni nom ostidagi qator ham aytadi |
+| `FindBar` | maydonga besh harflik (5 em + 26 dp) joy qolmasa, u alohida qatorga, ustga chiqadi; hisob va tugmalar ostida, oʻng chetda. Hisob ham tugmalar yoniga sigʻmasa, u ham oʻz qatorini oladi |
+| `TextFoot` | bir qatorga sigʻmagan narsa keyingisiga tushadi, «Nusxa» doim oʻng chetda. 100 % da va undan kichikda qator bitta: JSON ostida «Nusxa» tor ekranda chetga chiqib ketadi, vebda ham shunday |
+| `ReaderPill` | «Aa» bir qatorga sigʻmasa pastga tushadi va butun qatorni oladi, keyin ikki koʻrinish ham alohida qatorlarga boʻlinadi. Hujjat oxirida shuncha koʻp joy kerak: `readerPillMore` |
 | `FavouriteCover` | ogohlantirishdagi uzun soʻz boʻlinadi (100 % da vebdagidek chetga chiqadi) |
 
 Soʻz faqat butun qatorga sigʻmasa boʻlinadi. «…» faqat 100 % da ham bor joyda; bitta istisno — qidiruv maydonining boʻsh turgandagi yozuvi.
