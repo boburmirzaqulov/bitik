@@ -109,6 +109,8 @@ class ViewerTest {
     @Test fun `what cannot be read is told once`() {
         viewer.facts(1, "broken"); viewer.facts(1, "broken"); did("odd FACTS"); viewer.facts(1, facts()); viewer.facts(1, "broken"); did()
         viewer.facts(2, "broken"); did("odd FACTS"); viewer.started(); viewer.facts(2, "broken"); did("odd FACTS")
+        for (no in 1L..2L) viewer.say(no, "Bunday yozuv yöq", "{}", "", 3000, false); did("odd WORDS")
+        viewer.started(); viewer.say(1, "Bunday yozuv yöq", "{}", "", 3000, false); did("odd WORDS")          // a page of its own, and possibly another fault
     }
 
     @Test fun `nothing is left over for the next document or the next page`() {
