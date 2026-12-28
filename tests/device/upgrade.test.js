@@ -1,9 +1,10 @@
 'use strict';
 /* The lists and settings of a user, through what a browser and a JVM cannot show: the update from a released version, a kill in the middle of
    writing, a phone set to Uzbek in Cyrillic, Android's own backup. Run: tests/device/run.sh upgrade, on an emulator only: it needs the APKs of
-   two old versions beside the new one, built by CI, and "su": 3.12.5, whose lists are in the page (BITIK_OLD_APK, else Bitik-old.apk), and 3.13.0,
-   the one before this, whose lists are in the store (BITIK_LAST_APK, else Bitik-last.apk). All are signed again with one throwaway key, so that
-   the new one is installed over the old one's data, as an update is.
+   three old versions beside the new one, built by CI, and "su": 3.12.5, whose lists are in the page (BITIK_OLD_APK, else Bitik-old.apk), 3.13.0, whose
+   lists are in the store and whose home page is still the web one (BITIK_MID_APK, else Bitik-mid.apk), and 3.14.0, the one before this, with the native
+   home page (BITIK_LAST_APK, else Bitik-last.apk). All are signed again with one throwaway key, so that the new one is installed over the old one's data,
+   as an update is.
    The data goes in, and is asked for, through the page itself (start-time.js: fillHome, inPage). What the user sees after the update is the native home page, never the
    question about the language: that is for whoever is new. The page is made behind it, a moment later (waitForPage). */
 const { test, before, after } = require('node:test');
@@ -17,9 +18,10 @@ const png = require('../parity/lib/png');
 const { PKG, MAIN, sh, adb } = d;
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const NEW = process.env.BITIK_APK || path.join(ROOT, 'Bitik-sinov.apk'), OLD = process.env.BITIK_OLD_APK || path.join(ROOT, 'Bitik-old.apk'), LAST = process.env.BITIK_LAST_APK || path.join(ROOT, 'Bitik-last.apk');
+const NEW = process.env.BITIK_APK || path.join(ROOT, 'Bitik-sinov.apk'), OLD = process.env.BITIK_OLD_APK || path.join(ROOT, 'Bitik-old.apk');
+const MID = process.env.BITIK_MID_APK || path.join(ROOT, 'Bitik-mid.apk'), LAST = process.env.BITIK_LAST_APK || path.join(ROOT, 'Bitik-last.apk');
 const DATA = `/data/data/${PKG}`, FAV = 'bitik.fav.v1', THUMBS = 'bitik.thumbs.v1', LISTS = [FAV, 'bitik.recent.v1', 'bitik.pos.v1', THUMBS];
-let env, old, last, now, speaks;          // speaks: the language of the app in this scenario
+let env, old, mid, last, now, speaks;          // speaks: the language of the app in this scenario
 const isHome = s => pages(speaks).isHome(s);
 const isFull = s => isHome(s) && s.has({ contains: 'Tanlangan 1' }) && s.has({ contains: 'Hujjat 1.' });
 const root = cmd => sh(`su 0 sh -c '${cmd}'`);
@@ -44,6 +46,8 @@ const state = () => page(() => new Promise(ok => {
   window.BitikAndroid.storeState('upgrade');
 }));
 const inStep = s => assert.deepEqual([s.differ, s.failures], [0, 0], 'the store and its files: ' + JSON.stringify(s));
+/** The language of the page, and what the user chose. For page(). */
+const chosen = () => [I18N.lang, localStorage.getItem('bitik.lang'), localStorage.getItem('bitik.theme')];
 /** The files of the pictures: names and checksums. The index alone would also name pictures that are gone. */
 const pictures = () => root(`cd ${DATA}/no_backup/thumbs 2>/dev/null && md5sum * 2>/dev/null; true`).trim();
 const copies = () => +root(`ls ${DATA}/files/fav | wc -l`).trim();
@@ -54,8 +58,9 @@ const fresh = apk => { adb(['uninstall', PKG], { allowFail: true }); install(apk
 let hadPictures = '';
 async function oldWithData({ from = old, damaged = false, lang = null } = {}) {
   fresh(from);
-  d.launch(MAIN);
-  await d.waitScreen('the empty Home of the old version', isHome);
+  await pages(speaks).enter();          // 3.14.0 asks for the language first, and has the page behind its home page a moment later
+  await pageSoon('the page of the old version', () => document.readyState === 'complete' && !!window.bitikCb && !!window.I18N);
+  if (from === last) await d.sleep(4000);          // 3 s after the page's start the private copies that no list names are tidied away, and fillHome names them only at its end
   await page(fillHome);
   await page(() => { const l = JSON.parse(localStorage.getItem('bitik.fav.v1')); l[2].title = 'Ijara şartnomasi'; localStorage.setItem('bitik.fav.v1', JSON.stringify(l)); localStorage.setItem('bitik.readsize', '130'); return 1; });
   // what the user chose, which until 3.13 only the page knew: the first thing the new version draws has to be like that
@@ -112,9 +117,9 @@ function scenario(name, fn) {
 }
 
 before(async () => {
-  for (const f of [NEW, OLD, LAST]) assert.ok(fs.existsSync(f), `missing ${f} (see the top of this file)`);
+  for (const f of [NEW, OLD, MID, LAST]) assert.ok(fs.existsSync(f), `missing ${f} (see the top of this file)`);
   if (!d.isEmulator()) throw new Error('This is not an emulator: these tests uninstall Bitik with its data. They never run on a phone.');
-  [old, last, now] = signAlike([OLD, LAST, NEW], path.join(d.OUT, 'upgrade-apks'));
+  [old, mid, last, now] = signAlike([OLD, MID, LAST, NEW], path.join(d.OUT, 'upgrade-apks'));
   env = await d.prepareDevice({ bitikApk: now, callerApk: process.env.CALLER_APK || path.join(__dirname, 'out', 'caller.apk'), readerApk: path.join(__dirname, 'out', 'reader.apk') });
   assert.match(root('id'), /uid=0/, 'an emulator image with su (google_apis, not google_play)');
   console.log(`# device: API ${env.sdk}, WebView ${env.webview}, locale ${env.locale}`);
@@ -127,15 +132,20 @@ scenario('the update from the released version keeps every favourite, recent fil
   await newHasAll(had, t);
 });
 
-/* Where most people come from. The store is the source there already and nothing is handed over: what the native home page shows is what that version left in it. */
-scenario('the update from 3.13.0, whose lists are in the store: everything is there, in the language and the theme that were chosen', async t => {
-  const had = await oldWithData({ from: last, lang: 'ru' });
-  assert.match(sh(`dumpsys package ${PKG}`), /versionName=3\.13\.0\b/, 'another old version: this test would prove nothing');
-  install(now);
-  await newHasAll(had, t);
-  d.launch(MAIN); await d.waitScreen('the full Home', isFull);
-  assert.ok(isDark(), 'the dark theme is drawn');
-});
+/* The store is the source there already and nothing is handed over: what the native home page shows is what that version left in it. 3.14.0 is where most people come
+   from. Its home page is the native one, and so is that of the new version (newHasAll): an update does not lead back to the old one, nor ask for the language again. */
+for (const [version, isNative] of [['3.13.0', false], ['3.14.0', true]]) {
+  scenario(`the update from ${version}, whose lists are in the store: everything is there, in the language and the theme that were chosen`, async t => {
+    const had = await oldWithData({ from: isNative ? last : mid, lang: 'ru' });
+    assert.match(sh(`dumpsys package ${PKG}`), new RegExp(`versionName=${version.replace(/\./g, '\\.')}\\b`), 'another old version: this test would prove nothing');
+    assert.equal(notes(/^home: native$/).length > 0, isNative, 'the home page of the old version');
+    install(now);
+    await newHasAll(had, t);
+    d.launch(MAIN); await d.waitScreen('the full Home', isFull);
+    assert.ok(isDark(), 'the dark theme is drawn');
+    await waitForPage(); assert.deepEqual(await page(chosen), ['ru', 'ru', 'dark'], 'what was chosen');
+  });
+}
 
 /* A version older than 3.11.0 had no database: all there is stands in the page's localStorage. */
 scenario('the update from a version without a database', async t => {
@@ -146,7 +156,7 @@ scenario('the update from a version without a database', async t => {
   await newHasAll(had, t);
   d.launch(MAIN); await d.waitScreen('the full Home', isFull);
   assert.ok(isDark(), 'the dark theme is drawn');
-  assert.deepEqual(await (async () => { await waitForPage(); return page(() => [I18N.lang, localStorage.getItem('bitik.lang'), localStorage.getItem('bitik.theme')]); })(), ['ru', 'ru', 'dark'], 'what was chosen');
+  await waitForPage(); assert.deepEqual(await page(chosen), ['ru', 'ru', 'dark'], 'what was chosen');
 });
 
 /** The process and its screen: a start that comes in between is handed to the screen that is about to go, and goes with it. */
