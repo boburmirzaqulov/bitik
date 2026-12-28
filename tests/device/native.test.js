@@ -331,11 +331,13 @@ scenario('whoever has begun with the old home page is not asked for a language b
   assert.ok(p.isHome(await d.waitScreen('the native home page', s => p.isHome(s) || p.isAsking(s))), 'asked after all');
 });
 
-/* `am crash` throws on the app's main thread: for the app that is what a mistake in the first drawing is. */
+/* `am crash` throws on the app's main thread: for the app that is what a mistake in the first drawing is. By the number of the process: a name
+   also means the WebView's own process, which has the app's package, and on CI that was once the one that crashed. */
+const CRASH = `am crash $(pidof ${PKG})`;
 scenario('the native home page crashes as it comes up: the next start has the old one and says why in Diagnostika', async () => {
   await withFile();
   d.forceStop(PKG);
-  d.launch(MAIN); d.sh(`am crash ${PKG}`);
+  d.sh(`${d.launchCmd(MAIN)}; ${CRASH}`);
   await d.waitFor('the crash to be noted', () => notes(/^home: failed as it came up, the old one is next$/).length === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
   d.forceStop(PKG);
   assert.equal(d.readLog().split('\n').filter(l => l.includes(`Process: ${PKG}, PID`)).length, 1, 'one crash');
@@ -354,7 +356,7 @@ scenario('the native home page crashes as it comes up: the next start has the ol
 scenario('the native home page crashes at the very first start: the next one has the old one, and it stays when its page runs', async () => {
   const pageRan = () => /page\.runs/.test(d.sh(`su 0 ls /data/data/${PKG}/no_backup`, { allowFail: true }));
   for (let i = 0; ; i++) {
-    d.sh(`${d.launchCmd(MAIN)}; am crash ${PKG}`);
+    d.sh(`${d.launchCmd(MAIN)}; ${CRASH}`);
     await d.waitFor('the crash to be noted', () => notes(/^home: failed as it came up, the old one is next$/).length === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
     d.forceStop(PKG);
     if (!pageRan()) break;
