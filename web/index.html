@@ -1267,8 +1267,9 @@ function revealSpot(el, rectOf){
   }
   for (const s of boxes) {
     const r = rectOf(), b = s.getBoundingClientRect(); if (!r || (!r.width && !r.height)) return;
-    if (r.top < b.top + 10 || r.bottom > b.bottom - 10) s.scrollTop += r.top - b.top - b.height * 0.35;
-    if (r.left < b.left + 8 || r.right > b.right - 8) s.scrollLeft += r.left - b.left - Math.max(16, (b.width - r.width) / 2);
+    const k = b.width / s.offsetWidth || 1;          // a box inside CSS zoom scrolls by its own pixels, the places are in the screen's
+    if (r.top < b.top + 10 || r.bottom > b.bottom - 10) s.scrollTop += (r.top - b.top - b.height * 0.35) / k;
+    if (r.left < b.left + 8 || r.right > b.right - 8) s.scrollLeft += (r.left - b.left - Math.max(16, (b.width - r.width) / 2)) / k;
   }
 }
 const domFind = {

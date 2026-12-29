@@ -307,6 +307,22 @@ test('find: the same hits in both modes (page headers are not searched); next an
   await page.context().close();
 });
 
+/* The box a wide table scrolls in is inside the zoom: how far to scroll it is said in its own pixels, not in the screen's. */
+test('find: at the largest text every hit in a wide table is brought onto the screen', { timeout: 120000 }, async () => {
+  const page = await openDoc('oqish.docx');
+  await page.click('.rdaa'); while (await page.isEnabled('.rdsize [data-d="1"]')) { await page.click('.rdsize [data-d="1"]'); await page.waitForFunction(() => !document.querySelector('.rdpill.busy')); }
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+f'); await page.fill('#findIn', 'widecell'); await page.waitForTimeout(700);
+  const n = +(await page.textContent('#findCnt')).split('/ ')[1], missed = [];
+  for (let i = 0; i < n; i++) {
+    const at = await page.evaluate(() => { const r = [...CSS.highlights.get('bk-find-cur')][0].getBoundingClientRect(), v = document.querySelector('#vbody').getBoundingClientRect(); return r.width > 0 && r.left >= v.left - 1 && r.right <= v.right + 1 && r.top >= v.top - 1 && r.bottom <= v.bottom + 1; });
+    if (!at) missed.push(i + 1);
+    await page.click('#findNext');
+  }
+  assert.equal(n, 36); assert.deepEqual(missed, [], 'hits that are not on the screen');
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
+
 test('the pill: hidden in full screen and while typing a search, clear of the find bar, just above the bottom edge', { timeout: 120000 }, async () => {
   let page = await openDoc('qidiruv.docx', { seed: RECORDING_BRIDGE });
   const box = sel => page.evaluate(s => { const e = document.querySelector(s); if (!e || !e.checkVisibility()) return null; const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, h: r.height }; }, sel);
