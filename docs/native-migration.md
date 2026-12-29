@@ -77,10 +77,10 @@ Muddatlar bitta tajribali (senior) dasturchi uchun taxmin, sana emas. Jami 23 ha
 | 0 | Poydevor | Gradle va Kotlin, ilovaning oʻzi oʻzgarmaydi; CI va imzolash yangi yigʻishda | 1 hafta | bajarildi |
 | 1 | Dizayn tizimi va maʼlumotlar | Composeʼda ranglar, shriftlar, ikonkalar va komponentlar; tarjimalar bitta manbadan; native ombor (hozircha `localStorage` ning nusxasi); veb bilan solishtirish vositasi | 3 hafta | bajarildi (3.11.0; telefonda sinalgan) |
 | 1a | Katta shrift | Ilovaning oʻz interfeysi telefon sozlamasidagi shrift oʻlchamiga ergashadi (80–200 %); hujjatning oʻzi ergashmaydi; hamma ekran 85, 130 va 200 % da tekshirilgan; 100 % da hech narsa oʻzgarmaydi | 1 hafta | bajarildi (3.12.0; telefonda sinalgan) |
-| 2 | Bosh sahifa, Sozlamalar, Diagnostika | Tokcha, roʻyxat, qidiruv, nom berish oynasi; ochilish vaqti shu bosqichdan oldin va keyin oʻlchanadi | 4 hafta | tayyor (3.14.0); egasi telefonda sinamoqda |
+| 2 | Bosh sahifa, Sozlamalar, Diagnostika | Tokcha, roʻyxat, qidiruv, nom berish oynasi; ochilish vaqti shu bosqichdan oldin va keyin oʻlchanadi | 4 hafta | bajarildi (3.14.0; telefonda ishlayapti) |
 | 2a | 3.14.1: sinovdan chiqqan ishlar | «Yozuv kattaligi» Sozlamalarda; ikki hujjat aralashmaydi (3.3a shu yerda chiqdi); saqlanmagan jadval ustidan boshqa fayl ochilsa va formula oxirigacha yozilmagan boʻlsa, avval soʻraladi | rejadan tashqari | chiqdi (3.14.1) |
-| 3 | Koʻrish oynasining panellari | Yuqori panel, ⋮ menyusi, qidiruv, toʻliq ekran, burish | 3 hafta | boshlandi («3-bosqich qarorlari»); 3.0–3.7 yozildi: `all` da ochiq hujjat ustidagi hamma panel native. Qurilma sinovi CIʼda |
-| 4 | Rasm, matn, JSON, video, arxivlar | Parol soʻrovi, ochilish va xato kartalari native; katta rasmlar boʻlaklab chiziladi; video pleyer `VideoView` dan Media3ʼga oʻtadi; arxiv roʻyxati native, ochish hozirgi dvigatelda | 3 hafta | rejada |
+| 3 | Koʻrish oynasining panellari | Yuqori panel, ⋮ menyusi, qidiruv, toʻliq ekran, burish | 3 hafta | chiqdi (3.15.0, «3-bosqich qarorlari»): `all` da ochiq hujjat ustidagi hamma panel native; CI yashil, egasining telefonida jurnal toza |
+| 4 | Rasm, matn, JSON, video, arxivlar | Parol soʻrovi, ochilish va xato kartalari native; katta rasmlar boʻlaklab chiziladi; video pleyer `VideoView` dan Media3ʼga oʻtadi; arxiv roʻyxati native, ochish hozirgi dvigatelda | 3 hafta | boshlandi: qarorlar yozilmoqda |
 | 5 | PDF | Jetpack PDF sinovi va qaror (pastga qarang) | 3 hafta | rejada |
 | 6 | Office dvigatelini ajratish | Tor koʻprik; keraksiz boʻlib qolgan veb kod olib tashlanadi | 3 hafta | rejada |
 | 7 | Yakunlash va 4.0.0 | Tezlik, TalkBack, planshetlar, Google Play | 2 hafta | rejada |
@@ -935,7 +935,7 @@ bosilsa 3475 → 2398 ms, 10 soniyadan keyin 1912 → 1314 ms); hujjat bilan xot
 ### Loyiha egasi hal qiladigan savollar (3-bosqich)
 
 1. Eski bosh sahifa olib tashlansinmi? **Javob: ha, olib tashlandi.**
-2. Panellar ikki relizda chiqsinmi: avval yuqori panel, menyu va qidiruv (3.16.0), keyin pastki panel, varaqlar va oʻqish tugmalari (3.17.0)? **Bajarilgani: hammasi bitta pull requestda tayyor boʻldi va 3.15.0 da birga chiqadi.**
+2. Panellar ikki relizda chiqsinmi: avval yuqori panel, menyu va qidiruv (3.16.0), keyin pastki panel, varaqlar va oʻqish tugmalari (3.17.0)? **Bajarilgani: hammasi bitta pull requestda tayyor boʻldi va 3.15.0 da birga chiqdi.**
 3. Telegram va boshqa ilovalardan ochilgan faylda panellar hozirgidek (veb) qolib, menyu va oynalar native boʻlsinmi? Tavsiya: ha. Native yuqori panel u yerda ochilishni emulyatorda 0,4–0,8 soniya sekinlashtiradi, bunday
    boʻlinganda esa sekinlashish oʻlchanmadi. **Narxi:** panellar va qidiruvning ikki nusxasi 6-bosqichgacha turadi, ularga tegishli har oʻzgarish ikki marta yoziladi va sinaladi. Hammasi vebda qolsa, bu narx menyu va oynalarga ham tushardi.
 
