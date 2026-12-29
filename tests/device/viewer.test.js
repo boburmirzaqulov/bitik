@@ -185,7 +185,8 @@ scenario('whoever hears the screen: the bar, then the document, then the counter
 
 /* The bar at the bottom and the reading buttons. What the document has become is read from the page itself or from what it says of itself in the bar above. */
 const DOCX = s => s.has('qidiruv.docx') && s.has({ contains: 'Toshkent shahri hokimligi qarori' });
-const lines = n => s => s.has({ contains: ui('{n} qator').replace('{n}', n) });
+const lines = n => s => s.has({ contains: ui('{n} qator').replace('{n}', n).replace(/^1 rows$/, '1 row') });
+const up = (from, to) => d.sh(`input swipe ${middle().replace(/\d+$/, y => Math.round(y * from))} ${middle().replace(/\d+$/, y => Math.round(y * to))} 300`);
 /** What has this label stands wholly above [other]. */
 const above = (s, label, other) => s.find(label).bounds[3] <= s.find(other).bounds[1];
 
@@ -202,13 +203,16 @@ scenario('under a text: each button does what it says', async () => {
   await homeAgain('data.json');
 });
 
-scenario('under a workbook: the other sheet comes, and its tab goes with the bars in full screen', async () => {
+scenario('under a workbook: the other sheet comes, its last row is seen above the tabs, and they go with the document', async () => {
   const s = await open('kop-varaq.xlsx', s => s.has('Yanvar 1-qator') && s.onScreen(s.find('Fevral')));
   assert.equal(all(s, 'Fevral').length, 1, 'the page\'s own tabs are not there besides');
   await p.tapOn('the tabs', 'Fevral');
   const t = await d.waitScreen('the second sheet', s => s.has('Fevral 1-qator') && !s.has('Yanvar 1-qator'));
-  const last = t.nodes.filter(n => /^Fevral \d+-qator$/.test(n.text) && t.onScreen(n)).pop();
-  assert.ok(last && last.bounds[1] < t.find('Fevral').bounds[1], 'the sheet is seen above the tabs');
+  // whoever hears the screen is told of the rows under the tabs too, so where the sheet ends is seen only at its last row
+  assert.ok(above(t, 'Fevral 1-qator', 'Fevral'));
+  const end = s => s.onScreen(s.find('Fevral 100-qator')) && above(s, 'Fevral 100-qator', 'Fevral');
+  for (let i = 0; i < 15 && !end(await d.waitScreen('the sheet', s => s.has('Fevral'))); i++) up(1, .4);
+  await d.waitScreen('the last row above the tabs', end);
   await p.tapOn('the tabs', 'Yanvar');
   await d.waitScreen('the first sheet again', s => s.has('Yanvar 1-qator'));
   d.back();
@@ -236,7 +240,9 @@ scenario('the reading view: its buttons, the sizes, and a finger beside them tha
   d.sh(`input swipe ${middle().replace(/\d+$/, y => Math.round(y * .6))} ${middle()} 300`);
   await d.waitScreen('the heading, whole again', t => DOCX(t) && high(t) === high(large));
   await p.tapOn('the reading buttons', ui('Sahifa'));
-  await d.waitScreen('the page as it is printed', t => DOCX(t) && high(t) !== high(large));
+  // by how much there is of the text, not by the heading: a WebView before 128 counts CSS zoom in another way, and there the text does not stay where it was
+  const much = t => t.nodes.filter(n => /^Band \d+\./.test(n.text) && t.onScreen(n)).length;
+  await d.waitScreen('the page as it is printed', t => much(t) > 1.5 * much(large));
   // while somebody types the keyboard leaves little enough of the document
   await openMenu();
   await p.tapOn('the menu', ui('Hujjatdan qidiriş'));
@@ -261,7 +267,14 @@ scenario('into the editor and back: the bars are there again, and those of the p
 
 scenario('the Tab key: the bar above, the document, the reading buttons, and round again', async () => {
   await open('qidiruv.docx', s => DOCX(s) && s.onScreen(s.find(ui('Öqiş'))));
-  const kind = s => { const n = s.nodes.filter(n => n.focused).pop(), w = n && (n.text || n.desc).trim(); return !n ? '?' : [ui('Orqaga'), ui('Tahrirlaş'), ui('Boşqa amallar')].includes(w) ? 'bar' : [ui('Öqiş'), ui('Sahifa'), ui('Matn ölçami')].includes(w) ? 'read' : 'document'; };
+  // By where it is: the thing that has the focus often has no name of its own, only the text in it. And the page goes on saying that it has it when a bar has it, so the bars are asked first.
+  const within = (n, x1, y1, x2, y2) => n.bounds[0] >= x1 && n.bounds[1] >= y1 && n.bounds[2] <= x2 && n.bounds[3] <= y2;
+  const kind = s => {
+    const on = s.nodes.filter(n => n.focused && n.cls !== 'android.webkit.WebView'), [, , right, low] = s.find(ui('Boşqa amallar')).bounds, aa = s.find(ui('Matn ölçami')).bounds, h = aa[3] - aa[1];
+    if (on.some(n => within(n, 0, 0, right, low))) return 'bar';
+    if (on.some(n => within(n, s.find(ui('Öqiş')).bounds[0] - h, aa[1] - h / 4, aa[2] + h / 4, aa[3] + h / 4))) return 'read';
+    return s.nodes.some(n => n.focused) ? 'document' : '?';
+  };
   const seen = [];
   for (let i = 0; i < 16; i++) { d.sh('input keyevent TAB'); const k = kind(await d.waitScreen('the screen', () => true)); if (seen[seen.length - 1] !== k) seen.push(k); }
   const round = seen.join(' ');
