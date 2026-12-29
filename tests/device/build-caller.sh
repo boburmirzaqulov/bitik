@@ -8,7 +8,8 @@ BT=$SDK/build-tools/36.0.0
 PLAT=$SDK/platforms/android-36/android.jar
 K=out/caller-build
 rm -rf "$K" && mkdir -p "$K/samples/samples"
-for f in qidiruv.pdf qidiruv.docx qidiruv.txt data.json kop-varaq.xlsx; do cp "../.samples/$f" "$K/samples/samples/"; done
+for f in qidiruv.pdf qidiruv.docx qidiruv.txt data.json kop-varaq.xlsx jildli.zip parol.pdf buzuq.docx foto-kichik.jpg ovoz.wav video.mp4 video.ts video-kesik.mp4; do cp "../.samples/$f" "$K/samples/samples/"; done
+cp ../fixtures/rar/rar5-psw.rar "$K/samples/samples/"          # nothing free writes a locked RAR; its password is "password"
 printf 'ism;soni\nolma;4711\n' > "$K/samples/samples/jadval.csv"          # a table that is changed on the phone
 keytool -genkeypair -keystore "$K/k.jks" -storetype PKCS12 -alias t -keyalg RSA -keysize 2048 -validity 30 \
   -storepass testtest -dname "CN=Bitik test caller" >/dev/null 2>&1
