@@ -159,6 +159,8 @@ const STATES = {
   'viewer-find-more': { seed: 'empty', steps: [...FIND, ['fill', '#findIn', 'a'], ['press', '#findIn', 'Enter'], ['text', '#findCnt', '99999 / 100000+']] },
   'viewer-find-long': { seed: 'empty', steps: [...FIND, ['fill', '#findIn', 'Faylda heç yöq va maydonga siğmaydigan juda uzun matn, yana bir neça söz'], ['press', '#findIn', 'Enter'], ['wait', '#findBar.none']] },
   'viewer-find-notext': { seed: 'empty', steps: [['open', 'skaner.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="find"]'], ['fill', '#findIn', 'zzzz'], ['wait', '.toast']] },
+  // and once more: the bar opens with the last word in it, all of it selected, and looks for it at once (the native bar's preview begins there: it can type nothing)
+  'viewer-find-again': { seed: 'empty', keepFocus: true, steps: [['open', 'skaner.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="find"]'], ['fill', '#findIn', 'zzzz'], ['wait', '.toast'], ['click', '#findClose'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="find"]'], ['wait', '#findBar.none']] },
   // "Go to page", "About the file"
   'goto-page': { seed: 'empty', steps: [...GOTO] },
   'goto-page-focus': { seed: 'empty', keepFocus: true, steps: [...GOTO, ['press', '#pgIn', 'End']] },          // End: the number is selected as it opens
@@ -241,7 +243,7 @@ const TARGETS = {
   // what lies over an open document (the menu slides in, and a preview has only its first frame: gallery, ViewerScreenBehaviour)
   'screen-viewer':        { ...OVER_DOCUMENT, state: 'viewer-pdf', expect: ['PDF', 'qidiruv.pdf', '1 / 3'], langs: ['uzc', 'ru', 'en'] },
   'screen-viewer-find':   { ...OVER_DOCUMENT, state: 'viewer-find', hide: ['#vbody', '#zHud', '#vfoot'], expect: ['TXT', 'qidiruv.txt', 'Tahrirlaş'], langs: ['uzc', 'ru', 'en'] },          // (the buttons under a text are native from step 3.7 on)
-  'screen-viewer-notext': { ...OVER_DOCUMENT, state: 'viewer-find-notext', hide: NO_COUNTER, expect: ['skaner.pdf', '0', 'Bu PDF skanerlangan: unda qidiriladigan matn yöq.'] },
+  'screen-viewer-notext': { ...OVER_DOCUMENT, state: 'viewer-find-again', hide: NO_COUNTER, expect: ['skaner.pdf', '0', 'Bu PDF skanerlangan: unda qidiriladigan matn yöq.'] },
   'screen-viewer-photo':  { ...OVER_DOCUMENT, state: 'viewer-photo', expect: ['foto-kichik.jpg'] },          // the name is there for a screen reader only
   'screen-viewer-page':   { ...OVER_DOCUMENT, state: 'goto-page', hide: NO_COUNTER, expect: ['qidiruv.pdf', 'Sahifaga ötiş', 'Ötiş'] },
   'screen-viewer-name':   { ...OVER_DOCUMENT, state: 'name-dialog', hide: NO_COUNTER, expect: ['qidiruv.pdf', 'Tanlanganlarga qöşiş', 'Saqlaş'] },

@@ -75,9 +75,10 @@ async function reach(browser, stateName, { width, lang, dpr = DPR }) {
   const got = await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]);
   if (got.join() !== [width, T.HEIGHT[width], dpr].join()) throw new Error(`the page is ${got.join(' × ')}, not ${width} × ${T.HEIGHT[width]} × ${dpr}`);
   await page.evaluate(() => {          // a constructed sheet: the page's security policy has nothing against it
-    const s = new CSSStyleSheet(); s.replaceSync('*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}');
+    const s = new CSSStyleSheet(); s.replaceSync('*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}::selection{background-color:rgba(51,181,229,.4)}');
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
   });
+  // (::selection: the page has none, and what is selected has the browser's colour: here that of Chromium for Android, as in BitikColors.selection, and not this machine's)
   // Android's font of `monospace`, which this machine lacks: the previews' renderer has the same file (fonts/, README)
   if (st.mono) await page.evaluate(async b64 => {
     const f = new FontFace('Droid Sans Mono', Uint8Array.from(atob(b64), c => c.charCodeAt(0))); document.fonts.add(await f.load());
