@@ -107,4 +107,8 @@ const text = (page, sel = '#vbody') => page.evaluate(s => { const e = document.q
      moves every letter's width to whole pixels: a line of 30 letters came out 3 px shorter on CI than on Android. */
 const phoneArgs = dpr => ['--force-device-scale-factor=' + dpr, '--font-render-hinting=none'];
 
-module.exports = { BASE, ASSETS, METHODS, GONE, launch: () => chromium.launch(), phoneArgs, requireBuild, sample, open, openFile, tapEverything, text, pinch, liftFingers };
+/* CSS zoom is counted in another way before Chromium 128, and such WebViews are in use: Android 15's emulator has 124. BITIK_OLD_ZOOM=1 runs a test file with that. */
+const OLD_ZOOM = ['--disable-blink-features=StandardizedBrowserZoom'];
+const launch = ({ oldZoom = process.env.BITIK_OLD_ZOOM === '1' } = {}) => chromium.launch({ args: oldZoom ? OLD_ZOOM : [] });
+
+module.exports = { BASE, ASSETS, METHODS, GONE, launch, phoneArgs, requireBuild, sample, open, openFile, tapEverything, text, pinch, liftFingers };

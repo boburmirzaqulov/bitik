@@ -71,7 +71,8 @@ const layout = page => page.evaluate(() => {
 const bodyPx = page => page.evaluate(() => {
   const p = [...document.querySelectorAll('#docxHost p')].find(p => p.textContent.startsWith('Asosiy matn 1-') || p.textContent.startsWith('Band 1.'));
   const s = p.querySelector('span') || p;
-  return +(parseFloat(getComputedStyle(s).fontSize) * (s.currentCSSZoom || 1)).toFixed(2);
+  let z = 1; for (let e = s; e; e = e.parentElement) z *= parseFloat(getComputedStyle(e).zoom) || 1;          // not currentCSSZoom: a WebView before 128 has none
+  return +(parseFloat(getComputedStyle(s).fontSize) * z).toFixed(2);
 });
 const visible = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); return !!e && e.checkVisibility(); }, sel);
 const textVisible = (page, s) => page.evaluate(s => { const w = document.createTreeWalker(document.querySelector('#docxHost'), NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (n.nodeValue.includes(s)) return n.parentElement.checkVisibility(); return null; }, s);

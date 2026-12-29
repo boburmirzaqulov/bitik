@@ -481,6 +481,17 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 'use strict';
 const $ = s => document.querySelector(s);
 const NATIVE = window.BitikAndroid || null;
+/* Before Chromium 128 an element inside CSS zoom says where it is in its own pixels, not in the screen's, and every Word document is drawn zoomed: the place in the text, the find hits and
+   the fingers of a pinch all missed. Here such a WebView is made to answer as a new one does. currentCSSZoom came with the new way of counting, by the same switch. */
+if (!('currentCSSZoom' in Element.prototype)) {
+  const zoomAt = n => { let z = 1; for (let e = n.nodeType === 1 ? n : n.parentElement; e; e = e.parentElement) z *= parseFloat(getComputedStyle(e).zoom) || 1; return z; };
+  const onScreen = (r, z) => new DOMRect(r.x * z, r.y * z, r.width * z, r.height * z);
+  for (const [proto, at] of [[Element.prototype, e => e], [Range.prototype, r => r.startContainer]]) {
+    const one = proto.getBoundingClientRect, all = proto.getClientRects;
+    proto.getBoundingClientRect = function(){ const r = one.call(this), z = zoomAt(at(this)); return z === 1 ? r : onScreen(r, z); };
+    proto.getClientRects = function(){ const rs = all.call(this), z = rs.length ? zoomAt(at(this)) : 1; return z === 1 ? rs : Array.from(rs, r => onScreen(r, z)); };
+  }
+}
 /* The home page is native (MainActivity, Front.kt): this page has a document or nothing on it, and says which (tellFront). The lists of the home page are kept here all the same,
    for a document becomes a recent file or a favourite here; native and page read and write the same store. */
 const TH = window.BitikThumbs || null;           // thumbs.js: makes the home page's small pictures

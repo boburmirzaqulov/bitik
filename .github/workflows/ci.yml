@@ -49,6 +49,10 @@ jobs:
       - name: Run the tests
         working-directory: tests
         run: node lib/in-parts.js 2
+      # Before Chromium 128 CSS zoom is counted in another way: what looks at places runs once more with that
+      - name: The place in the text, as an older WebView counts it
+        working-directory: tests
+        run: npm run test:oldzoom
 
   # "Nobody may notice": every native piece is laid over a picture of the web piece it replaces, on the same
   # machine, without a device (tests/parity/README.md). Chromium draws the web side, the Compose preview renderer

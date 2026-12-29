@@ -926,9 +926,10 @@ bosilsa 3475 → 2398 ms, 10 soniyadan keyin 1912 → 1314 ms); hujjat bilan xot
 - **Muharrirdan Back.** Bosh sahifadan ochilgan hujjatdan muharrirga oʻtilsa, Back avvalgidek bosh sahifaga olib boradi (`FrontTest`), boshqa ilovadan ochilganda faylga qaytadi. Lekin «Tahrirlaş» native boʻlgach,
   hujjat sahifasiga barmoq tegmasdan muharrirga oʻtiladi, Chromium esa bunday sahifani `canGoBack()`, `goBack()` va `goBackOrForward()` da tashlab oʻtadi: Back undan oldingi sahifaga tushishi mumkin edi. Shuning uchun
   `WebHost.goBack()` buni sahifaning oʻzidan soʻraydi (`history.back()`): u hech narsani tashlab oʻtmaydi. Ikkala yoʻl ham `viewer.test.js` da.
-- **Eski xato, hali tuzatilmagan: 128 dan oldingi WebView CSS `zoom` ni boshqacha hisoblaydi.** `getBoundingClientRect()` u yerda kattalashtirishgacha boʻlgan oʻlchamni qaytaradi. Word hujjatida koʻrinish almashsa matn
+- **Eski xato, 3.15.0 dan keyin tuzatildi: 128 dan oldingi WebView CSS `zoom` ni boshqacha hisoblaydi.** `getBoundingClientRect()` u yerda kattalashtirishgacha boʻlgan oʻlchamni qaytaradi. Word hujjatida koʻrinish almashsa matn
   joyidan sakraydi; oʻqish joyi, qidiruvda topilgan joyga oʻtish va barmoq bilan kattalashtirish ham noaniq. 3.14.1 da ham shunday. Brauzerda `--disable-blink-features=StandardizedBrowserZoom` bilan takrorlanadi
-  (`reading` va `position` sinovlaridan 10 tasi yiqiladi). Alohida ish: hisob bitta joyda tuzatiladi va shu sinovlar ikkala hisob bilan ham yuradi.
+  (`reading` va `position` sinovlaridan 10 tasi yiqiladi). Endi bunday WebView da `getBoundingClientRect` va `getClientRects` ekrandagi joyni aytadi (`index.html` boshida, bitta joyda); yangi WebView da hech narsa almashtirilmaydi.
+  Shu sinovlar CI da ikkala hisob bilan yuradi (`npm run test:oldzoom`), oʻlchovning oʻzi `oldzoom.test.js` da.
 
 ### Loyiha egasi hal qiladigan savollar (3-bosqich)
 
