@@ -978,7 +978,7 @@ Har biri alohida qoʻshiladi va oʻz sinovlari bilan keladi.
 | Qadam | Nima | Nimadan keyin | Holati |
 |---|---|---|---|
 | 4.0 | Oʻrganish va topilgan xatolar, sahifaning oʻzida: 4 MB dan katta kirillcha matn, UTF-16, katta JSON tezligi; arxiv roʻyxati klaviatura va TalkBack bilan; parol maydonining nomi; parolli `.docx` va `.pptx` «buzilgan» deyilmasligi | – | yozildi |
-| 4.1 | Avval sinovlar: sintetik video, ovoz va rasm namunalari; qurilmada hozirgi pleyer, arxiv, parol va karta ssenariylari; arxiv roʻyxati va karta uchun `tests/parity` juftliklari | – | |
+| 4.1 | Avval sinovlar: sintetik video, ovoz va rasm namunalari; qurilmada hozirgi pleyer, arxiv, parol va karta ssenariylari; arxiv roʻyxati va karta uchun `tests/parity` juftliklari | – | namunalar va ssenariylar yozildi (pastda); `tests/parity` juftliklari native qismlar bilan keladi: karta 4.4, roʻyxat 4.5 |
 | 4.2 | Pleyer qoidalari (`:core:rules`, `player/`, Androidsiz) va boshqaruvi (`:feature:viewer`, `PlayerPanel`): ijro, ±10 soniya, surish, vaqt, xato; besh til, katta shrift, TalkBack, klaviatura. Ilovada hali koʻrinmaydi. Vebda asli yoʻq: koʻrinishini `gallery` rasmlari (`PlayerSheet`), ishlashini `PlayerBehaviour`, joylashuvini `CheckPlayer` ushlaydi | – | yozildi, qurilmada sinalmagan (4.3) |
 | 4.3 | Pleyer ulanadi: `PlayerActivity` Kotlinda, oʻz yuzasi, ovoz navbati, quloqchin uzilishi, aniq surish | 4.1, 4.2 | |
 | 4.4 | «Hujjat oʻrnida nima turibdi» degan holat (`viewerFacts`) va native karta | 4.1 | |
@@ -986,6 +986,14 @@ Har biri alohida qoʻshiladi va oʻz sinovlari bilan keladi.
 | 4.6 | HEIC: native koʻrinish, chimchilash, burish; ochilmasa bugungi karta; tanlangan uchun kichik rasm | 4.1 | |
 | 4.7 | Katta JPEG: 4.1 namunasida xotira va vaqt oʻlchanadi, foyda chiqsagina yoziladi | 4.6 | |
 | 4.8 | Ovozli fayllar native pleyerda; video va ovoz toʻxtagan joyidan davom etadi | 4.3 | |
+
+**4.1 da nima bor.** `tests/device/places.test.js` bugungi holatni ushlab turadi; native qism kelganda oʻsha ssenariylar oʻzgarmay oʻtishi kerak. Faqat bugungi narsa (`MediaController` tugmalarining nomlari, ularning uch soniyada
+yoʻqolishi) bitta-ikkita yordamchi funksiyada: 4.3 da shular almashadi. Bilib qoʻyish kerak:
+
+- Namunalarni `tests/make_media.py` bayt-bayt yozadi: H.264 ning eng sodda koʻrinishi, `video.mp4` (2 daqiqa, 145 KB), `video.ts` (1 daqiqa), `video-kesik.mp4` (indeksi yetib kelmagan), `ovoz.wav` (5 soniya). Toʻliq kadr har 2 soniyada,
+  oradagisi «oʻzgarish yoʻq» deydi, shuning uchun aniq surish ham shularda sinaladi. Videoda ovoz yoʻq: ovoz navbati va quloqchin uchun 4.3 ga alohida namuna kerak.
+- Pleyer sensorga qarab buriladi (`fullSensor`), emulyator esa qimirlamaydi: ssenariy ekranni `wm fixed-to-user-rotation` bilan buradi.
+- Yonboshlab saqlangan rasm (EXIF 6) namunalari oldindan bor: `foto-kichik.jpg` va 27 MP li `foto-burilgan.jpg` sinov paytida chiziladi. 4.7 oʻlchovi shundan boshlanadi.
 
 ### Xavflar (4-bosqich)
 

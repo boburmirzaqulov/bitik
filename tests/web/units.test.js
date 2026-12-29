@@ -107,6 +107,15 @@ test('device tests: every word of the app that they look for is in the dictionar
   assert.throws(() => d.ui('150%', 'en-US'), /no en translation/, 'a per cent is not among them: chooseText must not ask for it');
 });
 
+test('device tests: every text of the Android side that they look for is there in five languages', () => {
+  const d = require('../device/lib/device'), dir = path.join(ROOT, 'tests', 'device');
+  const keys = fs.readdirSync(dir).filter(f => f.endsWith('.js')).flatMap(f => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/\bphoneWord\('(\w+)'/g)].map(m => m[1]));
+  assert.ok(keys.length > 0);
+  for (const k of keys) assert.equal(new Set(['uz-UZ', 'uz-Cyrl-UZ', 'kaa', 'ru-RU', 'en-US'].map(l => d.phoneWord(k, l))).size, 5, k);
+  assert.match(d.phoneWord('player_error', 'en-US'), /^The phone's player couldn't open this video/);
+  assert.throws(() => d.phoneWord('gone', 'en-US'), /not in I18n/);
+});
+
 /* A stand-in for adb: what each call of "install" does is in the list, one word for one call; "hang" is an adb that never comes back. */
 /* They ask the page itself for some things (upgrade.test.js, start-time.js). When the web home page went, they still asked for what had gone with it. */
 const goneFrom = source => {

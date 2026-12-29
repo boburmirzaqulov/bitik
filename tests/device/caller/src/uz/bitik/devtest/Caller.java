@@ -27,6 +27,12 @@ public class Caller extends Activity {
             case "csv": return "text/csv";
             case "json": return "application/json";
             case "xlsx": return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+            case "mp4": return "video/mp4";
+            case "ts": return "video/mp2t";
+            case "wav": return "audio/x-wav";
+            case "jpg": return "image/jpeg";
+            case "zip": return "application/zip";
+            case "rar": return "application/vnd.rar";
             default: return "application/octet-stream";
         }
     }

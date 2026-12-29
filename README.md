@@ -232,6 +232,7 @@ npm test
 | `tests/device/smoke.test.js` | Androidʼda (emulyatorda, pastga qarang): ishga tushish, boshqa ilovadan ochish (VIEW, SEND, MediaStore URI), Ortga chaqirgan ilovaga qaytishi, saqlanmagan jadval ustiga kelgan ikkinchi fayl, soʻnggi fayllar (Telegram vaqtinchalik fayli kirmasligi), HOME va qaytish, ekran burilishi, tizim ilovani fonda toʻxtatgandan keyin ochiq hujjatga qaytish (oʻz oynasida va boshqa ilova vazifasida), telefonning shrift oʻlchami va Sozlamalarda tanlangan yozuv kattaligi, koʻrsatib boʻlmaydigan faylda joʻnatgan ilovaga qaytish; crash/ANR yoʻqligi |
 | `tests/device/native.test.js` | Native bosh sahifa: til oynasi, Sozlamalar, hujjat va qaytish, burish, jarayon oʻlimi, xotira soʻralganda muharrir, sahifa tayyor boʻlmasdan Back, sekin keladigan fayl, WebViewʼsiz telefon, TalkBack nimani eshitishi; 3.14 da eski bosh sahifani tanlagan odam nativeʼni koʻrishi, ochilishda xato bilan yopilsa keyingi bosishda yana ochilishi va jurnaldagi qator |
 | `tests/device/viewer.test.js` | Ochiq hujjat ustidagi native panellar va oynalar: menyu, oynalar va Back tartibi, qidiruv va klaviatura, toʻliq ekran, burish, menyu ochiq paytda sahifa jarayoni oʻlishi, klaviatura tugmalari, TalkBack tartibi (panel → hujjat → belgi); boshqa ilovadan ochilgan jadvalda native menyu va savollar |
+| `tests/device/places.test.js` | Hujjat oʻrnida turadigan narsalar, 4-bosqich almashtiradigan joylar: video pleyer (oʻzi boshlanishi, toʻxtatish, burish, fondan qaytish, `.ts`, oxiri yoʻq video), ovoz va yonboshlab saqlangan rasm, arxiv (roʻyxat, papka, yoʻl, Back; ilova arxiv ichida toʻxtatilsa), PDF va arxiv paroli, ochilmaydigan fayl kartasi va tugmalari. Videolarni `tests/make_media.py` dasturning oʻzi yozadi: kodlovchi kerak emas |
 | `tests/device/upgrade.test.js` | Foydalanuvchi maʼlumoti (emulyatorda): 3.12.5 dan, 3.13.0 dan, 3.14.0 dan (bosh sahifasi allaqachon native) va ombori yoʻq (3.11.0 dan oldingi) versiyadan toʻgʻridan-toʻgʻri native bosh sahifaga yangilash, tanlangan til va mavzu bilan, yozish paytida oʻldirish, oʻzbek kirill telefonda til (yangilanganda oʻzgarmaydi, yangi oʻrnatilganda kirillcha), Android zaxirasidan tiklash |
 | `tests/device/oldest.test.js` | Eng eski Androidʼda (7.0, API 24 emulyatori) ilovaning Android qismi: oʻrnatilishi, sinflarning eski tizimda yuklanishi, launcherdan va boshqa ilovadan (VIEW, SEND) ishga tushishi, toʻgʻri vazifaga (task) tushishi, Ortga, ekran burilishi; crash yoʻqligi. Sahifaning oʻzi bu yerda tekshirilmaydi (pastga qarang) |
 | `tests/device/start-time.js` | Ochilish vaqti (pastga qarang): sovuq ishga tushish va qaytish — bosh sahifa yoki PDF toʻliq koʻringuncha, ilova va WebView xotirasi, APK hajmi; boʻsh va toʻla ilovada; bitta yoki ikki versiya navbatma-navbat |
@@ -245,7 +246,8 @@ brauzer sinovlari; Android qismini Gradle bilan yigʻish (vaqtinchalik kalit bil
 (`tests/check_package.py`), tekshiruvning oʻz sinovlari (`tests/test_check_package.py`), lint, modullarning sinovlari va
 dizayn tizimi rasmlari; native komponentlarni veb asli bilan solishtirish (`tests/parity`); shu APKʼni ikkita Android
 emulyatorida sinash (API 35 va API 24) — u yerda native omborning oʻz sinovi ham ishlaydi
-(`:core:data:connectedDebugAndroidTest`). Hammasi boʻlib beshta ish.
+(`:core:data:connectedDebugAndroidTest`). Hammasi boʻlib beshta ish; API 35 dagisi yonma-yon ikki yarimda boradi, chunki bittasi
+40 daqiqaga sigʻmay qoldi. Yarimlarda nima borligi — `ci.yml` da, `tests/device/ci.sh` ga nomma-nom beriladi.
 
 ### Native qism veb aslidek koʻrinadimi (`tests/parity/`)
 
@@ -291,6 +293,7 @@ Oʻz kompyuterida (emulyator yoki sinov telefoni `adb devices` da koʻrinib turs
 ```bash
 ./build.sh && python3 tests/make_samples.py
 tests/device/run.sh                           # ANDROID_SERIAL=... bir nechta qurilma boʻlsa
+tests/device/run.sh places                    # faqat emulyatorda: pleyer, arxiv, parol, karta (native, viewer ham shunday)
 tests/device/run.sh upgrade                   # faqat emulyatorda; eski versiyalar yonida tursin: 3.12.5 `Bitik-old.apk`, 3.13.0 `Bitik-mid.apk`, 3.14.0 `Bitik-last.apk` nomi bilan
 ```
 
