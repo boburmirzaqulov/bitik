@@ -84,6 +84,7 @@ class ViewerWordsTest {
         fun count(seq: Int, asked: String, found: Found? = null) = countOf(FindBar(seq, asked, found), first = 4)
         assertEquals(FindCount.Untouched, count(4, "")); assertEquals(FindCount.Empty, count(5, "")); assertEquals(FindCount.Empty, count(5, "  ", Found(Found.State.DONE, 0, 0)))
         assertEquals("…", count(4, "a").text)          // what was looked for in the document before is asked at once
+        assertEquals("…", count(5, "a", Found(Found.State.BUSY, 0, 0)).text)          // what the page says as every search begins
         assertEquals("… 12", count(5, "a", Found(Found.State.BUSY, 0, 12)).text)
         assertEquals(FindCount.Nothing, count(5, "a", Found(Found.State.DONE, 0, 0)))
         assertEquals(FindCount("1 / 1", steps = false), count(5, "a", Found(Found.State.DONE, 1, 1)))
