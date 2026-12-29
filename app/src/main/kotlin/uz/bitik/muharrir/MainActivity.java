@@ -61,7 +61,7 @@ public class MainActivity extends ComponentActivity {
     private static long lastRenderGone;
     private AlertDialog linkDialog;
 
-    /* ---- the native home page (HomeLook, PhoneHome); null: the page's own is there, and none of this is used ---- */
+    /* ---- the home page (PhoneHome); null on the screen of a file from another app (OpenActivity), and none of this is used there ---- */
     NativeHome home;
     final Front front = new Front(new Front.Stage() {
         @Override public void home() { showHome(); }
@@ -185,13 +185,9 @@ public class MainActivity extends ComponentActivity {
         setupEdgeToEdge();
         setupBack();
         StoreHost.start(this);
-        if (!isExternalLaunch() && HomeLook.of(this).startsNative()) startHome();
-        if ((home != null || isExternalLaunch() && HomeLook.of(this).isNative()) && ViewerLook.of(this).isNative()) viewer = new PhoneViewer(this, root, home != null);
-        if (home == null) {
-            if (host.start()) { if (!isExternalLaunch()) StoreHost.languageIsNotAsked(this); }
-            else if (!isExternalLaunch()) startHome();          // the old one was chosen, and there is no WebView for it now
-            if (home == null && !host.isThere()) { sayNoPage(); finish(); return; }
-        }
+        if (!isExternalLaunch() && !startHome()) { leave("Içki kutubxona yuklanmadi. Ilovani qayta oçib köring."); return; }          // the journal has the reason
+        if (ViewerLook.of(this).isNative()) viewer = new PhoneViewer(this, root, home != null);
+        if (home == null && !host.start()) { sayNoPage(); finish(); return; }
         // the application is told of every change of the phone's settings, this screen not always: see syncText
         textWatch = new ComponentCallbacks() {
             @Override public void onConfigurationChanged(Configuration c) { syncText("application", c); }
@@ -200,8 +196,9 @@ public class MainActivity extends ComponentActivity {
         getApplicationContext().registerComponentCallbacks(textWatch);
         textChosen = (p, key) -> { if (TextSizes.KEY.equals(key)) syncText("chosen", null); if (viewer != null) viewer.look(); };          // the language and the theme are in there too
         TextSizes.prefs(this).registerOnSharedPreferenceChangeListener(textChosen);
-        handleIntent(getIntent());
+        boolean sentHere = handleIntent(getIntent());
         Shown saved = readSaved(state);
+        if (saved == null && !sentHere && isExternalLaunch()) { leave(NO_FILE); return; }
         if (saved != null) {
             // Recreated after the process was stopped: the intent above is the old one again. What was on screen
             // is newer; in OpenActivity the intent's file stays the one the screen returns to after the editor.
@@ -211,13 +208,14 @@ public class MainActivity extends ComponentActivity {
         }
     }
 
-    /* ---------------- a native home page over the WebView (Front says when) ---------------- */
+    /* ---------------- the home page over the WebView (Front says when) ---------------- */
 
-    private void startHome() {
-        HomeLook look = HomeLook.of(this);
-        look.comesUp();
+    /** false: it could not be made, and this screen has nothing to show. */
+    private boolean startHome() {
+        HomeWatch.forgetTheOldOne(this);
+        HomeWatch.here.comesUp();
         home = PhoneHome.open(this);
-        if (home == null) { look.works(); return; }          // the old one is there already
+        if (home == null) { HomeWatch.here.works(); return false; }
         Log.i("Bitik", "home: native");
         ActivityManager memory = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
         if (memory != null && memory.isLowRamDevice()) warmUp.memoryIsShort();
@@ -232,13 +230,6 @@ public class MainActivity extends ComponentActivity {
                 return true;
             }
         });
-    }
-
-    /** From Diagnostika of the one home page to the other. false: it is not to be had. */
-    boolean changeHome(boolean old) {
-        if (isExternalLaunch() || !HomeLook.of(this).choose(old)) { Toast.makeText(this, I18n.t(this, "home_fail"), Toast.LENGTH_LONG).show(); return false; }
-        Log.i("Bitik", old ? "home: the old one is chosen" : "home: the new one is chosen");
-        recreate();
         return true;
     }
 
@@ -282,7 +273,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showOpening(boolean cover) {
-        HomeLook.of(this).works();
+        HomeWatch.here.works();
         home.getView().setVisibility(View.VISIBLE);
         home.opening(true, cover);
         host.setSeen(true);          // under the home page: it is drawn, so that it can be there at once
@@ -328,7 +319,14 @@ public class MainActivity extends ComponentActivity {
 
     private void sayNoPage() { Toast.makeText(this, I18n.t(this, "no_webview"), Toast.LENGTH_LONG).show(); }
 
-    /** A file for the page, as AppFiles.register describes it. false: the native home page stays, there is no page to be had. */
+    /** This screen has nothing to show and never will: it says why (a key of the dictionary) and goes. From OpenActivity that is back to the app that sent the file. */
+    private void leave(String why) {
+        Toast.makeText(this, I18n.word(this, why), Toast.LENGTH_LONG).show();
+        finish();
+    }
+    private static final String NO_FILE = "Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.";
+
+    /** A file for the page, as AppFiles.register describes it. false: the home page stays, there is no page to be had. */
     boolean showFile(String json) {
         pendingRestore = null;                 // newer than a saved one
         host.page.setWaiting(json);
@@ -359,7 +357,7 @@ public class MainActivity extends ComponentActivity {
         if (closed) home.removedInDocument(undo);
     }
 
-    /** What the WebView, which is no longer there, had begun. The screen goes on; without a native home page it is made anew instead. */
+    /** What the WebView, which is no longer there, had begun. The screen goes on. */
     private void pageGone() {
         host.picked(null);
         if (restoring != null || restoringEditor) leaveRestore();
@@ -408,12 +406,13 @@ public class MainActivity extends ComponentActivity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        setIntent(intent);
-        handleIntent(intent);
+        if (!isExternalLaunch()) setIntent(intent);          // there SentFiles does it: an intent without a file must not take the place of the one that is shown
+        if (!handleIntent(intent) && isExternalLaunch()) Toast.makeText(this, I18n.word(this, NO_FILE), Toast.LENGTH_LONG).show();
     }
 
-    private void handleIntent(Intent intent) {
-        if (intent == null) return;
+    /** false: there is no file in it that could be shown. */
+    private boolean handleIntent(Intent intent) {
+        if (intent == null) return false;
         Uri uri = null;
         String action = intent.getAction();
         if (Intent.ACTION_VIEW.equals(action) || Intent.ACTION_EDIT.equals(action)) uri = intent.getData();
@@ -421,15 +420,15 @@ public class MainActivity extends ComponentActivity {
             Parcelable p = intent.getParcelableExtra(Intent.EXTRA_STREAM);
             if (p instanceof Uri) uri = (Uri) p;
         }
-        if (uri == null || isPrivatePath(uri)) return;
+        if (uri == null || isPrivatePath(uri)) return false;
         try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { /* not every grant is persistable */ }
         String json = files.register(uri);
         if (isExternalLaunch()) {
-            String token = "";
-            try { JSONObject o = new JSONObject(json); o.put("external", true); token = o.getString("token"); json = o.toString(); } catch (Exception ignored) { /* register() failed: "" */ }
-            sent.came(token, json, intent);
+            try { JSONObject o = new JSONObject(json); o.put("external", true); json = o.toString(); sent.came(o.getString("token"), json, intent); }
+            catch (Exception ignored) { return false; }          // register() failed: ""
         }
         showFile(json);
+        return true;
     }
 
     /* ---------------- what WebHost and Bridge tell of the page ---------------- */
@@ -446,13 +445,15 @@ public class MainActivity extends ComponentActivity {
     }
 
     void pageReady() {
-        HomeLook.of(this).pageRuns();
         if (viewer != null) viewer.ready();
         if (host.page.getWaiting() != null) pendingRestore = null;   // a file handed over is newer than a saved one
         if (home != null) { Log.i("Bitik", "home: the page is ready" + (front.getAt() == Front.At.OPENING && !front.getNeedsPage() ? ", a file is looked up" : "")); clearedMeanwhile(); }
         if (pendingRestore != null) { deliverRestore(); return; }
         if (home != null && host.page.getWaiting() == null) { front.nothingToShow(); warmUp.wanted(); return; }
-        if (host.page.getWaiting() == null && sent.getJson() != null) host.page.setWaiting(sent.getJson());
+        if (host.page.getWaiting() == null) {          // back from the editor
+            if (sent.getJson() == null) { leave(NO_FILE); return; }          // what was shown before it came from the saved state, and the file itself is gone
+            host.page.setWaiting(sent.getJson());
+        }
         host.page.deliver();
     }
 
@@ -461,20 +462,7 @@ public class MainActivity extends ComponentActivity {
     void rendererGone(RenderProcessGoneDetail detail) {
         if (isFinishing() || isDestroyed()) return;
         if (isExternalLaunch()) { toastRenderGone(); finish(); return; }   // back to the app that sent the file
-        if (home != null) { rendererGoneUnderHome(detail); return; }
-        long now = SystemClock.elapsedRealtime();
-        boolean again = lastRenderGone != 0 && now - lastRenderGone < 15000;
-        lastRenderGone = now;
-        // the recreated screen shows the document again only if the system stopped the renderer (see reopenAfterGone)
-        boolean reopen = !again && reopenAfterGone(detail);
-        Log.i("Bitik", "renderer gone: crashed=" + (detail != null && detail.didCrash()) + " again=" + again + " reopen=" + reopen);
-        if (!reopen) toastRenderGone();
-        if (again) finish(); else recreate();                // a second crash in a row: do not loop
-    }
-
-    /** With a native home page the screen stays, and only a document that was there or on its way is worth a word. */
-    @TargetApi(26)
-    private void rendererGoneUnderHome(RenderProcessGoneDetail detail) {
+        // the home page stays, and only a document that was there or on its way is worth a word
         long now = SystemClock.elapsedRealtime();
         boolean again = lastRenderGone != 0 && now - lastRenderGone < 15000, wanted = front.getNeedsPage();
         lastRenderGone = now;
@@ -563,8 +551,9 @@ public class MainActivity extends ComponentActivity {
     /** The saved document cannot be shown: the main screen stays on home; a file screen shows its intent's file again
      *  (as before this existed: the viewer then says if that file can no longer be read, and Back returns to the sender). */
     private void restoreFailed() {
-        if (home != null) front.notRestored();
-        if (sent.getJson() != null && host.page.getWaiting() == null) { host.page.setWaiting(sent.getJson()); host.page.deliver(); }
+        if (home != null) { front.notRestored(); return; }
+        if (sent.getJson() == null) { leave(NO_FILE); return; }
+        if (host.page.getWaiting() == null) { host.page.setWaiting(sent.getJson()); host.page.deliver(); }
     }
 
     /* Crash-loop guard: a mark on disk (no file name or address) while a restored document is being drawn. If the app
@@ -614,9 +603,7 @@ public class MainActivity extends ComponentActivity {
             /* remember where the file came from, so Back can return to that folder in the picker */
             try { JSONObject o = new JSONObject(json); o.put("fromPicker", true); o.put("pickerAt", files.folderOf(uri)); json = o.toString(); } catch (Exception ignored) { /* register() failed: "" */ }
             pendingRestore = null;             // the user's new choice is newer than a saved document
-            if (home != null) showFile(json);
-            else if (host.page.isReady()) host.page.tell("window.bitikPicked && window.bitikPicked(" + JSONObject.quote(json) + ")");
-            else host.page.setWaiting(json);       // the process was stopped while the picker was open: the page is still loading
+            showFile(json);
         } else if (req == REQ_SAVE) {
             final String name = pendingName;
             final byte[] bytes = pendingBytes;
@@ -851,8 +838,7 @@ public class MainActivity extends ComponentActivity {
                 return;
             }
             if (host.goBack()) return;
-            if (isExternalLaunch()) finish();
-            else { pendingRestore = null; moveTaskToBack(true); }   // left with Back (even before the page was up): home next time
+            finish();          // back to the app that sent the file
         });
     }
 
@@ -878,7 +864,7 @@ public class MainActivity extends ComponentActivity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (home != null) HomeLook.of(this).works();          // whoever has gone on from it has seen it
+        if (home != null) HomeWatch.here.works();          // whoever has gone on from it has seen it
         host.page.tell("window.bitikFlush && window.bitikFlush()");
     }
 

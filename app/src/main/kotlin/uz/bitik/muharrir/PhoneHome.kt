@@ -48,13 +48,13 @@ import uz.bitik.rules.TextSetting
 
 /**
  * The native home page and Settings of the launcher's screen: joins what :feature:home shows and does with the store, the files and the page of this app.
- * The only class here that names Compose, so it is loaded when the native home page is really wanted and not before.
+ * It names Compose, so it is loaded when the home page is really wanted and not before: a file from another app is shown without it.
  *
  * What an activity must not forget is in "2.9 da ulanadigan ishlar" of docs/native-migration.md.
  */
 internal class PhoneHome private constructor(private val screen: MainActivity) : NativeHome, HomeHost {
     companion object {
-        /** null: it cannot be made, and the page's own home page is there as ever. */
+        /** null: it cannot be made; the journal says why, and the screen has nothing to show. */
         @JvmStatic
         fun open(screen: MainActivity): NativeHome? = try { PhoneHome(screen) } catch (e: Throwable) { Journal.log("home.open", e); null }
 
@@ -64,7 +64,6 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
         private val ASKING by lazy { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
 
         private const val LATE = "page.late"
-        /** As in web/index.html (#privRow): PrivacyPolicyTest compares them. */
         private const val PRIVACY = "https://claude.ai/artifact/63eks6HrSmFnH6pBCbfmTt"
     }
 
@@ -143,8 +142,6 @@ internal class PhoneHome private constructor(private val screen: MainActivity) :
     override fun pickFile() = screen.pickFile(null)
     override fun newDocument(): Boolean = screen.openOther("editor.html")
     override fun openLicences(): Boolean = screen.openOther("licenses.html")
-    override fun hasOldHome(): Boolean = HomeLook.of(screen).hasOld
-    override fun oldHome(): Boolean = screen.changeHome(true)
     override fun openPrivacyPolicy(): Boolean = screen.confirmExternal(Uri.parse(PRIVACY))
 
     override suspend fun open(uri: String, favouriteId: String?): Opened {

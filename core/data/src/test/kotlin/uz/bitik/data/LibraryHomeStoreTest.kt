@@ -110,11 +110,9 @@ class LibraryHomeStoreTest {
             override suspend fun diagnostics(lang: Lang, theme: ThemeChoice): Diagnostics = error("nobody asks")
             override fun clearJournals() {}
             override fun copy(text: String) = true
-            override fun hasOldHome() = true
             override fun chooseText(choice: TextChoice) {}
             override fun phoneLanguage() = "uz-UZ"
             override fun pageIsLate() {}
-            override fun oldHome() = true
             override fun languageIsChosen() {}
             override fun failed(place: String, what: String) { wrong += "$place $what" }
         }

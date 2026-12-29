@@ -3,8 +3,12 @@ package uz.bitik.muharrir;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+
+import uz.bitik.i18n.Lang;
+import uz.bitik.i18n.Words;
 
 /** Native-side strings. Their language is not a choice of its own: StoreHost writes here what Lang.pick made of the user's. */
 final class I18n {
@@ -31,7 +35,6 @@ final class I18n {
                 "Házir ashıw múmkin bolmadı: telefonda «Android System WebView» joq yamasa jańalanıp atır. Birazdan keyin qayta urınıp kóriń.",
                 "Сейчас открыть не получилось: на телефоне нет «Android System WebView» или он обновляется. Попробуйте чуть позже.",
                 "Couldn't open this now: “Android System WebView” is missing on the phone or being updated. Try again in a little while."});
-        S.put("home_fail", new String[]{"Boş sahifani almaştirib bölmadi", "Бош саҳифани алмаштириб бўлмади", "Bas betti almastırıw múmkin bolmadı", "Не удалось сменить главную", "Couldn't switch the home page"});
         S.put("player_error", new String[]{
                 "Bu videoni telefon pleyeri oça olmadi. Video formati yoki kodeki (masalan, 4K HEVC) bu qurilmada qöllab-quvvatlanmasligi mumkin.",
                 "Бу видеони телефон плейери оча олмади. Видео формати ёки кодеки (масалан, 4K HEVC) бу қурилмада қўллаб-қувватланмаслиги мумкин.",
@@ -54,6 +57,12 @@ final class I18n {
     static String t(Context c, String key) {
         String[] v = S.get(key);
         return v == null ? key : v[index(c)];
+    }
+
+    /** A text that the dictionary of the pages has (web/i18n-dict.js), by its key. */
+    static String word(Context c, String key) {
+        Lang l = Lang.Companion.ofCode(lang(c));
+        return Words.INSTANCE.t(key, l == null ? Lang.UZ : l, Collections.emptyMap());
     }
 
     /** The language in effect, as the code of Lang. */

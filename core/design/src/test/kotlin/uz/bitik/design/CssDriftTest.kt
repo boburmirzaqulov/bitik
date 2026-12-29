@@ -29,7 +29,7 @@ class CssDriftTest {
     private val already by lazy { CssDrift(web, kotlin).problems().toSet() }
 
     private fun changed(from: String, to: String): WebSources {
-        assertEquals(2, web.index.split(from).size, "`$from` must be in web/index.html exactly once")
+        assertEquals(2, web.index.split(from).size, "`$from` must be in the page exactly once")
         return web.copy(index = web.index.replace(from, to))
     }
     /** One more rule at the end of the page's style sheet. */
@@ -212,10 +212,9 @@ class CssDriftTest {
         /** The end of `.s-top h1`, the only rule with this size. */
         private const val SETTINGS_TITLE = "font-size:var(--sp22,22px);font-weight:700}"
 
-        /** The test runs in the module's directory; the CSS is the repository's. */
-        private val repository = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "settings.gradle.kts").isFile }
+        private val repository = WebPage.repository
         val web = WebSources(
-            index = File(repository, "web/index.html").readText(),
+            index = WebPage.index,
             scripts = File(repository, "web").listFiles { f -> f.name.endsWith(".js") }!!.associate { it.name to it.readText() },
             editor = File(repository, "web/editor-src.html").readText(),
         )

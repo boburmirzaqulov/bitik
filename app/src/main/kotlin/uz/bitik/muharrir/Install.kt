@@ -13,7 +13,7 @@ import java.io.IOException
  */
 internal class Install private constructor(val isNew: Boolean, /** Nothing of the app has ever run here before this process. */ val isFirstStart: Boolean, private val question: File, private val version: Int) {
     /**
-     * A new user has not said yet in which language Bitik is to speak. Only in the version that was installed: it may never have come to the question (the web home page has none, a document
+     * A new user has not said yet in which language Bitik is to speak. Only in the version that was installed: it may never have come to the question (a document
      * from another app does not wait for it), and after an update nobody is asked who has used Bitik for months.
      */
     val asks: Boolean get() = isNew && version > 0 && try { question.readText() == "$version" } catch (_: IOException) { false }

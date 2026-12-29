@@ -14,7 +14,7 @@ import kotlin.math.abs
 
 /** What the test reads from the repository; a test of the guard itself passes a changed copy. */
 data class WebSources(
-    /** The text of web/index.html. */
+    /** The text of the page: [WebPage.index]. */
     val index: String,
     /** The scripts web/\*.js by name: they hold the language menu's CSS and templates of HTML. */
     val scripts: Map<String, String>,

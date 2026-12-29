@@ -3,7 +3,7 @@ package uz.bitik.muharrir
 import android.view.View
 import uz.bitik.rules.TextSetting
 
-/** The native home page, as MainActivity knows it. It names nothing that is drawn with Compose: a screen without one must not load that (StartTest). */
+/** The home page, as MainActivity knows it. It names nothing that is drawn with Compose: a screen without one must not load that (StartTest). */
 internal interface NativeHome {
     val view: View
     /** The page's colour, for the phone's bars above and below it. */
