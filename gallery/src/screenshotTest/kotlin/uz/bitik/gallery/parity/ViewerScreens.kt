@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -61,13 +62,14 @@ private fun Bars(facts: String, then: Viewer<String>.() -> Unit = {}) = Screen {
 
 /**
  * [content] some frames after it began ([Living]), drawn over the whole preview. The bar that searches asks for the focus by itself, and what is
- * seen of it, the browser's small cross too, comes a frame later: a preview has only the first one.
+ * seen of it, the browser's small cross too, comes a frame later: a preview has only the first one. As large as a [Screen]: the preview's own
+ * room is counted at another density for the owner's phone ([OnThePhone]).
  */
 @Composable
-private fun Later(content: @Composable () -> Unit) {
+private fun Later(content: @Composable () -> Unit) = OnThePhone {
     val view = LocalView.current
     val phone = LocalConfiguration.current
-    Spacer(Modifier.fillMaxSize().drawBehind {
+    Spacer(Modifier.requiredSize(screenWidth(), screenHeight()).drawBehind {
         Living(view, size.width.toInt(), size.height.toInt()) { CompositionLocalProvider(LocalConfiguration provides phone, content = content) }.use { run(480); drawImage(picture().asImageBitmap()) }
     })
 }
