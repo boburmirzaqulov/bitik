@@ -242,12 +242,14 @@ scenario('a file that is slow to come: Back leaves it, the home page works on, a
   const slow = async ms => { d.forceStop(CALLER_PKG); d.sh(`am start -W -n ${CALLER} --ei slow ${ms}`); await d.waitResumed(CALLER); };
   const s = await withFile(), [x1, y1, x2, y2] = row(s, 'qidiruv.pdf').bounds, at = `${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`;
   let looked = false;
-  // the list must be there already, the page not yet: some half a second, counted from the app's own word that its home page comes up and not from the start, which takes as long as the machine likes.
-  // Without -W: that waits until the screen is drawn and answers late, when half of the half second is over.
-  for (const wait of ['0.3', '0.6', '0.1', '0.8', '0.45', '1.1', '0', '0.7', '0.2', '1.4']) {
+  // The list must be there already, the page not yet: less than half a second, and where it lies differs from start to start. One tap was a matter of luck, ten starts with one each have missed it. So the row
+  // is tapped again and again, from the app's word that its home page comes up until it says that the page is ready; when one has hit, the others fall on "Opening…", where there is nothing to tap.
+  // Without -W: that waits until the screen is drawn and answers late.
+  const taps = `i=0; until logcat -d -s Bitik:I | grep -q 'home: the page is ready' || [ $i -ge 60 ]; do input tap ${at}; i=$((i+1)); done`;
+  for (let start = 0; start < 5 && !looked; start++) {
     d.forceStop(PKG); await slow(9000); d.clearLog();
-    d.sh(`${d.launchCmd(MAIN).replace(' -W', '')}; timeout 15 logcat -s -m 1 -e '^home: native$' Bitik:I > /dev/null; sleep ${wait}; input tap ${at}`);
-    try { await d.waitFor('the page to be ready before the file is there', () => notes(/^home: the page is ready, a file is looked up$/).length === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))), { timeout: 6000, interval: 300 }); looked = true; break; } catch { /* another moment */ }
+    d.sh(`${d.launchCmd(MAIN).replace(' -W', '')}; timeout 15 logcat -s -m 1 -e '^home: native$' Bitik:I > /dev/null; ${taps}`);
+    try { await d.waitFor('the page to be ready before the file is there', () => notes(/^home: the page is ready, a file is looked up$/).length === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))), { timeout: 6000, interval: 300 }); looked = true; } catch { /* another start */ }
   }
   assert.ok(looked, 'the page was never ready while the file was looked up: this scenario has shown nothing');
   d.back();
