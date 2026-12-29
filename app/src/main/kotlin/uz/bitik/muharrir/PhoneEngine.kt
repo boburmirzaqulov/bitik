@@ -1,17 +1,18 @@
 package uz.bitik.muharrir
 
+import android.content.ContentResolver
 import android.content.Context
 import android.content.res.AssetFileDescriptor
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
+import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.ViewGroup
-import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 import uz.bitik.rules.player.Engine
 import uz.bitik.rules.player.Media
@@ -68,14 +69,24 @@ internal class PhoneEngine(private val context: Context, private val uri: Uri, p
         private const val SERVER_DIED = MediaPlayer.MEDIA_ERROR_SERVER_DIED
         private const val TRIES = 3
         private const val AGAIN_MS = 500L
+        private val MAIN = Handler(Looper.getMainLooper())
+
+        /** For a thread that may hang in another app for good: made here, where there is no screen to take along. */
+        private fun handedOver(files: ContentResolver, uri: Uri, mime: String?, signal: CancellationSignal, before: () -> Unit): () -> AssetFileDescriptor? = {
+            before()
+            try { files.openAssetFileDescriptor(uri, "r", signal) }
+            catch (e: Exception) { if (!signal.isCanceled) Journal.note("player", "not opened: ${e.javaClass.simpleName}", mediaType(mime)); null }
+        }
     }
 
     lateinit var player: Player
-    private val main = Handler(Looper.getMainLooper())
     private var media: MediaPlayer? = null
     /** Of the opening that counts: whatever an earlier one still has to say is about nothing. */
     private var turn = 0
     private var deaths = 0
+    private var opening: Opening<AssetFileDescriptor>? = null
+    private var asked: CancellationSignal? = null
+    private val letting = LettingGo()
 
     init { room.surface.holder.addCallback(this) }
 
@@ -87,19 +98,23 @@ internal class PhoneEngine(private val context: Context, private val uri: Uri, p
 
     private fun letGo() {
         turn++
-        media?.release()
+        opening?.cancel(); opening = null
+        asked?.cancel(); asked = null
+        val had = media ?: return
         media = null
+        had.setOnPreparedListener(null); had.setOnVideoSizeChangedListener(null); had.setOnSeekCompleteListener(null); had.setOnCompletionListener(null); had.setOnErrorListener(null); had.setOnInfoListener(null)
+        // the surface is gone when surfaceDestroyed returns: nothing may be drawn on it after that, so this cannot wait for the other thread
+        try { had.setDisplay(null) } catch (_: RuntimeException) { /* it has none any more */ }
+        letting.go(had::release)
     }
 
-    /** The app that has the file may take its time to hand it over (a file in the cloud): not on the thread that draws. */
     private fun open() {
         letGo()
         if (player.state.error != null) return
         val mine = turn
-        thread(name = "bitik-player") {
-            val file = try { context.contentResolver.openAssetFileDescriptor(uri, "r") } catch (e: Exception) { Journal.note("player", "not opened: ${e.javaClass.simpleName}", mediaType(mime)); null }
-            main.post { if (turn != mine) file?.close() else if (file == null) player.failed(PlayerError.UNREADABLE) else prepare(file, mine) }
-        }
+        val signal = CancellationSignal().also { asked = it }
+        opening = Opening<AssetFileDescriptor>({ MAIN.post(it) }) { file -> if (file == null) player.failed(PlayerError.UNREADABLE) else prepare(file, mine) }
+            .also { it.begin(handedOver(context.applicationContext.contentResolver, uri, mime, signal, letting.before())) }
     }
 
     private fun prepare(file: AssetFileDescriptor, mine: Int) {
@@ -140,7 +155,7 @@ internal class PhoneEngine(private val context: Context, private val uri: Uri, p
         if (what == SERVER_DIED && ++deaths < TRIES) {
             player.released()
             val mine = turn
-            main.postDelayed({ if (turn == mine) open() }, AGAIN_MS)          // unless the surface has gone, or has come back, meanwhile
+            MAIN.postDelayed({ if (turn == mine) open() }, AGAIN_MS)          // unless the surface has gone, or has come back, meanwhile
         } else player.failed(PlayerError.ofMediaPlayer(extra))
     }
 
