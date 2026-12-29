@@ -8,7 +8,8 @@ import java.io.IOException
 
 /**
  * Whether the bars over a document are native (PhoneViewer.kt). They are, unless they failed as they came up: then this version has the page's own, which look the same, and nobody
- * has to choose. The next version tries again. As HomeLook, but in a file of its own: the home page has nothing to do with it.
+ * has to choose. The next version tries again. Not in the preferences: a folder of those that is not empty means that Bitik has run here (Install), and a backup must
+ * not bring it to another phone.
  *
  * Only what happens from the making of the bars until they are drawn for the first time counts. Later it may be the document's fault, and the WebView's own is never theirs.
  */

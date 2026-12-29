@@ -228,5 +228,5 @@ test('Back while a document is looked through ends it', { timeout: 120000 }, asy
   const page = await start(OLD), data = Buffer.from(crypto.createHash('shake256', { outputLength: 20 * MB }).update('docx').digest('hex'));
   await page.setInputFiles('#fileIn', { name: 'x.docx', mimeType: 'application/octet-stream', buffer: make('docx', { more: [{ name: 'word/media/1.bmp', data, deflate: true }] }) });
   await page.waitForFunction(() => window.__made > 1048576, null, { polling: 5 }); await page.evaluate(() => { window.bitikBack(); }); await page.waitForTimeout(100);
-  const at = await made(page); assert.ok(at < data.length, 'it was over before Back'); await page.waitForTimeout(700); assert.equal(await made(page), at, 'it went on after Back'); assert.equal(await page.locator('#home').isVisible(), true); quiet(page); await page.context().close();
+  const at = await made(page); assert.ok(at < data.length, 'it was over before Back'); await page.waitForTimeout(700); assert.equal(await made(page), at, 'it went on after Back'); assert.equal(await page.locator('#viewer').isHidden(), true); quiet(page); await page.context().close();
 });

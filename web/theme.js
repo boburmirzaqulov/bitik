@@ -16,15 +16,9 @@ const isDark = () => root.dataset.theme === 'dark' || (root.dataset.theme !== 'l
 /* the Android side picks the bar and window colours from this before a page has loaded (cold start) */
 function tellNative(){ try { window.BitikAndroid && window.BitikAndroid.setTheme && window.BitikAndroid.setTheme(mode); } catch (e) { if (window.logErr) logErr('bridge.setTheme', e); } }
 const fire = () => document.dispatchEvent(new CustomEvent('bitik:theme', { detail: { theme: mode, dark: isDark() } }));
-function set(m){
-  if (!MODES.includes(m)) return;
-  try { localStorage.setItem(KEY, m); } catch (e) { if (window.logErr) logErr('theme.save', e); }
-  if (m === mode) return;
-  mode = m; apply(); tellNative(); fire();
-}
 apply();
 tellNative();
-/* another Bitik screen (a file opened from another app runs its own page) changed it */
+/* chosen in Settings, which are native (store.js) */
 addEventListener('storage', e => { if (e.key !== KEY && e.key !== null) return; const m = read(); if (m !== mode) { mode = m; apply(); fire(); } });
-window.BitikTheme = { get mode(){ return mode; }, set, isDark };
+window.BitikTheme = { get mode(){ return mode; }, isDark };
 })();

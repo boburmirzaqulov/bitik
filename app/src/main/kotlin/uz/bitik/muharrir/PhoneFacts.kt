@@ -5,7 +5,7 @@ import android.os.Build
 import android.os.LocaleList
 import android.webkit.WebView
 
-/** What Diagnostika says about the app and the phone, for the page (Bridge.diagInfo) and for the native sheet: the same words from one place. */
+/** What Diagnostika says about the app and the phone. */
 internal class PhoneFacts(context: Context) {
     /** null: the phone does not say. */
     @JvmField val version: String?

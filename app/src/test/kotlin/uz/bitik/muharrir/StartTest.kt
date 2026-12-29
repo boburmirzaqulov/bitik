@@ -8,7 +8,7 @@ import java.util.zip.ZipFile
 
 /**
  * Compose is 2000 classes, and Android loads a class when code that names it is run or checked. A file opened from Telegram shows no
- * native screen, and neither does the start of the app while its home page is the web one (HomeLook): so nothing in this module may name Compose, or a module that is drawn
+ * native screen: so nothing in this module may name Compose, or a module that is drawn
  * with it, except the classes listed here. They are what is loaded when a native screen is really wanted.
  */
 class StartTest {

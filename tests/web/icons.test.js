@@ -3,13 +3,16 @@
    every icon at every size and in every colour that the app uses it in, in both themes. The Compose side is the committed
    picture of the gallery's IconSheet.kt (:gallery:updateDebugScreenshotTestDefaultTestSuite draws it again). The web side is
    read here from the sources in web/ apart from the Kotlin converter, and by running them: a mistake of the converter
-   cannot hide. No build and no samples needed. BITIK_TABLE=1 prints the numbers, BITIK_OUT=<folder> keeps the pictures. */
+   cannot hide. The icons of the home page and of Settings, which are native only, come from the page as it was when it had them
+   (tests/parity/reference), all others from the page of today. No build and no samples needed. BITIK_TABLE=1 prints the numbers, BITIK_OUT=<folder> keeps the pictures. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 const { phoneArgs } = require('../lib/app');
+const { kept } = require('../lib/page-source');
+const reference = require('../lib/reference');
 
 const ROOT = path.join(__dirname, '..', '..');
 const GALLERY = path.join(ROOT, 'gallery', 'src');
@@ -17,10 +20,11 @@ const DPR = 2.625, CELL = 168, ROW = 6, INSET = 16;                     // the s
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const one = (re, s) => { const m = [...s.matchAll(re)]; assert.equal(m.length, 1, `${re} was found ${m.length} times`); return m[0]; };
 
-const INDEX = read('web', 'index.html'), I18N = read('web', 'i18n-core.js');
+const INDEX = read('web', 'index.html'), I18N = read('web', 'i18n-core.js'), WAS = reference.read('index.html'), old = kept(INDEX, WAS);
 /* the app's own constants and functions, run as they are */
 const web = new Function(
-  [/^const svgI = .*$/gm, /^const IC = \{[\s\S]*?^\};$/gm, /^const MI = \{[\s\S]*?^\};$/gm, /^const STAR_S = .*$/gm, /^const STAR = .*$/gm, /^const WARN = .*$/gm, /^const TRASH = .*$/gm].map(re => one(re, INDEX)[0]).join('\n')
+  [/^const svgI = .*$/gm, /^const IC = \{[\s\S]*?^\};$/gm, /^const MI = \{[\s\S]*?^\};$/gm].map(re => one(re, INDEX)[0]).join('\n')
+  + '\n' + ['STAR_S', 'STAR', 'WARN', 'TRASH'].map(n => old.line(`const ${n} = `)).join('\n')
   + '\n' + one(/^let fid = 0;\nfunction flag\([\s\S]*?^\}$/gm, I18N)[0] + '\nreturn { svgI, IC, MI, STAR, STAR_S, WARN, TRASH, flag };')();
 const { svgI, IC, MI } = web;
 const PLAY = one(/id="playDisc"[^>]*>\$\{svgI\('([^']*)'\)\}/g, INDEX)[1];
@@ -48,6 +52,10 @@ const PLACES = [
   ['BarEdit', '#editBtn .ic-edit', 800], ['BarSave', '#editBtn.on .ic-save', 800],
   ['Logo', '.h-logo', 411, 37],                                        // not a size of the app: 97.1 device pixels, to see where the box cuts the drawing off
 ];
+/** Is this place on the page of today? By its ids and classes: all of them are in the HTML or the CSS of that page, or none of this can be drawn there. */
+const DRAWN = (INDEX + I18N).replace(/\/\*[\s\S]*?\*\//g, '');          // a comment draws nothing
+const today = html => { const names = html[0] === '<' ? [...html.matchAll(/class="([^"]+)"/g)].flatMap(m => m[1].split(' ')).filter(c => c !== 'i') : [...html.matchAll(/[#.]([\w-]+)/g)].map(m => m[1]);
+  return names.every(n => new RegExp(`[.#]${n}(?![\\w-])|(id|class)="([^"]* )?${n}[ "]`).test(DRAWN)); };
 /* the names that BitikIcons.kt really has */
 function kotlinNames(object) {
   const src = read('core', 'design', 'src', 'main', 'kotlin', 'uz', 'bitik', 'design', 'icons', 'BitikIcons.kt');
@@ -58,6 +66,8 @@ function kotlinNames(object) {
 const FLAGS = [22, 26].flatMap(w => kotlinNames('BitikFlags').map(n => { const code = n.toLowerCase(); return ['Flag' + n, w === 22
   ? `<div class="s-card"><button class="s-row"><span class="s-v">${web.flag(code)}</span></button></div>` : `<div class="bk-langmenu"><button>${web.flag(code, 26, 18)}</button></div>`]; }));
 const ALL = [...PLACES.map((p, i) => ({ name: p[0], html: p[1], width: p[2] || 411, set: p[3], cell: i })), ...FLAGS.map((p, i) => ({ name: p[0], html: p[1], width: 411, cell: Math.ceil(PLACES.length / ROW) * ROW + i }))];
+
+for (const p of ALL) p.now = today(p.html);
 
 let browser, page;
 before(async () => {
@@ -73,17 +83,17 @@ after(async () => { if (browser) await browser.close(); });
    one more rule of the app (to see that differences are seen). */
 async function webSheet(dark, change = '', rule = '') {
   const css = one(/css\.textContent = `([^`]*)`/g, I18N)[1];
-  const html = INDEX.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '').replace('</style>', css + rule + '</style>').replace(/ hidden(?=[ >])/g, '');
-  assert.ok(html.includes('id="findClose"') && !html.includes('<script'), 'the HTML of index.html was not cut out');
+  const [html, was] = [INDEX, WAS].map(page => page.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '').replace('</style>', css + rule + '</style>').replace(/ hidden(?=[ >])/g, ''));
+  for (const h of [html, was]) assert.ok(h.includes('id="findClose"') && !h.includes('<script'), 'the HTML of index.html was not cut out');
   await page.setContent('<body></body>');
-  const cells = await page.evaluate(async ({ html, dark, all, dpr, cell, row, inset, change }) => {
+  const cells = await page.evaluate(async ({ pages, dark, all, dpr, cell, row, inset, change }) => {
     const out = [], sheet = document.createElement('div');
-    for (const width of new Set(all.map(p => p.width))) {
+    for (const [now, html] of [[true, pages[0]], [false, pages[1]]]) for (const width of new Set(all.filter(p => p.now === now).map(p => p.width))) {
       const frame = document.createElement('iframe'); frame.style.cssText = `width:${width}px;height:891px;border:0`;
       frame.srcdoc = html; document.body.append(frame); await new Promise(r => { frame.onload = r; });
       const doc = frame.contentDocument, css = e => frame.contentWindow.getComputedStyle(e);
       doc.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-      for (const p of all.filter(p => p.width === width)) {
+      for (const p of all.filter(p => p.now === now && p.width === width)) {
         let svg;
         if (p.html[0] === '<') { const d = doc.createElement('div'); d.innerHTML = p.html; doc.body.append(d); svg = d.querySelectorAll('svg'); }
         else { doc.querySelector('#editBtn').classList.toggle('on', p.html.includes('.on')); svg = doc.querySelectorAll(p.html); }
@@ -111,8 +121,8 @@ async function webSheet(dark, change = '', rule = '') {
     sheet.style.cssText = 'position:fixed;inset:0'; document.body.append(sheet);
     if (change) { const st = document.createElement('style'); st.textContent = change; document.head.append(st); }
     return out;
-  }, { html, dark, all: ALL, dpr: DPR, cell: CELL, row: ROW, inset: INSET, change });
-  assert.equal(cells.length, ALL.length);
+  }, { pages: [html, was], dark, all: ALL, dpr: DPR, cell: CELL, row: ROW, inset: INSET, change });
+  assert.equal(cells.length, ALL.length); cells.sort((a, b) => a.cell - b.cell);
   return { cells, png: await page.screenshot({ clip: { x: 0, y: 0, width: 411, height: 704 } }) };
 }
 
@@ -154,6 +164,11 @@ const compare = (a, b, cells) => page.evaluate(async ([pngs, cells, C, ROW, INSE
    of a pixel, a line 5 % wider or a wrong cap is more than these limits in every icon that has them. */
 const MASS = 1, MOVED = 1.5, WORST = 50;
 const off = r => Math.abs(r.mass) > MASS || r.moved > MOVED || r.worst > WORST || r.outside > 0 || r.background > 0;
+
+test('an icon comes from the page of today wherever that still draws it', () => {
+  assert.deepEqual([...new Set(ALL.filter(p => !p.now).map(p => p.name))].sort(), ['Back', 'FlagGb', 'FlagKk', 'FlagRu', 'FlagUz', 'HomeClear', 'HomeNew', 'HomeOpen', 'HomeSearch', 'HomeSettings', 'Logo',
+    'RowStar', 'SettingsChev', 'SettingsDiagnostics', 'SettingsLanguage', 'SettingsLicenses', 'SettingsPrivacy', 'Star', 'StarFilled', 'Tag', 'Trash', 'Warn', 'X']);
+});
 
 test('the sheet has the icons in the order of this file, and all of them', () => {
   const src = read('gallery', 'src', 'screenshotTest', 'kotlin', 'uz', 'bitik', 'gallery', 'icons', 'IconSheet.kt');

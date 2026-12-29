@@ -199,7 +199,7 @@ OWN_ASSETS = {
     'viewerbars.js': [SOURCE_ROOT + 'web/viewerbars.js'],
     'zipworker.js': [SOURCE_ROOT + 'web/zipworker.js'],
 }
-STAMPED = ('index.html', 'errlog.js')   # where build.sh (its sed line) replaces __VERSION__
+STAMPED = ('errlog.js',)               # where build.sh (its sed line) replaces __VERSION__
 FONTS = 'fonts/'                        # ours too: compared with the last commit, folder FONT_SOURCE
 FONT_SOURCE = SOURCE_ROOT + 'web/fonts/'
 ASSET_LOCK = 'tests/assets.sha256'      # everything else in assets/
@@ -1269,7 +1269,7 @@ def check_version(p):
         stamps += len(values)
         problems += ['%s shows version %s, but version.properties says %s' % (asset, v or '(stamp not found)', want) for v in values if v != want]
     fail_if(problems)
-    return '%s (%s), the same in version.properties and %d stamps in the web pages' % (want, p.version['VERSION_CODE'], stamps)
+    return '%s (%s), the same in version.properties and %d stamp(s) in the web files' % (want, p.version['VERSION_CODE'], stamps)
 
 
 def check_permissions(p):

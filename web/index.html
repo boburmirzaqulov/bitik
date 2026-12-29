@@ -15,7 +15,8 @@
 <style>
 /* Text sizes: var(--sp15,15px) is "15 sp", the size at 100 % and the name of what the phone makes of it (textsize.js,
    docs/large-text.md). A plain px size is for the content of documents only, which never follows the phone. */
-/* Layout: two screens — home (search, a shelf of favourite covers, recent files by day, floating open/new buttons; and Settings) and a full-height viewer with a slim top bar and an optional bottom tool strip. */
+/* Layout: one screen, a full-height viewer with a slim top bar and an optional bottom tool strip. Without a document the page is empty: the home page and Settings are native (:feature:home),
+   and how this page once drew them is kept in tests/parity/reference. */
 :root{
   /* Palette: every themed colour is written once as a pair, light then dark: var(--L,light) var(--D,dark).
      --L / --D pick the side: the one that is `initial` shows its fallback, the empty one adds nothing.
@@ -26,16 +27,6 @@
   --paper:#FFFFFF; --paper-ink:#111111;
   --f-word:var(--L,#2F5DA8) var(--D,#7DA2E0); --f-sheet:var(--L,#2E7D4F) var(--D,#6CC08F); --f-slide:var(--L,#C0582B) var(--D,#EE9466); --f-pdf:var(--L,#B3261E) var(--D,#F2867E); --f-text:var(--L,#5C6966) var(--D,#A9B6B2);
   --f-image:var(--L,#7D3C98) var(--D,#C49ADB); --f-video:var(--L,#0F6E7A) var(--D,#52B5BE); --f-audio:var(--L,#9A7412) var(--D,#D9B45A); --f-archive:var(--L,#7A5A3A) var(--D,#CDA27A); --f-other:var(--L,#6B6F76) var(--D,#A4A9B0);
-  --on-tag:var(--L,#FFFFFF) var(--D,#0E1412);
-  /* soft type tints (home tiles and covers): --tb background, --tf letters, ≥ 4.5:1 in both themes. A cover is a sheet of
-     paper in either theme, so its chip keeps the light pair (--tbl / --tfl). */
-  --tbl-word:#DFE7F5; --tfl-word:#2F5DA8; --tbl-sheet:#DDEEE3; --tfl-sheet:#2A6F47; --tbl-slide:#F8E4D9; --tfl-slide:#A3461C; --tbl-pdf:#F6E1DF; --tfl-pdf:#B3261E; --tbl-text:#E3E8E6; --tfl-text:#4F5B58;
-  --tbl-image:#EDE2F3; --tfl-image:#6E3388; --tbl-video:#D7ECEE; --tfl-video:#0D6470; --tbl-audio:#F3EAD0; --tfl-audio:#76580B; --tbl-archive:#EDE5DB; --tfl-archive:#6B4E32; --tbl-other:#E5E7EA; --tfl-other:#565A61;
-  --tb-word:var(--L,var(--tbl-word)) var(--D,#22314A); --tf-word:var(--L,var(--tfl-word)) var(--D,#9DBBF0); --tb-sheet:var(--L,var(--tbl-sheet)) var(--D,#1F3A2B); --tf-sheet:var(--L,var(--tfl-sheet)) var(--D,#8FD3A9); --tb-slide:var(--L,var(--tbl-slide)) var(--D,#42291D); --tf-slide:var(--L,var(--tfl-slide)) var(--D,#F2A983);
-  --tb-pdf:var(--L,var(--tbl-pdf)) var(--D,#43231F); --tf-pdf:var(--L,var(--tfl-pdf)) var(--D,#F49A92); --tb-text:var(--L,var(--tbl-text)) var(--D,#2A3532); --tf-text:var(--L,var(--tfl-text)) var(--D,#B7C3BF); --tb-image:var(--L,var(--tbl-image)) var(--D,#362841); --tf-image:var(--L,var(--tfl-image)) var(--D,#D3B1E6);
-  --tb-video:var(--L,var(--tbl-video)) var(--D,#193A3E); --tf-video:var(--L,var(--tfl-video)) var(--D,#7CCBD3); --tb-audio:var(--L,var(--tbl-audio)) var(--D,#3A3119); --tf-audio:var(--L,var(--tfl-audio)) var(--D,#E3C574); --tb-archive:var(--L,var(--tbl-archive)) var(--D,#3A2E22); --tf-archive:var(--L,var(--tfl-archive)) var(--D,#DDB891);
-  --tb-other:var(--L,var(--tbl-other)) var(--D,#2C3036); --tf-other:var(--L,var(--tfl-other)) var(--D,#B8BDC4);
-  --field:var(--L,#D9DFDC) var(--D,#232D2A); --field-ink:var(--L,#52605C) var(--D,#93A19D); --sheet:var(--L,#FFFFFF) var(--D,#DDE3E1); --sheet-line:#C9D2CE;
   --code-bg:var(--L,#FBFCFB) var(--D,#151D1B); --c-key:var(--L,#0F6E7A) var(--D,#6FC7CF); --c-str:var(--L,#2E7D4F) var(--D,#8BD3A5); --c-num:var(--L,#B4541A) var(--D,#F0A36B); --c-lit:var(--L,#7D3C98) var(--D,#C9A3E0); --c-punc:var(--L,#7A8784) var(--D,#7F8D89);
   --ui:"Golos Text", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono:ui-monospace, "Roboto Mono", "Droid Sans Mono", "Cousine", monospace;
@@ -70,213 +61,6 @@ svg.i{width:22px;height:22px;flex:none}
 .tag{display:inline-grid;place-items:center;min-width:44px;min-height:28px;padding:0 6px;border-radius:7px;font:700 var(--sp11,11px)/1 var(--ui);letter-spacing:.04em;color:#fff;background:var(--fc,var(--f-other))}
 .icon-btn{width:42px;height:42px;display:grid;place-items:center;border:0;background:none;border-radius:10px;cursor:pointer;color:var(--muted);flex:none}
 .icon-btn:active{background:var(--chrome-2)}
-
-/* ---------- home and settings ----------
-   Two panes in #home: the shelf (header, search, favourite covers, recent files by day, the floating open/new
-   buttons in thumb reach) and Settings. Each pane is a column: a fixed header, then a list that scrolls. */
-#home{overflow:hidden}
-.pane{flex:1;min-height:0;display:flex;flex-direction:column}
-#homePane{position:relative}
-.vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.h-top{flex:none;display:flex;align-items:center;gap:12px;padding-top:16px;padding-bottom:2px;padding-right:max(8px,env(safe-area-inset-right,0px))}
-.h-logo{width:40px;height:40px;flex:none}
-.h-top h1{flex:1;min-width:0;margin:0;font-size:var(--sp30,30px);font-weight:700;line-height:1.2;letter-spacing:calc(-1em / 60)}
-.hbtn{width:44px;height:44px;border-radius:22px;color:var(--ink)}
-/* the search: a quiet filled field, always there (hidden on first run, when there is nothing to search) */
-.h-search{flex:none;padding-top:8px;padding-bottom:6px}
-.h-field{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 0 0 12px;border-radius:12px;background:var(--field);color:var(--field-ink);cursor:text}
-.h-field:focus-within{box-shadow:inset 0 0 0 2px var(--accent)}
-.h-qi{width:18px;height:18px;flex:none}
-.h-field input{flex:1;min-width:0;align-self:stretch;border:0;padding:0;background:none;outline:none;font-size:var(--sp16,16px);color:var(--ink)}
-.h-field input::placeholder{color:var(--field-ink);opacity:1}
-/* larger text: the one text that may end in "…" although it does not at the normal size: a placeholder cannot wrap */
-:root[data-text="larger"] .h-field input:placeholder-shown{text-overflow:ellipsis}
-.h-field input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
-.h-field .icon-btn{width:44px;height:44px;border-radius:12px;color:var(--ink)}
-/* the bottom padding lets the last row scroll clear of the floating buttons (52 px + 20 px from the edge) */
-.h-main{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;padding-top:2px;padding-bottom:96px;-webkit-overflow-scrolling:touch}
-/* larger text: the main button may have two lines (.fab-open). In place of its 52 px: its paddings of 8 + 8 px and two lines of
-   its 16 sp (a line is up to 1.25 of the size) */
-:root[data-text="larger"] .h-main{padding-bottom:calc(96px - 52px + 16px + 2.5 * var(--sp16,16px))}
-.h-cap{margin:0;padding:12px 4px 6px;font-size:var(--sp13,13px);font-weight:600;line-height:1.3;color:var(--muted)}
-/* favourites: a caption row ("Hammasi · N" when there are more than fit) and a strip of covers that scrolls sideways,
-   the next cover always peeking in; "Hammasi" wraps the same covers into a grid.
-   Larger text: a cover is wider by half of what its name (12 sp) grows by (half of itself and half of that growth), 84 px are
-   126 at 200 %: whole words in the name and room for the type on the page, and still more than two of them on a small phone.
-   Smaller text: as wide as at the normal size. */
-.sh-cap{display:flex;align-items:center;min-height:32px}
-.sh-cap .h-cap{flex:1;min-width:0;padding-top:4px;padding-bottom:4px}
-.sh-all{flex:none;min-height:44px;margin:-4px -12px -4px 0;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--accent);font-size:var(--sp13,13px);font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
-.sh-all:active{background:var(--chrome-2)}
-/* larger text: when the caption's longest word has no room beside the button, the button goes under it, to the right edge */
-:root[data-text="larger"] .sh-cap{flex-wrap:wrap}
-:root[data-text="larger"] .sh-cap .h-cap{min-width:min-content}
-:root[data-text="larger"] .sh-all{margin-left:auto}
-.shelf{--cw:clamp(84px,calc((100vw - 58px) / 3.5),100px);list-style:none;margin:0;padding:6px max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px));
-  display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-inline:16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.shelf::-webkit-scrollbar{display:none}
-.shelf>li{flex:none;display:flex;width:var(--cw);scroll-snap-align:start}
-.shelf.all{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));row-gap:12px;overflow:visible}
-.shelf.all>li{width:auto}
-:root[data-text="larger"] .shelf{--cw:calc(clamp(84px,calc((100vw - 58px) / 3.5),100px) * (.5 + var(--x12,1) / 2))}
-:root[data-text="larger"] .shelf.all{grid-template-columns:repeat(auto-fill,minmax(calc(84px * (.5 + var(--x12,1) / 2)),1fr))}
-#favList.rlist{margin:2px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
-.cov,.rmain{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:pointer;color:inherit;text-align:left}
-.cov{width:100%;display:flex;flex-direction:column;gap:6px;padding:0;border:0;border-radius:8px;background:none}
-.cov:active .cov-pg{transform:scale(.97)}
-.cov:focus-visible{outline-offset:2px}          /* inside the strip's 6 px padding: not clipped by its scroller */
-.cov-pg{position:relative;display:block;width:100%;aspect-ratio:86/112;border-radius:6px;background:var(--sheet);border:1px solid var(--line);overflow:hidden}
-/* no picture yet: a sheet with a few faint lines of text (a grid for tables) and the type in a big soft tag */
-.cov-gen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:10px 9px 16px;
-  background:linear-gradient(#8E9A96,#8E9A96) 9px 10px/55% 2px no-repeat,repeating-linear-gradient(transparent 0 5px,var(--sheet-line) 5px 7px) 9px 17px/calc(100% - 18px) 28px no-repeat}
-.cov-gen.grid{background:linear-gradient(var(--sheet-line),var(--sheet-line)) 9px 9px/calc(100% - 18px) 1px no-repeat,repeating-linear-gradient(transparent 0 11px,var(--sheet-line) 11px 12px) 9px 10px/calc(100% - 18px) 48px no-repeat,
-  repeating-linear-gradient(90deg,var(--sheet-line) 0 1px,transparent 1px calc((100% - 1px) / 3)) 9px 9px/calc(100% - 18px) 49px no-repeat}
-.cov-gen b{min-width:44px;padding:7px 8px;border-radius:8px;background:var(--tb);color:var(--tf);font:700 var(--sp13,13px)/1 var(--ui);letter-spacing:.04em;text-align:center}
-.cov-pg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;background:var(--sheet);filter:var(--L,none) var(--D,brightness(.9))}
-.cov-chip{position:absolute;z-index:1;left:5px;bottom:5px;padding:2px 5px;border-radius:5px;background:var(--tb);color:var(--tf);font:700 var(--sp9,9px)/1.2 var(--ui);letter-spacing:.02em;display:none}
-.cov-pg.has-img .cov-chip{display:block}
-.cov-n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;height:2.5em;overflow:hidden;font-size:var(--sp12,12px);font-weight:500;line-height:1.25;overflow-wrap:anywhere}
-.cov.missing .cov-pg{opacity:.5}
-.cov.missing .cov-n{-webkit-line-clamp:1;height:1.25em;color:var(--muted)}
-.fwarn{display:inline-flex;align-items:center;gap:4px;font-size:var(--sp12,12px);font-weight:500;line-height:1.25;color:var(--danger)}
-.fwarn svg{width:13px;height:13px;flex:none}
-/* at the normal size a word that is too long sticks out into the gap between covers; larger, it would reach into the next cover */
-:root[data-text="larger"] .fwarn{overflow-wrap:anywhere}
-/* recent files: one inset card a day, rows split by hairlines */
-.rgrp+.rgrp .h-cap,#favSec:not([hidden])+#recent .h-cap{padding-top:14px}
-.rlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;background:var(--chrome);border-radius:14px;overflow:hidden}
-.rrow{display:flex;min-width:0;border-top:1px solid var(--desk)}
-.rrow:first-child{border-top:0}
-.rmain{flex:1;min-width:0;min-height:56px;display:flex;align-items:center;gap:12px;padding:10px 14px 10px 12px;border:0;background:none}
-.rmain:active{background:var(--chrome-2)}
-.rmain:focus-visible,.s-row:focus-visible,.s-sw:focus-visible{outline-offset:-2px}
-.rtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-.rn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rm{font-size:var(--sp13,13px);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.rr{flex:none;display:flex;align-items:center;gap:6px;font-size:var(--sp13,13px);color:var(--muted);font-variant-numeric:tabular-nums}
-.rr svg{width:14px;height:14px;display:block;color:var(--accent)}
-.rr svg path{fill:currentColor}
-/* Larger text: when star and time would leave the two texts less than half of the row, they go to a line of their own under
-   the facts, at the texts' left edge. The tile stands outside of the lines for that (it is centred on the row all the same,
-   and the row is never lower than the tile with the row's paddings: 36 px for letters of 10 sp, and 10 + 10).
-   Every row decides alike, whatever it holds: as if it had a star (14 px and the gap of 6) and a time three letters' sizes wide
-   (3 em of its 13 sp: five signs; the widest real one, "00:00", is 2.78). The texts would have less than half of the row when what
-   is between the row's paddings (100 %) is less than twice (the gap of 12 + that star and time) and the paddings with the tile
-   (12 + tile + 12, and 14). Then the side's width is "more than any line", which takes it to a line of its own, as wide as the
-   line; else "less than nothing", and it is as wide as what it holds. (Counted from the row's real star and time, a row with
-   a star went under alone over 40 px of screen widths, and the others one by one with the digits of their time.) */
-:root[data-text="larger"] .rmain{position:relative;flex-wrap:wrap;align-content:center;row-gap:1px;min-height:calc(10px + 36px * var(--x10,1) + 10px);padding-left:calc(12px + 36px * var(--x10,1) + 12px)}
-:root[data-text="larger"] .rmain .ft{position:absolute;left:12px;top:0;bottom:0;margin:auto 0}
-:root[data-text="larger"] .rr{flex:0 0 calc((2 * (12px + 14px + 6px + 3em) + 12px + 36px * var(--x10,1) + 12px + 14px - 100%) * 99999);max-width:100%;white-space:nowrap}
-/* larger text, a favourite whose file is gone, found by the search: "Oçib bölmaydi" is what matters in its facts, so they wrap
-   instead of ending in "…" before it */
-:root[data-text="larger"] .rmain.missing .rm{white-space:normal}
-/* a file's type as a quiet tile: soft tint, coloured letters; a picture shows itself when the thumbnail is there.
-   As large as its letters need: 36 px for letters of 10 sp, more and less with them. */
-.ft{position:relative;flex:none;display:grid;place-items:center;width:calc(36px * var(--x10,1));height:calc(36px * var(--x10,1));border-radius:9px;background:var(--tb);color:var(--tf);font:700 var(--sp10,10px)/1 var(--ui);letter-spacing:.03em;overflow:hidden}
-.ft img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--chrome-2)}
-.h-none{margin:0;padding:48px 16px;text-align:center;color:var(--muted)}
-/* first run: what Bitik opens, and that files can come from other apps */
-.h-first{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px 16px;text-align:center}
-.h-tiles{position:relative;flex:none;width:calc(220px * var(--x10,1));height:calc(130px * var(--x10,1))}
-.h-tiles i{position:absolute;width:calc(76px * var(--x10,1));height:calc(96px * var(--x10,1));display:flex;align-items:flex-end;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--chrome);box-shadow:0 4px 12px rgba(26,36,34,.10)}
-.h-tiles i:nth-child(1){left:calc(14px * var(--x10,1));top:calc(18px * var(--x10,1));transform:rotate(-10deg)}
-.h-tiles i:nth-child(2){left:calc(72px * var(--x10,1));top:calc(4px * var(--x10,1))}
-.h-tiles i:nth-child(3){left:calc(130px * var(--x10,1));top:calc(18px * var(--x10,1));transform:rotate(10deg)}
-.h-tiles b{padding:3px 6px;border-radius:6px;background:var(--fc);color:var(--on-tag);font:700 var(--sp10,10px)/1.2 var(--ui);letter-spacing:.04em;font-style:normal}
-.h-first h2{margin:0;font-size:var(--sp24,24px);font-weight:700;line-height:1.2}
-.h-first p{margin:0;max-width:340px;font-size:var(--sp16,16px);line-height:1.45;color:color-mix(in srgb,var(--ink) 78%,var(--muted))}
-.h-first p+p{font-size:var(--sp14,14px);color:var(--muted)}
-/* The three sheets are a picture that grows with its letters (10 sp), like the tile of a file. Larger text on a screen that has
-   no room for it (22 of those letters' sizes: the query counts in the size the first-run page is given here, and every text in it
-   has a size of its own): the sheets stand side by side, each as wide as its letters, and wrap before one is cut or covered. */
-:root[data-text="larger"] .h-first{container-type:inline-size;font-size:var(--sp10,10px)}
-@container (max-width:21.99em){
-  :root[data-text="larger"] .h-tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:auto;height:auto}
-  :root[data-text="larger"] .h-tiles i{position:static;transform:none;width:auto;min-width:76px;height:max(96px, 6em)}
-}
-/* floating actions, bottom right in thumb reach; no bar behind them */
-/* spans the width so a long label at a large text size shrinks instead of running off the left edge */
-.h-fab{position:absolute;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:20px;z-index:3;display:flex;align-items:center;justify-content:flex-end;gap:10px;pointer-events:none}
-.h-fab>button{pointer-events:auto;min-height:52px;border-radius:26px;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.fab-new{width:52px;flex:none;padding:0;border:1px solid var(--line);background:var(--chrome);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.16)}
-/* in the dark theme the accent is a pale teal meant for text and icons: as a filled button it glares, so it gets a deeper fill */
-.fab-open{gap:9px;padding:0 22px 0 20px;border:0;background:var(--L,#0F6E7A) var(--D,#17808C);color:#FFFFFF;font-size:var(--sp16,16px);font-weight:600;white-space:nowrap;box-shadow:0 4px 14px rgba(15,110,122,.32)}
-.fab-open{min-width:0;flex:0 1 auto}
-.fab-open svg{width:20px;height:20px;flex:none}
-.fab-open span{min-width:0;overflow:hidden;text-overflow:ellipsis}
-/* Larger text: a label that has no room on one line beside the other button wraps to two, from the left, with 8 px above and
-   below; the icon stays in the middle of the whole label, the corners stay round by 26 px. One line whenever it fits (the
-   button is as wide as its label then, as ever). "…" is left for a single word that is wider than the button. */
-:root[data-text="larger"] .fab-open{white-space:normal;padding-top:8px;padding-bottom:8px;text-align:left}
-.h-fab>button:active{transform:scale(.97)}
-/* while searching the keyboard needs the room: no floating buttons (and the matching favourites come as rows: renderFav) */
-#home.searching .h-fab{display:none}
-/* settings */
-.s-top{flex:none;display:flex;align-items:center;gap:4px;padding-top:10px;padding-bottom:6px;padding-left:max(4px,env(safe-area-inset-left,0px))}
-.s-top h1{min-width:0;margin:0;font-size:var(--sp22,22px);font-weight:700}
-:root[data-text="larger"] .s-top h1{overflow-wrap:break-word}          /* on Android 7-13 a title of 44 px can be wider than a 320 px screen */
-.s-top h1:focus{outline:none}
-.s-main{flex:1;min-height:0;overflow-y:auto;padding-top:8px;padding-bottom:24px;-webkit-overflow-scrolling:touch}
-.s-cap{margin:0;padding:18px 4px 8px;font-size:var(--sp13,13px);font-weight:600;color:var(--muted)}
-.s-card{background:var(--chrome);border-radius:16px;overflow:hidden}
-.s-row,.s-sw{width:100%;display:flex;align-items:center;gap:12px;border:0;border-bottom:1px solid var(--desk);background:none;color:inherit;text-align:left;text-decoration:none;font-size:var(--sp15,15px);cursor:pointer}
-.s-card>:last-child{border-bottom:0}
-.s-row{min-height:52px;padding:6px 12px 6px 14px}
-.s-row:active,.s-sw:active{background:var(--chrome-2)}
-.s-ic{flex:none;display:flex;color:var(--accent)}
-.s-ic svg{width:20px;height:20px}
-.s-l{flex:1;min-width:0}
-.s-v{display:inline-flex;align-items:center;gap:8px;min-width:0;font-size:var(--sp14,14px);color:var(--muted);white-space:nowrap}
-.s-chev{flex:none;display:flex;color:var(--muted)}
-.s-chev svg{width:18px;height:18px}
-/* Larger text (docs/large-text.md): when the text has no room on ONE line beside the value, the value goes under it, where the
-   text begins, 2 px below. The row wraps (the value is the last thing in it), and so that icon and arrow stay in the middle of
-   the text's line they take no room of their own there: the icon stands in the row's left padding, the arrow is drawn in the
-   right one. A value alone in its line may go on under the arrow. The lengths are sums of the row's own: 14 px padding, 20 px icon,
-   12 px gap on the left; 12 px padding, 18 px arrow, 12 px gap on the right. */
-:root[data-text="larger"] .s-row{position:relative;flex-wrap:wrap;align-content:center;row-gap:2px;padding-left:calc(14px + 20px + 12px);padding-right:calc(12px + 18px + 12px)}
-:root[data-text="larger"] .s-ic{margin-left:calc(-20px - 12px)}
-:root[data-text="larger"] .s-l{flex-basis:auto;max-width:100%;overflow-wrap:break-word}          /* max-width: a text longer than the line stays beside its icon */
-:root[data-text="larger"] .s-v{order:1;flex:none;max-width:calc(100% + 18px + 12px);white-space:normal}
-:root[data-text="larger"] .s-v span{min-width:0;overflow-wrap:break-word}
-:root[data-text="larger"] .s-chev{align-self:stretch;align-items:center;width:0;margin-left:-12px}
-:root[data-text="larger"] .s-chev svg{position:absolute;right:12px}
-.s-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:10px;padding:4px;border-radius:14px;background:var(--line)}
-.s-seg button{min-width:0;min-height:44px;padding:4px 6px;border:0;border-radius:10px;background:none;color:color-mix(in srgb,var(--ink) 80%,var(--muted));font-weight:500;line-height:1.2;overflow-wrap:anywhere;cursor:pointer}
-.s-seg button[aria-pressed="true"]{background:var(--chrome);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
-/* Larger text: three columns as long as each has room for the longest word of the language, chosen and bold, else each button on a
-   line of its own: no word is cut. That word is 4.2 em at most ("Системная" 4.12, "Тизимга" 4.07, "Tizimga" 3.76, "System" 3.63),
-   in Karakalpak 5.2 ("Sistemaǵa" 5.10): one length for all would put the three under each other at 130 % on a 360 px phone
-   in every language, for the sake of one. "(12.6em + 44px - 100%) * 999" is a width of nothing while the group is wider than three
-   such columns with their paddings and gaps, and more than a whole line when it is not. (i18n-core.js sets lang on <html>.) */
-:root[data-text="larger"] .s-seg{display:flex;flex-wrap:wrap}
-:root[data-text="larger"] .s-seg button{flex:1 1 calc((12.6em + 44px - 100%) * 999);overflow-wrap:break-word}
-:root[data-text="larger"][lang="kaa"] .s-seg button{flex-basis:calc((15.6em + 44px - 100%) * 999)}
-.s-sw{min-height:64px;padding:8px 14px}
-.s-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.s-t small{font-size:var(--sp13,13px);line-height:1.3;color:var(--muted)}
-.s-tog{flex:none;position:relative;width:52px;height:32px;border-radius:16px;background:color-mix(in srgb,var(--muted) 70%,var(--line));transition:background-color .15s}
-.s-tog::after{content:"";position:absolute;left:2px;top:2px;width:28px;height:28px;border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
-.s-sw[aria-checked="true"] .s-tog{background:var(--accent)}
-.s-sw[aria-checked="true"] .s-tog::after{transform:translateX(20px)}
-.s-ver{margin:0;padding:16px 16px 0;text-align:center;font-size:var(--sp13,13px);color:var(--muted)}
-/* long press on a file: its actions in a sheet at the bottom */
-.dlg-back.sheet-back{place-items:end center;padding:8px}
-.dlg.act-sheet{max-width:480px;min-width:0;gap:4px;padding:14px 8px 8px;border-radius:20px}          /* min-width: a long name ends in "…", it does not make the sheet wider than the screen */
-.act-sheet h2{margin:0 12px 6px;font-size:var(--sp14,14px);font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.act-sheet .acts{gap:2px}
-.act-sheet .acts button{display:flex;align-items:center;gap:14px;min-height:52px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--ink);text-align:left;font-size:var(--sp16,16px);cursor:pointer}
-.act-sheet .acts button:active{background:var(--chrome-2)}
-.act-sheet .acts button.danger{color:var(--danger)}
-.act-sheet .acts svg{width:22px;height:22px;flex:none}
-.act-sheet .acts button[data-a="unfav"] svg path{fill:currentColor}
-/* larger text: a row's words wrap, and one that is wider than the row is broken; in a sheet that has to scroll the name keeps its line
-   (what cuts its end off would let it shrink to nothing) */
-:root[data-text="larger"] .act-sheet .acts span{min-width:0;overflow-wrap:anywhere}
-:root[data-text="larger"] .act-sheet h2{flex:none}
-@media (min-width:700px){.h-main>*,.s-main>*{max-width:720px;margin-left:auto;margin-right:auto}}
-@media (prefers-reduced-motion:reduce){.s-tog,.s-tog::after{transition:none}.cov:active .cov-pg,.h-fab>button:active{transform:none}}
 
 /* ---------- viewer ---------- */
 .v-top{display:flex;align-items:center;gap:6px;background:var(--chrome);border-bottom:1px solid var(--line);padding-block:6px;min-width:0;flex:none}
@@ -363,23 +147,11 @@ svg.i{width:22px;height:22px;flex:none}
 .dlg{background:var(--chrome);border-radius:16px;padding:18px;max-width:360px;width:100%;display:flex;flex-direction:column;gap:12px;box-shadow:0 16px 40px rgba(0,0,0,.3)}
 .dlg p{margin:0;line-height:1.45}
 .dlg .acts{display:flex;flex-direction:column;gap:8px}
-/* Larger text, every dialog and the sheet of a file (.act-sheet): never wider or higher than the screen less the scrim's paddings.
+/* Larger text, every dialog: never wider or higher than the screen less the scrim's paddings.
    A long name in it is cut where it is cut at the normal size on a wide screen, a word wider than the dialog is broken, and what is
    too high scrolls inside, buttons and all. (A box that scrolls no longer makes the scrim's cell as large as its content: that
    is what gives "100 %" its meaning, and what keeps a long name from widening the sheet.) */
 :root[data-text="larger"] .dlg{max-height:100%;overflow-y:auto;overflow-wrap:break-word}
-/* diagnostics: the journal in a box that scrolls, the buttons always in reach */
-.dlg.diag{max-width:560px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);min-height:0;overflow-y:auto}          /* at every text size: in a window too low for texts, the least journal box and three buttons (a phone lying on its side) it scrolls, the buttons with it */
-.dlg.diag h2{margin:0;font-size:var(--sp17,17px);font-weight:600}
-.dlg.diag .diag-note{font-size:var(--sp13-5,13.5px);color:var(--muted)}
-.diag-text{flex:1 1 auto;min-height:96px;margin:0;overflow:auto;background:var(--code-bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:var(--sp12,12px)/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
-.diag-acts{display:flex;flex-wrap:wrap;gap:8px}
-.diag-acts .btn{flex:1 1 auto}
-/* larger text: the buttons are as those of every dialog: as wide as their words, on the right, and what has no room goes under.
-   The journal's box keeps its 96 px and takes what the dialog has left: a least height that grew with the letters pushed the
-   buttons out of a dialog that had room for them (Russian, 320 px, 200 %). */
-:root[data-text="larger"] .diag-acts{justify-content:flex-end}
-:root[data-text="larger"] .diag-acts .btn{flex:0 1 auto}
 .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:10px 0 6px;font-size:var(--sp14,14px);min-width:0}
 .crumbs button{border:0;background:none;color:var(--accent);font-weight:500;padding:6px 6px;border-radius:7px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :root[data-text="smaller"] .crumbs button{min-height:29px}          /* not lower than at 100 % (.seg button) */
@@ -681,58 +453,6 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 </head>
 <body>
 
-<div id="home" class="screen">
-  <div class="pane" id="homePane">
-    <header class="h-top gut">
-      <svg class="h-logo" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.5" fill="#12355B"/><rect x="6.31" y="3.6" width="2.39" height="14.36" rx="0.7" fill="#fff"/><circle cx="12.6" cy="13.19" r="3.9" fill="none" stroke="#fff" stroke-width="2.38"/><rect x="6.31" y="19.3" width="10.4" height="1.4" rx="0.7" fill="#E0B341"/></svg>
-      <h1>Bitik</h1>
-      <button class="icon-btn hbtn" id="setBtn" type="button" aria-label="Sozlamalar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
-    </header>
-    <div class="h-search gut" id="hSearch" role="search">
-      <label class="h-field"><svg class="h-qi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="hq" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Fayl nomi böyiça qidiriş" aria-label="Fayl nomi böyiça qidiriş"><button class="icon-btn" id="hqClear" type="button" aria-label="Tozalaş" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></label>
-    </div>
-    <main class="h-main" id="hMain">
-      <section id="favSec" aria-labelledby="favCap" hidden><div class="sh-cap gut"><h2 class="h-cap" id="favCap">Tanlanganlar</h2><button class="sh-all" id="favMore" type="button" aria-expanded="false" aria-controls="favList" data-noi18n hidden></button></div><ul class="shelf" id="favList"></ul></section>
-      <div class="gut" id="recent" role="region" aria-label="Sönggi fayllar"></div>
-      <p class="h-none gut" id="hNone" hidden>Heç narsa topilmadi</p>
-      <div class="h-first gut" id="hFirst" hidden>
-        <div class="h-tiles" aria-hidden="true"><i style="--fc:var(--f-word)"><b>DOCX</b></i><i style="--fc:var(--f-pdf)"><b>PDF</b></i><i style="--fc:var(--f-sheet)"><b>XLSX</b></i></div>
-        <h2>Birinçi faylni oçing</h2>
-        <p>Word, Excel, PowerPoint, PDF, matn, rasm, video va arxivlar bitta ilovada oçiladi.</p>
-        <p>Telegram yoki fayl menejerida faylni bosib, «Bitik bilan oçiş»ni tanlasangiz ham böladi.</p>
-      </div>
-      <span class="vh" id="hHold">Boşqa amallar uçun bosib turing</span>
-    </main>
-    <div class="h-fab" id="hFab">
-      <button class="fab-new" id="newBtn" type="button" aria-label="Yangi hujjat yoziş"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></svg></button>
-      <button class="fab-open" id="openBtn" type="button"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Fayl oçiş</span></button>
-    </div>
-  </div>
-  <div class="pane" id="settings" aria-labelledby="setTitle" hidden>
-    <header class="s-top gut">
-      <button class="icon-btn hbtn" id="setBack" type="button" aria-label="Orqaga"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <h1 id="setTitle" tabindex="-1">Sozlamalar</h1>
-    </header>
-    <div class="s-main gut" id="setMain">
-      <div class="s-card"><button class="s-row" id="langRow" type="button" aria-haspopup="menu"><span class="s-ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg></span><span class="s-l">Ilova tili</span><span class="s-v" id="langVal" data-noi18n></span><span class="s-chev"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button></div>
-      <h2 class="s-cap" id="lookCap">Körinişi</h2>
-      <div class="s-seg" role="group" aria-labelledby="lookCap"><button type="button" data-theme-opt="system" aria-pressed="true">Tizimga mos</button><button type="button" data-theme-opt="light" aria-pressed="false">Yoruğ</button><button type="button" data-theme-opt="dark" aria-pressed="false">Tungi</button></div>
-      <div class="s-card">
-        <button class="s-sw" id="nightSw" type="button" role="switch" aria-checked="false" aria-labelledby="nightL" aria-describedby="nightD"><span class="s-t"><span id="nightL">Tungi öqiş</span><small id="nightD">Qoronğida hujjat sahifasi xiralaşadi</small></span><span class="s-tog" aria-hidden="true"></span></button>
-        <button class="s-sw" id="awakeSw" type="button" role="switch" aria-checked="false" aria-labelledby="awakeL" aria-describedby="awakeD"><span class="s-t"><span id="awakeL">Ekran öçmasin</span><small id="awakeD">Hujjat oçiq turganda</small></span><span class="s-tog" aria-hidden="true"></span></button>
-        <button class="s-sw" id="thumbSw" type="button" role="switch" aria-checked="true" aria-labelledby="thumbL" aria-describedby="thumbD"><span class="s-t"><span id="thumbL">Fayl körinişlari</span><small id="thumbD">Tanlanganlar va rasmlarning kiçik surati</small></span><span class="s-tog" aria-hidden="true"></span></button>
-      </div>
-      <h2 class="s-cap">Ilova haqida</h2>
-      <div class="s-card">
-        <a class="s-row" id="privRow" href="https://claude.ai/artifact/63eks6HrSmFnH6pBCbfmTt"><span class="s-ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></span><span class="s-l">Maxfiylik siyosati</span><span class="s-chev"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></a>
-        <a class="s-row" id="licRow" href="licenses.html"><span class="s-ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6"/></svg></span><span class="s-l">Litsenziyalar</span><span class="s-chev"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></a>
-        <button class="s-row" id="diagBtn" type="button"><span class="s-ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span><span class="s-l">Diagnostika</span><span class="s-chev"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
-      </div>
-      <p class="s-ver"><span>Bitik __VERSION__</span> · <span>internetga ulanmaydi</span></p>
-    </div>
-  </div>
-</div>
-
 <div id="viewer" class="screen" hidden>
   <header class="v-top gut">
     <button class="icon-btn" id="backBtn" aria-label="Orqaga" style="margin-left:-8px"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -761,10 +481,9 @@ iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 'use strict';
 const $ = s => document.querySelector(s);
 const NATIVE = window.BitikAndroid || null;
-/* The app may have a native home page (MainActivity, Front.kt). Then #home is never shown and its lists are never drawn: this page has a document or
-   nothing on it, and says which (tellFront). The lists themselves are kept as ever, native and page read and write the same store. */
-const NATIVE_HOME = (() => { try { return !!(NATIVE && NATIVE.nativeHome && NATIVE.nativeHome()); } catch (e) { return false; } })();
-const TH = window.BitikThumbs || null;           // thumbs.js: the home page's small pictures
+/* The home page is native (MainActivity, Front.kt): this page has a document or nothing on it, and says which (tellFront). The lists of the home page are kept here all the same,
+   for a document becomes a recent file or a favourite here; native and page read and write the same store. */
+const TH = window.BitikThumbs || null;           // thumbs.js: makes the home page's small pictures
 const logErr = window.logErr || (() => {});          // errlog.js: a missing journal must never break a catch
 /* The bars over a document may be native (viewerbars.js, docs/native-migration.md, phase 3): then this page says what there is to show and does what it is told.
    null: they are this page's own, as ever. What it is given here is all it knows of the page. */
@@ -887,145 +606,6 @@ const isTempFile = f => !!f && TEMP_SOURCE.test(f.uri || '');
 const loadRecent = () => { try { return stored(RKEY).v.filter(x => !isTempFile(x)); } catch (e) { logErr('recent.load', e); return []; } };
 const saveRecent = list => { try { store(RKEY, list.slice(0, 40)); } catch (e) { logErr('recent.save', e); } if (TH) TH.sync(); };          // TH: a photo's picture leaves with it
 function addRecent(f){ if (!f.uri || isTempFile(f)) return; const list = loadRecent().filter(x => x.uri !== f.uri); list.unshift({ uri: f.uri, name: f.name, mime: f.mime, size: f.size, t: Date.now() }); saveRecent(list); }
-/* A row leaves a list: it slides aside and fades, then the rows below close the gap. `done` runs exactly once. */
-function animateOut(li, done){
-  let fired = false; const end = () => { if (!fired) { fired = true; done(); } };
-  if (!li || !li.isConnected || !li.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { end(); return; }
-  const cs = getComputedStyle(li), ps = getComputedStyle(li.parentNode), h = li.getBoundingClientRect().height, gap = parseFloat(ps.rowGap) || 0;
-  li.style.pointerEvents = 'none'; li.style.overflow = 'hidden'; li.style.flex = 'none';
-  // a cover in the favourites strip fades and its column closes; in the wrapped grid it only fades and shrinks
-  if (ps.display === 'grid' || (ps.display === 'flex' && ps.flexDirection === 'row')) {
-    const w = li.getBoundingClientRect().width, cg = parseFloat(ps.columnGap) || 0, grid = ps.display === 'grid';
-    const a = li.animate(grid ? [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.9)' }]
-      : [{ opacity: 1, width: w + 'px', marginRight: '0px' }, { opacity: 0, width: '0px', marginRight: -cg + 'px' }], { duration: 260, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
-    a.onfinish = end; a.oncancel = end; setTimeout(end, 600);
-    return;
-  }
-  const from = { height: h + 'px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, borderTopWidth: cs.borderTopWidth, borderBottomWidth: cs.borderBottomWidth, marginBottom: '0px' };
-  // 1) the row slides left and fades; 2) slightly overlapping, its box closes so the rows below glide up
-  li.animate([{ opacity: 1, transform: 'translateX(0)' }, { opacity: 0, transform: 'translateX(-36px)' }], { duration: 220, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
-  const a = li.animate([from, { height: '0px', paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', borderBottomWidth: '0px', marginBottom: -gap + 'px' }],
-    { duration: 260, delay: 130, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
-  a.onfinish = end; a.oncancel = end; setTimeout(end, 600);
-}
-/* Recent files grouped by the day they were last opened: today, yesterday, the weekday within a week, then the date.
-   The meta line says where reading stopped when the viewer remembered it (bitik.pos.v1), otherwise the size. */
-const WEEKDAYS = ['Yakşanba', 'Duşanba', 'Seşanba', 'Çorşanba', 'Payşanba', 'Juma', 'Şanba'];
-function dayLabel(t, now){
-  const d = new Date(t), days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
-  if (!(days > 0)) return T('Bugun');          // also a time ahead of the clock
-  if (days === 1) return T('Keça');
-  if (days < 7) return T(WEEKDAYS[d.getDay()]);
-  return d.getFullYear() === now.getFullYear() ? I18N.dayMonth(d) : I18N.longDate(d);
-}
-/* first run (nothing opened, nothing starred): the welcome instead of lists, and nothing to search */
-function syncHome(){
-  const first = !loadFav().length && !loadRecent().length;
-  if (first) closeSearch();
-  $('#hFirst').hidden = !first; $('#hSearch').hidden = first;
-  $('#hNone').hidden = !homeQ || !!$('#hMain').querySelector('.fav-it,.rrow');
-}
-function recentMeta(r, d, pos){
-  const p = pos[r.name + '|' + (r.size || 0)];          // the viewer's posKey() for a file from the phone
-  let at = '';
-  if (p && p.p != null && (p.p > 0 || p.f > 0.02)) at = p.n > 1 ? T('{p} / {n}-betda qolgansiz', { p: p.p + 1, n: p.n }) : T('{n}-betda qolgansiz', { n: p.p + 1 });
-  else if (p && /^(word|text|slide)$/.test(d.fam) && p.y >= 0.02) at = T('{n}% öqilgan', { n: Math.max(1, Math.min(99, Math.round(p.y * 100))) });
-  return [T(FAM[d.fam].name), at || fmtSize(r.size)].filter(Boolean).join(' · ');
-}
-/* ---------- file pictures on the home page ----------
-   The thumbnail module (may be absent) answers BitikThumbs.src(key): a picture's address or '' at once, and fires
-   'bitik:thumb' { key } when one appears or changes. key: name|size, the viewer's posKey() for a file from the phone.
-   Settings › "Fayl körinişlari" (bitik.thumbs = '0') turns them off: generic covers and type tiles everywhere. */
-const TKEY = 'bitik.thumbs';
-const thumbsOn = () => { try { return localStorage.getItem(TKEY) !== '0'; } catch { return true; } };
-const thumbKey = r => r.name + '|' + (r.size || 0);
-function thumbSrc(k){
-  if (!thumbsOn() || !window.BitikThumbs || typeof window.BitikThumbs.src !== 'function') return '';
-  try { const s = window.BitikThumbs.src(k); return typeof s === 'string' ? s : ''; } catch (e) { logErr('thumbs.src', e); return ''; }
-}
-/* the picture goes over a cover or tile (box[data-k]); the generic look underneath shows until it loads, and stays when it fails */
-function paintThumb(box){
-  const src = thumbSrc(box.dataset.k); let img = box.querySelector('img');
-  if (!src) { if (img) img.remove(); box.classList.remove('has-img'); return; }
-  if (!img) {
-    img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
-    img.addEventListener('error', () => { img.remove(); box.classList.remove('has-img'); });
-    box.appendChild(img);
-  }
-  if (img.getAttribute('src') !== src) img.src = src;
-  box.classList.add('has-img');
-}
-document.addEventListener('bitik:thumb', e => {
-  const k = e.detail && e.detail.key; if (typeof k !== 'string') return;
-  for (const box of document.querySelectorAll('#homePane [data-k]')) if (box.dataset.k === k) paintThumb(box);
-});
-/* the soft tint of a type; light: the paper pair, for chips on a cover */
-const tint = (fam, light) => { const l = light ? 'l' : ''; return `--tb:var(--tb${l}-${fam});--tf:var(--tf${l}-${fam})`; };
-const hhmm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
-const STAR_S = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg>';
-/* One file row (recent files; favourites while searching): type tile or picture, name, meta line, and on the right
-   `side` (time, star). The button is named by the file name; the rest describes it. */
-function rowHtml(id, r, d, meta, side, cls, label){
-  const k = d.fam === 'image' ? ` data-k="${esc(thumbKey(r))}"` : '';
-  return `<button class="rmain${cls || ''}" type="button" aria-labelledby="rn${id}" aria-describedby="rm${id}${side ? ' rr' + id : ''} hHold">`
-    + `<span class="ft"${k} style="${tint(d.fam)}" aria-hidden="true" data-noi18n>${esc(tagFor(d))}</span>`
-    + `<span class="rtx"><span class="rn" id="rn${id}" data-noi18n>${esc(shownName(label || r.name))}</span><span class="rm" id="rm${id}">${esc(meta)}</span></span>`
-    + (side ? `<span class="rr" id="rr${id}">${side}</span>` : '') + '</button>';
-}
-let homeQ = '';                // the search in the lists, folded (foldText); '' = everything
-const nameHit = (name, title) => foldText(name).includes(homeQ) || (!!title && foldText(title).includes(homeQ));          // found by either name
-let recentShown = [];          // the list as rendered: rows point into it by data-i
-function renderRecent(){
-  if (NATIVE_HOME) return;
-  const list = loadRecent(), pos = loadPos(), now = new Date(), groups = new Map();
-  recentShown = list;
-  list.forEach((r, i) => {
-    const fv = favOf(r), title = (fv && fv.title) || '';          // a favourite goes by the name its owner gave it, here too
-    if (homeQ && !nameHit(r.name, title)) return;
-    const d = detect(r.name, r.mime), k = dayLabel(r.t, now);
-    // the star only marks a favourite (it is toggled from the hold sheet and the viewer's menu); the time says when
-    const side = (fv ? `<span class="rs" role="img" aria-label="${esc(T('Tanlangan'))}">${STAR_S}</span>` : '') + `<span>${hhmm(r.t)}</span>`;
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(`<li class="rrow" data-i="${i}">${rowHtml(i, r, d, recentMeta(r, d, pos), side, '', title)}</li>`);
-  });
-  $('#recent').hidden = !groups.size;          // no empty "recent files" region for screen readers
-  $('#recent').innerHTML = [...groups].map(([k, rows], g) => `<section class="rgrp" aria-labelledby="rg${g}"><h2 class="h-cap" id="rg${g}">${esc(k)}</h2><ul class="rlist">${rows.join('')}</ul></section>`).join('');
-  $('#recent').querySelectorAll('[data-k]').forEach(paintThumb);
-  syncHome();
-}
-/* starring a recent file (hold sheet): a favourite needs a lasting reference, so the file is opened through the phone first */
-function starRecent(r, ret){
-  const ex = favOf(r); if (ex) { removeFav(ex); return; }
-  let res = ''; try { res = NATIVE.openUri(r.uri); } catch (e) { logErr('recent.star.openUri', e); }
-  if (!res) { toast(K('Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.')); return; }
-  addFavAsk(JSON.parse(res), ret);
-}
-function openRecent(r){
-  if (!NATIVE) { toast('Bu yerda faqat yangi fayl oçiş mumkin'); return; }
-  let res = ''; try { res = NATIVE.openUri(r.uri); } catch (e) { logErr('recent.openUri', e); }
-  if (!res) { toast('Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.'); saveRecent(loadRecent().filter(x => x.uri !== r.uri)); renderRecent(); return; }
-  openFile(JSON.parse(res));
-}
-/* A recent file leaves the list (action sheet): its row slides out, or its whole day when it was the only one.
-   The stored list changes only when the row is gone, so the other rows' positions stay valid meanwhile. */
-function dropRecent(r){
-  const li = [...$('#recent').querySelectorAll('.rrow')].find(x => (recentShown[+x.dataset.i] || {}).uri === r.uri);
-  const grp = li && li.parentNode.children.length === 1 ? li.closest('.rgrp') : li;
-  // keyboard and screen-reader users keep their place: the row after it (or before it) takes the focus
-  const all = [...$('#hMain').querySelectorAll('.rmain,.cov')], at = li ? all.indexOf(li.querySelector('.rmain')) : -1;
-  const rest = all.filter(b => !grp || !grp.contains(b)), next = rest[Math.max(0, at)] || rest[at - 1] || null;
-  const nextRow = next && next.closest('.rrow'), nextUri = nextRow ? (recentShown[+nextRow.dataset.i] || {}).uri : null;
-  animateOut(grp, () => {
-    saveRecent(loadRecent().filter(x => x.uri !== r.uri)); renderRecent();
-    const row = nextUri && [...$('#recent').querySelectorAll('.rrow')].find(x => (recentShown[+x.dataset.i] || {}).uri === nextUri);
-    const to = row ? row.querySelector('.rmain') : next && next.isConnected ? next : $('#openBtn');
-    if (to.offsetParent) to.focus({ preventScroll: true });
-  });
-}
-$('#recent').addEventListener('click', e => {
-  const b = e.target.closest('.rmain'); if (!b) return;
-  const r = recentShown[+b.parentNode.dataset.i]; if (r) openRecent(r);
-});
 /* ---------- favourites ----------
    A favourite is either a lasting reference to the file (picked from the phone's folders) or, for files from
    temporary sources such as Telegram, a private copy kept inside the app. Entries that can no longer be
@@ -1038,8 +618,6 @@ window.bitikCb = (id, json) => { const f = CB.get(id); CB.delete(id); if (f) { l
 /* A late answer may find another page here than the one that asked, whose first call would have had the same number: every page has numbers of its own */
 const CB_OWN = 'cb' + Array.from(crypto.getRandomValues(new Uint32Array(2)), n => n.toString(36)).join('') + '-';
 const nativeCall = (method, ...args) => new Promise(res => { const id = CB_OWN + (++cbN); CB.set(id, res); try { NATIVE[method](...args, id); } catch (e) { logErr('bridge.' + method, e); CB.delete(id); res(null); } });
-/* the same for a call that may never be answered: null after ms, and nothing waits for it any longer */
-const nativeAsk = (method, ms) => new Promise(res => { const id = CB_OWN + (++cbN), end = v => { clearTimeout(t); CB.delete(id); res(v); }, t = setTimeout(end, ms, null); CB.set(id, end); try { NATIVE[method](id); } catch (e) { logErr('bridge.' + method, e); end(null); } });
 const favOf = f => f ? loadFav().find(x => x.uri === f.uri || (f.uri && x.src === f.uri) || (f.favId && x.id === f.favId)) : null;
 const canFav = () => !!(NATIVE && NATIVE.favAdd && cur && (cur.token || cur.blob));
 /* A favourite can carry a name of its owner's choosing (e.title): phone and messenger file names say nothing
@@ -1048,11 +626,8 @@ const canFav = () => !!(NATIVE && NATIVE.favAdd && cur && (cur.token || cur.blob
 const baseName = n => { const s = String(n || '').split('/').pop(), i = s.lastIndexOf('.'); return i > 0 ? s.slice(0, i) : s; };
 /* a name on the screen: on one line, and without the characters that turn the direction of writing, with which "hisob<U+202E>fdp.exe" is read as a PDF. The file keeps its name. shownName() of :core:rules */
 const shownName = n => String(n).replace(/[\t\n\v\f\r\u0085\u2028\u2029]/g, ' ').replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c]/g, '');
-const favLabel = e => shownName((e && e.title) || baseName(e && e.name));
 const TITLE_MAX = 80;
 const cleanTitle = (v, name) => { const t = String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX); return t && t !== baseName(name) && t !== shownName(baseName(name)) ? t : ''; };
-const STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>';
-const WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
 /* the star lives in the ⋮ menu: an open menu shows the current state */
 function syncFavBtn(){ if (menuEl) renderMenu(); syncName(); factsChanged(); }
 /* the top bar says the favourite's own name; "Fayl haqida" has the file's */
@@ -1061,28 +636,20 @@ let favBusy = false;
 /* Starring asks what to call the favourite, with the file's own name filled in: one tap keeps it. */
 async function addFavAsk(f, ret){
   if (favBusy) return;
-  const again = rowFocus(ret), title = await askFavName({ name: f.name, add: true, ret });
-  if (title !== undefined) { await addFav(f, title); again(); }
+  const title = await askFavName({ name: f.name, add: true, ret });
+  if (title !== undefined) await addFav(f, title);
 }
 async function renameFav(e, ret){
-  const again = rowFocus(ret), title = await askFavName({ name: e.name, title: e.title, ret }); if (title === undefined) return;
-  nameFav(e, title); again();
+  const title = await askFavName({ name: e.name, title: e.title, ret }); if (title !== undefined) nameFav(e, title);
 }
 function nameFav(e, title){
   const list = loadFav(), x = list.find(y => y.id === e.id); if (!x) return;
   if (title) x.title = title; else delete x.title;
   if (!saveFav(list)) toast(K('Tanlanganlar röyxatini saqlab bölmadi.'));
-  syncFavBtn(); renderFav(); renderRecent();
+  syncFavBtn();
 }
 /* the same from the native window: a favourite that is gone by now (taken off on another screen) does not come back for that */
 function nameDoc(me, adds, text){ const e = favOf(me); if (!adds) { if (e) nameFav(e, cleanTitle(text, e.name)); } else if (!e) addFav(me, text); }
-/* The lists are drawn again after a favourite changes, which destroys the row the keyboard focus was on:
-   remember which file it was and give the focus to its new row. */
-function rowFocus(el){
-  const li = el && el.closest && el.closest('#favList li, #recent li'), box = li && li.closest('#favList, #recent');
-  const sel = !li ? '' : li.dataset.id ? `li[data-id="${CSS.escape(li.dataset.id)}"] button` : `li[data-i="${CSS.escape(li.dataset.i || '')}"] button`;
-  return () => { if (!sel || el.isConnected || $('#home').hidden) return; const b = box.isConnected && box.querySelector(sel); if (b) b.focus({ preventScroll: true }); };
-}
 async function addFav(f, title){
   if (favBusy) return; favBusy = true;
   try {
@@ -1106,7 +673,7 @@ async function addFav(f, title){
     if (cur && (cur === f || (f.uri && cur.uri === f.uri))) cur.favId = e.id;          // files in archives have no address: two of them are not the same one for that
     if (TH) TH.faved(e, f);          // the open document's cover, from its first page
     toast(K(e.copied ? 'Tanlanganlarga qöşildi — nusxasi ilova içida saqlandi' : 'Tanlanganlarga qöşildi'));
-  } finally { favBusy = false; syncFavBtn(); renderFav(); renderRecent(); }
+  } finally { favBusy = false; syncFavBtn(); }
 }
 const pendingDelete = new Map();
 let lastUndo = null;          // what was taken off last, and until when "Qaytariş" is offered (performance.now)
@@ -1129,220 +696,30 @@ function removeFav(e){
   list.splice(idx, 1);
   if (!saveFav(list)) { toast(K('Tanlanganlar röyxatini saqlab bölmadi.')); return; }
   const folder = e.copied ? folderOf(e.uri) : '', written = !folder || setGone(folder, true);
-  syncFavBtn(); renderRecent();
-  const row = $('#home').hidden ? null : [...$('#favList').children].find(li => li.dataset.id === e.id);
-  animateOut(row, renderFav);
+  syncFavBtn();
   const timer = setTimeout(() => { pendingDelete.delete(e.id); if (folder) finishGone([folder], !written); }, 5500);
   pendingDelete.set(e.id, timer);
   lastUndo = { e, i: idx, end: performance.now() + 5000 };
   toast(K('Tanlanganlardan olib taşlandi'), T('Qaytariş'), () => {
     lastUndo = null; clearTimeout(pendingDelete.get(e.id)); pendingDelete.delete(e.id); if (folder) setGone(folder, false);
     const l = loadFav(); if (!l.some(x => x.id === e.id)) { l.splice(Math.min(idx, l.length), 0, e); if (!saveFav(l)) toast(K('Tanlanganlar röyxatini saqlab bölmadi.')); }
-    syncFavBtn(); renderFav(); renderRecent();
+    syncFavBtn();
   }, 5000);
 }
 function toggleFav(){ if (!cur) return; const e = favOf(cur); if (e) removeFav(e); else addFavAsk(cur); }
 
-let favAvail = new Map();
-const FAV_FOLD = 4;          // more favourites than this: "Hammasi · N" wraps the strip into a grid of all of them
-let favOpen = false;
-/* Favourites: a strip of covers (the first page, or a generic sheet with the type). The matches of a search come as rows,
-   like the recent files, so the shelf does not fill the room above the keyboard. */
-function renderFav(){
-  if (NATIVE_HOME) return;
-  const all = loadFav(), rows = !!homeQ, list = rows ? all.filter(r => nameHit(r.name, r.title)) : all, pos = loadPos();
-  if (all.length <= FAV_FOLD) favOpen = false;
-  $('#favSec').hidden = !list.length;
-  const ul = $('#favList');
-  ul.className = rows ? 'rlist' : favOpen ? 'shelf all' : 'shelf';
-  ul.innerHTML = list.map((r, i) => {
-    const d = detect(r.name, r.mime), missing = favAvail.get(r.uri) === false, tag = esc(tagFor(d));
-    if (rows) return `<li class="rrow" data-id="${esc(r.id)}">${rowHtml('f' + i, r, d, missing ? T(FAM[d.fam].name) + ' · ' + T('Oçib bölmaydi') : recentMeta(r, d, pos), '', ' fav-it' + (missing ? ' missing' : ''), r.title)}</li>`;
-    return `<li data-id="${esc(r.id)}"><button class="cov fav-it${missing ? ' missing' : ''}" type="button" aria-describedby="hHold">`
-      + `<span class="cov-pg" data-k="${esc(thumbKey(r))}" aria-hidden="true" data-noi18n><span class="cov-gen${d.fam === 'sheet' ? ' grid' : ''}"><b style="${tint(d.fam, 1)}">${tag}</b></span><span class="cov-chip" style="${tint(d.fam, 1)}">${tag}</span></span>`
-      + `<span class="cov-n" data-noi18n>${esc(favLabel(r))}</span>${missing ? `<span class="fwarn">${WARN}${esc(T('Oçib bölmaydi'))}</span>` : ''}</button></li>`;
-  }).join('');
-  ul.querySelectorAll('[data-k]').forEach(paintThumb);
-  const more = $('#favMore');
-  more.hidden = rows || all.length <= FAV_FOLD;
-  more.setAttribute('aria-expanded', favOpen ? 'true' : 'false');
-  more.textContent = favOpen ? T('Kamroq körsatiş') : T('Hammasi · {n}', { n: all.length });
-  syncHome();
-}
-async function checkFav(){
-  if (NATIVE_HOME) return;
-  const list = loadFav(); if (!list.length || !NATIVE || !NATIVE.favCheck) return;
-  const r = await nativeCall('favCheck', JSON.stringify(list.map(x => x.uri)));
-  if (!Array.isArray(r)) return;
-  favAvail = new Map(list.map((x, i) => [x.uri, r[i] !== false]));
-  renderFav();
-}
-$('#favList').addEventListener('click', e => {
-  const card = e.target.closest('.fav-it'); if (!card) return;
-  const f = loadFav().find(x => x.id === card.parentNode.dataset.id); if (!f || !NATIVE) return;
-  let res = ''; try { res = NATIVE.openUri(f.uri); } catch (err) { logErr('fav.openUri', err); }
-  if (!res) { favAvail.set(f.uri, false); renderFav(); toast(K('Fayl endi mavjud emas yoki unga ruxsat yöq. U tanlanganlarda qoladi — kerak bölmasa, uni bosib turib olib taşlang.'), null, null, 5000); return; }
-  favAvail.set(f.uri, true);
-  openFile({ ...JSON.parse(res), favId: f.id });
-});
-$('#favMore').onclick = () => {
-  favOpen = !favOpen; renderFav();
-  if (!favOpen) $('#favSec').scrollIntoView({ block: 'nearest' });          // folding a long grid: stay at the shelf
-};
-
-/* ---------- press and hold a file: its actions ----------
-   Holding a file (or the context-menu key / Shift+F10 on it) opens a sheet: remove it from the list, star or unstar
-   it. The hold is timed here, as WebViews differ in whether a touch hold sends contextmenu; the click that may
-   follow the hold is swallowed, so the file does not open as well. */
-function holdable(box, sel, onHold){
-  let tm = 0, start = null, held = false, eat = false, eatUntil = 0;
-  const cancel = () => { clearTimeout(tm); start = null; };
-  box.addEventListener('pointerdown', e => {
-    cancel(); held = false;
-    const el = e.button === 0 && e.isPrimary ? e.target.closest(sel) : null; if (!el) return;
-    start = { x: e.clientX, y: e.clientY };
-    tm = setTimeout(() => { start = null; held = eat = true; haptic(); onHold(el); }, 500);
-  });
-  box.addEventListener('pointermove', e => { if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) cancel(); });
-  for (const t of ['pointerup', 'pointercancel']) box.addEventListener(t, cancel);
-  addEventListener('keydown', () => { held = false; }, true);          // the context-menu key is a new request
-  box.addEventListener('contextmenu', e => {
-    const el = e.target.closest(sel); if (!el) return;
-    e.preventDefault();                              // no text selection or system menu on the row
-    if (held) return;                                // this hold has already opened it (a touch hold sends both)
-    cancel(); onHold(el);
-  });
-  // lifting the finger after a hold may still make a click, on the row or on the sheet that opened under it;
-  // a cancelled pointer makes none, and the next press is a new gesture whose click must go through
-  addEventListener('pointerup', () => { if (eat) { eat = false; eatUntil = Date.now() + 400; } }, true);
-  for (const t of ['pointerdown', 'pointercancel']) addEventListener(t, () => { eat = false; }, true);
-  addEventListener('click', e => { if (Date.now() < eatUntil) { eatUntil = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-}
-const TRASH = '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/>';
-function fileSheet(opener, item, isFav){
-  closeDlg();
-  const fav = isFav ? item : favOf(item), acts = [];
-  if (fav) acts.push(['ren', 'Nomini özgartiriş'], ['unfav', 'Tanlanganlardan olib taşlaş']);
-  else if (NATIVE && NATIVE.favAdd) acts.push(['fav', 'Tanlanganlarga qöşiş']);
-  if (!isFav) acts.push(['del', 'Röyxatdan öçiriş']);
-  acts.push(['x', 'Bekor qiliş']);
-  const icon = { fav: STAR, unfav: STAR, ren: svgI(MI.tag), del: svgI(TRASH), x: svgI(IC.x) };
-  const me = dlgEl = document.createElement('div'); me.className = 'dlg-back sheet-back';
-  me.innerHTML = `<div class="dlg act-sheet" role="dialog" aria-modal="true" aria-labelledby="asName"><h2 id="asName" data-noi18n>${esc(shownName((fav && fav.title) || item.name))}</h2><div class="acts">`
-    + acts.map(([a, l]) => `<button type="button" data-a="${a}"${a === 'del' ? ' class="danger"' : ''}>${icon[a]}<span>${esc(T(l))}</span></button>`).join('') + '</div></div>';
-  const close = refocus => { if (dlgEl === me) closeDlg(); if (refocus && opener.isConnected && opener.offsetParent) opener.focus({ preventScroll: true }); };
-  me.addEventListener('click', e => {
-    if (e.target === me) { close(true); return; }
-    const b = e.target.closest('[data-a]'); if (!b) return;
-    const a = b.dataset.a; close(a !== 'del' && a !== 'unfav');
-    const back = opener.isConnected ? opener : null;          // where the focus returns after the name is asked
-    if (a === 'ren') renameFav(fav, back);
-    else if (a === 'del') dropRecent(item);
-    else if (a === 'fav') starRecent(item, back);
-    else if (a === 'unfav') removeFav(fav);
-  });
-  me.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { e.preventDefault(); close(true); return; }
-    if (e.key !== 'Tab') return;                     // keep the keyboard inside the sheet
-    const bs = [...me.querySelectorAll('[data-a]')], i = bs.indexOf(document.activeElement);
-    if (e.shiftKey ? i <= 0 : i === bs.length - 1) { e.preventDefault(); bs[e.shiftKey ? bs.length - 1 : 0].focus(); }
-  });
-  document.body.appendChild(me);
-  me.querySelector('[data-a]').focus({ preventScroll: true });
-}
-holdable($('#recent'), '.rmain', el => { const r = recentShown[+el.parentNode.dataset.i]; if (r) fileSheet(el, r, false); });
-holdable($('#favList'), '.fav-it', el => { const f = loadFav().find(x => x.id === el.parentNode.dataset.id); if (f) fileSheet(el, f, true); });
-
-/* ---------- search in the lists: by file name, as you type ----------
-   The field is always there. Back or Escape clears it and lets the keyboard go; X clears it and keeps typing; Enter
-   keeps the results. While it has the focus or some text the floating buttons step aside for the keyboard; after a tap
-   elsewhere they come back a moment later, so none appears under the finger before the tap lands. Favourites turn into
-   rows only once there is text, so the focus alone never rebuilds the list under the keyboard focus. */
-const hq = $('#hq');
-let searchT = 0;
-function syncSearching(later){
-  clearTimeout(searchT);
-  if (later) { searchT = setTimeout(syncSearching, 250); return; }
-  $('#home').classList.toggle('searching', !$('#hSearch').hidden && (!!hq.value || document.activeElement === hq));
-}
-function closeSearch(){
-  if ($('#hSearch').hidden || (!hq.value && document.activeElement !== hq)) return false;
-  hq.value = ''; $('#hqClear').hidden = true;
-  if (document.activeElement === hq) hq.blur();
-  if (homeQ) { homeQ = ''; renderFav(); renderRecent(); }
-  syncSearching();
-  return true;
-}
-hq.addEventListener('input', () => {
-  homeQ = foldText(hq.value.trim()); $('#hqClear').hidden = !hq.value;
-  renderFav(); renderRecent(); $('#hMain').scrollTop = 0; syncSearching();
-});
-hq.addEventListener('focus', () => syncSearching());
-let hqPress = 0;          // a pointer press is what blurs the field: the buttons wait (syncSearching); a Tab is not
-addEventListener('pointerdown', () => { hqPress = Date.now(); }, true);
-hq.addEventListener('blur', () => syncSearching(Date.now() - hqPress < 500));
-hq.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); hq.blur(); } });      // the keyboard goes, the results stay
-$('#hqClear').onclick = () => { hq.value = ''; hq.dispatchEvent(new Event('input')); hq.focus(); };
-
 /* ---------- settings ----------
-   Theme: theme.js. Night reading (bitik.night) is only stored and announced here ('bitik:night'); the viewer draws it
-   and can switch it too, so the switch is read again whenever the screen shows. Keep awake (bitik.awake) holds the
+   They are made in the native Settings; here they are read. Night reading (bitik.night) can be switched in the viewer too. Keep awake (bitik.awake) holds the
    screen on while the viewer shows a document (syncAwake) and in the editor. */
-const NKEY = 'bitik.night', AKEY = 'bitik.awake';
+const AKEY = 'bitik.awake';
 const flagOn = k => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
-const setFlag = (k, on) => { try { localStorage.setItem(k, on ? '1' : '0'); } catch (e) { logErr('settings.save', e); } };
-let homeY = 0;
-function openSettings(){
-  if (!$('#settings').hidden) return;
-  closeSearch();
-  homeY = $('#hMain').scrollTop;
-  $('#homePane').hidden = true; $('#settings').hidden = false;
-  paintSettings(); $('#setMain').scrollTop = 0;
-  $('#setTitle').focus({ preventScroll: true });
-}
-function closeSettings(){
-  if ($('#settings').hidden) return false;
-  if (I18N.closeMenu) I18N.closeMenu();
-  $('#settings').hidden = true; $('#homePane').hidden = false;
-  $('#hMain').scrollTop = homeY;
-  $('#setBtn').focus({ preventScroll: true });
-  return true;
-}
-function paintSettings(){
-  const l = I18N.langs.find(x => x.code === I18N.lang) || I18N.langs[0];
-  $('#langVal').innerHTML = I18N.flag(l.flag) + `<span>${esc(l.name)}</span>`;
-  const th = window.BitikTheme ? BitikTheme.mode : 'system';
-  document.querySelectorAll('[data-theme-opt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.themeOpt === th ? 'true' : 'false'));
-  $('#nightSw').setAttribute('aria-checked', flagOn(NKEY) ? 'true' : 'false');
-  $('#awakeSw').setAttribute('aria-checked', flagOn(AKEY) ? 'true' : 'false');
-  $('#thumbSw').setAttribute('aria-checked', thumbsOn() ? 'true' : 'false');
-}
 let awakeNow = null;
 function syncAwake(){
   const on = flagOn(AKEY) && !$('#viewer').hidden; if (on === awakeNow) return;
   awakeNow = on;
   try { NATIVE && NATIVE.setKeepAwake && NATIVE.setKeepAwake(on); } catch (e) { logErr('bridge.setKeepAwake', e); }
 }
-$('#setBtn').onclick = openSettings;
-$('#setBack').onclick = closeSettings;
-$('#langRow').onclick = () => I18N.openMenu($('#langRow'));
-document.querySelectorAll('[data-theme-opt]').forEach(b => { b.onclick = () => { if (window.BitikTheme) BitikTheme.set(b.dataset.themeOpt); paintSettings(); }; });
-$('#nightSw').onclick = () => { const on = !flagOn(NKEY); setFlag(NKEY, on); paintSettings(); document.dispatchEvent(new CustomEvent('bitik:night', { detail: { on } })); };
-$('#awakeSw').onclick = () => { setFlag(AKEY, !flagOn(AKEY)); paintSettings(); syncAwake(); };
-/* file pictures: the thumbnail module drops what it stored when they are turned off ('bitik:thumbs') */
-$('#thumbSw').onclick = () => {
-  const on = !thumbsOn(); setFlag(TKEY, on); paintSettings();
-  document.dispatchEvent(new CustomEvent('bitik:thumbs', { detail: { on } }));
-  renderFav(); renderRecent();
-};
-/* the licences page goes back to index.html: come back to Settings, not to the shelf */
-$('#licRow').addEventListener('click', () => { try { sessionStorage.setItem('bitik.ret', 'settings'); } catch { /* lands on the shelf instead */ } });
-document.addEventListener('bitik:night', () => { if (!$('#settings').hidden) paintSettings(); });
-addEventListener('storage', e => { if ((e.key === NKEY || e.key === AKEY || e.key === TKEY || e.key === null) && !$('#settings').hidden) paintSettings(); });
-
 /* ---------- opening ---------- */
-$('#openBtn').onclick = () => { if (NATIVE) NATIVE.pickFile(); else $('#fileIn').click(); };
-$('#newBtn').onclick = () => { location.href = 'editor.html'; };
 $('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; openFile({ url: URL.createObjectURL(f), name: f.name, mime: f.type, size: f.size }); });
 window.bitikPicked = json => {
   if (!json) return;
@@ -1367,6 +744,7 @@ function syncBars(){
 window.bitikSyncBars = syncBars;
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncBars);
 let cur = null, cleanup = null;
+let fromOutside = false;          // the screen of a file from another app (OpenActivity): there is no home page on it that would throw away the pictures of what is on no list any more
 /* the error journal may say what kind of file was open, and must hide its name (errlog.js) */
 if (window.BitikErr) BitikErr.setContext({
   view: () => cur && cur.d ? { kind: cur.d.kind, ext: cur.d.ext, size: cur.size } : null,
@@ -1433,7 +811,7 @@ function closeViewer(force){
   const backTo = cur && cur.fromPicker && NATIVE && NATIVE.pickFileAt ? (cur.pickerAt || '') : null;
   /* a file sent by another app (Telegram, file manager…): Back returns to that app */
   const leave = !!(cur && cur.external && NATIVE && NATIVE.finishView);
-  cur = null; if (BARS) BARS.closed(); $('#viewer').hidden = true; $('#home').hidden = NATIVE_HOME; renderFav(); renderRecent(); syncBars(); checkFav(); noteView();
+  cur = null; if (BARS) BARS.closed(); $('#viewer').hidden = true; syncBars(); noteView();
   reportOpen(); tellFront(false);
   syncAwake();
   if (leave) { try { NATIVE.finishView(); } catch (e) { logErr('bridge.finishView', e); } return; }
@@ -1451,10 +829,11 @@ async function openFile(f, opts = {}){
   const d = detect(f.name, f.mime);
   cur = { ...f, d, buf: null, restore: opts.restore || null, isPhoto: d.kind === 'image' }; cur.meta = metaOf(cur, []);
   noteView();
+  if (f.external && !fromOutside) { fromOutside = true; if (TH) TH.sync(); }
   if (!f.inArchive && !opts.restore) addRecent(f);
   $('#viewer').classList.toggle('photo', d.kind === 'image');          // set before syncBars: the system bars go black
   if (warmSheet) warmSheet.remove();
-  $('#home').hidden = true; $('#viewer').hidden = false; syncBars();
+  $('#viewer').hidden = false; syncBars();
   if (BARS) BARS.opened(cur);          // before documentIsShown: the bars come with the page, and with this name
   reportOpen(opts.child || opts.restore ? null : f); tellFront(true);
   syncAwake();
@@ -3891,90 +3270,6 @@ VIEW.image = (orig => async function(me){ try { return await orig(me); } catch (
 VIEW.video = (orig => async function(me){ try { return await orig(me); } catch { return viewUnknown(me, 'codec'); } })(VIEW.video);
 VIEW.audio = (orig => async function(me){ try { return await orig(me); } catch { return viewUnknown(me, 'codec'); } })(VIEW.audio);
 
-/* ---------- diagnostics ----------
-   The error journals of this page and of the Android side, as text the user can copy and hand over. Nothing is
-   sent anywhere; the journals hold no file names or document text (errlog.js, Journal.java). */
-function diagText(){
-  let nat = null;
-  try { const s = NATIVE && NATIVE.diagInfo && NATIVE.diagInfo(); if (typeof s === 'string' && s) nat = JSON.parse(s); } catch (e) { logErr('diag.info', e); }
-  nat = nat && typeof nat === 'object' ? nat : {};
-  const p2 = n => String(n).padStart(2, '0');
-  const ts = t => { const d = new Date(t); return isNaN(d) ? '?' : `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`; };
-  const tz = () => { const o = -new Date().getTimezoneOffset(); return 'UTC' + (o < 0 ? '-' : '+') + p2(Math.floor(Math.abs(o) / 60)) + ':' + p2(Math.abs(o) % 60); };
-  const chrome = (/Chrome\/([\d.]+)/.exec(navigator.userAgent) || [])[1];
-  const lines = [
-    `Bitik ${nat.app || (window.BitikErr && BitikErr.version) || '__VERSION__'}${nat.code ? ' (' + nat.code + ')' : ''}`,
-    nat.sdk ? `Android ${nat.android} (API ${nat.sdk}) · ${nat.maker || ''} ${nat.model || ''}`.trim() : 'Android: -',
-    nat.webview ? `WebView ${nat.webview} ${nat.webviewVersion || ''}`.trim() : `WebView: ${chrome ? 'Chrome ' + chrome : '-'}`,
-    `Locale ${nat.locale || navigator.language || '-'} · UI ${window.I18N ? I18N.lang : '-'} · ${innerWidth}×${innerHeight} @${+(devicePixelRatio || 1).toFixed(2)}${(window.BitikTheme ? BitikTheme.isDark() : matchMedia('(prefers-color-scheme: dark)').matches) ? ' · dark' : ''}${window.BitikTheme && BitikTheme.mode !== 'system' ? ' (set)' : ''}`,
-    sizeText(),
-    `Time ${ts(Date.now()).slice(0, 16)} ${tz()}`
-  ];
-  const block = (title, list) => {
-    lines.push('', `${title}: ${list.length}`);
-    list.slice().reverse().forEach((o, i) => {          // newest first
-      const head = [`#${i + 1} ${ts(o.t)}${o.n > 1 ? ` ×${o.n} (last ${ts(o.l).slice(11)})` : ''}`, o.p, o.w, o.k, o.x, o.v && 'v' + o.v].filter(Boolean).join(' · ');
-      lines.push(head, (o.e || 'Error') + (o.m ? ': ' + o.m : ''));
-      if (o.s) lines.push(...String(o.s).split('\n').map(l => '  ' + l));
-    });
-  };
-  const js = window.BitikErr ? BitikErr.entries() : [], an = Array.isArray(nat.journal) ? nat.journal : [];
-  block('Page errors', js);
-  if (NATIVE) block('Android errors', an);
-  return { text: lines.join('\n'), count: js.length + an.length };
-}
-/* how large the interface's text is; the phone's own setting too where the app does not go along with it (TextSizes.kt) */
-function sizeText(){
-  const s = window.BitikText || { scale: 1, phone: 1 }, n = Math.round(s.scale * 100), p = Math.round(s.phone * 100);
-  return n === p ? T('Şrift ölçami: {n}%', { n }) : T('Şrift ölçami: {n}% (telefon sozlamasida {p}%)', { n, p });
-}
-/* the store and its second file, in counts only: what is stored, or "in the second file / stored" where they differ */
-function syncText(r){
-  if (!r || !r.favs) return T('Maʼlumotlar nusxasini tekşirib bölmadi');
-  const same = !r.differ, n = ([here, copy]) => same ? here : copy + ' / ' + here;
-  const v = { f: n(r.favs), r: n(r.recents), p: n(r.places), o: n(r.other), d: r.differ, e: r.failures };
-  return same ? T('Maʼlumotlar nusxasi mos: tanlanganlar {f}, sönggi fayllar {r}, öqiş joylari {p}, boşqalar {o}', v)
-    : T('Maʼlumotlar nusxasi farq qiladi ({d}): tanlanganlar {f}, sönggi fayllar {r}, öqiş joylari {p}, boşqalar {o}; xatolar {e}', v);
-}
-function openDiag(){
-  closeDlg();
-  let newHome = false;          // not on the screen of a file from another app: that one stays as it is
-  try { newHome = !!(NATIVE && NATIVE.hasNewHome && NATIVE.hasNewHome()); } catch (err) { logErr('bridge.hasNewHome', err); }
-  dlgEl = document.createElement('div'); dlgEl.className = 'dlg-back';
-  dlgEl.innerHTML = `<div class="dlg diag" role="dialog" aria-modal="true" aria-labelledby="diagTitle" tabindex="-1"><h2 id="diagTitle">Diagnostika</h2>`
-    + `<p class="diag-note">Bu matn heç qayerga özi yuborilmaydi va unda fayl nomlari yoki hujjat matni yöq.</p>`
-    + `<p class="diag-note" data-sync data-noi18n hidden></p>`
-    + `<p class="diag-empty" hidden>Hozirça heç qanday xato yozilmagan.</p><pre class="diag-text" data-noi18n tabindex="0"></pre>`
-    + `<div class="diag-acts"><button class="btn small primary" data-a="copy">${svgI(IC.copy)}Nusxalaş</button><button class="btn small" data-a="clear">Tozalaş</button><button class="btn small" data-a="close">Yopiş</button>${newHome ? '<button class="btn small" data-a="home">Yangi boş sahifa</button>' : ''}</div></div>`;
-  const me = dlgEl, box = me.querySelector('.dlg');
-  let text = '', sync;          // sync: what the Android side found; undefined until it has answered
-  const paintSync = () => { const p = me.querySelector('[data-sync]'); p.hidden = sync === undefined; p.textContent = p.hidden ? '' : syncText(sync); };
-  const render = () => { const d = diagText(); text = d.text; me.querySelector('.diag-text').textContent = text; me.querySelector('.diag-empty').hidden = d.count > 0; paintSync(); };
-  if (NATIVE && window.BitikStore) nativeAsk('storeState', 8000).then(r => { sync = r; paintSync(); });
-  me.addEventListener('click', e => {
-    if (e.target === me) { closeDlg(); return; }
-    const a = e.target.closest('[data-a]'); if (!a) return;
-    if (a.dataset.a === 'close') closeDlg();
-    else if (a.dataset.a === 'home') { closeDlg(); try { NATIVE.newHome(); } catch (err) { logErr('bridge.newHome', err); } }          // the way back from this home page, which is there for one more version
-    else if (a.dataset.a === 'clear') {
-      if (window.BitikErr) BitikErr.clear();
-      try { NATIVE && NATIVE.diagClear && NATIVE.diagClear(); } catch (err) { logErr('bridge.diagClear', err); }
-      render(); toast(K('Jurnal tozalandi'));
-    } else if (a.dataset.a === 'copy') {
-      const all = sync === undefined ? text : text + '\n\n' + syncText(sync);          // all that the sheet says
-      const ok = () => toast(K('Nusxa olindi')), fail = () => toast(K('Nusxa olib bölmadi'));
-      if (NATIVE && NATIVE.copy) { try { NATIVE.copy(all); ok(); return; } catch (err) { logErr('bridge.copy', err); } }
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(all).then(ok, err => { logErr('diag.clipboard', err); fail(); });
-      else fail();
-    }
-  });
-  me.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeDlg(); } });
-  me.renderDiag = render;
-  render();
-  document.body.appendChild(me);
-  box.focus();
-}
-$('#diagBtn').onclick = openDiag;
 /* ---------- coming back after Android stopped the app ----------
    Android may stop the app in the background (low memory). The phone keeps which document was on screen in the
    screen's saved state (in memory, never on disk) and hands it back through bitikRestore once the page is ready.
@@ -3988,9 +3283,9 @@ function reportOpen(root){
   const path = on ? (STACK.length ? STACK.slice(1).map(s => s.f.way || s.f.name).concat(cur.way || cur.name) : []).concat(cur.arcPath || []) : [];          // arcPath: where a locked archive will go on
   try { NATIVE.setOpenDoc(on ? openRoot.token : '', JSON.stringify(path)); } catch (e) { logErr('bridge.setOpenDoc', e); }
 }
-/* With a native home page: whether a document is on this one, for the screen shows the one or the other. "Qaytariş" goes along to the home page, once. */
+/* Whether a document is on this page, for the screen shows it or the home page; one that a file from another app is on has no home page and does not listen (Bridge.java). "Qaytariş" goes along to the home page, once. */
 function tellFront(shown){
-  if (!NATIVE_HOME) return;
+  if (!NATIVE || !NATIVE.documentIsShown) return;
   try {
     if (shown) { NATIVE.documentIsShown(); return; }
     const u = lastUndo, left = u ? Math.round(u.end - performance.now()) : 0; lastUndo = null;
@@ -4002,8 +3297,7 @@ function tellFront(shown){
 /* Back came before the page had said what it shows. A table with unsaved changes is not thrown away for that: it stays here, and is asked about when the next file comes. */
 window.bitikHome = () => { if (!takeCell() || (cur && cur.dirty)) { closeDlg(); return; } clearStack(); if (cur) cur.fromPicker = false; if (!$('#viewer').hidden) closeViewer(true); };
 /* May the app do without this page, to give its memory back? Only when nothing is open and nothing is on its way. */
-/* The web home page had paid for a part of the first document before anybody tapped one: the letters were loaded, something had been drawn. Behind a native home page
-   nothing is, and the first PDF took a second longer. So the page gets ready while that home page is at rest (WarmUp.kt says when): once with an empty sheet, which nobody
+/* Behind the home page nothing of this one has been drawn yet and no letters are loaded, and for that the first PDF took a second longer. So the page gets ready while the home page is at rest (WarmUp.kt says when): once with an empty sheet, which nobody
    sees or hears, and for each next PDF with pdf.js and a worker, if there is a PDF in the lists at all. No file of the user's is read for it. */
 let warmDrawn = false, warmSheet = null, cooled = 0;
 function drawOnce(){
@@ -4016,7 +3310,7 @@ function drawOnce(){
   requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(gone), 50));
 }
 window.bitikWarmUp = async () => {
-  if (!NATIVE_HOME || cur) return;
+  if (cur) return;
   drawOnce();
   if (warmWorker || ![...loadRecent(), ...loadFav()].some(f => detect(f.name, f.mime).kind === 'pdf')) return;
   const before = cooled;
@@ -4075,43 +3369,25 @@ async function reopenEntry(me, path, way){
 }
 
 /* ---------- start ---------- */
-/* the language changed in place: lists built in code (dates, counts) are built again */
-document.addEventListener('bitik:lang', () => { renderRecent(); renderFav(); syncFavBtn(); if (dlgEl && dlgEl.renderDiag) dlgEl.renderDiag(); });
-document.addEventListener('bitik:text', () => { if (dlgEl && dlgEl.renderDiag) dlgEl.renderDiag(); });
-document.addEventListener('bitik:lang', paintSettings);
-document.addEventListener('bitik:theme', () => { syncBars(); paintSettings(); });
-/* Back and Escape on the home screen: the language menu, then the search, then Settings */
-const viewerBack = window.bitikBack;
-window.bitikBack = () => viewerBack() || !!(I18N.closeMenu && I18N.closeMenu()) || closeSearch() || closeSettings();
-addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || dlgEl || document.querySelector('.bk-langmenu') || !$('#viewer').hidden) return;      // those close themselves
-  if (closeSearch() || closeSettings()) e.preventDefault();
-}, true);
-if (TH) TH.init({ keptElsewhere: NATIVE_HOME, call: nativeCall, favs: loadFav, recents: loadRecent, favOf, kind: (n, m) => detect(n, m).kind, cur: () => $('#viewer').hidden ? null : cur });
+/* the language changed in place: an open menu is built again */
+document.addEventListener('bitik:lang', syncFavBtn);
+document.addEventListener('bitik:theme', syncBars);
+if (TH) TH.init({ keptElsewhere: () => !fromOutside, call: nativeCall, favs: loadFav, recents: loadRecent, favOf, kind: (n, m) => detect(n, m).kind, cur: () => $('#viewer').hidden ? null : cur });
 saveRecent(loadRecent());
-if (NATIVE_HOME) { $('#home').hidden = true; if (window.BitikErr) BitikErr.keep(); }
-renderFav();
-renderRecent();
+if (window.BitikErr) BitikErr.keep();
 syncBars();
-checkFav();
 /* The private copies of what was taken off before the last stop go once no other screen can undo it any more. Copies that no list refers to at all
    (the app died while one was made) are the Android side's business: FavCopies.kt. */
 const goneBefore = goneIds(); if (goneBefore.length) setTimeout(finishGone, 6000, goneBefore);
-/* A file opened from another app (Telegram...) is shown by a second Bitik screen with its own page. When the user
-   stars a file there, this page is still open with the old lists, so re-read them whenever the stored lists change
-   or this screen comes back to the front. */
+/* A file opened from another app (Telegram...) is shown by a second Bitik screen with its own page, and the home page is a third place where a favourite can be made or named:
+   the open document's star and name are read again whenever the stored lists change or this screen comes back to the front. */
 let refreshT = 0;
-function refreshLists(){
-  clearTimeout(refreshT);
-  refreshT = setTimeout(() => { syncFavBtn(); if (!$('#home').hidden) { renderFav(); renderRecent(); checkFav(); } }, 60);
-}
+function refreshLists(){ clearTimeout(refreshT); refreshT = setTimeout(syncFavBtn, 60); }
 window.bitikResume = refreshLists;
-addEventListener('storage', e => { if (e.key === null || e.key === FKEY || e.key === RKEY || e.key === TKEY) refreshLists(); });
+addEventListener('storage', e => { if (e.key === null || e.key === FKEY || e.key === RKEY) refreshLists(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshLists(); });
 addEventListener('pageshow', refreshLists);
 syncAwake();          // back from the editor: let the screen go to sleep again
-/* back from the licences page, which was opened from Settings */
-try { if (sessionStorage.getItem('bitik.ret') === 'settings') { sessionStorage.removeItem('bitik.ret'); openSettings(); $('#licRow').focus({ preventScroll: true }); $('#licRow').scrollIntoView({ block: 'nearest' }); } } catch { /* the shelf, then */ }
 if (NATIVE && NATIVE.ready) setTimeout(() => NATIVE.ready(), 0);
 window.__bitikViewer = { openFile, detect, jsonPretty, rtfToHtml, foldText, findAll, zoom: () => ZM ? ZM.z : null };
 })();

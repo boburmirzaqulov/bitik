@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
+const reference = require('./reference');
 
 const ASSETS = process.env.BITIK_ASSETS || path.join(__dirname, '..', '..', 'assets');   // BITIK_ASSETS: test another build
 const SAMPLES = path.join(__dirname, '..', '.samples');
@@ -19,13 +20,18 @@ function requireBuild() {
 }
 const sample = name => path.join(SAMPLES, name);
 
-/* A minimal stand-in for the Android bridge: favourites can be listed, nothing else does anything. */
+/* What the app really offers the pages (Bridge.java). A stand-in answers undefined for every other name, as the WebView does, so a page that calls what is gone fails here too:
+   `get: (t, k) => ${GONE} ? undefined : ...`. */
+const METHODS = [...fs.readFileSync(path.join(__dirname, '../../app/src/main/kotlin/uz/bitik/muharrir/Bridge.java'), 'utf8').matchAll(/@JavascriptInterface\s+public \S+ (\w+)\(/g)].map(m => m[1]);
+const GONE = `!${JSON.stringify(METHODS)}.includes(k)`;
+
+/* A minimal stand-in for the Android bridge: nothing does anything. */
 const FAKE_BRIDGE = `window.BitikAndroid = new Proxy({}, { get: (t, k) =>
-  k === 'favCheck' ? (json, cb) => setTimeout(() => window.bitikCb(cb, JSON.stringify(JSON.parse(json).map(() => true))), 5)
-  : k === 'openUri' ? () => '' : k === 'hasNewHome' ? () => true : () => {} });`;
+  ${GONE} ? undefined : k === 'openUri' ? () => '' : () => {} });`;
 
 /**
- * Opens an app page in a fresh browser context (opts: before(context), touch, lang, bridge, seed, reducedMotion, viewport, colorScheme or dark).
+ * Opens an app page in a fresh browser context (opts: before(context), touch, lang, bridge, seed, reducedMotion, viewport, colorScheme or dark;
+ * reference: true: index.html is the frozen page that still has the web home page, reference.js).
  * The returned page carries what happened on it:
  *   page.hits   values a hostile payload reported (window.PWNED = n); must stay empty
  *   page.ext    addresses outside the app that the page tried to open (the phone asks the user first)
@@ -37,7 +43,8 @@ async function open(browser, pageName, opts = {}) {
   if (!opts.context) {
     await ctx.route(/^https:\/\/appassets\.androidplatform\.net\//, route => {
       const u = new URL(route.request().url());
-      const file = path.join(ASSETS, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname));
+      const file = path.join(ASSETS, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname)), frozen = opts.reference ? reference.serve(u.pathname) : null;
+      if (frozen !== null) return route.fulfill({ status: 200, body: frozen, headers: { 'content-type': MIME[path.extname(file)], 'cache-control': 'no-cache' } });
       fs.readFile(file, (err, body) => err ? route.fulfill({ status: 404, body: '' })
         : route.fulfill({ status: 200, body, headers: { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' } }));
     });
@@ -100,4 +107,4 @@ const text = (page, sel = '#vbody') => page.evaluate(s => { const e = document.q
      moves every letter's width to whole pixels: a line of 30 letters came out 3 px shorter on CI than on Android. */
 const phoneArgs = dpr => ['--force-device-scale-factor=' + dpr, '--font-render-hinting=none'];
 
-module.exports = { BASE, ASSETS, launch: () => chromium.launch(), phoneArgs, requireBuild, sample, open, openFile, tapEverything, text, pinch, liftFingers };
+module.exports = { BASE, ASSETS, METHODS, GONE, launch: () => chromium.launch(), phoneArgs, requireBuild, sample, open, openFile, tapEverything, text, pinch, liftFingers };

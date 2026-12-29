@@ -13,9 +13,9 @@ before(async () => { app.requireBuild(); browser = await app.launch(); });
 after(async () => { await browser.close(); });
 
 const QUESTION = 'Jadvaldagi özgarişlar saqlanmagan.', table = word => `ism;soni\n${word};5\n`;
-/** A table with one change, on a screen with a native home page: `said` has what the phone hears, in order. */
+/** A table with one change, `said` has what the phone hears, in order. */
 async function changed({ file, open } = {}) {
-  const { page, lib } = await openNative(browser, { seed: `window.__said = []; for (const k of ['saveFile', 'setOpenDoc', 'documentIsShown', 'homeIsWanted', 'finishView']) BitikAndroid[k] = (...a) => { window.__said.push([k, ...a]); }; BitikAndroid.nativeHome = () => true;` });
+  const { page, lib } = await openNative(browser, { seed: `window.__said = []; for (const k of ['saveFile', 'setOpenDoc', 'documentIsShown', 'homeIsWanted', 'finishView']) BitikAndroid[k] = (...a) => { window.__said.push([k, ...a]); };` });
   page.setDefaultTimeout(8000);
   const settled = async () => { await page.waitForFunction(() => { const v = document.querySelector('#vbody'); return v.firstChild && !v.querySelector('.loading'); }); await page.waitForTimeout(100); };
   const give = (name, data, more = {}) => page.evaluate(([name, b64, more]) => { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); window.bitikIncoming(JSON.stringify({ url: URL.createObjectURL(new Blob([u])), name, size: u.length, uri: 'content://test.files/' + name, token: 'token-' + name, ...more })); }, [name, Buffer.from(data).toString('base64'), more]);

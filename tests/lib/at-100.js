@@ -1,6 +1,6 @@
 'use strict';
-/* "At 100 % nothing changes" as a property of the LAYOUT, on a phone's screen: every box of every state of Settings, the language
-   menu, Diagnostika, the licences page, the editor and the viewer (each kind of file with its bars, the find bar, the ⋮ menu, the
+/* "At 100 % nothing changes" as a property of the LAYOUT, on a phone's screen: every box of every state of the licences page,
+   the editor and the viewer (each kind of file with its bars, the find bar, the ⋮ menu, the
    dialogs, a table being edited, the reading view, full screen), as numbers that two builds, or a build and itself with the
    style sheet of 3.11.0 (lib/css-at-100.js, baseVariant), can be compared by.
 
@@ -23,9 +23,8 @@
    (--part viewer: one part only. --sizes: with each box the font size that its element has, which the layout need not show.)
    (--scale 1.3 [--android 13] walks the same states at another font size of the phone: to see what a change did there.)
    (A difference that is not there in a second run is the browser's choice of a font for a sign the page's font lacks: see `same`.)
-   Two things are meant to differ between 3.11.0 and now, and the walk sets them aside: the three texts of the licences page
-   that were written in the old alphabet are measured with their old words (words: 'old'), and Diagnostika in a window too low for
-   it has a name that ends in "(scrolls now)". */
+   One thing is meant to differ between 3.11.0 and now, and the walk sets it aside: the three texts of the licences page
+   that were written in the old alphabet are measured with their old words (words: 'old'). */
 const fs = require('fs');
 const { chromium } = require('playwright');
 const app = require('./app');
@@ -72,14 +71,13 @@ async function openPop(page, name, { quiet = false } = {}) {
 const PICTURE = '<p><img src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22120%22%3E%3Crect width=%22200%22 height=%22120%22 fill=%22%230F6E7A%22/%3E%3C/svg%3E" style="width:50%"></p>';
 const TABS = ['file', 'home', 'insert', 'page', 'lang'];
 const LONG = 'Taqdimot — 2026-yil birinçi çorak yakunlari (yakuniy nusxa)';          // a name that is longer than the viewer's bar
-const JOURNAL = Array.from({ length: 14 }, (_, i) => `2026-12-25 10:${10 + i}  viewer.pdf  Error: Invalid PDF structure: the cross-reference table could not be read (${i})`).join('\n');
 
 /**
  * Opens every state at 100 % in a window of width x height and hands each to `see(name, boxes)`.
  *   dpr      device px to the px (1, 2.625, 3)
  *   font     'golos' (the interface's own) or 'roboto'
  *   langs    default uz, ru, kaa
- *   part     'editor' | 'settings' | 'licences' | 'viewer' (default: all four)
+ *   part     'editor' | 'licences' | 'viewer' (default: all three)
  *   pointer  the editor under 'finger' and 'mouse' (default: both)
  *   dark     also the dark theme, where the texts are longest (default true)
  *   variant  file -> html: the page to serve in the place of the built one (baseVariant of lib/css-at-100.js)
@@ -110,35 +108,18 @@ async function walk(see, { dpr = 1, width = 360, height = HIGH, font = 'golos', 
       });
       return page;
     };
-    /* What a walk leaves behind and no build decides is set back before a state is looked at: how far the tabs and the list of
-       Settings were pushed. A tap scrolls what it taps into view, and when the first try finds the page busy the next one puts it
+    /* What a walk leaves behind and no build decides is set back before a state is looked at: how far the tabs
+       were pushed. A tap scrolls what it taps into view, and when the first try finds the page busy the next one puts it
        elsewhere: two walks of one build differed by that (the first tab at 0 px or at 16 px), and a popover is opened without
        the tap for the same reason. */
     const rest = page => page.evaluate(async () => {
-      for (const [sel, side] of [['#tabs', 'scrollLeft'], ['#setMain', 'scrollTop']]) { const e = document.querySelector(sel); if (e) e[side] = 0; }
+      { const e = document.querySelector('#tabs'); if (e) e.scrollLeft = 0; }
       const frame = () => new Promise(r => requestAnimationFrame(r)); for (let i = 0; i < 2; i++) { document.body.getBoundingClientRect(); await document.fonts.ready; await frame(); }
     });
     const look = async (page, name) => { await rest(page); see(`${name} ${width}x${height} @${dpr} ${font}`, await page.evaluate(boxes, sizes)); };
     const themes = dark ? ['light', 'dark'] : ['light'];
     const each = async (page, f) => { for (const theme of themes) { await page.emulateMedia({ colorScheme: theme }); for (const lang of theme === 'dark' ? langs.slice(0, 1) : langs) { await page.evaluate(l => I18N.setLang(l), lang); await f(`${lang}${theme === 'dark' ? ' dark' : ''}`); } } };
 
-    if (!part || part === 'settings') {
-      const page = await open('index.html', { bridge: true });
-      await page.click('#setBtn');
-      await each(page, async at => {
-        await look(page, `Settings ${at}`);
-        await page.click('#langRow'); await page.waitForSelector('.bk-langmenu'); await look(page, `language menu ${at}`); await page.keyboard.press('Escape');
-        await page.click('#diagBtn'); await page.waitForSelector('.dlg.diag');
-        // a journal of its own: the real one has the time of day in it
-        for (const [what, text] of [['empty', ''], ['long', JOURNAL]]) {
-          await page.evaluate(t => { document.querySelector('.diag-text').textContent = t; }, text);
-          const fits = await page.evaluate(() => { const d = document.querySelector('.dlg.diag'), a = [...d.querySelectorAll('.diag-acts .btn')].pop(); return a.getBoundingClientRect().bottom <= d.getBoundingClientRect().bottom - 17; });
-          await look(page, `Diagnostika ${what} ${at}${fits ? '' : ' (scrolls now)'}`);
-        }
-        await page.keyboard.press('Escape');
-      });
-      await page.context().close();
-    }
     if (!part || part === 'licences') {
       const page = await open('licenses.html', {});
       if (words === 'old') await page.evaluate(() => { const set = (e, s) => { e.setAttribute('data-noi18n', ''); e.textContent = s; };
@@ -249,10 +230,9 @@ async function walk(see, { dpr = 1, width = 360, height = HIGH, font = 'golos', 
 }
 
 /** What differs between two walks ({ name: boxes }): [] when nothing does. A state that only one has is a difference. */
-function diff(a, b, skip = () => false) {
+function diff(a, b) {
   const out = [];
   for (const name of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    if (skip(name)) continue;
     const x = a[name], y = b[name];
     if (!x || !y) { out.push(`${name}: only in the ${x ? 'first' : 'second'}`); continue; }
     const lines = [];
@@ -269,11 +249,11 @@ function diff(a, b, skip = () => false) {
  * build. What the build does differs in every walk; so where the first comparison finds something, both are walked again and
  * only the states that differ again are reported.
  */
-async function same(a, b, skip) {
+async function same(a, b) {
   const run = async opts => { const out = {}; await walk((n, boxes) => { out[n] = boxes; }, opts); return out; };
   const now = await run(a), was = await run(b);
-  let differ = diff(was, now, skip);
-  if (differ.length) { const again = new Set(diff(await run(b), await run(a), skip).map(l => l.split(':')[0])); differ = differ.filter(l => again.has(l.split(':')[0])); }
+  let differ = diff(was, now);
+  if (differ.length) { const again = new Set(diff(await run(b), await run(a)).map(l => l.split(':')[0])); differ = differ.filter(l => again.has(l.split(':')[0])); }
   return { now, was, differ };
 }
 /** The built pages with the style sheet of 3.11.0 in the place of their own: { 'editor.html': html, ... } for walk's `variant`. */
@@ -286,9 +266,9 @@ if (require.main === module) (async () => {
   const arg = (name, or) => { const i = process.argv.indexOf('--' + name); return i < 0 ? or : process.argv[i + 1]; };
   if (process.argv.includes('--diff')) {
     const [a, b] = process.argv.slice(process.argv.indexOf('--diff') + 1, process.argv.indexOf('--diff') + 3).map(f => JSON.parse(fs.readFileSync(f, 'utf8')));
-    const meant = n => / \(scrolls now\)/.test(n), d = diff(a, b, meant), m = diff(a, b, n => !meant(n));
-    console.log(`${Object.keys(a).length} and ${Object.keys(b).length} states: ${d.length} differ${m.length ? `; of Diagnostika in a window too low for it, which is meant to differ, ${m.length}` : ''}`);
-    for (const l of [...d, ...m.map(l => '(meant) ' + l)].slice(0, +arg('show', 40))) console.log('  ' + l);
+    const d = diff(a, b);
+    console.log(`${Object.keys(a).length} and ${Object.keys(b).length} states: ${d.length} differ`);
+    for (const l of d.slice(0, +arg('show', 40))) console.log('  ' + l);
     process.exit(d.length ? 1 : 0);
   }
   const out = {}, dpr = +arg('dpr', 1), font = arg('font', 'golos'), part = arg('part'), sizes = process.argv.includes('--sizes');

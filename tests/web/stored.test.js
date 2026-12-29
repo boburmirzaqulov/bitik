@@ -5,7 +5,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('../lib/app');
-const { openNative, Store } = require('../lib/native');
+const { openNative, fromMenu, leave, Store } = require('../lib/native');
 
 let browser;
 before(async () => { app.requireBuild(); browser = await app.launch(); });
@@ -33,9 +33,11 @@ test('whatever is stored, the page starts, tells the phone so, and opens a docum
   assert.deepEqual(wrong, []); await n.end();
 });
 
-test('what could be read of a damaged list is shown', { timeout: 60000 }, async () => {
+test('what could be read of a damaged list is still there: a favourite of it goes by its name', { timeout: 60000 }, async () => {
   const n = await start({ [FAV]: JSON.stringify([TWO[0], null, { id: 'x' }, TWO[1]]), [RECENT]: JSON.stringify([null, { uri: 'content://docs/1', name: 'Hisobot.pdf', size: 5, t: 1766500000000 }]) });
-  assert.deepEqual(await n.page.$$eval('#favList li', l => l.map(x => x.dataset.id)), ['00aa', '00bb']); assert.equal(await n.page.locator('#recent .rmain').count(), 1);
+  assert.deepEqual(JSON.parse(await n.get(RECENT)).map(r => r.uri), ['content://docs/1']);
+  await fromMenu(n.page, TWO[1], 'name'); await n.page.waitForSelector('.vdlg'); assert.equal(await n.page.inputValue('#fnIn'), 'Shartnoma'); await n.page.fill('#fnIn', 'Ijara'); await n.page.click('.vdlg [data-a="ok"]'); await n.page.waitForTimeout(300);
+  assert.deepEqual(JSON.parse(await n.get(FAV)).map(f => [f.id, f.title]), [['00aa', undefined], ['00bb', 'Ijara']]);
   await n.end();
 });
 
@@ -77,7 +79,7 @@ const REMOVES = `window.__removes = []; Object.defineProperty(window.BitikAndroi
 const COPIES = `Object.defineProperty(window.BitikAndroid, 'favAdd', { value: (t, id) => setTimeout(() => window.bitikCb(id, JSON.stringify({ uri: 'content://uz.bitik.muharrir.fav/00ee/a.txt', name: 'a.txt', mime: 'text/plain', size: 5, copied: true })), 5) });`;
 const FULL = key => `{ const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (window.__full && k === '${key}') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; }`;
 const removes = p => p.evaluate(() => window.__removes), toastOf = p => p.evaluate(() => { const t = document.querySelector('.toast'); return t && !t.hidden ? t.textContent : ''; });
-const unstar = async (p, id) => { await p.locator(`#favList li[data-id="${id}"] .fav-it`).dispatchEvent('contextmenu'); await p.waitForSelector('.act-sheet'); await p.click('.act-sheet [data-a="unfav"]'); await p.waitForTimeout(300); };
+const unstar = async (p, id) => { await leave(p); await fromMenu(p, TWO.find(f => f.id === id), 'fav'); await p.waitForTimeout(300); };
 const id = u => u.split('/')[3], GONE = 'bitik.fav.gone';
 
 test('a favourite that was taken off before the app was left: its copy goes at the next start', { timeout: 240000 }, async () => {
@@ -104,7 +106,7 @@ test('a list that could not be saved: nothing is deleted, and nobody says it is 
   const n = await start({ [FAV]: GOOD }, REMOVES + COPIES + FULL(FAV)), p = n.page;
   await p.evaluate(() => { window.__full = true; }); await unstar(p, '00aa');
   assert.doesNotMatch(await toastOf(p), /olib taşlandi/); assert.match(await toastOf(p), /bölmadi/); assert.equal(await n.get(GONE), null);
-  await p.waitForTimeout(6500); assert.deepEqual(await removes(p), []); assert.deepEqual(await p.$$eval('#favList li', l => l.map(x => x.dataset.id)), ['00aa', '00bb']);
+  await p.waitForTimeout(6500); assert.deepEqual(await removes(p), []); assert.deepEqual(JSON.parse(await n.get(FAV)).map(f => f.id), ['00aa', '00bb']);
   // an undo that cannot be saved keeps the copy, and says so
   await p.evaluate(() => { window.__full = false; }); await unstar(p, '00aa'); await p.evaluate(() => { window.__full = true; }); await p.click('.toast button'); await p.waitForTimeout(300);
   assert.match(await toastOf(p), /bölmadi/);

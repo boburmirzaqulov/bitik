@@ -104,7 +104,7 @@ const NEXT = { name: 'keyingi.txt', mimeType: 'text/plain', buffer: Buffer.from(
 /* ---------- the screen, in words ---------- */
 const screen = () => {
   const q = s => document.querySelector(s), all = s => document.querySelectorAll(s).length, v = q('#viewer'), box = q('#vbody');
-  const s = { home: !q('#home').hidden, viewer: !v.hidden };
+  const s = { viewer: !v.hidden };
   if (v.hidden) return { ...s, body: box.innerHTML, foot: q('#vfoot').innerHTML, bars: all('.rdbar,.cellbar,.editbar,.pgwrap') };
   const shape = {}; box.querySelectorAll('*').forEach(e => { const k = e.tagName + '.' + e.className; shape[k] = (shape[k] || 0) + 1; });
   q('#moreBtn').click(); const menu = [...document.querySelectorAll('.vsheet [data-row]')].map(b => b.textContent.trim()); window.bitikBack();
@@ -270,7 +270,7 @@ test('an entry that turns out to be locked after Back does not ask for its passw
 test('a file on its way to the editor that was closed meanwhile does not take the page along', { timeout: 60000 }, async () => {
   const { page, give, arm, there, go } = await heldAt("', idb())"); await page.route(/editor\.html/, r => { page.went = true; return r.fulfill({ status: 204, body: '' }); });
   await give('a.docx', S('qidiruv.docx')); await settled(page); await arm(); await page.click('#editBtn'); await there(); await back(page); await go();
-  assert.ok(!page.went, 'the home page is there, and the editor comes over it');
+  assert.ok(!page.went, 'the document was closed, and the editor comes all the same');
   await give('a.docx', S('qidiruv.docx')); await settled(page); await page.click('#editBtn'); await page.waitForTimeout(500); assert.ok(page.went, 'and otherwise it does go there');
   await page.context().close();
 });

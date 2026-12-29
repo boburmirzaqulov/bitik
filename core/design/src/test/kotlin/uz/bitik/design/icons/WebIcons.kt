@@ -9,7 +9,7 @@ class Icon(val name: String, val at: List<String>, val use: String, val picture:
 class Flags(val icons: List<Icon>, val row: Pair<Int, Int>, val menu: Pair<Int, Int>)
 
 /**
- * Finds every icon in the web app's sources without running them: web/index.html ([index]) and web/\*.js ([scripts], by name).
+ * Finds every icon in the web app's sources without running them: the page ([index], uz.bitik.design.WebPage: web/index.html with what became native) and web/\*.js ([scripts], by name).
  * Icons are found where the app keeps them today:
  * - `IC` and `MI`, and constants like `TRASH` that hold only shapes: drawn by `svgI(...)`, whose attributes are read from its
  *   own template;

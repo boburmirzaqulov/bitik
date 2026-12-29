@@ -7,7 +7,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import java.io.File
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -18,6 +17,7 @@ import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikSpace
 import uz.bitik.design.BitikType
 import uz.bitik.design.Css
+import uz.bitik.design.WebPage
 
 class ComponentsTest {
     // ---------- toast ----------
@@ -331,7 +331,7 @@ class ComponentsTest {
 
     /** [Placeholder] is the browser's own colour, right for as long as the CSS says nothing about this field's placeholder. */
     @Test fun `the CSS gives the name field's placeholder no colour`() {
-        val html = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "web/index.html") }.first { it.isFile }.readText()
+        val html = WebPage.index
         val rules = Css.parse(html.substringAfter("<style>").substringBefore("</style>")).map { it.selector }.filter { "placeholder" in it }
         // the first two are the search field's; the second only ends a placeholder that does not fit in "…", with larger text, and so does the
         // third for the viewer's find field. None is the name field's
@@ -339,7 +339,7 @@ class ComponentsTest {
     }
 
     @Test fun `a name is as long as on the web`() {
-        val html = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "web/index.html") }.first { it.isFile }.readText()
+        val html = WebPage.index
         assertEquals(NAME_MAX, Regex("""TITLE_MAX = (\d+)""").find(html)!!.groupValues[1].toInt())
     }
 

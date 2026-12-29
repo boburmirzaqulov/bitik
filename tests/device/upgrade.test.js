@@ -40,12 +40,9 @@ const pageSoon = (what, fn) => d.waitFor(what, async () => { try { return await 
 /** After a start of the new version. */
 const waitForPage = () => pageSoon('the page behind the home page', () => document.readyState === 'complete' && !!window.BitikAndroid && !!window.I18N);
 const lists = async () => Object.fromEntries(Object.entries(await page(keys => Object.fromEntries(keys.map(k => [k, localStorage.getItem(k)])), LISTS)).map(([k, t]) => [k, JSON.parse(t)]));
-/** What Diagnostika asks: the store against its two files. */
-const state = () => page(() => new Promise(ok => {
-  const was = window.bitikCb; window.bitikCb = (id, json) => { if (id !== 'upgrade') return was(id, json); window.bitikCb = was; ok(JSON.parse(json)); };
-  window.BitikAndroid.storeState('upgrade');
-}));
-const inStep = s => assert.deepEqual([s.differ, s.failures], [0, 0], 'the store and its files: ' + JSON.stringify(s));
+/** What Diagnostika says of the store against its two files (lib/nativehome.js); it has no word for a write that failed, so that is asked of the log. */
+const state = () => pages(speaks).inStep();
+const noFailures = () => assert.deepEqual(notes(/^store: (failed|refused)/), []);
 /** The language of the page, and what the user chose. For page(). */
 const chosen = () => [I18N.lang, localStorage.getItem('bitik.lang'), localStorage.getItem('bitik.theme')];
 /** The files of the pictures: names and checksums. The index alone would also name pictures that are gone. */
@@ -90,13 +87,14 @@ async function newHasAll(had, t, { restored = false } = {}) {
     if (restored) await d.waitFor('an index without pictures', async () => (await lists())[THUMBS] === null || new d.Miss('still there'));
     assert.deepEqual(await lists(), had, `the ${start} start: a record is missing or another one`);
     assert.equal(await page(() => localStorage.getItem('bitik.readsize')), '130');
-    const c = await state(); inStep(c); const favs = had[FAV].length; assert.deepEqual([c.favs, c.recents], [[favs, favs], [40, 40]]);
+    const c = await state(); noFailures();
+    assert.deepEqual([c.f, c.r, c.p], [had[FAV].length, 40, Object.keys(had['bitik.pos.v1']).length], 'the store and its second file');
     await d.sleep(6000);                // the private copies are tidied up 3 s after the start
     assert.equal(copies(), 12, 'the private copies'); assert.equal(pictures(), restored ? '' : hadPictures, `the ${start} start: the files of the pictures`);
     t.diagnostic(`${start} start: ${notes(/^store: (answered|not yet)/).join(', ')}`);          // "not yet": this machine is slow, and the page showed its own lists meanwhile
     d.home(); await d.waitResumed(d.launcher()); d.forceStop(PKG);
   }
-  assert.deepEqual(notes(/^store: (failed|refused)/), []);
+  noFailures();
 }
 
 function scenario(name, fn) {
@@ -183,7 +181,7 @@ scenario('killed in the middle of writing: the lists are whole, and all but the 
     t.diagnostic(`kill ${round}: ${seen} changes seen before it, ${n} there after it, ${lost} ms lost`);
     assert.ok(n > 0 && lost <= 500, `${seen} changes were made, the last one that is there: ${n}, ${lost} ms before the last one seen`);
     assert.deepEqual(has[FAV].map(f => f.uri), had[FAV].map(f => f.uri)); assert.deepEqual(has['bitik.recent.v1'], had['bitik.recent.v1']);
-    inStep(await state());
+    const c = await state(); noFailures(); assert.deepEqual([c.f, c.r], [12, 40]);
   }
   // The last change of all: no later one writes it as well, so not a moment of it may be missing.
   await change(); await d.sleep(1000);
@@ -193,7 +191,7 @@ scenario('killed in the middle of writing: the lists are whole, and all but the 
   d.launch(MAIN); await d.waitScreen('the full Home after the last kill', isFull); await waitForPage();
   assert.equal((await lists())[FAV][2].title, `Nom ${last}`, 'the change after which nothing came for 1.5 s');
   assert.equal(copies(), 12);
-  assert.deepEqual(notes(/^store: (failed|refused)/), []);
+  noFailures();
 });
 
 /* What a WebView tells its page has no script: Chromium makes the tag of the language and the country alone (LocaleUtils.toLanguageTag), so the page hears
@@ -230,7 +228,7 @@ scenario('a phone in Uzbek Cyrillic: newly installed, the app speaks it at every
   root(`kill -9 ${d.pidof(PKG)}`);
   const start = async (want, chosen = false) => {
     d.forceStop(PKG); d.launch(MAIN);
-    const is = await pageSoon('the page', () => document.readyState === 'complete' && window.I18N && { lang: I18N.lang, html: document.documentElement.lang, first: document.querySelector('#hFirst').innerText });
+    const is = await pageSoon('the page', () => document.readyState === 'complete' && window.I18N && { lang: I18N.lang, html: document.documentElement.lang, first: I18N.T('Birinçi faylni oçing') });
     if (chosen) await d.waitScreen('the welcome in the language that was chosen, and no question', s => pages(want).isHome(s) && s.has(d.ui('Birinçi faylni oçing', want)));
     else await d.waitScreen('the question about the language, in the language that is meant', s => s.has(DONE[want]));
     const line = notes(/^store: language /).pop() || ''; t.diagnostic(`${JSON.stringify(is)}, ${line}`);
@@ -242,7 +240,7 @@ scenario('a phone in Uzbek Cyrillic: newly installed, the app speaks it at every
   phone('uz-Cyrl-UZ'); await start('uzc');
   await page(() => { I18N.setLang('kaa'); return 1; }); await d.sleep(1500);
   await start('kaa', true);
-  assert.deepEqual(notes(/^store: (failed|refused)/), []);
+  noFailures();
 });
 
 /* Any app may hand over a name of any length. It is cut before anybody remembers it: the list and the reading position know the file by one name. */
@@ -256,7 +254,7 @@ scenario('a file with a name of 1200 letters: one name everywhere, and the store
   const has = await lists(), [r] = has['bitik.recent.v1'];
   assert.deepEqual([r.name.length, r.name.endsWith('nnqidiruv.pdf')], [1000, true]);
   for (const k of Object.keys(has['bitik.pos.v1'] || {})) assert.equal(k, `${r.name}|${r.size}`, 'the reading position');
-  inStep(await state()); assert.deepEqual(notes(/^store: (failed|refused)/), []);
+  assert.equal((await state()).r, 1); noFailures();
 });
 
 /* Android's backup with the emulator's own "cloud" (LocalTransport): the database, the second file and the WebView's folder come back together. */

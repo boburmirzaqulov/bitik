@@ -13,16 +13,16 @@ let browser;
 before(async () => { app.requireBuild(); browser = await app.launch(); });
 after(async () => { await browser.close(); });
 
-const EVENTS = "window.__thumbEv = []; document.addEventListener('bitik:thumb', e => window.__thumbEv.push(e.detail && e.detail.key));";
 const uriOf = name => 'content://test.files/document/' + Buffer.from(name).toString('hex');
 const keyOf = name => name + '|' + fs.statSync(app.sample(name)).size;
 const favJs = names => `localStorage.setItem('bitik.fav.v1', ${JSON.stringify(JSON.stringify(names.map((n, i) => ({ id: 'f' + i, uri: uriOf(n), src: '', name: n, mime: '', size: fs.statSync(app.sample(n)).size, t: 1, copied: false }))))});`;
-/** a page with the stand-in Android side; favs: sample names already starred before the app starts */
+/** a page with the stand-in Android side; favs: sample names already starred before the app starts; external: it was opened by another app: there the page itself
+    deletes the pictures of what leaves the lists, elsewhere the native home page does */
 async function start({ favs = [], seed = '', ...opts } = {}) {
-  const n = await openNative(browser, { ...opts, seed: EVENTS + `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); ${favs.length ? favJs(favs) : ''} ${seed} }` });
+  const n = await openNative(browser, { ...opts, seed: `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); ${favs.length ? favJs(favs) : ''} ${seed} }` });
   n.consoleText = [];
   n.page.on('console', m => n.consoleText.push(m.text()));
-  n.openAs = (file, o = {}) => n.open(file, { uri: uriOf(file), ...o });
+  n.openAs = (file, o = {}) => n.open(file, { uri: uriOf(file), external: !!opts.external, ...o });
   return n;
 }
 const src = (page, key) => page.evaluate(k => window.BitikThumbs.src(k), key);
@@ -61,7 +61,7 @@ test('nothing by default: src() is empty, the module is there, nothing stored', 
   await page.context().close();
 });
 
-test('a favourite PDF gets a cover of the top of page 1 when opened; the event names the key', async () => {
+test('a favourite PDF gets a cover of the top of page 1 when opened', async () => {
   const { page, calls, openAs } = await start({ favs: ['qidiruv.pdf'] });
   const key = await openAs('qidiruv.pdf');
   await waitPic(page, key);
@@ -74,7 +74,6 @@ test('a favourite PDF gets a cover of the top of page 1 when opened; the event n
   assert.match(p[1], /^[0-9a-f]{24}$/);
   assert.ok(!p[1].includes(Buffer.from('qidiruv').toString('hex')), 'the id says nothing about the name');
   assert.equal(l.url, '/__thumb/' + p[1]);
-  assert.ok(await page.evaluate(k => window.__thumbEv.includes(k), key), 'bitik:thumb with the key');
   const idx = JSON.parse(await page.evaluate(() => localStorage.getItem('bitik.thumbs.v1')));
   assert.deepEqual(Object.keys(idx), [key]);
   assert.equal(idx[key].id, p[1]);
@@ -241,7 +240,7 @@ test('protocol: ids are random hex, only small JPEG/WebP pictures go across, the
 });
 
 test('unstarring deletes the cover after the undo window; undo keeps it', async () => {
-  const { page, calls, openAs } = await start({ favs: ['qidiruv.pdf'] });
+  const { page, calls, openAs } = await start({ favs: ['qidiruv.pdf'], external: true });
   const key = await openAs('qidiruv.pdf');
   await waitPic(page, key);
   const id = puts(calls)[0][1];
@@ -250,24 +249,21 @@ test('unstarring deletes the cover after the undo window; undo keeps it', async 
   await page.waitForTimeout(7000);
   assert.ok(await src(page, key), 'undo keeps the cover');
   await page.click('#moreBtn'); await page.click('.vs-row[data-row="fav"]');          // unstar for good
-  await page.evaluate(() => { window.__thumbEv.length = 0; });
   await page.waitForTimeout(7000);
   assert.equal(await src(page, key), '');
   assert.ok(calls.some(c => c[0] === 'drop' && c[1].includes(id)), 'deleted on the phone');
-  assert.ok(await page.evaluate(k => window.__thumbEv.includes(k), key));
   assert.equal(await page.evaluate(() => localStorage.getItem('bitik.thumbs.v1')), null);
   assert.deepEqual(page.errors, []);
   await page.context().close();
 });
 
 test('a photo leaving the recent list (removed, or trimmed at 40) loses its picture at once', async () => {
-  const { page, calls, openAs } = await start();
+  const { page, calls, openAs } = await start({ external: true });
   const key = await openAs('foto-kichik.jpg');
   await waitPic(page, key);
   // removed from the list (what the home page's "remove" writes), announced through the data-layer hook
   await page.evaluate(() => { localStorage.setItem('bitik.recent.v1', JSON.stringify(JSON.parse(localStorage.getItem('bitik.recent.v1')).filter(r => !/foto/.test(r.name)))); window.BitikThumbs.sync(); });
   assert.equal(await src(page, key), '');
-  assert.ok(await page.evaluate(k => window.__thumbEv.filter(x => x === k).length >= 2, key), 'made, then removed');
   // trimmed: 40 newer files push it out of the list when one more is opened (saveRecent's hook)
   await page.click('#backBtn');
   await openAs('foto-kichik.jpg'); await waitPic(page, key);
@@ -285,10 +281,9 @@ test('switching bitik.thumbs off deletes everything (phone included) and makes n
   const { page, calls, openAs } = await start({ favs: ['qidiruv.pdf', 'normal.pdf'] });
   const k1 = await openAs('qidiruv.pdf'); await waitPic(page, k1);
   await page.click('#backBtn');
-  await page.evaluate(() => { localStorage.setItem('bitik.thumbs', '0'); document.dispatchEvent(new CustomEvent('bitik:thumbs', { detail: { on: false } })); });
+  await page.evaluate(() => { localStorage.setItem('bitik.thumbs', '0'); window.dispatchEvent(new StorageEvent('storage', { key: 'bitik.thumbs', newValue: '0' })); });
   assert.equal(await src(page, k1), '');
   assert.ok(calls.some(c => c[0] === 'clear'));
-  assert.ok(await page.evaluate(k => window.__thumbEv.filter(x => x === k).length === 2, k1), 'made, then cleared');
   assert.equal(await page.evaluate(() => localStorage.getItem('bitik.thumbs.v1')), null);
   const n = puts(calls).length;
   const k2 = await openAs('normal.pdf'); await page.waitForTimeout(2500);
@@ -332,7 +327,7 @@ test('index and files out of step after a crash: missing files forgotten, old or
   const pic = Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10, 0x4A, 0x46, 0x49, 0x46]);
   const A = 'a'.repeat(24), B = 'b'.repeat(24), C = 'c'.repeat(24), D = 'd'.repeat(24);
   const idx = { [keyOf('qidiruv.pdf')]: { id: A, t: 1, k: 'c' }, [keyOf('normal.pdf')]: { id: B, t: 1, k: 'c' } };
-  const n = await openNative(browser, { seed: EVENTS + favJs(['qidiruv.pdf', 'normal.pdf']) + `localStorage.setItem('bitik.thumbs.v1', ${JSON.stringify(JSON.stringify(idx))});`,
+  const n = await openNative(browser, { seed: favJs(['qidiruv.pdf', 'normal.pdf']) + `localStorage.setItem('bitik.thumbs.v1', ${JSON.stringify(JSON.stringify(idx))});`,
     disk: [[B, pic, 300], [C, pic, 300], [D, pic, 1]] });
   await n.page.waitForTimeout(1000);          // the start-up sweep runs a moment after load
   assert.equal(await src(n.page, keyOf('qidiruv.pdf')), '', 'its file is gone: forgotten');
@@ -361,7 +356,7 @@ test('closing the viewer while a picture is being made stops it cleanly; an unan
   });
   for (const f of ['uzun.docx', 'foto-kichik.jpg']) {
     await openAs(f);
-    await page.waitForFunction(() => !document.querySelector('#home').hidden, null, { timeout: 10000 });
+    await page.waitForFunction(() => document.querySelector('#viewer').hidden, null, { timeout: 10000 });
   }
   await openAs('qidiruv.pdf'); await page.click('#backBtn');          // and before it even started (it waits for idle)
   await page.waitForTimeout(3000);
@@ -373,7 +368,7 @@ test('closing the viewer while a picture is being made stops it cleanly; an unan
   const key = await q.openAs('qidiruv.pdf'); await q.page.waitForTimeout(3000);
   assert.equal(puts(q.calls).length, 1, 'asked once');
   assert.equal(await src(q.page, key), '', 'no answer: no picture');
-  await q.page.click('#backBtn'); assert.ok(await q.page.isVisible('#home'));
+  await q.page.click('#backBtn'); assert.ok(await q.page.isHidden('#viewer'));
   assert.deepEqual(q.page.errors, []);
   await q.page.context().close();
 });
@@ -382,7 +377,7 @@ test('the error journal and the console never hold a file name', async () => {
   const files = ['qidiruv.pdf', 'muqova.docx', 'foto-kichik.jpg', 'evil.svg', 'keng.xlsx'];
   const { page, openAs, consoleText } = await start({ favs: files });
   for (const f of files) { await openAs(f); await page.waitForTimeout(2200); await page.click('#backBtn'); }
-  await page.evaluate(() => { document.dispatchEvent(new CustomEvent('bitik:thumbs', { detail: { on: false } })); });
+  await page.evaluate(() => { localStorage.setItem('bitik.thumbs', '0'); window.dispatchEvent(new StorageEvent('storage', { key: 'bitik.thumbs', newValue: '0' })); });
   const text = JSON.stringify(await errs(page)) + '\n' + consoleText.join('\n');
   for (const f of files) assert.ok(!text.includes(f.replace(/\..*$/, '')), f + ' appears in: ' + text.slice(0, 500));
   assert.deepEqual(page.errors, []);

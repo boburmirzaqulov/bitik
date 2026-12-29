@@ -26,10 +26,9 @@ const bridge = () => `(() => {
     const token = hex(i, 4) + hex(Math.floor(Math.random() * 2 ** 32), 8) + hex(Math.floor(Math.random() * 65536), 4), f = FILES[i];
     return JSON.stringify({ token, url: '/__file/' + token, name: f.name, mime: f.mime, size: f.size, uri }); };
   window.__calls = []; window.__reg = name => reg(${JSON.stringify(uriOf(''))} + name);
-  window.BitikAndroid = new Proxy({}, { get: (t, k) => (...a) => { window.__calls.push([k, ...a]);
+  window.BitikAndroid = new Proxy({}, { get: (t, k) => ${app.GONE} ? undefined : (...a) => { window.__calls.push([k, ...a]);
     if (k === 'openUri') return reg(a[0]);
-    if (k === 'favAdd') setTimeout(() => window.bitikCb(a[1], JSON.stringify({ uri: 'content://test.files/fav-' + a[0].slice(0, 4), name: '', size: 1 })), 5);
-    if (k === 'favCheck') setTimeout(() => window.bitikCb(a[1], JSON.stringify(JSON.parse(a[0]).map(() => true))), 5); } });
+    if (k === 'favAdd') setTimeout(() => window.bitikCb(a[1], JSON.stringify({ uri: 'content://test.files/fav-' + a[0].slice(0, 4), name: '', size: 1 })), 5); } });
 })();`;
 async function start(opts = {}) {
   if (!FILES) FILES = NAMES.map(n => ({ name: n, uri: uriOf(n), mime: MIME[path.extname(n)], size: fs.statSync(app.sample(n)).size }));
@@ -191,7 +190,7 @@ test('Back goes dialog / sheet → find → full screen → document', { timeout
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(600);
   assert.equal(await isFull(page), true);
   assert.equal(await back(), true); assert.equal(await isFull(page), false);
-  assert.equal(await back(), true); assert.equal(await page.locator('#home').isVisible(), true);
+  assert.equal(await back(), true); assert.equal(await page.locator('#viewer').isHidden(), true);
   await page.context().close();
 });
 

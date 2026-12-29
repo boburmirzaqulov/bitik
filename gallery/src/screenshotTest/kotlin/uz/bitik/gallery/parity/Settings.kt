@@ -64,11 +64,11 @@ fun ScreenLanguage() = SettingsPage(settings(SettingsWindow.Languages))
 
 @PreviewTest @ParityScreen @ParityScreenLanguages
 @Composable
-fun ScreenDiagnostics() = SettingsPage(settings(SettingsWindow.Diagnosis(WITH_ERRORS, IN_STEP, oldHome = true)))
+fun ScreenDiagnostics() = SettingsPage(settings(SettingsWindow.Diagnosis(WITH_ERRORS, IN_STEP)))
 
 @PreviewTest @ParityScreen
 @Composable
-fun ScreenDiagnosticsClean() = SettingsPage(settings(SettingsWindow.Diagnosis(HEALTHY, IN_STEP, oldHome = true)))
+fun ScreenDiagnosticsClean() = SettingsPage(settings(SettingsWindow.Diagnosis(HEALTHY, IN_STEP)))
 
 @PreviewTest @Parity360 @Parity412 @ParityScreenLanguages @ParityLargeText @ParityPhone
 @Composable

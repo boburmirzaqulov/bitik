@@ -78,31 +78,13 @@ final class Bridge {
         screen.runOnUiThread(() -> { if (screen.host.page.ready(page)) screen.pageReady(); });
     }
 
-    /** Can this screen go over to the new home page? Not the one of another app's file, on which the page shows its own when the file cannot be read. */
-    @JavascriptInterface
-    public boolean hasNewHome() {
-        return !screen.isExternalLaunch();
-    }
-
-    /** Diagnostika of the old home page: back to the new one, at once. */
-    @JavascriptInterface
-    public void newHome() {
-        screen.runOnUiThread(() -> { if (screen.host.page.isCurrent(page)) screen.changeHome(false); });
-    }
-
-    /** Does this screen have a native home page (HomeLook)? Then the page has none: it shows a document or nothing. */
-    @JavascriptInterface
-    public boolean nativeHome() {
-        return screen.home != null;
-    }
-
-    /** With a native home page: a document is on the page now. */
+    /** A document is on the page now. A screen without a home page (OpenActivity) has nothing to do then. */
     @JavascriptInterface
     public void documentIsShown() {
         screen.order.say(() -> { if (screen.home != null && screen.host.page.isCurrent(page)) screen.documentIsShown(); });
     }
 
-    /** With a native home page: the document is closed. undo: "", or the favourite that was just taken off in it, as
+    /** The document is closed, the home page is wanted. undo: "", or the favourite that was just taken off in it, as
      *  {"r": its record, a JSON text, "i": its place in the list, "left": for how many ms "Qaytariş" is still offered}. */
     @JavascriptInterface
     public void homeIsWanted(String undo) {
@@ -184,11 +166,6 @@ final class Bridge {
         screen.runOnUiThread(() -> screen.setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
     }
 
-    @JavascriptInterface
-    public void pickFile() {
-        pickFileAt(null);
-    }
-
     /** Opens the system file picker, starting in the given folder (Android 8+). */
     @JavascriptInterface
     public void pickFileAt(String at) {
@@ -266,23 +243,6 @@ final class Bridge {
                 Journal.log("favSaveBlob", e);
                 callback(cb, "{\"error\":\"fail\"}");
             }
-        }).start();
-    }
-
-    /** Which favourites can still be opened: answers a JSON array of booleans. */
-    @JavascriptInterface
-    public void favCheck(String urisJson, String cb) {
-        new Thread(() -> {
-            JSONArray out = new JSONArray();
-            try {
-                JSONArray in = new JSONArray(urisJson);
-                for (int i = 0; i < in.length(); i++) {
-                    boolean ok;
-                    try { ok = screen.files.available(Uri.parse(in.getString(i))); } catch (Exception e) { ok = false; }
-                    out.put(ok);
-                }
-            } catch (Exception e) { Journal.log("favCheck", e); }
-            callback(cb, out.toString());
         }).start();
     }
 
@@ -395,42 +355,15 @@ final class Bridge {
         return StoreHost.get(screen, key);
     }
 
-    /** Diagnostika: the store against its two files, in counts. Answers through window.bitikCb. */
-    @JavascriptInterface
-    public void storeState(String cb) {
-        StoreHost.state(screen, json -> callback(cb, json));
-    }
-
     @JavascriptInterface
     public void copy(String text) {
         screen.runOnUiThread(() -> screen.copy(text));
     }
 
-    /** Diagnostics sheet: what the page cannot know itself (app, Android, device, WebView, locale) and the
-     *  Android journal, as JSON. Runs on the bridge thread, so reading the journal file is fine here. */
-    @JavascriptInterface
-    public String diagInfo() {
-        JSONObject o = new JSONObject();
-        try {
-            PhoneFacts f = new PhoneFacts(screen);
-            if (f.version != null) { o.put("app", f.version); o.put("code", f.code); }
-            o.put("android", f.android); o.put("sdk", f.sdk); o.put("maker", f.maker); o.put("model", f.model);
-            if (f.webView != null) { o.put("webview", f.webView); o.put("webviewVersion", f.webViewVersion); }
-            o.put("locale", f.locale);
-            o.put("journal", Journal.entries());
-        } catch (Exception e) { Journal.log("diagInfo", e); }
-        return o.toString();
-    }
-
-    /** The page's own error journal, each time it changes (web/errlog.js): a native Diagnostika has no page to ask. */
+    /** The page's own error journal, each time it changes (web/errlog.js): Diagnostika is native and has no page to ask. */
     @JavascriptInterface
     public void diagKeep(String entries) {
-        if (HomeLook.of(screen).isNative()) Journal.keepPage(entries);
-    }
-
-    @JavascriptInterface
-    public void diagClear() {
-        Journal.clear();
+        Journal.keepPage(entries);
     }
 
     /** What the viewer shows now (kind, extension, size bucket), for a renderer crash record. */

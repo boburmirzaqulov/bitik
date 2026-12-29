@@ -9,7 +9,7 @@ let browser;
 before(async () => { app.requireBuild(); browser = await app.launch(); });
 after(async () => { await browser.close(); });
 
-const RECORDING_BRIDGE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => (...a) => { window.__calls.push([k, ...a]); return k === 'openUri' ? '' : undefined; } });`;
+const RECORDING_BRIDGE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => ${app.GONE} ? undefined : (...a) => { window.__calls.push([k, ...a]); return k === 'openUri' ? '' : undefined; } });`;
 const immersiveCalls = page => page.evaluate(() => window.__calls.filter(c => c[0] === 'setImmersive').map(c => c[1]));
 const bars = page => page.evaluate(() => ({ top: getComputedStyle(document.querySelector('.v-top')).display !== 'none', foot: !document.querySelector('#vfoot').hidden && getComputedStyle(document.querySelector('#vfoot')).display !== 'none' }));
 async function tapMiddle(page) {
@@ -99,7 +99,7 @@ test('Back leaves full screen first and keeps the document open; closing the doc
   assert.equal(await page.locator('#viewer').isVisible(), true, 'Back closed the document');
   await tapMiddle(page);
   await page.evaluate(() => window.bitikBack()); await page.evaluate(() => window.bitikBack());
-  assert.equal(await page.locator('#home').isVisible(), true);
+  assert.equal(await page.locator('#viewer').isHidden(), true);
   assert.deepEqual(await immersiveCalls(page), [true, false, true, false]);
   // the next document opens with its bars
   await app.openFile(page, 'qidiruv.txt', 2000);

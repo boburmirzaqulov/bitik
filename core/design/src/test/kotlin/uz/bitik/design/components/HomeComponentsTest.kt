@@ -9,8 +9,8 @@ import androidx.compose.ui.unit.fontscaling.FontScaleConverterFactory
 import org.junit.Test
 import uz.bitik.design.BitikColors
 import uz.bitik.design.BitikType
+import uz.bitik.design.WebPage
 import uz.bitik.design.phoneDensity
-import java.io.File
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -92,7 +92,7 @@ class HomeComponentsTest {
 
     /** The families are the keys of the web's `FAM`: one that is added there needs its colour here. */
     @Test fun `the families are the web's, each with its own colours`() {
-        val html = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "web/index.html") }.first { it.exists() }.readText()
+        val html = WebPage.index
         val fam = html.substringAfter("const FAM = {").substringBefore("\n};")
         val pairs = Regex("""(\w+)\s*:\s*\{ c:'--f-(\w+)'""").findAll(fam).map { it.groupValues[1] to it.groupValues[2] }.toList()
         assertEquals(pairs.map { it.first }, pairs.map { it.second })

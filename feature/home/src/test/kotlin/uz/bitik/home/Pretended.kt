@@ -116,7 +116,6 @@ internal class PretendedPhone : HomeHost {
     var clipboard = true
     /** Back came before the file did. */
     var left = false
-    var old = true
     var kept: (String) -> Kept = { Kept.File(it, FileFacts("$it.pdf", "application/pdf", 1000), false) }
     /** What a call that takes time waits for. */
     var wait: CompletableDeferred<Unit>? = null
@@ -129,8 +128,6 @@ internal class PretendedPhone : HomeHost {
     override suspend fun open(uri: String, favouriteId: String?): Opened { wait?.await(); stops?.let { throw it }; return if (left) Opened.Left else if (uri !in gone && go("open $uri $favouriteId")) Opened.Yes else Opened.Gone }
     override fun openPrivacyPolicy() = go("privacy")
     override fun openLicences() = go("licences")
-    override fun hasOldHome() = old
-    override fun oldHome() = go("old")
     override suspend fun look(uri: String): FileFacts? { wait?.await(); return if (uri in gone) null else FileFacts("$uri.pdf", "application/pdf", 1000) }
     override suspend fun keep(uri: String): Kept { wait?.await(); stops?.let { throw it }; return kept(uri) }
     override suspend fun available(uris: List<String>): List<Boolean>? { asked++; stops?.let { throw it }; return uris.map { it !in gone } }

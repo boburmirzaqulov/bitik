@@ -12,12 +12,10 @@ const { PKG, MAIN, OPEN, CALLER } = d;
 const ROOT = path.resolve(__dirname, '..', '..');
 const BITIK_APK = process.env.BITIK_APK || path.join(ROOT, 'Bitik-sinov.apk');
 const CALLER_APK = process.env.CALLER_APK || path.join(__dirname, 'out', 'caller.apk'), READER_APK = path.join(__dirname, 'out', 'reader.apk');
-const VERSION = fs.readFileSync(path.join(ROOT, 'version.properties'), 'utf8').match(/^VERSION_NAME=(\S+)/m)[1];
 let env, p;
 const ui = uz => d.ui(uz, env.locale);
 
-/* Bitik's screens, as the accessibility tree shows them. The home page and Settings are native ones (what is theirs alone is in native.test.js) with the same words as the
-   old ones, the page's own, which are there for one more version: the scenarios that say so begin with those. The viewer shows the file name in its top bar. The home
+/* Bitik's screens, as the accessibility tree shows them. The home page and Settings are native ones; what is theirs alone is in native.test.js. The viewer shows the file name in its top bar. The home
    page, on first run and with files, has the floating "Fayl oçiş" button at the bottom and the settings button (an
    icon: found by its aria-label) at the top; neither exists while the viewer or Settings show (hidden elements are
    not exposed). Settings: its rows; "Fayl oçiş" is gone. */
@@ -74,22 +72,6 @@ before(async () => {
 });
 
 after(async () => { d.readerOff(); try { await d.rotate(0, { display: false }); } catch {} try { await d.setFontScale(1); } catch {} });
-
-scenario('the old home page: a cold start shows it (first run), Settings open from it and Back returns', async () => {
-  native.oldHome();
-  const out = d.launch(MAIN);
-  assert.match(out, /Status: ok/);
-  const s = await d.waitScreen('the home page', isHome);
-  assert.ok(s.has(ui('Birinçi faylni oçing')), 'the first-run welcome (app data is cleared before every scenario)');
-  assert.ok(s.has(ui('Yangi hujjat yoziş')), 'the new-document button (an icon: found by its aria-label)');
-  assert.ok(!s.has(ui('Fayl nomi böyiça qidiriş')), 'nothing to search on first run (the field is hidden)');
-  d.tap(s, s.find(ui('Sozlamalar')));
-  const t = await d.waitScreen('Settings', isSettings);
-  assert.ok(t.has({ contains: `Bitik ${VERSION}` }), `version ${VERSION} in Settings: the APK under test is this build`);
-  d.back();
-  await d.waitScreen('the home page again', isHome);
-  await d.waitResumed(MAIN);
-});
 
 scenario('a PDF opened from a file manager (MediaStore URI, shell grant) is shown', async () => {
   const uri = await d.mediaUri('qidiruv.pdf');
@@ -167,16 +149,16 @@ scenario('Back from a file opened from the shell leaves Bitik (no home page left
   await d.waitFor('no Bitik activity left', () => d.activities(PKG).length === 0 || new d.Miss(JSON.stringify(d.activities(PKG))));
 });
 
-scenario('the old home page: Back before it is ready leaves Bitik in the background, and it comes back with its home page', async () => {
-  native.oldHome();
-  await d.backBeforeReady(d.launchCmd(MAIN));
-  await d.waitResumed(d.launcher());
-  const pid = d.pidof(PKG);
-  assert.ok(pid, 'left, not closed');
-  d.launch(MAIN);
-  await d.waitScreen('the home page', isHome);
-  assert.equal(d.pidof(PKG), pid, 'the same process');
-  assert.equal(d.creations('MainActivity'), 1, 'and the same screen');
+/* A file inside Bitik's own folder, which is never opened on another app's request, and a text that is shared without any file. Neither screen draws anything, so nothing waits for it. */
+scenario('nothing to show in what another app sends: no empty screen, one is back where one came from, and Bitik itself is as it was', async () => {
+  const sent = [d.viewCmd(`file:///data/data/${PKG}/yoq.pdf`, 'application/pdf').replace(' -W', ''), `am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT salom -n ${OPEN}`];
+  for (const [i, cmd] of sent.entries()) {
+    d.sh(cmd);
+    await d.waitFor('Bitik\'s screen to have come', () => d.creations('OpenActivity') === i + 1 || new d.Miss('not yet'));
+    await d.waitResumed(d.launcher());
+    await d.waitFor('no Bitik activity left', () => d.activities(PKG).length === 0 || new d.Miss(JSON.stringify(d.activities(PKG))));
+  }
+  await p.enter();
 });
 
 scenario('Back before the page is ready: a file just tapped is closed, and nothing of it comes later; tapped again it is shown', async () => {
@@ -440,23 +422,6 @@ scenario('process death: a file opened from another app comes back in that app\'
   d.back();                                           // still a file from another app: Back returns there
   await d.waitResumed(CALLER);
   await d.waitFor('no Bitik activity left', () => d.activities(PKG).length === 0 || new d.Miss(JSON.stringify(d.activities(PKG))));
-});
-
-scenario('the old home page: Settings › Diagnostika shows the phone\'s details; Back closes the sheet, Back again returns home', async () => {
-  native.oldHome();
-  d.launch(MAIN);
-  const h = await d.waitScreen('the home page', s => isHome(s) && s.onScreen(s.find(ui('Sozlamalar'))));
-  d.tap(h, h.find(ui('Sozlamalar')));
-  const s = await d.waitScreen('Settings', s => isSettings(s) && s.onScreen(s.find(ui('Diagnostika'))));
-  d.tap(s, s.find(ui('Diagnostika')));
-  // these lines come from the Android side (diagInfo): the bridge answers on a real phone
-  await d.waitScreen('the diagnostics text', s => s.has({ contains: `Bitik ${VERSION}` }) && s.has({ contains: `(API ${env.sdk})` }) && s.has({ contains: 'WebView com.' }));
-  d.back();
-  const t = await d.waitScreen('Settings without the sheet', s => isSettings(s) && !s.has({ contains: `(API ${env.sdk})` }));
-  assert.ok(t.has(ui('Diagnostika')));
-  d.back();
-  await d.waitScreen('the home page', isHome);
-  await d.waitResumed(MAIN);
 });
 
 /* Home page pictures (web/thumbs.js + MainActivity's thumb store) on a real WebView: starring the open document from
