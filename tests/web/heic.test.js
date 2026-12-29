@@ -83,6 +83,26 @@ test('a phone that cannot, and an answer that is none: the card, as before, and 
   await page.context().close();
 });
 
+test('a phone that does not answer is given up after 45 s, and no answer is left half read: the request is dropped', async () => {
+  let answer = () => {};          // never
+  const { page, open, asked, errs } = await start(r => answer(r));
+  const ended = []; page.on('requestfailed', r => { if (r.url().endsWith('/photo')) ended.push(r.failure().errorText); });
+  await page.evaluate(() => {
+    const later = window.setTimeout, get = window.fetch; window.limits = []; window.signals = [];
+    window.setTimeout = (f, ms, ...a) => { if (ms < 40000) return later(f, ms, ...a); window.limits.push(ms); return later(f, 400, ...a); };
+    window.fetch = (u, o) => { if (String(u).endsWith('/photo')) window.signals.push(o.signal); return get(u, o); };
+  });
+  await open(HEIC, { name: 'a.heic' });
+  assert.match(await app.text(page), CARD); assert.equal(asked.length, 1);
+  assert.deepEqual(await page.evaluate(() => window.limits), [45000]); assert.deepEqual(ended, ['net::ERR_ABORTED']);
+  answer = photo(jpeg('foto-kichik.jpg'));          // without its size: not read, so the phone would go on holding it
+  await open(HEIC, { name: 'b.heic' });
+  assert.match(await app.text(page), CARD);
+  assert.deepEqual(await page.evaluate(() => window.signals.map(s => s.aborted)), [true, true]);
+  assert.deepEqual([await errs(), page.errors], [[], []]);
+  await page.context().close();
+});
+
 test('left while the phone is at work: it is told so, nothing appears, and the next one opens', async () => {
   const held = [];
   const { page, open, errs } = await start(r => { held.push(r); if (held.length > 1) return photo(jpeg('foto-kichik.jpg'), '900x1200')(r); });

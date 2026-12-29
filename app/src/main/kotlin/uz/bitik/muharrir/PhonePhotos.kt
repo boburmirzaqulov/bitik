@@ -3,13 +3,13 @@ package uz.bitik.muharrir
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.io.PipedInputStream
-import java.io.PipedOutputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
 import java.util.function.BooleanSupplier
+import kotlin.concurrent.withLock
 
 /** A picture whose pixels Android has unpacked: they are large, and [free] gives them back. */
 internal interface Unpacked {
@@ -32,16 +32,16 @@ internal interface Source {
 
 /**
  * Pictures that no WebView can read and Android can (HEIC), on their way to the page of one screen: read, unpacked here, written as an ordinary picture and read by the page
- * while they are being written. Nothing is kept, in memory or on the disk. Unpacked one at a time in the whole app, because each holds up to 200 MB for a moment; so what
- * another app decides the length of does not happen during a turn: the file is there before it begins.
+ * while they are being written. Nothing is kept, in memory or on the disk. Unpacked one at a time in the whole app, because each holds up to 200 MB for a moment; so nothing that
+ * another app or the page decides the length of happens during a turn without a limit: the file is there before it begins, and a page that has stopped reading ends it.
  * None for a document that was left ([keepOnly]): that is looked at between the steps, Android's decoder itself cannot be stopped.
  * No Android in it, so every order can be tested (PhonePhotosTest); the decoder is HeicDecoder.
  *
- * [patience]: for the file and the turn together, in ms; with the unpacking it has to stay below the 45 s of the page (VIEW.image).
+ * [patience]: for the file and the turn together, in ms; with the unpacking it has to stay below the 45 s of the page (VIEW.image). [idle]: how long a page may leave a full pipe unread.
  * [readers]: the files being read at once. WebView's loader threads are few and shared by everything a page loads, so a file is read on a thread of its own, and a loader thread
  * is let go as soon as the document is left or the time is over. A thread that hangs in another app then costs its stack and 64 KB; so many at once mean that something is broken for good.
  */
-internal class PhonePhotos(private val turn: Semaphore = ONE, private val patience: Long = 35_000, private val readers: Semaphore = READERS) {
+internal class PhonePhotos(private val turn: Semaphore = ONE, private val patience: Long = 35_000, private val idle: Long = 10_000, private val readers: Semaphore = READERS) {
     class Photo(@JvmField val width: Int, @JvmField val height: Int, @JvmField val stream: InputStream)
 
     fun interface Decoder {
@@ -120,15 +120,56 @@ internal class PhonePhotos(private val turn: Semaphore = ONE, private val patien
         }
     }
 
-    /** What the page reads. An end that came too early is an error for it, not the end of the picture. */
-    private class Pipe : PipedInputStream(64 * 1024) {
-        @Volatile var isBroken = false
+    /**
+     * From the thread that writes the picture to those of the WebView, which may be another one for each part. (PipedInputStream takes the end of the thread that read last for the end of
+     * the reading, and has no limit to its waiting.) An end that came too early is an error for the page, not the end of the picture.
+     */
+    private class Pipe(private val idle: Long) : InputStream() {
+        private val lock = ReentrantLock()
+        private val changed = lock.newCondition()
+        private val ring = ByteArray(64 * 1024)
+        private var start = 0
+        private var count = 0
+        private var isClosed = false
+        private var isEnded = false
+        private var isWhole = false
 
-        override fun read(): Int = super.read().also { if (it < 0) check() }
-        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it < 0) check() }
+        val out = object : OutputStream() {
+            override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+            override fun write(b: ByteArray, off: Int, len: Int): Unit = lock.withLock {
+                var at = off
+                while (at < off + len) {
+                    var left = TimeUnit.MILLISECONDS.toNanos(idle)
+                    while (count == ring.size && !isClosed) {
+                        if (left <= 0) { isClosed = true; changed.signalAll(); throw IOException("nobody reads the picture") }
+                        left = changed.awaitNanos(left)
+                    }
+                    if (isClosed) throw IOException("closed")
+                    val end = (start + count) % ring.size
+                    val k = minOf(off + len - at, ring.size - count, ring.size - end)
+                    b.copyInto(ring, end, at, at + k); at += k; count += k
+                    changed.signalAll()
+                }
+            }
+        }
+
+        fun end(whole: Boolean) = lock.withLock { isEnded = true; isWhole = whole; changed.signalAll() }
+
+        override fun read(): Int { val one = ByteArray(1); return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xFF }
+        override fun read(b: ByteArray, off: Int, len: Int): Int = lock.withLock {
+            if (len == 0) return 0
+            while (count == 0 && !isEnded && !isClosed) changed.await()
+            if (isClosed) throw IOException("closed")
+            if (count == 0) { if (isWhole) return -1; throw IOException("the picture was not written to its end") }
+            val k = minOf(len, count, ring.size - start)
+            ring.copyInto(b, off, start, start + k); start = (start + k) % ring.size; count -= k
+            changed.signalAll()
+            k
+        }
         /** The WebView takes this for the length of the whole; 0 is "not known". */
         override fun available(): Int = 0
-        private fun check() { if (isBroken) throw IOException("the picture was not written to its end") }
+        /** Whoever still writes finds nobody at the other end, and stops. */
+        override fun close() = lock.withLock { isClosed = true; changed.signalAll() }
     }
 
     private var now: Job? = null
@@ -145,11 +186,10 @@ internal class PhonePhotos(private val turn: Semaphore = ONE, private val patien
         try {
             val pixels = decoder.decode(file) { job.isLeft } ?: return null
             try {
-                val pipe = Pipe()
-                val out = PipedOutputStream(pipe)
+                val pipe = Pipe(idle)
                 job.during(pipe::close)
                 val photo = Photo(pixels.width, pixels.height, pipe)
-                Thread({ write(pixels, pipe, out) }, "bitik-photo").start()
+                Thread({ write(pixels, pipe) }, "bitik-photo").start()
                 isHandedOver = true
                 return photo
             } finally {
@@ -184,18 +224,17 @@ internal class PhonePhotos(private val turn: Semaphore = ONE, private val patien
         return false
     }
 
-    private fun write(pixels: Unpacked, pipe: Pipe, out: OutputStream) {
+    private fun write(pixels: Unpacked, pipe: Pipe) {
         var isWhole = false
         try {
-            isWhole = pixels.write(out)
-        } catch (_: IOException) {          // the page has left, and closed its end
+            isWhole = pixels.write(pipe.out)
+        } catch (_: IOException) {          // the page has left, or does not read
         } catch (e: Throwable) {
             Journal.log("photo.write", e)
         } finally {
             pixels.free()
             turn.release()
-            pipe.isBroken = !isWhole          // before the end is told
-            try { out.close() } catch (_: IOException) { /* closed at the other end */ }
+            pipe.end(isWhole)
         }
     }
 

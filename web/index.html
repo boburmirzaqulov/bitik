@@ -2714,7 +2714,7 @@ VIEW.image = async function(me){
       const r = await fetch(me.url + '/photo', { signal: c.signal }), s = /^(\d+)x(\d+)$/.exec(r.headers.get('X-Photo-Size') || '');
       if (!r.ok || !s) throw new Error('photo ' + r.status);
       blob = await r.blob(); return [+s[1], +s[2]];
-    } finally { clearTimeout(late); if (ask === c) ask = null; }
+    } finally { clearTimeout(late); c.abort(); if (ask === c) ask = null; }          // abort: an answer that is not wanted is not left half read, the phone holds the pixels until its end
   }
   const PW = probe.naturalWidth, PH = probe.naturalHeight, [NW, NH] = size || [PW, PH], K0 = size ? NW / PW : 1;          // P: the pixels that are here, N: the photo's own
   const stage = document.createElement('div'); stage.className = 'imgstage'; stage.id = 'stage';

@@ -57,7 +57,7 @@ class PhonePhotosTest {
         private fun hang() { hangs.countDown(); end.await() }          // neither cancel nor close wakes it
     }
 
-    private fun photos(patience: Long = 5000) = PhonePhotos(turn, patience, readers)
+    private fun photos(patience: Long = 5000, idle: Long = 10_000) = PhonePhotos(turn, patience, idle, readers)
     private fun PhonePhotos.open(token: String, decoder: (BooleanSupplier) -> Unpacked?) = open(token, Bytes(heic)) { _, isLeft -> decoder(isLeft) }
     private fun Pixels.assertFree() = assertTrue("the pixels were not given back", isFree.await(5, TimeUnit.SECONDS))
     private fun assertNobodyWaits() { assertTrue("the turn was not given on", turn.tryAcquire(5, TimeUnit.SECONDS)); turn.release(); assertEquals(1, turn.availablePermits()) }
@@ -195,6 +195,29 @@ class PhonePhotosTest {
         val endless = Long(Int.MAX_VALUE)
         assertThrows(IOException::class.java) { photos().open("a", endless) { _, _ -> error("too many") } }
         assertTrue(endless.given < PhonePhotos.MOST_BYTES + 100_000); assertNobodyWaits()
+    }
+
+    @Test fun `a page that stops reading gives the pixels and the turn back by itself, a slow one is waited for`() {
+        val pixels = Pixels()
+        val photo = photos(idle = 100).open("a") { pixels }!!
+        photo.stream.read(ByteArray(1000))
+        pixels.assertFree(); assertNobodyWaits()
+        assertThrows("half a picture", IOException::class.java) { photo.stream.readBytes() }
+
+        val slow = photos(idle = 400).open("a") { Pixels() }!!.stream
+        val got = java.io.ByteArrayOutputStream()
+        val part = ByteArray(64 * 1024)
+        while (true) { val k = slow.read(part); if (k < 0) break; got.write(part, 0, k); Thread.sleep(40) }
+        assertArrayEquals(jpeg, got.toByteArray())
+    }
+
+    @Test fun `the parts of a picture may be read by threads that end`() {
+        val stream = photos().open("a") { Pixels() }!!.stream
+        val got = java.io.ByteArrayOutputStream()
+        repeat(3) { thread { ByteArray(1000).let { got.write(it, 0, stream.read(it)) } }.join() }
+        Thread.sleep(1200)          // PipedOutputStream looks once a second whether the reader lives
+        got.write(stream.readBytes())
+        assertArrayEquals(jpeg, got.toByteArray())
     }
 
     @Test fun `how much is unpacked is decided by the size in the header and by the memory there is for all of it together`() {
