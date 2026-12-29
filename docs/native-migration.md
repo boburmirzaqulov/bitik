@@ -950,7 +950,7 @@ bosilsa 3475 → 2398 ms, 10 soniyadan keyin 1912 → 1314 ms); hujjat bilan xot
 | Parol soʻrovi | **Sahifada qoladi**, 5-bosqichda qayta koʻriladi | Shifrni pdf.js, libarchive va `rarworker.js` ochadi, parol baribir u yerga borishi kerak. Native maydon parolni yana bitta jarayondan va koʻprikdan oʻtkazardi, hech narsani kamaytirmasdi |
 | Ochib boʻlmagan fayl kartasi, media kartasi | Native, `all` da | Holat va toʻrtta tugma; ulashish, saqlash va boshqa ilovada ochish allaqachon native |
 | Arxiv roʻyxati | Native, `all` da; arxivning oʻzi, daraxti, tartibi va paroli sahifada | Native 100 tadan qator soʻraydi va bosilgan qatorning raqamini qaytaradi: nom ham, yoʻl ham buyruqqa kirmaydi |
-| Rasm | HEIC native ochiladi (Android 9 dan); qolgani sahifada | HEIC hozir umuman ochilmaydi, eng aniq foyda shu. 12 MP li rasm sahifada ham toʻliq aniqlikda |
+| Rasm | HEIC ni Android ochadi (Android 9 dan), koʻrsatadigani esa sahifa («HEIC», pastda); qolgani sahifada | HEIC hozir umuman ochilmaydi, eng aniq foyda shu. 12 MP li rasm sahifada ham toʻliq aniqlikda |
 | Juda katta JPEG (16 MP dan) | Oʻlchovdan keyin hal qilinadi | Sahifa 50 MP dan chiziqli aniqlikning 57 % ini saqlaydi; native boʻlaklab chizish xotirani kamaytirishi mumkin (taxmin) |
 | SVG, GIF, BMP, ICO, AVIF, WebP, PNG | Sahifada qoladi | SVG — CSP ostida qolishi shart boʻlgan begona kod; qolganlarida foyda koʻrinmaydi |
 | Video | Androidning `MediaPlayer` i va oʻz boshqaruvimiz; **Media3 olinmaydi** | Pastdagi oʻlchov |
@@ -983,9 +983,25 @@ Har biri alohida qoʻshiladi va oʻz sinovlari bilan keladi.
 | 4.3 | Pleyer ulanadi: `PlayerActivity` Kotlinda, oʻz yuzasi, ovoz navbati, quloqchin uzilishi, aniq surish; TypeScript (`.ts`) matn boʻlib ochiladi; toʻxtatilgan ilova qaytganda video oʻzi boshlanmaydi | 4.1, 4.2 | yozildi (pastda), qurilmada hali sinalmagan |
 | 4.4 | «Hujjat oʻrnida nima turibdi» degan holat (`viewerFacts`) va native karta | 4.1 | |
 | 4.5 | Arxiv qatorlari boʻlaklab, qidiruv maʼlumot ustida; keyin native roʻyxat va yoʻl | 4.4 | |
-| 4.6 | HEIC: native koʻrinish, chimchilash, burish; ochilmasa bugungi karta; tanlangan uchun kichik rasm | 4.1 | |
+| 4.6 | HEIC: Android ochadi, sahifaning oʻz rasm oynasi koʻrsatadi (chimchilash, burish, kichik rasm oʻsha yerdan); ochilmasa bugungi karta | 4.1 | yozildi, emulyator va telefonda hali sinalmagan |
 | 4.7 | Katta JPEG: 4.1 namunasida xotira va vaqt oʻlchanadi, foyda chiqsagina yoziladi | 4.6 | |
 | 4.8 | Ovozli fayllar native pleyerda; video va ovoz toʻxtagan joyidan davom etadi | 4.3 | |
+
+### HEIC (4.6)
+
+Ikki yoʻl bor edi: WebView ustida native koʻrinish yoki rasmni Android ochib, sahifaga oddiy rasm qilib berishi. **Ikkinchisi olindi:** chimchilash, burish, toʻliq ekran, tungi fon va kichik rasm sahifada tayyor, u `all`, `parts` va `""` da
+(Telegramdan kelgan faylda ham) birdek ishlaydi, ikkinchi rasm oynasi kerak emas.
+
+- **Yoʻli.** Sahifa rasmni oʻzi oʻqiy olmasa, `/__file/<token>/photo` ni soʻraydi (`AppFiles.servePhoto`). `PhonePhotos` fayl baytlarini oʻqiydi, `HeicDecoder` oʻsha baytlarni ochadi, natija JPEG boʻlib yoziladi, sahifa esa yozilayotgan paytda oʻqiydi: diskka hech narsa yozilmaydi.
+  Manzil shakli `Route` da qatʼiy tekshiriladi (hujjat ichidagi `<img>` ham shunday manzil yozishi mumkin); u yerda chiqqan har qanday xato 404 boʻladi, ilovani yopmaydi.
+  Yangi koʻprik metodi ham, CSP oʻzgarishi ham yoʻq. Ulashish, saqlash va boshqa ilovada ochish asl fayl bilan ishlaydi.
+- **Nom emas, mazmun.** `.jpg` deb nomlangan HEIC ham ochiladi, `.heic` deb nomlangan JPEG esa avvalgidek sahifaning oʻzida. Android dekoderiga faqat boshi HEIC/HEIF boʻlgan fayl boradi. AVIF bormaydi: Android uni 12 dan ochadi, u yerdagi WebView esa oʻzi oʻqiydi, foyda yoʻq.
+- **Chegara.** Koʻpi bilan 25 million piksel ochiladi (100 MB): 12 va 24 MP li surat toʻliq, 48 MP dan har ikkinchi piksel (12 MP) qoladi. Bir paytda xotirada turadigan hamma narsaning **yigʻindisi** boʻsh xotiraga sigʻishi shart: fayl baytlari, dekoderdagi butun kadr va ochilgan piksellar ikki marta (tik burishda yoki 10 bitdan 8 bitga oʻtkazishda). Sigʻmasa, kamroq piksel ochiladi; kadrning oʻzi sigʻmasa yoki rasm 220 MP dan katta boʻlsa, karta.
+  Fayl koʻpi bilan 55 MB: u ilovaning oʻz xotirasida turadi (baʼzi telefonda hammasi 192 MB), 220 MP ga pikseliga 2 bitdan hisoblangan. Oʻlcham dekoddan oldin, sarlavhadan oʻqiladi.
+  Panelda asl oʻlcham yoziladi. Android dekoderining oʻzi baribir butun kadrni bir marta xotiraga oladi, bu bizga bogʻliq emas.
+- **JPEG, sifati 95.** HEIC ning odatiy surati ham 8 bitli va rangi yarim aniqlikda; yoʻqotishsiz format 20 MB va bir necha soniya boʻlardi. Rang sRGB: ilova oynasi boshqasini koʻrsatmaydi. Shaffoflikni Android HEIC da bermaydi. 10 bitli surat avval 8 bitga oʻtkaziladi, aks holda Android uni JPEG qilib yozolmaydi.
+- **Bir vaqtda bitta**, butun ilovada. Hujjat yopilsa yoki boshqasi ochilsa, navbatdagi qadam boshlanmaydi va xotira darrov qaytadi; Android dekoderining oʻzini toʻxtatib boʻlmaydi. Fayl navbatdan oldin, alohida oqimda oʻqiladi: javob bermaydigan bulut ilovasi boshqa rasmlarni toʻsmaydi. Fayl va navbatga birga 35 soniya, sahifada jami 45 soniya; sahifa 10 soniya oʻqimay qoʻysa ham xotira qaytadi. Osilib qolgan oʻqishlar 8 tadan oshmaydi.
+- **Karta qoladi:** Android 7–8, dekoderi yoʻq telefon, buzilgan fayl, arxiv ichidagi HEIC (uning telefonda manzili yoʻq; arxivdan saqlab olinsa, ochiladi). Ketma-ket suratlardan birinchisi koʻrinadi.
 
 **4.1 da nima bor.** `tests/device/places.test.js` bugungi holatni ushlab turadi; native qism kelganda oʻsha ssenariylar oʻzgarmay oʻtishi kerak. Tugmalarni topish bitta
 yordamchi funksiyada (`buttons`): 4.3 da u almashdi, ssenariylarning talabi oʻzgarmadi. Bilib qoʻyish kerak:

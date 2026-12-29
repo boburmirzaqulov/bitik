@@ -67,12 +67,22 @@ async function elsewhere(from) {
 
 const onPlayer = () => (d.resumed() || {}).component === PLAYER;
 const seconds = t => t.split(':').reduce((sum, n) => sum * 60 + +n, 0);
-/** What the buttons say, or null while they are not there. label: of the button that holds the video or lets it go on. */
+/** What the buttons say, or null while they are not there, all of them with the length of the video. label: of the button that holds the video or lets it go on. */
 function buttons(s) {
   const time = s.find(/^\d+(:\d\d)+\D+\d+(:\d\d)+/), key = s.nodes.find(n => n.pkg === PKG && [ui('Pauza'), ui('Ijro etiş')].includes(n.desc) && s.onScreen(n));
   if (!time || !key) return null;
   const [at, all] = time.text.match(/\d+(:\d\d)+/g).map(seconds);
   return { at, all, label: key.desc, key, s };
+}
+/** Every button, the slider and the times lie on the screen, beside the hole of the camera. Android's own were as wide as the screen but began beside it: the length was outside.
+ *  turn: 1 has the upper edge of the phone, and the camera in it, on the left, 3 on the right. A phone without such a hole has 0 there. */
+function areWhole(b, turn) {
+  const wide = b.s.nodes[0].bounds[2], holes = [...d.sh('dumpsys window displays').matchAll(/DisplayCutout\{insets=Rect\((\d+), (\d+) - (\d+), (\d+)\)/g)].flatMap(m => m.slice(1).map(Number));
+  const hole = Math.max(0, ...holes), left = turn === 1 ? hole : 0, right = turn === 3 ? hole : 0;
+  for (const name of [ui('Orqaga'), ui('10 soniya orqaga'), b.label, ui('10 soniya oldinga'), ui('Ijro joyi'), /^\d+(:\d\d)+\D+\d+(:\d\d)+/]) {
+    const n = b.s.find(name);
+    assert.ok(n && b.s.onScreen(n) && n.bounds[0] >= left && n.bounds[2] <= wide - right, `${name}: ${n ? n.bounds : 'not there'} on a screen ${wide} wide, the camera takes ${left} and ${right}`);
+  }
 }
 const lookOnce = () => d.look({ windows: true, once: true });
 /** The buttons have gone: then the picture is a button that brings them back. */
@@ -148,8 +158,12 @@ scenario('a video from the recent list: turning the phone neither stops it nor b
   try {
     d.obeyRotate(true);
     await d.rotate(1);
-    const b = await player('the video in landscape');
-    assert.ok(b.s.landscape && b.at >= upright.at, `at ${b.at} s, before that at ${upright.at} s`);
+    let b = await player('the video in landscape', c => c.s.landscape);
+    assert.ok(b.at >= upright.at, `at ${b.at} s, before that at ${upright.at} s`);
+    assert.equal(b.all, 120); areWhole(b, 1);
+    await d.rotate(3);          // the camera is on the other side now
+    b = await player('the video in landscape, the other way round', c => c.s.landscape && c.at > b.at);
+    assert.equal(b.all, 120); areWhole(b, 3);
     await player('it goes on', c => c.at >= b.at + 2);
   } finally { await d.rotate(0); d.obeyRotate(false); }
   await plays('the video in portrait');
@@ -340,7 +354,7 @@ scenario('an archive: the list, a folder, a file; the path above and Back lead u
 scenario('Android stops the app inside an archive: the file is there again, and Back leads up as before', async () => {
   await openLetter();
   d.home(); await d.waitResumed(d.launcher());
-  await d.killInBackground(PKG);
+  await d.killInBackground(PKG, { via: 'settings' });          // the archive came from the caller, whose task has a screen of Bitik's on top
   d.launch(MAIN);
   await d.waitScreen('the file in the folder, restored', LETTER);
   assert.equal(notes(/^restore: "opened"$/).length, 1, JSON.stringify(d.appNotes()));

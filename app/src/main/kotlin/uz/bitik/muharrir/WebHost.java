@@ -21,6 +21,7 @@ import android.widget.FrameLayout;
 
 import org.json.JSONObject;
 
+import java.util.HashMap;
 import java.util.Locale;
 
 /**
@@ -126,10 +127,14 @@ final class WebHost {
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
                 if (!isAppOrigin(u)) return null;
-                String path = u.getPath() == null ? "/" : u.getPath();
-                if (path.startsWith("/__file/")) return screen.files.serveFile(path.substring(8), req.getRequestHeaders());
-                if (path.startsWith("/__thumb/")) return screen.files.serveThumb(path.substring(9));
-                return screen.files.serveAsset(path);
+                AppFiles files = screen.files;
+                return Route.serve(u.getPath(), new Route.Shelf<WebResourceResponse>() {
+                    @Override public WebResourceResponse asset(String name) { return files.serveAsset(name); }
+                    @Override public WebResourceResponse thumb(String id) { return files.serveThumb(id); }
+                    @Override public WebResourceResponse file(String token) { return files.serveFile(token, req.getRequestHeaders()); }
+                    @Override public WebResourceResponse photo(String token) { return files.servePhoto(token); }
+                    @Override public WebResourceResponse missing() { return AppFiles.missing(new HashMap<>()); }
+                });
             }
 
             @Override
@@ -164,6 +169,7 @@ final class WebHost {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 page.started(mine);
+                screen.files.photosOnlyFor("");
                 screen.pageStarted(url);
             }
 
@@ -195,7 +201,7 @@ final class WebHost {
     boolean isPicking() { return pickCallback != null; }
 
     private void remove(WebView view) {
-        if (view == web) { web = null; page.detach(); StoreHost.detach(page); }
+        if (view == web) { web = null; screen.files.photosOnlyFor(""); page.detach(); StoreHost.detach(page); }
         try { room.removeView(view); view.destroy(); } catch (Exception ignored) { /* teardown, best effort */ }
     }
 

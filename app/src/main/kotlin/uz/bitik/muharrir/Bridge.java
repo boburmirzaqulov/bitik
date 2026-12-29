@@ -129,6 +129,7 @@ final class Bridge {
     @JavascriptInterface
     public void setOpenDoc(String token, String path) {
         if (!screen.host.page.isCurrent(page)) return;          // late, from a page that is no longer there
+        screen.files.photosOnlyFor(token);
         AppFiles.FileRef f = token == null || token.isEmpty() ? null : screen.files.get(token);
         String u = f == null ? null : f.uri.toString();
         screen.shown = u == null || u.length() > 4096 ? null : new MainActivity.Shown(u, MainActivity.cleanPath(path), false);
