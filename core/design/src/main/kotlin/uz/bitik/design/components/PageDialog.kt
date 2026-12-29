@@ -63,8 +63,9 @@ fun PageDialogContent(
         val page = pageOf(state.text, pages)
         if (page != null) onGo(page) else { refused = true; focus.requestFocus(); state.edit { selectAll() } }
     }
-    // the message goes with the first change of the text, as the web's does with an `input`
-    val typed = remember { CutToLength(PAGE_DIGITS).then(InputTransformation { if (asCharSequence() != originalText) refused = false }) }
+    // the message goes with the first change of the text, as the web's does with an `input`: not when only the cursor moves, which comes here too. By the letters: the
+    // buffer is no String and equals nothing but itself
+    val typed = remember { CutToLength(PAGE_DIGITS).then(InputTransformation { if (!asCharSequence().contentEquals(originalText)) refused = false }) }
     DialogField(
         state, words.label, Modifier.focusRequester(focus).then(if (refused) Modifier.semantics { error(words.wrong) } else Modifier),
         if (BitikTheme.colors.isDark) DarkNumber else LightNumber, typed, PageKeyboard, onDone = go, wrong = refused, interactionSource = interactionSource,

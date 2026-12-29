@@ -30,7 +30,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -210,7 +209,11 @@ private fun Letters(
     val away = animateFloatAsState(if (dot && isOn) 0f else 1f, PillMotion, label = "letters")
     val word = tagWord(text, style)
     Layout(
-        { BitikText(text, tagStyle(style), Modifier.graphicsLayer { alpha = away.value }, if (look == null) colors.ink else mixCss(colors.ink, look.ink, on.value), maxLines = 1, softWrap = false) },
+        {
+            // `color:transparent`, and not a layer without alpha: what is in such a layer does not exist for a screen reader, and this word is the button's only name
+            val ink = if (look == null) colors.ink else mixCss(colors.ink, look.ink, on.value)
+            BitikText(text, tagStyle(style), color = if (away.value == 1f) ink else ink.copy(alpha = ink.alpha * away.value), maxLines = 1, softWrap = false)
+        },
         modifier.then(if (enabled) Modifier else Modifier.alpha(BitikOpacity.disabled)).focusRing(shape)
             .then(if (chooses) Modifier.selectable(isOn, source, BitikPress.none, role = Role.RadioButton, onClick = onClick) else Modifier.clickable(source, BitikPress.none, enabled, role = Role.Button, onClick = onClick))
             .drawBehind {
