@@ -9,6 +9,7 @@ const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const app = require('../lib/app');
 const parser = require('../lib/parser');
+const L = require('../lib/textsize');
 const { openNative } = require('../lib/native');
 const { tar } = require('../lib/archives');
 const { oldWord } = require('../lib/oldoffice');
@@ -283,6 +284,39 @@ test('only the windows are native: what answers a tap in one of them does not wa
     b.opened(me); b.say('a'); b.say('b'); const before = said.length; b.say('c', () => {}, 5000); b.say('d'); return [before, ...said];
   });
   assert.deepEqual(said, [0, '1a', '2b', '3c', '4d']); await u.page.context().close();
+});
+
+/* Whatever the window hears of as an error is written into the user's journal (Diagnostika). */
+const ERRORS = `window.__errors = []; addEventListener('error', e => { window.__errors.push(e.message); });`;
+const quiet = async (t, what) => { await t.page.waitForTimeout(150); assert.deepEqual(await t.page.evaluate(() => [window.__errors, BitikErr.entries()]), [[], []], what); };
+const height = (t, s) => t.page.evaluate(s => document.querySelector(s).getBoundingClientRect().height, s);
+
+test('a strip that appears has the height of its bar at once, and the journal hears nothing of it', { timeout: 120000 }, async () => {
+  const t = await start("'all'", { touch: true, viewport: { width: 320, height: 640 }, seed: L.seed(1) + ERRORS }), { page } = t, room = (top, find) => t.tell('room', { top, find, foot: 0, read: 0 }, 0);
+  await room(80, 90); await t.open('kitob.pdf'); await quiet(t, 'the first document'); assert.equal(await height(t, '.v-top'), 80);
+  await t.tell('find', { seq: 1, text: '' }); await quiet(t, 'find'); assert.equal(await height(t, '#findBar'), 90);
+  await t.tell('full', true); await room(84, 94); await t.tell('full', false); await quiet(t, 'full screen'); assert.deepEqual([await height(t, '.v-top'), await height(t, '#findBar')], [84, 94]);
+  await t.tell('findEnd'); await t.tell('full', true); await room(88, 98); await page.evaluate(() => window.bitikBack()); await quiet(t, 'full screen, left with Back'); assert.equal(await height(t, '.v-top'), 88);
+  await t.open('foto-kichik.jpg'); await room(92, 98); await quiet(t, 'a photo'); await t.open('data.json'); await quiet(t, 'after a photo'); assert.equal(await height(t, '.v-top'), 92);
+  await t.open('foto-kichik.jpg'); await room(96, 98); await t.give('rasm.heic', 'bu rasm emas'); await quiet(t, 'a photo that is none'); assert.equal(await height(t, '.v-top'), 96);
+  await t.open('data.json'); await L.setPhone(page, 2); await quiet(t, 'larger text'); assert.equal(await height(t, '.v-top'), 96, 'until the native side has measured again');
+  // the page's own find bar becomes higher with a long number, also when it was as high as the native one until then; so does it on a narrower screen
+  await room(0, 0); await L.setPhone(page, 1); await L.setPhone(page, 2); await t.tell('find', { seq: 2, text: '' }); const own = await height(t, '#findBar'); await room(0, own + .5); await page.setViewportSize({ width: 240, height: 640 });
+  await page.evaluate(() => { document.querySelector('#findCnt').textContent = '100000 / 100000+'; }); await quiet(t, 'a long number of finds'); assert.equal(await height(t, '#findBar'), own);
+  assert.ok(await page.evaluate(() => { const f = document.querySelector('#findBar'), h = f.style.height; f.style.height = ''; const free = f.getBoundingClientRect().height; f.style.height = h; return free; }) > own + 1, 'it would have been higher');
+  await t.end();
+});
+
+test('letters of another size: the strips follow, and a document at its very top stays there', { timeout: 60000 }, async () => {
+  const t = await start("'all'", { touch: true, seed: L.seed(1) + ERRORS }), { page } = t, room = top => t.tell('room', { top, find: 0, foot: 0, read: 0 }, 0), at = () => page.evaluate(() => document.querySelector('#vbody').scrollTop);
+  await t.open('kitob.pdf'); await page.waitForTimeout(300); const h = await height(t, '.v-top'), gap = await top(t) - h; assert.equal(await at(), 0);
+  await room(h + 30); assert.equal(await height(t, '.v-top'), h + 30); assert.equal(await at(), 0); assert.ok(Math.abs(await top(t) - gap - h - 30) <= 1, 'the first line is under the bar, not behind it');
+  await room(h - 20); assert.equal(await at(), 0); await room(0); assert.equal(await height(t, '.v-top'), h - 20);
+  await L.setPhone(page, 2); const large = await height(t, '.v-top'); assert.ok(large > h - 19, 'the height of its own: ' + large); assert.equal(await page.evaluate(() => document.querySelector('.v-top').style.height), ''); assert.equal(await at(), 0);
+  // in the middle of it the text stays where it is on the screen
+  await page.evaluate(() => { document.querySelector('#vbody').scrollTop = 700; }); await page.waitForTimeout(300); const was = await top(t); await room(large + 25); assert.ok(Math.abs(await top(t) - was) <= 1); assert.equal(await at(), 725);
+  // null says nothing: what was measured still holds
+  assert.equal(await t.tell('room', null, 0), true); await t.open('data.json'); assert.equal(await height(t, '.v-top'), large + 25); await quiet(t); await t.end();
 });
 
 test('full screen and the room under the native bars: the text stays where it is', { timeout: 120000 }, async () => {

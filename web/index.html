@@ -2039,16 +2039,18 @@ function restorePos(){
    is a double tap (zoom) and toggles nothing; taps on links, buttons and list rows do what they always did. */
 let full = false, fullSelfScroll = false;
 const FULL_SKIP = 'a,button,input,select,textarea,label,summary,video,audio,iframe,[role="button"],[data-dir],[data-file],[contenteditable]:not([contenteditable="false"]),.sheet-wrap.editing,.pw,.info-card';
-/* keeps the text where it was on the screen while the area above it grows or shrinks (the browser may already have clamped the scroll) */
-function keepPlace(change){
+/* keeps the text where it was on the screen while the area above it grows or shrinks (the browser may already have clamped the scroll).
+   top: a document at its very beginning stays there and moves with the area: its first line would go under a bar that has grown */
+function keepPlace(change, top){
   const t0 = vbody.getBoundingClientRect().top, st0 = vbody.scrollTop;
   change();
-  const t1 = vbody.getBoundingClientRect().top, want = Math.max(0, st0 + t1 - t0);
+  const t1 = vbody.getBoundingClientRect().top, want = top && !st0 ? 0 : Math.max(0, st0 + t1 - t0);
   if (vbody.scrollTop !== want) { fullSelfScroll = true; vbody.scrollTop = want; }
 }
 function setFull(on){
   on = !!on; if (on === full) return;
   keepPlace(() => { full = on; $('#viewer').classList.toggle('full', on); });
+  if (BARS) BARS.fit();
   factsChanged();
   if (!BARS || !BARS.all) try { NATIVE && NATIVE.setImmersive && NATIVE.setImmersive(on); } catch (e) { logErr('bridge.setImmersive', e); }
   if (on) { let seen = false; try { seen = !!localStorage.getItem('bitik.fullHint'); localStorage.setItem('bitik.fullHint', '1'); } catch { /* a hint only */ } if (!seen) toast(K('Panellarni qaytariş uçun ekranga yana bir marta bosing.')); }
