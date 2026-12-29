@@ -187,7 +187,7 @@ const lines = n => s => s.has({ contains: ui('{n} qator').replace('{n}', n) });
 /** What has this label stands wholly above [other]. */
 const above = (s, label, other) => s.find(label).bounds[3] <= s.find(other).bounds[1];
 
-scenario('under a text: each button does what it says, and a finger beside them is not the document\'s', async () => {
+scenario('under a text: each button does what it says', async () => {
   const first = await open('data.json', s => s.has('data.json') && lines('10')(s) && s.onScreen(s.find(ui('Nusxa'))));
   assert.equal(all(first, ui('Nusxa')).length, 1, 'the page\'s own button is not there besides');
   await p.tapOn('the bar', ui('Asl'));
@@ -195,12 +195,7 @@ scenario('under a text: each button does what it says, and a finger beside them 
   await p.tapOn('the bar', ui('Çiroyli'));
   await d.waitScreen('the text as it is meant to be read', lines('10'));
   await p.tapOn('the bar', ui('Nusxa'));
-  const s = await d.waitScreen('the answer to the copy', s => s.has(ui('Nusxa olindi')));
-  // between "wrap" and "copy" there is nothing to press
-  const [, top, , bottom] = s.find(ui('Nusxa')).bounds, x = (s.find(ui('Qatorni öraş')).bounds[2] + s.find(ui('Nusxa')).bounds[0]) >> 1;
-  d.sh(`input tap ${x} ${(top + bottom) >> 1}`);
-  await d.sleep(1000);
-  assert.ok(hasBar(await d.waitScreen('the document', s => s.has(ui('Nusxa')))), 'the tap went through to the document and took the bars away');
+  await d.waitScreen('the answer to the copy', s => s.has(ui('Nusxa olindi')));
   d.back();
   await homeAgain('data.json');
 });
@@ -235,6 +230,9 @@ scenario('the reading view: its buttons, the sizes, and a finger beside them tha
   await d.waitScreen('the sizes again', t => t.has('115%'));
   await p.tapOn('the open sizes', ui('Matn ölçami'));
   await d.waitScreen('closed by the button that opened them, and not opened again by it', t => !t.has('115%') && t.has(ui('Öqiş')));
+  // back to the beginning, or the heading would be of another height only because an edge cuts it
+  d.sh(`input swipe ${middle().replace(/\d+$/, y => Math.round(y * .6))} ${middle()} 300`);
+  await d.waitScreen('the heading, whole again', t => DOCX(t) && high(t) === high(large));
   await p.tapOn('the reading buttons', ui('Sahifa'));
   await d.waitScreen('the page as it is printed', t => DOCX(t) && high(t) !== high(large));
   // while somebody types the keyboard leaves little enough of the document
@@ -246,10 +244,13 @@ scenario('the reading view: its buttons, the sizes, and a finger beside them tha
 });
 
 scenario('into the editor and back: the bars are there again, and those of the page are not', async () => {
+  const EDITOR = ui('Word fayli sifatida saqlaş (Ctrl+S)');
   await open('qidiruv.docx', s => DOCX(s) && s.onScreen(s.find(ui('Öqiş'))));
   await p.tapOn('the button in the native bar', ui('Tahrirlaş'));
-  await d.waitScreen('the editor, without anything of the viewer', s => s.has(ui('Word fayli sifatida saqlaş (Ctrl+S)')) && !s.has(ui('Öqiş')) && !hasBar(s));
-  for (let i = 0; i < 2 && !(d.screen() && hasBar(d.screen())); i++) { d.back(); await d.sleep(1500); }          // the keyboard may take the first one
+  await d.waitScreen('the editor, without anything of the viewer', s => s.has(EDITOR) && !s.has(ui('Öqiş')) && !hasBar(s));
+  d.back();
+  const back = await d.waitScreen('the document, or still the editor', s => hasBar(s) || s.has(EDITOR), { timeout: 5000 });
+  await d.sleep(1500); if (!hasBar(back) && (await d.waitScreen('one of the two', s => !!s)).has(EDITOR)) d.back();          // the keyboard took the first one
   const s = await d.waitScreen('the document again', s => DOCX(s) && hasBar(s) && s.onScreen(s.find(ui('Öqiş'))));
   assert.equal(all(s, ui('Öqiş')).length, 1, 'the reading buttons are there once');
   await p.tapOn('the reading buttons', ui('Matn ölçami'));

@@ -132,7 +132,9 @@ window.BitikViewerBars = function(native, page){
     /* the page has brought strips back by itself (full screen ends) */
     fit(){ if (all) fit(); },
     /* before anything else is said of it, and at once: the native side shows the page when it hears documentIsShown */
-    opened(me){ me.no = ++count; asked = null; seq = 0; if (!all) held = held || []; tell(me, true); if (all) fit(); },
+    opened(me){ me.no = ++count; asked = null; seq = 0; if (!all) held = held || [];
+      if (all) { room = { ...room, foot: 0 }; part('.vfoot').style.height = ''; }          // under this one it is another bar; the native side says so too, but only when it has drawn that
+      tell(me, true); if (all) fit(); },
     /* the document, or a card in its place, is on the page: it is on the screen with the next frame but one */
     drawn(me){
       changed(); if (all) fit(); if (!held) return;

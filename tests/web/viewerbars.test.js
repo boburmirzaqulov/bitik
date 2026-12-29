@@ -402,6 +402,7 @@ test('the bar at the bottom and the reading buttons are native too: the page lea
   // the next document begins without it: under a workbook there is another bar, and until that one is measured the height is the page's own
   await room(0); await t.give('ikki.xlsx', book('A', 'B')); const [, tabs] = await foot(); assert.ok(tabs > 30 && tabs < own + 20, `${tabs}, and ${own} under a text`);
   await room(tabs + 9); assert.equal((await foot())[1], tabs + 9); await room(0); assert.equal((await foot())[1], tabs, 'nothing is left of what was said before');
+  await room(tabs + 9); await t.give('ikki.xlsx', book('A', 'B')); assert.equal((await foot())[1], tabs, 'also when the native side has not said so yet');
   await t.give('bitta.xlsx', book('A')); await room(tabs + 9); assert.equal((await foot())[1], 0, 'one sheet: no bar and no room');
   await room(0, 24); await t.open('oqish.docx'); await page.waitForTimeout(300); assert.ok(await page.isHidden('.rdpill')); assert.equal(await end(), '24px'); await room(0, 0); assert.equal(await end(), '');
   await quiet(t, 'the journal'); await t.end();
