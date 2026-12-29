@@ -297,7 +297,7 @@ table.grid td.ed{background:#FFF6CC}
 .code .src{flex:1;min-width:0;color:var(--ink)}
 .code.wrap .src{white-space:pre-wrap;overflow-wrap:anywhere}
 .code.wrap .gutter{display:none}
-.code .k{color:var(--c-key)}.code .s{color:var(--c-str)}.code .n{color:var(--c-num)}.code .l{color:var(--c-lit);font-weight:600}.code .p{color:var(--c-punc)}
+.code .k{color:var(--c-key)}.code .s{color:var(--c-str)}.code .n{color:var(--c-num)}.code .l{color:var(--c-lit);font-weight:600}.code .src.js{color:var(--c-punc)}.code .t{color:var(--ink)}
 .code .err{color:var(--danger)}
 iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 
@@ -566,14 +566,20 @@ const scripts = {};
 function need(src){ return scripts[src] || (scripts[src] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { delete scripts[src]; rej(new Error('lib ' + src)); }; document.head.appendChild(s); })); }
 const needZip = () => need('jszip.min.js');
 const needXlsx = () => need('xlsx.full.min.js');
-function decodeText(buf){
-  const u8 = new Uint8Array(buf);
-  if (u8[0] === 0xFF && u8[1] === 0xFE) return { text: new TextDecoder('utf-16le').decode(u8.subarray(2)), enc: 'UTF-16' };
-  if (u8[0] === 0xFE && u8[1] === 0xFF) return { text: new TextDecoder('utf-16be').decode(u8.subarray(2)), enc: 'UTF-16' };
-  try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(u8), enc: 'UTF-8' }; }
+/* cut: only the beginning of a file, which may end in the middle of a letter. That is no reason to take the whole of it for Windows-1251. */
+function decodeText(buf, cut){
+  const u8 = new Uint8Array(buf), part = { stream: !!cut };
+  if (u8[0] === 0xFF && u8[1] === 0xFE) return { text: new TextDecoder('utf-16le').decode(u8.subarray(2), part), enc: 'UTF-16' };
+  if (u8[0] === 0xFE && u8[1] === 0xFF) return { text: new TextDecoder('utf-16be').decode(u8.subarray(2), part), enc: 'UTF-16' };
+  try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(u8, part), enc: 'UTF-8' }; }
   catch { return { text: new TextDecoder('windows-1251').decode(u8), enc: 'Windows-1251' }; }
 }
-function looksText(u8){ const n = Math.min(u8.length, 8192); let bad = 0; for (let i = 0; i < n; i++) { const c = u8[i]; if (c === 0) return false; if (c < 9 || (c > 13 && c < 32)) bad++; } return bad < n * 0.02; }
+/* UTF-16 says so in its first two bytes, and has a zero in every Latin letter: it is looked at letter by letter */
+function looksText(u8){
+  const le = u8[0] === 0xFF && u8[1] === 0xFE, be = u8[0] === 0xFE && u8[1] === 0xFF, w = le || be ? 2 : 1, n = Math.min(u8.length, 8192); let bad = 0;
+  for (let i = w === 2 ? 2 : 0; i + w <= n; i += w) { const c = w === 1 ? u8[i] : le ? u8[i] | u8[i + 1] << 8 : u8[i] << 8 | u8[i + 1]; if (c === 0) return false; if (c < 9 || (c > 13 && c < 32)) bad++; }
+  return bad < n / w * 0.02;
+}
 const svgI = p => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 /* turning by 90° (the ⋮ menu), for the photo and PDF viewers: each sets cur.getRot / cur.setRot.
    The reader's own turn wins over a place still being restored, and is saved at once. */
@@ -2081,7 +2087,7 @@ function paperReading(me, paper){
    Sites such as lex.uz save HTML with a .doc name; Word opens these, so Bitik must too. */
 function sniffDoc(u8){
   if (u8[0] === 0xD0 && u8[1] === 0xCF) return null;              /* real binary Word (OLE) */
-  const { text } = decodeText(u8.slice(0, 8192).buffer);
+  const { text } = decodeText(u8.slice(0, 8192).buffer, u8.length > 8192);
   const h = text.replace(/^﻿/, '').trimStart().toLowerCase();
   if (/^(mime-version:|from:|subject:|date:|x-mimeole:|content-type:\s*multipart)/.test(h) && /content-type:\s*multipart\/related/.test(h)) return 'mht';
   if (/^<\?xml[\s\S]{0,600}<w:worddocument/.test(h)) return 'wordxml';
@@ -2602,14 +2608,16 @@ function jsonPretty(src){
   }
   return out;
 }
+/* Each coloured word is an element, and 1 MB of JSON has hundreds of thousands of them: a phone would draw it for half a minute. So brackets, colons and commas are left to the
+   colour of the whole (.src.js), and after JSON_WORDS words the rest is plain text (.t). */
+const JSON_WORDS = 60000;
 function jsonHighlight(s){
-  return s.replace(/("(?:[^"\\]|\\.)*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false|null)\b|([{}\[\],])|([&<>])/g, (m, str, colon, num, lit, punc, special) => {
-    if (str) return colon ? `<span class="k">${esc(str)}</span><span class="p">${colon}</span>` : `<span class="s">${esc(str)}</span>`;
-    if (num) return `<span class="n">${num}</span>`;
-    if (lit) return `<span class="l">${lit}</span>`;
-    if (punc) return `<span class="p">${punc}</span>`;
-    return esc(special);
-  });
+  const re = /("(?:[^"\\]|\\.)*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false|null)\b/g; let out = '', at = 0, n = 0, m;
+  while (n < JSON_WORDS && (m = re.exec(s))) {
+    const [all, str, colon, num] = m;
+    out += esc(s.slice(at, m.index)) + `<span class="${str ? colon ? 'k' : 's' : num ? 'n' : 'l'}">${esc(str || all)}</span>${str && colon || ''}`; at = re.lastIndex; n++;
+  }
+  return out + (n < JSON_WORDS ? esc(s.slice(at)) : `<span class="t">${esc(s.slice(at))}</span>`);
 }
 function detectJson(text, ext){
   const t = text.trim(); if (!t) return null;
@@ -2625,16 +2633,16 @@ VIEW.text = async function(me){
   const cut = me.size > LIMIT;
   const buf = here(me, cut ? await getHead(me, LIMIT) : await getBuf(me)); const u8 = new Uint8Array(buf);
   if (!looksText(u8) && !/^(json|xml|txt)$/.test(me.d.ext)) return viewUnknown(me);
-  let { text, enc } = decodeText(buf);
+  const { text, enc } = decodeText(buf, cut);
   const js = cut ? null : detectJson(text, me.d.ext);
   let mode = js && js.mode !== 'bad' ? 'pretty' : 'raw', wrap = !js;
   const render = () => {
     const body = mode === 'pretty' ? js.pretty : text;
     const lines = body.split('\n').length;
-    const hl = (mode === 'pretty' || (js && js.mode === 'json')) && body.length < 2.5e6 ? jsonHighlight(body) : esc(body);
+    const colours = mode === 'pretty' || js && js.mode === 'json', hl = colours ? jsonHighlight(body) : esc(body);
     const gutter = wrap ? '' : `<pre class="gutter">${Array.from({ length: lines }, (_, k) => k + 1).join('\n')}</pre>`;
     vbody.innerHTML = (cut ? '<div class="note" style="margin:8px">Fayl katta: birinçi 4 MB körsatildi.</div>' : '') + (js && js.mode === 'bad' ? `<div class="note" style="margin:8px">JSON xatosi: ${esc(js.err)}</div>` : '')
-      + ZW(`<div class="code${wrap ? ' wrap' : ''}">${gutter}<pre class="src">${hl}</pre></div>`);
+      + ZW(`<div class="code${wrap ? ' wrap' : ''}">${gutter}<pre class="src${colours ? ' js' : ''}">${hl}</pre></div>`);
     const z = ZM ? ZM.z : 1; if (ZM) ZM.destroy(); ZM = zoomable(vbody, $('#zin'), { fluid: true, min: .5, max: 4, z });
     setMeta(me, enc, K('{n} qator', { n: lines.toLocaleString('ru-RU') }), js && js.mode === 'jsonl' ? K('{n} ta JSON yozuv', { n: js.count }) : js && js.mode === 'json' ? 'JSON' : '');
     syncFoot();
