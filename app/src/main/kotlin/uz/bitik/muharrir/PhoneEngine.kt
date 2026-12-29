@@ -25,6 +25,10 @@ internal fun fitted(w: Int, h: Int, wide: Int, high: Int): Pair<Int, Int> {
     return (wide * by).roundToInt().coerceAtLeast(1) to (high * by).roundToInt().coerceAtLeast(1)
 }
 
+/** What MediaPlayer mentions by the way and is the end of it all the same. A phone that can decode the sound but not the picture (4K HEVC, AV1) reports no error: it plays the sound over black.
+ *  The other way round (MEDIA_INFO_AUDIO_NOT_PLAYING, 804) it goes on: a film without its sound is better than none. Said since Android 8. */
+internal fun errorIn(info: Int): PlayerError? = if (info == MediaPlayer.MEDIA_INFO_VIDEO_NOT_PLAYING) PlayerError.UNPLAYABLE else null
+
 /** For the journal, which is read by others: what a file says it is, if that is no more than a type. */
 internal fun mediaType(mime: String?): String = mime?.takeIf { MIME.matches(it) }.orEmpty()
 
@@ -107,6 +111,8 @@ internal class PhoneEngine(private val context: Context, private val uri: Uri, p
         media.setOnSeekCompleteListener { ifMine { player.sought() } }
         media.setOnCompletionListener { ifMine { player.ended() } }
         media.setOnErrorListener { _, what, extra -> ifMine { failed(what, extra) }; true }
+        // before it is prepared or after: failed is failed, and what comes later is of an earlier turn
+        media.setOnInfoListener { _, what, extra -> ifMine { errorIn(what)?.let { Journal.note("player", "MediaPlayer info $what/$extra", mediaType(mime)); letGo(); player.failed(it) } }; true }
         try {
             file.use { media.setDataSource(it) }
             media.setAudioAttributes(FILM)
