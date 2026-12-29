@@ -1,7 +1,7 @@
 'use strict';
 /* What stands where a document would, and the player: the place that phase 4 gives to native pieces (docs/native-migration.md). Written against the web pieces and Android's
-   own video buttons, so that whatever comes instead is held to the same: where Back leads, what goes on after an interruption, what a question answers. What is said of it
-   only today (the ids of Android's buttons, that a video starts by itself) is in one function each. Run: tests/device/run.sh places, on an emulator only. */
+   own video buttons, so that whatever comes instead is held to the same: where Back leads, what goes on after an interruption, what a question answers. How the player's
+   buttons are found is in one function. Run: tests/device/run.sh places, on an emulator only. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -67,37 +67,52 @@ async function elsewhere(from) {
 
 const onPlayer = () => (d.resumed() || {}).component === PLAYER;
 const seconds = t => t.split(':').reduce((sum, n) => sum * 60 + +n, 0);
-/** What the buttons say, or null while they are not there: MediaController of Android, a window of its own. label: of the button that holds the video or lets it go on.
- *  all: null where the length is not on the screen. In landscape that window is as wide as the screen but begins beside the cutout, so its end, with the length, is outside (seen on API 35). */
+/** What the buttons say, or null while they are not there, all of them with the length of the video. label: of the button that holds the video or lets it go on. */
 function buttons(s) {
-  const id = n => s.byId('android:id/' + n), at = id('time_current'), all = id('time'), key = id('pause');
-  return at && key && /^\d+:\d\d/.test(at.text) && key.desc ? { at: seconds(at.text), all: all ? seconds(all.text) : null, label: key.desc, key, s } : null;
+  const time = s.find(/^\d+(:\d\d)+\D+\d+(:\d\d)+/), key = s.nodes.find(n => n.pkg === PKG && [ui('Pauza'), ui('Ijro etiş')].includes(n.desc) && s.onScreen(n));
+  if (!time || !key) return null;
+  const [at, all] = time.text.match(/\d+(:\d\d)+/g).map(seconds);
+  return { at, all, label: key.desc, key, s };
+}
+/** Every button, the slider and the times lie on the screen, beside the hole of the camera. Android's own were as wide as the screen but began beside it: the length was outside.
+ *  turn: 1 has the upper edge of the phone, and the camera in it, on the left, 3 on the right.
+ *  This needs a phone with such a hole, as CI's is (pixel_6): without one, or when Android words it in another way, it would show nothing, and says so. */
+function areWhole(b, turn) {
+  const wide = b.s.nodes[0].bounds[2], holes = [...d.sh('dumpsys window displays; dumpsys display').matchAll(/DisplayCutout\{insets=Rect\((\d+), (\d+) - (\d+), (\d+)\)/g)].flatMap(m => m.slice(1).map(Number));
+  const hole = Math.max(0, ...holes);
+  assert.ok(hole > 0, 'no cutout found: is this emulator a pixel_6, and does dumpsys still say "DisplayCutout{insets=Rect(...)"?');
+  const left = turn === 1 ? hole : 0, right = turn === 3 ? hole : 0;
+  for (const name of [ui('Orqaga'), ui('10 soniya orqaga'), b.label, ui('10 soniya oldinga'), ui('Ijro joyi'), /^\d+(:\d\d)+\D+\d+(:\d\d)+/]) {
+    const n = b.s.find(name);
+    assert.ok(n && b.s.onScreen(n) && n.bounds[0] >= left && n.bounds[2] <= wide - right, `${name}: ${n ? n.bounds : 'not there'} on a screen ${wide} wide, the camera takes ${left} and ${right}`);
+  }
 }
 const lookOnce = () => d.look({ windows: true, once: true });
+/** The buttons have gone: then the picture is a button that brings them back. */
+const isBare = s => s.has(ui('Tugmalarni körsatiş'));
 /** Taps the middle of the screen, where the picture is. The largest window is the first. */
 const tapPicture = s => { const [x1, y1, x2, y2] = s.nodes[0].bounds; d.sh(`input tap ${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`); };
-/** Waits until the buttons say what [ok] wants. They go by themselves after three seconds, and a tap on the picture brings them back.
+/** Waits until the buttons say what [ok] wants. They go by themselves after three and a half seconds, and a tap on the picture brings them back: only then, for otherwise it would meet the button in its middle.
  *  from, till: between these two moments (Date.now) lies the one at which the player was where it says. */
 function player(what, ok = () => true) {
   let tapped = 0;
   return d.waitFor(what, () => {
     const from = Date.now(), s = lookOnce(), b = s && buttons(s);
     if (b) return ok(b) ? Object.assign(b, { from, till: Date.now() }) : new d.Miss(`${b.at} of ${b.all} s, "${b.label}"`);
-    if (s && s.nodes.length && Date.now() - tapped > 1500 && onPlayer()) { tapPicture(s); tapped = Date.now(); }
+    if (s && isBare(s) && Date.now() - tapped > 1500 && onPlayer()) { tapPicture(s); tapped = Date.now(); }
     return new d.Miss(s ? s.toString() : '(no answer)');
   }, { timeout: 45000 });
 }
 const plays = async what => { const a = await player(what); return player(what + ', and it goes on', b => b.at >= a.at + 2); };
 /** So far on that a video which began again could not be taken for one that went on. */
 const wellOn = () => player('the video, well on its way', b => b.at >= 10);
-/** Back takes the buttons away first, as long as they are there. */
 async function leavePlayer(to) {
-  await d.waitFor('the player without its buttons', () => { const s = lookOnce(); return s && s.nodes.length && !buttons(s); });
   d.back();
   await d.waitResumed(to);
 }
 const CARD = file => s => s.has(file) && s.has({ contains: ui('telefon pleyerida oçiladi') }) && s.onScreen(s.find(ui('Ijro etiş')));
-const BROKEN = s => s.has(d.phoneWord('player_error', env.locale)) && s.onScreen(s.find(ui('Boşqa ilovada oçiş')));
+/* which of them, the decoder of the phone decides */
+const BROKEN = s => [ui('Bu telefon bu videoni ijro eta olmadi. Boşqa ilova oça olişi mumkin.'), ui('Video buzilgan: uni ijro etib bölmaydi.')].some(t => s.has(t)) && s.onScreen(s.find(ui('Boşqa ilovada oçiş')));
 
 before(async () => {
   for (const f of [BITIK_APK, CALLER_APK, READER_APK]) assert.ok(fs.existsSync(f), `missing ${f} (see tests/device/run.sh)`);
@@ -119,12 +134,7 @@ scenario('a video from another app: it plays by itself, stands still when it is 
   const b = await plays('the video');
   assert.equal(b.all, 120, 'its length');
   assert.ok(b.s.has('video.mp4'), 'its name is over it');
-  let pressed = 0;
-  const held = await player('the video held', a => {
-    if (a.label !== b.label) return true;
-    if (Date.now() - pressed > 3000) { const [x1, y1, x2, y2] = a.key.bounds; d.sh(`input tap ${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`); pressed = Date.now(); }          // the buttons may just have gone
-    return false;
-  });
+  const held = await press(b);
   await d.sleep(4000);          // that it does not go on, only the time can tell
   const later = await player('the video still held');
   assert.ok(later.label === held.label && later.at - held.at <= 1, `"${held.label}" at ${held.at} s, "${later.label}" at ${later.at} s`);
@@ -151,8 +161,12 @@ scenario('a video from the recent list: turning the phone neither stops it nor b
   try {
     d.obeyRotate(true);
     await d.rotate(1);
-    const b = await player('the video in landscape');
-    assert.ok(b.s.landscape && b.at >= upright.at, `at ${b.at} s, before that at ${upright.at} s`);
+    let b = await player('the video in landscape', c => c.s.landscape);
+    assert.ok(b.at >= upright.at, `at ${b.at} s, before that at ${upright.at} s`);
+    assert.equal(b.all, 120); areWhole(b, 1);
+    await d.rotate(3);          // the camera is on the other side now
+    b = await player('the video in landscape, the other way round', c => c.s.landscape && c.at > b.at);
+    assert.equal(b.all, 120); areWhole(b, 3);
     await player('it goes on', c => c.at >= b.at + 2);
   } finally { await d.rotate(0); d.obeyRotate(false); }
   await plays('the video in portrait');
@@ -174,7 +188,7 @@ scenario('a video in the background stands still, and goes on where it was', asy
   d.launch(CALLER);          // the task that the player is in
   await d.waitResumed(PLAYER);
   const b = await player('the video again'), most = (b.till - a.from - away) / 1000 + 1;
-  // it may be two seconds back: Android goes to the last whole picture
+  // it may be two seconds back: before Android 8 it goes to the last whole picture
   assert.ok(b.at >= a.at - 3 && b.at - a.at <= most, `at ${a.at} s before, at ${b.at} s after ${away} ms in the background; ${most.toFixed(1)} s at most could have been seen`);
   await player('it plays by itself', c => c.at >= b.at + 2);
 });
@@ -194,6 +208,98 @@ scenario('a video whose end is missing: the player says so and offers another ap
   d.back();
   await d.waitResumed(OPEN);
   await d.waitScreen('the card', CARD('video-kesik.mp4'));
+  d.back();
+  await d.waitResumed(CALLER);
+});
+
+/** Presses the button that holds the video or lets it go on, until it says something else than [b] did. */
+async function press(b) {
+  let pressed = 0;
+  return player(`the button after "${b.label}"`, a => {
+    if (a.label !== b.label) return true;
+    if (Date.now() - pressed > 3000) { d.tap(a.s, a.key); pressed = Date.now(); }          // the buttons may just have gone
+    return false;
+  });
+}
+const gone = () => d.waitFor('the picture without the buttons', () => { const s = lookOnce(); return s && isBare(s) && !buttons(s) || new d.Miss(String(s)); }, { timeout: 15000 });
+
+scenario('a tap on the picture puts the buttons away and brings them back, also while it is held; by themselves they go only while it plays', async () => {
+  d.sendFromCaller('video.mp4');
+  await d.waitResumed(PLAYER);
+  const b = await player('the video');
+  await gone();          // nobody has touched it
+  const held = await press(b);
+  await d.sleep(6000);
+  const s = await d.waitFor('an answer', lookOnce);
+  assert.ok(buttons(s), 'held, they stay');
+  const [x1, y1, x2, y2] = s.nodes[0].bounds, beside = `input tap ${(x1 + x2) >> 1} ${y1 + ((y2 - y1) >> 2)}`;          // not on a button
+  d.sh(beside); await gone();
+  await d.sleep(5000); await gone();
+  d.sh(beside);
+  const again = await d.waitFor('the buttons again', () => { const s = lookOnce(); return s && buttons(s); });
+  assert.ok(again.label === held.label && Math.abs(again.at - held.at) <= 1, `"${held.label}" at ${held.at} s, "${again.label}" at ${again.at} s`);
+});
+
+scenario('a screen reader takes the slider a step on and back; the keys of a keyboard and the button of the headphones do what the buttons do', async () => {
+  d.sendFromCaller('video.mp4');
+  await d.waitResumed(PLAYER);
+  const on = await wellOn(), held = await press(on);
+  await d.step(ui('Ijro joyi'));          // a twentieth of two minutes
+  const forth = await player('the video a step on', b => b.at !== held.at);
+  assert.ok(Math.abs(forth.at - held.at - 6) <= 1, `from ${held.at} s to ${forth.at} s`);
+  await d.step(ui('Ijro joyi'), true);
+  await player('the video a step back', b => Math.abs(b.at - held.at) <= 1);
+  d.sh('input keyevent KEYCODE_DPAD_RIGHT');
+  await player('ten seconds on', b => Math.abs(b.at - held.at - 10) <= 1);
+  d.sh('input keyevent KEYCODE_SPACE');
+  await player('the video, after Space', b => b.label === on.label);
+  d.sh('input keyevent KEYCODE_HEADSETHOOK');
+  await player('the video held by the headphones', b => b.label === held.label);
+  // a finger has been on the screen: then hardly anything can have the focus, and the key must arrive all the same
+  await press(await press(held));
+  d.sh('input keyevent KEYCODE_MEDIA_PLAY_PAUSE');
+  await player('the video goes on by the headphones', b => b.label === on.label);
+  assert.equal(d.resumed().component, PLAYER);
+});
+
+scenario('another app takes the sound: for a while, and the video waits for it; for good, and it does not go on by itself', async () => {
+  d.sendFromCaller('video-ovoz.mp4');
+  await d.waitResumed(PLAYER);
+  const on = await plays('the video with a sound');
+  try {
+    await d.sound('while');
+    const away = await player('the video, waiting', b => b.label !== on.label);
+    await d.sleep(3000);
+    const still = await player('the video, still waiting');
+    assert.ok(still.label === away.label && still.at - away.at <= 1, `"${away.label}" at ${away.at} s, "${still.label}" at ${still.at} s`);
+    await d.sound(null);
+    await player('it goes on by itself', b => b.label === on.label && b.at >= still.at + 1);
+    await d.sound('word');
+    await d.sleep(1500);
+    assert.equal((await player('the video under a word of another app')).label, on.label);
+    await d.sound(null);
+    await d.sound('good');
+    const lost = await player('the video without the sound', b => b.label !== on.label);
+    await d.sound(null);
+    await d.sleep(3000);
+    assert.equal((await player('the video, held')).label, lost.label);
+    assert.equal((await press(lost)).label, on.label);
+  } finally { await d.sound(null); }
+});
+
+scenario('Android stops the app behind the player: the video goes on where it was, and one Back leads to its card', async () => {
+  d.sendFromCaller('video.mp4');
+  await d.waitResumed(PLAYER);
+  const a = await wellOn();
+  await d.killInBackground(PKG, { via: 'settings' });
+  d.launch(CALLER);          // the task that the player is in
+  await d.waitResumed(PLAYER);
+  const b = await player('the video again');
+  assert.ok(b.at >= a.at - 3, `at ${a.at} s before, at ${b.at} s after`);
+  await leavePlayer(OPEN);
+  await d.waitScreen('the card', CARD('video.mp4'));
+  await d.sleep(2000);
+  assert.equal(d.resumed().component, OPEN, 'the card does not lead into the player again');
   d.back();
   await d.waitResumed(CALLER);
 });

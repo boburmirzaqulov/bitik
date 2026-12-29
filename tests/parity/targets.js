@@ -1,6 +1,6 @@
 'use strict';
 /* What is measured: data only. capture.js walks STATES, and in each one photographs and measures its TARGETS.
-   Adding a piece of UI = adding a line here; the code does not change.
+   Adding a piece of UI = adding a line here; the code does not change. What the web never had (the player) has no line: README, "Changing a look or a rule on purpose".
 
    A state is a screen of the real app and how to get there. Steps (run in order, by the names in capture.js STEPS):
      ['open', sample]         hand a file from tests/.samples to the viewer, as the phone does, and wait until it is drawn

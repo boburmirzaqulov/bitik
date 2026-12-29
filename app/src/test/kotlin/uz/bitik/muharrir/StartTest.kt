@@ -12,7 +12,7 @@ import java.util.zip.ZipFile
  * with it, except the classes listed here. They are what is loaded when a native screen is really wanted.
  */
 class StartTest {
-    private val nativeScreens = setOf("PhoneHome", "PhoneViewer")
+    private val nativeScreens = setOf("PhoneHome", "PhoneViewer", "PhonePlayer")
 
     private val drawn = listOf("androidx/compose/", "uz/bitik/design/", "uz/bitik/home/", "uz/bitik/viewer/")
 

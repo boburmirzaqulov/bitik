@@ -137,6 +137,16 @@ private val ALLOWED_IN_SETTINGS = listOf(
     Allowed("DiagnosticsDialog", "touch") { _, what -> what.endsWith("×34 dp at 100 %") || what.endsWith("×39 dp at 100 %") },
 )
 
+/** And for the player ([PLAYER_SAMPLES]). */
+private val ALLOWED_IN_THE_PLAYER = listOf(
+    // the bar over a picture has one line for the name, as the bar over a document has; the card of a sound and of an error shows all of it
+    Allowed("Player", "…", ::enough),
+    // as low and as narrow as this is only a floating window, with five buttons beside the name
+    Allowed("Player in half of a low window", "…") { piece, _ -> "432 dp" !in piece.key },
+    // what takes the taps beside the buttons: as large as the window
+    Allowed("Player", "over each other") { _, what -> Regex("a thing of (320|3[56]\\d|43\\d)×\\d{3} dp").containsMatchIn(what) },
+)
+
 /** How many letters a cut text still shows, from "«name» shows 7 letters". */
 private fun shown(what: String): Int = Regex("""shows (\d+) letters$""").find(what)!!.groupValues[1].toInt()
 
@@ -189,8 +199,12 @@ private class Screen(val width: Int, val pixels: Int? = null) {
 @PreviewTest @Preview(name = "uz", device = CHECKED, locale = "uz", heightDp = 8) @Preview(name = "kaa", device = CHECKED, locale = "kaa", heightDp = 8) @Preview(name = "ru", device = CHECKED, locale = "ru", heightDp = 8)
 @Composable fun CheckSettings() = CheckAll(listOf(Screen(320), Screen(360)), FEW, SETTINGS_SAMPLES, ALLOWED_IN_SETTINGS)
 
+/** The player: no time over another, no word of an error cut, no button smaller, at every size and in every language. */
+@PreviewTest @EveryLanguage @Composable fun CheckPlayer() = CheckAll(listOf(Screen(320), Screen(360), Screen(432)), SIZES, PLAYER_SAMPLES, ALLOWED_IN_THE_PLAYER, texts = 2)          // a name and two times, or a name, an error and a button
+
+/** [texts]: a piece has more than so many of them on average, or the check has not seen them all. */
 @Composable
-private fun CheckAll(screens: List<Screen>, sizes: List<TextSize>, samples: List<Sample> = SAMPLES, allowed: List<Allowed> = ALLOWED) {
+private fun CheckAll(screens: List<Screen>, sizes: List<TextSize>, samples: List<Sample> = SAMPLES, allowed: List<Allowed> = ALLOWED, texts: Int = 3) {
     val view = LocalView.current
     val density = LocalDensity.current.density
     val lang = checkNotNull(Lang.ofCode(parityLang()))
@@ -198,7 +212,7 @@ private fun CheckAll(screens: List<Screen>, sizes: List<TextSize>, samples: List
         val look = LayoutCheck(view, density, allowed)
         // the render task shows only the name of the exception; without this line the reason would be in gallery/build/reports alone
         fun stop(why: String): Nothing { System.err.println("LargeTextCheck, ${lang.code} at $density px per dp: $why"); error(why) }
-        if (look.pieces < min(16, samples.size) * screens.size * sizes.size || look.texts <= 3 * look.pieces) stop("only ${look.pieces} pieces with ${look.texts} lines of text were seen")
+        if (look.pieces < min(16, samples.size) * screens.size * sizes.size || look.texts <= texts * look.pieces) stop("only ${look.pieces} pieces with ${look.texts} lines of text were seen")
         // Uzbek has every sample, and among them one of each kind: a kind that is never met has been renamed, and the check is blind to it
         val unmet = LayoutCheck.KINDS - look.kinds
         if (samples === SAMPLES && lang == Lang.UZ && unmet.isNotEmpty()) stop("no node called $unmet was met in any component: LayoutCheck.kt knows these by their class name, which must have changed")

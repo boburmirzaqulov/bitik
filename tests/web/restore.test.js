@@ -14,11 +14,17 @@ before(async () => { app.requireBuild(); browser = await app.launch(); });
 after(async () => { await browser.close(); });
 
 const MIME = { '.txt': 'text/plain', '.pdf': 'application/pdf', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.zip': 'application/zip' };
-const NAMES = ['qidiruv.txt', 'qidiruv.pdf', 'qidiruv.docx', 'arxiv.zip', 'ichma-ich.zip'];
+const NAMES = ['qidiruv.txt', 'qidiruv.pdf', 'qidiruv.docx', 'arxiv.zip', 'ichma-ich.zip', 'video.mp4', 'video.ts'];
 const flip = b => { const c = Buffer.from(b); c[1] ^= 1; return c; };
 const TWINS = [{ name: 'papka/bir.txt', data: 'birinchi' }, { name: 'papka/bir.txt', data: 'ikkinchi matn' }, { name: 'buzuq/xato.txt', data: 'buzilgan fayl', spoil: flip }];
 const MADE = { 'egizak4.rar': rar4(TWINS), 'egizak5.rar': rar5(TWINS) };          // written here; the others are samples
-const bytesOf = n => MADE[n] || fs.readFileSync(app.sample(n));
+/* A stream as a camera writes it, one that begins in the middle of a packet, and what else ends in .ts */
+const CLIPS = {}, STREAM = fs.readFileSync(app.sample('video.ts')).subarray(0, 188 * 40);
+CLIPS['kamera.mts'] = Buffer.concat(Array.from({ length: 40 }, (_, i) => Buffer.concat([Buffer.from([0, 1, 2, i]), STREAM.subarray(188 * i, 188 * (i + 1))])));
+CLIPS['kesik.ts'] = STREAM.subarray(77);
+CLIPS['kod.ts'] = Buffer.from('// Ğalaba\nexport const G: number = 0x47;\n'.repeat(60)); CLIPS['kichik.mts'] = Buffer.from('export {};\n'); CLIPS['bosh.ts'] = Buffer.alloc(0);
+/* packets that hold nothing but letters: only the marks tell */ CLIPS['matndek.ts'] = Buffer.from(('G' + 'a'.repeat(187)).repeat(30)); CLIPS['shovqin.ts'] = Buffer.from(Array.from({ length: 4000 }, (_, i) => i * 7919 % 251));
+const bytesOf = n => MADE[n] || CLIPS[n] || fs.readFileSync(app.sample(n));
 let FILES;
 const uriOf = name => 'content://test.files/' + name;
 
@@ -36,7 +42,7 @@ const bridge = () => `(() => {
 })();`;
 
 async function start() {
-  if (!FILES) FILES = [...NAMES, ...Object.keys(MADE)].map(n => ({ name: n, uri: uriOf(n), mime: MIME[path.extname(n)] || 'application/octet-stream', size: bytesOf(n).length }));
+  if (!FILES) FILES = [...NAMES, ...Object.keys(MADE), ...Object.keys(CLIPS)].map(n => ({ name: n, uri: uriOf(n), mime: MIME[path.extname(n)] || 'application/octet-stream', size: bytesOf(n).length }));
   const page = await app.open(browser, 'index.html', { seed: bridge() });
   await page.route(/^https:\/\/appassets\.androidplatform\.net\/__file\/([0-9a-f]{16})$/, route => {
     const token = new URL(route.request().url()).pathname.slice(8), f = FILES[parseInt(token.slice(0, 4), 16)];
@@ -246,6 +252,39 @@ test('a file from another app comes back as one: closing it returns to that app'
   await page.waitForTimeout(1500);
   await back(page);
   assert.equal((await calls(page, 'finishView')).length, 1);
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
+
+test('a video begins by itself when it is opened, but not when it is there again: Back from the player would lead into the player', { timeout: 120000 }, async () => {
+  const page = await start();
+  await incoming(page, 'video.mp4', 800);
+  assert.equal((await calls(page, 'playMedia')).length, 1);
+  await relaunch(page);
+  assert.equal(await restore(page, { uri: uriOf('video.mp4'), path: [], external: true }), 'opened');
+  await page.waitForSelector('#playBtn');
+  await page.waitForTimeout(500);
+  assert.equal((await calls(page, 'playMedia')).length, 0);
+  await page.click('#playBtn'); assert.equal((await calls(page, 'playMedia')).length, 1, 'the button does');
+  await incoming(page, 'video.mp4', 800); assert.equal((await calls(page, 'playMedia')).length, 2, 'and so does the same video opened anew');
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
+
+test('.ts and .mts: a stream of a camera or of television is played, TypeScript is a text', { timeout: 120000 }, async () => {
+  const page = await start();
+  let played = 0;
+  for (const name of ['video.ts', 'kamera.mts', 'kesik.ts', 'matndek.ts', 'shovqin.ts', 'bosh.ts']) {
+    await incoming(page, name, 600);
+    assert.equal((await calls(page, 'playMedia')).length, ++played, name); assert.equal(await page.locator('pre.src').count(), 0, name);
+  }
+  for (const [name, text] of [['kod.ts', /export const G: number = 0x47;/], ['kichik.mts', /export \{\};/]]) {
+    await incoming(page, name, 1200);
+    assert.equal((await calls(page, 'playMedia')).length, played, name); assert.equal((await shown(page)).name, name); assert.match(await page.textContent('pre.src'), text, name);
+    assert.ok(await page.isVisible('#editBtn'), name);
+    assert.match((await lastReport(page))[0], /^[0-9a-f]{16}$/, name);
+  }
+  await back(page); assert.equal((await shown(page)).viewer, false, 'one Back closes it');
   assert.deepEqual(page.errors, []);
   await page.context().close();
 });

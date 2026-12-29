@@ -19,6 +19,7 @@ sahifa ustida, `LanguageMenu` va `DiagnosticsDialog` Sozlamalar ustida butun ekr
 | Bosh sahifa | `SectionTitle`, `ShelfCaption`, `FavouriteCover`, `FileTile`, `RecentCard`, `RecentRow`, `SearchField` |
 | Bosh sahifaning joylashuvi | `HomePane` (sarlavha, qidiruv, roʻyxat, suzuvchi tugmalar), `HomeHeader`, `HomeSearch`, `HomeRow` / `HomeRows`, `CoverStrip`, `CoverRow`, `FloatingButtons`, `NothingFound`, `FirstRun` |
 | Koʻrish oynasi | `ViewerTopBar`, `ViewerPhotoBar`, `FindBar`, `TextFoot` / `HtmlFoot` / `SheetTabs` (pastki panel), `ReaderPill` (oʻqish tugmalari), `PagePill`, `MenuSheet` / `MenuPanel`, `MenuRow` |
+| Pleyer (vebda yoʻq) | `PlayerButton`, `SeekBar`, `PlayerColors` (har qanday rasm ustida oʻqiladigan ranglar, `PlayerColorsTest`), `playerScrim` |
 | Pastki oyna va dialog | `ActionSheet` / `ActionSheetPanel`, `SheetRow`, `TitledDialog` / `DialogPanel`, `DialogButtons`, `NameDialog`, `NameField`, `PageDialog` (sahifaga oʻtish), `FactsDialog` (fayl haqida), `QuestionDialog` (saqlanmagan oʻzgarishlar) |
 | Sozlamalar | `SettingsPane`, `SettingsCard`, `SettingsRow`, `SwitchRow`, `SettingsSwitch`, `LanguageMenu` (`MenuAnchor` ostida), uning qatorlari sahifa ichida — `LanguageCard` (vebda yoʻq), `DiagnosticsDialog`, `SmallButton` |
 | Bildirishnoma | `BitikToast`, `ToastHost` |
@@ -208,7 +209,7 @@ BitikFlag(BitikFlags.Uz, size = BitikFlags.menu)
 - **Nega `ImageVector` emas.** Unda aylana va burchagi yumaloq toʻrtburchak yoʻq, yoy esa egri chiziq bilan taxminan almashtiriladi;
   chizganda butun ikonka avval bitmapga tushadi. `BitikSvg` SVG shakllarini oʻzidek, brauzer tartibida chizadi.
 
-Vebda yoʻq ikonkalar `NativeIcons.kt` da, qoʻlda yoziladi (hozir bitta: «Yozuv kattaligi»).
+Vebda yoʻq ikonkalar `NativeIcons.kt` da, qoʻlda yoziladi («Yozuv kattaligi» va pleyerniki: pauza, 10 soniya orqaga va oldinga).
 
 `BitikIcons.kt` qoʻlda yozilmaydi: u `web/index.html` (vebdan ketgan ekranlarniki — `tests/parity/reference/`) va `web/i18n-core.js` dagi SVGʼdan yasaladi va repozitoriyda turadi.
 `IconDriftTest` uni har safar qaytadan yasab solishtiradi, shuning uchun vebda ikonka oʻzgarsa, qoʻshilsa yoki oʻchirilsa, sinov yiqiladi:

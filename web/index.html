@@ -843,7 +843,7 @@ async function openFile(f, opts = {}){
   document.querySelectorAll('.editbar,.cellbar').forEach(x => x.remove());
   if (cleanup) { try { cleanup(); } catch (e) { logErr('viewer.cleanup', e); } cleanup = null; }
   if (cur && cur.url !== f.url && cur.url.startsWith('blob:') && !STACK.some(p => p.f.url === cur.url)) URL.revokeObjectURL(cur.url);          // no list to go back to needs it
-  const d = detect(f.name, f.mime);
+  const d = detect(f.name, f.mime); if (f.isCode) d.kind = d.fam = 'text';
   cur = { ...f, d, buf: null, restore: opts.restore || null, isPhoto: d.kind === 'image' }; cur.meta = metaOf(cur, []);
   noteView();
   if (f.external && !fromOutside) { fromOutside = true; if (TH) TH.sync(); }
@@ -2840,8 +2840,17 @@ function nativePlayerCard(me){
   $('#playBtn').onclick = play; $('#playDisc').onclick = play;
   return play;
 }
+/* .ts and .mts are a television recording or a camera's, and TypeScript. A stream is packets of 188 bytes (a camera's of 192), each marked with 0x47, and it may begin in the middle of one.
+   What cannot be read, or is empty, stays a video: the player says so. So does a file whose size nobody knows, for the phone would hand all of it over instead of the beginning. */
+async function isCode(me){
+  if (!(me.size > 0)) return false;
+  const b = new Uint8Array(await getHead(me, 4096));
+  const isStream = n => { for (let at = 0; at < n; at++) { let k = at; while (k < b.length && b[k] === 0x47) k += n; if (k >= b.length && b.length > 3 * n) return true; } return false; };
+  return b.length > 0 && looksText(b) && !isStream(188) && !isStream(192);
+}
 VIEW.video = async function(me){
-  if (NATIVE && NATIVE.playMedia && me.token) { nativePlayerCard(me)(); return null; }
+  if (/^m?ts$/.test(me.d.ext) && here(me, await isCode(me))) { await openFile({ ...me, isCode: true }, { child: true, restore: me.restore }); return null; }
+  if (NATIVE && NATIVE.playMedia && me.token) { const play = nativePlayerCard(me); if (!me.wasThere) play(); return null; }          // wasThere: Back from the player after Android stopped the app would lead into the player again
   vbody.innerHTML = '<div class="media"><video id="vid" controls playsinline preload="metadata"></video></div>';
   const v = $('#vid'), close = () => { v.pause(); v.removeAttribute('src'); v.load(); }; cleanup = close;
   here(me, await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('video')); v.src = me.url; }).catch(() => { throw new Error('codec'); }));
@@ -3372,6 +3381,7 @@ window.bitikRestore = json => {
   try { const res = typeof r.uri === 'string' && NATIVE ? NATIVE.openUri(r.uri) : ''; f = res ? JSON.parse(res) : null; } catch (e) { logErr('restore.openUri', e); }   // the same checks as the recent list
   if (!f || !f.url) return 'gone';
   if (r.external) f.external = true;
+  f.wasThere = true;
   const path = Array.isArray(r.path) ? r.path.filter(p => typeof p === 'string').slice(0, 8) : [];
   (async () => {
     await openFile(f);

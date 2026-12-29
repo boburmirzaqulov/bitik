@@ -958,7 +958,7 @@ bosilsa 3475 → 2398 ms, 10 soniyadan keyin 1912 → 1314 ms); hujjat bilan xot
 
 ### Media3 nega olinmadi
 
-Imzosi vaqtinchalik paketda oʻlchandi (chegara 8 000 000 bayt):
+Imzosi vaqtinchalik paketda oʻlchandi (chegara oʻshanda 8 000 000 bayt edi; pleyer bilan haqiqiy paket 8 020 982 boʻldi va chegara 8 500 000 ga koʻtarildi):
 
 | Variant | Bayt | Farq |
 |---|---|---|
@@ -979,8 +979,8 @@ Har biri alohida qoʻshiladi va oʻz sinovlari bilan keladi.
 |---|---|---|---|
 | 4.0 | Oʻrganish va topilgan xatolar, sahifaning oʻzida: 4 MB dan katta kirillcha matn, UTF-16, katta JSON tezligi; arxiv roʻyxati klaviatura va TalkBack bilan; parol maydonining nomi; parolli `.docx` va `.pptx` «buzilgan» deyilmasligi | – | yozildi |
 | 4.1 | Avval sinovlar: sintetik video, ovoz va rasm namunalari; qurilmada hozirgi pleyer, arxiv, parol va karta ssenariylari; arxiv roʻyxati va karta uchun `tests/parity` juftliklari | – | namunalar va ssenariylar yozildi (pastda); `tests/parity` juftliklari native qismlar bilan keladi: karta 4.4, roʻyxat 4.5 |
-| 4.2 | Pleyer qoidalari (`:core:rules`, Androidsiz) va boshqaruvi (`:feature:viewer`): ijro, ±10 soniya, surish, vaqt, xato; besh til, katta shrift, TalkBack | – | |
-| 4.3 | Pleyer ulanadi: `PlayerActivity` Kotlinda, oʻz yuzasi, ovoz navbati, quloqchin uzilishi, aniq surish | 4.1, 4.2 | |
+| 4.2 | Pleyer qoidalari (`:core:rules`, `player/`, Androidsiz) va boshqaruvi (`:feature:viewer`, `PlayerPanel`): ijro, ±10 soniya, surish, vaqt, xato; besh til, katta shrift, TalkBack, klaviatura. Vebda asli yoʻq: koʻrinishini `gallery` rasmlari (`PlayerSheet`), ishlashini `PlayerBehaviour`, joylashuvini `CheckPlayer` ushlaydi | – | yozildi |
+| 4.3 | Pleyer ulanadi: `PlayerActivity` Kotlinda, oʻz yuzasi, ovoz navbati, quloqchin uzilishi, aniq surish; TypeScript (`.ts`) matn boʻlib ochiladi; toʻxtatilgan ilova qaytganda video oʻzi boshlanmaydi | 4.1, 4.2 | yozildi (pastda), qurilmada hali sinalmagan |
 | 4.4 | «Hujjat oʻrnida nima turibdi» degan holat (`viewerFacts`) va native karta | 4.1 | |
 | 4.5 | Arxiv qatorlari boʻlaklab, qidiruv maʼlumot ustida; keyin native roʻyxat va yoʻl | 4.4 | |
 | 4.6 | HEIC: Android ochadi, sahifaning oʻz rasm oynasi koʻrsatadi (chimchilash, burish, kichik rasm oʻsha yerdan); ochilmasa bugungi karta | 4.1 | yozildi, emulyator va telefonda hali sinalmagan |
@@ -1003,17 +1003,30 @@ Ikki yoʻl bor edi: WebView ustida native koʻrinish yoki rasmni Android ochib, 
 - **Bir vaqtda bitta**, butun ilovada. Hujjat yopilsa yoki boshqasi ochilsa, navbatdagi qadam boshlanmaydi va xotira darrov qaytadi; Android dekoderining oʻzini toʻxtatib boʻlmaydi. Fayl navbatdan oldin, alohida oqimda oʻqiladi: javob bermaydigan bulut ilovasi boshqa rasmlarni toʻsmaydi. Fayl va navbatga birga 35 soniya, sahifada jami 45 soniya; sahifa 10 soniya oʻqimay qoʻysa ham xotira qaytadi. Osilib qolgan oʻqishlar 8 tadan oshmaydi.
 - **Karta qoladi:** Android 7–8, dekoderi yoʻq telefon, buzilgan fayl, arxiv ichidagi HEIC (uning telefonda manzili yoʻq; arxivdan saqlab olinsa, ochiladi). Ketma-ket suratlardan birinchisi koʻrinadi.
 
-**4.1 da nima bor.** `tests/device/places.test.js` bugungi holatni ushlab turadi; native qism kelganda oʻsha ssenariylar oʻzgarmay oʻtishi kerak. Faqat bugungi narsa (`MediaController` tugmalarining nomlari, ularning uch soniyada
-yoʻqolishi) bitta-ikkita yordamchi funksiyada: 4.3 da shular almashadi. Bilib qoʻyish kerak:
+**4.1 da nima bor.** `tests/device/places.test.js` bugungi holatni ushlab turadi; native qism kelganda oʻsha ssenariylar oʻzgarmay oʻtishi kerak. Tugmalarni topish bitta
+yordamchi funksiyada (`buttons`): 4.3 da u almashdi, ssenariylarning talabi oʻzgarmadi. Bilib qoʻyish kerak:
 
 - Namunalarni `tests/make_media.py` bayt-bayt yozadi: H.264 ning eng sodda koʻrinishi, `video.mp4` (2 daqiqa, 145 KB), `video.ts` (1 daqiqa), `video-kesik.mp4` (indeksi yetib kelmagan), `ovoz.wav` (5 soniya). Toʻliq kadr har 2 soniyada,
-  oradagisi «oʻzgarish yoʻq» deydi, shuning uchun aniq surish ham shularda sinaladi. Videoda ovoz yoʻq: ovoz navbati va quloqchin uchun 4.3 ga alohida namuna kerak.
+  oradagisi «oʻzgarish yoʻq» deydi, shuning uchun aniq surish ham shularda sinaladi. Videoda ovoz yoʻq; ovoz navbati uchun `video-ovoz.mp4` bor (oʻsha video, ichida jimlikdan iborat ovoz yoʻli).
 - Pleyer sensorga qarab buriladi (`fullSensor`), emulyator esa qimirlamaydi: ssenariy ekranni `wm fixed-to-user-rotation` bilan buradi.
 - Yonboshlab saqlangan rasm (EXIF 6) namunalari oldindan bor: `foto-kichik.jpg` va 27 MP li `foto-burilgan.jpg` sinov paytida chiziladi. 4.7 oʻlchovi shundan boshlanadi.
 
+**4.3 da nima bor.** `PlayerActivity` — faqat oyna (nomi, `exported=false` va `configChanges` oʻzgarmadi); `PhonePlayer` qoidalarni telefon bilan bogʻlaydi, `PhoneEngine` — `MediaPlayer`.
+
+- Fayl yuza bor payt ochiq turadi: ekrandan chiqilganda dekoder qoʻyib yuboriladi, qaytilganda fayl qayta tayyorlanadi va `Player` uni oʻz joyiga olib boradi. Burilishda hech narsa qayta ochilmaydi.
+- Aniq surish Android 8 dan (`SEEK_CLOSEST`); 7 da oldingi toʻliq kadrga boradi. Faylda surib boʻlishini ochiq API aytmaydi: javob kelmasa, `Player` toʻrt soniyadan ortiq kutmaydi.
+- Media xizmati yiqilsa (`what = 100`), bu faylning aybi emas: fayl ikki martagacha qayta ochiladi, uchinchisida xato koʻrsatiladi.
+- Ovoz navbati `onResume` da soʻraladi: Android 15 uni faqat eng ustdagi ilovaga beradi.
+- `.ts`/`.mts` ning boshidagi 4 KB oʻqiladi: 188 yoki 192 baytda takrorlanadigan `0x47` boʻlsa yoki u matnga oʻxshamasa — video, aks holda matn (`isCode`, `web/index.html`). Boʻsh yoki oʻqib boʻlmagan fayl avvalgidek pleyerga boradi.
+- Rasmni ochadigan dekoder boʻlmasa (4K HEVC, AV1), Android 8 dan boshlab `MediaPlayer` xato emas, 805 raqamli xabar beradi: pleyer buni xato deb oladi va boshqa ilovani taklif qiladi. Faqat ovozi ochilmagan video (804) ovozsiz ijro etiladi. Android 7 bunday xabar bermaydi.
+- Boshqa ilovaning faylini kutish ham, `MediaPlayer` ni qoʻyib yuborish ham alohida oqimda (`OffTheScreen.kt`): sekin bulut ilovasi Back va Home ni toʻxtatib qoʻymaydi.
+- **Yoʻqotildi: video ichidagi yashirin subtitr (CEA-608/708).** Uni `VideoView` chizardi (telefonning subtitr sozlamasi yoqilgan boʻlsa); `MediaPlayer` ning oʻzi chizmaydi, ochiq API ham bermaydi. Asosan Amerika teleyozuvlarida uchraydi.
+- Simsiz (Bluetooth) quloqchin tugmasi Android 8 dan ishlamaydi: u oynaga emas, `MediaSession` ga boradi; eski pleyerda ham shunday edi. Android 7 da u oddiy tugma boʻlib keladi va ishlaydi.
+- Oʻzgarmagan: Bitik ikonkasi bosilsa, Bitikning oʻz roʻyxatidan ochilgan pleyer yopiladi (`MainActivity` — `singleTask`), avval ham shunday edi.
+
 ### Xavflar (4-bosqich)
 
-- **Paketda 28 KB joy bor.** 4.2–4.6 birga undan oshishi mumkin (pleyer 15–30 KB, HEIC 6–12 KB, taxmin). Egasi chegarani kerak boʻlganda oshirishga ruxsat bergan; faqat haqiqiy paket oshganda oshiriladi.
+- **Paket hajmi.** Bosqich boshida 28 KB joy bor edi, 4.2–4.6 birga undan oshishi mumkin deb kutilgan (pleyer 15–30 KB, HEIC 6–12 KB, taxmin). Egasi chegarani kerak boʻlganda oshirishga ruxsat bergan; faqat haqiqiy paket oshganda oshiriladi. 4.3 dan keyin oʻlchandi: 8 008 694 bayt (+36 864); 4.6 bilan birga 8 020 982, yaʼni 20 982 bayt ortiq. Shundan keyin chegara 8 MB dan 8,5 MB ga koʻtarildi.
 - **HEIC ilovaning oʻz jarayonida ochiladi.** Hozir begona rasmni WebView ning ajratilgan jarayoni ochadi, uning dekoderlari Play orqali yangilanadi; Androidniki faqat tizim bilan. Shuning uchun native yoʻl HEIC dan boshqasiga ochilmaydi.
 - **Karta va roʻyxatning ikki nusxasi** 6-bosqichgacha turadi (`parts` uchun).
 - Pleyerning koʻrinishi yangi, solishtiradigan veb asli yoʻq: egasi koʻrib beradi.
