@@ -19,12 +19,14 @@ const OUT = path.resolve(__dirname, '..', 'out');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+/** The line to the emulator is down: it is offline, or gone from the list for a moment. The computer says so itself, before anything has reached the phone. */
+const LOST = /^(adb|error): (device offline|device '[^']*' not found|no devices\/emulators found)\s*$/m;
 function adb(args, { timeout = 60000, allowFail = false, binary = false } = {}) {
   const run = () => spawnSync('adb', args, { encoding: binary ? 'buffer' : 'utf8', timeout, maxBuffer: 256 << 20 });
   let r = run();
   // A busy emulator drops the line for a moment now and then. adb says so before it has run anything, so the same command can follow once the line is back.
-  if (!r.error && r.status !== 0 && /^(adb|error): device offline\s*$/m.test(String(r.stderr))) {
-    console.log(`# adb: the emulator was offline for a moment (${args[0]})`);
+  if (!r.error && r.status !== 0 && LOST.test(String(r.stderr))) {
+    console.log(`# adb: the emulator was away for a moment (${args[0]})`);
     spawnSync('adb', ['wait-for-device'], { timeout: 60000 });
     r = run();
   }
@@ -57,7 +59,7 @@ function install(apk, { limit = 60000, wait = 30000 } = {}) {
   for (let i = 1; ; i++) {
     const r = spawnSync('adb', ['install', '-r', apk], { encoding: 'utf8', timeout: limit, maxBuffer: 64 << 20 }), said = String(r.stderr || r.stdout || '').trim();
     if (!r.error && r.status === 0) return;
-    const hung = !!r.error && r.error.code === 'ETIMEDOUT', lost = hung || (!r.error && /^(adb|error): device offline\s*$/m.test(said));
+    const hung = !!r.error && r.error.code === 'ETIMEDOUT', lost = hung || (!r.error && LOST.test(said));
     const how = hung ? `no end within ${limit / 1000} s` : r.error ? r.error.message : `exited ${r.status}: ${said}`;
     if (!lost || i === 3) throw new Error(`adb install -r ${path.basename(apk)}: ${how}${lost ? ', three times' : ''}`);
     console.log(`# adb: an install did not arrive (${path.basename(apk)}: ${how}), once more`);
