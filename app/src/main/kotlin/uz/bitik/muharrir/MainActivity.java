@@ -72,6 +72,12 @@ public class MainActivity extends ComponentActivity {
     });
     private boolean isStarted, pageComes;
 
+    /* ---- the native bars over a document (ViewerLook, PhoneViewer); null: the page has its own ---- */
+    /** Not yet: the last part of step 3.6 turns them on (docs/native-migration.md). */
+    private static final boolean NATIVE_BARS = false;
+    volatile NativeViewer viewer;          // asked for on the bridge thread
+    final InOrder order = new InOrder(r -> { runOnUiThread(r); return kotlin.Unit.INSTANCE; });
+
     /* ---- the size of the app's text (TextSizes, web/textsize.js, docs/large-text.md) ----
        textTold: the phone's font size and the user's choice for which the page was last given its text sizes; null while no page has
        asked. Written on the bridge thread. textAsked: those for which the page has been told to ask again and has not
@@ -159,7 +165,7 @@ public class MainActivity extends ComponentActivity {
         return false;
     }
     /* edge-to-edge (required on Android 15+): the page sits between two painted strips for the system bars */
-    private FrameLayout root;
+    private BarsRoom root;
     private View statusBg, navBg;
     boolean immersive;          // full screen reading: status and navigation bars hidden
     int barTop = Color.parseColor("#E4E8E6"), barBottom = Color.parseColor("#F8F9F8");
@@ -171,7 +177,7 @@ public class MainActivity extends ComponentActivity {
         // recreated: the Word landscape toggle is not restored (the system keeps the requested orientation)
         if (state != null) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         files = new AppFiles(this);
-        root = new FrameLayout(this);
+        root = new BarsRoom(this);
         host = new WebHost(this, root);
         statusBg = new View(this);
         navBg = new View(this);
@@ -182,6 +188,7 @@ public class MainActivity extends ComponentActivity {
         setupBack();
         StoreHost.start(this);
         if (!isExternalLaunch() && HomeLook.of(this).startsNative()) startHome();
+        if (NATIVE_BARS && (home != null || isExternalLaunch() && HomeLook.of(this).isNative()) && ViewerLook.of(this).isNative()) viewer = new PhoneViewer(this, root, home != null);
         if (home == null) {
             if (host.start()) { if (!isExternalLaunch()) StoreHost.languageIsNotAsked(this); }
             else if (!isExternalLaunch()) startHome();          // the old one was chosen, and there is no WebView for it now
@@ -193,7 +200,7 @@ public class MainActivity extends ComponentActivity {
             @Override public void onLowMemory() { }
         };
         getApplicationContext().registerComponentCallbacks(textWatch);
-        textChosen = (p, key) -> { if (TextSizes.KEY.equals(key)) syncText("chosen", null); };
+        textChosen = (p, key) -> { if (TextSizes.KEY.equals(key)) syncText("chosen", null); if (viewer != null) viewer.look(); };          // the language and the theme are in there too
         TextSizes.prefs(this).registerOnSharedPreferenceChangeListener(textChosen);
         handleIntent(getIntent());
         Shown saved = readSaved(state);
@@ -216,7 +223,7 @@ public class MainActivity extends ComponentActivity {
         Log.i("Bitik", "home: native");
         ActivityManager memory = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
         if (memory != null && memory.isLowRamDevice()) warmUp.memoryIsShort();
-        root.addView(home.getView(), 1, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root.addView(home.getView(), root.indexOfChild(statusBg), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         host.setSeen(false);
         applyBarColors();
         // the first thing to be seen, then the page: making a WebView takes long
@@ -250,6 +257,7 @@ public class MainActivity extends ComponentActivity {
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
         warmUp.touched();
+        if (viewer != null) viewer.touch(e);
         return super.dispatchTouchEvent(e);
     }
 
@@ -269,6 +277,7 @@ public class MainActivity extends ComponentActivity {
         home.opening(false, false);
         home.getView().setVisibility(View.VISIBLE);
         host.setSeen(false);
+        if (viewer != null) viewer.setSeen(false);
         applyBarColors();
         home.inFront();
         if (isStarted) { pageWhenIdle(); warmUp.wanted(); }
@@ -279,6 +288,7 @@ public class MainActivity extends ComponentActivity {
         home.getView().setVisibility(View.VISIBLE);
         home.opening(true, cover);
         host.setSeen(true);          // under the home page: it is drawn, so that it can be there at once
+        if (viewer != null) viewer.setSeen(false);
         applyBarColors();
     }
 
@@ -289,6 +299,7 @@ public class MainActivity extends ComponentActivity {
             Log.i("Bitik", "home: behind the page");
             home.opening(false, false);
             home.getView().setVisibility(View.GONE);
+            if (viewer != null) viewer.setSeen(true);
             applyBarColors();
         });
     }
@@ -346,6 +357,7 @@ public class MainActivity extends ComponentActivity {
     void homeIsWanted(String undo) {
         boolean closed = front.getAt() == Front.At.PAGE;
         front.closed();
+        if (viewer != null) viewer.closed();
         if (closed) home.removedInDocument(undo);
     }
 
@@ -356,6 +368,7 @@ public class MainActivity extends ComponentActivity {
         restoring = null; restoringEditor = false;
         shown = null; onEditor = false;
         textTold = null; textAsked = null;
+        if (viewer != null) viewer.started();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         if (immersive) { immersive = false; applyImmersive(); }
@@ -426,6 +439,7 @@ public class MainActivity extends ComponentActivity {
     void pageStarted(String url) {
         shown = null;                  // a new page shows no document until it reports one
         onEditor = WebHost.isEditorUrl(url);
+        if (viewer != null) viewer.started();
         if (home != null) front.started(WebHost.isHomeUrl(url));
     }
 
@@ -435,6 +449,7 @@ public class MainActivity extends ComponentActivity {
 
     void pageReady() {
         HomeLook.of(this).pageRuns();
+        if (viewer != null) viewer.ready();
         if (host.page.getWaiting() != null) pendingRestore = null;   // a file handed over is newer than a saved one
         if (home != null) { Log.i("Bitik", "home: the page is ready" + (front.getAt() == Front.At.OPENING && !front.getNeedsPage() ? ", a file is looked up" : "")); clearedMeanwhile(); }
         if (pendingRestore != null) { deliverRestore(); return; }
@@ -655,6 +670,7 @@ public class MainActivity extends ComponentActivity {
     void themeChanged() {
         startColours();
         applyBarColors();
+        if (viewer != null) viewer.look();
     }
 
     /** Until the page says what its own are. */
@@ -692,6 +708,7 @@ public class MainActivity extends ComponentActivity {
                 }
             }
             host.setMargins(l, t, r, bt);
+            if (viewer != null) viewer.setMargins(l, t, r, bt);
             if (home != null) {
                 FrameLayout.LayoutParams hp = (FrameLayout.LayoutParams) home.getView().getLayoutParams();
                 if (hp.leftMargin != l || hp.topMargin != t || hp.rightMargin != r || hp.bottomMargin != bt) { hp.setMargins(l, t, r, bt); home.getView().setLayoutParams(hp); }
@@ -755,6 +772,7 @@ public class MainActivity extends ComponentActivity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && viewer != null) viewer.windowIsBack();
         if (hasFocus && immersive) applyImmersive();          // a dialog or another app may have brought the bars back
         if (hasFocus) syncText("focus", null);                // back from the phone's settings in a window over this one
     }
@@ -778,6 +796,7 @@ public class MainActivity extends ComponentActivity {
     private void syncText(String why, Configuration told) {
         TextSetting now = TextSizes.of(this);
         if (home != null) home.textSize(now);
+        if (viewer != null) viewer.look();
         if (!host.page.isThere()) return;
         TextSetting page = textTold;
         if (page == null) return;                              // no page has asked yet: it asks at its start
@@ -811,7 +830,7 @@ public class MainActivity extends ComponentActivity {
         if (Build.VERSION.SDK_INT >= 33) Back33.register(this, this::handleBack);   // why not here: see Back33
     }
 
-    private void handleBack() {
+    void handleBack() {
         if (home != null && front.getAt() != Front.At.PAGE) {
             if (front.getAt() == Front.At.OPENING) {
                 if (!host.page.isReady()) Log.i("Bitik", "back: the page is not ready");
@@ -823,6 +842,7 @@ public class MainActivity extends ComponentActivity {
             } else if (!home.back()) moveTaskToBack(true);
             return;
         }
+        if (viewer != null && viewer.goBack()) return;
         if (!host.page.isReady() && !onEditor) Log.i("Bitik", "back: the home page is not ready");          // the emulator tests want to know that they were quick enough
         host.page.ask("window.bitikBack ? window.bitikBack() : false", value -> {
             if ("true".equals(value)) return;
@@ -843,6 +863,7 @@ public class MainActivity extends ComponentActivity {
         super.onConfigurationChanged(c);
         startColours();
         applyBarColors();
+        if (viewer != null) viewer.look();          // the phone's dark mode
         host.page.tell("window.bitikSyncBars && window.bitikSyncBars()");
         syncText("changed", c);          // the font size may be what changed
     }
@@ -908,7 +929,24 @@ public class MainActivity extends ComponentActivity {
         } catch (Exception e) { Journal.log("copy", e); return false; }
     }
 
-    Intent chooser(Intent target, String title) {
+    void share(AppFiles.FileRef f) {
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType(f.mime);
+        i.putExtra(Intent.EXTRA_STREAM, f.uri);
+        i.setClipData(ClipData.newRawUri(f.name, f.uri));
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try { startActivity(chooser(i, I18n.t(this, "share"))); } catch (Exception e) { Toast.makeText(this, I18n.t(this, "share_fail"), Toast.LENGTH_LONG).show(); }
+    }
+
+    void openWith(AppFiles.FileRef f) {
+        Intent i = new Intent(Intent.ACTION_VIEW);
+        i.setDataAndType(f.uri, f.mime);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try { startActivity(chooser(i, I18n.t(this, "open_with"))); }
+        catch (Exception e) { Toast.makeText(this, I18n.t(this, "no_app"), Toast.LENGTH_LONG).show(); }
+    }
+
+    private Intent chooser(Intent target, String title) {
         Intent c = Intent.createChooser(target, title);
         c.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[]{new ComponentName(this, MainActivity.class), new ComponentName(this, OpenActivity.class)});
         return c;

@@ -99,15 +99,47 @@ final class Bridge {
     /** With a native home page: a document is on the page now. */
     @JavascriptInterface
     public void documentIsShown() {
-        screen.runOnUiThread(() -> { if (screen.home != null && screen.host.page.isCurrent(page)) screen.documentIsShown(); });
+        screen.order.say(() -> { if (screen.home != null && screen.host.page.isCurrent(page)) screen.documentIsShown(); });
     }
 
     /** With a native home page: the document is closed. undo: "", or the favourite that was just taken off in it, as
      *  {"r": its record, a JSON text, "i": its place in the list, "left": for how many ms "Qaytariş" is still offered}. */
     @JavascriptInterface
     public void homeIsWanted(String undo) {
-        screen.runOnUiThread(() -> { if (screen.home != null && screen.host.page.isCurrent(page)) screen.homeIsWanted(undo); });
+        screen.order.say(() -> { if (screen.home != null && screen.host.page.isCurrent(page)) screen.homeIsWanted(undo); });          // in one row with viewerFacts
     }
+
+    /* The native bars over a document (web/viewerbars.js, NativeViewer; docs/native-migration.md, "Xabarlar"). d: the number of the document that is meant. */
+
+    /** Which of them does this screen have? "all", "parts" (only the menu, the windows and the toasts) or "": the page has its own. */
+    @JavascriptInterface
+    public String nativeViewer() {
+        NativeViewer v = screen.viewer;
+        return v == null ? "" : v.getMode();
+    }
+
+    /** Everything about the document that they show, each time. */
+    @JavascriptInterface
+    public void viewerFacts(long d, String json) { NativeViewer v = screen.viewer; if (v != null) v.facts(page, d, json); }
+
+    /** moving: the counter is to be seen. */
+    @JavascriptInterface
+    public void viewerPage(long d, int no, boolean moving) { NativeViewer v = screen.viewer; if (v != null) v.page(page, d, no, moving); }
+
+    @JavascriptInterface
+    public void viewerFound(long d, int seq, String state, int at, int all) { NativeViewer v = screen.viewer; if (v != null) v.found(page, d, seq, state, at, all); }
+
+    /** An empty place of the document was tapped, once. */
+    @JavascriptInterface
+    public void viewerTap(long d) { NativeViewer v = screen.viewer; if (v != null) v.tapped(page, d); }
+
+    /** "find", "escape", "menu", "page". */
+    @JavascriptInterface
+    public void viewerKey(long d, String key) { NativeViewer v = screen.viewer; if (v != null) v.key(page, d, key); }
+
+    /** A toast: a key of the dictionary and its values as JSON; action: "" or "undo". */
+    @JavascriptInterface
+    public void viewerSay(long no, String key, String vars, String action, int ms, boolean wide) { NativeViewer v = screen.viewer; if (v != null) v.say(page, no, key, vars, action, ms, wide); }
 
     /** The page tells which document is on screen: the token of a file this screen handed out ("" for none) and,
      *  for a file inside an archive, the entry paths leading to it. The screen keeps its own address for the token,
@@ -172,27 +204,14 @@ final class Bridge {
     public void share(String token) {
         final AppFiles.FileRef f = screen.files.get(token);
         if (f == null) return;
-        screen.runOnUiThread(() -> {
-            Intent i = new Intent(Intent.ACTION_SEND);
-            i.setType(f.mime);
-            i.putExtra(Intent.EXTRA_STREAM, f.uri);
-            i.setClipData(ClipData.newRawUri(f.name, f.uri));
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            try { screen.startActivity(screen.chooser(i, I18n.t(screen, "share"))); } catch (Exception e) { Toast.makeText(screen, I18n.t(screen, "share_fail"), Toast.LENGTH_LONG).show(); }
-        });
+        screen.runOnUiThread(() -> screen.share(f));
     }
 
     @JavascriptInterface
     public void openWith(String token) {
         final AppFiles.FileRef f = screen.files.get(token);
         if (f == null) return;
-        screen.runOnUiThread(() -> {
-            Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setDataAndType(f.uri, f.mime);
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            try { screen.startActivity(screen.chooser(i, I18n.t(screen, "open_with"))); }
-            catch (Exception e) { Toast.makeText(screen, I18n.t(screen, "no_app"), Toast.LENGTH_LONG).show(); }
-        });
+        screen.runOnUiThread(() -> screen.openWith(f));
     }
 
     @JavascriptInterface

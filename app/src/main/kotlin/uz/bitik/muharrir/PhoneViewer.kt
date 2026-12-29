@@ -1,0 +1,199 @@
+package uz.bitik.muharrir
+
+import android.content.Context
+import android.content.pm.ActivityInfo
+import android.util.Log
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewTreeObserver
+import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
+import android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+import android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
+import java.util.concurrent.Executors
+import uz.bitik.data.LibraryEdits
+import uz.bitik.data.WebSetting
+import uz.bitik.i18n.Lang
+import uz.bitik.rules.viewer.Ask
+import uz.bitik.rules.viewer.Command
+import uz.bitik.rules.viewer.Odd
+import uz.bitik.rules.viewer.Viewer
+import uz.bitik.rules.viewer.ViewerFacts
+import uz.bitik.rules.viewer.ViewerState
+import uz.bitik.rules.viewer.saidOf
+import uz.bitik.viewer.ViewerPanels
+
+/**
+ * The native bars over the document of a screen: joins what :feature:viewer shows and what the rules of [Viewer] decide with the page, the files and the settings of this app.
+ *
+ * The state is there from the beginning and needs no Compose. The views ([panels]) are made later: with the WebView where every bar is native ([all]), and otherwise when the first window or
+ * toast is wanted. Whoever opens a file from Telegram, reads it and goes back never pays for Compose.
+ */
+internal class PhoneViewer(private val screen: MainActivity, private val root: BarsRoom, private val all: Boolean) : NativeViewer, Viewer.Screen<AppFiles.FileRef> {
+    private companion object { val WORK by lazy { Executors.newSingleThreadExecutor { Thread(it, "bitik-viewer").apply { isDaemon = true } } } }
+
+    private val viewer = Viewer(this, all)
+    private val order get() = screen.order
+    @Volatile private var isBroken = false
+    override val mode get() = if (isBroken) "" else if (all) "all" else "parts"
+
+    private var panels: ViewerPanels? = null
+    private var top: WebRoom? = null
+    private var bottom: BarsRoom.Low? = null
+    private var isSeen = !all          // without a home page nothing ever lies over it
+    private val margins = IntArray(4)
+
+    // ---------------------------------------------------------------- the page speaks
+
+    private fun heard(from: PageQueue.Page, what: () -> Unit) = order.say { if (screen.host.page.isCurrent(from)) what() }
+
+    override fun facts(from: PageQueue.Page, d: Long, json: String?) {
+        val facts = json?.let(ViewerFacts::read)          // here, on the page's own thread: a large workbook has a lot to say
+        order.newest { if (screen.host.page.isCurrent(from)) atOnce { viewer.facts(d, facts) } }
+    }
+    override fun page(from: PageQueue.Page, d: Long, no: Int, moving: Boolean) = heard(from) { viewer.page(d, no, moving) }
+    override fun found(from: PageQueue.Page, d: Long, seq: Int, state: String?, at: Int, all: Int) = heard(from) { viewer.found(d, seq, state.orEmpty(), at, all) }
+    override fun tapped(from: PageQueue.Page, d: Long) = heard(from) { viewer.tapped(d) }
+    override fun key(from: PageQueue.Page, d: Long, key: String?) = heard(from) { viewer.key(d, key.orEmpty()) }
+    override fun say(from: PageQueue.Page, no: Long, key: String?, vars: String?, action: String?, ms: Int, wide: Boolean) {
+        val said = saidOf(key.orEmpty(), vars.orEmpty())
+        heard(from) { viewer.say(no, said, action.orEmpty(), ms, wide) }
+    }
+
+    override fun ready() = viewer.ready()
+    override fun closed() = viewer.closed()
+    override fun started() { viewer.started(); wantsKeyboard = false }
+    override fun goBack() = viewer.back()
+
+    // ---------------------------------------------------------------- what is shown
+
+    /** One message of the page may change the state twice (another document, then what is known of it): between the two nothing is shown, or the phone's bars would come and go. */
+    private var isAtOnce = false
+    private fun atOnce(what: () -> Unit) { isAtOnce = true; try { what() } finally { isAtOnce = false }; draw() }
+
+    override fun show(state: ViewerState) { if (!isAtOnce) draw() }
+
+    /** What was drawn last. */
+    private var drawn = ViewerState()
+    private var fullWaits = false
+
+    private fun draw() {
+        val now = viewer.state
+        val isFull = now.facts?.isFull == true
+        val goesFull = all && isFull && isSeen && now.d == drawn.d && drawn.facts?.isFull == false
+        // On the way into full screen the bars stay until the page has drawn itself without the room for them; on the way back they are there at once. So nobody sees that room empty
+        if (goesFull && !fullWaits) { fullWaits = true; screen.host.whenDrawn { if (fullWaits) { fullWaits = false; put(viewer.state) } } }
+        if (!goesFull) fullWaits = false
+        put(if (goesFull) now.copy(facts = now.facts?.copy(isFull = false)) else now)
+    }
+
+    private fun put(state: ViewerState) {
+        val was = drawn
+        drawn = state
+        if (panels == null && !all && (state.window != null || state.toast != null)) make()
+        if (all) {
+            val full = state.facts?.isFull == true
+            if (screen.immersive != full) { screen.immersive = full; screen.applyImmersive() }
+            if (was.find != null && state.find == null) findIsOver()
+        }
+        // a window lies over the home page too, and a toast is counted from when it is seen
+        panels?.show(if (isSeen) state else state.copy(window = null, toast = null))
+        place()
+    }
+
+    /** Over the editor, the licences, and until the page has a document there is no bar; but under the home page one is drawn without words, so that the first document does not wait for it. */
+    private fun place() {
+        val isThere = !all || !isSeen || drawn.d != 0L
+        for (room in listOf(top, bottom)) room?.visibility = if (isThere) View.VISIBLE else View.INVISIBLE
+    }
+
+    override fun comesUp() { if (all && panels == null) make() }
+
+    private fun make() {
+        val look = ViewerLook.of(screen)
+        try {
+            look.comesUp()
+            val made = ViewerPanels(screen, viewer, all, lang())
+            val low = BarsRoom.Low(screen).apply { addView(made.bottom) }
+            val high = made.top?.let { WebRoom(screen).apply { addView(it) } }
+            panels = made; bottom = low; top = high
+            // over the WebView, which is the first, and under everything else
+            root.addView(low, 1, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            if (high != null) root.addView(high, 1, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            root.readInOrder(*listOfNotNull(high, root.getChildAt(0), low).toTypedArray())
+            (made.top ?: made.bottom).viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    (made.top ?: made.bottom).viewTreeObserver.removeOnPreDrawListener(this)
+                    root.post(look::works)
+                    return true
+                }
+            })
+            for (room in listOfNotNull(high, low)) room.setSeen(isSeen)
+            setMargins(margins[0], margins[1], margins[2], margins[3])
+            look()
+            Log.i("Bitik", "viewer: native ${if (all) "bars" else "windows"}")
+        } catch (e: Throwable) {          // Throwable: also a class that an old Android cannot load
+            Journal.log("viewer.make", e)
+            isBroken = true
+            look.broken()
+            for (room in listOfNotNull(top, bottom)) root.removeView(room)
+            panels = null; top = null; bottom = null
+            root.readInOrder()
+            if (!all) screen.recreate()          // the page has given its own windows away; the next page keeps them
+        }
+    }
+
+    override fun setSeen(on: Boolean) {
+        if (isSeen == on) return
+        isSeen = on
+        top?.setSeen(on); bottom?.setSeen(on)
+        draw()
+    }
+
+    override fun setMargins(l: Int, t: Int, r: Int, b: Int) {
+        margins[0] = l; margins[1] = t; margins[2] = r; margins[3] = b
+        fun put(room: View?, bottom: Int) {
+            val p = room?.layoutParams as? FrameLayout.LayoutParams ?: return
+            if (p.leftMargin == l && p.topMargin == t && p.rightMargin == r && p.bottomMargin == bottom) return
+            p.setMargins(l, t, r, bottom); room.layoutParams = p
+        }
+        put(top, 0); put(bottom, b)
+    }
+
+    private fun lang() = Lang.ofCode(I18n.lang(screen)) ?: Lang.UZ
+    override fun look() { panels?.look(lang(), screen.night(), TextSizes.of(screen).used) }
+
+    override fun touch(e: MotionEvent) { if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN) bottom?.secondFinger() }
+
+    // ---------------------------------------------------------------- the keyboard
+
+    /** The cell of a table is to be typed in again, but the window with the question still has the focus. */
+    private var wantsKeyboard = false
+    override fun windowIsBack() { if (wantsKeyboard) { wantsKeyboard = false; screen.host.typeInPage() } }
+
+    private fun findIsOver() {
+        // the field is gone from the bar with the next frame, and Android does not always take the keyboard away with it
+        (screen.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(root.windowToken, 0)
+        if (isSeen) screen.host.focusPage()          // + and − go to the document again
+    }
+
+    // ---------------------------------------------------------------- Viewer.Screen
+
+    override fun tell(d: Long, command: Command) {
+        val script = command.script(d)
+        if (command == Command.About) { screen.host.page.ask(script) { viewer.about(d, it) }; return }
+        if (command is Command.Answer && command.answer == Ask.Answer.EDIT) wantsKeyboard = true
+        screen.host.page.tell(script)
+    }
+
+    override fun file(token: String): AppFiles.FileRef? = screen.files.get(token)
+    override fun share(file: AppFiles.FileRef) = screen.share(file)
+    override fun openWith(file: AppFiles.FileRef) = screen.openWith(file)
+    override fun landscape(on: Boolean) { screen.requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    override fun night(on: Boolean) = WORK.execute {
+        try { if (!LibraryEdits(StoreHost.library(screen)).set(WebSetting.NIGHT_READING, if (on) "1" else "0")) Journal.note("viewer.night", "not kept", "") }
+        catch (e: Exception) { Journal.note("viewer.night", e.javaClass.name, "") }
+    }
+    override fun back() { screen.handleBack() }
+    override fun odd(what: Odd) { Journal.note("viewer", "odd ${what.name.lowercase()}", ""); Log.i("Bitik", "viewer: odd ${what.name.lowercase()}") }
+}
