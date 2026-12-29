@@ -356,7 +356,12 @@ test('the number of the page: a number, also for turning and searching, and the 
   await t.tell('row', 'rot'); await page.waitForTimeout(400); assert.equal((await t.said('viewerPage')).pop()[2], 5, 'turned, and still on that page');
   await page.waitForTimeout(400); await t.forget(); for (let i = 0; i < 12; i++) { await page.evaluate(() => { document.querySelector('#vbody').scrollTop += 2; }); await page.waitForTimeout(60); }
   await page.waitForTimeout(400); const n = (await t.said('viewerPage')).length; assert.ok(n >= 2 && n <= 6, 'again now and then, not with every step: ' + n);
-  await t.forget(); for (let i = 0; i < 2; i++) { await page.evaluate(() => { document.querySelector('#vbody').scrollTop += 2; }); await page.waitForTimeout(60); } await page.waitForTimeout(500);
+  // From rest: the last word of before may have been said 300 ms after the last step, and holds the next one back as long again. And each step is waited for until the page has heard of it: a busy
+  // machine draws no frame in 60 ms, and two steps before one frame are one.
+  await page.waitForTimeout(700); await t.forget(); await page.evaluate(async () => {
+    const box = document.querySelector('#vbody'), frame = () => new Promise(requestAnimationFrame);
+    for (let i = 0; i < 2; i++) { const heard = new Promise(r => box.addEventListener('scroll', r, { once: true })); box.scrollTop += 2; await heard; await frame(); await frame(); }
+  }); await page.waitForTimeout(500);
   assert.equal((await t.said('viewerPage')).length, 2, 'the last step is said too: the sign goes a while after that'); await t.end();
 });
 
