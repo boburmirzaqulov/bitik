@@ -297,7 +297,7 @@ table.grid td.ed{background:#FFF6CC}
 .code .src{flex:1;min-width:0;color:var(--ink)}
 .code.wrap .src{white-space:pre-wrap;overflow-wrap:anywhere}
 .code.wrap .gutter{display:none}
-.code .k{color:var(--c-key)}.code .s{color:var(--c-str)}.code .n{color:var(--c-num)}.code .l{color:var(--c-lit);font-weight:600}.code .src.js{color:var(--c-punc)}.code .t{color:var(--ink)}
+.code .k{color:var(--c-key)}.code .s{color:var(--c-str)}.code .n{color:var(--c-num)}.code .l{color:var(--c-lit);font-weight:600}.code .p{color:var(--c-punc)}
 .code .err{color:var(--danger)}
 iframe.htmlview{border:0;width:100%;height:100%;background:#fff;display:block}
 
@@ -782,7 +782,7 @@ function setMeta(me, ...more){ if (cur !== me) return; me.meta = metaOf(me, more
 function paintMeta(){ if (cur && cur.meta) $('#vMeta').textContent = cur.meta.map(inWords).join(' · '); }
 document.addEventListener('bitik:lang', paintMeta);
 const factsChanged = () => { if (BARS) BARS.changed(); };
-function loading(msg){ vbody.innerHTML = `<div class="loading"><div><span class="spin"></span>${esc(msg || 'Oçilmoqda…')}</div></div>`; }
+function loading(msg){ vbody.innerHTML = `<div class="loading" role="status"><div><span class="spin"></span>${esc(msg || 'Oçilmoqda…')}</div></div>`; }
 const FULL_LIMIT = 400 * 1024 * 1024;
 async function getHead(me, n){
   if (me.buf) return me.buf.slice(0, n);
@@ -1727,7 +1727,7 @@ VIEW.pdf = async function(me, password){
   return () => { io.disconnect(); vbody.removeEventListener('scroll', onScroll); pages.forEach(release); close(); pill.remove(); };
 };
 function askPassword(me, wrong){
-  vbody.innerHTML = `<form class="pw" id="pwForm"><b>PDF parol bilan himoyalangan</b><input id="pwIn" type="password" placeholder="Parol" autocomplete="off">${wrong ? '<span style="color:var(--danger);font-size:var(--sp13-5,13.5px)">Parol notöğri. Qayta kiriting.</span>' : ''}<button class="btn primary" type="submit">Oçiş</button></form>`;
+  vbody.innerHTML = `<form class="pw" id="pwForm"><b id="pwFor">PDF parol bilan himoyalangan</b><input id="pwIn" type="password" placeholder="Parol" aria-label="Parol" aria-describedby="pwFor${wrong ? ' pwSays" aria-invalid="true' : ''}" autocomplete="off">${wrong ? '<span id="pwSays" style="color:var(--danger);font-size:var(--sp13-5,13.5px)">Parol notöğri. Qayta kiriting.</span>' : ''}<button class="btn primary" type="submit">Oçiş</button></form>`;
   setTimeout(() => { const i = $('#pwIn'); if (i) i.focus(); }, 50);        // the prompt may be gone by then (Back, another file)
   $('#pwForm').onsubmit = async e => {
     e.preventDefault(); const pw = $('#pwIn').value; loading();
@@ -2022,6 +2022,8 @@ VIEW.docx = async function(me){
   return done;
 };
 
+/* An old Office file. A .docx or .pptx with a password is packed into one too, whole: that is not a damaged file. */
+function readOle(u8){ const cfb = XLSX.CFB.read(u8, { type: 'array' }); if (XLSX.CFB.find(cfb, 'EncryptedPackage')) throw new Error('encrypted'); return cfb; }
 /* ---------- Word 97-2003 (.doc): text from the piece table ---------- */
 VIEW.doc = async function(me){
   here(me, await needXlsx());
@@ -2031,7 +2033,7 @@ VIEW.doc = async function(me){
   const inner = sniffDoc(u8);
   if (inner) return showWordHtml(me, inner, u8);
   if (looksText(u8)) return VIEW.text(me);
-  const cfb = XLSX.CFB.read(u8, { type: 'array' });
+  const cfb = readOle(u8);
   const wdE = XLSX.CFB.find(cfb, 'WordDocument'); if (!wdE) throw new Error('not a Word file');
   const wd = new Uint8Array(wdE.content); const dv = new DataView(wd.buffer, wd.byteOffset, wd.byteLength);
   const flags = dv.getUint16(0x0A, true);
@@ -2336,6 +2338,7 @@ VIEW.odp = async function(me){
 
 /* ---------- PowerPoint (.pptx) ---------- */
 VIEW.pptx = async function(me){
+  const head = new Uint8Array(here(me, await getHead(me, 4))); if (head[0] === 0xD0 && head[1] === 0xCF) return VIEW.ppt(me);
   here(me, await zipDoc(me, true)); here(me, await need('pptx-preview.umd.js'));
   const buf = here(me, await getBuf(me));
   vbody.innerHTML = '<div class="zwrap"><div class="zin pptxhost" id="pptxHost"></div></div>';
@@ -2355,7 +2358,7 @@ VIEW.ppt = async function(me){
   here(me, await needXlsx());
   const u8 = new Uint8Array(here(me, await getBuf(me)));
   if (u8[0] === 0x50 && u8[1] === 0x4B) return VIEW.pptx(me);
-  const cfb = XLSX.CFB.read(u8, { type: 'array' });
+  const cfb = readOle(u8);
   const st = XLSX.CFB.find(cfb, 'PowerPoint Document'); if (!st) throw new Error('not a PowerPoint file');
   const b = new Uint8Array(st.content); const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const u16 = new TextDecoder('utf-16le'), l1 = new TextDecoder('windows-1252');
@@ -2609,7 +2612,7 @@ function jsonPretty(src){
   return out;
 }
 /* Each coloured word is an element, and 1 MB of JSON has hundreds of thousands of them: a phone would draw it for half a minute. So brackets, colons and commas are left to the
-   colour of the whole (.src.js), and after JSON_WORDS words the rest is plain text (.t). */
+   colour of the whole (pre.src.p), and after JSON_WORDS words the rest is plain text (span.src). */
 const JSON_WORDS = 60000;
 function jsonHighlight(s){
   const re = /("(?:[^"\\]|\\.)*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false|null)\b/g; let out = '', at = 0, n = 0, m;
@@ -2617,7 +2620,7 @@ function jsonHighlight(s){
     const [all, str, colon, num] = m;
     out += esc(s.slice(at, m.index)) + `<span class="${str ? colon ? 'k' : 's' : num ? 'n' : 'l'}">${esc(str || all)}</span>${str && colon || ''}`; at = re.lastIndex; n++;
   }
-  return out + (n < JSON_WORDS ? esc(s.slice(at)) : `<span class="t">${esc(s.slice(at))}</span>`);
+  return out + (n < JSON_WORDS ? esc(s.slice(at)) : `<span class="src">${esc(s.slice(at))}</span>`);
 }
 function detectJson(text, ext){
   const t = text.trim(); if (!t) return null;
@@ -2642,7 +2645,7 @@ VIEW.text = async function(me){
     const colours = mode === 'pretty' || js && js.mode === 'json', hl = colours ? jsonHighlight(body) : esc(body);
     const gutter = wrap ? '' : `<pre class="gutter">${Array.from({ length: lines }, (_, k) => k + 1).join('\n')}</pre>`;
     vbody.innerHTML = (cut ? '<div class="note" style="margin:8px">Fayl katta: birinçi 4 MB körsatildi.</div>' : '') + (js && js.mode === 'bad' ? `<div class="note" style="margin:8px">JSON xatosi: ${esc(js.err)}</div>` : '')
-      + ZW(`<div class="code${wrap ? ' wrap' : ''}">${gutter}<pre class="src${colours ? ' js' : ''}">${hl}</pre></div>`);
+      + ZW(`<div class="code${wrap ? ' wrap' : ''}">${gutter}<pre class="src${colours ? ' p' : ''}">${hl}</pre></div>`);
     const z = ZM ? ZM.z : 1; if (ZM) ZM.destroy(); ZM = zoomable(vbody, $('#zin'), { fluid: true, min: .5, max: 4, z });
     setMeta(me, enc, K('{n} qator', { n: lines.toLocaleString('ru-RU') }), js && js.mode === 'jsonl' ? K('{n} ta JSON yozuv', { n: js.count }) : js && js.mode === 'json' ? 'JSON' : '');
     syncFoot();
@@ -3179,7 +3182,7 @@ const sayCut = files => { if (files.cut) arcToast(K('Arxiv töliq emas: ayrim fa
 /* note: what was wrong with the last one. f: the one file it is for, when that has another password than the rest, or was the first locked one to be opened */
 function askArchivePassword(me, note, f){
   const a = me.arc || me.arcPending, turn = me.arcAsk = {}, gone = () => cur !== me || me.arcAsk !== turn;          // closed, or Back to the list
-  vbody.innerHTML = `<form class="pw" id="pwForm"><b>${esc(T('Arxiv parol bilan himoyalangan'))}</b><input id="pwIn" type="password" placeholder="${esc(T('Parol'))}" autocomplete="off">${note ? `<span style="color:var(--danger);font-size:var(--sp13-5,13.5px)">${esc(inWords(note))}</span>` : ''}<button class="btn primary" type="submit">${esc(T('Oçiş'))}</button></form>`;
+  vbody.innerHTML = `<form class="pw" id="pwForm"><b id="pwFor">${esc(T('Arxiv parol bilan himoyalangan'))}</b><input id="pwIn" type="password" placeholder="${esc(T('Parol'))}" aria-label="${esc(T('Parol'))}" aria-describedby="pwFor${note ? ' pwSays" aria-invalid="true' : ''}" autocomplete="off">${note ? `<span id="pwSays" style="color:var(--danger);font-size:var(--sp13-5,13.5px)">${esc(inWords(note))}</span>` : ''}<button class="btn primary" type="submit">${esc(T('Oçiş'))}</button></form>`;
   setTimeout(() => { const i = $('#pwIn'); if (i) i.focus(); }, 50);        // the prompt may be gone by then (Back, another file)
   $('#pwForm').onsubmit = async e => {
     e.preventDefault(); const pw = $('#pwIn').value, had = me.arc; if (!pw) return;
@@ -3230,15 +3233,16 @@ function renderArchive(me){
   for (const d of a.folder) node = node.dirs.get(d) || node;
   const total = a.files.length, bytes = a.files.reduce((s2, f) => s2 + (f.size || 0), 0);
   setMeta(me, K('{n} ta fayl', { n: total }));
-  const dirs = [...node.dirs.entries()].sort((x, y) => x[0].localeCompare(y[0], undefined, { numeric: true }));
-  const files = node.files.slice().sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
+  const by = new Intl.Collator(undefined, { numeric: true }).compare;          // the order of localeCompare, which makes one of these for every pair: 5 s for 20 000 names
+  const dirs = [...node.dirs.entries()].sort((x, y) => by(x[0], y[0])), files = node.files.slice().sort((x, y) => by(x.name, y.name));
   const crumbs = [a.name, ...a.folder].map((c, i, arr) => `<button data-up="${i}"${i === arr.length - 1 ? ' aria-current="location"' : ''}>${esc(shownName(c))}</button>`).join('<span class="sep">›</span>');
-  const rows = dirs.map(([n, d]) => `<li data-dir="${esc(n)}"><span class="tag dir">${svgI(IC.folder)}</span><div class="nm"><b>${esc(shownName(n))}</b><span>${esc(T('{n} ta fayl', { n: d.count }))}</span></div><span class="chev">${svgI(IC.chev)}</span></li>`)
-    .concat(files.map((f, i) => { const dd = detect(f.name, ''); return `<li data-file="${i}"><span class="tag" style="--fc:${famColor(dd.fam)}">${esc(tagFor(dd))}</span><div class="nm"><b>${esc(shownName(f.name))}</b><span>${[fmtSize(f.size), f.date && !isNaN(f.date) ? I18N.shortDate(f.date, true) : ''].filter(Boolean).join(' · ')}</span></div></li>`; }));
-  vbody.innerHTML = `<div class="gut"><nav class="crumbs" data-noi18n>${crumbs}</nav>${a.folder.length ? '' : `<div class="arc-sum">${esc(T('{n} ta fayl', { n: total }))} · ${fmtSize(bytes)}</div>`}<ul class="arc-list" data-noi18n>${rows.join('') || `<p class="note">${esc(T('Arxiv böş.'))}</p>`}</ul></div>`;
+  const rows = dirs.map(([n, d]) => `<li role="button" tabindex="0" data-dir="${esc(n)}"><span class="tag dir">${svgI(IC.folder)}</span><div class="nm"><b>${esc(shownName(n))}</b><span>${esc(T('{n} ta fayl', { n: d.count }))}</span></div><span class="chev">${svgI(IC.chev)}</span></li>`)
+    .concat(files.map((f, i) => { const dd = detect(f.name, ''); return `<li role="button" tabindex="0" data-file="${i}"><span class="tag" style="--fc:${famColor(dd.fam)}">${esc(tagFor(dd))}</span><div class="nm"><b>${esc(shownName(f.name))}</b><span>${[fmtSize(f.size), f.date && !isNaN(f.date) ? I18N.shortDate(f.date, true) : ''].filter(Boolean).join(' · ')}</span></div></li>`; }));
+  vbody.innerHTML = `<div class="gut"><nav class="crumbs" data-noi18n>${crumbs}</nav>${a.folder.length ? '' : `<div class="arc-sum">${esc(T('{n} ta fayl', { n: total }))} · ${fmtSize(bytes)}</div>`}<ul class="arc-list" role="group" data-noi18n>${rows.join('') || `<p class="note">${esc(T('Arxiv böş.'))}</p>`}</ul></div>`;
   vbody.scrollTop = a.scroll || 0; a.scroll = 0;
   me.arcAsk = null; if (me.arcPath) { me.arcPath = null; reportOpen(); }          // last: while the list is not there, an error still belongs to whoever asked for it
   vbody.querySelector('.crumbs').onclick = e => { const b = e.target.closest('[data-up]'); if (b && +b.dataset.up < a.folder.length + 0) { a.folder = a.folder.slice(0, +b.dataset.up); renderArchive(me); } };
+  vbody.querySelector('.arc-list').onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('li')) { e.preventDefault(); if (!e.repeat) e.target.click(); } };
   vbody.querySelector('.arc-list').onclick = async e => {
     const li = e.target.closest('li'); if (!li) return;
     if (li.dataset.dir != null) { a.folder = [...a.folder, li.dataset.dir]; renderArchive(me); return; }

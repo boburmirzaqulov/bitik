@@ -197,6 +197,7 @@ npm test
 | `tests/web/fullscreen.test.js` | Bir bosishda toʻliq ekran: panellar yashirinishi, matn joyida qolishi, ikki marta bosish/sudrash/havolalar ta'sir qilmasligi, Ortga |
 | `tests/web/lang.test.js` | Til almashganda sahifa qayta yuklanmasligi, oʻzbekcha matn aynan tiklanishi, hujjat matni oʻzgarmasligi |
 | `tests/web/text.test.js` | Matn va JSON: UTF-8, UTF-16 va Windows-1251, 4 MB dan katta faylning boshi, JSON ranglari va juda katta JSON |
+| `tests/web/places.test.js` | Hujjat oʻrnida turadiganlar: arxiv roʻyxati klaviatura va TalkBack bilan, tartibi va tezligi; parol maydoni nima deb oʻqilishi; parolli Office fayli buzilgan deyilmasligi |
 | `tests/web/zoom.test.js` | Kichraytirish fayl eni bilan cheklanishi, rezinadek tortilib qaytishi va titrash (PDF, Word, keng jadval, rasm); + − 0 tugmalari, masshtab foizi |
 | `tests/web/oldzoom.test.js` | 128 dan oldingi WebView: `zoom` ichidagi narsaning joyi ekrandagidek aytilishi; joyga qaraydigan sinovlar shu hisob bilan yana bir marta yuradi (`npm run test:oldzoom`) |
 | `tests/web/reading.test.js` | Word oʻqish rejimi: telefonda standart, tanlov va matn oʻlchami eslab qolinishi, 360 px da yon tomonga chiqmaslik (keng jadval oʻz qutisida suriladi, rasm, ustunlar, katta chekinish), oʻqiladigan shrift, kolontitullar, rejim/oʻlcham almashganda va qayta ochilganda matndagi joy, qidiruv ikki rejimda bir xil, toʻliq ekran, til, chimdish, ekran burilishi, Word-HTML .doc |

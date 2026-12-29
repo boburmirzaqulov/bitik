@@ -53,7 +53,7 @@ test('JSON: every kind of word has its colour, and nothing of the file becomes m
 
 test('JSON with hundreds of thousands of words: whole, but only its beginning in colours', { timeout: 120000 }, async () => {
   const data = Array.from({ length: 30000 }, (_, i) => ({ id: i, ok: true })), page = await show('katta.json', Buffer.from(JSON.stringify(data)));
-  const got = await page.evaluate(() => { const s = document.querySelector('pre.src'); return { spans: s.querySelectorAll('span').length, same: JSON.stringify(JSON.parse(s.textContent)), rest: getComputedStyle(s.querySelector('.t')).color === getComputedStyle(document.querySelector('#viewer')).color }; });
+  const got = await page.evaluate(() => { const s = document.querySelector('pre.src'); return { spans: s.querySelectorAll('span').length, same: JSON.stringify(JSON.parse(s.textContent)), rest: getComputedStyle(s.querySelector('span.src')).color === getComputedStyle(document.querySelector('#viewer')).color }; });
   assert.equal(got.same, JSON.stringify(data)); assert.equal(got.spans, 60001); assert.equal(got.rest, true);
   assert.deepEqual(page.errors, []); await page.context().close();
 });
