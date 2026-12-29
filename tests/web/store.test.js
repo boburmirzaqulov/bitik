@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('../lib/app');
-const { openNative, KEYS, Store } = require('../lib/native');
+const { openNative, fromMenu, leave, KEYS, Store } = require('../lib/native');
 
 let browser;
 test.before(async () => { app.requireBuild(); browser = await app.launch(); });
@@ -27,17 +27,11 @@ async function same(n, what = '') {
   return seen;
 }
 const ops = n => n.lib.calls.map(c => c[0]);
-const labels = page => page.locator('#favList .cov-n').allTextContents();
-const recents = page => page.locator('#recent .rrow').count();
-const home = async page => { while (await page.evaluate(() => !document.querySelector('#viewer').hidden)) { await page.evaluate(() => window.bitikBack()); await page.waitForTimeout(250); } };
-const syncLine = async page => {
-  if (await page.isHidden('#settings')) await page.click('#setBtn');
-  await page.click('#diagBtn');
-  await page.waitForSelector('[data-sync]:not([hidden])', { timeout: 12000 });
-  return page.textContent('[data-sync]');
-};
-const hold = async (page, sel) => { await page.locator(sel).first().dispatchEvent('contextmenu'); await page.waitForSelector('.act-sheet'); };
-const rename = async (page, name) => { await hold(page, '#favList .fav-it'); await page.click('.act-sheet [data-a="ren"]'); await page.waitForSelector('.vdlg'); await page.fill('#fnIn', name); await page.click('.vdlg [data-a="ok"]'); await page.waitForTimeout(400); };
+/* the lists as the page has them: what each favourite is called, and how many recent files there are */
+const list = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]'), k);
+const labels = async page => (await list(page, FAV)).map(f => f.title || f.name.replace(/\.pdf$/, ''));
+const recents = async page => (await list(page, RECENT)).length;
+const rename = async (page, name) => { await fromMenu(page, (await list(page, FAV))[0], 'name'); await page.waitForSelector('.vdlg'); await page.fill('#fnIn', name); await page.click('.vdlg [data-a="ok"]'); await page.waitForTimeout(400); };
 const journal = (page, w) => page.evaluate(w => BitikErr.entries().filter(o => o.w === w).map(o => [o.n, o.e, o.m]), w);
 
 /* what a user of the version before this one has on the phone; written before the page's scripts run, once */
@@ -51,18 +45,14 @@ const seed = (data, extra = {}) => `if (!localStorage.getItem('bitik.seeded')) {
 /* localStorage filled to the last unit, as the editor's draft can, except for what is there */
 const FULL = `for (let size = 1 << 22, n = 0; size; ) { try { localStorage.setItem('bitik.doc.v' + (9 + n), 'x'.repeat(size)); n++; } catch { size >>= 1; } }`;
 
-test('the first start after the update: everything is handed over in the first call, and is there from the first picture on', T, async () => {
-  // every frame from the first one on: is "open your first file" on the screen?
-  const WATCH = `window.__frames = []; requestAnimationFrame(function f() { const e = document.querySelector('#hFirst'); window.__frames.push(!!e && e.getClientRects().length > 0); if (window.__frames.length < 60) requestAnimationFrame(f); });`;
-  const n = await openNative(browser, { seed: seed(OLD, { 'bitik.theme': 'dark', 'boshqa.kalit': 'x', 'bitik.doc.v1': 'xat' }) + WATCH });
+test('the first start after the update: everything is handed over in the first call, and nothing is lost', T, async () => {
+  const n = await openNative(browser, { seed: seed(OLD, { 'bitik.theme': 'dark', 'boshqa.kalit': 'x', 'bitik.doc.v1': 'xat' }) });
   assert.equal(n.lib.calls[0][0], 'open', 'the hand-over comes before any other call'); assert.equal(ops(n).filter(o => o === 'open').length, 1);
   const said = JSON.parse(n.lib.calls[0][1]);
   assert.equal(said.lang, 'en-US'); assert.deepEqual(said.bad, {}); assert.deepEqual(said.values[FAV], [0, JSON.stringify(OLD[FAV])]);
   assert.deepEqual(Object.keys(said.values).sort(), [FAV, RECENT, POS, 'bitik.lang', 'bitik.theme'].sort(), 'only what is there, only the store\'s own keys: neither the draft nor anything else');
   assert.deepEqual(await labels(n.page), ['Yillik «hisobot» 😀', 'Hisobot 2']); assert.equal(await recents(n.page), 2);
-  const frames = await n.page.evaluate(() => window.__frames); assert.ok(frames.length > 5 && !frames.includes(true), 'for a moment Home said that there are no files: ' + frames);
   await same(n); assert.equal(await n.page.evaluate(() => document.documentElement.dataset.theme), 'dark');
-  assert.equal(await syncLine(n.page), 'Maʼlumotlar nusxasi mos: tanlanganlar 2, sönggi fayllar 2, öqiş joylari 1, boşqalar 2');
   // the next start knows the revisions, and what holds is the store's word whatever stands in localStorage without one
   await n.page.evaluate(() => { const f = document.createElement('iframe'); document.body.appendChild(f); f.contentWindow.localStorage.setItem('bitik.fav.v1', '[]'); });
   n.lib.calls.length = 0; await n.page.reload(); await n.page.waitForTimeout(500);
@@ -72,7 +62,7 @@ test('the first start after the update: everything is handed over in the first c
   await n.page.context().close();
 });
 
-test('adding, renaming, removing and restoring a favourite; opening files; the reading position; every setting', T, async () => {
+test('adding, renaming, removing and restoring a favourite; opening files; the reading position; settings', T, async () => {
   const n = await openNative(browser, { viewport: { width: 360, height: 740 } }), p = n.page, at = k => JSON.parse(n.lib.text(k));
   const key = await n.open('qidiruv.pdf', { uri: 'content://docs/pdf' });
   assert.equal(at(RECENT)[0].name, 'qidiruv.pdf');
@@ -82,20 +72,15 @@ test('adding, renaming, removing and restoring a favourite; opening files; the r
   await p.click('#moreBtn'); await p.click('.vs-row[data-row="fav"]'); await p.waitForSelector('.vdlg');
   await p.fill('#fnIn', 'Ijara şartnomasi'); await p.click('.vdlg [data-a="ok"]'); await p.waitForTimeout(400);
   assert.equal(at(FAV)[0].title, 'Ijara şartnomasi'); await same(n, 'starred');
-  await home(p); await rename(p, 'Yangi nom'); assert.equal(at(FAV)[0].title, 'Yangi nom');
+  await rename(p, 'Yangi nom'); assert.equal(at(FAV)[0].title, 'Yangi nom');
   await n.open('qidiruv.txt', { uri: 'content://docs/txt' });
-  assert.deepEqual(at(RECENT).map(r => r.name), ['qidiruv.txt', 'qidiruv.pdf']);
-  await home(p);
-  await hold(p, '#favList .fav-it'); await p.click('.act-sheet [data-a="unfav"]'); await p.waitForTimeout(500);
+  assert.deepEqual(at(RECENT).map(r => r.uri), ['content://docs/txt', 'content://docs/pdf']);
+  await fromMenu(p, at(FAV)[0], 'fav'); await p.waitForTimeout(500);
   assert.deepEqual(at(FAV), []); await same(n, 'removed');
   await p.click('.toast button'); await p.waitForTimeout(300);
   assert.equal(at(FAV)[0].title, 'Yangi nom');
-  await hold(p, '#recent .rmain'); await p.click('.act-sheet [data-a="del"]'); await p.waitForTimeout(900);
-  assert.equal(at(RECENT).length, 1); await same(n, 'taken off the list');
-  await p.click('#setBtn');
-  for (const [act, k, want] of [['#nightSw', 'bitik.night', '1'], ['#awakeSw', 'bitik.awake', '1'], ['#thumbSw', 'bitik.thumbs', '0'], ['[data-theme-opt="dark"]', 'bitik.theme', 'dark'], ['#nightSw', 'bitik.night', '0']]) {
-    await p.click(act); assert.equal(n.lib.text(k), want, k);
-  }
+  // the page's own settings: night reading in the menu, how a text is read
+  for (const [k, v] of [['bitik.night', '1'], ['bitik.readsize', '115'], ['bitik.night', '0']]) { await p.evaluate(([k, v]) => localStorage.setItem(k, v), [k, v]); assert.equal(n.lib.text(k), v, k); }
   await p.evaluate(() => I18N.setLang('ru')); assert.equal(n.lib.text('bitik.lang'), 'ru');
   await same(n, 'settings'); assert.equal(ops(n).filter(o => o === 'open').length, 1);
   assert.deepEqual(p.errors, []);
@@ -131,7 +116,7 @@ test('two pages at once, and a stale one: it takes one favourite off while anoth
   const real = n.lib.tell; n.lib.tell = async () => {};
   await n.lib.put(FAV, JSON.stringify([fav(1, 1766500000001, 'Native nom'), fav(2, 1766500000000)]));
   await q.evaluate(k => { window.__heard = []; addEventListener('storage', e => { if (e.key === k) window.__heard.push(e.newValue); }); }, FAV);
-  await q.locator('#favList .fav-it').nth(1).dispatchEvent('contextmenu'); await q.click('.act-sheet [data-a="unfav"]'); await q.waitForTimeout(700);
+  await fromMenu(q, fav(2), 'fav'); await q.waitForTimeout(700);
   assert.deepEqual(JSON.parse(n.lib.text(FAV)).map(x => x.title), ['Native nom'], 'one name, one removal: both count');
   assert.deepEqual(await labels(q), ['Native nom'], 'and the page hears what it did not know, from the answer to its own write');
   assert.deepEqual(await q.evaluate(() => window.__heard), [n.lib.text(FAV)], 'also what does not draw itself again after that write');
@@ -143,7 +128,7 @@ test('two pages at once, and a stale one: it takes one favourite off while anoth
   await q.evaluate(k => BitikStore.changed({ [k]: 1 }), FAV); assert.equal(n.lib.calls.length, calls); assert.deepEqual(await labels(q), ['Native nom']);
   // the first page undoes and stars again, and the other one follows; so do the theme and the language
   await rename(p, 'Birinçi'); await q.waitForTimeout(200); assert.deepEqual(await labels(q), ['Birinçi']);
-  await p.evaluate(() => { BitikTheme.set('dark'); I18N.setLang('en'); }); await q.waitForTimeout(200);
+  await n.lib.put('bitik.theme', 'dark'); await p.evaluate(() => I18N.setLang('en')); await q.waitForTimeout(200);
   assert.deepEqual(await q.evaluate(() => [document.documentElement.dataset.theme, I18N.lang, document.documentElement.lang]), ['dark', 'en', 'en']);
   await n.lib.put('bitik.lang', 'uz'); await p.waitForTimeout(200); assert.deepEqual([await p.evaluate(() => I18N.lang), await q.evaluate(() => I18N.lang)], ['uz', 'uz']);
   await same({ page: p, lib: n.lib });
@@ -166,7 +151,6 @@ test('a store that is not ready: the page starts from its own localStorage, and 
   const { Store } = require('../lib/native'), lib = new Store(); lib.ready = false; lib.navigator = '';
   const n = await openNative(browser, { lib, seed: seed(OLD, { 'bitik.lang': 'ru' }) }), p = n.page;
   assert.equal((await labels(p)).length, 2); assert.equal(await p.evaluate(() => I18N.lang), 'ru');
-  assert.equal(await syncLine(p), 'Не удалось проверить копию данных'); await p.click('[data-a="close"]'); await p.click('#setBack');
   await rename(p, 'Kutmasdan');
   assert.equal(JSON.parse((await raw(p))[FAV])[0].title, 'Kutmasdan', 'kept here'); assert.deepEqual(lib.calls.filter(c => c[0] === 'set' && c[1] === FAV).map(c => [JSON.parse(c[2])[0].title, JSON.parse(c[3])[0].title]), [['Yillik «hisobot» 😀', 'Kutmasdan']], 'and passed on as a difference');
   // the database opened after all, and knows of a file that this page's copy has not
@@ -204,7 +188,7 @@ test('two pages while the store is not ready, and the process ends: what each of
   await p.reload(); await p.waitForTimeout(500);
   const q = (await openNative(browser, { context: ctx, lib: n.lib })).page;
   // in turn, each page after the other has written another key (a new record: the stand-in does not merge names, the real store does)
-  await p.evaluate(x => { const k = 'bitik.fav.v1'; localStorage.setItem(k, JSON.stringify([x, ...JSON.parse(localStorage.getItem(k))])); }, fav(3, 1766500000009, 'Birinçi oynada')); await q.evaluate(() => BitikTheme.set('dark')); await p.evaluate(() => localStorage.setItem('bitik.night', '1'));
+  await p.evaluate(x => { const k = 'bitik.fav.v1'; localStorage.setItem(k, JSON.stringify([x, ...JSON.parse(localStorage.getItem(k))])); }, fav(3, 1766500000009, 'Birinçi oynada')); await q.evaluate(() => localStorage.setItem('bitik.theme', 'dark')); await p.evaluate(() => localStorage.setItem('bitik.night', '1'));
   assert.equal(JSON.parse(n.lib.text(FAV)).length, 2, 'the store has heard of nothing');
   await q.close(); n.lib.handle = real; n.lib.ready = true; await p.reload(); await p.waitForTimeout(500);
   assert.equal((await labels(p)).length, 3); assert.equal((await labels(p))[0], 'Birinçi oynada'); assert.deepEqual(['bitik.theme', 'bitik.night'].map(k => n.lib.text(k)), ['dark', '1']);
@@ -241,9 +225,8 @@ test('a bridge that throws: the app works as before, what it wrote is not lost, 
   const n = await openNative(browser, { seed: THROWS + seed(OLD) }), p = n.page;
   assert.equal(n.lib.calls.length, 0, 'the stand-in did not throw: this test would prove nothing');
   assert.equal((await labels(p))[0], 'Yillik «hisobot» 😀'); assert.equal(await recents(p), 2);
-  await p.click('#setBtn'); await p.click('#nightSw'); await p.click('#awakeSw');
+  await p.evaluate(() => { localStorage.setItem('bitik.night', '1'); localStorage.setItem('bitik.awake', '1'); });
   assert.equal((await raw(p))['bitik.night'], '1');
-  assert.equal(await syncLine(p), 'Maʼlumotlar nusxasini tekşirib bölmadi'); await p.click('[data-a="close"]');
   assert.deepEqual(await journal(p, 'bridge.store'), [[1, 'Error', '']], 'once, and the kind of the error only');
   // it works, then breaks while the page is there: what is written then is known to be newer at the next start
   await p.evaluate(() => sessionStorage.setItem('ok', '1')); await p.reload(); await p.waitForTimeout(500); await same(n);
@@ -306,13 +289,13 @@ test('the language: what the user chose, else what the Android side makes of the
 test('the language the Android side decides is the page\'s from its first picture on, in the editor and the licences too', T, async () => {
   const lib = new Store(); lib.speaks = 'uzc';
   // every frame: a word of the interface in Latin letters, where it would be in Cyrillic ones
-  const WATCH = `window.__latin = []; window.__frames = 0; (function f() { window.__frames++; const e = document.body, t = e ? e.innerText : ''; const m = t.match(/Fayl oçiş|Sozlamalar|Litsenziyalar|Saqlaş|Yangi hujjat/); if (m) window.__latin.push(m[0]); if (window.__frames < 90) requestAnimationFrame(f); })();`;
+  const WATCH = `window.__latin = []; window.__frames = 0; (function f() { window.__frames++; const e = document.body, t = e ? e.innerText : ''; const m = t.match(/Tahrirlaş|sahifa\b|Litsenziyalar|Saqlaş|Yangi hujjat/); if (m) window.__latin.push(m[0]); if (window.__frames < 90) requestAnimationFrame(f); })();`;
   const n = await openNative(browser, { lib, seed: `localStorage.removeItem('bitik.lang'); Object.defineProperty(navigator, 'language', { get: () => 'uz-UZ' });` + WATCH }), p = n.page;
-  for (const [url, word] of [['', /Файл очиш/], ['', /Файл очиш/], ['editor.html', /./], ['licenses.html', /./]]) {
-    if (url) await p.goto(app.BASE + url); else await p.reload();
+  for (const url of ['', '', 'editor.html', 'licenses.html']) {
+    if (url) await p.goto(app.BASE + url); else { await p.reload(); await n.open('qidiruv.docx'); }          // without a document that page is empty
     await p.waitForFunction(() => window.__frames > 40);
     const s = await p.evaluate(() => [document.documentElement.lang, window.__latin, document.body.innerText, localStorage.getItem('bitik.lang')]);
-    assert.deepEqual([s[0], s[1], s[3]], ['uz-Cyrl', [], null], url || 'home'); assert.match(s[2], word); assert.match(s[2], /[а-яўқғҳ]{4}/i, url);
+    assert.deepEqual([s[0], s[1], s[3]], ['uz-Cyrl', [], null], url || 'a document'); assert.match(s[2], /[а-яўқғҳ]{4}/i, url);
   }
   assert.deepEqual(p.errors, []); await p.context().close();
 });
@@ -335,39 +318,10 @@ test('the editor and the licences ask the store too; the draft and the error jou
   await p.context().close();
 });
 
-test('a plain browser: nothing is hooked, nothing is shown', T, async () => {
+test('a plain browser: nothing is hooked', T, async () => {
   const p = await app.open(browser, 'index.html', { seed: 'window.__set = Storage.prototype.setItem; window.__get = Storage.prototype.getItem;' });
   assert.deepEqual(await p.evaluate(() => [typeof window.BitikStore, Storage.prototype.setItem === window.__set, Storage.prototype.getItem === window.__get, !!document.querySelector('script[src="store.js"]')]), ['undefined', true, true, true]);
-  await p.click('#setBtn'); await p.click('#nightSw'); await p.click('#diagBtn');
-  assert.equal(await p.evaluate(() => localStorage.getItem('bitik.night')), '1'); assert.ok(await p.isHidden('[data-sync]'));
-  assert.deepEqual(p.errors, []);
-  await p.context().close();
-});
-
-test('Diagnostika: agreement, difference and no answer; every language, the copied text, tidy on a small phone', T, async () => {
-  const n = await openNative(browser, { viewport: { width: 360, height: 740 }, seed: seed(OLD) + `Object.defineProperty(window.BitikAndroid, 'copy', { value: t => { window.__copied = t; } });` }), p = n.page;
-  await syncLine(p);
-  const lines = new Set();
-  for (const [lang, want] of [['uz', /nusxasi mos: tanlanganlar 2, /], ['uzc', /^Маълумотлар нусхаси мос: танланганлар 2, /], ['kaa', /nusqası sáykes: saylanǵanlar 2, /], ['ru', /^Копия данных совпадает: избранное 2, /], ['en', /^The copy of your data is in step: favourites 2, recent files 2, reading positions 1, other \d+$/]]) {
-    await p.evaluate(l => I18N.setLang(l), lang);
-    const s = await p.textContent('[data-sync]');
-    assert.match(s, want); lines.add(s);
-    assert.ok(await p.evaluate(() => { const e = document.querySelector('[data-sync]').getBoundingClientRect(), b = document.querySelector('.diag-acts').getBoundingClientRect(); return e.left >= 0 && e.right <= innerWidth && b.bottom <= innerHeight; }), lang);
-  }
-  assert.equal(lines.size, 5);
-  await p.click('[data-a="copy"]');
-  const text = await p.evaluate(() => window.__copied);
-  assert.ok(text.endsWith(await p.textContent('[data-sync]')) && text.startsWith(await p.textContent('.diag-text')));
-  assert.ok(!/Hisobot|Yillik|content:/.test(text), 'a name in the text to hand over');
-  await p.click('[data-a="close"]'); await p.evaluate(() => I18N.setLang('uz'));
-  n.lib.onState = a => ({ ...a, differ: 2, failures: 3, favs: [2, 1] });
-  assert.equal(await syncLine(p), 'Maʼlumotlar nusxasi farq qiladi (2): tanlanganlar 1 / 2, sönggi fayllar 2 / 2, öqiş joylari 1 / 1, boşqalar 1 / 1; xatolar 3'); await p.click('[data-a="close"]');
-  n.lib.silent = true; await p.click('#diagBtn');
-  assert.ok(await p.isVisible('.diag-text')); assert.ok(await p.isHidden('[data-sync]'), 'nothing is said before it is known');
-  await p.waitForSelector('[data-sync]:not([hidden])', { timeout: 12000 });
-  assert.equal(await p.textContent('[data-sync]'), 'Maʼlumotlar nusxasini tekşirib bölmadi');
-  await p.evaluate(() => { for (const id of window.__asked) window.bitikCb(id, '{"favs":[1,1]}'); });          // an answer after all: nobody waits for it any longer
-  assert.equal(await p.textContent('[data-sync]'), 'Maʼlumotlar nusxasini tekşirib bölmadi');
+  assert.equal(await p.evaluate(() => { localStorage.setItem('bitik.night', '1'); return localStorage.getItem('bitik.night'); }), '1');
   assert.deepEqual(p.errors, []);
   await p.context().close();
 });

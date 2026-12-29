@@ -1,20 +1,22 @@
 'use strict';
 /* What the home page decides about files, written down for the Kotlin side: this runs the page's own functions, cut out
    of web/index.html and web/thumbs.js, over awkward data; :core:rules (FixtureTest.kt) must give the same answers.
+   What only the web home page had (the days, the second line, the search, the rows) comes from that page as it is kept in tests/parity/reference.
      node tests/lib/rules-fixture.js      writes tests/fixtures/rules.tsv again
    One record per line, fields separated by tabs; \t \n \r \\ \uXXXX are escaped, \N is null. The first field says what it is. */
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const cut = require('./page-source');
+const reference = require('./reference');
 const ROOT = path.join(__dirname, '..', '..');
 const FILE = path.join(ROOT, 'tests', 'fixtures', 'rules.tsv');
-const sources = () => Object.fromEntries(['index.html', 'thumbs.js', 'i18n-dict.js', 'i18n-core.js'].map(f => [f, fs.readFileSync(path.join(ROOT, 'web', f), 'utf8')]));
+const sources = () => ({ ...Object.fromEntries(['index.html', 'thumbs.js', 'i18n-dict.js', 'i18n-core.js'].map(f => [f, fs.readFileSync(path.join(ROOT, 'web', f), 'utf8')])), 'reference/index.html': reference.read('index.html') });
 const LANGS = ['uz', 'uzc', 'kaa', 'ru', 'en'];
 
 /** The page's rules in one language, with a clock that stands at `clock.now`. */
 function load(src, lang, clock) {
-  const values = new Map([['bitik.lang', lang]]), page = src['index.html'], thumbs = src['thumbs.js'];
+  const values = new Map([['bitik.lang', lang]]), page = src['index.html'], thumbs = src['thumbs.js'], old = cut.kept(page, src['reference/index.html']);
   const line = s => cut.line(page, s), block = (s, end) => cut.block(page, s, end), tline = s => cut.line(thumbs, s), tblock = s => cut.block(thumbs, s);
   const nodes = {}, node = sel => nodes[sel] || (nodes[sel] = { hidden: false, innerHTML: '', textContent: '', querySelectorAll: () => [], setAttribute() {} });
   class Now extends Date { constructor(...a) { if (a.length) super(...a); else super(clock.now); } static now() { return clock.now; } }
@@ -26,9 +28,9 @@ function load(src, lang, clock) {
     'const T = window.I18N.T, logErr = (where, e) => { throw e; }, TH = null, paintThumb = () => {}, syncHome = () => {}, NATIVE_HOME = false; let favAvail = new Map(), favOpen = false;',
     block('const FAM = {', '};'), line('const EXT ='), line('const reg ='), ...page.split('\n').filter(l => l.startsWith("reg('")), block('const MIME = [', '];'), line('const KIND_FAM ='), line('const extOf ='),
     block('function detect('), line('const tagFor ='), line('const esc ='), line('const fmtSize ='), line('const BAD ='), block('function stored('), block('function store('), line('const RKEY ='), line('const TEMP_SOURCE ='), line('const isTempFile ='), line('const loadRecent ='), line('const saveRecent ='), line('function addRecent('),
-    line('const WEEKDAYS ='), block('function dayLabel('), block('function recentMeta('), line('const thumbKey ='), line('const tint ='), line('const hhmm ='), line('const STAR_S ='), line('const WARN ='), block('function rowHtml('),
-    line("let homeQ = "), line('const nameHit ='), line('let recentShown ='), block('function renderRecent('), line('const FKEY ='), line('const loadFav ='), line('const favOf ='), line('const baseName ='), line('const shownName ='), line('const favLabel ='), line('const TITLE_MAX ='), line('const cleanTitle ='),
-    line('const GKEY ='), line('const folderOf ='), line('const FAV_FOLD ='), block('function renderFav('), line('const PKEY ='), line('const posKey ='), line('const loadPos ='), line('const NBSP ='), block('function foldText('),
+    old.line('const WEEKDAYS ='), old.block('function dayLabel('), old.block('function recentMeta('), old.line('const thumbKey ='), old.line('const tint ='), old.line('const hhmm ='), old.line('const STAR_S ='), old.line('const WARN ='), old.block('function rowHtml('),
+    old.line("let homeQ = "), old.line('const nameHit ='), old.line('let recentShown ='), old.block('function renderRecent('), line('const FKEY ='), line('const loadFav ='), line('const favOf ='), line('const baseName ='), line('const shownName ='), old.line('const favLabel ='), line('const TITLE_MAX ='), line('const cleanTitle ='),
+    line('const GKEY ='), line('const folderOf ='), old.line('const FAV_FOLD ='), old.block('function renderFav('), line('const PKEY ='), line('const posKey ='), line('const loadPos ='), line('const NBSP ='), block('function foldText('),
     // the two lines of savePos() that forget the oldest places; the rest of it measures the screen
     'function forgetPos(all){', line('  const keys = Object.keys(all);'), line('  if (keys.length > POS_MAX)'), 'return all; }',
     'const thumbs = (() => { let A = null;', tline('const MAX_N ='), tline('const GRACE ='), tline('const keyOf ='), tblock('function evict('), tblock('function allowed('),

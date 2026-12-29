@@ -191,7 +191,7 @@ test('Back goes dialog / sheet → find → full screen → document', { timeout
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(600);
   assert.equal(await isFull(page), true);
   assert.equal(await back(), true); assert.equal(await isFull(page), false);
-  assert.equal(await back(), true); assert.equal(await page.locator('#home').isVisible(), true);
+  assert.equal(await back(), true); assert.equal(await page.locator('#viewer').isHidden(), true);
   await page.context().close();
 });
 

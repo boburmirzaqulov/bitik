@@ -65,7 +65,7 @@ test('RAR5 and RAR4, files or names locked: list, folders, open, back', { timeou
     await tap(page, 'papka'); await shows(page, 'ikki.txt', 'ikkinçi fayl\n'.repeat(400));
     assert.deepEqual(await names(page), ['ikki.txt'], 'Back returns to the folder, without asking again');
     await back(page); assert.deepEqual(await names(page), ['papka', 'salom.txt']);
-    await back(page); assert.equal(await page.locator('#home').isVisible(), true);
+    await back(page); assert.equal(await page.locator('#viewer').isHidden(), true);
     quiet(page); await page.context().close();
   }
 });
@@ -130,7 +130,7 @@ test('without a password: Back while a file is unpacked ends the work, and nothi
     const [had] = await made(page), started = had + (/lib/.test(what) ? 0 : 1);
     await page.evaluate(() => { document.querySelector('.arc-list li').click(); return new Promise(ok => setTimeout(() => { window.__busy = !!document.querySelector('#vbody .loading'); window.bitikBack(); ok(); }, 5)); });
     assert.equal(await page.evaluate(() => window.__busy), true, 'it was unpacked already: the test proves nothing');
-    await page.waitForTimeout(2500); assert.deepEqual(await made(page), [started, 0], what); assert.equal(await page.locator('#home').isVisible(), true);
+    await page.waitForTimeout(2500); assert.deepEqual(await made(page), [started, 0], what); assert.equal(await page.locator('#viewer').isHidden(), true);
     quiet(page); await page.context().close();
   }
 });
@@ -582,7 +582,7 @@ test('.tar.gz: its checksum is compared before it is listed; what is healthy ope
   for (const [what, buf, seed] of [['one gzip', gz(t)], ['several in a row', Buffer.concat([gz(t.subarray(0, 700)), gz(t.subarray(700))])], ['zeros after it', Buffer.concat([gz(t), Buffer.alloc(4096)])], ['something after it', Buffer.concat([gz(t), Buffer.from('axlat')])], ['an old WebView', gz(t), old]]) {
     page = await start('x.tar.gz', buf, { seed }); assert.deepEqual(await names(page), ['a.txt', 'b.txt'], what); assert.equal(await toast(page), '', what); assert.equal(await page.textContent('#vName'), 'x.tar.gz', what);
     await tap(page, 'b.txt'); assert.equal(await app.text(page), set[1].data.replace(/\s+/g, ' ').trim(), what); assert.match(await page.textContent('#vMeta'), /x\.tar\.gz/, what);
-    await back(page); assert.deepEqual(await names(page), ['a.txt', 'b.txt'], what); await back(page); assert.equal(await page.locator('#home').isVisible(), true, what); quiet(page); await page.context().close();
+    await back(page); assert.deepEqual(await names(page), ['a.txt', 'b.txt'], what); await back(page); assert.equal(await page.locator('#viewer').isHidden(), true, what); quiet(page); await page.context().close();
   }
   // after Android stopped the app: the file in it again, and Back to the list
   page = await app.open(browser, 'index.html', { seed: PHONE.replace('maxfiy.rar', 'x.tar.gz') }); await page.route(/\/__file\//, r => r.fulfill({ status: 200, body: gz(t) }));
@@ -630,7 +630,7 @@ test('.gz and .tgz: several gzips in a row, or something after them, open; a dam
   const opens = async (what, buf, want) => {
     await page.evaluate(() => { window.__blob = null; }); await give(page, 'x.txt.gz', buf); assert.equal(await page.textContent('#vName'), 'x.txt', what); assert.match(await page.textContent('#vMeta'), /x\.txt\.gz/, what);
     assert.equal(await page.evaluate(async () => { const h = await crypto.subtle.digest('SHA-256', await window.__blob.arrayBuffer()); return Array.from(new Uint8Array(h), x => x.toString(16).padStart(2, '0')).join(''); }), sum(want), what);
-    await back(page); assert.equal(await page.locator('#home').isVisible(), true, what);
+    await back(page); assert.equal(await page.locator('#viewer').isHidden(), true, what);
   };
   await opens('one', many[2], parts[2]); await opens('several', Buffer.concat(many), all); await opens('300 in a row', Buffer.concat(blocks.map(b => gz(b))), Buffer.from(blocks.join('')));
   for (const j of junk) { await opens('one and ' + j.length + ' bytes', Buffer.concat([many[2], j]), parts[2]); await opens('several and ' + j.length + ' bytes', Buffer.concat([...many, j]), all); }
@@ -643,12 +643,12 @@ test('.gz and .tgz: several gzips in a row, or something after them, open; a dam
   const big = gz(Buffer.alloc(160 * 2 ** 20)); await give(page, 'x.txt.gz', Buffer.concat([big, big])); assert.match(await app.text(page), /Fayl juda katta/); await back(page);
   // Back while it is unpacked
   await page.setInputFiles('#fileIn', { name: 'x.txt.gz', mimeType: 'application/gzip', buffer: Buffer.concat(Array(20000).fill(gz('a'))) }); await page.waitForTimeout(150); assert.equal(await page.locator('#vbody .loading').count(), 1);
-  await page.evaluate(() => { window.bitikBack(); }); await page.waitForTimeout(1500); assert.equal(await page.locator('#home').isVisible(), true); quiet(page); await page.context().close();
+  await page.evaluate(() => { window.bitikBack(); }); await page.waitForTimeout(1500); assert.equal(await page.locator('#viewer').isHidden(), true); quiet(page); await page.context().close();
   // .tgz is .tar.gz
   const t = tar([{ name: 'a.txt', data: 'a matni' }, { name: 'b.txt', data: noise }]);
   for (const [what, b] of [['one', gz(t)], ['several', Buffer.concat([gz(t.subarray(0, 700)), gz(t.subarray(700))])], ['something after it', Buffer.concat([gz(t), Buffer.from('axlat')])]]) {
     const p = await start('x.tgz', b); assert.deepEqual(await names(p), ['a.txt', 'b.txt'], what); assert.equal(await p.textContent('#vName'), 'x.tgz', what); assert.equal(await toast(p), '', what); await shows(p, 'a.txt', 'a matni');
-    await back(p); assert.equal(await p.locator('#home').isVisible(), true, what); quiet(p); await p.context().close();
+    await back(p); assert.equal(await p.locator('#viewer').isHidden(), true, what); quiet(p); await p.context().close();
   }
   const bad = gz(t, { level: 0 }); bad[bad.indexOf('a matni')] ^= 1; const p = await start('x.tgz', bad); assert.ok((await app.text(p)).includes(BAD)); await p.context().close();
 });
@@ -741,8 +741,8 @@ test('ZIP: the comparison does not hold the page up, ends with Back, and leaves 
       assert.equal(await on(), 0); const made = await page.evaluate(() => window.__made); if (!enc) assert.equal(made, 0, 'nothing is compared before a file is opened');
       // Back while it is compared
       await page.locator('.arc-list li', { hasText: 'katta' }).click(); await page.waitForFunction(() => window.__sums === 1, null, { timeout: 60000, polling: 5 });
-      await page.evaluate(() => { window.bitikBack(); }); assert.equal(await on(), 0); assert.equal(await page.locator('#home').isVisible(), true);
-      await page.waitForTimeout(1500); assert.equal(await on(), 0); assert.equal(await page.locator('#home').isVisible(), true, 'the file came after all');
+      await page.evaluate(() => { window.bitikBack(); }); assert.equal(await on(), 0); assert.equal(await page.locator('#viewer').isHidden(), true);
+      await page.waitForTimeout(1500); assert.equal(await on(), 0); assert.equal(await page.locator('#viewer').isHidden(), true, 'the file came after all');
       // the whole way; the page goes on
       await page.setInputFiles('#fileIn', file); await page.waitForSelector(enc ? '#pwIn' : '.arc-list', { timeout: 60000 }); if (enc) await enter(page, PW);
       await page.locator('.arc-list li', { hasText: 'katta' }).click(); await page.waitForFunction(() => window.__sums === 1, null, { timeout: 60000, polling: 5 });
@@ -789,7 +789,7 @@ test('another file opened while an archive is being read, or a password tried, s
       await page.waitForTimeout(wait); await page.setInputFiles('#fileIn', txt);
       await page.waitForTimeout(3500);
       assert.equal(await page.textContent('#vName'), 'yangi.txt', what); assert.equal(await app.text(page), 'yangi fayl matni', what);
-      assert.equal(await page.evaluate(() => window.bitikBack()), true); assert.equal(await page.locator('#home').isVisible(), true, what + ': Back leads home, not into the old archive');
+      assert.equal(await page.evaluate(() => window.bitikBack()), true); assert.equal(await page.locator('#viewer').isHidden(), true, what + ': Back leads home, not into the old archive');
       if (pw) break;
       await page.setInputFiles('#fileIn', { name, mimeType: 'application/octet-stream', buffer: buf });
     }
@@ -819,7 +819,7 @@ test('the worker never outlives the archive on the screen, and endless headers d
   page = await start('b.rar', rar5([{ name: 'buzuq.txt', data: 'x'.repeat(40), pw: PW, spoil: flip }, ...files(PW)]), { seed: COUNT });
   await enter(page, PW); await tap(page, 'salom.txt'); await none(page, 'while a file is on the screen'); await back(page);
   await tap(page, 'buzuq.txt'); assert.equal(await running(page), 1);
-  await back(page); assert.equal(await page.locator('#home').isVisible(), true); await none(page, 'after the archive was closed');
+  await back(page); assert.equal(await page.locator('#viewer').isHidden(), true); await none(page, 'after the archive was closed');
   await page.context().close();
 });
 
@@ -878,7 +878,7 @@ test('ZIP: a file that is larger than the directory says is stopped where it pas
   // Back while a healthy one is unpacked
   const slow = Buffer.from(crypto.createHash('shake256', { outputLength: 20 * MB }).update('zip').digest('hex')); await give(page, 'x.zip', zip([{ name: 'katta.zzz', data: slow, deflate: true }])); await page.evaluate(() => { window.__made = 0; });
   await page.locator('.arc-list li').first().click(); await page.waitForFunction(() => window.__made > 0, null, { polling: 5 }); await page.evaluate(() => { window.bitikBack(); }); await page.waitForTimeout(100);
-  const at = await made(page); assert.ok(at < slow.length, 'it was over before Back'); await page.waitForTimeout(700); assert.equal(await made(page), at, 'it went on after Back'); assert.equal(await page.locator('#home').isVisible(), true); quiet(page); await page.context().close();
+  const at = await made(page); assert.ok(at < slow.length, 'it was over before Back'); await page.waitForTimeout(700); assert.equal(await made(page), at, 'it went on after Back'); assert.equal(await page.locator('#viewer').isHidden(), true); quiet(page); await page.context().close();
 });
 
 test('ZIP: whatever its length is written like, a healthy file opens as it went in', { timeout: 240000 }, async () => {
@@ -925,7 +925,7 @@ test('two files being unpacked at once: the end of one does not cut off the othe
     await back(page); assert.equal((await open(page))[0], list, 'the one with the list stays');
     await click(page, 'papka'); await click(page, 'katta.zzz'); await up(page); await click(page, 'boshqa.zzz');
     if (!list) assert.deepEqual(await open(page), [0, 1], 'nothing is being unpacked: the test proves nothing');
-    await up(page); assert.equal(await page.locator('#home').isVisible(), true); assert.deepEqual(await open(page), [0, 0], 'left while they were unpacked');
+    await up(page); assert.equal(await page.locator('#viewer').isHidden(), true); assert.deepEqual(await open(page), [0, 0], 'left while they were unpacked');
     await page.waitForTimeout(1500); assert.deepEqual(await open(page), [0, 0]); quiet(page); await page.context().close();
   }
 });
@@ -958,8 +958,8 @@ test('a large file: right to the last byte, and the page stays responsive', { ti
 test('Back while the password is being tried closes the archive, and nothing comes after it', { timeout: 120000 }, async () => {
   const page = await start('s.rar', rar5(files(PW), { lg2: 20 }));
   await page.fill('#pwIn', PW); await page.click('#pwForm button'); await page.waitForTimeout(30);
-  assert.equal(await back(page), true); assert.equal(await page.locator('#home').isVisible(), true);
-  await page.waitForTimeout(3000); assert.equal(await page.locator('#home').isVisible(), true);
+  assert.equal(await back(page), true); assert.equal(await page.locator('#viewer').isHidden(), true);
+  await page.waitForTimeout(3000); assert.equal(await page.locator('#viewer').isHidden(), true);
   await page.waitForFunction(() => true); assert.equal(page.workers().length, 0, 'the worker still runs');
   quiet(page); await page.context().close();
 });

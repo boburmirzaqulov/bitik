@@ -1,6 +1,6 @@
 'use strict';
-/* The text of the Diagnostika sheet, written down for the Kotlin side: this runs the page's own functions (diagText, sizeText,
-   syncText of web/index.html) over made-up phones and journals; DiagnosticsTest of :feature:home must give the same texts.
+/* The text of the Diagnostika sheet, written down for the Kotlin side: this runs the functions of the web sheet that was there before it (diagText, sizeText,
+   syncText of tests/parity/reference/index.html) over made-up phones and journals; DiagnosticsTest of :feature:home must give the same texts.
      node tests/lib/diag-fixture.js      writes tests/fixtures/diag.tsv again
    One record per line, fields separated by tabs, escaped as in rules.tsv (rules-fixture.js). First the entries of a journal ("entry", with
    the journal's name), then what is made of them ("text"), and by itself the line about the copy of the data ("copy"). */
@@ -8,14 +8,15 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const cut = require('./page-source');
+const reference = require('./reference');
 const { esc, inZone, LANGS } = require('./rules-fixture');
 const ROOT = path.join(__dirname, '..', '..');
 const FILE = path.join(ROOT, 'tests', 'fixtures', 'diag.tsv');
-const sources = () => Object.fromEntries(['index.html', 'i18n-dict.js', 'i18n-core.js'].map(f => [f, fs.readFileSync(path.join(ROOT, 'web', f), 'utf8')]));
+const sources = () => ({ ...Object.fromEntries(['index.html', 'i18n-dict.js', 'i18n-core.js'].map(f => [f, fs.readFileSync(path.join(ROOT, 'web', f), 'utf8')])), 'reference/index.html': reference.read('index.html') });
 
 /** The page's functions on this phone; what a phone says is changed through the object that is given. */
 function load(src, phone) {
-  const page = src['index.html'], block = s => cut.block(page, s);
+  const old = cut.kept(src['index.html'], src['reference/index.html']);
   class Now extends Date { constructor(...a) { if (a.length) super(...a); else super(phone.now); } static now() { return phone.now; } }
   const ctx = { navigator: { language: 'uz', userAgent: '' }, localStorage: { getItem: () => phone.lang, setItem() {} }, Date: Now,
     document: { readyState: 'loading', addEventListener() {}, createElement: () => ({}), head: { appendChild() {} }, documentElement: {} } };
@@ -26,7 +27,7 @@ function load(src, phone) {
   ctx.BitikTheme = { isDark: () => phone.dark, get mode() { return phone.theme; } };
   ctx.BitikText = { get scale() { return phone.scale; }, get phone() { return phone.phoneScale; } };
   ctx.NATIVE = { diagInfo: () => JSON.stringify({ ...phone.info, journal: phone.android }) };
-  vm.runInContext(['const T = window.I18N.T, logErr = (where, e) => { throw e; };', block('function diagText('), block('function sizeText('), block('function syncText('), 'window.api = { diagText, syncText };'].join('\n'), ctx);
+  vm.runInContext(['const T = window.I18N.T, logErr = (where, e) => { throw e; };', old.block('function diagText('), old.block('function sizeText('), old.block('function syncText('), 'window.api = { diagText, syncText };'].join('\n'), ctx);
   return ctx.api;
 }
 

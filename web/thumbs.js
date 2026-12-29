@@ -2,12 +2,10 @@
    picture of a photo in the recent list. Nothing else ever gets one: a document that is not a favourite is never
    drawn (a privacy line, not a limitation).
 
-   Contract with the home page:
-     BitikThumbs.src(key)  an <img> URL, or '' (key = name + '|' + (size || 0), the key of bitik.pos.v1)
+   The home page is native and finds them in the index (below) by name + '|' + (size || 0), the key of bitik.pos.v1. Here they are only made, and seen by the tests:
+     BitikThumbs.src(key)  an <img> URL, or ''
      BitikThumbs.key(entry) that key for a favourite or recent entry ({ name, size })
-     'bitik:thumb' on document, detail { key }: a picture appeared, changed or went away
-     localStorage 'bitik.thumbs' = '0': off (the Settings switch dispatches 'bitik:thumbs' { on }); off makes nothing,
-       answers '' and deletes everything already kept.
+     localStorage 'bitik.thumbs' = '0': off (the switch in Settings); off makes nothing, answers '' and deletes everything already kept.
    index.html hands over its data layer once (init) and calls shown() / faved() / sync() from a few one-line hooks.
 
    How a picture is made, per viewer (always the true first page: no night filter, zoom, scroll, turn or overlay):
@@ -44,8 +42,7 @@ const idle = () => new Promise(r => window.requestIdleCallback ? requestIdleCall
 const keyOf = r => r && typeof r.name === 'string' && r.name ? r.name + '|' + (r.size || 0) : '';
 
 let A = null;                        // index.html's data layer (init)
-let onPref = null;                   // the setting as last announced; null: read storage
-const on = () => { if (onPref !== null) return onPref; try { return localStorage.getItem(SKEY) !== '0'; } catch { return true; } };
+const on = () => { try { return localStorage.getItem(SKEY) !== '0'; } catch { return true; } };
 
 /* ---------- the index ---------- */
 let idx = null;                      // Android: the parsed index (null: read it again)
@@ -63,36 +60,27 @@ function writeIdx(){ try { if (Object.keys(idx).length) localStorage.setItem(IKE
 const fresh = () => { idx = null; return readIdx(); };          // another Bitik screen may have written it
 const entry = key => NAT() ? readIdx()[key] || null : mem.get(key) || null;
 const keysNow = () => NAT() ? Object.keys(readIdx()) : [...mem.keys()];
-const emit = key => { try { document.dispatchEvent(new CustomEvent('bitik:thumb', { detail: { key } })); } catch (e) { log('thumbs.event', e); } };
 
 function src(key){
   if (typeof key !== 'string' || !on()) return '';
   const e = entry(key);
   return !e ? '' : NAT() ? '/__thumb/' + e.id : e.url;
 }
-function info(key){
-  if (typeof key !== 'string' || !on()) return null;
-  const e = entry(key); return e ? { w: e.w, h: e.h, kind: e.k === 'p' ? 'photo' : 'cover' } : null;
-}
 
 function drop(keys){
-  const gone = [];
   if (NAT()) {
     const o = fresh(), ids = [];
-    for (const k of keys) if (o[k]) { ids.push(o[k].id); delete o[k]; gone.push(k); }
-    if (!gone.length) return;
+    for (const k of keys) if (o[k]) { ids.push(o[k].id); delete o[k]; }
+    if (!ids.length) return;
     writeIdx(); nat('thumbDrop', JSON.stringify(ids));
-  } else for (const k of keys) { const m = mem.get(k); if (m) { URL.revokeObjectURL(m.url); mem.delete(k); gone.push(k); } }
-  gone.forEach(emit);
+  } else for (const k of keys) { const m = mem.get(k); if (m) { URL.revokeObjectURL(m.url); mem.delete(k); } }
 }
 /* everything, the files on the phone included (the setting was switched off) */
 function clearAll(){
   cancel();
-  const keys = new Set(keysNow()); mem.forEach((m, k) => keys.add(k));
   if (NAT() || idx) { idx = Object.create(null); try { localStorage.removeItem(IKEY); } catch (e) { log('thumbs.index', e); } }
   nat('thumbClear');
   mem.forEach(m => URL.revokeObjectURL(m.url)); mem.clear();
-  keys.forEach(emit);
 }
 
 /* a JPEG or WebP no bigger than MAX_BYTES, checked by its first bytes as well as its type */
@@ -123,7 +111,6 @@ async function store(targets, blob, w, h){
       const out = evict(o); writeIdx();
       const ids = out.map(x => x[1].id); if (old) ids.push(old.id);
       if (ids.length) nat('thumbDrop', JSON.stringify(ids));
-      emit(tg.key); out.forEach(x => emit(x[0]));
     }
   } else {
     for (const tg of targets) {
@@ -131,7 +118,6 @@ async function store(targets, blob, w, h){
       mem.set(tg.key, { url: URL.createObjectURL(blob), t: Date.now(), k: tg.k, w, h });
       const o = Object.fromEntries(mem), out = evict(o);
       out.forEach(([k, e]) => { URL.revokeObjectURL(e.url); mem.delete(k); });
-      emit(tg.key); out.forEach(x => emit(x[0]));
     }
   }
   return true;
@@ -152,7 +138,7 @@ function allowed(){
   return ok;
 }
 function reconcile(){
-  if (!A || A.keptElsewhere) return;          // the native home page sees to it: it may just be offering a favourite back that this page never knew of
+  if (!A || A.keptElsewhere()) return;          // the home page sees to it: it may just be offering a favourite back that this page never knew of
   const ok = allowed(), now = Date.now();
   for (const [k, u] of grace) if (u <= now) grace.delete(k);
   const out = keysNow().filter(k => !ok.has(k) && !grace.has(k));
@@ -178,7 +164,7 @@ async function sweep(){
   for (const x of list.slice(0, 1000)) if (Array.isArray(x) && typeof x[0] === 'string' && ID_RE.test(x[0])) disk.set(x[0], +x[1] || 0);
   const o = fresh(), mine = new Set(), lost = [];
   for (const k of Object.keys(o)) { if (disk.has(o[k].id)) mine.add(o[k].id); else if (o[k].t < t - 5000) lost.push(k); }
-  if (lost.length) { lost.forEach(k => delete o[k]); writeIdx(); lost.forEach(emit); }
+  if (lost.length) { lost.forEach(k => delete o[k]); writeIdx(); }
   const orphans = [...disk].filter(([id, age]) => !mine.has(id) && age >= 60).map(x => x[0]);
   if (orphans.length) nat('thumbDrop', JSON.stringify(orphans.slice(0, 500)));
 }
@@ -473,22 +459,13 @@ function faved(fav, f){
   try { const me = A && A.cur(); if (me && f && (me === f || (me.uri && me.uri === f.uri)) && A.favOf(me)) schedule(300); } catch (e) { log('thumbs.faved', e); }
 }
 
-document.addEventListener('bitik:thumbs', e => {
-  const v = e && e.detail && e.detail.on; if (typeof v !== 'boolean') return;
-  onPref = v; if (!v) clearAll();
-});
-/* another Bitik screen (a file opened from another app has its own page) changed the setting or the index */
+/* Settings changed the setting, or another Bitik screen (a file opened from another app has its own page) the index */
 addEventListener('storage', e => {
-  if (e.key === SKEY || e.key === null) { onPref = null; if (!on()) { clearAll(); return; } }
-  if (e.key === IKEY || e.key === null) {
-    if (!NAT()) return;
-    const before = idx ? { ...idx } : null, after = fresh();
-    if (!before) return;
-    for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) if ((before[k] || {}).id !== (after[k] || {}).id) emit(k);
-  }
+  if ((e.key === SKEY || e.key === null) && !on()) { clearAll(); return; }
+  if (e.key === IKEY || e.key === null) idx = null;
 });
 
 /* _put: the tests' way in (store a picture under a key with all the checks a made one gets) */
 const _put = (key, blob, kind) => store([{ key, k: kind === 'photo' ? 'p' : 'c' }], blob, 0, 0);
-window.BitikThumbs = Object.freeze({ src, key: keyOf, info, init, shown, faved, sync, clear: clearAll, _put });
+window.BitikThumbs = Object.freeze({ src, key: keyOf, init, shown, faved, sync, clear: clearAll, _put });
 })();

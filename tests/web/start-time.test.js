@@ -100,7 +100,7 @@ test('a recent file tapped, the memory later and the frames of a scroll', async 
   assert.match(text, /In the background, memory asked for, full: memory of both, MB \| \*\*150\*\*/); assert.doesNotMatch(text, /undefined|NaN/);
 });
 
-test('the data reaches the real page through DevTools, and Home shows it after a restart', async () => {
+test('the data reaches the real page through DevTools, and is there after a restart', async () => {
   app.requireBuild();
   const port = 20000 + process.pid % 20000, browser = await chromium.launch({ args: ['--remote-debugging-port=' + port] });
   try {
@@ -109,14 +109,13 @@ test('the data reaches the real page through DevTools, and Home shows it after a
     assert.equal(await st.inPage(port, st.fillHome), 52);
     await assert.rejects(st.inPage(port, async () => { throw new Error('told'); }), /in the page: .*told/);
     await page.reload(); await page.waitForTimeout(1000);
-    const seen = await page.evaluate(() => ({ covers: document.querySelectorAll('#favList .has-img').length, rows: document.querySelectorAll('#recent .rrow').length, photos: document.querySelectorAll('#recent .has-img').length,
-      stars: document.querySelectorAll('#recent .rs').length, days: document.querySelector('#recent').innerText.includes('Bugun'), text: document.querySelector('#hMain').innerText }));
-    assert.deepEqual([seen.covers, seen.rows, seen.photos, seen.stars, seen.days], [12, 40, 8, 12, false]);
-    assert.match(seen.text, /Tanlangan 1\b[^]*Hujjat 1\.docx/);
+    // what the native home page draws from: 12 covers, 40 rows of which 8 are photos with a picture and 12 have a star, none of them today (its days would move at midnight)
+    const seen = await page.evaluate(() => { const l = k => JSON.parse(localStorage.getItem(`bitik.${k}.v1`)), pic = f => BitikThumbs.src(f.name + '|' + f.size) !== '', fav = l('fav'), recent = l('recent');
+      return [fav.filter(pic).length, recent.length, recent.filter(pic).length, recent.filter(r => fav.some(f => f.src === r.uri)).length, recent.some(r => new Date(r.t).toDateString() === new Date().toDateString())]; });
+    assert.deepEqual(seen, [12, 40, 8, 12, false]);
     assert.equal(store.size, 20, 'the page kept every picture: none was swept away at the start');
     const kb = [...store.values()].map(v => v.bytes.length / 1024);
     assert.ok(Math.min(...kb) > 3 && Math.max(...kb) < 80, `pictures as large as real ones: ${kb.map(Math.round)}`);
-    await page.screenshot({ path: path.join(process.env.SHOT || dir, 'home.png') });
     assert.deepEqual(page.errors, []);
   } finally { await browser.close(); }
 });

@@ -99,7 +99,7 @@ test('Back leaves full screen first and keeps the document open; closing the doc
   assert.equal(await page.locator('#viewer').isVisible(), true, 'Back closed the document');
   await tapMiddle(page);
   await page.evaluate(() => window.bitikBack()); await page.evaluate(() => window.bitikBack());
-  assert.equal(await page.locator('#home').isVisible(), true);
+  assert.equal(await page.locator('#viewer').isHidden(), true);
   assert.deepEqual(await immersiveCalls(page), [true, false, true, false]);
   // the next document opens with its bars
   await app.openFile(page, 'qidiruv.txt', 2000);

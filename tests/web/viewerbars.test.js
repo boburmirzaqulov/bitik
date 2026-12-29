@@ -31,7 +31,7 @@ const S = n => fs.readFileSync(app.sample(n));
 async function start(answer = "'all'", opts = {}) {
   const n = await openNative(browser, { ...opts, seed: `window.__said = []; window.__heard = [];
     for (const k of ${JSON.stringify(CALLS)}) BitikAndroid[k] = (...a) => { window.__said.push([k, ...a]); window.__heard.push([k, ...a]); if (window.__onSay) window.__onSay(k, a); };
-    BitikAndroid.nativeViewer = () => { ${answer === null ? '' : `return ${answer};`} }; BitikAndroid.nativeHome = () => ${opts.home === undefined ? answer === "'all'" : opts.home};
+    BitikAndroid.nativeViewer = () => { ${answer === null ? '' : `return ${answer};`} };
     ${opts.seed || ''}` });
   const { page } = n; page.setDefaultTimeout(8000);
   const t = { ...n, answer,
@@ -160,7 +160,7 @@ test('every key that the page can send is in the dictionary, and no finished sen
     if (made && name !== 'toast' && name !== 'arcToast') noKey.push(js.split('\n')[line - 1].trim().slice(0, 14));
   }
   assert.deepEqual(noKey, ['const metaOf ='], 'a key is written where it is used; the only other ones are the kinds of files, below');
-  assert.ok(at.size > 35, 'only ' + at.size); assert.deepEqual([...at].filter(([k]) => !KEYS.has(k)), []);
+  assert.ok(at.size > 30, 'only ' + at.size); assert.deepEqual([...at].filter(([k]) => !KEYS.has(k)), []);
   assert.deepEqual([...js.replace(/\$\{[^{}]*\}/g, '').matchAll(/\b(?:toast|setMeta)\((?:me, )?(?:T\(|`[^`]*[a-zöğşç]{4})/g)].map(m => m[0]), [], 'K(key, values), so that the native side can say it in its own language');
   const FAMILIES = [.../const FAM = \{([^]*?)\n\};/.exec(js)[1].matchAll(/name:'([^']+)'/g)].map(m => m[1]); assert.equal(FAMILIES.length, 10);
   assert.deepEqual(FAMILIES.filter(n => !KEYS.has(n)), ['Word', 'Excel', 'PowerPoint', 'PDF'].filter(n => !KEYS.has(n)));
@@ -425,7 +425,7 @@ test('night reading while the page keeps the settings itself: the command does w
 
 test('a name does not turn the direction of writing, and the file keeps it', { timeout: 60000 }, async () => {
   const name = 'hisob\u202Efdp.txt', t = await start("'none'"), { page } = t; await t.open('qidiruv.txt', { name }); assert.equal(await page.textContent('#vName'), 'hisobfdp.txt'); await page.evaluate(() => window.bitikBack());
-  assert.equal(await page.textContent('#recent .rn'), 'hisobfdp.txt'); assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('bitik.recent.v1'))[0].name), name); await page.context().close();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('bitik.recent.v1'))[0].name), name); await page.context().close();
 });
 
 test('nor does one in an archive, on the card of a file that cannot be shown, on a player or in "Fayl haqida"; the file in the archive still opens', { timeout: 60000 }, async () => {

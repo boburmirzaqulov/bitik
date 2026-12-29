@@ -120,6 +120,16 @@ class Store {
   }
 }
 
+/** Opens a document that has the address of [entry], a favourite or a recent file, and takes a row of its ⋮ menu: 'fav' (star or unstar) or 'name'. That is how this page changes
+ *  the lists; the home page is native. */
+async function fromMenu(page, entry, row) {
+  await page.evaluate(uri => window.bitikIncoming(JSON.stringify({ url: 'data:text/plain,salom', name: 'a.txt', mime: 'text/plain', size: 5, uri, token: '0123456789abcdef' })), entry.uri);
+  await page.waitForFunction(() => !document.querySelector('#viewer').hidden && !document.querySelector('#vbody .loading') && document.querySelector('#vName').textContent);
+  await page.click('#moreBtn'); await page.click(`.vs-row[data-row="${row}"]`);
+}
+/** Back until no document is on the page. */
+async function leave(page) { while (await page.evaluate(() => !document.querySelector('#viewer').hidden)) { await page.evaluate(() => window.bitikBack()); await page.waitForTimeout(250); } }
+
 /**
  * Opens index.html with the stand-in (opts as app.open, plus quiet: true to leave thumbPut unanswered).
  * Returns { page, calls, store, lib, open(file), put(id, bytes, ageS) }:
@@ -127,7 +137,7 @@ class Store {
  *   store  Map id -> { bytes, t } (what is "on disk")
  *   lib    the store of the lists and settings (class Store); opts.lib: one that is there already, opts.context: another page beside it; opts.disk: [[id, bytes, ageS]]: pictures
  *          that are on the disk before the page asks
- *   open   hands a sample file to the page as the phone would (opts: name, uri, wait); resolves with its key
+ *   open   hands a sample file to the page as the phone would (opts: name, uri, wait, external: another app sent it); resolves with its key
  *          (name|size) once the viewer has drawn it
  */
 async function openNative(browser, opts = {}) {
@@ -171,11 +181,11 @@ async function openNative(browser, opts = {}) {
   // a request of the page's script that is still being answered when the page is left can stop the browser for good: the last thing the old page does is to ask no more
   for (const go of ['reload', 'goto']) { const real = page[go].bind(page); page[go] = async (...a) => { await page.evaluate(() => { window.__leaving = true; }); return real(...a); }; }
   let n = 0;
-  async function open(file, { wait = true, name, uri } = {}) {
+  async function open(file, { wait = true, name, uri, external = false } = {}) {
     const p = app.sample(file), token = (++n).toString(16).padStart(16, '0'), nm = name || file, ext = path.extname(file).slice(1);
     files.set(token, p);
     const f = { token, name: nm, mime: MIME[ext] || 'application/octet-stream', size: fs.statSync(p).size, uri: uri || 'content://test.files/document/' + token };
-    await page.evaluate(f => { window.__natFiles[f.token] = f; window.bitikPicked(JSON.stringify({ ...f, url: '/__file/' + f.token })); }, f);
+    await page.evaluate(([f, external]) => { window.__natFiles[f.token] = f; const g = { ...f, url: '/__file/' + f.token }; if (external) window.bitikIncoming(JSON.stringify({ ...g, external })); else window.bitikPicked(JSON.stringify(g)); }, [f, external]);
     if (wait) await page.waitForFunction(() => { const v = document.querySelector('#vbody'); return v && v.firstChild && !v.querySelector('.loading') && !document.querySelector('#viewer').hidden; }, null, { timeout: 30000 });
     return f.name + '|' + f.size;
   }
@@ -184,4 +194,4 @@ async function openNative(browser, opts = {}) {
   return { page, calls, store, lib, open, put };
 }
 
-module.exports = { openNative, Store, MIME, KEYS };
+module.exports = { openNative, fromMenu, leave, Store, MIME, KEYS };

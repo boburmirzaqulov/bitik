@@ -44,7 +44,8 @@ test('dictionary: no duplicate source strings', () => {
 
 test('interface: Uzbek Cyrillic is generated from the new alphabet', () => {
   const { T } = loadI18n('uzc');
-  assert.equal(T('Sönggi fayllar'), 'Сўнгги файллар');
+  assert.equal(T('Tanlanganlar'), 'Танланганлар');
+  assert.equal(T('Qöşiş'), 'Қўшиш');
   assert.equal(T('Oçiş'), 'Очиш');
   assert.equal(T('{n} ta fayl', { n: 3 }), '3 та файл');
 });
