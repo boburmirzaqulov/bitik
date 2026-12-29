@@ -782,7 +782,7 @@ CI emulyatori (API 35, WebView 124), hech qachon qoʻshilmaydigan `claude/probe-
 | Boʻsh joydan boshlangan tegish, surish, ikki barmoq | Sahifaga toʻliq oʻtadi: toʻliq ekran almashdi, matn surildi, ikkala barmoq yoki bittasi boʻsh joyda boʻlsa ham kattalashdi |
 | Bir barmoq belgida, ikkinchisi sahifada | Kattalashmaydi (zoom 1 da qoldi), sahifa bitta barmoq bilan suriladi, belgi esa bosilgan hisoblanadi. Belgi kichik, buni qabul qilamiz; lekin ikkinchi barmoq tushsa, bosish bekor boʻlsin (3.6d) |
 | Ekran oʻquvchi | Oʻz holicha: hujjat → panel → belgi, notoʻgʻri. `setAccessibilityTraversalBefore/After` ikki usulda ham hech narsani oʻzgartirmadi. Ota koʻrinishning `addChildrenForAccessibility` i bilan: **panel → hujjat → belgi** |
-| Tab | Sahifa → panelning ikki tugmasi → belgi → yana sahifa; ortiqcha toʻxtash yoʻq |
+| Tab | Sahifa → panelning ikki tugmasi → belgi → yana sahifa; ortiqcha toʻxtash yoʻq. 3.7 da tartib toʻgʻrilandi: panel → sahifa → belgi (`BarsRoom.addFocusables`) |
 | Native maydon, klaviatura va sahifadagi belgilar | Belgilar qoladi: PDF da ham, Word da ham (502 ta); keyingisiga oʻtish va yozishda davom etish ishlaydi, klaviatura yopilmaydi |
 | Panel va sahifa bitta kadrdami | Ochilishda — ha, 8 martadan 8 tasida panelsiz sahifa koʻrinmadi. Toʻliq ekranda farq koʻpi bilan bitta rasm; «Joylashuv» dagi tartib bilan 10 martadan 10 tasida boʻsh qator koʻrinmadi |
 | Bosh sahifadan ochish | Sekinlashmadi, **tezlashdi** (pastda) |
@@ -906,6 +906,9 @@ Parol bu bosqichda yoʻq: 4-bosqich.
 Eski bosh sahifa ketgani uchun `CLAUDE.md` dagi «bosh sahifa qoidalari ikki joyda» qatori eskirdi: uni loyiha egasi oʻzgartiradi.
 
 **Oʻlchanadi:** PDFʼni bosh sahifadan ochish (`tap`, `later`) va boshqa ilovadan ochish oldingi reliz (hozir 3.14.1) bilan navbatma-navbat, har biri kamida 20 marta: mediana eskisining oʻrta yarmidan chiqmaydi; hujjat ochiq turgandagi xotira; paket hajmi.
+
+**Oʻlchandi (2026-12-29, `start-time.yml`, 3.14.1 bilan 5 aylanma, `d9ce581`):** bosh sahifa va boshqa ilovadan ochilgan PDF — farq oʻlchov shovqini ichida; bosh sahifadan bosilgan PDF tezroq (bosilgandan keyin: darrov
+bosilsa 3475 → 2398 ms, 10 soniyadan keyin 1912 → 1314 ms); hujjat bilan xotira 134 → 127 MB; paket 7,92 → 7,97 MB.
 
 ### Hali isbotlanmagani (3-bosqich)
 
