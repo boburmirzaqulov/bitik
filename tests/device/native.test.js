@@ -1,6 +1,5 @@
 'use strict';
-/* The native home page and Settings over the WebView (MainActivity, Front.kt, PhoneHome.kt): what only a phone shows of the two together, and the way to the old
-   home page and back (HomeLook.kt). Run: tests/device/run.sh native, on an emulator only. */
+/* The native home page and Settings over the WebView (MainActivity, Front.kt, PhoneHome.kt): what only a phone shows of the two together. Run: tests/device/run.sh native, on an emulator only. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -75,7 +74,7 @@ scenario('a new user chooses the language first; Back leaves and chooses nothing
   assert.ok(t.has({ contains: `Bitik ${VERSION}` }));
   await p.languageMenu();
   await p.tapOn('Settings without the menu', ui('Diagnostika'), p.isSettings);
-  await d.waitScreen('the diagnostics', s => s.has({ contains: `Bitik ${VERSION}` }) && s.has({ contains: `(API ${env.sdk})` }));
+  await d.waitScreen('the diagnostics', s => s.has({ contains: `Bitik ${VERSION}` }) && s.has({ contains: `(API ${env.sdk})` }) && s.has({ contains: 'WebView com.' }));
   d.back();
   await p.tapOn('Settings without the sheet', ui('Litsenziyalar'), s => p.isSettings(s) && !s.has({ contains: `(API ${env.sdk})` }));
   await d.waitScreen('the licences, a web page', s => s.has({ contains: 'PDF.js' }) && !s.has(ui('Diagnostika')));
@@ -159,7 +158,7 @@ scenario('memory is short: a text in the editor stays where it is; a page that s
   assert.equal(d.pidof(PKG), pid, 'the same process'); assert.equal(d.creations('MainActivity'), 1);
 });
 
-const menu = async label => { await p.tapOn('the ⋮ button', ui('Boşqa amallar')); await p.tapOn('the document menu', ui(label)); await d.waitScreen('the document menu closed: the page has heard the tap', s => !s.has(ui('Hujjat menyusi'))); };
+const menu = async label => { await p.tapOn('the ⋮ button', ui('Boşqa amallar')); await p.tapOn('the document menu', ui(label)); await d.waitScreen('the document menu closed: the page has heard the tap', s => !s.has(ui('Fayl haqida'))); };
 /** The open document becomes a favourite, under its own name. */
 async function star() {
   await menu('Tanlanganlarga qöşiş');
@@ -242,12 +241,14 @@ scenario('a file that is slow to come: Back leaves it, the home page works on, a
   const slow = async ms => { d.forceStop(CALLER_PKG); d.sh(`am start -W -n ${CALLER} --ei slow ${ms}`); await d.waitResumed(CALLER); };
   const s = await withFile(), [x1, y1, x2, y2] = row(s, 'qidiruv.pdf').bounds, at = `${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`;
   let looked = false;
-  // the list must be there already, the page not yet: some half a second, counted from the app's own word that its home page comes up and not from the start, which takes as long as the machine likes.
-  // Without -W: that waits until the screen is drawn and answers late, when half of the half second is over.
-  for (const wait of ['0.3', '0.6', '0.1', '0.8', '0.45', '1.1', '0', '0.7', '0.2', '1.4']) {
+  // The list must be there already, the page not yet: less than half a second, and where it lies differs from start to start. One tap was a matter of luck, ten starts with one each have missed it. So the row
+  // is tapped again and again, from the app's word that its home page comes up until it says that the page is ready; when one has hit, the others fall on "Opening…", where there is nothing to tap.
+  // Without -W: that waits until the screen is drawn and answers late.
+  const taps = `i=0; until logcat -d -s Bitik:I | grep -q 'home: the page is ready' || [ $i -ge 60 ]; do input tap ${at}; i=$((i+1)); done`;
+  for (let start = 0; start < 5 && !looked; start++) {
     d.forceStop(PKG); await slow(9000); d.clearLog();
-    d.sh(`${d.launchCmd(MAIN).replace(' -W', '')}; timeout 15 logcat -s -m 1 -e '^home: native$' Bitik:I > /dev/null; sleep ${wait}; input tap ${at}`);
-    try { await d.waitFor('the page to be ready before the file is there', () => notes(/^home: the page is ready, a file is looked up$/).length === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))), { timeout: 6000, interval: 300 }); looked = true; break; } catch { /* another moment */ }
+    d.sh(`${d.launchCmd(MAIN).replace(' -W', '')}; timeout 15 logcat -s -m 1 -e '^home: native$' Bitik:I > /dev/null; ${taps}`);
+    try { await d.waitFor('the page to be ready before the file is there', () => notes(/^home: the page is ready, a file is looked up$/).length === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))), { timeout: 6000, interval: 300 }); looked = true; } catch { /* another start */ }
   }
   assert.ok(looked, 'the page was never ready while the file was looked up: this scenario has shown nothing');
   d.back();
@@ -259,27 +260,6 @@ scenario('a file that is slow to come: Back leaves it, the home page works on, a
   assert.ok(!PDF(await homeAgain('the home page, when the answer has long been there')) && !PDF(t));
   await d.waitResumed(MAIN);
   await slow(0); d.launch(MAIN);
-  await open(await homeAgain());
-});
-
-/* ---- the old home page (HomeLook.kt), for one more version ---- */
-
-const chooses = async label => { await p.diagnosis(); await p.tapOn('the sheet', ui(label)); };
-const lastLook = () => notes(/^home: (native|the (old|new) one is chosen)$/).pop();
-
-scenario('"Eski boş sahifa" in Diagnostika: the old home page with the same files, now and at the next start; "Yangi boş sahifa" there leads back', async () => {
-  await withFile();
-  await chooses('Eski boş sahifa');
-  await homeAgain('the old home page with the file');
-  assert.equal(lastLook(), 'home: the old one is chosen', JSON.stringify(d.appNotes()));
-  d.forceStop(PKG); d.launch(MAIN);
-  const s = await homeAgain('the old home page at the next start');
-  assert.equal(lastLook(), 'home: the old one is chosen');
-  await open(s);
-  d.back();
-  await homeAgain('the old home page after a document');
-  await chooses('Yangi boş sahifa');
-  await d.waitFor('the native one', () => lastLook() === 'home: native' || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
   await open(await homeAgain());
 });
 
@@ -296,12 +276,13 @@ scenario('whoever hears the screen: of the page behind the home page nothing; tu
   await d.readerOn();
   const doc = await d.waitScreen('the document that came up while nobody listened', s => PDF(s) && s.has(ui('Boşqa amallar')));
   assert.ok(webs(doc) > 0 && !p.isHome(doc));
-  const more = ui('Boşqa amallar');
+  // A page of the document, and not a button of the bar: Compose lets a reader stand on its things only with touch exploration on, and then the taps of these tests would not be taps any more
+  const page = '1';
   // Back from it: whoever goes by memory, as TalkBack does, is told that it has gone, and stands on nothing of it
-  assert.equal(d.look({ stand: more }).focus, more, 'the reader stands on a button of the document');
+  assert.equal(d.look({ stand: page }).focus, page, 'the reader stands on a page of the document');
   d.back();
   const kept = await d.waitFor('the home page, in the memory of the reader', () => { const s = d.look({ kept: true }); return s && p.isHome(s) && s.onScreen(row(s, 'qidiruv.pdf')) ? s : new d.Miss(String(s)); });
-  assert.equal(webs(kept), 0, 'the document is still in its memory'); assert.notEqual(kept.focus, more, 'it still stands on the button');
+  assert.equal(webs(kept), 0, 'the document is still in its memory'); assert.notEqual(kept.focus, page, 'it still stands on the page');
   await open(await homeAgain());
   t.diagnostic(`a document says by itself: ${[...new Set(d.webSaid())].join(', ')}`);
   assert.ok(d.webSaid().length, 'a web page is never heard of: this scenario has shown nothing');
@@ -315,65 +296,43 @@ scenario('with a keyboard: round the home page, and never to the page behind it,
   await d.waitFor('the page', () => flags() || new d.Miss('none yet'));
   walk('at the start');
   await open(await homeAgain());
-  for (let i = 0; i < 3; i++) d.sh('input keyevent TAB');
   assert.equal(flags(), 'VF', 'the document has the keyboard');
+  const round = []; for (let i = 0; i < 6; i++) { d.sh('input keyevent TAB'); round.push(flags()); }
+  assert.ok(round.includes('V.') && round.includes('VF'), 'to the native bar over it and back again: ' + round);
   d.back(); await homeAgain();
   walk('after a document');
 });
 
-scenario('whoever has begun with the old home page is not asked for a language by the new one', async () => {
-  native.oldHome();
+scenario('whoever had the old home page of 3.14 has this one after the update, and nothing of that is left', async () => {
+  native.markOldHome();
   d.launch(MAIN);
-  assert.ok((await d.waitScreen('a home page', s => p.isHome(s) || p.isAsking(s))).has(ui('Birinçi faylni oçing')), 'the welcome of the old one, which has no question');
-  assert.deepEqual(notes(/^home: native$/), []);
-  await chooses('Yangi boş sahifa');
-  await d.waitFor('the native one', () => lastLook() === 'home: native' || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
-  assert.ok(p.isHome(await d.waitScreen('the native home page', s => p.isHome(s) || p.isAsking(s))), 'asked after all');
+  await d.waitScreen('the native home page, or its question', s => p.isHome(s) || p.isAsking(s));
+  assert.equal(notes(/^home: native$/).length, 1);
+  assert.deepEqual(native.marks(), []);
 });
 
 /* `am crash` throws on the app's main thread: for the app that is what a mistake in the first drawing is. By the number of the process: a name
    also means the WebView's own process, which has the app's package, and on CI that was once the one that crashed. */
 const CRASH = `am crash $(pidof ${PKG})`;
-scenario('the native home page crashes as it comes up: the next start has the old one and says why in Diagnostika', async () => {
+scenario('the home page crashes as it comes up: nothing starts it again by itself, the next tap on the icon does, and Diagnostika says what it was', async () => {
+  const failed = () => notes(/^home: failed as it came up$/).length;
   await withFile();
   d.forceStop(PKG);
   d.sh(`${d.launchCmd(MAIN)}; ${CRASH}`);
-  await d.waitFor('the crash to be noted', () => notes(/^home: failed as it came up, the old one is next$/).length === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
+  await d.waitFor('the crash to be noted', () => failed() === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
+  await d.sleep(5000);
+  assert.equal(failed(), 1, 'it went on by itself, round and round');
   d.forceStop(PKG);
   assert.equal(d.readLog().split('\n').filter(l => l.includes(`Process: ${PKG}, PID`)).length, 1, 'one crash');
   d.clearLog();                           // any other one is found at the end, as in every scenario
+  // the way in that needs no home page
+  d.sendFromCaller('qidiruv.pdf');
+  await d.waitScreen('a file from another app', PDF);
+  d.back(); await d.waitResumed(CALLER);
   d.launch(MAIN);
-  await homeAgain('the old home page with the file');
-  assert.deepEqual(notes(/^home: native$/), []);
+  await homeAgain('the home page with the file');
   await p.diagnosis();
   await d.waitScreen('the journal\'s line', s => s.has({ contains: 'the native home page failed as it came up' }));
-  await p.tapOn('the sheet', ui('Yangi boş sahifa'));
-  await d.waitFor('the native one', () => lastLook() === 'home: native' || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
-  await homeAgain();
-});
-
-/* The page is made when the native one has been drawn, so whoever is new, or comes from 3.13, has no page that has ever run when that fails. */
-scenario('the native home page crashes at the very first start: the next one has the old one, and it stays when its page runs', async () => {
-  const pageRan = () => /page\.runs/.test(d.sh(`su 0 ls /data/data/${PKG}/no_backup`, { allowFail: true }));
-  for (let i = 0; ; i++) {
-    d.sh(`${d.launchCmd(MAIN)}; ${CRASH}`);
-    await d.waitFor('the crash to be noted', () => notes(/^home: failed as it came up, the old one is next$/).length === 1 || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
-    d.forceStop(PKG);
-    if (!pageRan()) break;
-    assert.ok(i < 3, 'the page was always quicker than the crash: this scenario has shown nothing');
-    d.sh(`pm clear ${PKG}`); d.clearLog();
-  }
-  d.clearLog();
-  for (const start of ['next', 'one after it']) {
-    d.launch(MAIN);
-    assert.ok((await d.waitScreen(`a home page at the ${start}`, s => p.isHome(s) || p.isAsking(s))).has(ui('Birinçi faylni oçing')), 'the welcome of the old one, which has no question');
-    await d.waitFor('its page to be noted', () => pageRan() || new d.Miss('not yet'));
-    d.forceStop(PKG);
-  }
-  assert.deepEqual(notes(/^home: native$/), []);
-  d.launch(MAIN);
-  await chooses('Yangi boş sahifa');
-  await d.waitFor('the native one', () => lastLook() === 'home: native' || new d.Miss(JSON.stringify(d.appNotes().slice(-6))));
 });
 
 /* ---- no WebView: Android has none for a while when it updates it, and none at all when somebody has turned it off ---- */

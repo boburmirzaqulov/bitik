@@ -101,6 +101,8 @@ jobs:
       # the phone's font size, and at 100, 130 and 200 % on two phones of 3 and 3.25 px per dp. Without the options (100 and 130 % at
       # 2.625 px per dp) it is the quick run for a desk.
       - name: Every native piece looks like its web piece
+        env:
+          PARITY_BROWSERS: 2          # nobody else needs this machine; with one it would take longer than the job may
         run: node tests/parity/run.js --large-text --phone
 
       - uses: actions/upload-artifact@v4
@@ -248,8 +250,8 @@ jobs:
 
       # The Kotlin modules' own tests: the words and the rules of the lists equal the web side's, the design tokens equal the CSS, the
       # native store maps every record the page writes.
-      - name: Unit tests (i18n, rules, design, data, the home page, the app's text sizes)
-        run: ./gradlew --console=plain :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :feature:home:testDebugUnitTest :app:testDebugUnitTest
+      - name: Unit tests (i18n, rules, design, data, the home page, the viewer, the app's text sizes)
+        run: ./gradlew --console=plain :core:i18n:test :core:rules:test :core:design:testDebugUnitTest :core:data:testDebugUnitTest :feature:home:testDebugUnitTest :feature:viewer:testDebugUnitTest :app:testDebugUnitTest
 
       # The pictures of the design system in the repository are what the code draws today: all of them are deleted and
       # drawn again here (no device). Afterwards git must see no difference: no picture changed, none missing (a

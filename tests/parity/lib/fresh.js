@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { blank } = require('../../lib/blank');
 const ROOT = path.join(__dirname, '..', '..', '..');
 
 function filesUnder(p) {
@@ -18,8 +19,8 @@ function hashOf(places, root = ROOT) {
   if (!n) throw new Error('nothing to hash: ' + places.join(', '));
   return h.digest('hex').slice(0, 16);
 }
-/* what a web capture depends on: the page, the fonts and the capture tools themselves */
-const WEB = ['web', 'version.properties', 'tests/lib', 'tests/fixtures/font-scale.json', 'tests/parity/capture.js', 'tests/parity/lib/sheet.js', 'tests/parity/lib/png.js', 'tests/parity/fonts'];
+/* what a web capture depends on: the page, the frozen one, the fonts and the capture tools themselves */
+const WEB = ['web', 'tools/blank_comments.py', 'version.properties', 'tests/lib', 'tests/fixtures/font-scale.json', 'tests/parity/capture.js', 'tests/parity/lib/sheet.js', 'tests/parity/lib/png.js', 'tests/parity/fonts', 'tests/parity/reference'];
 /* what a native render depends on: the previews and every module a preview may use */
 const nativePlaces = root => ['gallery/src/main', 'gallery/src/screenshotTest', 'gallery/build.gradle.kts', 'gradle/libs.versions.toml',
   ...['core', 'feature'].filter(d => fs.existsSync(path.join(root, d))).flatMap(d => fs.readdirSync(path.join(root, d)).sort().flatMap(m => [`${d}/${m}/src/main`, `${d}/${m}/build.gradle.kts`]))];
@@ -43,11 +44,13 @@ function staleNative(file, root = ROOT) {
   if (!fs.existsSync(file)) return 'nobody knows what the native pictures were made from';
   return JSON.parse(fs.readFileSync(file, 'utf8')).sources === nativeHash(root) ? null : 'the previews or the design system have changed since the native pictures were rendered';
 }
-/** Whether assets/ was built from the present web/: the build only adds the version and the security policy to index.html. */
+/** Whether assets/ was built from the present web/. The build takes the comments out (tools/blank_comments.py, asked here too) and adds the version and the
+    security policy; blanks are not compared where it does. A change of a comment alone changes no asset, so it does not count. */
 function assetsMatchWeb(assets, root = ROOT) {
   const read = f => fs.readFileSync(f, 'utf8'), version = /VERSION_NAME=(\S+)/.exec(read(path.join(root, 'version.properties')))[1], bare = s => s.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/__VERSION__/g, version).replace(/\s+/g, '');
-  const web = f => read(path.join(root, 'web', f)), built = f => read(path.join(assets, f));
-  return bare(web('index.html')) === bare(built('index.html')) && bare(web('errlog.js')) === bare(built('errlog.js')) && ['theme.js', 'textsize.js', 'thumbs.js', 'safe.js'].every(f => web(f) === built(f)) && bare(web('i18n-dict.js') + web('i18n-core.js')) === bare(built('i18n.js'));
+  const names = ['index.html', 'errlog.js', 'theme.js', 'textsize.js', 'thumbs.js', 'viewerbars.js', 'safe.js', 'i18n-dict.js', 'i18n-core.js'], bared = blank(Object.fromEntries(names.map(f => [f, read(path.join(root, 'web', f))])));
+  const web = f => bared[f], built = f => read(path.join(assets, f));
+  return bare(web('index.html')) === bare(built('index.html')) && bare(web('errlog.js')) === bare(built('errlog.js')) && ['theme.js', 'textsize.js', 'thumbs.js', 'viewerbars.js', 'safe.js'].every(f => web(f) === built(f)) && bare(web('i18n-dict.js') + web('i18n-core.js')) === bare(built('i18n.js'));
 }
 
 module.exports = { ROOT, hashOf, webHash, nativeHash, fileHash, writeStamp, staleNative, assetsMatchWeb };

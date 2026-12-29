@@ -1,5 +1,5 @@
-// Made from the web app's SVG (web/index.html, web/i18n-core.js). Do not edit: IconDriftTest compares this file with the
-// web and says how to renew it. Names are in WebIconNames.kt of the tests.
+// Made from the web app's SVG (web/index.html, tests/parity/reference/index.html, web/i18n-core.js).
+// Do not edit: IconDriftTest compares this file with them and says how to renew it. Names are in WebIconNames.kt of the tests.
 package uz.bitik.design.icons
 
 import androidx.compose.ui.graphics.Color

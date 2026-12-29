@@ -85,7 +85,7 @@ test('closing a photo while it is still being prepared leaves nothing behind', {
   await page.waitForTimeout(80);
   await page.evaluate(() => window.bitikBack());
   await page.waitForTimeout(2500);
-  assert.equal(await page.locator('#home').isVisible(), true);
+  assert.equal(await page.locator('#viewer').isHidden(), true);
   assert.equal(await page.locator('#stage').count(), 0, 'the photo appeared after it was closed');
   // the next file opens normally
   await page.setInputFiles('#fileIn', app.sample('qidiruv.txt'));

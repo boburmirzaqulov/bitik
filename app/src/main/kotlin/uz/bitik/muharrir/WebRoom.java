@@ -12,11 +12,11 @@ import android.widget.FrameLayout;
 import java.util.ArrayList;
 
 /**
- * Where the WebView stands. With a native home page in front the page behind it is covered and still visible for Android: a WebView that is INVISIBLE
+ * Where the WebView stands, or the bars over it. With a native home page in front the page behind it is covered and still visible for Android: a WebView that is INVISIBLE
  * draws nothing in advance, and the first document was a second later for it. So here everything else is kept from it while it is behind: the finger, the
  * keyboard, and whoever reads the screen out. Not with importantForAccessibility: a service may ask for what is not important too.
  */
-final class WebRoom extends FrameLayout {
+class WebRoom extends FrameLayout {
     private boolean seen = true;
 
     WebRoom(Context context) { super(context); }

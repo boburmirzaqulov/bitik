@@ -126,7 +126,7 @@ test('every font size in the sources follows the phone, or is the content of a d
   FIXED.forEach(([f, l], i) => { if (!used.has(i)) problems.push(`FIXED: ${f}: ${l}: not in the source any more`); });
   assert.deepEqual(problems, []);
   const n = SOURCES.reduce((n, f) => n + (read(f).match(/var\(--sp/g) || []).length, 0);
-  assert.ok(n > 120, `only ${n} sizes were found: does the test still read the sources?`);
+  assert.ok(n > 100, `only ${n} sizes were found: does the test still read the sources?`);
 });
 
 test('the guard notices a font size that bypasses the mechanism, wherever it is written', () => {
@@ -286,26 +286,6 @@ async function assertSizes(page, what, scales = [1.3, 2], android) {
   assert.ok(n.interface > 0, what + ': no text of the interface');
   return n;
 }
-
-const LISTS = `localStorage.getItem('bitik.recent.v1') || localStorage.setItem('bitik.recent.v1', JSON.stringify([1, 2, 3].map(i => ({ uri: 'content://com.android.providers.downloads.documents/document/' + i, name: ['Ijara.pdf', 'Ariza.docx', 'Hisobot.xlsx'][i - 1], size: 1000 * i, t: Date.now() - i * 4e7 }))));
-  localStorage.getItem('bitik.fav.v1') || localStorage.setItem('bitik.fav.v1', JSON.stringify([1, 2, 3, 4, 5].map(i => ({ id: 'f' + i, uri: 'content://uz.bitik.muharrir.fav/' + i, name: 'Tanlangan ' + i + '.pdf', size: 1, t: i }))));`;
-
-test('home, Settings, menus and dialogs: every text is as large as Android makes it, on every Android', T, async () => {
-  const page = await L.openAt(browser, 'index.html', 1, { ...PHONE, seed: LISTS });
-  for (const [android, scales] of [[15, [.8, .85, 1.1, 1.15, 1.3, 1.5, 1.8, 2]], [14, [1.1, 1.3, 2]], [13, [.85, 1.1, 1.3, 2]]]) await assertSizes(page, 'home, Android ' + android, scales, android);
-  await page.locator('#recent .rmain').first().dispatchEvent('contextmenu'); await page.waitForSelector('.act-sheet');
-  await assertSizes(page, 'the sheet of a file');
-  await page.keyboard.press('Escape');
-  await page.click('#setBtn');
-  await assertSizes(page, 'Settings', [.85, 1.3, 2]);
-  await page.click('#langRow'); await page.waitForSelector('.bk-langmenu');
-  await assertSizes(page, 'the language menu');
-  await page.keyboard.press('Escape');
-  await page.click('#diagBtn'); await page.waitForSelector('.dlg.diag');
-  await assertSizes(page, 'Diagnostika');
-  assert.deepEqual(page.errors, []);
-  await page.context().close();
-});
 
 test('the editor: the toolbar follows on every tab, the page being written does not', T, async () => {
   const page = await L.openAt(browser, 'editor.html', 1, PHONE);
@@ -697,24 +677,6 @@ test('a saved file is the same at 200 % as at 100 %: .docx entry by entry, .html
   assert.ok(Object.values(xlsx).some(x => x.includes('Yangi qiymat')), Object.keys(xlsx).join());
 });
 
-/* ================= Diagnostika ================= */
-
-test('Diagnostika says how large the text is, in every language, and copies it', T, async () => {
-  const want = { uz: ['Şrift ölçami: 130%', 'Şrift ölçami: 200% (telefon sozlamasida 250%)'], uzc: ['Шрифт ўлчами: 130%', 'Шрифт ўлчами: 200% (телефон созламасида 250%)'], kaa: ['Shrift ólshemi: 130%', 'Shrift ólshemi: 200% (telefon sazlawlarında 250%)'],
-    ru: ['Размер шрифта: 130%', 'Размер шрифта: 200% (в настройках телефона 250%)'], en: ['Font size: 130%', 'Font size: 200% (the phone is set to 250%)'] };
-  for (const [lang, [plain, beyond]] of Object.entries(want)) {
-    const page = await L.openAt(browser, 'index.html', 1.3, { ...PHONE, lang, seed: 'window.__copied = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => k === "copy" ? s => window.__copied.push(s) : () => k === "hasNewHome" || undefined });' });
-    await page.click('#setBtn'); await page.click('#diagBtn'); await page.waitForSelector('.diag-text');
-    const lines = async () => (await page.textContent('.diag-text')).split('\n');
-    assert.ok((await lines()).includes(plain), lang + ': ' + (await lines()).slice(0, 8).join(' | '));
-    await L.setPhone(page, 2, { phone: 2.5 });
-    assert.ok((await lines()).includes(beyond), `${lang}, changed while the sheet is open: ` + (await lines()).slice(0, 8).join(' | '));
-    await page.click('[data-a="copy"]');
-    assert.ok((await page.evaluate(() => window.__copied[0])).split('\n').includes(beyond), lang + ': not in the copied text');
-    await page.context().close();
-  }
-});
-
 /* ================= 4. the judge ================= */
 
 const PIECE = `<div id="probe" style="position:fixed;inset:0;z-index:99;background:#fff;color:#000;overflow:hidden;font-size:var(--sp15,15px);padding:10px">HERE</div>`;
@@ -767,7 +729,7 @@ test('the judge says nothing about a sound screen, nor about what was so at 100 
     'a name with "…"': '<div style="width:120px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Hisobot</div>',
     'a name with "…" at 100 % too, in a card that cuts': '<div style="overflow:hidden;width:200px"><div style="display:flex;align-items:center"><span style="min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Ijara shartnomasi 2026-yil yanvar.pdf</span><button style="flex:none;font:inherit;min-height:44px">Oçiş</button></div></div>',
     'a name of two lines, the rest cut': '<div style="overflow:hidden;width:150px"><div style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;height:2.5em;line-height:1.25;overflow:hidden">Ijara shartnomasi 2026-yil yanvar oyi uçun</div></div>',
-    'a label for screen readers': '<span style="position:absolute;width:1px;height:1px;overflow:hidden">Boşqa amallar uçun bosib turing</span><b>Matn</b>',
+    'a label for screen readers': '<span style="position:absolute;width:1px;height:1px;overflow:hidden">Tanlanganlardan olib taşlaş</span><b>Matn</b>',
     'damage of 100 %': '<div style="height:8px;overflow:hidden;font-size:15px">Kesilgan</div>',
     'a sheet that is closed: put away under the screen by a transform': '<b>Matn</b><div style="position:absolute;left:0;right:0;bottom:0;transform:translateY(100%);background:#eee;padding:12px"><button style="font:inherit;min-height:44px">Yopiş</button><p style="margin:0">Yopiq varaqning matni</p></div>',
     'a tag that lies on a cover picture at 100 % too': `<div style="position:relative;width:120px"><img style="display:block;width:120px;height:80px" src="${DOT}" alt=""><span style="position:absolute;left:6px;bottom:6px;background:#fff">PDF</span></div>`,
@@ -784,7 +746,7 @@ test('the judge says nothing about a sound screen, nor about what was so at 100 
   assert.match((await judge(sound['a name with "…"'].replace('120px', '70px'))).look.join(), /^shortened: "Hisobot"/, 'a text that is shortened now is listed for a person');
   assert.deepEqual((await judge('<div style="height:20px;overflow:hidden">Kesilgan</div>', { ignore: [/Kesilgan/] })).problems, []);
   const page = await L.openAt(browser, 'index.html', 1, PHONE);
-  await assert.rejects(L.checkScreen(page, '#nowhere'), /nothing at #nowhere/); await assert.rejects(L.checkScreen(page, '#settings'), /not on the screen/);
+  await assert.rejects(L.checkScreen(page, '#nowhere'), /nothing at #nowhere/); await assert.rejects(L.checkScreen(page, '#viewer'), /not on the screen/);
   await page.context().close();
 });
 test('assertScreen fails with a list of what is wrong, and leaves the page at the font size it had', T, async () => {

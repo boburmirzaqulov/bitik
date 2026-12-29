@@ -35,14 +35,17 @@ android {
 }
 
 // All previews are drawn in one process, which keeps much of what it drew: the pieces that LargeTextCheck lays out at once do not go into the
-// usual 512 MB, and with 1536 it reached 1450 (270 previews more, tried once, ended it with an OutOfMemoryError).
-tasks.withType<Test>().configureEach { maxHeapSize = "2g" }
+// usual 512 MB, and with 1536 it reached 1450. With the last pieces of the viewer, 1500 previews, 2 GB ended in an OutOfMemoryError; with 3 GB it
+// comes to 2.8 and the process to 7.5 GB in all. Much further it cannot go on a machine of 16: then the parity previews and the checks need a
+// process each (`--tests 'uz.bitik.gallery.parity.*'`).
+tasks.withType<Test>().configureEach { maxHeapSize = "3g" }
 
 java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
 
 dependencies {
     implementation(project(":core:design"))
     implementation(project(":feature:home"))    // whole screens
+    implementation(project(":feature:viewer"))  // the viewer's, without a document
     implementation(project(":core:i18n"))       // previews show the app's own words in every language
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

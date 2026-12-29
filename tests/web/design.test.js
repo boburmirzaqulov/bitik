@@ -1,5 +1,6 @@
 'use strict';
-/* The native design system (core/design) against the real browser: lines of text must be as wide and as tall in Compose as
+/* The native design system (core/design) against the real browser. A text of the home page or of Settings, which are native only, is measured on the
+   page as it was when it had them (tests/parity/reference), every other one on the page of today: lines of text must be as wide and as tall in Compose as
    the web app's own CSS makes them, borders as thin, shadows as dark, and pressed elements the same colour. The Compose side is the committed pictures of the gallery module
    (:gallery:updateDebugScreenshotTestDefaultTestSuite draws them again); the values of the tokens are compared with the
    CSS by CssDriftTest in core/design, not here. */
@@ -9,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 const app = require('../lib/app');
+const reference = require('../lib/reference');
 
 const GALLERY = path.join(__dirname, '..', '..', 'gallery', 'src');
 const DPR = 2.625;                                   // 420 dpi, the density of the pictures
@@ -26,19 +28,24 @@ const ELEMENTS = {
 /* the ones whose CSS has no line height */
 const NORMAL = new Set(['pdfPageNumber', 'viewerMeta', 'archiveMeta', 'fine', 'small', 'secondary', 'facts', 'body', 'viewerTitle', 'large', 'buttonPrimary', 'dialogTitle', 'field', 'settingsTitle']);
 
-let browser, page;
+/* styles whose element today's page does not have any more; a test below holds this list to the page */
+const OLD = new Set(['bodyStrong', 'coverName', 'homeTitle', 'fineNumeric', 'coverTag', 'firstRunHint', 'fine', 'secondary', 'settingsTitle']);
+
+let browser, page, old;
 before(async () => {
   app.requireBuild();
   /* A real scale factor, as on a phone, not Playwright's deviceScaleFactor: with that emulation Chromium rounds borders and
      the font's ascent and descent in CSS px and scales the result (a 16 px line is 52.5 device pixels instead of 50). */
   browser = await chromium.launch({ args: [...app.phoneArgs(DPR), '--window-size=1000,1700'] });   // unhinted letters too: lib/app.js
-  const context = await browser.newContext({ viewport: null });
+  const open = async frozen => { const context = await browser.newContext({ viewport: null });
   await context.route(/^https:\/\/appassets\.androidplatform\.net\//, route => {
-    const u = new URL(route.request().url());
+    const u = new URL(route.request().url()), was = frozen ? reference.serve(u.pathname) : null;
+    if (was !== null) return route.fulfill({ status: 200, body: was, contentType: /\.js$/.test(u.pathname) ? 'text/javascript' : 'text/html; charset=utf-8' });
     fs.readFile(path.join(app.ASSETS, u.pathname), (err, body) => err ? route.fulfill({ status: 404, body: '' })
       : route.fulfill({ status: 200, body, contentType: { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' }[path.extname(u.pathname)] || 'application/octet-stream' }));
   });
-  page = await app.open(browser, 'index.html', { context });
+  return app.open(browser, 'index.html', { context }); };
+  old = await open(true); page = await open(false);
   assert.equal(await page.evaluate(() => devicePixelRatio), DPR);
 });
 after(async () => { if (browser) await browser.close(); });
@@ -59,7 +66,7 @@ function kotlinList(name) {
 
 /* lays every string out in every element (a chain of tags and classes) inside the app's own page: width of the text or
    height of the lines, in CSS px */
-const onTheWeb = (strings, elements, what) => page.evaluate(async ([strings, elements, what]) => {
+const measure = (page, strings, elements, what) => page.evaluate(async ([strings, elements, what]) => {
   await Promise.all([...document.fonts].filter(f => /Golos/.test(f.family)).map(f => f.load()));
   const out = [];
   for (const chain of elements) for (const s of strings) {
@@ -83,6 +90,8 @@ const onTheWeb = (strings, elements, what) => page.evaluate(async ([strings, ele
   }
   return out;
 }, [strings, elements, what]);
+/** The same for styles, each on the page that has its element. */
+async function onTheWeb(strings, styles, what) { const out = []; for (const s of styles) out.push(...await measure(OLD.has(s) ? old : page, strings, [ELEMENTS[s]], what)); return out; }
 /* the lengths of the black bars in a picture, in device pixels: 8 dp high, one every 16 dp from 4 dp */
 const bars = (file, preview, n) => page.evaluate(async ([png, n, dpr]) => {
   const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode();
@@ -91,9 +100,15 @@ const bars = (file, preview, n) => page.evaluate(async ([png, n, dpr]) => {
   return Array.from({ length: n }, (_, k) => { const d = x.getImageData(0, Math.round((8 + 16 * k) * dpr), i.width, 1).data; let w = 0; for (let p = 0; p < d.length; p += 4) if (d[p] < 230) w += 1 - d[p] / 255; return w; });     // (a dialog's own shadow is lighter)
 }, [picture(file, preview), n, DPR]);
 
+test('a style is measured on the page of today wherever that still has its element', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'index.html'), 'utf8'), has = c => new RegExp(`\\.${c}(?![\\w-])`).test(html);
+  const gone = Object.keys(ELEMENTS).filter(s => ELEMENTS[s].some(e => e[0] !== '=' && e.replace('+', '').split('.').slice(1).some(c => !has(c))));
+  assert.deepEqual(gone.sort(), [...OLD].sort());
+});
+
 test('a line of text is as wide in Compose as in the browser', { timeout: 60000 }, async () => {
   const strings = kotlinList('WIDTH_STRINGS'), styles = kotlinList('WIDTH_STYLES');
-  const web = await onTheWeb(strings, styles.map(s => ELEMENTS[s]), 'width');
+  const web = await onTheWeb(strings, styles, 'width');
   const native = await bars('TextWidths', 'TextWidths', web.length);
   assert.equal(web.length, strings.length * styles.length);
   const rows = web.map((w, k) => ({ style: styles[Math.floor(k / strings.length)], text: strings[k % strings.length], web: +(w * DPR).toFixed(1), compose: +native[k].toFixed(1), diff: +(native[k] - w * DPR).toFixed(1) }));
@@ -106,7 +121,7 @@ test('a line of text is as wide in Compose as in the browser', { timeout: 60000 
 
 test('lines are as tall in Compose as in the browser', { timeout: 60000 }, async () => {
   const styles = kotlinList('HEIGHT_STYLES'), strings = ['Ağ', 'Ağ\nЎқ\nÓş'];
-  const web = await onTheWeb(strings, styles.map(s => ELEMENTS[s]), 'height');
+  const web = await onTheWeb(strings, styles, 'height');
   const native = await bars('TextWidths', 'TextHeights', web.length);
   assert.equal(web.length, 2 * styles.length);
   const rows = web.map((w, k) => ({ style: styles[k >> 1], lines: k % 2 ? 3 : 1, web: +(w * DPR).toFixed(2), compose: native[k], diff: +(native[k] - w * DPR).toFixed(2) }));
@@ -174,10 +189,12 @@ test('shadows are as dark in Compose as in the browser', { timeout: 60000 }, asy
   const src = fs.readFileSync(path.join(__dirname, '..', '..', 'core', 'design', 'src', 'main', 'kotlin', 'uz', 'bitik', 'design', 'BitikShadows.kt'), 'utf8');
   const names = [...src.matchAll(/val (\w+) = BitikShadow\(/g)].map(m => m[1]);
   assert.ok(names.length >= 10, 'BitikShadows.kt was not read');
-  const css = await page.evaluate(rules => {
+  const read = (page, rules) => page.evaluate(rules => {
     const all = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch { return []; } });
     return rules.map(sel => all.filter(r => r.selectorText === sel && r.style.boxShadow).map(r => r.style.boxShadow).pop());
-  }, names.map(n => new RegExp(`/\\*\\* \`([^\`]+)\`[^\\n]*\\n\\s*val ${n} =`).exec(src)[1]));
+  }, rules);
+  const rules = names.map(n => new RegExp(`/\\*\\* \`([^\`]+)\`[^\\n]*\\n\\s*val ${n} =`).exec(src)[1]), now = await read(page, rules), was = await read(old, rules), css = now.map((s, i) => s || was[i]);
+  assert.ok(now.filter(Boolean).length >= 4, 'the rules of the page of today were not read');
   names.forEach((n, i) => assert.ok(css[i], `${n}: its rule in the comment has no box-shadow in the app`));
   const p = await page.context().newPage();
   await p.setContent(`<body style="margin:0;background:#fff">${css.map((s, i) => `<div style="position:absolute;left:64px;top:${40 + 120 * i}px;width:96px;height:40px;border-radius:12px;background:#fff;box-shadow:${s}"></div>`).join('')}</body>`);
@@ -198,4 +215,21 @@ test('shadows are as dark in Compose as in the browser', { timeout: 60000 }, asy
     if (process.env.BITIK_TABLE) console.log(n, 'darkest', Math.max(...a[i]), 'largest difference', worst);
     assert.ok(worst <= 5, `${n}: differs by ${worst} of 255\nweb     ${a[i]}\ncompose ${b[i]}`);
   });
+});
+
+/* The colours of a file's type on its tile are the tokens' and are drawn natively alone; where they come from is the frozen page. */
+test('type tiles and cover chips: letters at least 4.5:1 on their tint, light and dark', { timeout: 90000 }, async () => {
+  const files = ['a.docx', 'a.xlsx', 'a.pptx', 'a.pdf', 'a.txt', 'a.png', 'a.mp4', 'a.mp3', 'a.zip', 'a.xyz'].map((name, i) => ({ id: 'f' + i, uri: 'content://z/' + i, name, size: i, t: Date.now() }));
+  for (const dark of [false, true]) {
+    const page = await app.open(browser, 'index.html', { reference: true, dark, seed: `for (const k of ['bitik.recent.v1', 'bitik.fav.v1']) localStorage.setItem(k, ${JSON.stringify(JSON.stringify(files))});` });
+    const r = await page.evaluate(() => {
+      const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(x => x / 255).map(x => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+      const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      return [...document.querySelectorAll('#recent .ft, #favList .cov-gen b, #favList .cov-chip')].map(e => { const cs = getComputedStyle(e); return [e.textContent, cr(cs.color, cs.backgroundColor), cs.backgroundColor]; });
+    });
+    assert.equal(r.length, files.length * 3);
+    assert.deepEqual(r.filter(([, c]) => c < 4.5).map(([t, c]) => t + ' ' + c.toFixed(2)), [], (dark ? 'dark' : 'light') + ': low contrast');
+    assert.ok(new Set(r.map(x => x[2])).size >= 8, 'the types are not told apart by their tint');
+    await page.context().close();
+  }
 });

@@ -159,6 +159,9 @@ with zipfile.ZipFile(out('ichma-ich.zip'), 'w') as z:
 with tarfile.open(out('arxiv.tar'), 'w') as t:
     t.add(out('evil.docx'), 'papka/evil.docx')
     t.add(out('data.json'), 'data.json')
+# the same one, ended in the middle of a block: the list is there, and a long message says that something may be missing
+with open(out('arxiv.tar'), 'rb') as whole, open(out('arxiv-kesik.tar'), 'wb') as f:
+    f.write(whole.read()[:-100])
 
 # --- files for the find-in-document tests
 d = docx.Document()
@@ -210,6 +213,12 @@ for title in ('Yanvar', 'Fevral'):
         ws.cell(r, 1, '%s %d-qator' % (title, r))
         ws.cell(r, 2, r * 1000)
 wb.save(out('kop-varaq.xlsx'))
+
+# more sheets than a phone shows beside each other, one of them with the longest name Excel allows (31 letters)
+wb = openpyxl.Workbook(); wb.remove(wb.active)
+for name in ('Yanvar', 'Fevral', 'Birinçi çorak yakunlari (2026)', 'Aprel', 'Hisob-kitob va jami xarajatlar', 'Izoh'):
+    wb.create_sheet(name)['A1'] = name
+wb.save(out('varaqlar.xlsx'))
 
 # --- big camera-size photos (image viewer tests): a page of text with a red box in the top-left corner
 def photo(name, w, h, orientation=None):

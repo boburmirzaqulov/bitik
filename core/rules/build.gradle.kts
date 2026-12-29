@@ -11,10 +11,11 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
-class RulesFixture(
-    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) val fixture: RegularFile,
+class Fixture(
+    @get:Input val name: String,
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) val file: RegularFile,
 ) : CommandLineArgumentProvider {
-    override fun asArguments() = listOf("-Dbitik.rules.fixture=${fixture.asFile.path}")
+    override fun asArguments() = listOf("-Dbitik.$name.fixture=${file.asFile.path}")
 }
 
 dependencies {
@@ -24,8 +25,8 @@ dependencies {
 }
 
 tasks.test {
-    // what the page answers (written by tests/lib/rules-fixture.js): a new fixture must run the tests again
-    jvmArgumentProviders.add(RulesFixture(rootProject.layout.projectDirectory.file("tests/fixtures/rules.tsv")))
+    // rules: what the page answers (written by tests/lib/rules-fixture.js); viewer: what it and the native bars say to each other. A new fixture must run the tests again
+    for (name in listOf("rules", "viewer")) jvmArgumentProviders.add(Fixture(name, rootProject.layout.projectDirectory.file("tests/fixtures/$name.tsv")))
     testLogging {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         showStackTraces = false

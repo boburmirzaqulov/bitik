@@ -98,7 +98,7 @@ class Screen {
       const a = {};
       for (const [, k, v] of m[1].matchAll(/([\w-]+)="([^"]*)"/g)) a[k] = unxml(v);
       const b = (a.bounds || '').match(/\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/);
-      this.nodes.push({ text: a.text || '', desc: a['content-desc'] || '', id: a['resource-id'] || '', cls: a.class || '', pkg: a.package || '',
+      this.nodes.push({ text: a.text || '', desc: a['content-desc'] || '', id: a['resource-id'] || '', cls: a.class || '', pkg: a.package || '', focused: a.focused === 'true',          // the keys are there
         bounds: b ? b.slice(1).map(Number) : [0, 0, 0, 0] });
     }
     const r = this.nodes[0] ? this.nodes[0].bounds : [0, 0, 0, 0];
@@ -383,6 +383,8 @@ async function prepareDevice({ bitikApk, callerApk, readerApk }) {
   }
   readerOff();
   for (const k of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) sh(`settings put global ${k} 0`);
+  // Android explains full screen ("Viewing full screen… Got it") the first time that an app goes there, over the whole app.
+  sh('settings put secure immersive_mode_confirmations confirmed');
   // A busy first boot often leaves "Pixel Launcher isn't responding" on screen; such dialogs would cover the app.
   // Crashes and ANRs are still caught from the log (problems()).
   sh('settings put global hide_error_dialogs 1');

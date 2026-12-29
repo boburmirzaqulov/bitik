@@ -13,7 +13,6 @@ import uz.bitik.data.PageStore
 import uz.bitik.i18n.Lang
 import java.io.File
 import java.util.concurrent.Executors
-import java.util.function.Consumer
 
 /**
  * The user's lists and settings (LibraryStore in :core:data) for the screens of the app: one store for the process, every page told of what the others
@@ -95,10 +94,6 @@ internal object StoreHost {
     @JvmStatic
     fun install(context: Context): Install? = quietly("install", null) { open(context).install }
 
-    /** The web home page is shown, which has no question about the language: whoever goes on to the native one in this version has been using the app by then. */
-    @JvmStatic
-    fun languageIsNotAsked(context: Context) = quietly("install", Unit) { open(context).install.answered() }
-
     /** The page's word, and it may be anything. */
     private fun tag(t: String?) = t?.takeIf { it.length <= 35 && it.all { c -> c == '-' || c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' } } ?: "?"
 
@@ -114,18 +109,6 @@ internal object StoreHost {
 
     @JvmStatic
     fun get(context: Context, key: String?): String = quietly("get", "") { if (key == null) "" else open(context).pages.get(key) }
-
-    /** Diagnostika: {"differ", "failures", "favs": [stored, in the second file], "recents", "places", "other"}, {} if that cannot be told. */
-    @JvmStatic
-    fun state(context: Context, answer: Consumer<String>) = quietly("state", Unit) {
-        open(context).pages.later { store ->
-            quietly("check", Unit) {
-                val c = store.check()
-                answer.accept(if (c == null) "{}" else """{"differ":${c.differ},"failures":${c.failures},"favs":[${c.here.favourites},${c.copy.favourites}],"recents":[${c.here.recent},${c.copy.recent}],""" +
-                    """"places":[${c.here.places},${c.copy.places}],"other":[${c.here.other},${c.copy.other}]}""")
-            }
-        }
-    }
 
     // ---------------------------------------------------------------- the private copies of favourites
 

@@ -1,6 +1,6 @@
 'use strict';
 /* "At 100 % nothing changes" as a property of the TEXT of the style sheets: the editor (web/editor-src.html), the licences page, the
-   language picker (the style sheet in web/i18n-core.js) and the whole of web/index.html (home, Settings, Diagnostika, the viewer),
+   language picker (the style sheet in web/i18n-core.js) and the whole of web/index.html (the viewer and what is shared),
    each with the style="..." of its markup and of the HTML its scripts write.
 
    Why the text, when the tests could compare boxes: a rule that is equal at 100 % on the machine that runs the tests need not be
@@ -123,25 +123,13 @@ const ALLOWED = [
   ['web/editor-src.html', '@media (pointer:coarse) .find input[type=text]', 'height:38px', 'min-height:38px', HIGHER + 'one line of 16 px letters and 2 px of borders'],
   ['web/editor-src.html', '.form input', 'height:32px', 'min-height:32px', HIGHER + 'one line of 14 px letters and 2 px of borders'],
   ['web/editor-src.html', '@media (pointer:coarse) .form input', 'height:40px', 'min-height:40px', HIGHER + 'one line of 16 px letters and 2 px of borders'],
-  /* web/index.html: the shared pieces and the home page */
+  /* web/index.html: the shared pieces */
   ['web/index.html', '.tag', 'height:28px', 'min-height:28px', HIGHER + 'one line of 11 px capitals with a line height of 1: 11 px'],
-  ['web/index.html', '.h-field', 'height:44px', 'min-height:44px', HIGHER + 'one line of 16 px letters in the field, a button of 44 px beside it when there is something to clear'],
-  // In a box that has only a least height, "100 %" of its height is nothing to take a part of: the field is as high as the box because
-  // the box's row stretches it. With the old height of 44 px both say the same, 44 px.
-  ['web/index.html', '.h-field input', 'height:100%', 'align-self:stretch', 'the search field fills its box, whose height is a least height now (the line above)'],
-  ['web/index.html', '.h-fab>button', 'height:52px', 'min-height:52px', HIGHER + 'one line of 16 px letters beside an icon of 20 px (the main button), or an icon alone'],
-  // 30 px letters: -.5 px is a sixtieth of them, and written as a part of the letters it grows with them. At 100 % the same number.
-  ['web/index.html', '.h-top h1', 'letter-spacing:-.5px', 'letter-spacing:calc(-1em / 60)', 'the same length at 100 %: a sixtieth of 30 px is .5 px, to the last bit (docs/large-text.md: no px for a letter spacing)'],
-  // Two old faults of 100 % that were mended on purpose; tests/web/largetext-home.test.js has a test for each, and lays the old sheet
-  // over the page with these two put in.
-  ['web/index.html', '.dlg.act-sheet', null, 'min-width:0', 'accepted: the sheet of a file with a long name stays on the screen and the name ends in "…" (it made the sheet wider than the screen); a name that fits changes nothing'],
+  // An old fault of 100 % that was mended on purpose; tests/web/largetext-shared.test.js has a test for it, and lays the old sheet
+  // over the page with this put in.
   ['web/index.html', '.toast', null, 'overflow-wrap:break-word', 'accepted: a word wider than the widest toast (a file name without spaces) is broken instead of written on past its edge; words that fit change nothing'],
   // Only the messages about an archive (askArchivePassword and the list) have the class: every other toast is as it was.
   ['web/index.html', '.toast.wide', null, 'width:max-content', 'accepted: what is wrong with a file in an archive takes up to seven lines in half of the screen; it may have the whole width'],
-  // The dialog of Diagnostika scrolls at every text size. An old fault at 100 % that the integrator wanted mended in this round: in a
-  // window too low for it (a phone lying on its side: 320 px) the last button ended 25 px under the dialog and could not be reached.
-  // Where the dialog has room, a box that could scroll and has nothing to scroll is laid out as one that could not.
-  ['web/index.html', '.dlg.diag', null, 'overflow-y:auto', 'accepted: Diagnostika scrolls in a window too low for it, at 100 % too'],
   /* web/index.html: the viewer */
   ['web/index.html', '.findbar input', 'height:40px', 'min-height:40px', HIGHER + 'one line of 15 px letters and 2 px of borders'],
   ['web/index.html', '.cellbar input', 'height:38px', 'min-height:38px', HIGHER + 'one line of 16 px letters and 2 px of borders'],
@@ -166,6 +154,15 @@ const ALLOWED_INLINE = [
     HIGHER + 'the sign over the words of a button of "Til": one line of 19 px letters with a line height of 1.2, 22.8 px in every font'],
 ];
 
+/* What 3.11.0 has and the page has not, because the home page, Settings and Diagnostika are native only: rules every selector of which has one of these names,
+   the tokens that only they used, and the style="..." of their markup [text, how often]. On the page none of them may be: nobody would draw with it. */
+const HOME = {
+  name: /[.#](home(Pane)?|favList|favSec|recent|pane|vh|hbtn|shelf|cov(-\w+)?|rlist|rrow|rgrp|rmain|rtx|rn|rm|rr|ft|fwarn|h-\w+|s-\w+|sh-\w+|fab-\w+|act-sheet|sheet-back|diag(-\w+)?)(?![\w-])/,
+  token: /^--(on-tag|t[bf]l?-\w+|field(-ink)?|sheet(-line)?):/,
+  inline: [['--fc:var(--f-word)', 1], ['--fc:var(--f-pdf)', 1], ['--fc:var(--f-sheet)', 1], ['${tint(d.fam)}', 1], ['${tint(d.fam, 1)}', 2]],
+};
+const ofHome = r => selectors(r.sel).every(s => HOME.name.test(s));
+
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const inlineOf = text => [...text.matchAll(/\sstyle="([^"]*)"/g)].map(m => m[1].replace(/\s+/g, ' ').trim());
 /** The fixture of a file: its style sheet in 3.11.0, then, where the markup is judged too, a comment with every style="..." of it. */
@@ -180,7 +177,11 @@ function fixture(file) {
  */
 function check(file, text = read(file)) {
   const src = SOURCES[file], bad = [], used = new Set();
-  const now = at100(rules(src.css(text))), was = rules(fixture(file).css);
+  const now = at100(rules(src.css(text))); let was = rules(fixture(file).css);
+  if (file === 'web/index.html') {
+    was = was.filter(r => !ofHome(r)).map(r => ({ ...r, decls: r.sel === ':root' ? r.decls.filter(d => !HOME.token.test(d)) : r.decls }));
+    for (const r of rules(src.css(text))) for (const s of [...(ofHome(r) ? [r.sel] : []), ...(r.sel === ':root' ? r.decls.filter(d => HOME.token.test(d)) : [])]) bad.push(`"${s}" belongs to the home page, which is native: nothing on the page is drawn with it`);
+  }
   const allowed = ALLOWED.filter(a => a[0] === file);
   // the same rules in the same order ...
   const names = l => l.map(key);
@@ -209,6 +210,7 @@ function check(file, text = read(file)) {
   if (src.inline) {
     const before = fixture(file).inline.map(plain), after = inlineOf(text).map(plain), count = l => l.reduce((m, s) => m.set(s, (m.get(s) || 0) + 1), new Map());
     const c0 = count(before), c1 = count(after);
+    if (file === 'web/index.html') for (const [x, n] of HOME.inline) c0.set(x, (c0.get(x) || 0) - n);
     for (const [, x, y, n] of ALLOWED_INLINE.filter(x => x[0] === file)) {
       if ((c0.get(x) || 0) - (c1.get(x) || 0) !== n || (c1.get(y) || 0) - (c0.get(y) || 0) !== n) bad.push(`ALLOWED_INLINE names a difference that is not there ${n} times: style="${x}" -> "${y}"`);
       c0.set(y, (c0.get(y) || 0) + n); c0.set(x, (c0.get(x) || 0) - n);
@@ -224,8 +226,7 @@ function check(file, text = read(file)) {
  * that the allowed differences and the marks change nothing there.
  */
 function baseVariant(file, html) {
-  const m = /<style>\n[^]*?<\/style>/g;
-  let found = null; for (let x; (x = m.exec(html));) if (x[0].length > 2000) found = x;          // not the three lines that build.sh puts before it
+  const found = /<style>\n[^]*?<\/style>/.exec(html);          // the first with a line of its own: what build.sh puts before it has none, and in editor.html one more follows, in a template of a script
   if (!found) throw new Error('no style sheet in the page built from ' + file);
   return html.slice(0, found.index) + '<style>\n' + fixture(file).css + '</style>' + html.slice(found.index + found[0].length);
 }

@@ -40,6 +40,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Constraints
@@ -86,6 +87,34 @@ fun NameField(
     onDone: () -> Unit = {},
     interactionSource: MutableInteractionSource? = null,
 ) {
+    val colors = BitikTheme.colors
+    val typed = remember(maxLength) { CutToLength(maxLength) }
+    DialogField(state, label, modifier, if (colors.isDark) DarkText else LightText, typed, NameKeyboard, placeholder, caption, onDone, interactionSource = interactionSource, clear = clearLabel)
+}
+
+/**
+ * `.vd-field input` with its caption: the field of every dialog of the viewer ([NameField], [PageDialog]). Its whole text is selected when it
+ * gets the focus for the first time.
+ *
+ * @param textStyle with the colour of the text in it: the field takes that only as a part of the style
+ * @param clear what the button in the field that empties it is called; null: it has none
+ * @param wrong what is in it cannot be taken: the border says so, with the focus too (`[aria-invalid="true"]`)
+ */
+@Composable
+internal fun DialogField(
+    state: TextFieldState,
+    label: String,
+    modifier: Modifier,
+    textStyle: TextStyle,
+    typed: InputTransformation,
+    keyboard: KeyboardOptions,
+    placeholder: String = "",
+    caption: Boolean = true,
+    onDone: () -> Unit = {},
+    wrong: Boolean = false,
+    interactionSource: MutableInteractionSource? = null,
+    clear: String? = null,
+) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val colors = BitikTheme.colors
     val focused = remember(source) { mutableStateOf(false) }
@@ -105,9 +134,9 @@ fun NameField(
     val fieldAt = remember { SubPixel() }
     BasicTextField(
         state, modifier.inPixelRows(told).then(WatchFocus(source, focused)).focusRequester(focus).fillMaxWidth(),
-        inputTransformation = remember(maxLength) { CutToLength(maxLength) },
-        textStyle = (if (colors.isDark) DarkText else LightText).browserAscent(),
-        keyboardOptions = NameKeyboard,
+        inputTransformation = typed,
+        textStyle = textStyle.browserAscent(),
+        keyboardOptions = keyboard,
         onKeyboardAction = { onDone() },
         lineLimits = TextFieldLineLimits.SingleLine,
         interactionSource = source,
@@ -120,7 +149,7 @@ fun NameField(
             Layout(
                 {
                     if (caption) WrappingText(label, BitikTheme.type.secondary, color = colors.muted)
-                    FieldBox(state, focused, placeholder, inner, fieldAt) { IconButton(BitikIcons.X, clearLabel, { state.clearText(); focus.requestFocus() }, kind = IconButtonKind.InField) }
+                    FieldBox(state, focused, placeholder, inner, fieldAt, textStyle, wrong, clear) { state.clearText(); focus.requestFocus() }
                 },
                 if (caption) Modifier else Modifier.semantics { contentDescription = label },
             ) { measurables, constraints ->
@@ -141,7 +170,7 @@ fun NameField(
 }
 
 @Composable
-private fun FieldBox(state: TextFieldState, focused: State<Boolean>, placeholder: String, inner: @Composable () -> Unit, at: SubPixel, clear: @Composable () -> Unit) {
+private fun FieldBox(state: TextFieldState, focused: State<Boolean>, placeholder: String, inner: @Composable () -> Unit, at: SubPixel, style: TextStyle, wrong: Boolean, clear: String?, onClear: () -> Unit) {
     val colors = BitikTheme.colors
     val shape = BitikTheme.shapes.input
     val sizes = BitikDimens.dialog
@@ -152,27 +181,27 @@ private fun FieldBox(state: TextFieldState, focused: State<Boolean>, placeholder
     Layout(
         content = {
             Box(propagateMinConstraints = true) {
-                if (empty) CutText(placeholder, BitikTheme.type.field, color = Placeholder, room = room, typed = true)
+                if (empty) CutText(placeholder, style, color = Placeholder, room = room, typed = true)
                 // A text field of Compose cannot end in "…" (`text-overflow`). While the focus is elsewhere, a plain text is drawn in
                 // place of the field's own, which stays where it is for the tap and for the screen reader.
                 Box(Modifier.drawWithContent { if (focused.value) drawContent() }) { inner() }
-                if (!empty) CutText(state.text.toString(), BitikTheme.type.field, Modifier.drawWithContent { if (!focused.value) drawContent() }.clearAndSetSemantics { }, room = room, typed = true)
+                if (!empty) CutText(state.text.toString(), style, Modifier.drawWithContent { if (!focused.value) drawContent() }.clearAndSetSemantics { }, room = room, typed = true)
             }
-            if (!empty) clear()
+            if (!empty && clear != null) IconButton(BitikIcons.X, clear, onClear, kind = IconButtonKind.InField)
         },
         modifier = Modifier.fillMaxWidth().background(colors.desk, shape).drawWithCache {
             // Modifier.border, but its colour is read while drawing
             val w = line.roundToPx().toFloat()
             val radius = CornerRadius(shape.topStart.toPx(size, this) - w / 2)
             val stroke = Stroke(w)
-            onDrawBehind { drawRoundRect(if (focused.value) colors.accent else colors.line, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), radius, stroke) }
+            onDrawBehind { drawRoundRect(if (wrong) colors.danger else if (focused.value) colors.accent else colors.line, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), radius, stroke) }
         },
     ) { measurables, given ->
         // The text between the paddings and the border: 48.5 px and 152.5 are 201 of the field, and as two paddings, rounded each by
         // itself, they were 200, and one more letter had room before the "…" than on the web.
         // (The border in whole pixels, as it is: its dp are a hair less, and that hair let one more letter in at 200 % on a 360 dp phone.)
         val before = sizes.fieldPaddingH.toPx() + line.roundToPx()
-        val sides = before + sizes.fieldPaddingEndWithClear.toPx() + line.roundToPx()
+        val sides = before + (if (clear != null) sizes.fieldPaddingEndWithClear else sizes.fieldPaddingH).toPx() + line.roundToPx()
         val constraints = given.bounded { measurables[0].maxIntrinsicWidth(Constraints.Infinity) + sides }
         room.px = field.or(constraints.maxWidth) - sides
         val wide = floor(constraints.maxWidth - sides + .01f).toInt().coerceAtLeast(0)
@@ -197,12 +226,12 @@ private fun FieldBox(state: TextFieldState, focused: State<Boolean>, placeholder
  * Puts into [focused] whether the field has the focus. Not `collectIsFocusedAsState`: that one makes an effect and a
  * recomposition out of it, while here only drawing depends on it, and the first frame is already right.
  */
-private data class WatchFocus(val source: InteractionSource, val focused: MutableState<Boolean>) : ModifierNodeElement<WatchFocusNode>() {
+internal data class WatchFocus(val source: InteractionSource, val focused: MutableState<Boolean>) : ModifierNodeElement<WatchFocusNode>() {
     override fun create() = WatchFocusNode(source, focused)
     override fun update(node: WatchFocusNode) = node.watch(source, focused)
 }
 
-private class WatchFocusNode(private var source: InteractionSource, private var focused: MutableState<Boolean>) : Modifier.Node() {
+internal class WatchFocusNode(private var source: InteractionSource, private var focused: MutableState<Boolean>) : Modifier.Node() {
     private var job: Job? = null
 
     fun watch(source: InteractionSource, focused: MutableState<Boolean>) { this.source = source; this.focused = focused; start() }

@@ -232,6 +232,11 @@ def python_blocks():
     """The two Python blocks of "build.sh --assets": the first makes editor.html, the second adds the policies."""
     script = (guard.REPO / guard.BUILD_SCRIPT).read_text(encoding='utf-8')
     blocks = re.findall(r"<<'PY'\n(.*?)\nPY\n", script, re.S)
+    # the comments go out after the pages are made and stamped, before the policy, of our own scripts and pages and of nothing else
+    step = re.findall(r'(?m)^python3 %s ((?:.*\\\n)*.*)$' % re.escape(guard.BLANKER), script)
+    equal([sorted(s.replace('\\\n', ' ').split()) for s in step], [sorted('assets/' + name for name in guard.OWN_ASSETS)])
+    order = [script.index(s) for s in ('sed -i.bak', blocks[0], 'python3 ' + guard.BLANKER, blocks[1])]
+    equal(order, sorted(order))
     equal([('web/editor-src.html' in b, 'Content-Security-Policy' in b) for b in blocks], [(True, False), (False, True)])
     # what is copied, joined and stamped around them
     part = script[:script.index('echo "assets ready"')]
@@ -260,10 +265,16 @@ def fast_asset_sources():
                 for name in scripts:
                     (build / 'assets' / name).parent.mkdir(parents=True, exist_ok=True)
                     (build / 'assets' / name).write_bytes(b'')
-                (build / 'assets/index.html').write_bytes((real / 'web/index.html').read_bytes().replace(b'__VERSION__', b'1.2.3'))
+                (build / 'assets/index.html').write_bytes((real / 'web/index.html').read_bytes())
                 shutil.copy(real / 'web/licenses.html', build / 'assets')
-                for block in blocks:
-                    subprocess.run([sys.executable, '-c', block], cwd=build, check=True, stdout=subprocess.DEVNULL)
+                for name in set(guard.OWN_ASSETS) - set(guard.PAGES):
+                    whole = b''.join((sources / s[len(guard.SOURCE_ROOT):]).read_bytes() for s in guard.OWN_ASSETS[name])
+                    (build / 'assets' / name).write_bytes(whole.replace(b'__VERSION__', b'1.2.3') if name in guard.STAMPED else whole)
+                blank = [sys.executable, str(saved / guard.BLANKER), *('assets/' + name for name in guard.OWN_ASSETS)]
+                for command in ([sys.executable, '-c', blocks[0]], blank, [sys.executable, '-c', blocks[1]]):
+                    subprocess.run(command, cwd=build, check=True, stdout=subprocess.DEVNULL)
+                for name in set(guard.OWN_ASSETS) - set(guard.PAGES):
+                    equal(guard.difference((build / 'assets' / name).read_bytes(), guard.own_asset(name, '1.2.3', scripts)), None)
                 for name in guard.PAGES:
                     made = (build / 'assets' / name).read_bytes()
                     equal(made.count(b'http-equiv="Content-Security-Policy"'), 1)
@@ -817,6 +828,14 @@ MAIN, OPEN, PLAYER, FAV = (PKG + '.' + n for n in ('MainActivity', 'OpenActivity
 OBJECT = 'package %s; public class %s { %s }'
 
 
+def frozen_page(w):
+    """tests/parity/reference/index.html as build.sh would make it: with a CSP that is right, so that nothing but its being there can be wrong."""
+    with zipfile.ZipFile(w.apk) as package:
+        scripts = {n[len('assets/'):] for n in package.namelist() if n.startswith('assets/')}
+    text = (guard.REPO / 'tests/parity/reference/index.html').read_text(encoding='utf-8').replace('__VERSION__', '')          # build.sh no longer writes one into a page
+    return guard.page_with_policy(guard.without_comments('index.html', text), scripts, 'index.html').encode('utf-8')
+
+
 def renamed_method_case(w):
     name, changed, new = w.renamed_method()
     return [w.build_apk(change=changed)], {}
@@ -1212,6 +1231,10 @@ CASES = [
          lambda w: [w.build_apk(change={'assets/i18n.js': (guard.REPO / SOURCE_ROOT / 'web/i18n-dict.js').read_bytes()})]),
     Case('one byte of index.html, not in the CSP', {'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in line'},
          cut_csp('<title>Bitik', '<title>Bitjk'), shows=REBUILD),
+    Case('the frozen page of the tests with the old home page, in place of ours', {'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in the CSP tag'},
+         lambda w: [w.build_apk(change={INDEX: frozen_page(w)})], shows=REBUILD),
+    Case('the frozen page beside ours', {'web assets': 'reference/index.html is a page this check does not know', 'asset sources': 'unaccounted for: reference/index.html'},
+         lambda w: [w.build_apk(add={'assets/reference/index.html': frozen_page(w)}), '--max-apk-mb', '9']),
     Case('editor.html changed', {'asset sources': 'editor.html is not what build.sh makes of web/editor-src.html: first difference in line'},
          cut_csp('initial-scale=1', 'initial-scale=2', EDITOR), shows='see editor_page()'),
     Case('one byte of pdf.min.js', {'asset sources': 'pdfjs/pdf.min.js: not the locked file; a library changed'}, lambda w: [w.build_apk(change={PDF: one_byte})], shows=REVIEW),
@@ -1221,7 +1244,7 @@ CASES = [
          lambda w: [w.build_apk(add={'assets/extra.bin': b'x'}), w.build_aab(add={'base/assets/extra.bin': b'x'})]),
     Case('a file next to the fonts that git does not track', {'asset sources': 'unaccounted for: fonts/new.txt; not in the last commit. If the font belongs to the app, commit it'},
          lambda w: ([w.build_apk(add={'assets/fonts/new.txt': b'x'})], {'guard': w.other_guard(files={'web/fonts/new.txt': b'x'})})),
-    Case('our source is newer than the package', {'asset sources': 'theme.js is not what'}, lambda w: ([w.apk], {'guard': w.other_guard(files={'web/theme.js': lambda t: t + '//'})})),
+    Case('our source is newer than the package', {'asset sources': 'theme.js is not what'}, lambda w: ([w.apk], {'guard': w.other_guard(files={'web/theme.js': lambda t: t + ';'})})),
     Case('our source is missing', {'asset sources': 'FileNotFoundError'}, lambda w: ([w.apk], {'guard': w.other_guard(files={'web/safe.js': None})})),
     Case('source and asset both empty', {'asset sources': 'web/safe.js is empty: nothing to compare'},
          lambda w: ([w.build_apk(change={'assets/safe.js': b''})], {'guard': w.other_guard(files={'web/safe.js': b''})})),
@@ -1284,8 +1307,8 @@ CASES = [
     Case('review T5b: a font file changed and added, and shipped', {'asset sources': 'fonts/fonts.css is not the file of the last commit'},
          lambda w: ([w.build_apk(change={'assets/fonts/fonts.css': b'/* new */'})], {'guard': w.other_guard(files={'web/fonts/fonts.css': b'/* new */'}, then=['add', '-A'])})),
     Case('review T7: --release from a source that was not committed', {'committed sources': 'these differ from the last commit: M web/safe.js'},
-         lambda w: release(w, code=b'/* gutted */', files={'web/safe.js': b'/* gutted */'})),
-    Case('T7: without --release a note', {}, lambda w: ([w.build_apk(change={'assets/safe.js': b'/* gutted */'})], {'guard': w.other_guard(files={'web/safe.js': b'/* gutted */'})}),
+         lambda w: release(w, code=b'void 0;', files={'web/safe.js': b'void 0;'})),
+    Case('T7: without --release a note', {}, lambda w: ([w.build_apk(change={'assets/safe.js': b'void 0;'})], {'guard': w.other_guard(files={'web/safe.js': b'void 0;'})}),
          shows=['[NOTE] not committed: M web/safe.js', 'the sources in this checkout']),
     Case('--release: a new file in the app', {'committed sources': '?? app/src/main/kotlin/New.java'}, lambda w: release(w, files={'app/src/main/kotlin/New.java': b'x'})),
     Case('--release: a file that git ignores does not count', {}, lambda w: release(w, files={'app/build/x.txt': b'x'})),

@@ -22,10 +22,6 @@ interface HomeHost {
     /** Asks first whether to leave the app, as for every link. */
     fun openPrivacyPolicy(): Boolean
     fun openLicences(): Boolean
-    /** Can the home page that the app had before be had on this phone? */
-    fun hasOldHome(): Boolean
-    /** From now on that one, for as long as there is one: this screen goes. */
-    fun oldHome(): Boolean
 
     /** What the phone says about the file at [uri]; null: it cannot be read any more. */
     suspend fun look(uri: String): FileFacts?

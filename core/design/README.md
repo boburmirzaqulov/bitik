@@ -1,6 +1,6 @@
 # `:core:design` — Bitik koʻrinishi Composeʼda
 
-Veb qismidagi CSS (`web/index.html`) qiymatlarining Kotlin nusxasi: ranglar, matn uslublari, oʻlchamlar, burchaklar, soyalar,
+Veb qismidagi CSS (`web/index.html`; faqat bosh sahifa va Sozlamalarda boʻlgan qoidalar uchun muzlatilgan `tests/parity/reference/index.html`) qiymatlarining Kotlin nusxasi: ranglar, matn uslublari, oʻlchamlar, burchaklar, soyalar,
 harakat va mavzu, ikonkalar (`icons/`) hamda shu qiymatlardan yigʻilgan komponentlar (`components/`). Material ishlatilmaydi.
 
 ## Komponentlar
@@ -18,8 +18,8 @@ sahifa ustida, `LanguageMenu` va `DiagnosticsDialog` Sozlamalar ustida butun ekr
 | Tugmalar | `PrimaryButton`, `SecondaryButton`, `IconButton` (olti xil), `OpenFileButton`, `NewDocumentButton` |
 | Bosh sahifa | `SectionTitle`, `ShelfCaption`, `FavouriteCover`, `FileTile`, `RecentCard`, `RecentRow`, `SearchField` |
 | Bosh sahifaning joylashuvi | `HomePane` (sarlavha, qidiruv, roʻyxat, suzuvchi tugmalar), `HomeHeader`, `HomeSearch`, `HomeRow` / `HomeRows`, `CoverStrip`, `CoverRow`, `FloatingButtons`, `NothingFound`, `FirstRun` |
-| Koʻrish oynasi | `ViewerTopBar`, `ViewerPhotoBar`, `PagePill`, `MenuSheet` / `MenuPanel`, `MenuRow` |
-| Pastki oyna va dialog | `ActionSheet` / `ActionSheetPanel`, `SheetRow`, `TitledDialog` / `DialogPanel`, `DialogButtons`, `NameDialog`, `NameField` |
+| Koʻrish oynasi | `ViewerTopBar`, `ViewerPhotoBar`, `FindBar`, `TextFoot` / `HtmlFoot` / `SheetTabs` (pastki panel), `ReaderPill` (oʻqish tugmalari), `PagePill`, `MenuSheet` / `MenuPanel`, `MenuRow` |
+| Pastki oyna va dialog | `ActionSheet` / `ActionSheetPanel`, `SheetRow`, `TitledDialog` / `DialogPanel`, `DialogButtons`, `NameDialog`, `NameField`, `PageDialog` (sahifaga oʻtish), `FactsDialog` (fayl haqida), `QuestionDialog` (saqlanmagan oʻzgarishlar) |
 | Sozlamalar | `SettingsPane`, `SettingsCard`, `SettingsRow`, `SwitchRow`, `SettingsSwitch`, `LanguageMenu` (`MenuAnchor` ostida), uning qatorlari sahifa ichida — `LanguageCard` (vebda yoʻq), `DiagnosticsDialog`, `SmallButton` |
 | Bildirishnoma | `BitikToast`, `ToastHost` |
 
@@ -40,7 +40,7 @@ yordamchilari: yangi komponent shu modulda yoziladi va ulardan foydalanadi):
   `WholePixels.kt` boshida: `exactly` (ikonkaning yaxlitlanmagan oʻlchami), `ExactHeight` (qator oʻz balandligini kasri bilan
   `PixelRows` ga aytadi), `SubPixel` (rasm aslida pikselning qaysi qismidan boshlanishi), `RowMiddle`. Yangi qator yozsangiz, shu
   yoʻl bilan yozing; tayyor qatorlar atrofiga `padding` qoʻymang, ularni `Column` ga emas, `PixelRows` ga (`SettingsCard`,
-  `RecentCard`, `ActionSheetPanel`, `DialogPanel`, `MenuPanel` shunday) joylang.
+  `RecentCard`, `ActionSheetPanel`, `DialogPanel`, `MenuPanel` shunday; hujjat ustidagi panellar — `ViewerBars`) joylang.
 - **Bir qatorli «…» — `CutText`.** Android uch nuqtani matnning ichiga qoʻyib, oldidagi harf bilan birga shakllantiradi: «F» yoki «r»
   dan keyin nuqtalar brauzerdagidan 4,6 pikselgacha chapda turadi. `CutText` qatorni butunligicha oʻlchaydi, sigʻmagan harflarni
   koʻrsatmaydi va nuqtalarni oʻzi chizadi. Joyning yaxlitlanmagan enini `ExactRoom` bilan ayting: 468,2 pikselga sigʻgan harf 468 ga
@@ -144,18 +144,25 @@ hech qachon oʻzicha berilmaydi: `BitikType.pdfPageNumber.onPage()`.
 - fayl turi kvadrati: 36 dp × harflari necha baravar kattalashgani; 85 % da shuncha kichrayadi;
 - muqova: nomi oʻsganining yarmicha kengroq (84 → 126 dp), hech qachon torroq emas. Enini `shelfCoverWidth` / `allCoversWidth` dan oling.
 
+**100 % dan kichik shriftda** tugma harflari bilan birga pasaymaydi: ustki va ostki boʻshligʻi harflar yoʻqotganining 0,67 qismicha oʻsadi
+(`keptHigh`, vebda `:root[data-text="smaller"]`).
+
 **Joylashuv faqat 100 % dan katta shriftda oʻzgaradi:**
 
 | Qism | Joy yetmaganda |
 |---|---|
 | `RecentRow` | yulduzcha va vaqt uchinchi qatorga tushadi — kartadagi HAMMA qatorda birdan, qatorda aslida nima borligidan qatʼi nazar: qator yulduzchali (14 dp va 6 dp oraliq) va vaqti 3 em (13 sp ning uch barobari) deb hisoblanganda matnlarga qator enining yarmidan kam joy qolsa, yaʼni qator eni < 140 dp + 2 × kvadrat + 6 × 13 sp boʻlsa (Android 15 da 130 % — 368,8 dp dan tor ekran, 200 % — 466 dp dan tor). Yonma-yon turganda yulduzcha va vaqt oʻz haqiqiy enini oladi |
 | `OpenFileButton` | yozuv bir qatorga sigʻmasa, ikki qatorga boʻlinadi: tugma berilgan enning hammasini oladi, yozuv chapdan boshlanadi, ustida va ostida 8 dp, balandligi 52 dp dan kam emas, burchagi 26 dp, ikonka balandlikning oʻrtasida. «…» faqat bitta soʻz tugmadan keng boʻlsa. Roʻyxat oxiridagi boʻsh joy: `homeListPaddingBottom()` |
-| `BitikToast` | eni ekranning yarmi emas, ekran − 32 dp gacha (matn bir qatorga sigʻsa, oʻshancha). Bundan keng soʻz boʻlinadi (100 % da ham) |
+| `BitikToast` | eni ekranning yarmi emas, ekran − 32 dp gacha (`wide` bilan 100 % da ham shunday) (matn bir qatorga sigʻsa, oʻshancha). Bundan keng soʻz boʻlinadi (100 % da ham) |
 | `ShelfCaption` | sarlavhaning eng uzun soʻzi sigʻmasa, tugma uning ostiga, oʻng chetga tushadi |
 | `SettingsRow`, `MenuRow` | matn qiymat yonida BIR qatorga sigʻmasa, qiymat (bayroq bilan) matn ostiga tushadi (`ValueRow`); almashtirgich joyidan qoʻzgʻalmaydi |
 | `DialogButtons` | ikki tugma bir qatorga sigʻmasa, ustma-ust turadi, ikkalasi oʻng chetda; har biri oʻz balandligida, lekin toʻldirilgan tugmanikidan past emas (34 dp + 1,26 × 16,5 sp: `dialogButton()`). Soʻzi ikki qatorga boʻlingan tugma ikkinchisidan baland boʻladi |
+| `FactsDialog` | oyna ichi matnning 16,99 em idan tor boʻlsa, qiymat nomining ostiga tushadi (2 dp) va butun qatorni oladi |
 | `ViewerTopBar` | «Tahrirlaş» soʻzi 420 dp × shu soʻz necha baravar oʻsgani boʻlgan ekrandan boshlab koʻrinadi, undan torida faqat ikonka |
 | `ViewerTopBar` | nomga oʻz harflaridan sakkiztasicha (8 em) joy qolmasa, fayl turi belgisi koʻrsatilmaydi: turni nom ostidagi qator ham aytadi |
+| `FindBar` | maydonga besh harflik (5 em + 26 dp) joy qolmasa, u alohida qatorga, ustga chiqadi; hisob va tugmalar ostida, oʻng chetda. Hisob ham tugmalar yoniga sigʻmasa, u ham oʻz qatorini oladi |
+| `TextFoot` | bir qatorga sigʻmagan narsa keyingisiga tushadi, «Nusxa» doim oʻng chetda. 100 % da va undan kichikda qator bitta: JSON ostida «Nusxa» tor ekranda chetga chiqib ketadi, vebda ham shunday |
+| `ReaderPill` | «Aa» bir qatorga sigʻmasa pastga tushadi va butun qatorni oladi, keyin ikki koʻrinish ham alohida qatorlarga boʻlinadi. Hujjat oxirida shuncha koʻp joy kerak: `readerPillMore` |
 | `FavouriteCover` | ogohlantirishdagi uzun soʻz boʻlinadi (100 % da vebdagidek chetga chiqadi) |
 
 Soʻz faqat butun qatorga sigʻmasa boʻlinadi. «…» faqat 100 % da ham bor joyda; bitta istisno — qidiruv maydonining boʻsh turgandagi yozuvi.
@@ -203,7 +210,7 @@ BitikFlag(BitikFlags.Uz, size = BitikFlags.menu)
 
 Vebda yoʻq ikonkalar `NativeIcons.kt` da, qoʻlda yoziladi (hozir bitta: «Yozuv kattaligi»).
 
-`BitikIcons.kt` qoʻlda yozilmaydi: u `web/index.html` va `web/i18n-core.js` dagi SVGʼdan yasaladi va repozitoriyda turadi.
+`BitikIcons.kt` qoʻlda yozilmaydi: u `web/index.html` (vebdan ketgan ekranlarniki — `tests/parity/reference/`) va `web/i18n-core.js` dagi SVGʼdan yasaladi va repozitoriyda turadi.
 `IconDriftTest` uni har safar qaytadan yasab solishtiradi, shuning uchun vebda ikonka oʻzgarsa, qoʻshilsa yoki oʻchirilsa, sinov yiqiladi:
 
 1. ikonka yangi yoki oʻchirilgan boʻlsa, `WebIconNames.kt` dagi roʻyxatni toʻgʻrilang va sinovni qayta ishga tushiring;

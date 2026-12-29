@@ -1,14 +1,22 @@
 package uz.bitik.design
 
+import android.os.Build
+import android.view.View
+import android.view.Window
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
@@ -28,7 +36,27 @@ fun BitikDialog(
     onDismissRequest: () -> Unit,
     properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false, scrimAlpha = BitikTheme.colors.dialogScrim.alpha),
     content: @Composable () -> Unit,
-) = if (LocalDialogsInPlace.current) InPlace(content) else Dialog(onDismissRequest, properties, inheritedTheme(content))
+) {
+    if (LocalDialogsInPlace.current) return InPlace(content)
+    val under = LocalView.current
+    val isFullScreen = remember { under.hidesBars() }
+    Dialog(onDismissRequest, properties, inheritedTheme {
+        if (isFullScreen) { val window = (LocalView.current.parent as? DialogWindowProvider)?.window; remember(window) { window?.hideBars(); window } }
+        content()
+    })
+}
+
+// Android shows the bars that the window with the focus wants, and a dialog is a window of its own: over a document in full screen it would bring them back, and the document would move.
+
+@Suppress("DEPRECATION")
+private fun View.hidesBars() =
+    if (Build.VERSION.SDK_INT >= 30) rootWindowInsets?.isVisible(WindowInsets.Type.statusBars()) == false else rootView.systemUiVisibility and View.SYSTEM_UI_FLAG_FULLSCREEN != 0
+
+@Suppress("DEPRECATION")
+private fun Window.hideBars() {
+    if (Build.VERSION.SDK_INT >= 30) insetsController?.run { systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsets.Type.systemBars()) }
+    else decorView.systemUiVisibility = decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+}
 
 /**
  * Only for the gallery's pictures of a whole screen with a dialog over it. The renderer draws the dialog's window with a shadow that Compose

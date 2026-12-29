@@ -38,9 +38,10 @@ cp web/errlog.js assets/errlog.js
 cp web/theme.js assets/theme.js
 cp web/textsize.js assets/textsize.js
 cp web/thumbs.js assets/thumbs.js
+cp web/viewerbars.js assets/viewerbars.js
 # -i.bak: the one spelling that both GNU and BSD (macOS) sed accept
-sed -i.bak "s/__VERSION__/$VERSION_NAME/g" assets/index.html assets/errlog.js
-rm -f assets/index.html.bak assets/errlog.js.bak
+sed -i.bak "s/__VERSION__/$VERSION_NAME/g" assets/errlog.js
+rm -f assets/errlog.js.bak
 python3 - <<'PY'
 import re
 s = open('web/editor-src.html', encoding='utf-8').read()
@@ -58,6 +59,11 @@ page = ('<!doctype html>\n<html lang="uz"><head><meta charset="utf-8">'
         '</head><body>\n' + s + '\n</body></html>\n')
 open('assets/editor.html', 'w', encoding='utf-8').write(page)
 PY
+
+# The comments of our own files are for whoever reads web/: in the package they become blanks (every line and column stays). Before the policy is made, as it
+# holds the hashes of the inline scripts; never the libraries, whose headers have to stay.
+python3 tools/blank_comments.py assets/index.html assets/editor.html assets/licenses.html assets/i18n.js assets/safe.js assets/store.js assets/imgworker.js \
+  assets/rarworker.js assets/rarunpack.js assets/zipworker.js assets/errlog.js assets/theme.js assets/textsize.js assets/thumbs.js assets/viewerbars.js
 
 # Content-Security-Policy: only the app's own script files may run (listed one by one; inline scripts by hash),
 # so javascript: links, on*= handlers and any file the user opened (/__file/...) can never become code.

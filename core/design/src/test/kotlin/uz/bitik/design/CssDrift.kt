@@ -14,7 +14,7 @@ import kotlin.math.abs
 
 /** What the test reads from the repository; a test of the guard itself passes a changed copy. */
 data class WebSources(
-    /** The text of web/index.html. */
+    /** The text of the page: [WebPage.index]. */
     val index: String,
     /** The scripts web/\*.js by name: they hold the language menu's CSS and templates of HTML. */
     val scripts: Map<String, String>,
@@ -464,8 +464,8 @@ class CssDrift(private val written: WebSources, private val kotlin: (name: Strin
         val makers = (web.scripts + ("index.html" to web.index)).mapValues { Regex("""createElement\(\s*['"`]style|new CSSStyleSheet|insertRule""").findAll(it.value).count() }.filterValues { it > 0 }
         // index.html: the styles of an opened HTML document, kept inside it (read twice: once to give the file's class names and
         // variables names of their own, once to confine its rules to the page; then put into the page); thumbs.js: the same for its small picture;
-        // store.js: hides the page until it is in its language, and draws nothing
-        val known = mapOf("i18n-core.js" to 1, "index.html" to 3, "store.js" to 1, "thumbs.js" to 1)
+        // store.js: hides the page until it is in its language, and draws nothing; viewerbars.js: hides the page's own bars where native ones lie over them
+        val known = mapOf("i18n-core.js" to 1, "index.html" to 3, "store.js" to 1, "thumbs.js" to 1, "viewerbars.js" to 1)
         if (makers != known) problems += "scripts that make style sheets: $makers, known: $known; the test reads only the one in i18n-core.js"
     }
 

@@ -46,6 +46,7 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.paneTitle
@@ -167,7 +168,9 @@ private val RowPress = BitikPress.fill()
  */
 @Composable
 fun MenuSheet(open: Boolean, label: String, items: List<MenuItem>, onDismissRequest: () -> Unit, insets: WindowInsets = safeArea()) {
-    val motion = remember { MenuMotion() }
+    // it slides in; a preview takes only the first frame and is given the end of it
+    val inPreview = LocalInspectionMode.current
+    val motion = remember { MenuMotion(openAtOnce = open && inPreview) }
     val isOpen by rememberUpdatedState(open)          // while it slides out nothing in it answers
     val dismissed by rememberUpdatedState(onDismissRequest)
     val askToClose = remember { { if (isOpen) dismissed() } }

@@ -1,7 +1,6 @@
 package uz.bitik.gallery.parity
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
@@ -82,7 +81,7 @@ private fun ToastOnScreen(toast: @Composable () -> Unit) {
             val all = screen.roundToPx()
             val placed = it.measure(Constraints(maxWidth = all))
             val reach = room.calculateLeftPadding(LayoutDirection.Ltr).roundToPx()
-            val left = min(reach, (all - placed.width) / 2)
+            val left = min(reach, ((all - placed.width) / 2f).roundToInt())          // as ToastHost's Alignment rounds it
             val right = min(reach, all - placed.width - left)
             layout(left + placed.width + right, placed.height) { placed.place(left, 0) }
         }
@@ -92,6 +91,16 @@ private fun ToastOnScreen(toast: @Composable () -> Unit) {
 @PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText @ParityPhone
 @Composable
 fun Toast() = ToastOnScreen { BitikToast(words("Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.")) }
+
+/** What is said about an archive: as wide as the screen lets it, */
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParitySmallText @ParityLargeText @ParityPhone
+@Composable
+fun ToastWide() = ToastOnScreen { BitikToast(words("Arxiv töliq emas: ayrim fayllar yöq yoki oçilmasligi mumkin."), wide = true) }
+
+/** and as its text where that is less, but more than half of the screen. */
+@PreviewTest @Parity360 @Parity412 @ParityLanguages @ParitySmallText @ParityLargeText @ParityPhone
+@Composable
+fun ToastWideOneLine() = ToastOnScreen { BitikToast(words("Bu faylning paroli boşqa. Uni kiriting."), wide = true) }
 
 @PreviewTest @Parity360 @Parity412 @ParityLanguages @ParityLargeText @ParityPhone
 @Composable
@@ -140,7 +149,7 @@ fun BtnSecondary() = Stage({ chrome }) {
 
 /** `.dlg`: 360 dp at most, 16 dp from the edges of the screen. */
 @Composable
-private fun panelWidth() = min(BitikDimens.dialog.maxWidth, screenWidth() - BitikDimens.dialog.screenPadding * 2)
+internal fun panelWidth() = min(BitikDimens.dialog.maxWidth, screenWidth() - BitikDimens.dialog.screenPadding * 2)
 
 /**
  * As wide as the dialog leaves it, between the pixels on which a browser paints the edges of the dialog's content: the dialog stands
@@ -184,18 +193,26 @@ fun NameDialog() = Naming()
 
 @Composable
 private fun Naming(field: Modifier = Modifier, cancel: String = words("Bekor qiliş"), save: String = words("Saqlaş")) {
+    val words = NameDialogWords(words("Tanlanganlarga qöşiş"), words("Nomi"), words("Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi."), words("Tozalaş"), cancel, save)
+    DialogOnScreen(words.title) { NameDialogContent(words, remember { TextFieldState("qidiruv") }, "qidiruv", {}, {}, field) }
+}
+
+/** The panel of a [TitledDialog][uz.bitik.design.components.TitledDialog] as the captures have it, with the room of its shadow around it. */
+@Composable
+internal fun DialogOnScreen(title: String, content: @Composable () -> Unit) = QuestionOnScreen { DialogPanel(title, Modifier.requiredWidth(panelWidth()), screenWidth(), content) }
+
+/** The same for a [panel] that is no [DialogPanel]. */
+@Composable
+internal fun QuestionOnScreen(panel: @Composable () -> Unit) {
     // `.dlg`: 360 dp at most, 16 dp from the edges of the screen; in the middle of it, and the capture is cut off where the screen ends
     val screen = screenWidth()
-    val panel = panelWidth()
+    val wide = panelWidth()
     // the part of a pixel in the middle goes to the left: 55.5 px on both sides are 56 and 55, not 55 and 55, which is a narrower screen
     val density = stageDensity()
-    val left = (((screen - panel).value * density / 2 * 64).roundToInt() / 64f).roundToInt() / density
+    val left = (((screen - wide).value * density / 2 * 64).roundToInt() / 64f).roundToInt() / density
     val room = shadowRoom(BitikShadows.dialog)
-    val words = NameDialogWords(words("Tanlanganlarga qöşiş"), words("Nomi"), words("Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi."), words("Tozalaş"), cancel, save)
-    Stage({ dimmed() }, room = PaddingValues(left.dp, room.calculateTopPadding(), screen - panel - left.dp, room.calculateBottomPadding())) {
-        DialogPanel(words.title, Modifier.requiredWidth(panel), screen) {
-            NameDialogContent(words, remember { TextFieldState("qidiruv") }, "qidiruv", {}, {}, field)
-        }
+    Stage({ dimmed() }, room = PaddingValues(left.dp, room.calculateTopPadding(), screen - wide - left.dp, room.calculateBottomPadding())) {
+        panel()
     }
 }
 

@@ -15,4 +15,10 @@ function block(source, start, end = '}') {
   const j = source.indexOf('\n' + end + '\n', i); assert.ok(j > i, `the page: "${start}" does not end with "${end}"`);
   return source.slice(i + 1, j + 1 + end.length);
 }
-module.exports = { line, block };
+/** The same for what the page no longer has: from the page as it was when it still had a home page (tests/parity/reference). [page] is the one of today: what has come
+    back to it is to be taken from there, or two texts would be there for one rule. */
+function kept(page, reference) {
+  const gone = start => assert.ok(!page.includes('\n' + start), `the page has "${start}" itself: take it from there, not from the reference`);
+  return { line: s => { gone(s); return line(reference, s); }, block: (s, end) => { gone(s); return block(reference, s, end); } };
+}
+module.exports = { line, block, kept };

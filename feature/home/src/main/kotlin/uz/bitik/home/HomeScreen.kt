@@ -56,6 +56,7 @@ import uz.bitik.design.icons.BitikIcons
 import uz.bitik.i18n.Lang
 import uz.bitik.i18n.Words
 import uz.bitik.rules.baseName
+import uz.bitik.rules.shownName
 
 /**
  * The home page with all that can lie over it: `#homePane` of web/index.html, the actions of a held file, the dialog for a name. It is
@@ -201,5 +202,6 @@ private fun Naming(window: HomeWindow.Naming, lang: Lang, say: (HomeEvent) -> Un
         Words.t(if (window.adding) "Tanlanganlarga qöşiş" else "Nomini özgartiriş", lang), Words.t("Nomi", lang), Words.t("Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi.", lang),
         Words.t("Tozalaş", lang), Words.t("Bekor qiliş", lang), Words.t("Saqlaş", lang),
     )
-    NameDialog(words, rememberTextFieldState(window.title?.ifEmpty { null } ?: baseName(window.fileName)), baseName(window.fileName), window.adding, { say(HomeEvent.WindowClosed) }) { say(HomeEvent.Named(it)) }
+    val own = shownName(baseName(window.fileName))
+    NameDialog(words, rememberTextFieldState(window.title?.ifEmpty { null } ?: own), own, window.adding, { say(HomeEvent.WindowClosed) }) { say(HomeEvent.Named(it)) }
 }

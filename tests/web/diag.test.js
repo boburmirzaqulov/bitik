@@ -1,7 +1,7 @@
 'use strict';
 /* The text that a user copies out of Diagnostika is the same from the native sheet as from the page's: tests/fixtures/diag.tsv holds what the
-   page's own functions make of made-up phones and journals, and is what the Kotlin test (DiagnosticsTest) compares itself with; here the page is
-   held to it. Needs no browser. What the sheet looks like and does: errlog.test.js. */
+   page's own functions made of made-up phones and journals, and is what the Kotlin test (DiagnosticsTest) compares itself with; here the page
+   that is kept of it (tests/parity/reference) is held to it, with the dictionary of today. Needs no browser. */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -17,7 +17,7 @@ test('a changed line of the page shows up in the fixture', () => {
   const src = sources(), now = build();
   for (const [was, is] of [['Bitik ${nat.app', 'Bitik  ${nat.app'], ['.toFixed(2)}', '.toFixed(1)}'], ["' (set)'", "' (own)'"], ["o < 0 ? '-' : '+'", "o < 0 ? '+' : '-'"], ['.reverse().forEach((o, i) => {', '.forEach((o, i) => {'],
     ['.slice(11)})`', '.slice(10)})`'], ["(o.e || 'Error')", '(o.e || "")'], ["'  ' + l", "' ' + l"], ['if (NATIVE) block', 'if (an.length) block'], ["copy + ' / ' + here", "here + ' / ' + copy"], ['return n === p ?', 'return n !== p ?']]) {
-    assert.ok(src['index.html'].includes(was), `the page has changed, and this test must follow: ${was}`);
-    assert.notEqual(build({ ...src, 'index.html': src['index.html'].replace(was, is) }), now, `nobody would notice: ${was} -> ${is}`);
+    const f = 'reference/index.html'; assert.ok(src[f].includes(was), `the page has changed, and this test must follow: ${was}`);
+    assert.notEqual(build({ ...src, [f]: src[f].replace(was, is) }), now, `nobody would notice: ${was} -> ${is}`);
   }
 });

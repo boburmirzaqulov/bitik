@@ -182,7 +182,7 @@ test('PDF: the turn is remembered with the place', { timeout: 120000 }, async ()
   await page.context().close();
 });
 
-const RECORDING_BRIDGE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => (...a) => { window.__calls.push([k, ...a]); return k === 'openUri' ? '' : undefined; } });`;
+const RECORDING_BRIDGE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => ${app.GONE} ? undefined : (...a) => { window.__calls.push([k, ...a]); return k === 'openUri' ? '' : undefined; } });`;
 
 const rows = page => page.evaluate(() => [...document.querySelectorAll('.vs-row')].map(b => b.dataset.row));
 test('Word: the menu switch turns the phone screen sideways and gives it back when the document closes', { timeout: 120000 }, async () => {

@@ -9,7 +9,7 @@ class Icon(val name: String, val at: List<String>, val use: String, val picture:
 class Flags(val icons: List<Icon>, val row: Pair<Int, Int>, val menu: Pair<Int, Int>)
 
 /**
- * Finds every icon in the web app's sources without running them: web/index.html ([index]) and web/\*.js ([scripts], by name).
+ * Finds every icon in the web app's sources without running them: the page ([index], uz.bitik.design.WebPage: web/index.html with what became native) and web/\*.js ([scripts], by name).
  * Icons are found where the app keeps them today:
  * - `IC` and `MI`, and constants like `TRASH` that hold only shapes: drawn by `svgI(...)`, whose attributes are read from its
  *   own template;
@@ -129,7 +129,7 @@ class WebIcons(private val index: String, private val scripts: Map<String, Strin
             val near = NEAR.findAll(before).lastOrNull()?.value?.trim(' ', ':', ',') ?: ""
             out += "$near: " + m.value.replace(Regex("""'<.*'"""), "'…'")
         }
-        val menu = only(Regex("""function menuRows\(\)\{\n(.*?)\n\}""", RegexOption.DOT_MATCHES_ALL), index, "menuRows()").groupValues[1]
+        val menu = only(Regex("""function menuRows\(\w*\)\{\n(.*?)\n\}""", RegexOption.DOT_MATCHES_ALL), index, "menuRows()").groupValues[1]
         for (row in menu.split(Regex("""\brow\(""")).drop(1)) {
             val (id, icon) = (Regex("""'(\w+)', '(\w+)',""").matchAt(row, 0) ?: throw SvgError("a row of the menu: not understood: ${row.take(80)}")).destructured
             out += "row $id: MI.$icon" + (Regex("""\bfill: [^,}]+""").find(row)?.let { ", " + it.value.trim() } ?: "")

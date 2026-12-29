@@ -1,15 +1,22 @@
 package uz.bitik.gallery.parity
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
 import uz.bitik.design.BitikShadows
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.components.IconButton
 import uz.bitik.design.components.IconButtonKind
+import uz.bitik.design.components.MenuItem
 import uz.bitik.design.components.MenuRow
+import uz.bitik.design.components.MenuSheet
 import uz.bitik.design.components.PagePill
 import uz.bitik.design.components.SearchField
 import uz.bitik.design.components.ViewerEdit
@@ -107,3 +114,21 @@ fun PagePillFocus() = Stage({ desk }, room = shadowRoom(BitikShadows.pageCounter
 @PreviewTest @Parity360 @Parity412 @ParityPhone
 @Composable
 fun MenuRowFocus() = Stage({ chrome }) { WithKeys { MenuRow(BitikIcons.Page, words("Sahifaga ötiş"), {}, it, value = "1 / 3") } }
+
+/** The menu of a PDF as it opens over a document: here over nothing, for the document stays the page's. */
+@PreviewTest @ParityScreen @ParityScreenLanguages
+@Composable
+fun ScreenMenu() = Screen {
+    Box(Modifier.fillMaxSize().background(BitikTheme.colors.desk))
+    MenuSheet(
+        true, words("Hujjat menyusi"),
+        listOfNotNull(
+            MenuItem("find", BitikIcons.Search, words("Hujjatdan qidiriş")) {}, MenuItem("page", BitikIcons.Page, words("Sahifaga ötiş"), value = "1 / 3") {},
+            MenuItem("rot", BitikIcons.Rotl, words("Çapga buriş"), stay = true) {},
+            if (BitikTheme.colors.isDark) MenuItem("night", BitikIcons.Moon, words("Tungi öqiş"), checked = false, stay = true) {} else null,
+            MenuItem("fav", BitikIcons.Star, words("Tanlanganlarga qöşiş")) {},
+            MenuItem("share", BitikIcons.MenuShare, words("Ulaşiş")) {}, MenuItem("with", BitikIcons.MenuExt, words("Boşqa ilovada oçiş")) {}, MenuItem("info", BitikIcons.Info, words("Fayl haqida")) {},
+        ),
+        {}, insets = WindowInsets(0),
+    )
+}

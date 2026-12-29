@@ -49,7 +49,6 @@ const R = [
 ['Hammasi · {n}', 'All · {n}', 'Все · {n}', 'Barlıǵı · {n}'],
 ['Tanlangan', 'Favourite', 'В избранном', 'Saylanǵan'],
 ['Kamroq körsatiş', 'Show fewer', 'Свернуть', 'Azıraq kórsetiw'],
-['Boşqa amallar uçun bosib turing', 'Press and hold for more actions', 'Нажмите и удерживайте, чтобы открыть действия', 'Basqa ámeller ushın basıp turıń'],
 ['Röyxatdan öçiriş', 'Remove from the list', 'Убрать из списка', 'Dizimnen óshiriw'],
 ['Birinçi faylni oçing', 'Open your first file', 'Откройте первый файл', 'Birinshi fayldı ashıń'],
 ['Word, Excel, PowerPoint, PDF, matn, rasm, video va arxivlar bitta ilovada oçiladi.',
@@ -77,9 +76,8 @@ const R = [
 ['Tanlanganlar va rasmlarning kiçik surati', 'Small pictures of favourites and photos', 'Маленькие превью избранного и фотографий', 'Saylanǵanlar hám súwretlerdiń kishi kórinisi'],
 ['Ilova haqida', 'About the app', 'О приложении', 'Qosımsha haqqında'],
 ['internetga ulanmaydi', 'never goes online', 'не выходит в интернет', 'internetke qosılmaydı'],
-['Sönggi fayllar', 'Recent files', 'Недавние файлы', 'Sońǵı fayllar'],
-['Bu yerda faqat yangi fayl oçiş mumkin', 'Only new files can be opened here', 'Здесь можно открыть только новый файл', 'Bul jerde tek jańa fayl ashıw múmkin'],
 ['Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.', 'The file wasn’t found or access to it has expired. Open it again.', 'Файл не найден или доступ к нему истёк. Откройте его заново.', 'Fayl tabılmadı yamasa oǵan ruqsat waqtı pitken. Onı qaytadan ashıń.'],
+['Yuborilgan narsada fayl yöq. Bitik faqat fayllarni oçadi.', 'There is no file in what was sent. Bitik opens files only.', 'В отправленном нет файла. Bitik открывает только файлы.', 'Jiberilgen nársede fayl joq. Bitik tek fayllardı ashadı.'],
 
 /* ---------- viewer: top bar, menu, dialogs ---------- */
 ['Boşqa amallar', 'More actions', 'Другие действия', 'Basqa ámeller'],
@@ -234,8 +232,6 @@ const R = [
 ['Word fayli sifatida saqlaş (Ctrl+S)', 'Save as a Word file (Ctrl+S)', 'Сохранить как файл Word (Ctrl+S)', 'Word faylı retinde saqlaw (Ctrl+S)'],
 ['Word (.docx)', 'Word (.docx)', 'Word (.docx)', 'Word (.docx)'],
 ['Boş sahifa', 'Home', 'Главная', 'Bas bet'],
-['Eski boş sahifa', 'Old home page', 'Старая главная', 'Eski bas bet'],
-['Yangi boş sahifa', 'New home page', 'Новая главная', 'Jańa bas bet'],
 ['Qöşiş', 'Insert', 'Вставка', 'Qosıw'],
 ['Til', 'Script', 'Письмо', 'Jazıw'],
 ['Brauzerda saqlandi', 'Saved in this browser', 'Сохранено в браузере', 'Brauzerde saqlandı'],

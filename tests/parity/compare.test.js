@@ -14,6 +14,7 @@ const fresh = require('./lib/fresh');
 const { entry: entryOf, pieceHash, pictureHash } = require('./lib/accept');
 const { run, PACKAGE } = require('./compare');
 const T = require('./targets');
+const { ASSETS } = require('../lib/app');
 
 const DPR = 2.625, BEHIND = [228, 232, 230], FILL = [15, 110, 122], INK = [255, 255, 255], LINE = [210, 217, 214], MUTED = [130, 180, 190];
 const hex = c => png.hex(c), round = Math.round;
@@ -124,6 +125,8 @@ test('a whole screen: a box that cannot be measured still has its colour, and wh
   assert.ok(bad({ paper: PAPER.map(v => v - 5) }).includes('colour #F8F9F8'), 'askew paper, 5 steps darker');
   assert.ok(bad({ tag: [43, 75, 145] }).includes('colour #26468C'), 'a tag of 96 px, 5 steps lighter');
   assert.deepEqual(bad({ tag: [43, 75, 145] }, { ...sheet, coloursLeft: [] }), [], 'without its colour in the sheet nobody would know');
+  const { leftToThePicture, ...piece } = sheet, cut = { ...piece, cutOff: leftToThePicture };          // a piece with things that are cut off: the same
+  assert.ok(bad({ tag: [43, 75, 145] }, cut).includes('colour #26468C')); assert.ok(bad({ off: 4 }, cut).includes('calm areas'));
   assert.ok(bad({ off: 4 }).includes('calm areas'), 'four steps of a shadow gone'); assert.deepEqual(bad({ off: 1 }), []);
 });
 
@@ -131,6 +134,19 @@ test('what lies over a page may have its corners a little off, not its place', (
   const page = JSON.parse(JSON.stringify(BUTTON)); page.leftToThePicture = []; page.spec.onThePage = true; (page.spec.children || []).forEach(c => { c.onThePage = true; });
   const v = (o, re) => verdict(compare(WEB, button(o), page), re);
   assert.equal(v({ r: 13 }, /radius$/), 'PASS'); assert.equal(v({ r: 15 }, /radius$/), 'FAIL');
+});
+
+test('the web pictures are taken only from assets/ that were built from the present web/', () => {
+  const web = path.join(fresh.ROOT, 'web'), root = fs.mkdtempSync(path.join(os.tmpdir(), 'parity-web-')); fs.mkdirSync(path.join(root, 'web'));
+  const files = fs.readdirSync(web).filter(f => /\.(js|html)$/.test(f)); for (const f of files) fs.copyFileSync(path.join(web, f), path.join(root, 'web', f));
+  fs.copyFileSync(path.join(fresh.ROOT, 'version.properties'), path.join(root, 'version.properties'));
+  const matches = () => fresh.assetsMatchWeb(ASSETS, root), after = (f, change) => { const p = path.join(root, 'web', f), was = fs.readFileSync(p, 'utf8'), now = change(was); assert.notEqual(now, was, f); fs.writeFileSync(p, now); const yes = matches(); fs.writeFileSync(p, was); return yes; };
+  try {
+    assert.ok(matches(), 'after "bash build.sh --assets" they match: if they do not, run it');
+    for (const f of ['theme.js', 'textsize.js', 'thumbs.js', 'viewerbars.js', 'safe.js', 'errlog.js', 'i18n-dict.js', 'i18n-core.js']) assert.ok(!after(f, s => s + '\nvoid 0;\n'), f);
+    assert.ok(!after('index.html', s => s.replace('</style>', '.x { color: red; }\n</style>')), 'a style'); assert.ok(!after('index.html', s => s.replace("'use strict';", "'use strict'; void 0;")), 'a script');
+    assert.ok(after('safe.js', s => s.replace(/\n$/, ' // a comment is in no asset\n')) && after('index.html', s => s.replace("'use strict';", "'use strict'; /* nor here */")), 'a comment');
+  } finally { fs.rmSync(root, { recursive: true }); }
 });
 
 test('the native pictures are out of date when a screen, the design system or a preview has changed', () => {
@@ -394,8 +410,8 @@ test('the lists: every target has a state and says what it must contain; names a
     assert.ok(Array.isArray(t.expect) ? t.expect.length : t.expect && t.expect.label, id + ' says nothing about what it is');
     // always: 100 % at two widths in two colour schemes and in the target's languages, and 130 % in both colour schemes unless the target says why not
     if (t.screen) continue;          // a whole screen has its own variants: the next test
-    const ids = T.variantsOf(t).map(T.variantId); assert.equal(new Set(ids).size, ids.length); assert.equal(ids.length, 4 + (t.langs || []).length + (t.oneSize ? 0 : 2)); for (const v of ids) { assert.match(v, /^[a-z0-9-]+$/); assert.match(v, /-t1[03]0-/, '200 % is off by default'); }
-    assert.deepEqual(ids.filter(T.isLargeText), t.oneSize ? [] : ['w360-light-t130-uz', 'w360-dark-t130-uz'], id);
+    const ids = T.variantsOf(t).map(T.variantId); assert.equal(new Set(ids).size, ids.length); assert.equal(ids.length, 4 + (t.langs || []).length + (t.oneSize ? 0 : 2) + (t.small ? 1 : 0)); for (const v of ids) { assert.match(v, /^[a-z0-9-]+$/); assert.match(v, /-t(85|100|130)-/, '200 % is off by default'); }
+    assert.deepEqual(ids.filter(T.isLargeText), [...(t.small ? ['w360-light-t85-uz'] : []), ...(t.oneSize ? [] : ['w360-light-t130-uz', 'w360-dark-t130-uz'])], id); assert.ok(!(t.small && t.oneSize), id + ': one size, or a smaller one as well');
     // the optional ones: 200 % in both colour schemes unless the target says why not, two other densities for every target, and larger text at those with both options
     const large = T.variantsOf(t, { largeText: true }).map(T.variantId).filter(v => !ids.includes(v)), phone = T.variantsOf(t, { phone: true }).map(T.variantId).filter(v => !ids.includes(v));
     assert.deepEqual(large, t.oneSize ? [] : ['w360-light-t200-uz', 'w360-dark-t200-uz'], id); assert.deepEqual(phone, ['w394d325-light-t100-uz', 'w360d3-light-t100-uz'], id);

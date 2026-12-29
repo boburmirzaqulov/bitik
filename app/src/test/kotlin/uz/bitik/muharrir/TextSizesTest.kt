@@ -96,10 +96,10 @@ class TextSizesTest {
     /** One place decides. Whoever reads the phone's font size for itself passes the choice by, and nobody sees it who has made none. */
     @Test fun `nobody else asks the phone for its font size`() {
         val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "settings.gradle.kts").isFile }
-        val asks = listOf("app/src/main/kotlin", "feature/home/src/main/kotlin").flatMap { File(root, it).walk().filter(File::isFile) }
+        val asks = listOf("app/src/main/kotlin", "feature/home/src/main/kotlin", "feature/viewer/src/main/kotlin").flatMap { File(root, it).walk().filter(File::isFile) }
             .associate { it.name to Regex("""\bfontScale\b|\bscaledDensity\b|\bFONT_SCALE\b""").findAll(it.readText().replace("Settings.System.FONT_SCALE: $", "")).count() }.filterValues { it > 0 }.keys
-        // MainActivity: what a callback was told, for the log. HomeView: where the setting is not known (the previews of the gallery)
-        assertEquals(setOf("TextSizes.kt", "MainActivity.java", "HomeView.kt"), asks)
+        // MainActivity: what a callback was told, for the log. HomeView, ViewerPanels: where the setting is not known
+        assertEquals(setOf("TextSizes.kt", "MainActivity.java", "HomeView.kt", "ViewerPanels.kt"), asks)
     }
 
     @Test fun `a question that is not a list of sizes is refused`() {

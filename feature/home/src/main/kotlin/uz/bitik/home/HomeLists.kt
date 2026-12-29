@@ -16,6 +16,7 @@ import uz.bitik.rules.favouriteLabel
 import uz.bitik.rules.findFavourites
 import uz.bitik.rules.metaLine
 import uz.bitik.rules.recentGroups
+import uz.bitik.rules.shownName
 
 /** The files of the home page as they are shown: in the user's language, and already less what a search did not find. */
 @Immutable
@@ -79,7 +80,7 @@ fun homeLists(
         val gone = it.uri in missing
         HomeFile(
             shelf = true, it.uri, it.id, unique("shelf " + (it.id ?: it.uri)),
-            name = it.title?.ifEmpty { null } ?: it.name, label = favouriteLabel(it.name, it.title),
+            name = shownName(it.title?.ifEmpty { null } ?: it.name), label = shownName(favouriteLabel(it.name, it.title)),
             meta = if (gone) Words.t(type.family.label, lang) + " · " + Words.t("Oçib bölmaydi", lang) else metaLine(type, it.size, positions[it.fileKey], lang),
             type.tag, type.family.look, missing = gone, pictureKey = it.fileKey,
         )
@@ -90,7 +91,7 @@ fun homeLists(
             val type = FileType.of(file.name, file.mime)
             HomeFile(
                 shelf = false, file.uri, null, unique("recent " + file.uri),
-                name = entry.label, label = entry.label, meta = metaLine(type, file.size, positions[file.fileKey], lang),
+                name = shownName(entry.label), label = shownName(entry.label), meta = metaLine(type, file.size, positions[file.fileKey], lang),
                 type.tag, type.family.look, clockTime(file.openedAt, zone), starred = entry.favourite != null, pictureKey = file.fileKey,
             )
         })

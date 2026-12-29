@@ -14,13 +14,11 @@ const ID = /^[0-9a-f]{24}$/;
 const MAX = 80 * 1024, B64_MAX = Math.ceil(MAX / 3) * 4 + 16;
 const MIME = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc: 'application/msword', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', txt: 'text/plain', json: 'application/json', jpg: 'image/jpeg', png: 'image/png', svg: 'image/svg+xml', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', rtf: 'application/rtf', odt: 'application/vnd.oasis.opendocument.text' };
 
-const BRIDGE = `(() => {
+const bridge = OLD => `(() => {
   const files = {}, nat = (...a) => window.__nat ? window.__nat(...a) : new Promise(() => {}), cb = (id, v) => setTimeout(() => window.bitikCb && window.bitikCb(id, JSON.stringify(v)), 5);
   const ask = (...a) => { if (window.__leaving) return ''; const x = new XMLHttpRequest(); x.open('POST', '/__store', false); x.send(JSON.stringify(a)); return x.responseText; };
   const own = {
-    hasNewHome() { return true; },          // the launcher's screen
     favAdd(token, id) { const f = files[token]; cb(id, f ? { uri: f.uri, name: f.name, mime: f.mime, size: f.size, copied: false } : { error: 'gone' }); },
-    favCheck(json, id) { cb(id, JSON.parse(json).map(() => true)); },
     openUri(uri) { const f = Object.values(files).find(x => x.uri === uri); return f ? JSON.stringify({ token: f.token, url: '/__file/' + f.token, name: f.name, mime: f.mime, size: f.size, uri }) : ''; },
     thumbPut(id, b64, cbId) { nat('put', id, b64).then(r => cb(cbId, r)); },
     thumbDrop(ids) { nat('drop', ids); },
@@ -29,12 +27,17 @@ const BRIDGE = `(() => {
     storeOpen(said) { return ask('open', said); },
     storeSet(key, old, text) { return ask('set', key, old, text); },
     storeRemove(key, old) { return ask('set', key, old, null); },
-    storeGet(key) { return ask('get', key); },
-    storeState(cbId) { (window.__asked = window.__asked || []).push(cbId); const a = ask('state'); if (a) cb(cbId, JSON.parse(a)); }
+    storeGet(key) { return ask('get', key); }
   };
+  const was = ${OLD};          // for the frozen page alone, which had a home page and Diagnostika
+  if (was) Object.assign(own, was);
   window.__natFiles = files;
-  window.BitikAndroid = new Proxy(own, { get: (t, k) => k in t ? t[k] : () => {} });
+  window.BitikAndroid = new Proxy(own, { get: (t, k) => k in t ? t[k] : !was && ${app.GONE} ? undefined : () => {} });
 })();`;
+const OLD = `{
+    favCheck(json, id) { cb(id, JSON.parse(json).map(() => true)); },
+    storeState(id) { cb(id, JSON.parse(ask('state'))); }
+  }`;
 
 const LISTS = ['bitik.recent.v1', 'bitik.fav.v1'], MAPS = ['bitik.pos.v1', 'bitik.thumbs.v1'], GONE = 'bitik.fav.gone';
 const KEYS = [...LISTS, ...MAPS, GONE, 'bitik.lang', 'bitik.theme', 'bitik.night', 'bitik.awake', 'bitik.thumbs', 'bitik.read', 'bitik.readsize', 'bitik.fullHint'];          // WebKeys.ALL
@@ -68,11 +71,11 @@ function withMissing(key, text, bad) {
 }
 const isRecords = key => LISTS.includes(key) || MAPS.includes(key) || key === GONE;
 /** What PageStore answers, without its finer rules (Merge.kt): data (Map key -> { r, t }), calls (all of them, in order, as [op, ...arguments]), moved.
- *  Knobs: ready = false: the store does not answer in time; refuse: every change is refused; silent: storeState never answers;
+ *  Knobs: ready = false: the store does not answer in time; refuse: every change is refused;
  *  speaks: the language when none is chosen, whatever the page heard of the phone;
- *  onState(answer) may change what Diagnostika is told; navigator: what the pages say of the phone's language. */
+ *  navigator: what the pages say of the phone's language. */
 class Store {
-  constructor() { this.data = new Map(KEYS.map(k => [k, { r: 0, t: null }])); this.calls = []; this.moved = false; this.ready = true; this.refuse = false; this.silent = false; this.onState = x => x; this.pages = new Set(); }
+  constructor() { this.data = new Map(KEYS.map(k => [k, { r: 0, t: null }])); this.calls = []; this.moved = false; this.ready = true; this.refuse = false; this.pages = new Set(); }
   text(key) { return this.data.get(key).t; }
   /** Changed by somebody who is no page: a native screen. The pages are told as StoreHost does. */
   async put(key, text) { this.data.set(key, { r: this.data.get(key).r + 1, t: text }); await this.tell([key]); }
@@ -115,11 +118,20 @@ class Store {
       return !this.moved || !this.ready ? '' : v.t === c ? `[${v.r}]` : JSON.stringify([v.r, v.t]);
     }
     if (op === 'get') { const v = this.data.get(a); return this.moved ? JSON.stringify([v.r, v.t]) : ''; }
-    if (this.silent) return '';
     const n = k => { const m = records(k, this.text(k)); return [m ? m.size : 0, m ? m.size : 0]; }, other = KEYS.filter(k => !LISTS.includes(k) && k !== MAPS[0] && this.text(k) !== null).length;
-    return JSON.stringify(this.onState(!this.moved ? {} : { differ: 0, failures: 0, favs: n(LISTS[1]), recents: n(LISTS[0]), places: n(MAPS[0]), other: [other, other] }));
+    return JSON.stringify((!this.moved ? {} : { differ: 0, failures: 0, favs: n(LISTS[1]), recents: n(LISTS[0]), places: n(MAPS[0]), other: [other, other] }));
   }
 }
+
+/** Opens a document that has the address of [entry], a favourite or a recent file, and takes a row of its ⋮ menu: 'fav' (star or unstar) or 'name'. That is how this page changes
+ *  the lists; the home page is native. */
+async function fromMenu(page, entry, row) {
+  await page.evaluate(uri => window.bitikIncoming(JSON.stringify({ url: 'data:text/plain,salom', name: 'a.txt', mime: 'text/plain', size: 5, uri, token: '0123456789abcdef' })), entry.uri);
+  await page.waitForFunction(() => !document.querySelector('#viewer').hidden && !document.querySelector('#vbody .loading') && document.querySelector('#vName').textContent);
+  await page.click('#moreBtn'); await page.click(`.vs-row[data-row="${row}"]`);
+}
+/** Back until no document is on the page. */
+async function leave(page) { while (await page.evaluate(() => !document.querySelector('#viewer').hidden)) { await page.evaluate(() => window.bitikBack()); await page.waitForTimeout(250); } }
 
 /**
  * Opens index.html with the stand-in (opts as app.open, plus quiet: true to leave thumbPut unanswered).
@@ -128,7 +140,7 @@ class Store {
  *   store  Map id -> { bytes, t } (what is "on disk")
  *   lib    the store of the lists and settings (class Store); opts.lib: one that is there already, opts.context: another page beside it; opts.disk: [[id, bytes, ageS]]: pictures
  *          that are on the disk before the page asks
- *   open   hands a sample file to the page as the phone would (opts: name, uri, wait); resolves with its key
+ *   open   hands a sample file to the page as the phone would (opts: name, uri, wait, external: another app sent it); resolves with its key
  *          (name|size) once the viewer has drawn it
  */
 async function openNative(browser, opts = {}) {
@@ -168,15 +180,15 @@ async function openNative(browser, opts = {}) {
       return f ? route.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': MIME[path.extname(f).slice(1)] || 'application/octet-stream' } }) : route.fulfill({ status: 404, body: '' });
     });
   };
-  const page = await app.open(browser, 'index.html', { ...opts, before, seed: BRIDGE + (opts.seed || '') });
+  const page = await app.open(browser, 'index.html', { ...opts, before, seed: bridge(opts.reference ? OLD : 'null') + (opts.seed || '') });
   // a request of the page's script that is still being answered when the page is left can stop the browser for good: the last thing the old page does is to ask no more
   for (const go of ['reload', 'goto']) { const real = page[go].bind(page); page[go] = async (...a) => { await page.evaluate(() => { window.__leaving = true; }); return real(...a); }; }
   let n = 0;
-  async function open(file, { wait = true, name, uri } = {}) {
+  async function open(file, { wait = true, name, uri, external = false } = {}) {
     const p = app.sample(file), token = (++n).toString(16).padStart(16, '0'), nm = name || file, ext = path.extname(file).slice(1);
     files.set(token, p);
     const f = { token, name: nm, mime: MIME[ext] || 'application/octet-stream', size: fs.statSync(p).size, uri: uri || 'content://test.files/document/' + token };
-    await page.evaluate(f => { window.__natFiles[f.token] = f; window.bitikPicked(JSON.stringify({ ...f, url: '/__file/' + f.token })); }, f);
+    await page.evaluate(([f, external]) => { window.__natFiles[f.token] = f; const g = { ...f, url: '/__file/' + f.token }; if (external) window.bitikIncoming(JSON.stringify({ ...g, external })); else window.bitikPicked(JSON.stringify(g)); }, [f, external]);
     if (wait) await page.waitForFunction(() => { const v = document.querySelector('#vbody'); return v && v.firstChild && !v.querySelector('.loading') && !document.querySelector('#viewer').hidden; }, null, { timeout: 30000 });
     return f.name + '|' + f.size;
   }
@@ -185,4 +197,4 @@ async function openNative(browser, opts = {}) {
   return { page, calls, store, lib, open, put };
 }
 
-module.exports = { openNative, Store, MIME, KEYS };
+module.exports = { openNative, fromMenu, leave, Store, MIME, KEYS };

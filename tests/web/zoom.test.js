@@ -11,7 +11,7 @@ let browser;
 before(async () => { app.requireBuild(); browser = await app.launch(); });
 after(async () => { await browser.close(); });
 
-const RECORDING_BRIDGE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => (...a) => { window.__calls.push([k, ...a]); return k === 'openUri' ? '' : undefined; } });`;
+const RECORDING_BRIDGE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => ${app.GONE} ? undefined : (...a) => { window.__calls.push([k, ...a]); return k === 'openUri' ? '' : undefined; } });`;
 const ticks = page => page.evaluate(() => window.__calls.filter(c => c[0] === 'haptic').length);
 /* how wide the file is compared with the screen, and the zoom */
 const fill = (page, sel) => page.evaluate(s => { const v = document.querySelector('#vbody'), el = document.querySelector(s); return +(el.getBoundingClientRect().width / v.clientWidth).toFixed(3); }, sel);

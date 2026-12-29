@@ -2,11 +2,13 @@ package uz.bitik.muharrir;
 
 import android.annotation.TargetApi;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.util.Log;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -171,6 +173,7 @@ final class WebHost {
             }
         });
         web.loadUrl(BASE + first);
+        if (screen.viewer != null) screen.viewer.comesUp();
         return true;
     }
 
@@ -202,11 +205,23 @@ final class WebHost {
         if (web != null) web.setLayoutParams(place);
     }
 
-    /** false: there is no page to go back to. */
+    /** One page back, whichever it is. false: there is none. The page is asked to do it: WebView.goBack() and canGoBack() leave out a page that was not touched
+     *  before it went on by itself, and a document whose native "Edit" was tapped is one: Back in the editor would lead past it. */
     boolean goBack() {
-        if (web == null || !web.canGoBack()) return false;
-        web.goBack();
+        if (web == null || web.copyBackForwardList().getCurrentIndex() < 1) return false;
+        web.evaluateJavascript("history.back()", null);
         return true;
+    }
+
+    /** The keys go to the document: + and − for the zoom, Ctrl+F. */
+    void focusPage() { if (web != null) web.requestFocus(); }
+
+    /** The keyboard for the field in the page that has the focus there. */
+    void typeInPage() {
+        if (web == null) return;
+        web.requestFocus();
+        InputMethodManager m = (InputMethodManager) screen.getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (m != null) m.showSoftInput(web, 0);
     }
 
     void haptic() { if (web != null) web.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK); }

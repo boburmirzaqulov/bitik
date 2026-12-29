@@ -31,9 +31,8 @@ const bridge = () => `(() => {
     const token = hex(i, 4) + hex(Math.floor(Math.random() * 2 ** 32), 8) + hex(Math.floor(Math.random() * 65536), 4), f = FILES[i];
     return JSON.stringify({ token, url: '/__file/' + token, name: f.name, mime: f.mime, size: f.size, uri }); };
   window.__calls = []; window.__reg = name => reg(${JSON.stringify(uriOf(''))} + name);
-  window.BitikAndroid = new Proxy({}, { get: (t, k) => (...a) => { window.__calls.push([k, ...a]);
-    if (k === 'openUri') return reg(a[0]);
-    if (k === 'favCheck') setTimeout(() => window.bitikCb(a[1], JSON.stringify(JSON.parse(a[0]).map(() => true))), 5); } });
+  window.BitikAndroid = new Proxy({}, { get: (t, k) => ${app.GONE} ? undefined : (...a) => { window.__calls.push([k, ...a]);
+    if (k === 'openUri') return reg(a[0]); } });
 })();`;
 
 async function start() {
@@ -52,18 +51,18 @@ const lastReport = async page => (await reports(page)).pop();
 const calls = (page, k) => page.evaluate(k => window.__calls.filter(c => c[0] === k).map(c => c.slice(1)), k);
 const restore = (page, r) => page.evaluate(j => window.bitikRestore(j), typeof r === 'string' ? r : JSON.stringify(r));
 const back = page => page.evaluate(() => window.bitikBack());
-const shown = page => page.evaluate(() => ({ home: !document.querySelector('#home').hidden, viewer: !document.querySelector('#viewer').hidden, name: document.querySelector('#vName').textContent }));
+const shown = page => page.evaluate(() => ({ viewer: !document.querySelector('#viewer').hidden, name: document.querySelector('#vName').textContent }));
 const toastShown = page => page.evaluate(() => { const t = document.querySelector('.toast'); return !!t && !t.hidden; });
 /** Android stopped the app: a new process loads the page again (storage kept, tokens gone) and it says it is ready. */
 async function relaunch(page) {
   await page.reload(); await page.waitForTimeout(800);
   assert.equal((await calls(page, 'ready')).length, 1, 'the page did not say it was ready');
-  assert.deepEqual(await shown(page).then(s => s.home), true);
+  assert.equal((await shown(page)).viewer, false);
 }
 
 test('the page reports the document on screen (its token only) and reports nothing once it is closed', { timeout: 120000 }, async () => {
   const page = await start();
-  assert.deepEqual(await reports(page), [], 'nothing is reported while the home page is shown');
+  assert.deepEqual(await reports(page), [], 'nothing is reported while no document is shown');
   await incoming(page, 'qidiruv.txt');
   const [tok, p] = await lastReport(page);
   assert.match(tok, /^[0-9a-f]{16}$/, 'the token of the file the phone handed out');
@@ -105,7 +104,7 @@ test('a restore reopens the document through openUri, at its saved reading posit
     await relaunch(page);
     assert.equal(await restore(page, { uri: uriOf(file), path: [] }), 'opened');
     await page.waitForTimeout(2500);
-    assert.deepEqual(await shown(page), { home: false, viewer: true, name: file });
+    assert.deepEqual(await shown(page), { viewer: true, name: file });
     assert.deepEqual(await calls(page, 'openUri'), [[uriOf(file)]], 'opened with the same checks as the recent list');
     const top = await page.evaluate(() => Math.round(document.querySelector('#vbody').scrollTop));
     assert.ok(Math.abs(top - before) <= 6, `${file}: reading position ${top} is not near ${before}`);
@@ -148,14 +147,14 @@ test('a restore can reopen a file two archives deep; Back walks out through the 
   await page.context().close();
 });
 
-test('a file that can no longer be read: the home page stays, without an error or a message', { timeout: 120000 }, async () => {
+test('a file that can no longer be read: the page stays empty, without an error or a message', { timeout: 120000 }, async () => {
   const page = await start();
   await relaunch(page);
   for (const r of [{ uri: uriOf('ochirilgan.pdf'), path: [] }, { uri: 'file:///sdcard/x.pdf' }, { uri: 42 }, '{"uri":', 'null', '[]']) {
     assert.equal(await restore(page, r), 'gone', JSON.stringify(r));
   }
   await page.waitForTimeout(500);
-  assert.deepEqual(await shown(page).then(s => [s.home, s.viewer]), [true, false]);
+  assert.equal((await shown(page)).viewer, false);
   assert.equal(await toastShown(page), false);
   assert.deepEqual(await reports(page), []);
   assert.deepEqual(await calls(page, 'restoreDone'), []);
@@ -223,7 +222,7 @@ test('full screen and the Word landscape toggle are not restored: the bars are b
   await page.context().close();
 });
 
-test('the editor: a restore goes to the editor with its draft; Back returns to the home page', { timeout: 120000 }, async () => {
+test('the editor: a restore goes to the editor with its draft; Back closes it', { timeout: 120000 }, async () => {
   const page = await start();
   await page.evaluate(() => localStorage.setItem('bitik.doc.v1', JSON.stringify({ html: '<p>QORALAMA MATNI</p>', S: { title: 'Mening hujjatim' } })));
   await relaunch(page);
@@ -235,7 +234,7 @@ test('the editor: a restore goes to the editor with its draft; Back returns to t
   assert.equal(await page.inputValue('#title'), 'Mening hujjatim');
   await page.goBack(); await page.waitForTimeout(800);
   assert.equal(new URL(page.url()).pathname, '/index.html');
-  assert.deepEqual(await shown(page).then(s => [s.home, s.viewer]), [true, false]);
+  assert.equal((await shown(page)).viewer, false);
   assert.deepEqual(page.errors, []);
   await page.context().close();
 });

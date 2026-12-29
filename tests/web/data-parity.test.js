@@ -1,7 +1,7 @@
 'use strict';
 /* The native store (:core:data) must read the page's data as the page does: the same keys, the same fingerprint, the
    same file key ("name|size"), the same lists and the same search results. This file runs the page's own functions,
-   cut out of web/index.html and web/store.js, over a set of awkward data, and compares what they answer with the
+   cut out of web/index.html and web/store.js (the search out of the web home page that is kept in tests/parity/reference), over a set of awkward data, and compares what they answer with the
    committed core/data/src/test/resources/web-parity.json, which WebParityTest.kt holds the Kotlin side to.
    Fails when the page has changed: look at the difference, then write the file again with
        BITIK_UPDATE=1 node --test tests/web/data-parity.test.js
@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const cut = require('../lib/page-source');
+const reference = require('../lib/reference').read('index.html');
 const ROOT = path.join(__dirname, '..', '..');
 const FIXTURE = path.join(ROOT, 'core/data/src/test/resources/web-parity.json');
 const page = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8');
@@ -25,12 +26,12 @@ class Storage {
   clear() { this.m.clear(); }
 }
 
-const line = start => cut.line(page, start), block = start => cut.block(page, start);
+const line = start => cut.line(page, start), block = start => cut.block(page, start), old = cut.kept(page, reference);
 function loadPage() {
   const ctx = { localStorage: new Storage(), logErr(where, e) { throw e; } };
   vm.createContext(ctx);
   vm.runInContext([line('const BAD ='), block('function stored('), line('const RKEY ='), line('const TEMP_SOURCE ='), line('const isTempFile ='), line('const loadRecent ='), line('const FKEY ='), line('const loadFav ='), line('const favOf ='),
-    line('const NBSP ='), block('function foldText('), line("let homeQ = "), line('const nameHit ='), line('const extOf ='), line('const posKey ='), line('const thumbKey ='),
+    line('const NBSP ='), block('function foldText('), old.line("let homeQ = "), old.line('const nameHit ='), line('const extOf ='), line('const posKey ='), old.line('const thumbKey ='),
     // the field's handler and the filters of renderFav() and renderRecent(): checked below to be still written like this
     `var api = { posKey, thumbKey, extOf, foldText, isTempFile,
       favs(q) { homeQ = foldText(q.trim()); return loadFav().filter(r => nameHit(r.name, r.title)); },
@@ -76,9 +77,9 @@ function answers() {
   };
 }
 
-test('the page still filters its lists the way this file does', () => {
+test('the web home page filtered its lists the way this file does', () => {
   for (const s of ["homeQ = foldText(hq.value.trim());", 'list = rows ? all.filter(r => nameHit(r.name, r.title)) : all', "const fv = favOf(r), title = (fv && fv.title) || '';", 'if (homeQ && !nameHit(r.name, title)) return;', 'const list = loadRecent(), pos = loadPos()'])
-    assert.equal(page.split(s).length, 2, 'not there exactly once: ' + s);
+    assert.equal(reference.split(s).length, 2, 'not there exactly once: ' + s);
 });
 
 test('the answers of the page are the ones the native side is tested against', () => {

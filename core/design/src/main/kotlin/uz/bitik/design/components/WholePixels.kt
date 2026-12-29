@@ -304,3 +304,6 @@ internal fun Modifier.lineBelow(width: Dp, color: Color): Modifier = if (width =
     val h = width.roundToPx().toFloat()
     drawRect(color, Offset(0f, size.height - h), Size(size.width, h))
 }
+
+/** `border-top`, the same at the upper edge. */
+internal fun Modifier.lineAbove(width: Dp, color: Color): Modifier = if (width == 0.dp) this else drawBehind { drawRect(color, Offset.Zero, Size(size.width, width.roundToPx().toFloat())) }

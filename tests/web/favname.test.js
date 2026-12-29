@@ -1,7 +1,7 @@
 'use strict';
 /* A favourite's own name. Phone and messenger file names say nothing ("2_5287…313.pdf"), so starring asks what to
-   call the favourite (the file's name filled in: one tap keeps it) and the name can be changed later, from the
-   hold sheet on the home page or the viewer's ⋮ menu. It is a label inside Bitik: the file keeps its name. */
+   call the favourite (the file's name filled in: one tap keeps it) and the name can be changed later, here from the viewer's
+   ⋮ menu (on the home page, which is native: HomeModelTest). It is a label inside Bitik: the file keeps its name. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('../lib/app');
@@ -25,8 +25,7 @@ const dlg = page => page.evaluate(() => {
   return { title: b.querySelector('h2').textContent, value: i.value, placeholder: i.placeholder, focus: document.activeElement === i ? 'field' : document.activeElement.dataset.a || document.activeElement.tagName,
     selected: i.value.slice(i.selectionStart, i.selectionEnd), hint: b.querySelector('.vd-hint').textContent, ok: b.querySelector('[data-a="ok"]').textContent, clr: !b.querySelector('[data-a="clr"]').hidden };
 });
-const covers = page => page.$$eval('#favList .cov-n', x => x.map(e => e.textContent));
-async function hold(page, loc) { await loc.dispatchEvent('contextmenu'); await page.waitForSelector('.act-sheet'); }
+const rename = async page => { await page.click('#moreBtn'); await page.click('.vs-row[data-row="name"]'); await page.waitForSelector('.vdlg #fnIn'); };
 
 test('starring asks for a name: the file\'s own is filled in and one tap keeps it; nothing is added when backing out', { timeout: 120000 }, async () => {
   const n = await start(); const p = n.page;
@@ -47,13 +46,11 @@ test('starring asks for a name: the file\'s own is filled in and one tap keeps i
   assert.deepEqual(await favs(p), [{ name: 'qidiruv.pdf', title: undefined }], 'the file\'s own name is not stored as a title');
   assert.match(await app.text(p, '.toast'), /Tanlanganlarga qöşildi/);
   assert.equal(await p.textContent('#vName'), 'qidiruv.pdf');
-  await home(p);
-  assert.deepEqual(await covers(p), ['qidiruv'], 'the shelf shows the name without the extension: the cover has the type');
   assert.deepEqual(p.errors, []);
   await p.context().close();
 });
 
-test('a name of one\'s own: touching the field selects it all; the name shows on the shelf, the row, the top bar and in search; the file keeps its name', { timeout: 120000 }, async () => {
+test('a name of one\'s own: touching the field selects it all; the top bar goes by it, now and when the file is opened again; the file keeps its name', { timeout: 120000 }, async () => {
   const n = await start(); const p = n.page;
   await n.openAs('qidiruv.pdf');
   await starFromMenu(p);
@@ -72,18 +69,8 @@ test('a name of one\'s own: touching the field selects it all; the name shows on
   await p.click('#moreBtn'); assert.equal(await p.locator('.vs-row[data-row="name"]').count(), 1);
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   await home(p);
-  assert.deepEqual(await covers(p), ['Ijara şartnomasi']);
-  assert.equal(await p.textContent('#recent .rn'), 'Ijara şartnomasi', 'the recent row of a favourite goes by its name too');
-  // found by either name
-  for (const [q, hits] of [['ijara', 1], ['QIDIRUV', 1], ['yoq', 0]]) {
-    await p.fill('#hq', q); await p.waitForTimeout(250);
-    assert.equal(await p.locator('#favList .rrow').count(), hits, `favourites for "${q}"`);
-    assert.equal(await p.locator('#recent .rrow').count(), hits, `recent files for "${q}"`);
-  }
-  await p.fill('#hq', ''); await p.waitForTimeout(250);
-  // reopened from the shelf: the top bar keeps the name, the reading position and cover key still go by the file
-  await p.click('#favList .cov'); await p.waitForTimeout(1500);
-  assert.equal(await p.textContent('#vName'), 'Ijara şartnomasi');
+  // opened again: the top bar keeps the name, the reading position and cover key still go by the file
+  await n.openAs('qidiruv.pdf'); assert.equal(await p.textContent('#vName'), 'Ijara şartnomasi');
   // the label never reaches the error journal
   const leak = await p.evaluate(() => { window.logErr('test.where', new Error('could not draw Ijara şartnomasi here')); return JSON.stringify(window.BitikErr.entries()); });
   assert.ok(!leak.includes('Ijara') && !leak.includes('qidiruv'), leak);
@@ -91,7 +78,7 @@ test('a name of one\'s own: touching the field selects it all; the name shows on
   await p.context().close();
 });
 
-test('renaming later: from the hold sheet on the shelf and on a recent row, and from the viewer\'s menu; an empty field takes the file\'s name back', { timeout: 120000 }, async () => {
+test('renaming later from the viewer\'s menu; an empty field takes the file\'s name back', { timeout: 120000 }, async () => {
   const n = await start(); const p = n.page;
   await n.openAs('qidiruv.docx');
   await starFromMenu(p); await p.click('.vdlg [data-a="ok"]'); await p.waitForTimeout(400);
@@ -106,61 +93,32 @@ test('renaming later: from the hold sheet on the shelf and on a recent row, and 
   await p.keyboard.type('Qaror'); await p.click('.vdlg [data-a="ok"]'); await p.waitForTimeout(300);
   assert.equal(await p.textContent('#vName'), 'Qaror');
   assert.equal(await p.evaluate(() => document.activeElement.id), 'moreBtn', 'the focus should return to the ⋮ button');
-  await home(p);
-  assert.deepEqual(await covers(p), ['Qaror']);
-  // the hold sheet on the cover: named after the favourite, "rename" first
-  await hold(p, p.locator('#favList .cov'));
-  assert.equal(await p.textContent('.act-sheet h2'), 'Qaror');
-  assert.deepEqual(await p.$$eval('.act-sheet button', bs => bs.map(b => b.textContent.trim())), ['Nomini özgartiriş', 'Tanlanganlardan olib taşlaş', 'Bekor qiliş']);
-  await p.locator('.act-sheet button', { hasText: 'Nomini özgartiriş' }).click(); await p.waitForSelector('.vdlg #fnIn');
-  assert.equal((await dlg(p)).value, 'Qaror');
   // the X empties the field and keeps the keyboard; the placeholder says what an empty name means
-  await p.click('.vdlg [data-a="clr"]');
+  await rename(p); assert.equal((await dlg(p)).value, 'Qaror'); await p.click('.vdlg [data-a="clr"]');
   assert.deepEqual([(await dlg(p)).value, (await dlg(p)).focus, (await dlg(p)).clr, (await dlg(p)).placeholder], ['', 'field', false, 'qidiruv']);
   await p.keyboard.press('Enter'); await p.waitForTimeout(300);
-  assert.deepEqual(await favs(p), [{ name: 'qidiruv.docx', title: undefined }], 'an empty name is the file\'s own');
-  assert.deepEqual(await covers(p), ['qidiruv']);
-  assert.equal(await p.evaluate(() => document.activeElement.classList.contains('cov')), true, 'the keyboard focus should be on the renamed cover');
-  // the recent row of a favourite offers it too; a very long name is cut at 80 characters
-  await hold(p, p.locator('#recent .rmain'));
-  assert.deepEqual(await p.$$eval('.act-sheet button', bs => bs.map(b => b.textContent.trim())), ['Nomini özgartiriş', 'Tanlanganlardan olib taşlaş', 'Röyxatdan öçiriş', 'Bekor qiliş']);
-  await p.locator('.act-sheet button', { hasText: 'Nomini özgartiriş' }).click(); await p.waitForSelector('.vdlg #fnIn');
-  await p.fill('#fnIn', 'x'.repeat(200));
-  assert.equal((await dlg(p)).value.length, 80);
-  await p.fill('#fnIn', 'Uzun nom'); await p.click('.vdlg [data-a="ok"]'); await p.waitForTimeout(300);
-  assert.equal(await p.textContent('#recent .rn'), 'Uzun nom');
+  assert.deepEqual(await favs(p), [{ name: 'qidiruv.docx', title: undefined }], 'an empty name is the file\'s own'); assert.equal(await p.textContent('#vName'), 'qidiruv.docx');
+  // a very long name is cut at 80 characters
+  await rename(p); await p.fill('#fnIn', 'x'.repeat(200)); assert.equal((await dlg(p)).value.length, 80);
+  await p.fill('#fnIn', 'Uzun nom'); await p.click('.vdlg [data-a="ok"]'); await p.waitForTimeout(300); assert.equal(await p.textContent('#vName'), 'Uzun nom');
   // backing out of a rename changes nothing
-  await hold(p, p.locator('#favList .cov')); await p.locator('.act-sheet button', { hasText: 'Nomini özgartiriş' }).click(); await p.waitForSelector('.vdlg #fnIn');
-  await p.fill('#fnIn', 'Boşqa'); await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+  await rename(p); await p.fill('#fnIn', 'Boşqa'); await p.keyboard.press('Escape'); await p.waitForTimeout(250);
   assert.deepEqual(await favs(p), [{ name: 'qidiruv.docx', title: 'Uzun nom' }]);
   // unstarring and undoing brings the name back with the favourite
-  await hold(p, p.locator('#favList .cov')); await p.locator('.act-sheet button', { hasText: 'Tanlanganlardan olib taşlaş' }).click();
+  await p.click('#moreBtn'); await p.click('.vs-row[data-row="fav"]'); await p.waitForTimeout(200); assert.deepEqual(await favs(p), []); assert.equal(await p.textContent('#vName'), 'qidiruv.docx');
   await p.click('.toast .tact'); await p.waitForTimeout(400);
-  assert.deepEqual(await covers(p), ['Uzun nom']);
+  assert.deepEqual(await favs(p), [{ name: 'qidiruv.docx', title: 'Uzun nom' }]); assert.equal(await p.textContent('#vName'), 'Uzun nom');
   assert.deepEqual(p.errors, []);
   await p.context().close();
 });
 
-test('starring from the home page asks too; the cover keeps its picture after a rename', { timeout: 120000 }, async () => {
-  const n = await start(); const p = n.page;
-  await n.openAs('qidiruv.pdf'); await p.waitForTimeout(800);
-  await home(p);
-  await hold(p, p.locator('#recent .rmain'));
-  await p.locator('.act-sheet button', { hasText: 'Tanlanganlarga qöşiş' }).click(); await p.waitForSelector('.vdlg #fnIn');
-  assert.equal((await dlg(p)).title, 'Tanlanganlarga qöşiş');
-  await p.fill('#fnIn', 'Pasport nusxasi'); await p.click('.vdlg [data-a="ok"]'); await p.waitForTimeout(500);
-  assert.deepEqual(await favs(p), [{ name: 'qidiruv.pdf', title: 'Pasport nusxasi' }]);
-  assert.deepEqual(await covers(p), ['Pasport nusxasi']);
-  assert.equal(await p.locator('#recent .rs').count(), 1, 'the row gets its star');
-  // a cover made when the file is opened as a favourite stays with it through a rename (it goes by the file, not the label)
-  await p.click('#favList .cov');
-  await p.waitForFunction(() => window.BitikThumbs.src('qidiruv.pdf|' + JSON.parse(localStorage.getItem('bitik.fav.v1'))[0].size), null, { timeout: 15000 });
-  await home(p);
-  assert.equal(await p.locator('#favList .cov-pg img').count(), 1);
-  await hold(p, p.locator('#favList .cov')); await p.locator('.act-sheet button', { hasText: 'Nomini özgartiriş' }).click(); await p.waitForSelector('.vdlg #fnIn');
-  await p.fill('#fnIn', 'Pasport'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
-  assert.deepEqual(await covers(p), ['Pasport']);
-  assert.equal(await p.locator('#favList .cov-pg img').count(), 1, 'the cover lost its picture');
+test('the picture of a favourite goes by the file, not by the name: it stays through a rename', { timeout: 120000 }, async () => {
+  const n = await start(), p = n.page, key = await n.openAs('qidiruv.pdf'), src = () => p.evaluate(k => window.BitikThumbs.src(k), key);
+  await starFromMenu(p); await p.fill('#fnIn', 'Pasport nusxasi'); await p.click('.vdlg [data-a="ok"]');
+  await p.waitForFunction(k => window.BitikThumbs.src(k), key, { timeout: 15000 }); const was = await src();
+  await rename(p); await p.fill('#fnIn', 'Pasport'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  assert.deepEqual(await favs(p), [{ name: 'qidiruv.pdf', title: 'Pasport' }]); assert.equal(await src(), was);
+  await home(p); await n.openAs('qidiruv.pdf'); await p.waitForTimeout(800); assert.equal(await src(), was);
   assert.deepEqual(p.errors, []);
   await p.context().close();
 });

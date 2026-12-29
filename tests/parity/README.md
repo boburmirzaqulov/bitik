@@ -1,7 +1,7 @@
 # Parity: does the native piece look like the web piece?
 
 The web screens are being replaced by Compose screens, and nobody may notice. These tools turn "it looks the same" into
-numbers: `capture.js` photographs and measures a piece of the real web app, `compare.js` lays the picture of the Compose
+numbers: `capture.js` photographs and measures a piece of the real web app (or of the frozen page that had the web home page: "The reference"), `compare.js` lays the picture of the Compose
 version over it and gives a verdict, `run.js` does everything in the right order. No device is needed.
 
 ## The one command
@@ -51,6 +51,33 @@ Exit code: 0 everything is PASS (or accepted), 1 there is a FAIL or a REVIEW, 2 
 
 `compare.js` prints what it did *not* compare: targets that are still web only, variants left out on the command line.
 
+## The reference
+
+The home page, Settings and Diagnostics are native only; the app has no web page of them any more. What they are held to is
+`reference/`: `index.html` as it was on the last day it had them, with the scripts it loads. It is **frozen** (`FROZEN` holds the sums) and
+in no package. Today's `web/` still gives it the words (`i18n-dict.js`, which the native screens read too), the fonts and the libraries.
+
+| Who reads it | What for |
+|---|---|
+| `capture.js` | the states whose name begins with `home`, `first-run`, `settings` or `diagnostics` (`reference: true`, set in `targets.js`): 53 of the 123 targets |
+| `tests/lib/rules-fixture.js`, `diag-fixture.js`, `tests/web/data-parity.test.js` | the functions that only those pages had (`kept()` in `tests/lib/page-source.js`) |
+| `:core:design` (`WebPage.kt` in its tests), `tests/web/design.test.js`, `icons.test.js` | CSS rules, icons and elements that only those pages had |
+
+Everything else is taken from the real page: the viewer, its menu, its dialogs, the colours, and whatever both had. A rule is never read from the reference while
+`web/index.html` has it: `kept()` and `WebPage.kt` stop when a piece is in both.
+
+**Changing a look or a rule on purpose**
+
+1. The page still has it (a colour, a dialog, a button of the viewer): change `web/` and the Kotlin side, as ever. Where the reference has the same
+   rule, change it there too, or the home page's pictures keep the old one.
+2. Only the home page, Settings or Diagnostics have it: change the file in `reference/`, then
+   `node tests/lib/reference.js` (freezes it again). For a rule also `node tests/lib/rules-fixture.js`, for the text of Diagnostics
+   `node tests/lib/diag-fixture.js`. Then the Kotlin side, until its tests and `run.js` pass.
+3. Say in the commit that it is on purpose. `tests/web/reference.test.js` and `capture.js` refuse a reference that differs from `FROZEN`.
+
+Something new that the web never had (a row in Settings, another screen) does not go into the reference: leave it out of the parity preview, as the size of the text is
+(`SettingsState.text`), and let the gallery's own pictures and `behaviour/` hold it.
+
 ## Accepting a REVIEW
 
 REVIEW means "a person must look", and until then the run fails. When it is right, copy the line that `compare.js` prints into
@@ -87,6 +114,7 @@ as right nor as wrong. Any *other* text drawn with a system font stops the captu
 |---|---|---|
 | always | 360 and 412 dp × light and dark, in Uzbek, at 100 % | every target |
 | always | at 360 dp in light also `uzc`, `kaa`, `ru`, `en` | targets whose text's length matters (`langs`) |
+| always | **85 %** of the phone's font size, 360 dp, light (`w360-light-t85-uz`) | the targets that say `small`: what the page has rules for under `data-text="smaller"`, and what shrinks with its text; `@ParitySmallText` |
 | always | **130 %** of the phone's font size, 360 dp, light and dark (`w360-light-t130-uz`, `w360-dark-t130-uz`) | every target that does not say `oneSize` |
 | `--large-text` | **200 %**, 360 dp, light and dark (`…-t200-uz`) | the same targets |
 | `--phone` | **other densities**, at 100 %: `w394d325-light-t100-uz`, the owner's phone (394 × 790 dp at 3.25 px per dp, 520 dpi), and `w360d3-light-t100-uz` (360 × 800 dp at 3 px per dp, 480 dpi, the density of most phones) | every target |
@@ -103,15 +131,17 @@ variant has, and a card of four rows was 8 px short there while everything at 2.
 
 | Run | Pairs | Here | On CI |
 |---|---|---|---|
-| `run.js` | 451 | 10 min (reckoned) | 12 min (reckoned) |
-| `run.js --large-text --phone` | 941 | 21 min (reckoned) | 25 min (reckoned) |
+| `run.js` | 689 | 17 min (reckoned) | 13 min (reckoned) |
+| `run.js --large-text --phone` | 1417 | 30 min | 25 min (reckoned) |
 
-The 14 whole screens are 152 of these pairs and about 6 of the minutes. Photographing took 873 s, drawing 130 s; comparing took 430 s before it was made twice as fast (checked: the same results).
+The 14 whole screens are 152 of these pairs. Measured here: photographing 21 min, drawing 3, comparing 6. The render always draws every
+preview, however many pairs are compared.
 
-Photographing the web takes most of it, about a second a picture (a whole screen: 1.5), one after the other; the render takes 83 to 130 s here
-however many pairs are compared, because it always draws every preview. With the demo
-(6 min on CI, which builds the gallery first) and the setting up its job took 26 of the 45 minutes it is allowed before there were whole screens; 32 now, reckoned.
-If it comes to more than 35: photograph with two browsers at once on CI, whose machine has four processors and nothing else to do (6 to 7 minutes less, nothing is left out).
+Photographing the web takes most of it, about a second a picture. **`PARITY_BROWSERS=2`** lets two browsers take the pictures from one
+queue: 11 minutes instead of 21. Four of those 1417 pictures were not the same to the bit: three by one step in one pixel, which two runs with one
+browser also give, and an icon by 6 steps at most. CI does that, for the job may take 45 minutes and would have needed all of them;
+with the demo and the setting up it should come to about 33 (reckoned). A desk that others use has one browser, unless you say otherwise.
+
 Before any variant goes, for each was added after a fault that no other showed.
 
 **A whole screen** (`screen: true`, the targets `screen-…`) has variants of its own, because its picture is 50 times as large as a button's and
@@ -244,7 +274,7 @@ Compose previews and altered web renders. The limits are in `thresholds.js`; cha
 
 ## How the web is photographed
 
-The real app from `assets/`, through the harness of the browser tests, with the time fixed, animations off, fonts loaded, and the page at rest. Chromium
+The real app from `assets/` (or the reference), through the harness of the browser tests, with the time fixed, animations off, fonts loaded, and the page at rest. Chromium
 runs with its *own* pixel ratio of 2.625 (`--force-device-scale-factor`), which lays out in device pixels as a phone does. Playwright's
 `deviceScaleFactor` only enlarges a layout made at 1, with 3 px borders and line heights rounded to whole dp. Room for a shadow is three sigmas of it; the capture stops
 when the picture does not end in the plain background.
@@ -258,6 +288,10 @@ from the rounded left edge to the rounded right edge. Where the place on the pag
 130 %), the target says `whole: true`, and the capture puts the piece on whole device pixels like a ringed one: there it has its size rounded,
 which is what Compose makes of it at every text size and density. No `move` by a part of a pixel that was found for one size. A dialog says
 `wholeTop: true`: it knows where it stands between the sides of the screen, not how far down.
+
+**A piece that is cut off by the edge of the screen or by its own scrolling** (a row of sheet tabs, "Nusxa" under a JSON) says `cut: true`:
+what is not seen is left out of the spec sheet, and what is seen in part is judged by the picture and its colours; `asPicture` names more of
+those. **`noLayer: true`** is for a focus ring in such a row: the ring otherwise gets a layer of its own, and that moved its neighbours by a pixel.
 
 **An edge at exactly half a pixel** comes to JavaScript as 1652.4999999, and the browser, which counts in 64ths of a pixel, paints from 1653.
 The capture rounds to 64ths first; before it did, the picture of such a piece (a toast at 130 %, a dialog at 412 dp) began a row or a column

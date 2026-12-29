@@ -1,5 +1,5 @@
 'use strict';
-/* The page under a native home page (HomeLook.kt, Front.kt): it has a document on it or nothing, says which, and never shows its own home page. What the
+/* The page under a native home page (Front.kt): it has a document on it or nothing, and says which. What the
    Android side makes of that is in FrontTest and, on a phone, in tests/device/native.test.js. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -12,59 +12,29 @@ before(async () => { app.requireBuild(); browser = await app.launch(); });
 after(async () => { await browser.close(); });
 
 const FAV = { id: 'f1', uri: 'content://test.files/a.txt', src: 'content://test.files/a.txt', name: 'a.txt', mime: 'text/plain', size: 5, t: 1700000000000, copied: false };
-const bridge = (native, external) => `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => typeof k !== 'string' || k === 'storeOpen' ? undefined : (...a) => { window.__calls.push([k, ...a]);
-  return k === 'nativeHome' ? ${native} : k === 'hasNewHome' ? ${!external} : undefined; } });
+const bridge = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => ${app.GONE} || k === 'storeOpen' ? undefined : (...a) => { window.__calls.push([k, ...a]); } });
   if (!localStorage.getItem('bitik.fav.v1')) localStorage.setItem('bitik.fav.v1', ${JSON.stringify(JSON.stringify([FAV]))});`;
-const start = (native = true, external = false) => app.open(browser, 'index.html', { seed: bridge(native, external) });
+const start = () => app.open(browser, 'index.html', { seed: bridge });
 const FRONT = ['documentIsShown', 'homeIsWanted'];
 const front = page => page.evaluate(names => window.__calls.filter(c => names.includes(c[0])), FRONT);
 const open = page => page.evaluate(f => window.bitikIncoming(JSON.stringify({ url: 'data:text/plain,salom', name: f.name, mime: f.mime, size: 5, uri: f.uri, token: '0123456789abcdef' })), FAV).then(() => page.waitForTimeout(600));
-const asked = page => page.evaluate(() => window.__calls.filter(c => c[0] === 'favCheck'));
 const back = page => page.evaluate(() => window.bitikBack());
-const seen = page => page.evaluate(() => ({ home: !document.querySelector('#home').hidden, viewer: !document.querySelector('#viewer').hidden, rows: document.querySelectorAll('#recent li, #favList li').length }));
+const seen = page => page.evaluate(() => ({ viewer: !document.querySelector('#viewer').hidden, text: document.body.innerText.trim() }));
 
-test('a document is reported when it is there and when it is closed, and there is never a home page', { timeout: 60000 }, async () => {
+test('a document is reported when it is there and when it is closed, and without one the page is empty', { timeout: 60000 }, async () => {
   const page = await start();
-  assert.deepEqual(await seen(page), { home: false, viewer: false, rows: 0 });
+  assert.deepEqual(await seen(page), { viewer: false, text: '' });
   assert.deepEqual(await front(page), [], 'nothing before something was asked for');
   assert.equal(await page.evaluate(() => window.__calls.filter(c => c[0] === 'ready').length), 1);
   await open(page);
   assert.deepEqual(await front(page), [['documentIsShown']]);
   assert.equal(await back(page), true);
   assert.deepEqual(await front(page), [['documentIsShown'], ['homeIsWanted', '']]);
-  assert.deepEqual(await seen(page), { home: false, viewer: false, rows: 0 });
+  assert.deepEqual(await seen(page), { viewer: false, text: '' });
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('bitik.recent.v1'))[0].name), 'a.txt', 'the file is among the recent ones all the same');
   assert.equal(await back(page), false, 'and there is nothing left for Back');
-  assert.deepEqual(await asked(page), [], 'whether the files of a shelf that nobody sees are there');
   assert.deepEqual(page.errors, []);
   await page.context().close();
-});
-
-test('with its own home page the page tells nobody, and shows it', { timeout: 60000 }, async () => {
-  const page = await start(false);
-  assert.equal((await seen(page)).home, true);
-  assert.notDeepEqual(await asked(page), []);
-  await open(page); await back(page);
-  assert.deepEqual(await front(page), []);
-  assert.deepEqual(await seen(page), { home: true, viewer: false, rows: 2 });
-  await page.context().close();
-});
-
-test('Diagnostika of the old home page leads to the new one, where there is one', { timeout: 60000 }, async () => {
-  const offers = async page => { await page.click('#setBtn'); await page.click('#diagBtn'); await page.waitForSelector('.dlg.diag'); return page.locator('.diag-acts button').allInnerTexts(); };
-  const page = await start(false);
-  assert.deepEqual(await offers(page), ['Nusxalaş', 'Tozalaş', 'Yopiş', 'Yangi boş sahifa']);
-  await page.click('.diag [data-a="home"]');
-  assert.deepEqual(await page.evaluate(() => window.__calls.filter(c => c[0] === 'newHome')), [['newHome']]);
-  assert.equal(await page.locator('.dlg.diag').count(), 0);
-  assert.deepEqual(page.errors, []);
-  await page.context().close();
-  // a file from another app that cannot be read leaves the page's own home page on that app's screen, which has no other one
-  for (const none of [await start(false, true), await app.open(browser, 'index.html')]) {
-    assert.deepEqual(await offers(none), ['Nusxalaş', 'Tozalaş', 'Yopiş']);
-    assert.deepEqual(none.errors, []);
-    await none.context().close();
-  }
 });
 
 test('"Qaytariş" goes along to the home page, once, with the time that is left', { timeout: 60000 }, async () => {
@@ -118,12 +88,13 @@ test('while a favourite is being made the page is not idle, although its documen
   await page.context().close();
 });
 
-test('the picture of a favourite that the native home page has just taken off is not this page\'s to delete', { timeout: 60000 }, async () => {
-  for (const native of [true, false]) {
-    const page = await start(native);
+test('the picture of a favourite that the native home page has just taken off is not this page\'s to delete; a page that another app opened tidies up', { timeout: 60000 }, async () => {
+  for (const external of [false, true]) {
+    const page = await start();
     await page.evaluate(() => localStorage.setItem('bitik.thumbs.v1', JSON.stringify({ 'gone.pdf|5': { id: '0123456789abcdef01234567', t: Date.now(), k: 'c', w: 9, h: 9 } })));
-    await page.reload(); await page.waitForTimeout(500);
-    assert.equal(await page.evaluate(() => !!localStorage.getItem('bitik.thumbs.v1')), native, 'with a home page of its own it tidies up at the start');
+    await page.reload(); await page.waitForTimeout(500); assert.ok(await page.evaluate(() => localStorage.getItem('bitik.thumbs.v1')), 'before it is known where the page is');
+    await page.evaluate(([f, external]) => window.bitikIncoming(JSON.stringify({ url: 'data:text/plain,salom', name: f.name, mime: f.mime, size: 5, uri: f.uri, token: '0123456789abcdef', external })), [FAV, external]); await page.waitForTimeout(600);
+    assert.equal(await page.evaluate(() => !!localStorage.getItem('bitik.thumbs.v1')), !external, 'no home page is there beside it');
     await page.context().close();
   }
 });
@@ -151,15 +122,15 @@ test('while the native home page rests the page gets ready for a PDF: pdf.js and
   const PDF = { ...FAV, id: 'f2', uri: 'content://test.files/q.pdf', src: 'content://test.files/q.pdf', name: 'q.pdf', mime: 'application/pdf' };
   const pdf = 'data:application/pdf;base64,' + fs.readFileSync(path.join(__dirname, '../.samples', 'qidiruv.pdf')).toString('base64');
   const workers = `{ const W = window.Worker; window.__workers = []; window.Worker = class extends W { constructor(u, o) { super(u, o); this.is = { url: String(u), ended: false }; window.__workers.push(this.is); } terminate() { this.is.ended = true; super.terminate(); } }; }`;
-  const begin = async (native, favs) => {
-    const page = await app.open(browser, 'index.html', { seed: `localStorage.setItem('bitik.fav.v1', ${JSON.stringify(JSON.stringify(favs))}); ${workers}` + bridge(native) });
+  const begin = async favs => {
+    const page = await app.open(browser, 'index.html', { seed: `localStorage.setItem('bitik.fav.v1', ${JSON.stringify(JSON.stringify(favs))}); ${workers}` + bridge });
     page.asked = []; page.on('request', r => page.asked.push(r.url().replace(/^.*\/(?=[^/]+$)/, '').slice(0, 40)));
     return page;
   };
   const warm = async page => { await page.evaluate(() => window.bitikWarmUp()); await page.waitForTimeout(700); return page.evaluate(() => ({ workers: window.__workers.map(w => w.ended), sheets: document.querySelectorAll('.screen').length })); };
   const show = page => page.evaluate(([f, url]) => window.bitikIncoming(JSON.stringify({ url, name: f.name, mime: f.mime, size: 2400, uri: f.uri, token: '0123456789abcdef' })), [PDF, pdf]);
 
-  let page = await begin(true, [PDF]); const screens = await page.evaluate(() => document.querySelectorAll('.screen').length);
+  let page = await begin([PDF]); const screens = await page.evaluate(() => document.querySelectorAll('.screen').length);
   assert.deepEqual(await warm(page), { workers: [false], sheets: screens }, 'one worker, and the empty sheet is gone');
   assert.deepEqual(page.asked.filter(u => /pdf/.test(u)).sort(), ['pdf.min.js', 'pdf.worker.min.js'], 'nothing else is loaded');
   assert.deepEqual(await front(page), [], 'the home page hears nothing of it'); assert.equal(await page.evaluate(() => window.bitikIdle()), true, 'and it can still be given up');
@@ -175,18 +146,14 @@ test('while the native home page rests the page gets ready for a PDF: pdf.js and
   await page.evaluate(() => window.bitikCoolDown()); assert.equal(await page.evaluate(() => window.__workers.at(-1).ended), false, 'not the worker of an open document');
   await page.context().close();
 
-  page = await begin(true, [FAV]);
+  page = await begin([FAV]);
   assert.deepEqual((await warm(page)).workers, [], 'no PDF in the lists'); assert.deepEqual(page.asked.filter(u => /pdf/.test(u)), []);
   await show(page); await page.waitForSelector('.pdfpage canvas'); assert.deepEqual(page.errors, [], 'a PDF opens without it as ever');
   await page.context().close();
 
-  page = await begin(true, [PDF]);
+  page = await begin([PDF]);
   await page.evaluate(() => { window.bitikWarmUp(); window.bitikCoolDown(); }); await page.waitForTimeout(700);
   assert.deepEqual(await page.evaluate(() => [!!window.pdfjsLib, window.__workers.length]), [true, 0], 'memory was short while pdf.js was still loading');
   assert.deepEqual((await warm(page)).workers, [false], 'and when it is asked for again, it comes');
-  await page.context().close();
-
-  page = await begin(false, [PDF]);
-  assert.deepEqual((await warm(page)).workers, [], 'with its own home page the page does as before');
   await page.context().close();
 });

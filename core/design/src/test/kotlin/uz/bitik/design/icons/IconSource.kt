@@ -2,8 +2,8 @@ package uz.bitik.design.icons
 
 /** The text of BitikIcons.kt. */
 fun iconSource(icons: List<Icon>, flags: Flags): String = buildString {
-    append("// Made from the web app's SVG (web/index.html, web/i18n-core.js). Do not edit: IconDriftTest compares this file with the\n")
-    append("// web and says how to renew it. Names are in WebIconNames.kt of the tests.\n")
+    append("// Made from the web app's SVG (web/index.html, tests/parity/reference/index.html, web/i18n-core.js).\n")
+    append("// Do not edit: IconDriftTest compares this file with them and says how to renew it. Names are in WebIconNames.kt of the tests.\n")
     append("package uz.bitik.design.icons\n\n")
     for (name in listOf("graphics.Color", "graphics.StrokeCap.Companion.Round", "graphics.StrokeJoin", "unit.DpSize", "unit.dp").map { "import androidx.compose.ui.$it" }) append(name).append('\n')
     append("\n/** Every icon of the interface. Draw one with [BitikIcon]; the comments say where the web shows it and how large. */\nobject BitikIcons {\n")

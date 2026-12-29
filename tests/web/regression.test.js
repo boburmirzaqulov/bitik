@@ -10,25 +10,13 @@ after(async () => { await browser.close(); });
 
 const clean = (page, what) => assert.deepEqual(page.errors, [], what + ': errors in the console');
 
-test('home: loads, the language menu in Settings lists five languages', { timeout: 60000 }, async () => {
-  const page = await app.open(browser, 'index.html');
-  assert.match(await app.text(page, '#home'), /Fayl o/);
-  await page.click('#setBtn');
-  await page.click('#langRow');
-  await page.waitForTimeout(300);
-  assert.equal(await page.locator('.bk-langmenu button').count(), 5);
-  clean(page, 'home');
-  await page.context().close();
-});
-
-for (const [lang, expected] of [['uzc', /Файл очиш/], ['ru', /Открыть файл/], ['en', /Open a file/], ['kaa', /Fayl/]]) {
-  test(`home: interface in "${lang}"`, { timeout: 60000 }, async () => {
+test('without a document the page is empty, and has no errors, in every language', { timeout: 120000 }, async () => {
+  for (const lang of ['uz', 'uzc', 'ru', 'en', 'kaa']) {
     const page = await app.open(browser, 'index.html', { lang });
-    assert.match(await app.text(page, '#home'), expected);
-    clean(page, 'home ' + lang);
+    assert.equal((await app.text(page, 'body')).trim(), ''); clean(page, lang);
     await page.context().close();
-  });
-}
+  }
+});
 
 test('archive: .tar through libarchive (WebAssembly worker), file inside opens', { timeout: 120000 }, async () => {
   const page = await app.open(browser, 'index.html');

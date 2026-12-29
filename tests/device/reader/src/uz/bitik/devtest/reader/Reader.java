@@ -69,6 +69,7 @@ public class Reader extends AccessibilityService {
         attribute(out, "class", n.getClassName());
         attribute(out, "package", n.getPackageName());
         attribute(out, "content-desc", n.getContentDescription());
+        attribute(out, "focused", String.valueOf(n.isFocused()));
         attribute(out, "bounds", "[" + r.left + "," + r.top + "][" + r.right + "," + r.bottom + "]");
         out.append('>');
         for (int i = 0; i < n.getChildCount(); i++) {

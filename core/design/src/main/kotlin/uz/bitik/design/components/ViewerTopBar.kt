@@ -107,6 +107,7 @@ fun ViewerTopBar(
     val hairline = BitikTheme.hairline
     val tagAt = remember { SubPixel() }
     val room = remember { ExactRoom() }
+    val told = remember { ExactHeight() }
     // before rounding, as a browser adds it: a tag that is said rounded up puts the name behind it up to a pixel to the right
     val tagWidth = tagWord(tag, fit.tagStyle).let { with(density) { tagWidth(it, fit.tagMinWidth.toPx(), fit.tagPaddingH.toPx()) } }
     Layout(
@@ -121,12 +122,21 @@ fun ViewerTopBar(
             MenuButton(menuLabel, onMenu, IconButtonKind.Plain, BarIconButton)
         },
         modifier = modifier
+            .inPixelRows(told)
             .fillMaxWidth()
             .background(colors.chrome)
             .lineBelow(hairline, colors.line),
-        measurePolicy = remember(fit, edit != null, left, right, hairline, tagAt, tagWidth, room) { ViewerBarLayout(fit, edit != null, left, right, dimens.viewer.barPaddingV, hairline, tagAt, tagWidth, room) },
+        measurePolicy = remember(fit, edit != null, left, right, hairline, tagAt, tagWidth, room, told) { ViewerBarLayout(fit, edit != null, left, right, dimens.viewer.barPaddingV, hairline, tagAt, tagWidth, room, told) },
     )
 }
+
+/**
+ * The bars over a document under each other: the viewer's own ([ViewerTopBar]) and the [FindBar] below it. Not a Column: with larger text the first one is 144.5 px high,
+ * so the second begins at half a pixel, and a browser rounds each thing in it from there (the field at 160.25 is painted from 160). From the whole pixel that a Column puts
+ * the second bar on, the field came to 161.
+ */
+@Composable
+fun ViewerBars(modifier: Modifier = Modifier, bars: @Composable () -> Unit) = PixelRows(modifier, rows = bars)
 
 /** How many letters of its own size (em) the name in the bar has room for at least, before the type gives it its place. The web's `fitBar`. */
 internal const val TITLE_LEAST_EM = 8
@@ -138,8 +148,8 @@ internal const val TITLE_LEAST_EM = 8
 internal fun Density.viewerTagGone(titleBox: Int, fit: ViewerBarFit): Boolean =
     isTextLarger && titleBox - (fit.gap + fit.titlePaddingStart + fit.gap).toPx() < TITLE_LEAST_EM * BitikType.viewerTitle.fontSize.toPx()
 
-/** Back, ⋮ and the edit button of the narrow bar: `.icon-btn`, `#editBtn`. 42 dp are 110.25 px and are measured as 110: the bar counts with the fraction. */
-private val BarIconButton: Modifier = Modifier.exactly(IconButtonKind.Plain.size)
+/** Back, ⋮, the edit button of the narrow bar and those of the find bar: `.icon-btn`, `#editBtn`. 42 dp are 110.25 px and are measured as 110: the bar counts with the fraction. */
+internal val BarIconButton: Modifier = Modifier.exactly(IconButtonKind.Plain.size)
 
 /**
  * The bar's five things beside each other in the middle of its height, the name taking what the others leave: a row whose second
@@ -150,7 +160,7 @@ private val BarIconButton: Modifier = Modifier.exactly(IconButtonKind.Plain.size
  * between them. As modifiers around a Row they were rounded one by one, and at 3.25 px per dp the bar was a pixel higher than the web's
  * (6 dp are 19.5 px, twice) with the type two pixels low.
  */
-private class ViewerBarLayout(private val fit: ViewerBarFit, private val edit: Boolean, private val left: Dp, private val right: Dp, private val padding: Dp, private val line: Dp, private val tagAt: SubPixel, private val tagWidth: Float, private val room: ExactRoom) : FillsWidth() {
+private class ViewerBarLayout(private val fit: ViewerBarFit, private val edit: Boolean, private val left: Dp, private val right: Dp, private val padding: Dp, private val line: Dp, private val tagAt: SubPixel, private val tagWidth: Float, private val room: ExactRoom, private val told: ExactHeight) : FillsWidth() {
     override fun Density.wide(things: List<IntrinsicMeasurable>, each: (IntrinsicMeasurable) -> Int): Float {
         fun button(m: IntrinsicMeasurable) = (m.parentData as? ExactSize)?.width?.toPx() ?: each(m).toFloat()
         return left.toPx() + button(things[0]) + fit.gap.toPx() + tagWidth + (fit.gap + fit.titlePaddingStart).toPx() + each(things[2]) +
@@ -186,7 +196,9 @@ private class ViewerBarLayout(private val fit: ViewerBarFit, private val edit: B
         val buttonHeight = if (button == null) 0f else measurables[3].exactHeight(button, this)
         val inner = maxOf(maxOf(backHeight, menuHeight, buttonHeight), title.height.toFloat(), if (gone) 0f else tagHeight)
         val above = padding.toPx()
-        val height = constraints.constrainHeight((2 * above + inner + line.roundToPx()).roundToInt())
+        val exact = 2 * above + inner + line.roundToPx()
+        val height = constraints.constrainHeight(exact.roundToInt())
+        told.tell(exact, height)          // the first of the [ViewerBars]: it begins on a whole pixel, and what is under it may not
         fun middle(size: Float): Float = above + (inner - size) / 2
         // The type as a browser paints it, each edge rounded from its exact place. Not measured at all when it has made room: not drawn,
         // and not there for a screen reader (`visibility:hidden` on the web); a thing that is not placed is neither.

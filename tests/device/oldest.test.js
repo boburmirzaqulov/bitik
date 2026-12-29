@@ -91,19 +91,6 @@ scenario('starts from the launcher and stays up; Back leaves it running in the b
   assert.equal(again.task, r.task, 'the launcher icon brings the same task back');
 });
 
-/* This Android's WebView cannot run the page, so whoever chooses the old home page here has nothing on the screen: Back must work without it. */
-scenario('the old home page, which never becomes ready here: Back leaves the app in the background', async () => {
-  native.oldHome();
-  assert.match(d.launch(MAIN), /Status: ok/);
-  await d.waitResumed(MAIN);
-  const pid = d.pidof(PKG);
-  await d.sleep(SETTLE);
-  d.back();
-  await d.waitResumed(d.launcher());
-  assert.equal(d.pidof(PKG), pid, 'the same process');
-  assert.ok(d.appNotes().includes('back: the home page is not ready'), JSON.stringify(d.appNotes()));
-});
-
 /* The native store on Android 7's own SQLite, through the real bridge. The log says how far it came:
      nothing                                      web/store.js did not run (a syntax this WebView does not know?) or found no bridge
      "store: a page asks"                         it ran and called; the native side has not finished
@@ -300,8 +287,7 @@ scenario('the native home page: the language, Settings with a menu and a sheet; 
   await p.tapOn('the home page', ui('Sozlamalar'), p.isHome);
   await p.languageMenu();
   await p.tapOn('Settings without the menu', ui('Diagnostika'), p.isSettings);
-  const sheet = await d.waitScreen('the diagnostics', s => s.has({ contains: `(API ${env.sdk})` }) && s.has(ui('Yopiş')));
-  assert.ok(!sheet.has(ui('Eski boş sahifa')), 'the old home page, which this WebView cannot show, is not offered');
+  await d.waitScreen('the diagnostics', s => s.has({ contains: `(API ${env.sdk})` }) && s.has(ui('Yopiş')));
   d.back();
   await d.waitScreen('Settings without the sheet', s => p.isSettings(s) && !s.has({ contains: `(API ${env.sdk})` }));
   d.back();

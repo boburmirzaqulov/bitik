@@ -422,7 +422,6 @@ class HomeModel(
             is SettingsEvent.FilePictures -> choose(Choice.FilePictures(event.on))
             SettingsEvent.PrivacyPolicy -> leave("privacy") { host.openPrivacyPolicy() }
             SettingsEvent.Licences -> leave("licences") { host.openLicences() }
-            SettingsEvent.OldHome -> { closeSheet(); leave("look") { host.oldHome() } }
             SettingsEvent.Diagnosis -> if (!away && shown.value.settings.window == null && diagnosing?.isActive != true) diagnosing = scope.launch { diagnose() }
             is SettingsEvent.CopyDiagnosis -> scope.launch { toast(t(if (attempt("clipboard") { host.copy(event.text) } == true) "Nusxa olindi" else "Nusxa olib bölmadi")) }
             SettingsEvent.ClearJournals -> scope.launch {
@@ -450,7 +449,7 @@ class HomeModel(
     private suspend fun diagnose() {
         val about = about() ?: return
         if (!shown.value.inSettings || shown.value.settings.window != null) return
-        sheet(SettingsWindow.Diagnosis(about, oldHome = attempt("look") { host.hasOldHome() } == true))
+        sheet(SettingsWindow.Diagnosis(about))
         val check = checking?.takeIf { it.isActive } ?: scope.async { attempt("check") { withContext(reading) { store.check() } } }.also { checking = it }
         val answer = withTimeoutOrNull(CHECK_MS) { check.await() } ?: StoreCheck.Failed
         diagnosis { copy(store = answer) }

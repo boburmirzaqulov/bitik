@@ -15,13 +15,15 @@ function moveAside(root, move) {
  *  where the browser paints box and ring as large as Compose does. So is a piece whose target says `whole`: a browser paints a box
  *  from its rounded left edge to its rounded right edge, so a cover of 260.48 px is 260 or 261 px wide by the part of a pixel it
  *  begins at; on a whole pixel it has its width rounded, which is what Compose makes of it. `top` (`wholeTop`): only its upper edge.
+ *  `cut`: no layer for a ring in a row that cuts it off. The layer would be cut at a pixel of its own, one beside the row's. `noLayer`: nor
+ *  for one in a piece that lies on a part of a pixel, with things after it: the layer, and those things with it, would be put on whole pixels.
  *  capture.js undoes all of this. */
-function settleRings(root, { whole, top }) {
+function settleRings(root, { whole, top, cut, noLayer }) {
   const D = devicePixelRatio, moved = window.__moved = window.__moved || [], ring = e => { const c = getComputedStyle(e); return c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) ? parseFloat(c.outlineOffset) : null; };
   for (const el of [root, ...root.querySelectorAll('*')]) {
     const offset = ring(el); if ((offset === null || (offset < 0 && el !== root)) && !((whole || top) && el === root)) continue;
     moved.push([el, el.getAttribute('style')]); const r = el.getBoundingClientRect();
-    if (offset !== null && offset >= 0) el.style.willChange = 'transform';
+    if (offset !== null && offset >= 0 && !((cut || noLayer) && el !== root)) el.style.willChange = 'transform';
     if (el !== root) continue;
     // what is moved: the piece, or the whole it is cut out of (`whole` names it), so that what lies beside the piece moves along and does not come to lie over its edge
     const e = typeof whole === 'string' ? document.querySelector(whole) : el; if (!e || !e.contains(el)) throw new Error('the piece is not inside ' + whole);
@@ -109,6 +111,7 @@ function specSheet(root, screen = null) {          // screen: the target is one;
   }
   const textEls = [];
   function texts(el, c) {
+    if (c.color === 'rgba(0, 0, 0, 0)') return [];          // nobody sees it: something is drawn in its place
     const out = [], clip = clipOf(el), clamp = c.webkitLineClamp !== 'none', dotted = c.textOverflow === 'ellipsis' || clamp;
     for (const t of el.childNodes) {
       if (t.nodeType !== 3 || !t.data.trim()) continue;

@@ -23,7 +23,7 @@ test('PDF: reopens on the same page at the same place, also after the app was re
   await page.waitForTimeout(600);
   assert.equal((await state(page)).page, '3 / 3');
   await back(page);
-  assert.equal(await page.locator('#home').isVisible(), true);
+  assert.equal(await page.locator('#viewer').isHidden(), true);
   await app.openFile(page, 'qidiruv.pdf');
   let st = await state(page);
   assert.equal(st.page, '3 / 3'); near(st.top, y, 4, 'scroll position after reopening');
