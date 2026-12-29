@@ -1,7 +1,7 @@
 # Parity: does the native piece look like the web piece?
 
 The web screens are being replaced by Compose screens, and nobody may notice. These tools turn "it looks the same" into
-numbers: `capture.js` photographs and measures a piece of the real web app, `compare.js` lays the picture of the Compose
+numbers: `capture.js` photographs and measures a piece of the real web app (or of the frozen page that had the web home page: "The reference"), `compare.js` lays the picture of the Compose
 version over it and gives a verdict, `run.js` does everything in the right order. No device is needed.
 
 ## The one command
@@ -50,6 +50,33 @@ Exit code: 0 everything is PASS (or accepted), 1 there is a FAIL or a REVIEW, 2 
 5. **Run** `run.js btn-primary` and read the report.
 
 `compare.js` prints what it did *not* compare: targets that are still web only, variants left out on the command line.
+
+## The reference
+
+The home page, Settings and Diagnostics are native only; the app has no web page of them any more. What they are held to is
+`reference/`: `index.html` as it was on the last day it had them, with the scripts it loads. It is **frozen** (`FROZEN` holds the sums) and
+in no package. Today's `web/` still gives it the words (`i18n-dict.js`, which the native screens read too), the fonts and the libraries.
+
+| Who reads it | What for |
+|---|---|
+| `capture.js` | the states whose name begins with `home`, `first-run`, `settings` or `diagnostics` (`reference: true`, set in `targets.js`): 53 of the 123 targets |
+| `tests/lib/rules-fixture.js`, `diag-fixture.js`, `tests/web/data-parity.test.js` | the functions that only those pages had (`kept()` in `tests/lib/page-source.js`) |
+| `:core:design` (`WebPage.kt` in its tests), `tests/web/design.test.js`, `icons.test.js` | CSS rules, icons and elements that only those pages had |
+
+Everything else is taken from the real page: the viewer, its menu, its dialogs, the colours, and whatever both had. A rule is never read from the reference while
+`web/index.html` has it: `kept()` and `WebPage.kt` stop when a piece is in both.
+
+**Changing a look or a rule on purpose**
+
+1. The page still has it (a colour, a dialog, a button of the viewer): change `web/` and the Kotlin side, as ever. Where the reference has the same
+   rule, change it there too, or the home page's pictures keep the old one.
+2. Only the home page, Settings or Diagnostics have it: change the file in `reference/`, then
+   `node tests/lib/reference.js` (freezes it again). For a rule also `node tests/lib/rules-fixture.js`, for the text of Diagnostics
+   `node tests/lib/diag-fixture.js`. Then the Kotlin side, until its tests and `run.js` pass.
+3. Say in the commit that it is on purpose. `tests/web/reference.test.js` and `capture.js` refuse a reference that differs from `FROZEN`.
+
+Something new that the web never had (a row in Settings, another screen) does not go into the reference: leave it out of the parity preview, as the size of the text is
+(`SettingsState.text`), and let the gallery's own pictures and `behaviour/` hold it.
 
 ## Accepting a REVIEW
 
@@ -247,7 +274,7 @@ Compose previews and altered web renders. The limits are in `thresholds.js`; cha
 
 ## How the web is photographed
 
-The real app from `assets/`, through the harness of the browser tests, with the time fixed, animations off, fonts loaded, and the page at rest. Chromium
+The real app from `assets/` (or the reference), through the harness of the browser tests, with the time fixed, animations off, fonts loaded, and the page at rest. Chromium
 runs with its *own* pixel ratio of 2.625 (`--force-device-scale-factor`), which lays out in device pixels as a phone does. Playwright's
 `deviceScaleFactor` only enlarges a layout made at 1, with 3 px borders and line heights rounded to whole dp. Room for a shadow is three sigmas of it; the capture stops
 when the picture does not end in the plain background.

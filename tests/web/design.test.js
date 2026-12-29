@@ -216,3 +216,20 @@ test('shadows are as dark in Compose as in the browser', { timeout: 60000 }, asy
     assert.ok(worst <= 5, `${n}: differs by ${worst} of 255\nweb     ${a[i]}\ncompose ${b[i]}`);
   });
 });
+
+/* The colours of a file's type on its tile are the tokens' and are drawn natively alone; where they come from is the frozen page. */
+test('type tiles and cover chips: letters at least 4.5:1 on their tint, light and dark', { timeout: 90000 }, async () => {
+  const files = ['a.docx', 'a.xlsx', 'a.pptx', 'a.pdf', 'a.txt', 'a.png', 'a.mp4', 'a.mp3', 'a.zip', 'a.xyz'].map((name, i) => ({ id: 'f' + i, uri: 'content://z/' + i, name, size: i, t: Date.now() }));
+  for (const dark of [false, true]) {
+    const page = await app.open(browser, 'index.html', { reference: true, dark, seed: `for (const k of ['bitik.recent.v1', 'bitik.fav.v1']) localStorage.setItem(k, ${JSON.stringify(JSON.stringify(files))});` });
+    const r = await page.evaluate(() => {
+      const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(x => x / 255).map(x => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+      const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      return [...document.querySelectorAll('#recent .ft, #favList .cov-gen b, #favList .cov-chip')].map(e => { const cs = getComputedStyle(e); return [e.textContent, cr(cs.color, cs.backgroundColor), cs.backgroundColor]; });
+    });
+    assert.equal(r.length, files.length * 3);
+    assert.deepEqual(r.filter(([, c]) => c < 4.5).map(([t, c]) => t + ' ' + c.toFixed(2)), [], (dark ? 'dark' : 'light') + ': low contrast');
+    assert.ok(new Set(r.map(x => x[2])).size >= 8, 'the types are not told apart by their tint');
+    await page.context().close();
+  }
+});

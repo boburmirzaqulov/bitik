@@ -1,6 +1,6 @@
 # `:core:design` — Bitik koʻrinishi Composeʼda
 
-Veb qismidagi CSS (`web/index.html`) qiymatlarining Kotlin nusxasi: ranglar, matn uslublari, oʻlchamlar, burchaklar, soyalar,
+Veb qismidagi CSS (`web/index.html`; faqat bosh sahifa va Sozlamalarda boʻlgan qoidalar uchun muzlatilgan `tests/parity/reference/index.html`) qiymatlarining Kotlin nusxasi: ranglar, matn uslublari, oʻlchamlar, burchaklar, soyalar,
 harakat va mavzu, ikonkalar (`icons/`) hamda shu qiymatlardan yigʻilgan komponentlar (`components/`). Material ishlatilmaydi.
 
 ## Komponentlar
@@ -210,7 +210,7 @@ BitikFlag(BitikFlags.Uz, size = BitikFlags.menu)
 
 Vebda yoʻq ikonkalar `NativeIcons.kt` da, qoʻlda yoziladi (hozir bitta: «Yozuv kattaligi»).
 
-`BitikIcons.kt` qoʻlda yozilmaydi: u `web/index.html` va `web/i18n-core.js` dagi SVGʼdan yasaladi va repozitoriyda turadi.
+`BitikIcons.kt` qoʻlda yozilmaydi: u `web/index.html` (vebdan ketgan ekranlarniki — `tests/parity/reference/`) va `web/i18n-core.js` dagi SVGʼdan yasaladi va repozitoriyda turadi.
 `IconDriftTest` uni har safar qaytadan yasab solishtiradi, shuning uchun vebda ikonka oʻzgarsa, qoʻshilsa yoki oʻchirilsa, sinov yiqiladi:
 
 1. ikonka yangi yoki oʻchirilgan boʻlsa, `WebIconNames.kt` dagi roʻyxatni toʻgʻrilang va sinovni qayta ishga tushiring;

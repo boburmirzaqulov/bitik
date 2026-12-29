@@ -7,7 +7,7 @@ Nima qayerda turadi, qaysi modul qaysisiga tayanishi mumkin va yangi fayl qayerg
 
 | Joy | Nima |
 |---|---|
-| `web/` | Veb qismning hamma manbasi: uchta sahifa (`index.html` — koʻruvchi va eski bosh sahifa, `editor-src.html` — muharrir, `licenses.html`), umumiy skriptlar, arxiv va rasm uchun alohida oqimlar (`…worker.js`, `rarunpack.js`), lugʻat (`i18n-dict.js`), shriftlar (`fonts/`) |
+| `web/` | Veb qismning hamma manbasi: uchta sahifa (`index.html` — koʻruvchi, `editor-src.html` — muharrir, `licenses.html`), umumiy skriptlar, arxiv va rasm uchun alohida oqimlar (`…worker.js`, `rarunpack.js`), lugʻat (`i18n-dict.js`), shriftlar (`fonts/`) |
 | `assets/`, `libs/` | Hosil qilinadi va yuklab olinadi, repozitoriyda yoʻq: `build.sh --assets` va `setup-libs.sh`. Bu yerda hech narsa qoʻlda oʻzgartirilmaydi |
 | `tools/` | Yigʻish paytida ishlaydigan skriptlar: `blank_comments.py` izohlarni paketdan chiqaradi |
 | `app/` | Ilovaning oʻzi: `Activity` lar, WebView va uning koʻprigi, fayllar, native ekranlarni telefon bilan ulash |
@@ -17,7 +17,7 @@ Nima qayerda turadi, qaysi modul qaysisiga tayanishi mumkin va yangi fayl qayerg
 | `core/data/` | Native ombor (Room) |
 | `core/rules/`, `core/i18n/` | Qoidalar va tarjimalar, oddiy Kotlin: Android kerak emas |
 | `gallery/` | Ilovaga kirmaydi: Compose qismlarini rasmga oladi |
-| `tests/` | Brauzer sinovlari (`tests/web/`), paket tekshiruvi (`check_package.py`), veb va Composeʼni solishtirish (`parity/`), qurilma sinovlari va ularning ikkita yordamchi ilovasi (`device/`), kutilgan javoblar (`fixtures/`), umumiy yordamchilar (`lib/`). Kotlin sinovlari oʻz moduli ichida |
+| `tests/` | Brauzer sinovlari (`tests/web/`), paket tekshiruvi (`check_package.py`), veb va Composeʼni solishtirish (`parity/`; ilovadan ketgan veb bosh sahifa u yerda etalon boʻlib turadi: `parity/reference/`), qurilma sinovlari va ularning ikkita yordamchi ilovasi (`device/`), kutilgan javoblar (`fixtures/`), umumiy yordamchilar (`lib/`). Kotlin sinovlari oʻz moduli ichida |
 
 ## Kim kimga tayanadi
 
@@ -69,7 +69,7 @@ Paket nomi kodda ham yozilgan. Paket koʻchirilsa, shu joylar qaraladi: `package
 
 - **`app` ichida vazifa boʻyicha paketlar yoʻq.** Javaʼda «faqat shu modul» degan chegara yoʻq: fayllar boʻlinsa, 80 ga yaqin metod va maydon hammaga
   ochiq boʻlib qoladi. Kotlinʼga oʻtgach `internal` yetadi va boʻlish faqat `import` larni oʻzgartiradi. Shungacha guruhlar: veb
-  sahifa (`WebHost`, `WebRoom`, `Bridge`, `PageQueue`, `TextSizes`), native ekranlar (`NativeHome`, `PhoneHome`, `HomeLook`,
+  sahifa (`WebHost`, `WebRoom`, `Bridge`, `PageQueue`, `TextSizes`), native ekranlar (`NativeHome`, `PhoneHome`, `HomeWatch`,
   `Front`, `WarmUp`, `PhoneFacts`), hujjat ustidagi native panellar (`NativeViewer`, `PhoneViewer`, `ViewerLook`, `InOrder`, `BarsRoom`),
   fayllar (`AppFiles`, `FavCopies`, `LookUp`, `SentFiles`), ombor (`StoreHost`, `Install`), umumiy (`Journal`, `I18n`, `Back33`).
 - **Sozlamalar va til oynasi alohida modul emas.** Uchala ekranning modeli, ombori va telefon bilan aloqasi bitta (`HomeModel`, `HomeStore`,
@@ -78,7 +78,7 @@ Paket nomi kodda ham yozilgan. Paket koʻchirilsa, shu joylar qaraladi: `package
 - **`components/` ichida papkalar yoʻq.** Har komponent bitta fayl va nomi bilan topiladi.
 - **Gradle uchun umumiy plagin (convention plugin) yoʻq.** Takrorlanadigani har modulda bir necha qator; alohida yigʻma esa oʻz sozlamasi va nazorat
   yigʻindilarini talab qiladi. Modullar koʻpaysa, qayta koʻriladi.
-- **`index.html` boʻlinmagan.** Har yangi fayl paketni va CSPʼni oʻzgartiradi. Ichidagi eski bosh sahifa oʻchirilgach koʻriladi.
+- **`index.html` boʻlinmagan.** Har yangi fayl paketni va CSPʼni oʻzgartiradi. Eski bosh sahifa ketgach u ancha qisqardi (3-bosqichda panellar ham ketadi), shundan keyin qayta koʻriladi.
 - **`web/` ichida papkalar yoʻq.** Fayllar kam, ularning yoʻli esa yigʻish va sinovlarda koʻp joyda yozilgan.
 
 ## iOS

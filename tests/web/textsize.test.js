@@ -126,7 +126,7 @@ test('every font size in the sources follows the phone, or is the content of a d
   FIXED.forEach(([f, l], i) => { if (!used.has(i)) problems.push(`FIXED: ${f}: ${l}: not in the source any more`); });
   assert.deepEqual(problems, []);
   const n = SOURCES.reduce((n, f) => n + (read(f).match(/var\(--sp/g) || []).length, 0);
-  assert.ok(n > 120, `only ${n} sizes were found: does the test still read the sources?`);
+  assert.ok(n > 100, `only ${n} sizes were found: does the test still read the sources?`);
 });
 
 test('the guard notices a font size that bypasses the mechanism, wherever it is written', () => {
@@ -287,7 +287,6 @@ async function assertSizes(page, what, scales = [1.3, 2], android) {
   return n;
 }
 
-const LISTS = `localStorage.getItem('bitik.recent.v1') || localStorage.setItem('bitik.recent.v1', JSON.stringify([1, 2, 3].map(i => ({ uri: 'content://com.android.providers.downloads.documents/document/' + i, name: ['Ijara.pdf', 'Ariza.docx', 'Hisobot.xlsx'][i - 1], size: 1000 * i, t: Date.now() - i * 4e7 }))));
   localStorage.getItem('bitik.fav.v1') || localStorage.setItem('bitik.fav.v1', JSON.stringify([1, 2, 3, 4, 5].map(i => ({ id: 'f' + i, uri: 'content://uz.bitik.muharrir.fav/' + i, name: 'Tanlangan ' + i + '.pdf', size: 1, t: i }))));`;
 
 test('the editor: the toolbar follows on every tab, the page being written does not', T, async () => {
