@@ -8,7 +8,7 @@
    exactly what a new compiler, R8 or a new library can break on an old system and what no browser test sees:
    the package installs, every class the app touches loads and verifies on Android 7's runtime, the activities
    start from the launcher and from another app's VIEW and SEND, they land in the right task, Back and rotation
-   work, and nothing crashes. The home page and Settings are native (Compose): their code runs here too. */
+   work, the player plays, and nothing crashes. The home page and Settings are native (Compose): their code runs here too. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -274,6 +274,42 @@ scenario('Home and back to the app from the launcher while a file from another a
   await d.waitResumed(MAIN);
   await staysUp(MAIN, pid);
   assert.deepEqual(d.activities(PKG).map(a => a.component).sort(), [MAIN, OPEN].sort(), 'both screens live, each in its task');
+});
+
+/* The player needs no page, only somebody who may start it: it is not exported, and the emulator's root is let through. The file is in the app's own folder, for root cannot pass on a
+   permission to read another app's. What only Android 7 runs is the older way to ask for the sound, to go to a place in the video, to hide the bars and to hear of the headphones. The time
+   is read while the video is held: a screen on which it runs is never still enough for uiautomator. Turning is not here: this screen follows the sensor alone, and an emulator lies still. */
+scenario('the player: a video plays, is held where it was after Home and back, plays on, and Back closes it', async () => {
+  const { ui } = native.pages(env.locale), PLAYER = PKG + '/.PlayerActivity', DATA = `/data/data/${PKG}`, there = `${DATA}/video.mp4`;
+  const uid = d.sh(`su 0 stat -c %u ${DATA}`).trim(), label = (d.sh(`su 0 ls -Zd ${DATA}`).match(/u:object_r:[\w:,]+/) || [])[0];
+  d.adb(['push', path.join(ROOT, 'tests', '.samples', 'video-ovoz.mp4'), '/data/local/tmp/video.mp4']);
+  d.sh(`su 0 sh -c 'cp /data/local/tmp/video.mp4 ${there} && chown ${uid}:${uid} ${there} && chcon ${label} ${there}'; rm /data/local/tmp/video.mp4`);
+  const start = () => d.sh(`su 0 am start -W -f 0x10000000 -n ${PLAYER} -d file://${there} --es title video.mp4 --es mime video/mp4`);
+  const key = name => d.sh(`input keyevent KEYCODE_MEDIA_${name}`);
+  /** Plays for a while and holds it, until it stands at [least] seconds or later. */
+  const heldAt = (what, least) => d.waitFor(what, async () => {
+    if (least !== null) { key('PLAY'); await d.sleep(4000); key('PAUSE'); }
+    const s = d.screen(), time = s && s.find(/^\d+(:\d\d)+\D+2:00/);
+    if (!time || !s.has(ui('Ijro etiş'))) return new d.Miss(String(s));
+    const [, min, sec] = time.text.match(/^(\d+):(\d\d)/), at = min * 60 + +sec;
+    return at >= (least || 0) ? { at } : new d.Miss(`${at} s`);
+  }, { timeout: 60000 });
+  start();
+  await d.waitResumed(PLAYER);
+  const pid = d.pidof(PKG), first = await heldAt('the video to play', 5);
+  d.home();
+  await d.waitResumed(d.launcher());
+  await d.sleep(2000);
+  start();          // its task comes to the front, as from the list of recent apps
+  await d.waitResumed(PLAYER);
+  const back = await heldAt('the video, held, after Home and back', null);
+  assert.ok(Math.abs(back.at - first.at) <= 3, `at ${first.at} s before, at ${back.at} s after: Android 7 goes to the whole picture before that place, two seconds at most`);
+  assert.equal(d.creations('PlayerActivity'), 1, 'the same screen');
+  await heldAt('the video to play on', back.at + 3);
+  assert.equal(d.pidof(PKG), pid, 'the same process');
+  d.back();
+  await d.waitResumed(c => c !== PLAYER);
+  assert.deepEqual(d.activities(PKG), [], 'Back finished the player');
 });
 
 /* The native home page is Compose on the runtime of Android 7, and needs no WebView: here it can be looked at. */
