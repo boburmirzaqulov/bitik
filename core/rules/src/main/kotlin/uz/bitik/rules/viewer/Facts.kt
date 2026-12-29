@@ -19,6 +19,8 @@ const val SHEETS_MAX = 1000
 const val META_MAX = 12
 const val ABOUT_MAX = 40
 const val PAGES_MAX = 1_000_000
+/** The sentences of a card. */
+const val SAYS_MAX = 4
 /** The highest whole number of JavaScript that has no neighbour which looks the same: no page counts further. */
 const val NUMBER_MAX = 9_007_199_254_740_991L
 /** The page stops counting here ("100000+"). */
@@ -55,6 +57,22 @@ sealed interface Foot {
 /** The reading view. [hasModes]: "Öqiş / Sahifa" is there too, not only the size. [preview]: what the fingers have reached while they pinch, 0 for none. */
 data class Reading(val mode: ReadMode, val size: Int, val hasModes: Boolean, val isBusy: Boolean, val preview: Int)
 
+/** A button of a card, in the order in which they stand. */
+enum class CardButton(val id: String) { SAVE("save"), PLAY("play"), OPEN_WITH("with"), SHARE("share") }
+
+/** What stands where the document goes. [Document] is also what cannot be read: then what the page has there is seen, and that is always right. */
+sealed interface Place {
+    enum class Id(val id: String) { OPENING("open"), PASSWORD("password"), CARD("card"), MEDIA("media"), FILES("list"), DOCUMENT("doc") }
+
+    data object Opening : Place
+    data object Password : Place
+    /** The list of an archive. */
+    data object Files : Place
+    data object Document : Place
+    /** The file cannot be shown, and [says] why, one sentence after the other; or, with [isMedia], another screen plays it. [size]: that of the file, "" when nobody knows it. */
+    data class Card(val isMedia: Boolean, val says: List<Said>, val size: String, val buttons: List<CardButton>) : Place
+}
+
 /** What the page has to know before it goes on with what the user wanted. [no] tells one question from the next, which may be about the same. */
 data class Ask(val no: Long, val about: About) {
     /** [answers]: those that the question has, and no other is sent. [Answer.KEEP] is always among them: Back, a tap beside it. */
@@ -72,7 +90,7 @@ data class Ask(val no: Long, val about: About) {
 /** Everything about the document that the bars show. [rows] and [on]: only of those that the page speaks for. */
 data class ViewerFacts(
     val look: Look, val token: String, val isFull: Boolean, val tag: String, val family: Family, val name: String, val title: String, val meta: List<Said>,
-    val edit: Edit, val rows: Set<ViewerRow>, val on: Set<ViewerRow>, val pages: Int, val foot: Foot?, val reading: Reading?, val ask: Ask?,
+    val edit: Edit, val rows: Set<ViewerRow>, val on: Set<ViewerRow>, val pages: Int, val foot: Foot?, val reading: Reading?, val place: Place, val ask: Ask?,
 ) {
     companion object {
         /** null: not JSON, too long, or without a name. */
@@ -90,7 +108,7 @@ data class ViewerFacts(
                 edit = o.one("edit", Edit.entries, Edit::id) ?: Edit.NONE,
                 rows = o.rows("rows"), on = o.rows("on"),
                 pages = whole(o["pages"], 0..PAGES_MAX) ?: 0,
-                foot = foot(o["foot"]), reading = reading(o["read"]), ask = ask(o["ask"]),
+                foot = foot(o["foot"]), reading = reading(o["read"]), place = place(o["place"]), ask = ask(o["ask"]),
             )
         }
 
@@ -108,6 +126,22 @@ data class ViewerFacts(
             val o = value as? Map<*, *> ?: return null
             fun size(field: String) = READ_SIZES.find { it.toDouble() == o[field] }
             return Reading(o.one("mode", ReadMode.entries, ReadMode::id) ?: ReadMode.READ, size("size") ?: 100, o["modes"] == true, o["busy"] == true, size("preview") ?: 0)
+        }
+
+        /** A sentence of a card is a key of the dictionary. A finished text would be shown as the app's own words, whatever it says, so there is none. */
+        private fun place(value: Any?): Place {
+            val o = value as? Map<*, *> ?: return Place.Document
+            return when (val id = o.one("is", Place.Id.entries, Place.Id::id)) {
+                Place.Id.OPENING -> Place.Opening
+                Place.Id.PASSWORD -> Place.Password
+                Place.Id.FILES -> Place.Files
+                Place.Id.CARD, Place.Id.MEDIA -> {
+                    val says = o.list("says").asSequence().filter { it is List<*> }.mapNotNull(::said).take(SAYS_MAX).toList()
+                    val buttons = o.list("acts").toSet()
+                    if (says.isEmpty()) Place.Document else Place.Card(id == Place.Id.MEDIA, says, shown(o["size"], SHEET_NAME_MAX).orEmpty(), CardButton.entries.filter { it.id in buttons })
+                }
+                Place.Id.DOCUMENT, null -> Place.Document
+            }
         }
 
         private fun ask(value: Any?): Ask? {

@@ -6,7 +6,7 @@
    Each document has a number, me.no: what is said names it, and what comes back for another one does nothing. */
 (function(){
 'use strict';
-const MAX = { name: 300, title: 300, tag: 5, token: 300, sheet: 100, sheets: 1000, piece: 100, meta: 12, values: 4, value: 300, pages: 1e6, about: 40, aboutName: 100, aboutValue: 300 };
+const MAX = { name: 300, title: 300, tag: 5, token: 300, sheet: 100, sheets: 1000, piece: 100, meta: 12, values: 4, value: 300, pages: 1e6, says: 4, about: 40, aboutName: 100, aboutValue: 300 };
 const ROWS = ['find', 'rot', 'land', 'night', 'fav', 'name', 'save'];          // those that the page speaks for
 const HOLD_MS = 400, PAGE_MS = 300, FRAME_MS = 250;
 
@@ -25,13 +25,16 @@ window.BitikViewerBars = function(native, page){
   /* ---------- the document ---------- */
   let last = '', frame = 0, late = 0, count = Date.now() - 1;          // count: a page that begins anew goes on above the numbers of the one before
   let asked = null, questions = 0;
+  /* a piece of text for the user: a key with what goes into it, or what is the same in every language */
+  const piece = p => typeof p === 'string' ? cut(p, MAX.piece) : [p.key, cutVars(p.vars)];
   function tell(me, isNew){
     const f = page.facts(me, isNew), said = {
       look: f.look, token: f.token.length > MAX.token ? '' : f.token, full: f.full, tag: cut(f.tag, MAX.tag), fam: f.fam, name: cut(f.name, MAX.name), title: cut(f.title, MAX.title),
-      meta: f.meta.slice(0, MAX.meta).map(p => typeof p === 'string' ? cut(p, MAX.piece) : [p.key, cutVars(p.vars)]),
+      meta: f.meta.slice(0, MAX.meta).map(piece),
       edit: f.edit, rows: ROWS.filter(id => f.rows.includes(id)), on: ROWS.filter(id => f.on.includes(id)), pages: Math.min(f.pages, MAX.pages),
       foot: !f.foot ? null : f.foot.seg ? { seg: f.foot.seg } : { tabs: f.foot.tabs.slice(0, MAX.sheets).map(n => cut(n, MAX.sheet)), at: Math.min(f.foot.at, MAX.sheets - 1) },
-      read: f.read, ask: asked && asked.me === me ? { no: asked.no, q: asked.q, of: asked.of } : null
+      read: f.read, place: !f.place.says ? { is: f.place.is } : { is: f.place.is, says: f.place.says.slice(0, MAX.says).map(piece), size: cut(f.place.size, MAX.piece), acts: f.place.acts },
+      ask: asked && asked.me === me ? { no: asked.no, q: asked.q, of: asked.of } : null
     }, json = JSON.stringify(said);
     if (json === last && !isNew) return;
     last = json; call('viewerFacts', me.no, json);

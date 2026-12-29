@@ -248,6 +248,7 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
     override fun file(token: String): AppFiles.FileRef? = screen.files.get(token)
     override fun share(file: AppFiles.FileRef) = screen.share(file)
     override fun openWith(file: AppFiles.FileRef) = screen.openWith(file)
+    override fun play(file: AppFiles.FileRef) = screen.play(file)
     override fun landscape(on: Boolean) { screen.requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     /**
      * The page hears of a setting from the store ([uz.bitik.data.LibraryStore.onChange]), but only once the lists have moved there. Until then (a slow disk, a database that cannot be read) the

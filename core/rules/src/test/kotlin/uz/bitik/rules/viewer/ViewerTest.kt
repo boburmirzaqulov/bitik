@@ -20,6 +20,7 @@ class ViewerTest {
         override fun file(token: String) = if (isThere) "<$token>" else null
         override fun share(file: String) { did += "share $file" }
         override fun openWith(file: String) { did += "with $file" }
+        override fun play(file: String) { did += "play $file" }
         override fun landscape(on: Boolean) { did += "landscape $on" }
         override fun night(on: Boolean) { did += "night $on" }
         override fun back() { did += "back" }
@@ -46,6 +47,32 @@ class ViewerTest {
         viewer.row(ViewerRow.SHARE); viewer.row(ViewerRow.OPEN_WITH); did()
         isThere = true
         viewer.facts(2, facts(more = ""","token":""""")); assertTrue(ViewerRow.SHARE !in state.rows)          // from an archive
+    }
+
+    private fun card(acts: String = "\"save\",\"play\",\"with\",\"share\"", says: String = "[\"Rasmni oçib bölmadi.\",{}]") = ""","place":{"is":"card","says":[$says],"size":"1 KB","acts":[$acts]}"""
+
+    @Test fun `the card does what its buttons say, for its own document only`() {
+        viewer.facts(1, facts("a.mp4", card())); assertEquals(CardButton.entries, state.card!!.buttons)
+        for (b in CardButton.entries) viewer.tap(1, b); did("1 row \"save\"", "play <a.mp4>", "with <a.mp4>", "share <a.mp4>")
+        viewer.openMenu(); viewer.tap(1, CardButton.SHARE); did(); viewer.back()          // the window lies over it
+        viewer.facts(2, facts("b.mp4", card("\"with\""))); viewer.tap(1, CardButton.OPEN_WITH); viewer.tap(2, CardButton.SHARE); did()
+        viewer.tap(2, CardButton.OPEN_WITH); did("with <b.mp4>")
+        viewer.facts(2, facts("b.mp4")); assertNull(state.card, "the document came after all"); viewer.tap(2, CardButton.OPEN_WITH); did()
+        for (end in listOf(viewer::closed, viewer::started, { viewer.facts(9, "") })) { viewer.facts(8, facts(more = card())); assertTrue(state.card != null); end(); assertNull(state.card); viewer.tap(state.d, CardButton.SAVE); did.clear(); viewer.started() }
+    }
+
+    @Test fun `a button of the card that could do nothing is not there`() {
+        isThere = false
+        viewer.facts(1, facts(more = card())); assertEquals(listOf(CardButton.SAVE), state.card!!.buttons)
+        isThere = true
+        viewer.facts(2, facts(more = card() + ""","rows":["fav"]""")); assertEquals(CardButton.entries - CardButton.SAVE, state.card!!.buttons)
+        // what is there to be played, and cannot be: the page's own card stays in sight
+        fun media(token: String) = facts(more = ""","token":"$token","place":{"is":"media","says":[["telefon pleyerida oçiladi",{}]],"acts":["play"]}""")
+        viewer.facts(3, media("")); assertNull(state.card); viewer.facts(3, media("t")); assertEquals(listOf(CardButton.PLAY), state.card!!.buttons)
+    }
+
+    @Test fun `where the bars are the page's, so is the card`() {
+        val parts = viewer(all = false); parts.facts(1, facts(more = card())); assertNull(parts.state.card); parts.tap(1, CardButton.SHARE); did()
     }
 
     @Test fun `the screen that lies on its side goes back with its document`() {
@@ -231,6 +258,7 @@ class ViewerTest {
                     ok("somebody types in a field that is not there", !state.isTyping || state.find != null)
                     ok("a bar in full screen", state.facts?.isFull != true || state.foot == null && state.reading == null)
                     ok("rows of nothing", state.facts != null || state.rows.isEmpty())
+                    ok("the card of nothing, or where the page has its own", state.card == null || all && state.facts?.place is Place.Card && state.card!!.d == state.d && state.card!!.name == name(state.d))
                     (state.window as? Window.Question)?.let { ok("a question that is answered", it.ask.no !in answered) }
                     state.window?.let { reached += it::class.simpleName!! }
                 }
@@ -249,6 +277,7 @@ class ViewerTest {
                 override fun file(token: String) = "<$token>"
                 override fun share(file: String) { reached += "share"; ok("another file: $file", file == "<${now.title}>") }
                 override fun openWith(file: String) = share(file)
+                override fun play(file: String) = share(file)
                 override fun landscape(on: Boolean) { ok("landscape $on twice", on != isLying); isLying = on }
                 override fun night(on: Boolean) {}
                 override fun back() { told++ }
@@ -258,7 +287,7 @@ class ViewerTest {
             fun facts(d: Long): String {
                 val rows = ViewerRow.entries.filter { random.nextInt(4) > 0 }.joinToString(",") { "\"${it.id}\"" }
                 val ask = if (random.nextInt(6) == 0) """{"no":${if (random.nextBoolean()) ++questions else questions},${if (random.nextBoolean()) "\"q\":\"unsaved\",\"of\":\"close\"" else "\"q\":\"formula\",\"of\":\"\""}}""" else "null"
-                val json = """{"name":"${name(d)}","token":"${name(d)}","full":${random.nextBoolean()},"rows":[$rows],"on":[$rows],"pages":${random.nextInt(4)},"edit":"cells","ask":$ask,
+                val json = """{"name":"${name(d)}","token":"${name(d)}","full":${random.nextBoolean()},"rows":[$rows],"on":[$rows],"pages":${random.nextInt(4)},"edit":"cells","ask":$ask,"place":{"is":"${listOf("open", "card", "media", "doc").random(random)}","says":[["Fayl",{}]],"acts":["save","play","with","share"]},
                     "foot":{"tabs":["a","b"]},"read":{"mode":"${if (random.nextBoolean()) "page" else "read"}","modes":true,"preview":${if (random.nextInt(5) == 0) 115 else 0}}}"""
                 return if (random.nextInt(8) == 0) json.take(random.nextInt(json.length)) else json
             }
@@ -280,7 +309,8 @@ class ViewerTest {
                         1 -> { late.clear(); v.started(); epoch++; newest = 0; closed = 0; toasts = 0; questions = 0; answered.clear(); undone.clear(); ok("begun anew", now == ViewerState()) }
                     }
                     8 -> if (!v.back()) ok("Back passed something by", now.window == null && now.find == null)
-                    9, 10 -> { v.openMenu(); v.tap(ViewerRow.entries.random(random)) }
+                    9 -> { v.openMenu(); v.tap(ViewerRow.entries.random(random)) }
+                    10 -> { val d = random.nextLong(newest + 1); val n = told; if (now.card != null) reached += "card"; v.tap(d, CardButton.entries.random(random)); if (d != now.d) ok("a tap on the card of another document", told == n) }
                     else -> when (random.nextInt(14)) {
                         0 -> v.openFind(); 1 -> v.type("$it"); 2 -> { v.search(); now.find?.let { f -> v.found(now.d, f.seq, "done", 1, random.nextInt(4)) }; v.step(1) }; 3 -> v.enter(random.nextBoolean()); 4 -> v.typing(random.nextBoolean()); 5 -> v.goTo(random.nextInt(9)); 6 -> v.name("x")
                         7 -> { val asked = (now.window as? Window.Question)?.ask?.no; val n = told; v.answer(questions - 1, Ask.Answer.entries.random(random)); if (asked != questions - 1) ok("the answer to another question", told == n); asked?.let { q -> v.answer(q, Ask.Answer.entries.random(random)) } }; 8 -> now.toast?.let { t -> v.undo(t.no) }; 9 -> v.sizes(); 10 -> v.touched(); 11 -> v.edit(); 12 -> v.leave(); else -> v.sheet(1)
@@ -293,6 +323,6 @@ class ViewerTest {
             }
         }
         // or it has tried less than it seems
-        assertEquals(setOf("Menu", "GoToPage", "Name", "About", "Question", "Full", "Find", "Step", "FindEnd", "Page", "Row", "Sheet", "Mode", "Answer", "Undo", "Leave", "share") - reached, setOf())
+        assertEquals(setOf("Menu", "GoToPage", "Name", "About", "Question", "Full", "Find", "Step", "FindEnd", "Page", "Row", "Sheet", "Mode", "Answer", "Undo", "Leave", "share", "card") - reached, setOf())
     }
 }

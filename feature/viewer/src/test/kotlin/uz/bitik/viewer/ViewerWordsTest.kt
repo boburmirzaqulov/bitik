@@ -30,6 +30,7 @@ class ViewerWordsTest {
         override fun file(token: String) = token
         override fun share(file: String) { told += "share $file" }
         override fun openWith(file: String) { told += "with $file" }
+        override fun play(file: String) { told += "play $file" }
         override fun landscape(on: Boolean) { told += "landscape $on" }
         override fun night(on: Boolean) { told += "night $on" }
         override fun back() {}

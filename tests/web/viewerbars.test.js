@@ -67,11 +67,17 @@ function checkFacts(f) {
   for (const p of f.meta) if (typeof p !== 'string') { assert.ok(KEYS.has(p[0]), 'not in the dictionary: ' + p[0]); assert.equal(p.length, 2); sameWords(...p); } else assert.ok(!KEYS.has(p) || p === 'PDF', 'this one is translated: ' + p);
   if (f.foot && f.foot.seg) assert.ok(f.foot.seg.every(([id, on]) => IDS.seg.includes(id) && typeof on === 'boolean')); else if (f.foot) assert.ok(f.foot.tabs[f.foot.at] !== undefined);
   if (f.read) assert.ok(IDS.mode.includes(f.read.mode) && IDS.size.includes(String(f.read.size)) && (f.read.preview === 0 || IDS.size.includes(String(f.read.preview))));
+  const p = f.place; assert.ok(IDS.place.includes(p.is));
+  if (p.is === 'card' || p.is === 'media') {
+    assert.deepEqual(Object.keys(p), ['is', 'says', 'size', 'acts']); assert.ok(p.says.length); assert.deepEqual(p.acts, IDS.acts.filter(a => p.acts.includes(a)), 'in their order');
+    for (const m of p.says) { assert.ok(Array.isArray(m) && KEYS.has(m[0]), 'not in the dictionary: ' + m); sameWords(...m); }
+  } else assert.deepEqual(Object.keys(p), ['is']);
   if (f.ask) assert.ok(IDS.q.includes(f.ask.q) && (f.ask.of === '' || IDS.of.includes(f.ask.of)));
 }
 /** What is left of facts when the names, sizes and numbers of this very file are taken out. */
 const shape = f => ({ ...f, token: f.token && 'T', name: 'N', title: f.title && 'N', pages: Math.min(f.pages, 1), ask: f.ask && { ...f.ask, no: 1 },
   foot: f.foot && f.foot.tabs ? { tabs: f.foot.tabs.map(() => 'N'), at: f.foot.at } : f.foot,
+  place: f.place.size ? { ...f.place, size: 'SIZE', says: f.place.says.map(([k, v]) => [k, Object.keys(v)]) } : f.place,
   meta: f.meta.map(p => typeof p === 'string' ? p.replace(/^[\d,]+ (B|KB|MB|GB)$/, 'SIZE').replace(/^\d+ × \d+$/, 'DIMS').replace(/^(UTF-8|UTF-16|Windows-1251)$/, 'ENC') : [p[0], Object.fromEntries(Object.entries(p[1]).map(([k, v]) => [k, typeof v]))]) });
 const like = (is, name, what = name) => { assert.ok(FACTS[name], 'no such record: ' + name); used.add(name); assert.deepEqual(shape(is), shape(FACTS[name]), what); };
 const used = new Set();
@@ -121,10 +127,20 @@ test('the facts of every kind of document are those of viewer.tsv', { timeout: 2
   await t.open('parol.pdf'); like(await t.facts(), 'pdf, its password is asked for');
   await t.open('buzuq.docx'); like(await t.facts(), 'docx that could not be opened'); page.errors.length = 0;          // the library says on the console what it could not read
   await t.give('rasm.heic', 'bu rasm emas'); like(await t.facts(), 'photo that could not be opened');
+  await t.give('reja.mpp', Buffer.from([0, 1, 2, 0])); like(await t.facts(), 'project plan');
+  await t.give('katta.xlsx', 'x', { size: 500 * 1024 * 1024 }); like(await t.facts(), 'file too large'); page.errors.length = 0;
+  // the phone's player is there from here on: until now this native side had none
+  await page.evaluate(() => { window.__played = []; BitikAndroid.playMedia = token => { window.__played.push(token); return true; }; });
+  await t.give('yozuv.mp3', 'bu ovoz emas'); like(await t.facts(), 'sound that is not played here'); assert.deepEqual(await page.evaluate(() => window.__played), []);
+  await t.give('kino.mp4', 'x'); like(await t.facts(), "video for the phone's player"); assert.deepEqual(await page.evaluate(() => window.__played), ['token-kino.mp4'], 'and it plays at once');
   await t.open('foto-kichik.jpg'); like(await t.facts(), 'photo');
   await t.tell('full', true); await t.open('arxiv.zip'); like(await t.facts(), 'archive');
   const before = await t.d(); await page.getByText('readme.txt', { exact: true }).click(); await t.until(() => document.querySelector('.src')); like(await t.facts(), 'entry'); assert.ok(await t.d() > before);
   const inside = await t.d(); await t.tell('leave'); await t.until(() => document.querySelector('.arc-list')); like(await t.facts(), 'archive', 'back in the archive'); assert.ok(await t.d() > inside, 'a new number there too');
+  // back in the list, the card that was there is nobody's place any more
+  await t.give('aralash.tar', tar([{ name: 'belgi.bin', data: Buffer.from([0, 1, 2, 0, 255, 0, 7, 8]) }])); await t.tell('full', false); await page.click('.arc-list li'); await page.waitForSelector('.info-card'); like(await t.facts(), 'entry that is not shown');
+  for (const [html, is] of [['<div class="loading"></div>', 'open'], ['<form class="pw"></form>', 'password'], ['<div class="gut"></div>', 'doc']]) { await page.evaluate(h => { document.querySelector('#vbody').innerHTML = h; }, html); assert.deepEqual((await t.facts()).place, { is }); }
+  await t.tell('leave'); await t.until(() => document.querySelector('.arc-list')); assert.deepEqual((await t.facts()).place, { is: 'list' });
   await t.end();
 
   const u = await start("'all'", { touch: true, colorScheme: 'dark', seed: favs('Ijara') + `localStorage.setItem('bitik.night', '1');` });
@@ -142,15 +158,33 @@ test('what is too long is cut by the page, and never in the middle of a characte
   const t = await start("'none'"), smile = '😀';
   const cut = await t.page.evaluate(smile => {
     const said = [], me = { no: 0 }, long = n => 'x'.repeat(n - 1) + smile + 'y', facts = { look: 'bar', token: 't'.repeat(301), full: false, tag: 'ABCDEFG', fam: 'pdf', name: long(300), title: long(300), meta: [long(100), { key: 'k', vars: { a: long(300), b: 5, c: 1, d: 2, e: 3 } }, ...Array(20).fill('z')],
-      edit: '', rows: ['info', 'share', 'save', 'find'], on: ['land', 'fav'], pages: 5e6, foot: { tabs: Array(1200).fill(long(100)), at: 1100 }, read: null };
+      edit: '', rows: ['info', 'share', 'save', 'find'], on: ['land', 'fav'], pages: 5e6, place: { is: 'card', says: Array(9).fill({ key: 'k', vars: { a: long(300) } }), size: long(100), acts: ['share'] }, foot: { tabs: Array(1200).fill(long(100)), at: 1100 }, read: null };
     const b = window.BitikViewerBars({ nativeViewer: () => 'parts', viewerFacts: (d, j) => said.push(JSON.parse(j)), viewerSay: (...a) => said.push(a) }, { doc: () => me, facts: () => facts, log() {}, about: () => Array(50).fill([long(100), long(300)]) });
     b.opened(me); const about = window.bitikViewer(me.no, 'facts', null); b.closed(); b.say({ key: 'k', vars: { s: long(300) } }); return { f: said[0], about, say: JSON.parse(said[1][2]) };
   }, smile);
   const { f } = cut, whole = (s, max) => { assert.equal(s.length, max - 1, 'one less than half a character'); assert.match(s, /^x+$/); };
-  whole(f.name, LIMIT.name); whole(f.title, LIMIT.title); whole(f.meta[0], LIMIT.piece); whole(f.meta[1][1].a, LIMIT.value); whole(f.foot.tabs[0], LIMIT.sheet); whole(cut.about[0][0], LIMIT.aboutName); whole(cut.about[0][1], LIMIT.aboutValue); whole(cut.say.s, LIMIT.value);
+  whole(f.name, LIMIT.name); whole(f.title, LIMIT.title); whole(f.meta[0], LIMIT.piece); whole(f.meta[1][1].a, LIMIT.value); whole(f.foot.tabs[0], LIMIT.sheet); whole(f.place.size, LIMIT.piece); whole(f.place.says[0][1].a, LIMIT.value); assert.equal(f.place.says.length, LIMIT.says); whole(cut.about[0][0], LIMIT.aboutName); whole(cut.about[0][1], LIMIT.aboutValue); whole(cut.say.s, LIMIT.value);
   assert.deepEqual([f.meta.length, Object.keys(f.meta[1][1]).length, f.foot.tabs.length, f.foot.at, f.tag.length, f.pages, cut.about.length, f.token], [LIMIT.meta, LIMIT.values, LIMIT.sheets, LIMIT.sheets - 1, LIMIT.tag, LIMIT.pages, LIMIT.about, '']);
   assert.deepEqual([f.rows, f.on], [['find', 'save'], ['land', 'fav']]);
   await t.page.context().close();
+});
+
+/* What a card says was a finished sentence; now it is keys, and the reader must not see a difference. The words are those of 3.15.0. */
+test('the page\'s own card says what it said, in every language, also when that changes while it is open', { timeout: 90000 }, async () => {
+  const t = await start("'none'"), { page } = t, D = (() => { const w = {}; new Function('window', fs.readFileSync(path.join(ROOT, 'web', 'i18n-dict.js'), 'utf8'))(w); return w.BITIK_DICT; })();
+  const says = () => page.evaluate(() => { const p = document.querySelector('.info-card p'); return p.innerText.split('\n'); }), into = async l => { await page.evaluate(l => window.I18N.setLang(l), l); await page.waitForTimeout(80); };
+  const both = 'Bu turdagi faylni içida körsatib bölmaydi — uni Microsoft ilovasida oçing.', large = 'Fayl juda katta ({s}): uni içida oçiş uçun telefon xotirasi yetmaydi. «Boşqa ilovada oçiş»ni tanlang.';
+  for (const [name, more, words] of [
+    ['a.mpp', {}, d => d('Project rejasi') + '. ' + d(both)], ['b.pub', {}, d => d('Publisher naşri') + '. ' + d(both)], ['c.bin', {}, d => d('Bu turdagi faylni içida körsatib bölmaydi.')],
+    ['d.xlsx', { size: 500 * 1024 * 1024 }, d => d(large).replace('{s}', '500 MB')], ['e.zip', {}, d => d('Arxivni oçib bölmadi: fayl buzilgan yoki bu arxiv turi qöllab-quvvatlanmaydi.')],
+    ['f.mp3', {}, d => d('Bu audio yoki videoni içki pleyer öqiy olmadi.')], ['g.heic', {}, d => d('HEIC rasm formatini bu yerda körsatib bölmaydi. «Boşqa ilovada oçiş»ni tanlang.')], ['h.png', {}, d => d('Rasmni oçib bölmadi.')],
+  ]) {
+    await into('uz'); await t.give(name, Buffer.from([0, 1, 2, 0]), more); await page.waitForSelector('.info-card');
+    const size = more.size ? '500 MB' : '4 B'; assert.deepEqual(await says(), [words(k => k), size], name);
+    for (const l of ['ru', 'en', 'kaa']) { await into(l); assert.deepEqual(await says(), [words(k => D[l][k]), size], `${name}, ${l}`); }
+    await into('uzc'); assert.match((await says())[0], /[а-я]{4}/, name); assert.doesNotMatch((await says())[0], /[şçöğ]/, name);
+  }
+  page.errors.length = 0; await page.context().close();
 });
 
 test('every key that the page can send is in the dictionary, and no finished sentence is sent', () => {
@@ -159,10 +193,12 @@ test('every key that the page can send is in the dictionary, and no finished sen
     for (const k of texts) at.set(k, line);
     if (made && name !== 'toast' && name !== 'arcToast') noKey.push(js.split('\n')[line - 1].trim().slice(0, 14));
   }
-  assert.deepEqual(noKey, ['const metaOf ='], 'a key is written where it is used; the only other ones are the kinds of files, below');
+  assert.deepEqual(noKey, ['const metaOf =', 'VIEW.office = '], 'a key is written where it is used; the only other ones are the kinds of files, below');
   assert.ok(at.size > 30, 'only ' + at.size); assert.deepEqual([...at].filter(([k]) => !KEYS.has(k)), []);
   assert.deepEqual([...js.replace(/\$\{[^{}]*\}/g, '').matchAll(/\b(?:toast|setMeta)\((?:me, )?(?:T\(|`[^`]*[a-zöğşç]{4})/g)].map(m => m[0]), [], 'K(key, values), so that the native side can say it in its own language');
   const FAMILIES = [.../const FAM = \{([^]*?)\n\};/.exec(js)[1].matchAll(/name:'([^']+)'/g)].map(m => m[1]); assert.equal(FAMILIES.length, 10);
+  const OFFICE = [.../const OFFICE_NAMES = \{([^]*?)\};/.exec(js)[1].matchAll(/:'([^']+)'/g)].map(m => m[1]); assert.ok(OFFICE.length > 15); assert.deepEqual(OFFICE.filter(n => !KEYS.has(n)), []);
+  assert.deepEqual([...js.matchAll(/viewUnknown\(me, (?!K\(|\.\.\.says\)\{|errorText\(|\/HEIC\/\.test\(e\.message\) \? K\()/g)].map(m => js.slice(m.index, m.index + 60)), [], 'a card is told keys');
   assert.deepEqual(FAMILIES.filter(n => !KEYS.has(n)), ['Word', 'Excel', 'PowerPoint', 'PDF'].filter(n => !KEYS.has(n)));
 });
 
@@ -280,7 +316,7 @@ test('only the windows are native: what answers a tap in one of them does not wa
 
   // whoever says it: one with an undo does not wait, and takes those before it along
   const u = await start("'none'"), said = await u.page.evaluate(() => {
-    const said = [], me = { no: 0 }, facts = { look: 'bar', token: '', full: false, tag: '', fam: 'pdf', name: 'a', title: '', meta: [], edit: '', rows: [], on: [], pages: 0, foot: null, read: null };
+    const said = [], me = { no: 0 }, facts = { look: 'bar', token: '', full: false, tag: '', fam: 'pdf', name: 'a', title: '', meta: [], edit: '', rows: [], on: [], pages: 0, foot: null, read: null, place: { is: 'open' } };
     const b = window.BitikViewerBars({ nativeViewer: () => 'parts', viewerFacts() {}, viewerSay: (no, key) => said.push(no + key) }, { doc: () => me, facts: () => facts, log() {} });
     b.opened(me); b.say('a'); b.say('b'); const before = said.length; b.say('c', () => {}, 5000); b.say('d'); return [before, ...said];
   });

@@ -1,5 +1,7 @@
 package uz.bitik.rules.viewer
 
+import uz.bitik.rules.Family
+
 /** One window at a time lies over the document. */
 sealed interface Window {
     data object Menu : Window
@@ -29,10 +31,19 @@ data class Toast(val no: Long, val said: Said, val hasUndo: Boolean, val ms: Int
 /** What the page said and nobody can use, for the journal: a code, never the text. [FACTS]: they cannot be read. [WORDS]: a toast that is not in the dictionary. */
 enum class Odd { FACTS, WORDS }
 
-/** What the bars show. [d] 0: there is no document. [facts] null with a [d]: nothing is known of it, and only "Orqaga" is there. */
+/**
+ * The card that stands where the document goes. Everything on it is of the document [d]: it may stay on the screen while the bars have the next one already, until the page has drawn
+ * what comes, and must show nothing of that and do nothing to it.
+ */
+data class ShownCard(val d: Long, val tag: String, val family: Family, val name: String, val isMedia: Boolean, val says: List<Said>, val size: String, val buttons: List<CardButton>)
+
+/**
+ * What the bars show. [d] 0: there is no document. [facts] null with a [d]: nothing is known of it, and only "Orqaga" is there. [card] null: what the page has
+ * there is seen.
+ */
 data class ViewerState(
     val d: Long = 0, val facts: ViewerFacts? = null, val rows: List<ViewerRow> = emptyList(), val page: PageCount = PageCount(1, 0), val isLandscape: Boolean = false,
-    val window: Window? = null, val find: FindBar? = null, val isTyping: Boolean = false, val hasSizes: Boolean = false, val toast: Toast? = null,
+    val window: Window? = null, val find: FindBar? = null, val isTyping: Boolean = false, val hasSizes: Boolean = false, val toast: Toast? = null, val card: ShownCard? = null,
 ) {
     /** What stands in the bar. */
     val title: String get() = facts?.run { title.ifEmpty { name } }.orEmpty()
@@ -63,6 +74,8 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
         fun file(token: String): F?
         fun share(file: F)
         fun openWith(file: F)
+        /** The phone's player, a screen of its own. */
+        fun play(file: F)
         fun landscape(on: Boolean)
         /** Writes the setting. The page hears of it as ever and says so in its facts; where it would not, it is told ([Command.Night]). */
         fun night(on: Boolean)
@@ -111,8 +124,15 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
         if (find == null && state.find != null) tell(Command.FindEnd)
         state = state.copy(
             facts = facts, rows = rows, find = find, isTyping = state.isTyping && find != null, window = window(facts, rows), page = state.page.copy(no = pageOf(state.page.no, facts)),
-            hasSizes = facts.reading != null && (state.hasSizes || facts.reading.preview > 0),
+            hasSizes = facts.reading != null && (state.hasSizes || facts.reading.preview > 0), card = card(facts),
         )
+    }
+
+    /** A button that could do nothing is not there: a file inside an archive has no address at the phone, and only that can be shared. A media card is there to be played. */
+    private fun card(facts: ViewerFacts): ShownCard? {
+        val card = (facts.place as? Place.Card)?.takeIf { all } ?: return null
+        val buttons = card.buttons.filter { if (it == CardButton.SAVE) ViewerRow.SAVE in facts.rows else file != null }
+        return if (card.isMedia && CardButton.PLAY !in buttons) null else ShownCard(state.d, facts.tag, facts.family, facts.name, card.isMedia, card.says, card.size, buttons)
     }
 
     /** Another document, of which nothing is known yet. The toast stays: it may be about the one before ("Qaytariş"). */
@@ -286,6 +306,17 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
             ViewerRow.SHARE -> file?.let(screen::share)
             ViewerRow.OPEN_WITH -> file?.let(screen::openWith)
             ViewerRow.ABOUT -> { state = state.copy(window = Window.About(null)); tell(Command.About) }
+        }
+    }
+
+    /** A button of the card of document [d]: [ShownCard.d]. */
+    fun tap(d: Long, button: CardButton) {
+        if (d != state.d || state.window != null || button !in state.card?.buttons.orEmpty()) return
+        when (button) {
+            CardButton.SAVE -> tell(Command.Row(ViewerRow.SAVE.id))
+            CardButton.PLAY -> file?.let(screen::play)
+            CardButton.OPEN_WITH -> file?.let(screen::openWith)
+            CardButton.SHARE -> file?.let(screen::share)
         }
     }
 

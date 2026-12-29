@@ -37,13 +37,13 @@ class ViewerFixtureTest {
             "facts" to tooLong - 1 + """{"name":""}""".length, "name" to ViewerFacts.read("""{"name":"$long"}""")!!.name.length, "title" to of("title", "\"$long\"").title.length, "tag" to of("tag", "\"$long\"").tag.length,
             "token" to (1..2000).last { of("token", "\"${"x".repeat(it)}\"").token.isNotEmpty() }, "sheet" to sheets[0].length, "sheets" to sheets.size,
             "piece" to of("meta", "[\"$long\"]").meta.single().text.length, "meta" to of("meta", many(99, "\"x\"")).meta.size, "values" to values.size, "value" to (values["a"] as String).length,
-            "pages" to of("pages", "1e15").pages, "found" to found, "word" to typed.length, "about" to about.size, "aboutName" to about[0].first.length, "aboutValue" to about[0].second.length,
+            "pages" to of("pages", "1e15").pages, "says" to (of("place", """{"is":"card","says":${many(99, "[\"Rasm\",{}]")}}""").place as Place.Card).says.size, "found" to found, "word" to typed.length, "about" to about.size, "aboutName" to about[0].first.length, "aboutValue" to about[0].second.length,
             "toastMsMin" to toasts[0].ms, "toastMsMax" to toasts[1].ms))
     }
 
     @Test fun `every value of a field, in its order`() = assertEquals(of("ids", 10).associate { it[0] to it.drop(1) }, mapOf(
         "look" to Look.entries.map { it.id }, "fam" to Family.entries.map { it.code }, "edit" to Edit.entries.map { it.id }, "menu" to ViewerRow.entries.map { it.id }, "rows" to ViewerRow.entries.filter { it.byPage }.map { it.id },
-        "seg" to FootButton.entries.map { it.id }, "mode" to ReadMode.entries.map { it.id }, "size" to READ_SIZES.map { "$it" }, "q" to Ask.About.entries.map { it.q }.distinct(), "of" to Ask.About.entries.map { it.of }.filter { it.isNotEmpty() },
+        "seg" to FootButton.entries.map { it.id }, "mode" to ReadMode.entries.map { it.id }, "place" to Place.Id.entries.map { it.id }, "acts" to CardButton.entries.map { it.id }, "size" to READ_SIZES.map { "$it" }, "q" to Ask.About.entries.map { it.q }.distinct(), "of" to Ask.About.entries.map { it.of }.filter { it.isNotEmpty() },
         "answer" to Ask.Answer.entries.map { it.id }, "found" to Found.State.entries.map { it.id }))
 
     /** The facts as the page would send them. */
@@ -52,6 +52,10 @@ class ViewerFixtureTest {
         "meta" to f.meta.map { if (it.vars == null) it.text else listOf(it.text, it.vars) }, "edit" to f.edit.id, "rows" to f.rows.map { it.id }, "on" to f.on.map { it.id }, "pages" to f.pages.toDouble(),
         "foot" to when (val foot = f.foot) { null -> null; is Foot.Buttons -> mapOf("seg" to foot.buttons.map { (b, on) -> listOf(b.id, on) }); is Foot.Sheets -> mapOf("tabs" to foot.names, "at" to foot.at.toDouble()) },
         "read" to f.reading?.run { mapOf("mode" to mode.id, "size" to size.toDouble(), "modes" to hasModes, "busy" to isBusy, "preview" to preview.toDouble()) },
+        "place" to when (val p = f.place) {
+            Place.Opening -> mapOf("is" to "open"); Place.Password -> mapOf("is" to "password"); Place.Files -> mapOf("is" to "list"); Place.Document -> mapOf("is" to "doc")
+            is Place.Card -> mapOf("is" to if (p.isMedia) "media" else "card", "says" to p.says.map { listOf(it.text, it.vars) }, "size" to p.size, "acts" to p.buttons.map { it.id })
+        },
         "ask" to f.ask?.run { mapOf("no" to no.toDouble(), "q" to about.q, "of" to about.of) })
 
     @Test fun `nothing is lost of what the page sends`() {
@@ -80,12 +84,13 @@ class ViewerFixtureTest {
 
     // ---------------------------------------------------------------- the stories
 
-    private fun screen(show: (ViewerState) -> Unit = {}, tell: (Long, Command) -> Unit = { _, _ -> }, back: () -> Unit = {}) = object : Viewer.Screen<String> {
+    private fun screen(show: (ViewerState) -> Unit = {}, tell: (Long, Command) -> Unit = { _, _ -> }, back: () -> Unit = {}, tellPhone: (String) -> Unit = {}) = object : Viewer.Screen<String> {
         override fun show(state: ViewerState) = show(state)
         override fun tell(d: Long, command: Command) = tell(d, command)
         override fun file(token: String) = "file $token"
-        override fun share(file: String) {}
-        override fun openWith(file: String) {}
+        override fun share(file: String) { tellPhone("share $file") }
+        override fun openWith(file: String) { tellPhone("with $file") }
+        override fun play(file: String) { tellPhone("play $file") }
         override fun landscape(on: Boolean) {}
         override fun night(on: Boolean) {}
         override fun back() = back()
@@ -98,14 +103,14 @@ class ViewerFixtureTest {
             is Window.Question -> "question ${w.ask.no} ${w.ask.about.of.ifEmpty { w.ask.about.q }}"
         }
         val find = s.find?.run { "$seq" + found?.run { " ${state.id} $at/$all" }.orEmpty() } ?: "-"
-        return "d=${s.d} | title=${s.title} | rows=${s.rows.joinToString(" ") { it.id }} | window=$window | find=$find | page=${s.page.no} | full=${s.facts?.isFull == true}"
+        return "d=${s.d} | title=${s.title} | rows=${s.rows.joinToString(" ") { it.id }} | window=$window | find=$find | page=${s.page.no} | full=${s.facts?.isFull == true}" + s.card?.run { " | ${if (isMedia) "media" else "card"}=${buttons.joinToString(" ") { it.id }}" }.orEmpty()
     }
 
     @Test fun `the stories`() {
         val texts = of("facts", 1).associate { it[0] to it[1] } + of("bad", 1).associate { "!" + it[0] to it[1] }
         for ((story, steps) in of("play", 60).groupBy { it[0] }) {
             val told = ArrayList<String>()
-            val v = Viewer(screen(tell = { d, c -> told += "$d ${c.what} ${c.value}" }), all = story != "only the windows are native")
+            val v = Viewer(screen(tell = { d, c -> told += "$d ${c.what} ${c.value}" }, tellPhone = { told += it }), all = story != "only the windows are native")
             steps.forEachIndexed { i, (_, what, tells, shows) ->
                 val (verb, rest) = "$what ".split(' ', limit = 2).map { it.trim() }
                 val a = rest.split(' ')
@@ -115,7 +120,7 @@ class ViewerFixtureTest {
                     "found" -> v.found(a[0].toLong(), a[1].toInt(), a[2], a[3].toInt(), a[4].toInt())
                     "tapped" -> v.tapped(rest.toLong()); "key" -> v.key(a[0].toLong(), a[1])
                     "closed" -> v.closed(); "started" -> v.started(); "leave" -> v.leave()
-                    "menu" -> v.openMenu(); "row" -> v.tap(ViewerRow.entries.first { it.id == rest }); "name" -> v.name(rest); "goTo" -> v.goTo(rest.toInt())
+                    "card" -> v.tap(a[0].toLong(), CardButton.entries.first { it.id == a[1] }); "menu" -> v.openMenu(); "row" -> v.tap(ViewerRow.entries.first { it.id == rest }); "name" -> v.name(rest); "goTo" -> v.goTo(rest.toInt())
                     "answer" -> v.answer(a[0].toLong(), Ask.Answer.entries.first { it.id == a[1] }); "back" -> if (!v.back()) told += "false"
                     "openFind" -> v.openFind(); "typing" -> v.typing(rest.toBoolean()); "type" -> v.type(rest); "search" -> v.search(); "enter" -> v.enter()
                     else -> error("unknown step: $what")

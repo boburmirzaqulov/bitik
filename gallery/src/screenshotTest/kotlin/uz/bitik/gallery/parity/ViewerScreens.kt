@@ -38,6 +38,7 @@ private class Deaf : Viewer.Screen<String> {
     override fun file(token: String) = token
     override fun share(file: String) {}
     override fun openWith(file: String) {}
+    override fun play(file: String) {}
     override fun landscape(on: Boolean) {}
     override fun night(on: Boolean) {}
     override fun back() {}

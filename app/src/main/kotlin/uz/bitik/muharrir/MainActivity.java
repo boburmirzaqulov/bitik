@@ -935,6 +935,16 @@ public class MainActivity extends ComponentActivity {
         catch (Exception e) { Toast.makeText(this, I18n.t(this, "no_app"), Toast.LENGTH_LONG).show(); }
     }
 
+    /** A video or a sound, in the screen that plays it: what Bridge.playMedia does for the page. */
+    void play(AppFiles.FileRef f) {
+        Intent i = new Intent(this, PlayerActivity.class);
+        i.setData(f.uri);
+        i.putExtra("title", f.name);
+        i.putExtra("mime", f.mime);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivity(i);
+    }
+
     private Intent chooser(Intent target, String title) {
         Intent c = Intent.createChooser(target, title);
         c.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[]{new ComponentName(this, MainActivity.class), new ComponentName(this, OpenActivity.class)});
