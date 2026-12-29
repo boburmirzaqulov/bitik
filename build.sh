@@ -40,8 +40,8 @@ cp web/textsize.js assets/textsize.js
 cp web/thumbs.js assets/thumbs.js
 cp web/viewerbars.js assets/viewerbars.js
 # -i.bak: the one spelling that both GNU and BSD (macOS) sed accept
-sed -i.bak "s/__VERSION__/$VERSION_NAME/g" assets/index.html assets/errlog.js
-rm -f assets/index.html.bak assets/errlog.js.bak
+sed -i.bak "s/__VERSION__/$VERSION_NAME/g" assets/errlog.js
+rm -f assets/errlog.js.bak
 python3 - <<'PY'
 import re
 s = open('web/editor-src.html', encoding='utf-8').read()

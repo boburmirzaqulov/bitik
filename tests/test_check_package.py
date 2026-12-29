@@ -265,7 +265,7 @@ def fast_asset_sources():
                 for name in scripts:
                     (build / 'assets' / name).parent.mkdir(parents=True, exist_ok=True)
                     (build / 'assets' / name).write_bytes(b'')
-                (build / 'assets/index.html').write_bytes((real / 'web/index.html').read_bytes().replace(b'__VERSION__', b'1.2.3'))
+                (build / 'assets/index.html').write_bytes((real / 'web/index.html').read_bytes())
                 shutil.copy(real / 'web/licenses.html', build / 'assets')
                 for name in set(guard.OWN_ASSETS) - set(guard.PAGES):
                     whole = b''.join((sources / s[len(guard.SOURCE_ROOT):]).read_bytes() for s in guard.OWN_ASSETS[name])
@@ -828,6 +828,14 @@ MAIN, OPEN, PLAYER, FAV = (PKG + '.' + n for n in ('MainActivity', 'OpenActivity
 OBJECT = 'package %s; public class %s { %s }'
 
 
+def frozen_page(w):
+    """tests/parity/reference/index.html as build.sh would make it: with a CSP that is right, so that nothing but its being there can be wrong."""
+    with zipfile.ZipFile(w.apk) as package:
+        scripts = {n[len('assets/'):] for n in package.namelist() if n.startswith('assets/')}
+    text = (guard.REPO / 'tests/parity/reference/index.html').read_text(encoding='utf-8')
+    return guard.page_with_policy(guard.without_comments('index.html', text), scripts, 'index.html').encode('utf-8')
+
+
 def renamed_method_case(w):
     name, changed, new = w.renamed_method()
     return [w.build_apk(change=changed)], {}
@@ -1223,6 +1231,10 @@ CASES = [
          lambda w: [w.build_apk(change={'assets/i18n.js': (guard.REPO / SOURCE_ROOT / 'web/i18n-dict.js').read_bytes()})]),
     Case('one byte of index.html, not in the CSP', {'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in line'},
          cut_csp('<title>Bitik', '<title>Bitjk'), shows=REBUILD),
+    Case('the frozen page of the tests with the old home page, in place of ours', {'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in line'},
+         lambda w: [w.build_apk(change={INDEX: frozen_page(w)})], shows=REBUILD),
+    Case('the frozen page beside ours', {'web assets': 'reference/index.html is a page this check does not know', 'asset sources': 'unaccounted for: reference/index.html'},
+         lambda w: [w.build_apk(add={'assets/reference/index.html': frozen_page(w)})]),
     Case('editor.html changed', {'asset sources': 'editor.html is not what build.sh makes of web/editor-src.html: first difference in line'},
          cut_csp('initial-scale=1', 'initial-scale=2', EDITOR), shows='see editor_page()'),
     Case('one byte of pdf.min.js', {'asset sources': 'pdfjs/pdf.min.js: not the locked file; a library changed'}, lambda w: [w.build_apk(change={PDF: one_byte})], shows=REVIEW),
