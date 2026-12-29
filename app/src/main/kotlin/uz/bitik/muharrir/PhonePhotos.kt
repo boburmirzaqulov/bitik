@@ -116,7 +116,7 @@ internal class PhonePhotos(private val turn: Semaphore = ONE, private val patien
             isOver.countDown()
             if (wasOver) return
             try { source.cancel() } catch (_: Exception) { /* the other app is gone */ }
-            try { file?.close() } catch (_: IOException) { /* it hangs, or is closed */ }
+            try { file?.close() } catch (_: Exception) { /* it hangs, or is closed */ }
         }
     }
 

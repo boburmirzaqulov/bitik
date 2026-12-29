@@ -155,6 +155,25 @@ class PhonePhotosTest {
         }
     }
 
+    @Test fun `what the other app throws when it is stopped does not reach the main thread, which says that the document is left`() {
+        val hangs = CountDownLatch(1)
+        val end = CountDownLatch(1)
+        val source = object : Bytes(heic) {
+            override fun open() = object : InputStream() {
+                override fun read() = throw AssertionError("byte by byte")
+                override fun read(b: ByteArray, off: Int, len: Int): Int { hangs.countDown(); end.await(); return -1 }
+                override fun close() = throw IllegalStateException("close")
+            }
+            override fun cancel() = throw SecurityException("cancel")
+        }
+        val screen = photos()
+        val loader = thread { assertNull(screen.open("a", source) { _, _ -> null }) }
+        assertTrue(hangs.await(5, TimeUnit.SECONDS))
+        screen.keepOnly("")
+        loader.join(2000); assertFalse(loader.isAlive)
+        end.countDown(); assertTrue(readers.tryAcquire(2, 5, TimeUnit.SECONDS)); readers.release(2)
+    }
+
     @Test fun `without anybody leaving, a file that does not come is given up in time, and so many of them at once are refused`() {
         val hang = List(2) { Hangs(100) }
         for (source in hang) assertThrows(IOException::class.java) { photos(patience = 50).open("a", source) { _, _ -> error("not the whole file") } }
