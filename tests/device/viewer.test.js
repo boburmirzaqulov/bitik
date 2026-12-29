@@ -240,7 +240,7 @@ scenario('the reading view: its buttons, the sizes, and a finger beside them tha
   d.sh(`input swipe ${middle().replace(/\d+$/, y => Math.round(y * .6))} ${middle()} 300`);
   await d.waitScreen('the heading, whole again', t => DOCX(t) && high(t) === high(large));
   await p.tapOn('the reading buttons', ui('Sahifa'));
-  // by how much there is of the text, not by the heading: a WebView before 128 counts CSS zoom in another way, and there the text does not stay where it was
+  // by how much there is of the text, not by the heading: the switch keeps the line at the top, and that need not be the heading
   const much = t => t.nodes.filter(n => /^Band \d+\./.test(n.text) && t.onScreen(n)).length;
   await d.waitScreen('the page as it is printed', t => much(t) > 1.5 * much(large));
   // while somebody types the keyboard leaves little enough of the document

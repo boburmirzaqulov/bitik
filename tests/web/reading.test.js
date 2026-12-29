@@ -71,7 +71,8 @@ const layout = page => page.evaluate(() => {
 const bodyPx = page => page.evaluate(() => {
   const p = [...document.querySelectorAll('#docxHost p')].find(p => p.textContent.startsWith('Asosiy matn 1-') || p.textContent.startsWith('Band 1.'));
   const s = p.querySelector('span') || p;
-  return +(parseFloat(getComputedStyle(s).fontSize) * (s.currentCSSZoom || 1)).toFixed(2);
+  let z = 1; for (let e = s; e; e = e.parentElement) z *= parseFloat(getComputedStyle(e).zoom) || 1;          // not currentCSSZoom: a WebView before 128 has none
+  return +(parseFloat(getComputedStyle(s).fontSize) * z).toFixed(2);
 });
 const visible = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); return !!e && e.checkVisibility(); }, sel);
 const textVisible = (page, s) => page.evaluate(s => { const w = document.createTreeWalker(document.querySelector('#docxHost'), NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (n.nodeValue.includes(s)) return n.parentElement.checkVisibility(); return null; }, s);
@@ -302,6 +303,22 @@ test('find: the same hits in both modes (page headers are not searched); next an
   assert.deepEqual(totals(counts.read), totals(counts.page), 'different hits in the two modes');
   assert.equal(counts.read[0], '0', 'page headers are page furniture: not searched');
   assert.match(counts.read[1], /^\d+ \/ 36$/);
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
+
+/* The box a wide table scrolls in is inside the zoom: how far to scroll it is said in its own pixels, not in the screen's. */
+test('find: at the largest text every hit in a wide table is brought onto the screen', { timeout: 120000 }, async () => {
+  const page = await openDoc('oqish.docx');
+  await page.click('.rdaa'); while (await page.isEnabled('.rdsize [data-d="1"]')) { await page.click('.rdsize [data-d="1"]'); await page.waitForFunction(() => !document.querySelector('.rdpill.busy')); }
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+f'); await page.fill('#findIn', 'widecell'); await page.waitForTimeout(700);
+  const n = +(await page.textContent('#findCnt')).split('/ ')[1], missed = [];
+  for (let i = 0; i < n; i++) {
+    const at = await page.evaluate(() => { const r = [...CSS.highlights.get('bk-find-cur')][0].getBoundingClientRect(), v = document.querySelector('#vbody').getBoundingClientRect(); return r.width > 0 && r.left >= v.left - 1 && r.right <= v.right + 1 && r.top >= v.top - 1 && r.bottom <= v.bottom + 1; });
+    if (!at) missed.push(i + 1);
+    await page.click('#findNext');
+  }
+  assert.equal(n, 36); assert.deepEqual(missed, [], 'hits that are not on the screen');
   assert.deepEqual(page.errors, []);
   await page.context().close();
 });
