@@ -17,7 +17,7 @@ final class BarsRoom extends FrameLayout {
 
     BarsRoom(Context context) { super(context); }
 
-    /** Children of this, the first to be read first. */
+    /** Children of this, the first to be read first, and to be reached first with the Tab key. */
     void readInOrder(View... children) { order = children; }
 
     private int place(View v) {
@@ -34,6 +34,15 @@ final class BarsRoom extends FrameLayout {
         super.addChildrenForAccessibility(here);
         if (order.length > 0) here.sort((a, b) -> Integer.compare(place(a), place(b)));          // stable: the others stay as they were
         children.addAll(here);
+    }
+
+    /** The Tab key goes the same way round. Android would take them as they were added, for each of them begins at the upper edge: the document, the bars above it and those below. Android 7 sorts once more by itself. */
+    @Override
+    public void addFocusables(ArrayList<View> views, int direction, int mode) {
+        ArrayList<View> here = new ArrayList<>();
+        super.addFocusables(here, direction, mode);
+        if (order.length > 0 && (direction == FOCUS_FORWARD || direction == FOCUS_BACKWARD)) here.sort((a, b) -> Integer.compare(place(a), place(b)));
+        views.addAll(here);
     }
 
     /** What lies at the lower edge of the document. A second finger beside the button it holds means the document: the button is let go. */
