@@ -248,6 +248,7 @@ test('only the windows are native: the page keeps its bars, and holds a toast un
   assert.deepEqual((await t.said('viewerKey')).map(x => x[2]), ['menu', 'page']); assert.equal(await page.locator('.vsheet,.dlg-back').count(), 0); assert.equal(await page.textContent('#pgLbl'), `${(await t.said('viewerPage')).pop()[2]} / 3`);
   // its own find bar, by the native menu or the keyboard; the commands of the other mode do nothing
   await t.tell('row', 'find'); assert.ok(await page.isVisible('#findIn')); await page.fill('#findIn', 'salom'); await page.waitForTimeout(400); assert.deepEqual(await t.said('viewerFound'), []); await page.keyboard.press('Escape'); assert.ok(await page.isHidden('#findBar'));
+  assert.deepEqual((await t.said('viewerKey')).map(x => x[2]), ['menu', 'page'], 'this Escape has closed the find bar and is not Back');
   await page.keyboard.press('Control+f'); assert.ok(await page.isVisible('#findIn')); await page.keyboard.press('Escape');
   for (const [w, v] of [['find', { seq: 1, text: 'a' }], ['typing', true], ['step', 1], ['findEnd', null], ['room', { top: 90, find: 90, foot: 0, read: 0 }]]) assert.equal(await t.tell(w, v), false, w);
   assert.ok(await page.isHidden('#findBar')); assert.ok(await page.evaluate(() => document.querySelector('.v-top').offsetHeight < 80));
@@ -364,6 +365,24 @@ test('facts: once in a frame at most, not at all when nothing has changed, and a
   await page.evaluate(d => { for (const x of ['raw', 'wrap', 'pretty', 'raw']) window.bitikViewer(d, 'foot', x); window.bitikViewer(d, 'full', true); }, d); await page.waitForTimeout(400); assert.equal((await t.said('viewerFacts')).length, 1);
   await page.evaluate(d => { window.bitikViewer(d, 'full', false); window.bitikViewer(d, 'full', true); }, d); await page.waitForTimeout(400); assert.equal((await t.said('viewerFacts')).length, 1, 'the same as before');
   await page.evaluate(d => { window.requestAnimationFrame = () => 0; window.bitikViewer(d, 'full', false); }, d); await page.waitForTimeout(400); assert.equal((await t.said('viewerFacts')).length, 2, 'the app is out of sight');
+  await t.end();
+});
+
+test('facts: also after a change of the theme and of night reading, whoever has changed it', { timeout: 60000 }, async () => {
+  const t = await start("'all'", { colorScheme: 'light' }), { page } = t, night = async () => { const f = await t.facts(); return [f.rows.includes('night'), f.on.includes('night')]; };
+  await t.open('kitob.pdf'); assert.deepEqual(await night(), [false, false]);
+  await page.emulateMedia({ colorScheme: 'dark' }); assert.deepEqual(await night(), [true, false]);
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('bitik:night', { detail: { on: true } }))); assert.deepEqual(await night(), [true, true]);
+  await page.emulateMedia({ colorScheme: 'light' }); assert.deepEqual(await night(), [false, false]); await t.end();
+});
+
+test('keys and taps that are not for the native side', { timeout: 60000 }, async () => {
+  const t = await start(), { page } = t; await t.give('a.csv', table); await t.tell('row', 'edit'); await page.click('td[data-a="B2"]'); await page.fill('#cellIn', '7'); await t.forget();
+  await page.keyboard.press('Escape'); assert.ok(await page.isHidden('#cellIn'), 'it leaves the cell'); assert.deepEqual(await t.said('viewerKey'), []); await page.waitForTimeout(100); await page.keyboard.press('Escape'); assert.deepEqual((await t.said('viewerKey')).map(x => x[2]), ['escape'], 'and only the next one is Back');
+  // "Hujjatdan qidiriş" is the native side's own there
+  await t.open('kitob.pdf'); await t.forget(); await t.tell('row', 'find'); assert.deepEqual(await t.said('viewerKey'), []); assert.ok(await page.isHidden('#findBar'));
+  // a tap waits 320 ms for a second one: by then another document may be here
+  await page.mouse.click(210, 500); await t.give('b.txt', 'salom'); await page.waitForTimeout(500); assert.deepEqual(await t.said('viewerTap'), []); await page.mouse.click(210, 500); await page.waitForTimeout(500); assert.equal((await t.said('viewerTap')).length, 1);
   await t.end();
 });
 
