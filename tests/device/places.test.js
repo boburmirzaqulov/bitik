@@ -67,10 +67,11 @@ async function elsewhere(from) {
 
 const onPlayer = () => (d.resumed() || {}).component === PLAYER;
 const seconds = t => t.split(':').reduce((sum, n) => sum * 60 + +n, 0);
-/** What the buttons say, or null while they are not there: MediaController of Android, a window of its own. label: of the button that holds the video or lets it go on. */
+/** What the buttons say, or null while they are not there: MediaController of Android, a window of its own. label: of the button that holds the video or lets it go on.
+ *  all: null where the length is not on the screen. In landscape that window is as wide as the screen but begins beside the cutout, so its end, with the length, is outside (seen on API 35). */
 function buttons(s) {
   const id = n => s.byId('android:id/' + n), at = id('time_current'), all = id('time'), key = id('pause');
-  return at && all && key && /^\d+:\d\d/.test(at.text) && key.desc ? { at: seconds(at.text), all: seconds(all.text), label: key.desc, key, s } : null;
+  return at && key && /^\d+:\d\d/.test(at.text) && key.desc ? { at: seconds(at.text), all: all ? seconds(all.text) : null, label: key.desc, key, s } : null;
 }
 const lookOnce = () => d.look({ windows: true, once: true });
 /** Taps the middle of the screen, where the picture is. The largest window is the first. */
@@ -250,7 +251,7 @@ scenario('an archive: the list, a folder, a file; the path above and Back lead u
 scenario('Android stops the app inside an archive: the file is there again, and Back leads up as before', async () => {
   await openLetter();
   d.home(); await d.waitResumed(d.launcher());
-  await d.killInBackground(PKG);
+  await d.killInBackground(PKG, { via: 'settings' });          // the archive came from the caller, whose task has a screen of Bitik's on top
   d.launch(MAIN);
   await d.waitScreen('the file in the folder, restored', LETTER);
   assert.equal(notes(/^restore: "opened"$/).length, 1, JSON.stringify(d.appNotes()));
