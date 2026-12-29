@@ -129,7 +129,7 @@ class WebIcons(private val index: String, private val scripts: Map<String, Strin
             val near = NEAR.findAll(before).lastOrNull()?.value?.trim(' ', ':', ',') ?: ""
             out += "$near: " + m.value.replace(Regex("""'<.*'"""), "'…'")
         }
-        val menu = only(Regex("""function menuRows\(\)\{\n(.*?)\n\}""", RegexOption.DOT_MATCHES_ALL), index, "menuRows()").groupValues[1]
+        val menu = only(Regex("""function menuRows\(\w*\)\{\n(.*?)\n\}""", RegexOption.DOT_MATCHES_ALL), index, "menuRows()").groupValues[1]
         for (row in menu.split(Regex("""\brow\(""")).drop(1)) {
             val (id, icon) = (Regex("""'(\w+)', '(\w+)',""").matchAt(row, 0) ?: throw SvgError("a row of the menu: not understood: ${row.take(80)}")).destructured
             out += "row $id: MI.$icon" + (Regex("""\bfill: [^,}]+""").find(row)?.let { ", " + it.value.trim() } ?: "")
