@@ -156,9 +156,9 @@ internal class Living(private val of: View, private var width: Int, private var 
     /** Everything there is to read. */
     fun texts(): List<String> = nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }.toList()
 
-    /** A finger down and up again, [between]: what happens before it is up. */
-    fun tap(at: Offset, between: () -> Unit = {}) {
-        val down = SystemClock.uptimeMillis()
+    /** A finger down and up again, [between]: what happens before it is up. [later]: how many ms after now, for the second tap of two: the machine's clock stands still here. */
+    fun tap(at: Offset, later: Long = 0, between: () -> Unit = {}) {
+        val down = SystemClock.uptimeMillis() + later
         touch(MotionEvent.ACTION_DOWN, down, at); between(); touch(MotionEvent.ACTION_UP, down, at)
     }
 

@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
@@ -134,9 +135,14 @@ fun ViewerTopBar(
  * The bars over a document under each other: the viewer's own ([ViewerTopBar]) and the [FindBar] below it. Not a Column: with larger text the first one is 144.5 px high,
  * so the second begins at half a pixel, and a browser rounds each thing in it from there (the field at 160.25 is painted from 160). From the whole pixel that a Column puts
  * the second bar on, the field came to 161.
+ *
+ * @param onEnd where they end, in pixels and before rounding: whatever stands under them counts from there
  */
 @Composable
-fun ViewerBars(modifier: Modifier = Modifier, bars: @Composable () -> Unit) = PixelRows(modifier, rows = bars)
+fun ViewerBars(modifier: Modifier = Modifier, onEnd: ((Float) -> Unit)? = null, bars: @Composable () -> Unit) {
+    val told = remember { ExactHeight() }
+    PixelRows(if (onEnd == null) modifier else modifier.onGloballyPositioned { onEnd(it.size.height + told.spare) }, told = told, rows = bars)
+}
 
 /** How many letters of its own size (em) the name in the bar has room for at least, before the type gives it its place. The web's `fitBar`. */
 internal const val TITLE_LEAST_EM = 8

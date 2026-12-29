@@ -982,7 +982,7 @@ Har biri alohida qoʻshiladi va oʻz sinovlari bilan keladi.
 | 4.1 | Avval sinovlar: sintetik video, ovoz va rasm namunalari; qurilmada hozirgi pleyer, arxiv, parol va karta ssenariylari; arxiv roʻyxati va karta uchun `tests/parity` juftliklari | – | namunalar va ssenariylar yozildi (pastda); `tests/parity` juftliklari native qismlar bilan keladi: karta 4.4, roʻyxat 4.5 |
 | 4.2 | Pleyer qoidalari (`:core:rules`, Androidsiz) va boshqaruvi (`:feature:viewer`): ijro, ±10 soniya, surish, vaqt, xato; besh til, katta shrift, TalkBack | – | |
 | 4.3 | Pleyer ulanadi: `PlayerActivity` Kotlinda, oʻz yuzasi, ovoz navbati, quloqchin uzilishi, aniq surish | 4.1, 4.2 | |
-| 4.4 | «Hujjat oʻrnida nima turibdi» degan holat (`viewerFacts`) va native karta | 4.1 | |
+| 4.4 | «Hujjat oʻrnida nima turibdi» degan holat (`viewerFacts`) va native karta | 4.1 | yozildi (pastda); qurilma ssenariylari CI da |
 | 4.5 | Arxiv qatorlari boʻlaklab, qidiruv maʼlumot ustida; keyin native roʻyxat va yoʻl | 4.4 | |
 | 4.6 | HEIC: native koʻrinish, chimchilash, burish; ochilmasa bugungi karta; tanlangan uchun kichik rasm | 4.1 | |
 | 4.7 | Katta JPEG: 4.1 namunasida xotira va vaqt oʻlchanadi, foyda chiqsagina yoziladi | 4.6 | |
@@ -995,6 +995,14 @@ yoʻqolishi) bitta-ikkita yordamchi funksiyada: 4.3 da shular almashadi. Bilib q
   oradagisi «oʻzgarish yoʻq» deydi, shuning uchun aniq surish ham shularda sinaladi. Videoda ovoz yoʻq: ovoz navbati va quloqchin uchun 4.3 ga alohida namuna kerak.
 - Pleyer sensorga qarab buriladi (`fullSensor`), emulyator esa qimirlamaydi: ssenariy ekranni `wm fixed-to-user-rotation` bilan buradi.
 - Yonboshlab saqlangan rasm (EXIF 6) namunalari oldindan bor: `foto-kichik.jpg` va 27 MP li `foto-burilgan.jpg` sinov paytida chiziladi. 4.7 oʻlchovi shundan boshlanadi.
+
+**4.4 da nima bor.** Karta — sahifa bilan panellar orasidagi uchinchi `View` (`ViewerCard`, `:core:design` da `FileCard` va `MediaCard`), faqat `all` da:
+
+- **Sahifa oʻz kartasini saqlaydi**, native karta uni toʻliq yopadi va xuddi shu joyda, xuddi shu koʻrinishda chiziladi. Shuning uchun native karta tayyor boʻlgan zahoti chiqaveradi, almashgani koʻrinmaydi. Ketishi esa kutiladi:
+  sahifa keyingisini chizib boʻlgach (`whenDrawn`), aks holda ostidagi eski karta bir kadr koʻrinardi (`CardPlace`). Kutilayotgan kartaning tugmalari hech narsa qilmaydi: `Viewer.tap(d, …)` boshqa hujjatnikini rad etadi.
+- **Birinchi karta kerak boʻlgandagina yaratiladi**: ishga tushish uni kutmaydi. Yaratilmasa, sahifaniki koʻrinib turadi va panellar ishlayveradi.
+- **Karta turganda sahifaga hech kim yetmaydi** (`WebHost.setCovered`: barmoq, klaviatura, TalkBack). Oʻqish va Tab tartibi: panel, karta. Klavishlar (+ −, Ctrl+F, Escape) kartaga oʻtadi, lekin tugmalarning hech biri tanlanmagan boʻladi.
+- **Arxiv roʻyxati (4.5) uchun**: `place` da `list` bor, qoidalarda `Place.Files` boʻsh turibdi; joy, yopish va kutish tartibi (`CardPlace`, `setCovered`) roʻyxatga ham yaraydi.
 
 ### Xavflar (4-bosqich)
 

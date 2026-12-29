@@ -67,7 +67,7 @@ fun ViewerTop(state: ViewerState, lang: Lang, viewer: Viewer<*>, modifier: Modif
     val density = LocalDensity.current
     val facts = state.facts
     val leave = viewer::leave
-    ViewerBars(modifier.fillMaxWidth().documentKeys(viewer)) {
+    ViewerBars(modifier.fillMaxWidth().documentKeys(viewer), onEnd = { room?.end = it }) {
         if (facts?.isFull == true) return@ViewerBars
         when {
             facts == null && state.d != 0L -> OnlyBack(lang.say("Orqaga"), leave, insets)

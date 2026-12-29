@@ -111,6 +111,19 @@ class ViewerWordsTest {
         assertEquals(3, Ask.About.entries.map { questionOf(it, Lang.UZ).first }.toSet().size)          // closing and opening another file ask the same
     }
 
+    @Test fun `the card says why, and each of its buttons does what it says`() {
+        fun card(is_: String, says: String, acts: String) = viewer.facts(1, facts(""","rows":["save"],"place":{"is":"$is_","says":$says,"size":"2,4 KB","acts":$acts}""")).let { viewer.state.card!! }
+        val card = card("card", """[["Project rejasi",{}],["Bu turdagi faylni içida körsatib bölmaydi.",{}]]""", """["save","play","with","share"]""")
+        assertEquals("Project rejasi. Bu turdagi faylni içida körsatib bölmaydi.\n2,4 KB", textOf(card, Lang.UZ))
+        assertEquals("Bu turdagi faylni içida körsatib bölmaydi.", textOf(card.copy(says = card.says.drop(1), size = ""), Lang.UZ))          // no empty line under it
+        val actions = actionsOf(card, Lang.UZ) { viewer.tap(card.d, it) }
+        assertEquals(listOf("Qurilmaga saqlaş", "Telefon pleyerida oçiş", "Boşqa ilovada oçiş", "Ulaşiş"), actions.map { it.text })
+        told.clear(); for (a in actions) a.onClick()
+        assertEquals(listOf("1 row \"save\"", "play t", "with t", "share t"), told)
+        for (lang in Lang.entries) assertEquals(4, actionsOf(card, lang) {}.map { it.text }.filter { it.isNotBlank() }.toSet().size, "$lang")
+        assertEquals("2,4 KB · telefon pleyerida oçiladi", textOf(card("media", """[["telefon pleyerida oçiladi",{}]]""", """["play"]"""), Lang.UZ))
+    }
+
     @Test fun `every kind of file has its colour`() = assertEquals(Family.entries.size, Family.entries.map { it.look }.toSet().size)
 
     @Test fun `the page hears how high the bars are, once for each height`() {

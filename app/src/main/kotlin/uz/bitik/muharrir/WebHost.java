@@ -180,7 +180,16 @@ final class WebHost {
     void stop() { if (web != null) remove(web); }
 
     /** With a native home page: is the page in front, or that? */
-    void setSeen(boolean on) { room.setSeen(on); }
+    void setSeen(boolean on) { isSeen = on; room.setSeen(isSeen && !isCovered); }
+    private boolean isSeen = true, isCovered;
+
+    /** A native card stands where the document goes: all of the page is under it. true: the page has lost the focus with it. */
+    boolean setCovered(boolean on) {
+        boolean had = room.hasFocus();
+        isCovered = on;
+        room.setSeen(isSeen && !isCovered);
+        return on && had;
+    }
 
     /** Runs then when what the page shows now can be drawn, so that nobody sees what it showed before; but does not wait for ever. */
     void whenDrawn(Runnable then) {

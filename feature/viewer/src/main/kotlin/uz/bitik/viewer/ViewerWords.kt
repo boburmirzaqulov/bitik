@@ -1,5 +1,6 @@
 package uz.bitik.viewer
 
+import uz.bitik.design.components.CardAction
 import uz.bitik.design.components.Fact
 import uz.bitik.design.components.FileFamily
 import uz.bitik.design.components.FindCount
@@ -16,9 +17,11 @@ import uz.bitik.i18n.Lang
 import uz.bitik.i18n.Words
 import uz.bitik.rules.Family
 import uz.bitik.rules.viewer.Ask
+import uz.bitik.rules.viewer.CardButton
 import uz.bitik.rules.viewer.Edit
 import uz.bitik.rules.viewer.FindBar
 import uz.bitik.rules.viewer.Found
+import uz.bitik.rules.viewer.ShownCard
 import uz.bitik.rules.viewer.ViewerFacts
 import uz.bitik.rules.viewer.ViewerRow
 import uz.bitik.rules.viewer.ViewerState
@@ -76,6 +79,22 @@ internal fun menuOf(state: ViewerState, lang: Lang, tap: (ViewerRow) -> Unit): L
         ViewerRow.SAVE -> item(BitikIcons.Down, lang.say("Qurilmaga saqlaş"))
         ViewerRow.EDIT -> item(BitikIcons.Edit, if (state.facts?.edit == Edit.OPEN) lang.say("Bitik muharririda tahrirlaş") else lang.say("Jadvalni tahrirlaş"))
         ViewerRow.ABOUT -> item(BitikIcons.Info, lang.say("Fayl haqida"))
+    }
+}
+
+/** Why the file is not shown, and its size: `cardText()` of the page. */
+internal fun textOf(card: ShownCard, lang: Lang): String {
+    val says = card.says.joinToString(". ") { it.text(lang) }
+    return listOf(card.size, says).filter { it.isNotEmpty() }.let { if (card.isMedia) it.joinToString(" · ") else it.reversed().joinToString("\n") }
+}
+
+/** What can be done with the file. The first is the one in colour. */
+internal fun actionsOf(card: ShownCard, lang: Lang, tap: (CardButton) -> Unit): List<CardAction> = card.buttons.map { button ->
+    when (button) {
+        CardButton.SAVE -> CardAction(lang.say("Qurilmaga saqlaş"), BitikIcons.Down) { tap(button) }
+        CardButton.PLAY -> CardAction(lang.say("Telefon pleyerida oçiş")) { tap(button) }
+        CardButton.OPEN_WITH -> CardAction(lang.say("Boşqa ilovada oçiş"), BitikIcons.Ext) { tap(button) }
+        CardButton.SHARE -> CardAction(lang.say("Ulaşiş"), BitikIcons.Share) { tap(button) }
     }
 }
 

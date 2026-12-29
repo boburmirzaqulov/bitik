@@ -22,6 +22,8 @@ internal interface NativeViewer {
     fun comesUp()
     /** Is the document in front, and nothing over it? The home page lies over the bars too, but not over their windows. */
     fun setSeen(on: Boolean)
+    /** The keys go to the document: + and − for the zoom, Ctrl+F. */
+    fun focusDocument()
     /** The room that the phone's bars, a cutout and the keyboard leave, as for the WebView. */
     fun setMargins(l: Int, t: Int, r: Int, b: Int)
     /** The language, the theme or the size of the text may be another one now. */

@@ -12,6 +12,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.tooling.preview.Preview
@@ -23,12 +26,14 @@ import uz.bitik.gallery.largetext.Unseen
 import uz.bitik.i18n.Lang
 import uz.bitik.rules.viewer.Command
 import uz.bitik.rules.viewer.Odd
+import uz.bitik.rules.viewer.ShownCard
 import uz.bitik.rules.viewer.Viewer
 import uz.bitik.rules.viewer.ViewerFacts
 import uz.bitik.rules.viewer.ViewerState
 import uz.bitik.rules.viewer.saidOf
 import uz.bitik.viewer.BarRoom
 import uz.bitik.viewer.ViewerBottom
+import uz.bitik.viewer.ViewerCard
 import uz.bitik.viewer.ViewerTop
 
 /** A [Viewer] whose state is drawn, and that notes what the page and the phone are told. */
@@ -40,7 +45,13 @@ private class Watched : Viewer.Screen<String> {
     val told = ArrayList<String>()
     val viewer: Viewer<String> = Viewer(this)
     val room = BarRoom(viewer)
-    override fun show(state: ViewerState) { this.state = state }
+    /** The card on the screen. [keepsCard]: the page has not drawn yet what comes after it. */
+    var card by mutableStateOf<ShownCard?>(null)
+    var keepsCard = false
+    var focusAsked by mutableStateOf(0)
+    /** Tab: the key itself is not known here, there is no keyboard whose letters could be asked for. */
+    lateinit var focus: FocusManager
+    override fun show(state: ViewerState) { this.state = state; if (!keepsCard || state.card != null) card = state.card }
     /** The room under the bars, which is said by itself and not by a tap. */
     val rooms = ArrayList<String>()
     override fun tell(d: Long, command: Command) { (if (command is Command.Room) rooms else told) += "$d ${command.what} ${command.value}" }
@@ -70,6 +81,10 @@ private const val REST = """"token":"t","tag":"PDF","fam":"pdf","meta":["PDF"],"
 @PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerSheetsBehave() = Behaves("ViewerSheetsBehave") { screen, _ -> screen.manySheets() }
 @PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerToastBehaves() = Behaves("ViewerToastBehaves", machineTime = true) { screen, _ -> screen.toast(); screen.nextDocument() }
 
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerCardBehaves() = Behaves("ViewerCardBehaves") { screen, under -> screen.card(under) }
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerCardKeysBehave() = Behaves("ViewerCardKeysBehave") { screen, _ -> screen.cardKeys(); screen.cardOfBefore() }
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerMediaCardBehaves() = Behaves("ViewerMediaCardBehaves") { screen, _ -> screen.mediaCard(); screen.lowCard() }
+
 @OptIn(ForPreviews::class)
 @Composable private fun Behaves(name: String, machineTime: Boolean = false, part: Hand.(screen: Living, under: () -> Int) -> Unit) {
     val view = LocalView.current
@@ -81,10 +96,12 @@ private const val REST = """"token":"t","tag":"PDF","fam":"pdf","meta":["PDF"],"
         val screen = Living(view, 945, 2100, machineTime) {
             // The theme alone is told that this is a preview: asked for larger letters, the renderer answers with the normal ones, and every preview after this one would get them (PhoneText.hold).
             val isPreview = LocalInspectionMode.current
+            on.focus = LocalFocusManager.current
             CompositionLocalProvider(LocalInspectionMode provides true) { BitikTheme(dark = false, fontScale = on.letters) {
                 CompositionLocalProvider(LocalDialogsInPlace provides true, LocalInspectionMode provides isPreview) {
                     Box(Modifier.fillMaxSize()) {
                         Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { under++ } })          // the document
+                        on.card?.let { ViewerCard(it, on.state.facts?.isFull == true, on.lang, on.viewer, focusAsked = on.focusAsked, room = on.room) }          // without one it is out of sight in the app
                         ViewerTop(on.state, on.lang, on.viewer, room = on.room)
                         ViewerBottom(on.state, on.lang, on.viewer, room = on.room)
                     }
@@ -264,6 +281,56 @@ private class Hand(val on: Watched, val wrong: MutableList<String>) {
         on.lang = Lang.UZ; run(48)
         viewer.say(2, saidOf("Tanlanganlardan olib taşlandi", "{}"), "undo", 60_000, false); run(48)
         tapped("Qaytariş", "0 undo 2"); same("the toast after it", 0, find("Tanlanganlardan olib taşlandi").size)
+    }
+
+    /** Beside every card, on the desk. */
+    private val beside = Offset(20f, 1900f)
+    private fun Living.card(d: Long, acts: String, is_: String = "card", full: Boolean = false, drawn: Boolean = true) = viewer.facts(d, ViewerFacts.read("""{"name":"a.bin","token":"t","tag":"BIN","full":$full,"rows":["save"],"place":{"is":"$is_","says":[["Bu turdagi faylni içida körsatib bölmaydi.",{}]],"size":"2,4 KB","acts":[$acts]}}""")).also { if (drawn) run(48) }
+    private fun Living.of(card: Boolean) = buttons().filter { (it in setOf("Orqaga", "Boşqa amallar")) != card }
+
+    fun Living.card(under: () -> Int) {
+        val before = under(); val all = listOf("Qurilmaga saqlaş", "Telefon pleyerida oçiş", "Boşqa ilovada oçiş", "Ulaşiş")
+        card(2, """"save","play","with","share""""); same("the buttons of the card", all, of(card = true)); same("the bar is there too", 2, of(card = false).size)
+        for ((text, does) in all.zip(listOf("2 row \"save\"", "play t", "open t", "share t"))) tapped(text, does)
+        said("a tap beside the card", "2 full true") { tap(beside) }; said("two of them") { tap(beside); run(80); tap(beside, later = 100) }
+        said("a tap on the card") { tap(place("a.bin")!!.center) }; same("the page under it hears nothing", before, under())
+        // full screen: the card begins where the bar was
+        val at = place("a.bin")!!.top; card(2, """"with"""", full = true); same("how much higher it is in full screen", room()[0] * 2.625, (at - place("a.bin")!!.top).toDouble().let { if (kotlin.math.abs(it - room()[0] * 2.625) <= 1) room()[0] * 2.625 else it })
+        said("a tap brings the bar back", "2 full false") { tap(beside) }
+    }
+
+    fun Living.cardKeys() {
+        // the keys are the document's, and no button has the focus until somebody goes to it
+        card(2, """"with","share""""); on.focusAsked = 1; run(48); same("the focus at first", null, focusedText())
+        said("Enter with nothing chosen") { key(KeyEvent.KEYCODE_ENTER) }; said("Escape", "back") { key(KeyEvent.KEYCODE_ESCAPE) }
+        on.focus.moveFocus(FocusDirection.Next); run(48); same("Tab", "Boşqa ilovada oçiş", focusedText()); said("Enter", "open t") { key(KeyEvent.KEYCODE_ENTER) }
+        on.focus.moveFocus(FocusDirection.Next); run(48); same("Tab again", "Ulaşiş", focusedText())
+        on.focus.moveFocus(FocusDirection.Previous); on.focus.moveFocus(FocusDirection.Previous); run(48); same("back past the first button there is no stop that nobody sees", true, focusedText().let { it != null && it != "Boşqa ilovada oçiş" })
+        on.focusAsked = 2; run(48); same("the keys are the document's again", null, focusedText())
+    }
+
+    fun Living.cardOfBefore() {
+        // the next document is here, and the page has not drawn it: the card is there and does nothing any more
+        on.keepsCard = true; viewer.facts(3, facts("b.pdf")); run(48); same("the card stays", 1, find("Ulaşiş").size)
+        tapped("Ulaşiş"); tapped("Boşqa ilovada oçiş"); said("beside the card of before") { tap(beside) }
+        card(4, """"share""""); same("the next card takes its place", listOf("Ulaşiş"), of(card = true)); tapped("Ulaşiş", "share t"); on.keepsCard = false
+        said("the next file has the same button, and comes while the finger is still down on this one's") { tap(place("Ulaşiş")!!.center) { card(6, """"share"""", drawn = false) } }
+        viewer.facts(7, facts("c.pdf")); run(48); same("no card", 0, find("Ulaşiş").size)
+    }
+
+    fun Living.mediaCard() {
+        // a sound that another screen plays: both buttons play it, and the card itself is as good as the desk
+        card(5, """"play"""", is_ = "media"); same("the buttons of a sound", listOf("Ijro etiş", "Ijro etiş"), of(card = true))
+        for (one in find("Ijro etiş")) said("play", "play t") { tap(one.boundsInRoot.center) }
+        said("a tap on its card", "5 full true") { tap(place("a.bin")!!.center) }
+    }
+
+    fun Living.lowCard() {
+        // large letters on a low screen: the last button is reached by drawing the card along
+        on.letters = 2f; card(6, """"save","play","with","share""""); turn(2100, 945); run(48)
+        same("the last button is out of sight", true, (place("Ulaşiş")?.top ?: 9999f) >= 945 || place("Ulaşiş")!!.height < 60)
+        repeat(8) { drag(Offset(1000f, 800f), Offset(1000f, 300f)); run(320) }
+        tapped("Ulaşiş", "share t"); turn(945, 2100); on.letters = 1f
     }
 
     fun Living.nextDocument() {

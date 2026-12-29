@@ -20,6 +20,7 @@ import uz.bitik.rules.viewer.Ask
 import uz.bitik.rules.viewer.Command
 import uz.bitik.rules.viewer.Edit
 import uz.bitik.rules.viewer.Odd
+import uz.bitik.rules.viewer.ShownCard
 import uz.bitik.rules.viewer.Viewer
 import uz.bitik.rules.viewer.ViewerFacts
 import uz.bitik.rules.viewer.ViewerState
@@ -94,7 +95,7 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
             if (emptyWaits) return
             emptyWaits = true
             panels?.show(drawn.copy(window = null, toast = null))
-            screen.host.whenDrawn { if (emptyWaits) { emptyWaits = false; put(viewer.state) } }
+            screen.host.whenDrawn { if (emptyWaits) { emptyWaits = false; put(viewer.state, isPageDrawn = true) } }
             return
         }
         emptyWaits = false
@@ -106,7 +107,7 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
         put(if (goesFull) now.copy(facts = now.facts?.copy(isFull = false)) else now)
     }
 
-    private fun put(state: ViewerState) {
+    private fun put(state: ViewerState, isPageDrawn: Boolean = false) {
         val was = drawn
         drawn = state
         if (panels == null && !all && (state.window != null || state.toast != null)) { make(); if (isBroken) return withoutPanels() }
@@ -118,7 +119,68 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
         // a window lies over the home page too, and a toast is counted from when it is seen
         panels?.show(if (isSeen) state else state.copy(window = null, toast = null))
         place()
+        if (all) card.put(state.card, isHidden = !isSeen || isPageDrawn || !screen.host.isThere)
     }
+
+    // ---------------------------------------------------------------- the card in the document's place
+
+    private var cardRoom: WebRoom? = null
+    private var isCardBroken = false
+    /** Is the page under it kept from the finger, the keys and the screen reader? */
+    private var isCovered = false
+    private val card = CardPlace({ screen.host.whenDrawn(it) }, ::showCard)
+
+    private fun showCard(card: ShownCard?) {
+        val panels = panels ?: return
+        panels.showCard(card, drawn.facts?.isFull == true)          // first: a view that is made now begins with it
+        if (card != null && cardRoom == null) makeCard(panels)
+        val room = cardRoom ?: return
+        if (isCovered == (card != null)) return
+        isCovered = card != null
+        if (isCovered) {
+            room.visibility = View.VISIBLE
+            if (screen.host.setCovered(true)) focusDocument()
+        } else {
+            val had = room.hasFocus()
+            screen.host.setCovered(false)
+            if (had) focusDocument()          // before it is out of sight: Android would give the focus to the bar above
+            room.visibility = View.INVISIBLE
+        }
+    }
+
+    /** Only when a file needs it: a start does not wait for it. If it fails, the page's own card is there and only that is lost. */
+    private fun makeCard(panels: ViewerPanels) {
+        if (isCardBroken) return
+        val look = ViewerLook.of(screen)
+        try {
+            look.comesUp()
+            val made = panels.makeCard(screen)
+            val room = WebRoom(screen).apply { addView(made); visibility = View.INVISIBLE }
+            cardRoom = room
+            root.addView(room, 1, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))          // over the WebView, under the bars
+            root.readInOrder(*listOfNotNull(top, room, root.getChildAt(0), bottom).toTypedArray())
+            worksOnceDrawn(made, look)
+            room.setSeen(isSeen)
+            setMargins(margins[0], margins[1], margins[2], margins[3])
+        } catch (e: Throwable) {
+            Journal.log("viewer.card", e)
+            isCardBroken = true
+            look.works()          // the bars do
+            cardRoom?.let(root::removeView)
+            cardRoom = null
+            root.readInOrder(*listOfNotNull(top, root.getChildAt(0), bottom).toTypedArray())
+        }
+    }
+
+    private fun worksOnceDrawn(view: View, look: ViewerLook) = view.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+        override fun onPreDraw(): Boolean {
+            view.viewTreeObserver.removeOnPreDrawListener(this)
+            root.post(look::works)
+            return true
+        }
+    })
+
+    override fun focusDocument() { if (isCovered) panels?.focusCard() else screen.host.focusPage() }
 
     /** Over the editor, the licences, and until the page has a document there is no bar; but under the home page one is drawn without words, so that the first document does not wait for it. */
     private fun place() {
@@ -140,13 +202,7 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
             root.addView(low, 1, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             if (high != null) root.addView(high, 1, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             root.readInOrder(*listOfNotNull(high, root.getChildAt(0), low).toTypedArray())
-            (made.top ?: made.bottom).viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
-                override fun onPreDraw(): Boolean {
-                    (made.top ?: made.bottom).viewTreeObserver.removeOnPreDrawListener(this)
-                    root.post(look::works)
-                    return true
-                }
-            })
+            worksOnceDrawn(made.top ?: made.bottom, look)
             for (room in listOfNotNull(high, low)) room.setSeen(isSeen)
             setMargins(margins[0], margins[1], margins[2], margins[3])
             look()
@@ -196,7 +252,7 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
     override fun setSeen(on: Boolean) {
         if (isSeen == on) return
         isSeen = on
-        top?.setSeen(on); bottom?.setSeen(on)
+        top?.setSeen(on); bottom?.setSeen(on); cardRoom?.setSeen(on)
         draw()
     }
 
@@ -207,7 +263,7 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
             if (p.leftMargin == l && p.topMargin == t && p.rightMargin == r && p.bottomMargin == bottom) return
             p.setMargins(l, t, r, bottom); room.layoutParams = p
         }
-        put(top, 0); put(bottom, b)
+        put(top, 0); put(bottom, b); put(cardRoom, b)
     }
 
     private fun lang() = Lang.ofCode(I18n.lang(screen)) ?: Lang.UZ
@@ -231,7 +287,7 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
     private fun leaveField() {
         // Android does not always take the keyboard away with the field, or with its focus
         (screen.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(root.windowToken, 0)
-        if (isSeen) screen.host.focusPage()          // + and − go to the document again
+        if (isSeen) focusDocument()          // + and − go to the document again
     }
 
     // ---------------------------------------------------------------- Viewer.Screen

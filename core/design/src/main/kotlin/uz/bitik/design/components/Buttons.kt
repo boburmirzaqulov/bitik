@@ -7,12 +7,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
@@ -50,6 +53,7 @@ import uz.bitik.design.cssBorder
 import uz.bitik.design.icons.BitikIcon
 import uz.bitik.design.icons.BitikSvg
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -88,7 +92,7 @@ private class LabelLayout(private val line: Int) : MeasurePolicy {
         val fits = line <= constraints.maxWidth
         // the letters may need the fraction that the rounding took: they get it, the button does not see it. In height too: a button
         // whose layout adds before it rounds (QuestionDialog) can be a pixel lower than its line and its paddings, each rounded by itself
-        val room = if (fits) Constraints() else constraints.copy(minWidth = 0, minHeight = 0)
+        val room = if (fits) Constraints() else Constraints(maxWidth = constraints.maxWidth)
         val text = measurables[if (fits) 0 else 1].measure(room)
         return layout(constraints.constrainWidth(if (fits) line else text.width), constraints.constrainHeight(text.height)) { text.place(0, 0) }
     }
@@ -115,7 +119,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     Row(
         modifier.focusRing(BitikTheme.shapes.button).clickable(null, BitikPress.button, enabled, role = Role.Button, onClick = onClick)
             .background(colors.accent, BitikTheme.shapes.button).padding(inside, above),
-        ButtonContent, Alignment.CenterVertically,
+        buttonContent(text, PrimaryText.oneLine, icon != null), Alignment.CenterVertically,
     ) {
         if (icon != null) BitikIcon(icon, tint = colors.onAccent)
         Label(text, PrimaryText, colors.onAccent)
@@ -133,7 +137,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         modifier.focusRing(BitikTheme.shapes.button).clickable(null, BitikPress.button, enabled, role = Role.Button, onClick = onClick)
             .background(colors.chrome, shape).border(line, colors.line, shape)
             .padding(BitikDimens.buttonPaddingH + line, above),
-        ButtonContent, Alignment.CenterVertically,
+        buttonContent(text, SecondaryText.oneLine, icon != null), Alignment.CenterVertically,
     ) {
         if (icon != null) BitikIcon(icon)
         Label(text, SecondaryText, colors.ink)
@@ -262,6 +266,42 @@ internal fun Density.smallButtonHeight(button: IntrinsicMeasurable, width: Int):
     return 2 * side.toPx() + if (asked == icon.roundToPx()) icon.toPx() else asked.toFloat()
 }
 
+/**
+ * Buttons under each other, 8 dp apart, all as wide as the place (`.dlg .acts`, `.info-card .acts`): the first a [PrimaryButton], the others [SecondaryButton]s, their
+ * heights added before they are rounded. [middle]: see [LocalButtonMiddle].
+ */
+@Composable
+internal fun WideButtons(modifier: Modifier = Modifier, middle: SubPixel? = null, buttons: @Composable () -> Unit) {
+    val told = remember { ExactHeight() }
+    Layout({ if (middle == null) buttons() else CompositionLocalProvider(LocalButtonMiddle provides middle, content = buttons) }, modifier.inPixelRows(told), remember(told) { WideButtonsLayout(told) })
+}
+
+private class WideButtonsLayout(private val told: ExactHeight) : FillsWidth() {
+    override fun Density.wide(things: List<IntrinsicMeasurable>, each: (IntrinsicMeasurable) -> Int): Float = things.maxOf(each).toFloat()
+
+    override fun MeasureScope.fill(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val width = constraints.maxWidth
+        val tops = IntArray(measurables.size)
+        val icon = BitikDimens.icon.standard
+        var y = told.begins
+        val placed = measurables.mapIndexed { i, it ->
+            val padding = if (i == 0) keptHigh(BitikDimens.buttonPrimaryPadding, BitikType.buttonPrimary) else keptHigh(BitikDimens.buttonPaddingV, BitikType.button)
+            val inside = padding + cssBorder(BitikDimens.hairline)
+            val asked = it.minIntrinsicHeight(width) - 2 * inside.roundToPx()
+            // an icon that is higher than the words has a fraction, lines of words have none
+            val high = 2 * inside.toPx() + if (asked == icon.roundToPx()) icon.toPx() else asked.toFloat()
+            tops[i] = y.roundToInt()
+            val bottom = (y + high).roundToInt()
+            y += high + BitikSpace.gap8.toPx()
+            it.measure(Constraints.fixed(width, bottom - tops[i]))
+        }
+        val exact = y - BitikSpace.gap8.toPx() - told.begins
+        val height = exact.roundToInt()
+        told.tell(exact, height)
+        return layout(width, height) { placed.forEachIndexed { i, it -> it.placeRelative(0, tops[i]) } }
+    }
+}
+
 /** Which of the things so [wide] stand in which line of [room], [gap] apart: as many as go into it, one at least. */
 internal fun wrapped(wide: List<Float>, gap: Float, room: Float): List<IntRange> {
     val lines = ArrayList<IntRange>()
@@ -283,6 +323,29 @@ internal fun Density.keptHigh(padding: Dp, style: TextStyle): Dp = if (fontScale
 
 /** `.btn{gap:10px;justify-content:center}` */
 private val ButtonContent = Arrangement.spacedBy(BitikSpace.gap10, Alignment.CenterHorizontally)
+
+/** How far the middle of the buttons in here really lies from the middle of the pixels they are drawn on: [SubPixel.x]. Null: they begin and end on whole pixels. */
+private val LocalButtonMiddle = staticCompositionLocalOf<SubPixel?> { null }
+
+@Composable
+private fun buttonContent(text: String, style: TextStyle, hasIcon: Boolean): Arrangement.Horizontal {
+    val middle = LocalButtonMiddle.current ?: return ButtonContent
+    val letters = exactWidth(text, style)
+    return remember(middle, letters, hasIcon) { ExactMiddle(middle, letters, if (hasIcon) BitikDimens.icon.standard + BitikSpace.gap10 else 0.dp) }
+}
+
+/** The same with every place counted from the button's real edges and rounded once: [before] the words, icon and gap as they are and not as they were measured, and the [letters] of one line. */
+private class ExactMiddle(private val middle: SubPixel, private val letters: Float, private val before: Dp) : Arrangement.Horizontal {
+    override val spacing = BitikSpace.gap10
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, layoutDirection: LayoutDirection, outPositions: IntArray) {
+        val room = sizes.last().toFloat()
+        val left = middle.x + (totalSize - before.toPx() - min(letters, room)) / 2
+        val words = left + before.toPx()
+        outPositions[0] = left.roundToInt()
+        // Lines under each other are centred by Android, which cuts the width of each to an even number: they stand up to a pixel further to the right already
+        outPositions[outPositions.lastIndex] = if (letters.roundToInt() > room) floor(words).toInt() else words.roundToInt()
+    }
+}
 
 /**
  * `.vd-acts .btn`: how small a button in a dialog of the viewer may get, 88 by 44 dp. With larger text the two buttons of a dialog may

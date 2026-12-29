@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.ComposeView
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import uz.bitik.design.BitikTheme
 import uz.bitik.i18n.Lang
 import uz.bitik.rules.viewer.Command
+import uz.bitik.rules.viewer.ShownCard
 import uz.bitik.rules.viewer.Viewer
 import uz.bitik.rules.viewer.ViewerState
 
@@ -23,7 +26,7 @@ internal val NO_ROOM = WindowInsets(0, 0, 0, 0)
 
 /**
  * The bars as views over the WebView, for an activity that is written without Compose (its module does not have the compiler: see StartTest there). Two of them, so that a screen reader
- * can find the document between them.
+ * can find the document between them, and a third for the card that stands in the document's place ([makeCard]).
  *
  * @param lang what it begins with; [look] says the rest, and every change
  * @param all false: only the windows and the toasts are native, and there is no [top]
@@ -37,6 +40,18 @@ class ViewerPanels(context: Context, private val viewer: Viewer<*>, all: Boolean
 
     val top: View? = if (all) view(context) { state, lang -> ViewerTop(state, lang, viewer, room = room) } else null
     val bottom: View = view(context) { state, lang -> ViewerBottom(state, lang, viewer, bars = all, room = room) }
+
+    private data class CardShown(val card: ShownCard? = null, val isFull: Boolean = false, val focusAsked: Int = 0)
+
+    private val cardShown = MutableStateFlow(CardShown())
+
+    /** The place of the cards, over the page and under the bars. Few documents have one, and only the first of them waits for it. With nothing to show it is empty, and what is under it is seen. */
+    fun makeCard(context: Context): View = view(context) { _, lang -> val it by cardShown.collectAsState(); ViewerCard(it.card, it.isFull, lang, viewer, focusAsked = it.focusAsked, room = room) }
+
+    fun showCard(card: ShownCard?, isFull: Boolean) { cardShown.value = cardShown.value.copy(card = card, isFull = isFull) }
+
+    /** The keys are the document's, and in its place is the card. */
+    fun focusCard() { cardShown.value = cardShown.value.run { copy(focusAsked = focusAsked + 1) } }
 
     private fun view(context: Context, bars: @Composable (ViewerState, Lang) -> Unit) = ComposeView(context).apply {
         setContent {
@@ -78,6 +93,8 @@ class BarRoom(private val viewer: Viewer<*>) {
     var read: Float
         get() = room.read.toFloat()
         set(value) { room = room.copy(read = value.toDouble()) }
+    /** Where the bars above end, in pixels and before rounding: the card in the document's place stands under them, as in the page. In full screen it is 0. */
+    internal var end by mutableFloatStateOf(0f)
     /** Where the reading buttons are, in pixels of the window; null: they are not there. The page does not need it. */
     internal var reading: Rect? = null
 

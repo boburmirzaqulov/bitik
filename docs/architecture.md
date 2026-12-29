@@ -12,7 +12,7 @@ Nima qayerda turadi, qaysi modul qaysisiga tayanishi mumkin va yangi fayl qayerg
 | `tools/` | Yigʻish paytida ishlaydigan skriptlar: `blank_comments.py` izohlarni paketdan chiqaradi |
 | `app/` | Ilovaning oʻzi: `Activity` lar, WebView va uning koʻprigi, fayllar, native ekranlarni telefon bilan ulash |
 | `feature/home/` | Native ekranlar va ularning modeli. Har bir ekranning oʻz paketi bor: `uz.bitik.home` (bosh sahifa va hammasiga umumiy qism), `.settings` (Sozlamalar, Diagnostika), `.language` (birinchi ochilishdagi til oynasi) |
-| `feature/viewer/` | Ochiq hujjat ustidagi panellar va oynalar (`uz.bitik.viewer`): yuqori panel va qidiruv, sahifa belgisi, bildirishnoma, menyu, oynalar. Hujjatning oʻzi sahifada (WebView). Qoidalari va holati `:core:rules` da (`viewer/`). Ilovaga `PhoneViewer` ulaydi |
+| `feature/viewer/` | Ochiq hujjat ustidagi panellar va oynalar (`uz.bitik.viewer`): yuqori panel va qidiruv, sahifa belgisi, bildirishnoma, menyu, oynalar; hujjat oʻrnida ochib boʻlmagan faylning kartasi. Hujjatning oʻzi sahifada (WebView). Qoidalari va holati `:core:rules` da (`viewer/`). Ilovaga `PhoneViewer` ulaydi |
 | `core/design/` | Ranglar, shriftlar, ikonkalar va komponentlar (Compose) |
 | `core/data/` | Native ombor (Room) |
 | `core/rules/`, `core/i18n/` | Qoidalar va tarjimalar, oddiy Kotlin: Android kerak emas |
@@ -70,7 +70,7 @@ Paket nomi kodda ham yozilgan. Paket koʻchirilsa, shu joylar qaraladi: `package
 - **`app` ichida vazifa boʻyicha paketlar yoʻq.** Javaʼda «faqat shu modul» degan chegara yoʻq: fayllar boʻlinsa, 80 ga yaqin metod va maydon hammaga
   ochiq boʻlib qoladi. Kotlinʼga oʻtgach `internal` yetadi va boʻlish faqat `import` larni oʻzgartiradi. Shungacha guruhlar: veb
   sahifa (`WebHost`, `WebRoom`, `Bridge`, `PageQueue`, `TextSizes`), native ekranlar (`NativeHome`, `PhoneHome`, `HomeWatch`,
-  `Front`, `WarmUp`, `PhoneFacts`), hujjat ustidagi native panellar (`NativeViewer`, `PhoneViewer`, `ViewerLook`, `InOrder`, `BarsRoom`),
+  `Front`, `WarmUp`, `PhoneFacts`), hujjat ustidagi native panellar (`NativeViewer`, `PhoneViewer`, `ViewerLook`, `InOrder`, `BarsRoom`, `CardPlace`),
   fayllar (`AppFiles`, `FavCopies`, `LookUp`, `SentFiles`), ombor (`StoreHost`, `Install`), umumiy (`Journal`, `I18n`, `Back33`).
 - **Sozlamalar va til oynasi alohida modul emas.** Uchala ekranning modeli, ombori va telefon bilan aloqasi bitta (`HomeModel`, `HomeStore`,
   `HomeHost`). Modul koʻpaysa, sozlash ishi koʻpayadi, chegara esa paydo boʻlmaydi.
