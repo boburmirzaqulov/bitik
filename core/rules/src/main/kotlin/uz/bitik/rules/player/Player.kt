@@ -52,14 +52,13 @@ enum class PlayerStatus { PREPARING, PLAYING, PAUSED, ENDED, FAILED }
  * @param hides the buttons are to go [HIDE_MS] after the last of [calls]; then [Player.rest]
  * @param calls how often the buttons were asked for or used: each time they stay as long again
  * @param isLate the engine is on its way to another place
+ * @param moves somebody has to look at the engine every [TICK_MS]: [Player.tick]. Not in the background, where a video that will play on stands still
  */
 data class PlayerState(
     val status: PlayerStatus = PlayerStatus.PREPARING, val position: Long = 0, val length: Long = 0, val buffered: Long? = null, val canSeek: Boolean = false, val hasPicture: Boolean = true,
-    val isDragged: Boolean = false, val hasControls: Boolean = true, val hides: Boolean = false, val calls: Int = 0, val isLate: Boolean = false, val error: PlayerError? = null,
-) {
-    /** Whether somebody has to look at the engine every [TICK_MS]: [Player.tick]. */
-    val moves: Boolean get() = status == PlayerStatus.PLAYING || isLate
-}
+    val isDragged: Boolean = false, val hasControls: Boolean = true, val hides: Boolean = false, val calls: Int = 0, val isLate: Boolean = false, val moves: Boolean = false,
+    val error: PlayerError? = null,
+)
 
 /** The page counter of a document stays 2.5 s; here there is more to read and to aim at. As long as MediaController had it. */
 const val HIDE_MS = 3500L
@@ -215,6 +214,9 @@ class Player(kind: MediaKind, private val engine: Engine, private val phone: Pho
     /** A tap beside the buttons. */
     fun tapped() { if (hasControls && canHide) { hasControls = false; settle() } else touch() }
 
+    /** A key that only goes from one button to the next. */
+    fun used() = touch()
+
     /** Nothing was touched for [HIDE_MS]. */
     fun rest() { if (canHide) { hasControls = false; settle() } }
 
@@ -222,9 +224,10 @@ class Player(kind: MediaKind, private val engine: Engine, private val phone: Pho
 
     /** Whether the screen can be seen. Left while it plays or is about to, it plays on when it is back; there is no playing in the background. */
     fun front(isInFront: Boolean) {
+        if (isInFront == this.isInFront) return
         this.isInFront = isInFront
         if (!isInFront) drop()          // no finger comes back to the slider
-        settle()
+        touch()          // and the buttons are there when it is back
     }
 
     fun sound(change: SoundChange) {
@@ -309,7 +312,7 @@ class Player(kind: MediaKind, private val engine: Engine, private val phone: Pho
         else -> PlayerStatus.PAUSED
     }
 
-    private fun seen() = PlayerState(status(), position, media.length, buffered, canSeek, media.hasPicture, isDragged, hasControls, hides = hasControls && canHide, calls, isLate = goal != null, error)
+    private fun seen() = PlayerState(status(), position, media.length, buffered, canSeek, media.hasPicture, isDragged, hasControls, hides = hasControls && canHide, calls, isLate = goal != null, moves = isRunning || goal != null, error)
 
     private companion object {
         /** Four seconds. */

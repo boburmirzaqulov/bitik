@@ -58,6 +58,7 @@ class PlayerTest {
     @Test fun `in the background it is still, and back it is as it was left`() {
         playing().run { said("pause", "no sound") { player.front(false) }; said("sound", "play") { player.front(true) } }
         playing().run { player.pause(); said { player.front(false); player.front(true) }; assertEquals(PAUSED, status) }
+        playing().run { player.rest(); player.front(false); assertFalse(player.state.moves); player.rest(); player.front(true); assertTrue(player.state.hasControls && player.state.moves) }
     }
 
     @Test fun `play and pause`() = playing().run {
@@ -235,8 +236,8 @@ class PlayerTest {
         var shows = 0
         val player = Player(MediaKind.VIDEO, object : Engine { override fun play() {}; override fun pause() {}; override fun seek(to: Long, exact: Boolean) {}; override fun quiet(on: Boolean) {}; override val position = 0L },
             object : Player.Phone { override fun show(state: PlayerState) { shows++ }; override fun takeSound() = true; override fun leaveSound() {} })
-        player.front(true); assertEquals(0, shows); player.prepared(Media(5_000, hasPicture = true)); assertEquals(1, shows)
-        player.tick(); player.reader(false); player.front(true); assertEquals(1, shows)
+        player.front(true); assertEquals(1, shows); player.prepared(Media(5_000, hasPicture = true)); assertEquals(2, shows)
+        player.tick(); player.reader(false); player.front(true); assertEquals(2, shows)
         assertNull(player.state.buffered)
     }
 }
