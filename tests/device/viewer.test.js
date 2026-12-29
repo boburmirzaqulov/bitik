@@ -251,18 +251,37 @@ scenario('the reading view: its buttons, the sizes, and a finger beside them tha
   await d.waitScreen('the reading buttons again', t => !field(t) && t.onScreen(t.find(ui('Öqiş'))));
 });
 
-scenario('into the editor and back: the bars are there again, and those of the page are not', async () => {
-  const EDITOR = ui('Word fayli sifatida saqlaş (Ctrl+S)');
-  await open('qidiruv.docx', s => DOCX(s) && s.onScreen(s.find(ui('Öqiş'))));
+const EDITOR = () => ui('Word fayli sifatida saqlaş (Ctrl+S)');
+/** Back from the editor to what comes after it. The keyboard takes the first one, where there is one. */
+async function leaveEditor(what, there) {
+  await d.waitScreen('the editor, without anything of the viewer', s => s.has(EDITOR()) && !s.has(ui('Öqiş')) && !hasBar(s));
+  for (let i = 0; i < 2; i++) { d.back(); await d.sleep(1500); if (!(await d.waitScreen(what + ', or still the editor', s => there(s) || s.has(EDITOR()))).has(EDITOR())) break; }
+  return d.waitScreen(what, there);
+}
+
+scenario('into the editor and back to the home page: nothing of the bars is left over either, and the next document has them once', async () => {
+  const shown = s => DOCX(s) && hasBar(s) && s.onScreen(s.find(ui('Öqiş')));
+  await open('qidiruv.docx', shown);
   await p.tapOn('the button in the native bar', ui('Tahrirlaş'));
-  await d.waitScreen('the editor, without anything of the viewer', s => s.has(EDITOR) && !s.has(ui('Öqiş')) && !hasBar(s));
-  d.back();
-  const back = await d.waitScreen('the document, or still the editor', s => hasBar(s) || s.has(EDITOR), { timeout: 5000 });
-  await d.sleep(1500); if (!hasBar(back) && (await d.waitScreen('one of the two', s => !!s)).has(EDITOR)) d.back();          // the keyboard took the first one
-  const s = await d.waitScreen('the document again', s => DOCX(s) && hasBar(s) && s.onScreen(s.find(ui('Öqiş'))));
+  const h = await leaveEditor('the home page', s => p.isHome(s) && s.onScreen(row(s, 'qidiruv.docx')));
+  assert.ok(!h.has(ui('Öqiş')) && !hasBar(h), 'the bars are hidden with the page');
+  d.tap(h, row(h, 'qidiruv.docx'));
+  const s = await d.waitScreen('the document again', shown);
   assert.equal(all(s, ui('Öqiş')).length, 1, 'the reading buttons are there once');
   await p.tapOn('the reading buttons', ui('Matn ölçami'));
   await d.waitScreen('and they work', s => s.has('100%'));
+});
+
+scenario('a file from another app, into the editor from the native menu: Back leads to the file, and then to that app', async () => {
+  const shown = s => DOCX(s) && hasBar(s) && !isMenu(s) && !s.has(EDITOR());
+  d.sendFromCaller('qidiruv.docx', { persist: true });
+  await d.waitScreen('the file from another app', shown);
+  await p.tapOn('the page\'s ⋮ button', ui('Boşqa amallar'));
+  await p.tapOn('the menu', ui('Bitik muharririda tahrirlaş'), isMenu);
+  await leaveEditor('the file again', shown);
+  await d.waitResumed(OPEN);
+  d.back();
+  await d.waitResumed(CALLER);
 });
 
 scenario('the Tab key: the bar above, the document, the reading buttons, and round again', async () => {

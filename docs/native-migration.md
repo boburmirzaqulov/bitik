@@ -920,8 +920,9 @@ Eski bosh sahifa ketgani uchun `CLAUDE.md` dagi «bosh sahifa qoidalari ikki joy
 
 ### Qurilma sinovi topgani (3-bosqich)
 
-- **Muharrirdan Back.** «Tahrirlaş» native boʻlgach, hujjat sahifasiga barmoq tegmasdan muharrirga oʻtiladi. Chromium bunday sahifani `canGoBack()`, `goBack()` va `goBackOrForward()` da tashlab oʻtadi, shuning uchun
-  Back hujjatga emas, bosh sahifaga olib borardi. Endi `WebHost.goBack()` buni sahifaning oʻzidan soʻraydi (`history.back()`): u hech narsani tashlab oʻtmaydi. Muharrir ssenariysi shuni ushlaydi.
+- **Muharrirdan Back.** Bosh sahifadan ochilgan hujjatdan muharrirga oʻtilsa, Back avvalgidek bosh sahifaga olib boradi (`FrontTest`), boshqa ilovadan ochilganda faylga qaytadi. Lekin «Tahrirlaş» native boʻlgach,
+  hujjat sahifasiga barmoq tegmasdan muharrirga oʻtiladi, Chromium esa bunday sahifani `canGoBack()`, `goBack()` va `goBackOrForward()` da tashlab oʻtadi: Back undan oldingi sahifaga tushishi mumkin edi. Shuning uchun
+  `WebHost.goBack()` buni sahifaning oʻzidan soʻraydi (`history.back()`): u hech narsani tashlab oʻtmaydi. Ikkala yoʻl ham `viewer.test.js` da.
 - **Eski xato, hali tuzatilmagan: 128 dan oldingi WebView CSS `zoom` ni boshqacha hisoblaydi.** `getBoundingClientRect()` u yerda kattalashtirishgacha boʻlgan oʻlchamni qaytaradi. Word hujjatida koʻrinish almashsa matn
   joyidan sakraydi; oʻqish joyi, qidiruvda topilgan joyga oʻtish va barmoq bilan kattalashtirish ham noaniq. 3.14.1 da ham shunday. Brauzerda `--disable-blink-features=StandardizedBrowserZoom` bilan takrorlanadi
   (`reading` va `position` sinovlaridan 10 tasi yiqiladi). Alohida ish: hisob bitta joyda tuzatiladi va shu sinovlar ikkala hisob bilan ham yuradi.
