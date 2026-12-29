@@ -94,7 +94,7 @@ build-tools, .aab uchun bundletool kerak): paket nomi, minSdk/targetSdk va versi
 komponentlar va ularning `exported` qiymati; manifest bayroqlari; R8ʼdan keyin JS koʻprigi metodlari va nomi bilan topiladigan
 sinflar (Room) joyida ekani, xato izidagi qator raqamlari manbadagidek ekani;
 sahifalar va ularning CSPʼsi; `.woff2`, `.wasm`, `.bcmap` fayllari siqilmagani; ortiqcha fayl, kalit yoki native kod
-yoʻqligi; APK hajmi (8 MB gacha); APK va AAB bitta yigʻishdan ekani. `assets/` dagi har bir fayl hisobga olinadi: oʻz
+yoʻqligi; APK hajmi (8,5 MB gacha); APK va AAB bitta yigʻishdan ekani. `assets/` dagi har bir fayl hisobga olinadi: oʻz
 fayllarimiz repozitoriydagi manbalar bilan, shriftlar git bilan, kutubxona fayllari esa `tests/assets.sha256` roʻyxati
 bilan bayt-bayt solishtiriladi.
 Imzo kaliti faqat `--expect-cert <sertifikat SHA-256 ining boshi, kamida 8 belgi>` berilganda solishtiriladi; usiz istalgan

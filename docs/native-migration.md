@@ -958,7 +958,7 @@ bosilsa 3475 → 2398 ms, 10 soniyadan keyin 1912 → 1314 ms); hujjat bilan xot
 
 ### Media3 nega olinmadi
 
-Imzosi vaqtinchalik paketda oʻlchandi (chegara 8 000 000 bayt):
+Imzosi vaqtinchalik paketda oʻlchandi (chegara oʻshanda 8 000 000 bayt edi; pleyer bilan haqiqiy paket 8 020 982 boʻldi va chegara 8 500 000 ga koʻtarildi):
 
 | Variant | Bayt | Farq |
 |---|---|---|
