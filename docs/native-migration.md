@@ -876,7 +876,7 @@ Chegara 8 000 000, 3.14.1 da 7 922 612: **77 388 bayt** qoladi (3.14.0 da 85 580
 | Bor hamma qism (panellar, menyu, belgi, oyna) va yetishmayotganlarning qoralamasi | +32 020 |
 | Bosqich oxirida, parity darajasidagi qismlar, holat va koʻprik bilan (**taxmin**) | +75 000…95 000 |
 | Vebdagi izohlarni paketdan olib tashlash (3.1 da oʻlchandi: APK 7 914 420 → 7 861 172) | −53 248 |
-| Eski bosh sahifa ketdi, veb qismi (oʻlchandi: 54 817 bayt matn, zlib bilan siqilgani) | −13 740 |
+| Eski bosh sahifa ketdi, veb qismi (oʻlchandi: 54 527 bayt matn, zlib bilan siqilgani) | −13 624 |
 
 Demak zaxira yetmasligi mumkin, eski bosh sahifaning ketishi esa uni toʻldirmaydi (kodining dex dagi ulushi alohida oʻlchanmadi). **Shuning uchun birinchi qadam — izohlar (3.1, bajarildi)**: `web/` dagi izohlar endi paketga tushmaydi. Yigʻishda `tools/blank_comments.py` ularning har bir belgisini
 boʻsh joyga almashtiradi: qator ham, ustun ham oʻzgarmaydi (jurnal ikkalasini yozadi). 3.14.1 bilan 130 000 bayt atrofida joy boʻladi. Chegara koʻtarilmaydi.
