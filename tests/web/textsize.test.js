@@ -287,8 +287,6 @@ async function assertSizes(page, what, scales = [1.3, 2], android) {
   return n;
 }
 
-  localStorage.getItem('bitik.fav.v1') || localStorage.setItem('bitik.fav.v1', JSON.stringify([1, 2, 3, 4, 5].map(i => ({ id: 'f' + i, uri: 'content://uz.bitik.muharrir.fav/' + i, name: 'Tanlangan ' + i + '.pdf', size: 1, t: i }))));`;
-
 test('the editor: the toolbar follows on every tab, the page being written does not', T, async () => {
   const page = await L.openAt(browser, 'editor.html', 1, PHONE);
   await page.evaluate(() => { document.querySelector('#doc').innerHTML = '<h1>Sarlavha</h1><h2>Kiçik</h2><p>Matn <span style="font-size:11pt">mayda</span></p><table><tr><td>Katak</td></tr></table><div class="pb" contenteditable="false"></div>'; });
