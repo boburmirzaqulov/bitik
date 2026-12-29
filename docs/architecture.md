@@ -12,7 +12,7 @@ Nima qayerda turadi, qaysi modul qaysisiga tayanishi mumkin va yangi fayl qayerg
 | `tools/` | Yigʻish paytida ishlaydigan skriptlar: `blank_comments.py` izohlarni paketdan chiqaradi |
 | `app/` | Ilovaning oʻzi: `Activity` lar, WebView va uning koʻprigi, fayllar, native ekranlarni telefon bilan ulash |
 | `feature/home/` | Native ekranlar va ularning modeli. Har bir ekranning oʻz paketi bor: `uz.bitik.home` (bosh sahifa va hammasiga umumiy qism), `.settings` (Sozlamalar, Diagnostika), `.language` (birinchi ochilishdagi til oynasi) |
-| `feature/viewer/` | Ochiq hujjat ustidagi panellar va oynalar (`uz.bitik.viewer`): yuqori panel va qidiruv, sahifa belgisi, bildirishnoma, menyu, oynalar. Hujjatning oʻzi sahifada (WebView). Qoidalari va holati `:core:rules` da (`viewer/`). Ilovaga `PhoneViewer` ulaydi |
+| `feature/viewer/` | Ochiq hujjat ustidagi panellar va oynalar (`uz.bitik.viewer`): yuqori panel va qidiruv, sahifa belgisi, bildirishnoma, menyu, oynalar. Hujjatning oʻzi sahifada (WebView). Qoidalari va holati `:core:rules` da (`viewer/`). Ilovaga `PhoneViewer` ulaydi. Video va ovoz pleyerining boshqaruvi ham shu yerda (`PlayerPanel`, qoidalari `player/` da), ilovaga hali ulanmagan |
 | `core/design/` | Ranglar, shriftlar, ikonkalar va komponentlar (Compose) |
 | `core/data/` | Native ombor (Room) |
 | `core/rules/`, `core/i18n/` | Qoidalar va tarjimalar, oddiy Kotlin: Android kerak emas |
@@ -43,6 +43,7 @@ Nima qayerda turadi, qaysi modul qaysisiga tayanishi mumkin va yangi fayl qayerg
 |---|---|
 | Yangi native ekran, bosh sahifadan ochiladi va uning modelidan foydalanadi | `feature/home`, oʻz paketi (`uz.bitik.home.<ekran>`): ekran va uning holati |
 | Ochiq hujjat ustidagi panel yoki oyna | `feature/viewer`; nima koʻrinishi va nima buyurilishi — `core/rules`, `viewer/`, xabari `tests/fixtures/viewer.tsv` da |
+| Pleyerning koʻrinishi yoki qarori | `feature/viewer` (`PlayerScreen`); qachon ijro etiladi, tugmalar qachon yoʻqoladi — `core/rules`, `player/`. Oʻynatuvchi dastur (`MediaPlayer`) `app` da, `Engine` interfeysi ortida |
 | Oʻz modeli bor boshqa katta qism | yangi `feature/<nom>` moduli |
 | Veb bilan solishtiriladigan qism: tugma, qator, oyna, ekranning toʻliq paneli | `core/design`, `components/`, har komponentga bitta fayl; juftligi `tests/parity/targets.js` da |
 | Androidʼsiz hal boʻladigan qoida | `core/rules` |

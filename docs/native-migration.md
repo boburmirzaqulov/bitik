@@ -979,7 +979,7 @@ Har biri alohida qoʻshiladi va oʻz sinovlari bilan keladi.
 |---|---|---|---|
 | 4.0 | Oʻrganish va topilgan xatolar, sahifaning oʻzida: 4 MB dan katta kirillcha matn, UTF-16, katta JSON tezligi; arxiv roʻyxati klaviatura va TalkBack bilan; parol maydonining nomi; parolli `.docx` va `.pptx` «buzilgan» deyilmasligi | – | yozildi |
 | 4.1 | Avval sinovlar: sintetik video, ovoz va rasm namunalari; qurilmada hozirgi pleyer, arxiv, parol va karta ssenariylari; arxiv roʻyxati va karta uchun `tests/parity` juftliklari | – | |
-| 4.2 | Pleyer qoidalari (`:core:rules`, Androidsiz) va boshqaruvi (`:feature:viewer`): ijro, ±10 soniya, surish, vaqt, xato; besh til, katta shrift, TalkBack | – | |
+| 4.2 | Pleyer qoidalari (`:core:rules`, `player/`, Androidsiz) va boshqaruvi (`:feature:viewer`, `PlayerPanel`): ijro, ±10 soniya, surish, vaqt, xato; besh til, katta shrift, TalkBack, klaviatura. Ilovada hali koʻrinmaydi. Vebda asli yoʻq: koʻrinishini `gallery` rasmlari (`PlayerSheet`), ishlashini `PlayerBehaviour`, joylashuvini `CheckPlayer` ushlaydi | – | yozildi, qurilmada sinalmagan (4.3) |
 | 4.3 | Pleyer ulanadi: `PlayerActivity` Kotlinda, oʻz yuzasi, ovoz navbati, quloqchin uzilishi, aniq surish | 4.1, 4.2 | |
 | 4.4 | «Hujjat oʻrnida nima turibdi» degan holat (`viewerFacts`) va native karta | 4.1 | |
 | 4.5 | Arxiv qatorlari boʻlaklab, qidiruv maʼlumot ustida; keyin native roʻyxat va yoʻl | 4.4 | |

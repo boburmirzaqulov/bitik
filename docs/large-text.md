@@ -285,6 +285,8 @@ file) instead of quietly doing something else. At 100 % none of these rules chan
   longer), otherwise three full-width lines, never two and one.
 - Diagnostika: the dialog scrolls at every size; its journal box keeps 96 dp as its least height (it does not grow
   with the text: grown, it pushed the buttons out).
+- Player (native only): the times stand under the slider at every size, so that neither takes room from the other. Over a picture the
+  name keeps one line and is cut; around a sound and an error it is whole, and what does not fit scrolls. In a window lower than 440 dp a sound has no disc.
 - Editor: the ribbon scrolls and is at most 30 % of the screen's height above 100 %; the page keeps 120 dp or a quarter
   of a low screen. Find and replace takes the place of the tabs and the ribbon while it is open above 100 % (from
   115 % on squeezing left the page 171 → 120 dp, and nothing with the keyboard up); in a window up to 430 px high the

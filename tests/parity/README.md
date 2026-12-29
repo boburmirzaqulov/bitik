@@ -78,6 +78,9 @@ Everything else is taken from the real page: the viewer, its menu, its dialogs, 
 Something new that the web never had (a row in Settings, another screen) does not go into the reference: leave it out of the parity preview, as the size of the text is
 (`SettingsState.text`), and let the gallery's own pictures and `behaviour/` hold it.
 
+The player (`PlayerScreen`) is such a thing as a whole: what it takes the place of is Android's own `MediaController`, not a page. It has no target here. Its look is held by the
+pictures of `PlayerSheet.kt`, what it does by `behaviour/PlayerBehaviour.kt`, its layout at every text size and in every language by `CheckPlayer`.
+
 ## Accepting a REVIEW
 
 REVIEW means "a person must look", and until then the run fails. When it is right, copy the line that `compare.js` prints into
