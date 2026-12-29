@@ -40,7 +40,7 @@ after(async () => { await browser.close(); });
 /* ---------------- the phone ---------------- */
 const frames = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
 const setLang = code => page.evaluate(c => window.I18N.setLang(c), code);
-const setDark = async dark => { if (await page.evaluate(d => { const m = d ? 'dark' : 'light', was = window.BitikTheme.mode; window.BitikTheme.set(m); return was !== m; }, dark)) await frames(); };
+const setDark = async dark => { if (await page.evaluate(d => { const m = d ? 'dark' : 'light', was = window.BitikTheme.mode; localStorage.setItem('bitik.theme', m); window.dispatchEvent(new StorageEvent('storage', { key: 'bitik.theme', newValue: m })); return was !== m; }, dark)) await frames(); };
 const setScreen = async (width, height) => { const v = page.viewportSize(); if (v.width !== width || v.height !== height) { await page.setViewportSize({ width, height }); await frames(); } };
 /** Menu, dialogs and the find bar away; the document stays open. */
 const tidy = () => page.evaluate(() => {
@@ -817,7 +817,7 @@ test('the narrow bar is written twice in the CSS, for a narrow screen and for la
   assert.deepEqual(container, media);
 });
 
-test('at 100 % the rules of the whole page (the viewer, the home page, Settings) and the style="..." that its scripts write are those of 3.11.0', () => {
+test('at 100 % the rules of the whole page and the style="..." that its scripts write are those of 3.11.0', () => {
   /* The source is read: what is not behind :root[data-text="larger"] or "smaller" (or in a container query for a container that is
      one with larger text only) is the text of 3.11.0. tests/lib/css-at-100.js says why the text is compared and not only the boxes,
      and lists the differences that are allowed, each with its reason. */
@@ -840,8 +840,9 @@ test('at 100 % the rules of the whole page (the viewer, the home page, Settings)
     [s => s.replace('.vs-sw{flex:none;width:46px;height:28px;', '.vs-sw{flex:none;width:46px;min-height:28px;'), /\.vs-sw: "min-height:28px" applies at 100 %/],
     [s => s.replace('.v-top .icon-btn{color:var(--ink)}\n', ''), /the rule "\.v-top \.icon-btn" of 3\.11\.0 is gone/],
     [s => s.replace('#viewer{position:relative}', '#viewer{position:relative;isolation:isolate}'), /#viewer: "isolation:isolate" applies at 100 %/],
-    // the home page, which this comparison did not hold before
-    [s => s.replace('.h-fab>button{pointer-events:auto;min-height:52px;', '.h-fab>button{pointer-events:auto;min-height:53px;'), /\.h-fab>button: "min-height:53px" applies at 100 %/],
+    // what the native home page draws has no business here any more: a rule and a colour that nobody uses
+    [s => s.replace('.v-top .icon-btn{', '.h-top{padding:0}\n.v-top .icon-btn{'), /"\.h-top" belongs to the home page/],
+    [s => s.replace(':root{', ':root{--field:#fff;'), /"--field:#fff" belongs to the home page/],
     // a rule that 3.11.0 did not have is allowed as it stands, not for its name
     [s => s.replace('.toast.wide{width:max-content}', '.toast.wide{width:max-content;left:0}'), /the rule "\.toast\.wide \{width:max-content;left:0\}" applies at 100 %/],
     // what a script writes: a style in the HTML of a menu row, and of the page counter
