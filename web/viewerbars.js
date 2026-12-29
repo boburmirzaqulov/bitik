@@ -47,9 +47,11 @@ window.BitikViewerBars = function(native, page){
 
   /* ---------- toasts ----------
      Each of them, a key and its values. In "parts" one that is said while the document opens waits until the document is drawn: the native side would begin to make its views for it in the
-     middle of the opening. */
+     middle of the opening. Not after the user has used a native window: the views are there, and it is the answer to a tap. And never one with an undo: what it would bring back is deleted
+     a while after the tap, whenever the toast comes. Those that wait go before it, so the order stays. */
   let toasts = 0, held = null; const undos = new Map();
   function say(m, undo, ms, wide){
+    if (undo) letGo();
     if (held) { held.push([m, undo, ms, wide]); return; }
     const no = ++toasts, text = typeof m === 'string' ? { key: m } : m, time = ms || 3000;
     if (undo) { undos.set(no, undo); setTimeout(() => undos.delete(no), time + 400); }          // what it would bring back is deleted soon after
@@ -107,8 +109,9 @@ window.BitikViewerBars = function(native, page){
   window.bitikViewer = (d, what, value) => {
     try {
       if (what === 'room') { if (all) { room = value; fit(); } return all; }
-      if (what === 'undo') { const f = undos.get(value); undos.delete(value); if (f) f(); return !!f; }
+      if (what === 'undo') { letGo(); const f = undos.get(value); undos.delete(value); if (f) f(); return !!f; }
       const me = page.doc(); if (!me || me.no !== d || !DO[what]) return false;
+      if (what === 'row' || what === 'name') letGo();          // from a native window
       const out = DO[what](me, value); return what === 'facts' ? out : true;
     } catch (e) { page.log('viewer.' + String(what).slice(0, 10), e); return false; }
   };

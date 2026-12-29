@@ -255,6 +255,36 @@ test('only the windows are native: the page keeps its bars, and holds a toast un
   await t.end();
 });
 
+/* files are read only when __go() is called, once __wait is there */
+const SLOW = `(() => { const f = window.fetch; window.fetch = async (...a) => { const r = await f(...a); if (window.__wait) await window.__wait; return r; }; })();`;
+const slowly = t => t.page.evaluate(() => { window.__wait = new Promise(ok => { window.__go = () => { window.__wait = null; ok(); }; }); });
+const COPY = 'content://uz.bitik.muharrir.fav/nusxa-1/a.txt', copied = { id: 'f1', uri: COPY, src: FAV, name: 'a.txt', mime: '', size: 1, t: 1, title: 'Ijara', copied: true };
+
+test('only the windows are native: what answers a tap in one of them does not wait for the document, and "Qaytariş" ends before the private copy does', { timeout: 60000 }, async () => {
+  const t = await start("'parts'", { seed: SLOW + `if (!localStorage.getItem('bitik.fav.v1')) localStorage.setItem('bitik.fav.v1', ${JSON.stringify(JSON.stringify([copied]))}); window.__gone = []; BitikAndroid.favRemove = u => { window.__gone.push([u, performance.now()]); };` }), { page } = t;
+  const keys = async () => (await t.said('viewerSay')).map(x => x[2]), favourites = () => page.evaluate(() => JSON.parse(localStorage.getItem('bitik.fav.v1')).map(f => f.title)), opening = () => page.locator('#vbody .loading').count();
+  const HINT = 'Panellarni qaytariş uçun ekranga yana bir marta bosing.', GONE = 'Tanlanganlardan olib taşlandi';
+  await slowly(t); await t.open('qidiruv.pdf', { uri: FAV, wait: false }); await t.until(() => window.__said.some(x => x[0] === 'viewerFacts'));
+  await t.tell('full', true); assert.deepEqual(await keys(), [], 'nothing native was used yet: it waits');
+  assert.equal(await t.tell('row', 'unfav', (await t.d()) - 1), false); assert.deepEqual(await keys(), [], 'a command for another document');
+  await t.tell('row', 'unfav'); assert.deepEqual(await keys(), [HINT, GONE], 'at once, and what waited goes first'); assert.equal(await opening(), 1); const [, no, , , action] = (await t.said('viewerSay'))[1]; assert.equal(action, 'undo');
+  assert.equal(await t.tell('undo', no, 0), true); assert.deepEqual(await favourites(), ['Ijara']); assert.deepEqual(await page.evaluate(() => window.__gone), []);
+  await t.tell('row', 'unfav'); const last = (await t.said('viewerSay')).pop()[1]; await t.until(() => window.__gone.length); assert.equal(await page.evaluate(() => window.__gone[0][0]), COPY.replace('a.txt', 'x'));
+  assert.equal(await t.tell('undo', last, 0), false, 'its copy is deleted'); assert.deepEqual(await favourites(), []); assert.equal(await opening(), 1);
+  await page.evaluate(() => window.__go()); await t.drawn(); await page.waitForTimeout(600); assert.equal((await keys()).length, 3, 'nothing is said twice');
+  // a name given in the native window is answered at once too
+  await slowly(t); await t.forget(); await t.open('kitob.pdf', { wait: false }); await t.until(() => window.__said.some(x => x[0] === 'viewerFacts')); await t.tell('name', { as: 'add', text: 'Kitob' });
+  await t.until(() => window.__said.some(x => x[0] === 'viewerSay')); assert.equal(await opening(), 1); await page.evaluate(() => window.__go()); await t.drawn(); await t.end();
+
+  // whoever says it: one with an undo does not wait, and takes those before it along
+  const u = await start("'none'"), said = await u.page.evaluate(() => {
+    const said = [], me = { no: 0 }, facts = { look: 'bar', token: '', full: false, tag: '', fam: 'pdf', name: 'a', title: '', meta: [], edit: '', rows: [], on: [], pages: 0, foot: null, read: null };
+    const b = window.BitikViewerBars({ nativeViewer: () => 'parts', viewerFacts() {}, viewerSay: (no, key) => said.push(no + key) }, { doc: () => me, facts: () => facts, log() {} });
+    b.opened(me); b.say('a'); b.say('b'); const before = said.length; b.say('c', () => {}, 5000); b.say('d'); return [before, ...said];
+  });
+  assert.deepEqual(said, [0, '1a', '2b', '3c', '4d']); await u.page.context().close();
+});
+
 test('full screen and the room under the native bars: the text stays where it is', { timeout: 120000 }, async () => {
   const t = await start(), { page } = t; await t.open('kitob.pdf'); await page.evaluate(() => { document.querySelector('#vbody').scrollTop = 1500; }); await page.waitForTimeout(300);
   const strip = s => page.evaluate(s => document.querySelector(s).getBoundingClientRect().height, s), at = await top(t), h = await strip('.v-top');
