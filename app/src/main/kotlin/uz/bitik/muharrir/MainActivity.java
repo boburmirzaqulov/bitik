@@ -73,8 +73,6 @@ public class MainActivity extends ComponentActivity {
     private boolean isStarted, pageComes;
 
     /* ---- the native bars over a document (ViewerLook, PhoneViewer); null: the page has its own ---- */
-    /** Not yet: the last part of step 3.6 turns them on (docs/native-migration.md). */
-    private static final boolean NATIVE_BARS = false;
     volatile NativeViewer viewer;          // asked for on the bridge thread
     final InOrder order = new InOrder(r -> { runOnUiThread(r); return kotlin.Unit.INSTANCE; });
 
@@ -188,7 +186,7 @@ public class MainActivity extends ComponentActivity {
         setupBack();
         StoreHost.start(this);
         if (!isExternalLaunch() && HomeLook.of(this).startsNative()) startHome();
-        if (NATIVE_BARS && (home != null || isExternalLaunch() && HomeLook.of(this).isNative()) && ViewerLook.of(this).isNative()) viewer = new PhoneViewer(this, root, home != null);
+        if ((home != null || isExternalLaunch() && HomeLook.of(this).isNative()) && ViewerLook.of(this).isNative()) viewer = new PhoneViewer(this, root, home != null);
         if (home == null) {
             if (host.start()) { if (!isExternalLaunch()) StoreHost.languageIsNotAsked(this); }
             else if (!isExternalLaunch()) startHome();          // the old one was chosen, and there is no WebView for it now
