@@ -240,10 +240,11 @@ const CHOSEN = {
     ['fun of(context: Context) = TextSetting(phone(context), chosen(prefs(context)))', 'everything'],
     ['val setting = of(context)', 'the pages: the setting'],
     ['val metrics = measuredBy(setting, context) { context.createConfigurationContext(only(it)) }.resources.displayMetrics', 'the pages: the sizes'],
-    ['fun forAndroid(context: Context): Configuration? = chosen(prefs(context)).percent?.let { only(it / 100f) }', 'the player and the link dialog'],
+    ['fun forAndroid(context: Context): Configuration? = chosen(prefs(context)).percent?.let { only(it / 100f) }', 'the link dialog'],
   ],
-  'app/src/main/kotlin/uz/bitik/muharrir/PlayerActivity.java': [
-    ['Configuration chosen = TextSizes.forAndroid(base);\n        if (chosen != null) applyOverrideConfiguration(chosen);', 'the player'],
+  'app/src/main/kotlin/uz/bitik/muharrir/PhonePlayer.kt': [
+    ['lang(), dark(), TextSizes.of(screen).used, onBack = screen::finish', 'the player'],
+    ['fun look() = panel.look(lang(), dark(), TextSizes.of(screen).used)', 'the player, when the phone is turned or its settings change'],
   ],
   'app/src/main/kotlin/uz/bitik/muharrir/MainActivity.java': [
     ['if (home != null) home.textSize(now);', 'the native pages, when anybody notices a change'],

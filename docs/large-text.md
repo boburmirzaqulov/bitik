@@ -26,7 +26,7 @@ whoever writes or changes a web screen. The numbers come from the phone, never f
 `setTextZoom(100)` stays: a text zoom would enlarge the documents too.
 
 The native link dialog ("open this address?") is Android's own and has Android's text (at a chosen size: `TextSizes.forAndroid`); one that is open while the font size changes
-keeps its size until it is opened again. The player screen is recreated for a new font size.
+keeps its size until it is opened again. The player screen, like the other native ones, takes a new font size when it is made again.
 
 **Range: 80 % to 200 %** (`TextSetting.LEAST`, `MOST`); beyond it the text has the size of the nearest end. 200 % is the most Android's own
 settings offer and the end of its table: above, Android returns to the plain factor and a 30 sp title would jump from 38 to 60 dp and more.
@@ -38,7 +38,7 @@ Below 80 % the smallest letters (10 sp) would fall under 8 px, the least a WebVi
 
 Settings › "Yozuv kattaligi": "Telefondagidek" (as on the phone, the default), 100, 115, 130, 150, 175 or 200 %. It holds for everything
 that otherwise follows the phone: the native pages, the web bars and dialogs, the editor, the licences, files opened from another app, and
-what Android draws for us (the link dialog, the player). Documents do not change. Toasts of Android's own and its file chooser go by the phone.
+the player, and what Android draws for us (the link dialog). Documents do not change. Toasts of Android's own and its file chooser go by the phone.
 
 - **One place decides**: `TextSizes.of` (`:app`) makes a `TextSetting` (`:core:rules`) of the phone's font size and the choice, and
   `TextSetting.used` is what counts. Nobody else reads `fontScale` (`TextSizesTest` looks for it in the sources). What a size makes of a text of
@@ -285,6 +285,9 @@ file) instead of quietly doing something else. At 100 % none of these rules chan
   longer), otherwise three full-width lines, never two and one.
 - Diagnostika: the dialog scrolls at every size; its journal box keeps 96 dp as its least height (it does not grow
   with the text: grown, it pushed the buttons out).
+- Player (native only): the times stand under the slider at every size, so that neither takes room from the other. Over a picture the
+  name keeps one line and is cut; around a sound and an error it is whole, and what does not fit scrolls. In a window lower than 440 dp a sound has no disc. In one lower than 260 dp (half of a screen on its side)
+  the buttons over a picture stand in the upper bar beside the name.
 - Editor: the ribbon scrolls and is at most 30 % of the screen's height above 100 %; the page keeps 120 dp or a quarter
   of a low screen. Find and replace takes the place of the tabs and the ribbon while it is open above 100 % (from
   115 % on squeezing left the page 171 → 120 dp, and nothing with the keyboard up); in a window up to 430 px high the

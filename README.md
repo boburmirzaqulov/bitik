@@ -5,7 +5,7 @@ Interfeys oʻzbek tilining 2026-yilgi yangi lotin alifbosida (Ö, Ğ, Ş, Ç), s
 oʻzbek kirill, qoraqalpoq, rus va ingliz tillarida.
 
 **Ochadi:** Word (.docx, .doc, lex.uz Word-HTML), Excel (.xlsx, .xls, .csv), PowerPoint,
-PDF, matn va JSON (chiroyli koʻrinishda), rasmlar, video va audio, .zip/.rar/.7z arxivlar
+PDF, matn va JSON (chiroyli koʻrinishda), rasmlar (Android 9 dan HEIC ham), video va audio, .zip/.rar/.7z arxivlar
 (ichidagi fayllar ilovaning oʻzida ochiladi), Visio, XPS va boshqa Office fayllari.
 
 **Muharrir:** shrift, roʻyxat, jadval, rasm, sahifa hoshiyalari, .docx saqlash,
@@ -27,7 +27,7 @@ Modullar bir-biriga qanday tayanadi, yangi fayl qayerga qoʻyiladi va nega shund
 | `core/rules/` | Bosh sahifa qoidalari, Android sinflarisiz: fayl turi, kunlar, qidiruv, nomlar, chegaralar, qaysi kichik rasm turishi mumkin, maʼlumotning ikki nusxasini birlashtirish. Sahifa javoblari bilan bir xil |
 | `core/design/` | Dizayn tizimi Jetpack Composeʼda: ranglar, shriftlar, oʻlchamlar, soyalar, ikonkalar (veb ilovaning oʻz SVGʼlaridan) va komponentlar (`components/`). Qiymatlar veb ilovaning CSSʼi bilan test orqali bogʻlangan. Batafsil: [core/design/README.md](core/design/README.md) |
 | `feature/home/` | Native bosh sahifa va Sozlamalar: `HomeScreen` (nom berish va amallar oynasi bilan), `SettingsScreen` (til va yozuv kattaligi menyulari, Diagnostika bilan), yangi foydalanuvchiga `LanguageScreen` (til tanlash), hammasining ustida bitta bildirishnoma joyi — `AppToasts`. Har biri bitta oʻzgarmas holatdan (`HomeState`, `SettingsState`) chiziladi va hodisa bilan javob beradi. `HomeModel` hodisalarni bajaradi: ombor bilan (`HomeStore`) oʻzi, telefon bilan `HomeHost` orqali. 3.14.0 dan beri ilovada (`PhoneHome`) |
-| `feature/viewer/` | Ochiq hujjat ustidagi native qismlar (ilovaga `PhoneViewer` ulaydi): `ViewerTop` (panel va qidiruv), `ViewerBottom` (pastki panel, varaqlar, oʻqish tugmalari, sahifa belgisi, bildirishnoma) va oynalar; `ViewerPanels` ularni ikkita `View` qilib beradi. Hammasi `:core:rules` dagi `Viewer` holatidan chiziladi va bosilganini unga aytadi |
+| `feature/viewer/` | Ochiq hujjat ustidagi native qismlar (ilovaga `PhoneViewer` ulaydi): `ViewerTop` (panel va qidiruv), `ViewerBottom` (pastki panel, varaqlar, oʻqish tugmalari, sahifa belgisi, bildirishnoma) va oynalar; `ViewerPanels` ularni ikkita `View` qilib beradi. `PlayerScreen` va `PlayerPanel` — video va ovoz pleyerining boshqaruvi (ilovaga `PhonePlayer` ulaydi). Hammasi `:core:rules` dagi `Viewer` holatidan chiziladi va bosilganini unga aytadi |
 | `core/data/` | Native ombor (Room): soʻnggi fayllar, tanlanganlar, oʻqish joylari, sozlamalar. 3.13.0 dan beri asosiy manba shu (`LibraryStore`); sahifaning `localStorage` i uning nusxasi |
 | `web/store.js` | Roʻyxatlar va sozlamalar native omborda: sahifa ochilishda undan oladi, oʻzgarishni unga yuboradi. Qolgan kod `localStorage` bilan ishlayveradi, bu kalitlar uchun unga `store.js` javob beradi |
 | `web/rarworker.js` | .rar arxivlar (RAR5 va RAR4), parolli va parolsiz: sarlavhalarni oʻqiydi, roʻyxatni tuzadi va shifrni ochadi, alohida oqimda; parol hech qayerga yozilmaydi. Siqilgan faylni `rarunpack.js` ochadi; har bir fayl arxivdagi nazorat yigʻindisi bilan solishtiriladi, mos kelmagani koʻrsatilmaydi. Sarlavhalari oxirigacha oʻqilmaydigan arxiv libarchive ga qoladi |
@@ -94,7 +94,7 @@ build-tools, .aab uchun bundletool kerak): paket nomi, minSdk/targetSdk va versi
 komponentlar va ularning `exported` qiymati; manifest bayroqlari; R8ʼdan keyin JS koʻprigi metodlari va nomi bilan topiladigan
 sinflar (Room) joyida ekani, xato izidagi qator raqamlari manbadagidek ekani;
 sahifalar va ularning CSPʼsi; `.woff2`, `.wasm`, `.bcmap` fayllari siqilmagani; ortiqcha fayl, kalit yoki native kod
-yoʻqligi; APK hajmi (8 MB gacha); APK va AAB bitta yigʻishdan ekani. `assets/` dagi har bir fayl hisobga olinadi: oʻz
+yoʻqligi; APK hajmi (8,5 MB gacha); APK va AAB bitta yigʻishdan ekani. `assets/` dagi har bir fayl hisobga olinadi: oʻz
 fayllarimiz repozitoriydagi manbalar bilan, shriftlar git bilan, kutubxona fayllari esa `tests/assets.sha256` roʻyxati
 bilan bayt-bayt solishtiriladi.
 Imzo kaliti faqat `--expect-cert <sertifikat SHA-256 ining boshi, kamida 8 belgi>` berilganda solishtiriladi; usiz istalgan
@@ -193,9 +193,12 @@ npm test
 | `tests/web/find.test.js` | Hujjat ichida qidiruv: Word, PDF, matn, Excel; eski va yangi alifbo; hujjat oʻzgarmasligi |
 | `tests/web/position.test.js` | Fayl yopilgan joyidan ochilishi: sahifa, joy, masshtab, Excel varagʻi |
 | `tests/web/image.test.js` | Katta suratlar (kamera, 27 MP): ekranga mos nusxa, burilgan (EXIF) surat, kattalashtirganda aniq qism, yopish |
+| `tests/web/heic.test.js` | HEIC: sahifa oʻqiy olmagan rasmni telefondan soʻrashi, asl oʻlcham va aniqlik, telefon ocholmasa yoki 45 soniyada javob bermasa karta, yopilganda toʻxtashi, kichik rasm; telefon oʻrnida soxta javob |
 | `tests/web/rotate.test.js` | Rasm va PDF'ni ⋮ menyusidan 90° chapga burish, eslab qolish, qidiruv belgilari; Word'da ekranni yotqizish (menyudagi almashtirgich) |
 | `tests/web/fullscreen.test.js` | Bir bosishda toʻliq ekran: panellar yashirinishi, matn joyida qolishi, ikki marta bosish/sudrash/havolalar ta'sir qilmasligi, Ortga |
 | `tests/web/lang.test.js` | Til almashganda sahifa qayta yuklanmasligi, oʻzbekcha matn aynan tiklanishi, hujjat matni oʻzgarmasligi |
+| `tests/web/text.test.js` | Matn va JSON: UTF-8, UTF-16 va Windows-1251, 4 MB dan katta faylning boshi, JSON ranglari va juda katta JSON |
+| `tests/web/places.test.js` | Hujjat oʻrnida turadiganlar: arxiv roʻyxati klaviatura va TalkBack bilan, tartibi va tezligi; parol maydoni nima deb oʻqilishi; parolli Office fayli buzilgan deyilmasligi |
 | `tests/web/zoom.test.js` | Kichraytirish fayl eni bilan cheklanishi, rezinadek tortilib qaytishi va titrash (PDF, Word, keng jadval, rasm); + − 0 tugmalari, masshtab foizi |
 | `tests/web/oldzoom.test.js` | 128 dan oldingi WebView: `zoom` ichidagi narsaning joyi ekrandagidek aytilishi; joyga qaraydigan sinovlar shu hisob bilan yana bir marta yuradi (`npm run test:oldzoom`) |
 | `tests/web/reading.test.js` | Word oʻqish rejimi: telefonda standart, tanlov va matn oʻlchami eslab qolinishi, 360 px da yon tomonga chiqmaslik (keng jadval oʻz qutisida suriladi, rasm, ustunlar, katta chekinish), oʻqiladigan shrift, kolontitullar, rejim/oʻlcham almashganda va qayta ochilganda matndagi joy, qidiruv ikki rejimda bir xil, toʻliq ekran, til, chimdish, ekran burilishi, Word-HTML .doc |
@@ -230,8 +233,9 @@ npm test
 | `tests/device/smoke.test.js` | Androidʼda (emulyatorda, pastga qarang): ishga tushish, boshqa ilovadan ochish (VIEW, SEND, MediaStore URI), Ortga chaqirgan ilovaga qaytishi, saqlanmagan jadval ustiga kelgan ikkinchi fayl, soʻnggi fayllar (Telegram vaqtinchalik fayli kirmasligi), HOME va qaytish, ekran burilishi, tizim ilovani fonda toʻxtatgandan keyin ochiq hujjatga qaytish (oʻz oynasida va boshqa ilova vazifasida), telefonning shrift oʻlchami va Sozlamalarda tanlangan yozuv kattaligi, koʻrsatib boʻlmaydigan faylda joʻnatgan ilovaga qaytish; crash/ANR yoʻqligi |
 | `tests/device/native.test.js` | Native bosh sahifa: til oynasi, Sozlamalar, hujjat va qaytish, burish, jarayon oʻlimi, xotira soʻralganda muharrir, sahifa tayyor boʻlmasdan Back, sekin keladigan fayl, WebViewʼsiz telefon, TalkBack nimani eshitishi; 3.14 da eski bosh sahifani tanlagan odam nativeʼni koʻrishi, ochilishda xato bilan yopilsa keyingi bosishda yana ochilishi va jurnaldagi qator |
 | `tests/device/viewer.test.js` | Ochiq hujjat ustidagi native panellar va oynalar: menyu, oynalar va Back tartibi, qidiruv va klaviatura, toʻliq ekran, burish, menyu ochiq paytda sahifa jarayoni oʻlishi, klaviatura tugmalari, TalkBack tartibi (panel → hujjat → belgi); boshqa ilovadan ochilgan jadvalda native menyu va savollar |
+| `tests/device/places.test.js` | Hujjat oʻrnida turadigan narsalar, 4-bosqich almashtiradigan joylar: video pleyer (oʻzi boshlanishi, toʻxtatish, burish, fondan qaytish, `.ts`, oxiri yoʻq video, tugmalarning yoʻqolishi, TalkBack va klaviatura, boshqa ilova ovozni olishi, ilova toʻxtatilgandan keyin Back), ovoz va yonboshlab saqlangan rasm, arxiv (roʻyxat, papka, yoʻl, Back; ilova arxiv ichida toʻxtatilsa), PDF va arxiv paroli, ochilmaydigan fayl kartasi va tugmalari. Videolarni `tests/make_media.py` dasturning oʻzi yozadi: kodlovchi kerak emas |
 | `tests/device/upgrade.test.js` | Foydalanuvchi maʼlumoti (emulyatorda): 3.12.5 dan, 3.13.0 dan, 3.14.0 dan (bosh sahifasi allaqachon native) va ombori yoʻq (3.11.0 dan oldingi) versiyadan toʻgʻridan-toʻgʻri native bosh sahifaga yangilash, tanlangan til va mavzu bilan, yozish paytida oʻldirish, oʻzbek kirill telefonda til (yangilanganda oʻzgarmaydi, yangi oʻrnatilganda kirillcha), Android zaxirasidan tiklash |
-| `tests/device/oldest.test.js` | Eng eski Androidʼda (7.0, API 24 emulyatori) ilovaning Android qismi: oʻrnatilishi, sinflarning eski tizimda yuklanishi, launcherdan va boshqa ilovadan (VIEW, SEND) ishga tushishi, toʻgʻri vazifaga (task) tushishi, Ortga, ekran burilishi; crash yoʻqligi. Sahifaning oʻzi bu yerda tekshirilmaydi (pastga qarang) |
+| `tests/device/oldest.test.js` | Eng eski Androidʼda (7.0, API 24 emulyatori) ilovaning Android qismi: oʻrnatilishi, sinflarning eski tizimda yuklanishi, launcherdan va boshqa ilovadan (VIEW, SEND) ishga tushishi, toʻgʻri vazifaga (task) tushishi, Ortga, ekran burilishi; pleyerda video (ijro, pauza, fondan qaytish); crash yoʻqligi. Sahifaning oʻzi bu yerda tekshirilmaydi (pastga qarang) |
 | `tests/device/start-time.js` | Ochilish vaqti (pastga qarang): sovuq ishga tushish va qaytish — bosh sahifa yoki PDF toʻliq koʻringuncha, ilova va WebView xotirasi, APK hajmi; boʻsh va toʻla ilovada; bitta yoki ikki versiya navbatma-navbat |
 | `tests/web/start-time.test.js` | Oʻsha oʻlchovning oʻz sinovi, telefonsiz: hisob-kitob, namunaviy roʻyxatlarning haqiqiy sahifaga tushishi, soxta telefonda (`fixtures/pretended-phone.sh`) toʻliq oʻlchov, haqiqiy telefonda ishlashdan bosh tortishi |
 
@@ -243,7 +247,8 @@ brauzer sinovlari; Android qismini Gradle bilan yigʻish (vaqtinchalik kalit bil
 (`tests/check_package.py`), tekshiruvning oʻz sinovlari (`tests/test_check_package.py`), lint, modullarning sinovlari va
 dizayn tizimi rasmlari; native komponentlarni veb asli bilan solishtirish (`tests/parity`); shu APKʼni ikkita Android
 emulyatorida sinash (API 35 va API 24) — u yerda native omborning oʻz sinovi ham ishlaydi
-(`:core:data:connectedDebugAndroidTest`). Hammasi boʻlib beshta ish.
+(`:core:data:connectedDebugAndroidTest`). Hammasi boʻlib beshta ish; API 35 dagisi yonma-yon ikki yarimda boradi, chunki bittasi
+40 daqiqaga sigʻmay qoldi. Yarimlarda nima borligi — `ci.yml` da, `tests/device/ci.sh` ga nomma-nom beriladi.
 
 ### Native qism veb aslidek koʻrinadimi (`tests/parity/`)
 
@@ -289,6 +294,8 @@ Oʻz kompyuterida (emulyator yoki sinov telefoni `adb devices` da koʻrinib turs
 ```bash
 ./build.sh && python3 tests/make_samples.py
 tests/device/run.sh                           # ANDROID_SERIAL=... bir nechta qurilma boʻlsa
+tests/device/run.sh heic                      # HEIC suratlar; Androidʼda dekoder boʻlmasa, buni aytib oʻtkazib yuboradi (CI da bu xato)
+tests/device/run.sh places                    # faqat emulyatorda: pleyer, arxiv, parol, karta (native, viewer ham shunday)
 tests/device/run.sh upgrade                   # faqat emulyatorda; eski versiyalar yonida tursin: 3.12.5 `Bitik-old.apk`, 3.13.0 `Bitik-mid.apk`, 3.14.0 `Bitik-last.apk` nomi bilan
 ```
 

@@ -16,6 +16,7 @@ import android.widget.TextView;
  * the permission, as the system file picker does; "long" gives the file a display name with that many letters before its own.
  * "over": the screen of Bitik that is there already, in this task, gets this file too (onNewIntent), and what is above it is closed.
  * "slow", also without a file: from now on, until this process ends, the provider takes so many ms to say what a file is called.
+ * "probe", instead of "file": nothing is sent, this app unpacks the picture itself and says in the log whether this Android can (Probe).
  */
 public class Caller extends Activity {
     static String mimeOf(String n) {
@@ -26,7 +27,14 @@ public class Caller extends Activity {
             case "txt": return "text/plain";
             case "csv": return "text/csv";
             case "json": return "application/json";
+            case "heic": return "image/heic";
             case "xlsx": return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+            case "mp4": return "video/mp4";
+            case "ts": return "video/mp2t";
+            case "wav": return "audio/x-wav";
+            case "jpg": return "image/jpeg";
+            case "zip": return "application/zip";
+            case "rar": return "application/vnd.rar";
             default: return "application/octet-stream";
         }
     }
@@ -50,6 +58,7 @@ public class Caller extends Activity {
 
     private void send(Intent in) {
         Files.slow = in.getIntExtra("slow", 0);
+        if (in.hasExtra("probe")) { Probe.start(getAssets(), "samples/" + in.getStringExtra("probe")); return; }
         String file = in.getStringExtra("file");
         if (file == null) return;                         // started from the launcher: just show this screen
         String auth = "telegram".equals(in.getStringExtra("source")) ? "uz.bitik.devtest.telegram" : "uz.bitik.devtest.files";

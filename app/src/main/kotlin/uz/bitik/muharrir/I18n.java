@@ -35,12 +35,6 @@ final class I18n {
                 "Házir ashıw múmkin bolmadı: telefonda «Android System WebView» joq yamasa jańalanıp atır. Birazdan keyin qayta urınıp kóriń.",
                 "Сейчас открыть не получилось: на телефоне нет «Android System WebView» или он обновляется. Попробуйте чуть позже.",
                 "Couldn't open this now: “Android System WebView” is missing on the phone or being updated. Try again in a little while."});
-        S.put("player_error", new String[]{
-                "Bu videoni telefon pleyeri oça olmadi. Video formati yoki kodeki (masalan, 4K HEVC) bu qurilmada qöllab-quvvatlanmasligi mumkin.",
-                "Бу видеони телефон плейери оча олмади. Видео формати ёки кодеки (масалан, 4K HEVC) бу қурилмада қўллаб-қувватланмаслиги мумкин.",
-                "Bul videonı telefon pleyeri asha almadı. Video formatı yamasa kodegi (mısalı, 4K HEVC) bul qurılmada qollap-quwatlanbawı múmkin.",
-                "Плеер телефона не смог открыть это видео. Возможно, формат или кодек видео (например, 4K HEVC) не поддерживается этим устройством.",
-                "The phone's player couldn't open this video. Its format or codec (for example, 4K HEVC) may not be supported on this device."});
     }
 
     private static int index(Context c) {

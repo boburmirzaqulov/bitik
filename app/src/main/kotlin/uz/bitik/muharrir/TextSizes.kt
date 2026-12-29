@@ -47,7 +47,7 @@ internal object TextSizes {
     fun inSettings(context: Context): Float? = try { Settings.System.getFloat(context.contentResolver, Settings.System.FONT_SCALE, 0f).takeIf { it > 0f && it < 100f } } catch (_: RuntimeException) { null }
 
     /**
-     * For what Android itself draws for us, the question about a link and the player: what to lay over their configuration. Null without a choice:
+     * For what Android itself draws for us, the question about a link: what to lay over its configuration. Null without a choice:
      * Android then goes by the phone alone, beyond 200 % too, as it always has.
      */
     @JvmStatic

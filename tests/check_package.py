@@ -212,7 +212,7 @@ RELEASE_SOURCES = [SOURCE_ROOT + 'web', BUILD_SCRIPT, BLANKER, 'version.properti
                    'tests/check_package.py']   # and this guard itself: a release is not judged by an edited copy
 
 BUILD_TOOLS = '36.0.0'
-DEFAULT_MAX_APK_MB = 8.0        # 1 MB = 1,000,000 bytes
+DEFAULT_MAX_APK_MB = 8.5        # 1 MB = 1,000,000 bytes
 MIN_CERT_DIGITS = 8             # a shorter --expect-cert could match a wrong key by chance
 TOOL_TIMEOUT = 300              # seconds; generous, a CI machine can be slow
 

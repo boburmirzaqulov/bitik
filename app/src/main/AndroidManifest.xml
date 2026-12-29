@@ -21,7 +21,7 @@
 
         <!-- configChanges: none of these may restart a screen, the open document would be loaded again. onConfigurationChanged
              tells the page what it does not notice itself (dark mode, font size).
-             The player below is recreated for a new font size: its text is Android's own (sp) and it keeps its place. -->
+             The player below is recreated for a new font size, and keeps its place in the video. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -566,14 +566,20 @@ const scripts = {};
 function need(src){ return scripts[src] || (scripts[src] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { delete scripts[src]; rej(new Error('lib ' + src)); }; document.head.appendChild(s); })); }
 const needZip = () => need('jszip.min.js');
 const needXlsx = () => need('xlsx.full.min.js');
-function decodeText(buf){
-  const u8 = new Uint8Array(buf);
-  if (u8[0] === 0xFF && u8[1] === 0xFE) return { text: new TextDecoder('utf-16le').decode(u8.subarray(2)), enc: 'UTF-16' };
-  if (u8[0] === 0xFE && u8[1] === 0xFF) return { text: new TextDecoder('utf-16be').decode(u8.subarray(2)), enc: 'UTF-16' };
-  try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(u8), enc: 'UTF-8' }; }
+/* cut: only the beginning of a file, which may end in the middle of a letter. That is no reason to take the whole of it for Windows-1251. */
+function decodeText(buf, cut){
+  const u8 = new Uint8Array(buf), part = { stream: !!cut };
+  if (u8[0] === 0xFF && u8[1] === 0xFE) return { text: new TextDecoder('utf-16le').decode(u8.subarray(2), part), enc: 'UTF-16' };
+  if (u8[0] === 0xFE && u8[1] === 0xFF) return { text: new TextDecoder('utf-16be').decode(u8.subarray(2), part), enc: 'UTF-16' };
+  try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(u8, part), enc: 'UTF-8' }; }
   catch { return { text: new TextDecoder('windows-1251').decode(u8), enc: 'Windows-1251' }; }
 }
-function looksText(u8){ const n = Math.min(u8.length, 8192); let bad = 0; for (let i = 0; i < n; i++) { const c = u8[i]; if (c === 0) return false; if (c < 9 || (c > 13 && c < 32)) bad++; } return bad < n * 0.02; }
+/* UTF-16 says so in its first two bytes, and has a zero in every Latin letter: it is looked at letter by letter */
+function looksText(u8){
+  const le = u8[0] === 0xFF && u8[1] === 0xFE, be = u8[0] === 0xFE && u8[1] === 0xFF, w = le || be ? 2 : 1, n = Math.min(u8.length, 8192); let bad = 0;
+  for (let i = w === 2 ? 2 : 0; i + w <= n; i += w) { const c = w === 1 ? u8[i] : le ? u8[i] | u8[i + 1] << 8 : u8[i] << 8 | u8[i + 1]; if (c === 0) return false; if (c < 9 || (c > 13 && c < 32)) bad++; }
+  return bad < n / w * 0.02;
+}
 const svgI = p => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 /* turning by 90° (the ⋮ menu), for the photo and PDF viewers: each sets cur.getRot / cur.setRot.
    The reader's own turn wins over a place still being restored, and is saved at once. */
@@ -776,7 +782,7 @@ function setMeta(me, ...more){ if (cur !== me) return; me.meta = metaOf(me, more
 function paintMeta(){ if (cur && cur.meta) $('#vMeta').textContent = cur.meta.map(inWords).join(' · '); }
 document.addEventListener('bitik:lang', paintMeta);
 const factsChanged = () => { if (BARS) BARS.changed(); };
-function loading(msg){ vbody.innerHTML = `<div class="loading"><div><span class="spin"></span>${esc(msg || 'Oçilmoqda…')}</div></div>`; }
+function loading(msg){ vbody.innerHTML = `<div class="loading" role="status"><div><span class="spin"></span>${esc(msg || 'Oçilmoqda…')}</div></div>`; }
 const FULL_LIMIT = 400 * 1024 * 1024;
 async function getHead(me, n){
   if (me.buf) return me.buf.slice(0, n);
@@ -837,7 +843,7 @@ async function openFile(f, opts = {}){
   document.querySelectorAll('.editbar,.cellbar').forEach(x => x.remove());
   if (cleanup) { try { cleanup(); } catch (e) { logErr('viewer.cleanup', e); } cleanup = null; }
   if (cur && cur.url !== f.url && cur.url.startsWith('blob:') && !STACK.some(p => p.f.url === cur.url)) URL.revokeObjectURL(cur.url);          // no list to go back to needs it
-  const d = detect(f.name, f.mime);
+  const d = detect(f.name, f.mime); if (f.isCode) d.kind = d.fam = 'text';
   cur = { ...f, d, buf: null, restore: opts.restore || null, isPhoto: d.kind === 'image' }; cur.meta = metaOf(cur, []);
   noteView();
   if (f.external && !fromOutside) { fromOutside = true; if (TH) TH.sync(); }
@@ -1721,7 +1727,7 @@ VIEW.pdf = async function(me, password){
   return () => { io.disconnect(); vbody.removeEventListener('scroll', onScroll); pages.forEach(release); close(); pill.remove(); };
 };
 function askPassword(me, wrong){
-  vbody.innerHTML = `<form class="pw" id="pwForm"><b>PDF parol bilan himoyalangan</b><input id="pwIn" type="password" placeholder="Parol" autocomplete="off">${wrong ? '<span style="color:var(--danger);font-size:var(--sp13-5,13.5px)">Parol notöğri. Qayta kiriting.</span>' : ''}<button class="btn primary" type="submit">Oçiş</button></form>`;
+  vbody.innerHTML = `<form class="pw" id="pwForm"><b id="pwFor">PDF parol bilan himoyalangan</b><input id="pwIn" type="password" placeholder="Parol" aria-label="Parol" aria-describedby="pwFor${wrong ? ' pwSays" aria-invalid="true' : ''}" autocomplete="off">${wrong ? '<span id="pwSays" style="color:var(--danger);font-size:var(--sp13-5,13.5px)">Parol notöğri. Qayta kiriting.</span>' : ''}<button class="btn primary" type="submit">Oçiş</button></form>`;
   setTimeout(() => { const i = $('#pwIn'); if (i) i.focus(); }, 50);        // the prompt may be gone by then (Back, another file)
   $('#pwForm').onsubmit = async e => {
     e.preventDefault(); const pw = $('#pwIn').value; loading();
@@ -2016,6 +2022,8 @@ VIEW.docx = async function(me){
   return done;
 };
 
+/* An old Office file. A .docx or .pptx with a password is packed into one too, whole: that is not a damaged file. */
+function readOle(u8){ const cfb = XLSX.CFB.read(u8, { type: 'array' }); if (XLSX.CFB.find(cfb, 'EncryptedPackage')) throw new Error('encrypted'); return cfb; }
 /* ---------- Word 97-2003 (.doc): text from the piece table ---------- */
 VIEW.doc = async function(me){
   here(me, await needXlsx());
@@ -2025,7 +2033,7 @@ VIEW.doc = async function(me){
   const inner = sniffDoc(u8);
   if (inner) return showWordHtml(me, inner, u8);
   if (looksText(u8)) return VIEW.text(me);
-  const cfb = XLSX.CFB.read(u8, { type: 'array' });
+  const cfb = readOle(u8);
   const wdE = XLSX.CFB.find(cfb, 'WordDocument'); if (!wdE) throw new Error('not a Word file');
   const wd = new Uint8Array(wdE.content); const dv = new DataView(wd.buffer, wd.byteOffset, wd.byteLength);
   const flags = dv.getUint16(0x0A, true);
@@ -2081,7 +2089,7 @@ function paperReading(me, paper){
    Sites such as lex.uz save HTML with a .doc name; Word opens these, so Bitik must too. */
 function sniffDoc(u8){
   if (u8[0] === 0xD0 && u8[1] === 0xCF) return null;              /* real binary Word (OLE) */
-  const { text } = decodeText(u8.slice(0, 8192).buffer);
+  const { text } = decodeText(u8.slice(0, 8192).buffer, u8.length > 8192);
   const h = text.replace(/^﻿/, '').trimStart().toLowerCase();
   if (/^(mime-version:|from:|subject:|date:|x-mimeole:|content-type:\s*multipart)/.test(h) && /content-type:\s*multipart\/related/.test(h)) return 'mht';
   if (/^<\?xml[\s\S]{0,600}<w:worddocument/.test(h)) return 'wordxml';
@@ -2330,6 +2338,7 @@ VIEW.odp = async function(me){
 
 /* ---------- PowerPoint (.pptx) ---------- */
 VIEW.pptx = async function(me){
+  const head = new Uint8Array(here(me, await getHead(me, 4))); if (head[0] === 0xD0 && head[1] === 0xCF) return VIEW.ppt(me);
   here(me, await zipDoc(me, true)); here(me, await need('pptx-preview.umd.js'));
   const buf = here(me, await getBuf(me));
   vbody.innerHTML = '<div class="zwrap"><div class="zin pptxhost" id="pptxHost"></div></div>';
@@ -2349,7 +2358,7 @@ VIEW.ppt = async function(me){
   here(me, await needXlsx());
   const u8 = new Uint8Array(here(me, await getBuf(me)));
   if (u8[0] === 0x50 && u8[1] === 0x4B) return VIEW.pptx(me);
-  const cfb = XLSX.CFB.read(u8, { type: 'array' });
+  const cfb = readOle(u8);
   const st = XLSX.CFB.find(cfb, 'PowerPoint Document'); if (!st) throw new Error('not a PowerPoint file');
   const b = new Uint8Array(st.content); const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const u16 = new TextDecoder('utf-16le'), l1 = new TextDecoder('windows-1252');
@@ -2602,14 +2611,16 @@ function jsonPretty(src){
   }
   return out;
 }
+/* Each coloured word is an element, and 1 MB of JSON has hundreds of thousands of them: a phone would draw it for half a minute. So brackets, colons and commas are left to the
+   colour of the whole (pre.src.p), and after JSON_WORDS words the rest is plain text (span.src). */
+const JSON_WORDS = 60000;
 function jsonHighlight(s){
-  return s.replace(/("(?:[^"\\]|\\.)*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false|null)\b|([{}\[\],])|([&<>])/g, (m, str, colon, num, lit, punc, special) => {
-    if (str) return colon ? `<span class="k">${esc(str)}</span><span class="p">${colon}</span>` : `<span class="s">${esc(str)}</span>`;
-    if (num) return `<span class="n">${num}</span>`;
-    if (lit) return `<span class="l">${lit}</span>`;
-    if (punc) return `<span class="p">${punc}</span>`;
-    return esc(special);
-  });
+  const re = /("(?:[^"\\]|\\.)*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false|null)\b/g; let out = '', at = 0, n = 0, m;
+  while (n < JSON_WORDS && (m = re.exec(s))) {
+    const [all, str, colon, num] = m;
+    out += esc(s.slice(at, m.index)) + `<span class="${str ? colon ? 'k' : 's' : num ? 'n' : 'l'}">${esc(str || all)}</span>${str && colon || ''}`; at = re.lastIndex; n++;
+  }
+  return out + (n < JSON_WORDS ? esc(s.slice(at)) : `<span class="src">${esc(s.slice(at))}</span>`);
 }
 function detectJson(text, ext){
   const t = text.trim(); if (!t) return null;
@@ -2625,16 +2636,16 @@ VIEW.text = async function(me){
   const cut = me.size > LIMIT;
   const buf = here(me, cut ? await getHead(me, LIMIT) : await getBuf(me)); const u8 = new Uint8Array(buf);
   if (!looksText(u8) && !/^(json|xml|txt)$/.test(me.d.ext)) return viewUnknown(me);
-  let { text, enc } = decodeText(buf);
+  const { text, enc } = decodeText(buf, cut);
   const js = cut ? null : detectJson(text, me.d.ext);
   let mode = js && js.mode !== 'bad' ? 'pretty' : 'raw', wrap = !js;
   const render = () => {
     const body = mode === 'pretty' ? js.pretty : text;
     const lines = body.split('\n').length;
-    const hl = (mode === 'pretty' || (js && js.mode === 'json')) && body.length < 2.5e6 ? jsonHighlight(body) : esc(body);
+    const colours = mode === 'pretty' || js && js.mode === 'json', hl = colours ? jsonHighlight(body) : esc(body);
     const gutter = wrap ? '' : `<pre class="gutter">${Array.from({ length: lines }, (_, k) => k + 1).join('\n')}</pre>`;
     vbody.innerHTML = (cut ? '<div class="note" style="margin:8px">Fayl katta: birinçi 4 MB körsatildi.</div>' : '') + (js && js.mode === 'bad' ? `<div class="note" style="margin:8px">JSON xatosi: ${esc(js.err)}</div>` : '')
-      + ZW(`<div class="code${wrap ? ' wrap' : ''}">${gutter}<pre class="src">${hl}</pre></div>`);
+      + ZW(`<div class="code${wrap ? ' wrap' : ''}">${gutter}<pre class="src${colours ? ' p' : ''}">${hl}</pre></div>`);
     const z = ZM ? ZM.z : 1; if (ZM) ZM.destroy(); ZM = zoomable(vbody, $('#zin'), { fluid: true, min: .5, max: 4, z });
     setMeta(me, enc, K('{n} qator', { n: lines.toLocaleString('ru-RU') }), js && js.mode === 'jsonl' ? K('{n} ta JSON yozuv', { n: js.count }) : js && js.mode === 'json' ? 'JSON' : '');
     syncFoot();
@@ -2678,24 +2689,42 @@ const IMG_DIRECT_MAX = 6e6;          // up to this many pixels (and 4096 px a si
 const IMG_DETAIL_MAX = 16e6;         // the sharp copy used when zoomed in holds at most this many pixels (~64 MB)
 const IMG_TILE = 2048;               // ...cut into tiles a phone's GPU can take
 VIEW.image = async function(me){
-  let blob = null, burl = '', w = null;          // w: the worker that prepares a large photo
-  const rest = () => { if (w) w.terminate(); w = null; if (burl) URL.revokeObjectURL(burl); burl = ''; };
-  try { blob = await (await fetch(me.url)).blob(); } catch { blob = null; }
-  here(me); cleanup = rest; if (blob) burl = URL.createObjectURL(blob);
-  const probe = new Image(); probe.id = 'pic'; probe.alt = '';
+  let blob = null, burl = '', w = null, ask = null, probe, size = null;          // w: the worker that prepares a large photo; ask: what the phone was asked for
+  const rest = () => { if (w) w.terminate(); w = null; if (ask) ask.abort(); ask = null; if (burl) URL.revokeObjectURL(burl); burl = ''; };
   // an <img> that is never painted reads the size from the header without decoding the pixels
-  try { await new Promise((res, rej) => { probe.onload = res; probe.onerror = rej; probe.src = burl || me.url; }); }
-  catch { rest(); throw new Error(/^(heic|heif)$/.test(me.d.ext) ? 'HEIC' : 'image'); }
+  const read = () => new Promise((res, rej) => {
+    if (burl) URL.revokeObjectURL(burl); burl = blob ? URL.createObjectURL(blob) : '';
+    probe = new Image(); probe.id = 'pic'; probe.alt = ''; probe.onload = res; probe.onerror = rej; probe.src = burl || me.url;
+  });
+  try { blob = await (await fetch(me.url)).blob(); } catch { blob = null; }
+  here(me); cleanup = rest;
+  try { await read(); }
+  catch {
+    here(me); blob = null;
+    try { size = await phonePhoto(); here(me); await read(); }
+    catch { here(me); rest(); throw new Error(/^(heic|heif)$/.test(me.d.ext) ? 'HEIC' : 'image'); }
+  }
   here(me);
-  const NW = probe.naturalWidth, NH = probe.naturalHeight;
+  /* A HEIC, whatever it is called, is not read by a WebView. Android 9 and later can: the phone hands it over as a JPEG (AppFiles.servePhoto), upright, and says how large the original is,
+     for of a very large one the JPEG has fewer pixels. A file inside an archive has no address at the phone, and stays the card. */
+  async function phonePhoto(){
+    if (!NATIVE || !me.token) throw new Error('no phone');
+    const c = ask = new AbortController(), late = setTimeout(() => c.abort(), 45000);
+    try {
+      const r = await fetch(me.url + '/photo', { signal: c.signal }), s = /^(\d+)x(\d+)$/.exec(r.headers.get('X-Photo-Size') || '');
+      if (!r.ok || !s) throw new Error('photo ' + r.status);
+      blob = await r.blob(); return [+s[1], +s[2]];
+    } finally { clearTimeout(late); c.abort(); if (ask === c) ask = null; }          // abort: an answer that is not wanted is not left half read, the phone holds the pixels until its end
+  }
+  const PW = probe.naturalWidth, PH = probe.naturalHeight, [NW, NH] = size || [PW, PH], K0 = size ? NW / PW : 1;          // P: the pixels that are here, N: the photo's own
   const stage = document.createElement('div'); stage.className = 'imgstage'; stage.id = 'stage';
-  let el = probe, k = 1, tiles = null, DW = 0;          // k: photo pixels per element pixel; DW: width of the tiled copy
-  const big = blob && window.createImageBitmap && !/^(svg|gif|apng)$/.test(me.d.ext) && (NW * NH > IMG_DIRECT_MAX || Math.max(NW, NH) > 4096);
+  let el = probe, k = K0, tiles = null, DW = 0;          // k: photo pixels per element pixel; DW: width of the tiled copy
+  const big = blob && window.createImageBitmap && !/^(svg|gif|apng)$/.test(me.d.ext) && (PW * PH > IMG_DIRECT_MAX || Math.max(PW, PH) > 4096);
   if (big) {
     try {
       const dpr = devicePixelRatio || 1, long = Math.min(4096, Math.ceil(Math.max(vbody.clientWidth, vbody.clientHeight, 360) * dpr * 1.25));
       w = new Worker('imgworker.js');
-      const res = await new Promise((ok, no) => { w.onmessage = e => ok(e.data); w.onerror = e => no(new Error(e.message || 'worker')); w.postMessage({ blob, nw: NW, nh: NH, long, detailMax: IMG_DETAIL_MAX, tile: IMG_TILE }); });
+      const res = await new Promise((ok, no) => { w.onmessage = e => ok(e.data); w.onerror = e => no(new Error(e.message || 'worker')); w.postMessage({ blob, nw: PW, nh: PH, long, detailMax: IMG_DETAIL_MAX, tile: IMG_TILE }); });
       if (cur !== me) { if (res.ok) [res.preview, ...res.tiles.map(t => t.bm)].forEach(b => b.close()); throw GONE; }
       if (!res.ok) throw new Error(res.error);
       const c = document.createElement('canvas'); c.id = 'pic'; c.width = res.preview.width; c.height = res.preview.height;
@@ -2707,7 +2736,7 @@ VIEW.image = async function(me){
       if (res.tiles.length) { tiles = res.tiles; DW = res.dw; }
       el = c; k = NW / c.width;
       URL.revokeObjectURL(burl); burl = ''; probe.removeAttribute('src');      // the canvas holds the pixels now
-    } catch (e) { here(me); logErr('image.worker', e); if (tiles) tiles.forEach(t => t.bm.close()); tiles = null; el = probe; k = 1; }      // fall back to the plain picture
+    } catch (e) { here(me); logErr('image.worker', e); if (tiles) tiles.forEach(t => t.bm.close()); tiles = null; el = probe; k = K0; }      // fall back to the plain picture
     finally { if (w) w.terminate(); w = null; }
   }
   blob = null;
@@ -2811,8 +2840,17 @@ function nativePlayerCard(me){
   $('#playBtn').onclick = play; $('#playDisc').onclick = play;
   return play;
 }
+/* .ts and .mts are a television recording or a camera's, and TypeScript. A stream is packets of 188 bytes (a camera's of 192), each marked with 0x47, and it may begin in the middle of one.
+   What cannot be read, or is empty, stays a video: the player says so. So does a file whose size nobody knows, for the phone would hand all of it over instead of the beginning. */
+async function isCode(me){
+  if (!(me.size > 0)) return false;
+  const b = new Uint8Array(await getHead(me, 4096));
+  const isStream = n => { for (let at = 0; at < n; at++) { let k = at; while (k < b.length && b[k] === 0x47) k += n; if (k >= b.length && b.length > 3 * n) return true; } return false; };
+  return b.length > 0 && looksText(b) && !isStream(188) && !isStream(192);
+}
 VIEW.video = async function(me){
-  if (NATIVE && NATIVE.playMedia && me.token) { nativePlayerCard(me)(); return null; }
+  if (/^m?ts$/.test(me.d.ext) && here(me, await isCode(me))) { await openFile({ ...me, isCode: true }, { child: true, restore: me.restore }); return null; }
+  if (NATIVE && NATIVE.playMedia && me.token) { const play = nativePlayerCard(me); if (!me.wasThere) play(); return null; }          // wasThere: Back from the player after Android stopped the app would lead into the player again
   vbody.innerHTML = '<div class="media"><video id="vid" controls playsinline preload="metadata"></video></div>';
   const v = $('#vid'), close = () => { v.pause(); v.removeAttribute('src'); v.load(); }; cleanup = close;
   here(me, await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('video')); v.src = me.url; }).catch(() => { throw new Error('codec'); }));
@@ -3171,7 +3209,7 @@ const sayCut = files => { if (files.cut) arcToast(K('Arxiv töliq emas: ayrim fa
 /* note: what was wrong with the last one. f: the one file it is for, when that has another password than the rest, or was the first locked one to be opened */
 function askArchivePassword(me, note, f){
   const a = me.arc || me.arcPending, turn = me.arcAsk = {}, gone = () => cur !== me || me.arcAsk !== turn;          // closed, or Back to the list
-  vbody.innerHTML = `<form class="pw" id="pwForm"><b>${esc(T('Arxiv parol bilan himoyalangan'))}</b><input id="pwIn" type="password" placeholder="${esc(T('Parol'))}" autocomplete="off">${note ? `<span style="color:var(--danger);font-size:var(--sp13-5,13.5px)">${esc(inWords(note))}</span>` : ''}<button class="btn primary" type="submit">${esc(T('Oçiş'))}</button></form>`;
+  vbody.innerHTML = `<form class="pw" id="pwForm"><b id="pwFor">${esc(T('Arxiv parol bilan himoyalangan'))}</b><input id="pwIn" type="password" placeholder="${esc(T('Parol'))}" aria-label="${esc(T('Parol'))}" aria-describedby="pwFor${note ? ' pwSays" aria-invalid="true' : ''}" autocomplete="off">${note ? `<span id="pwSays" style="color:var(--danger);font-size:var(--sp13-5,13.5px)">${esc(inWords(note))}</span>` : ''}<button class="btn primary" type="submit">${esc(T('Oçiş'))}</button></form>`;
   setTimeout(() => { const i = $('#pwIn'); if (i) i.focus(); }, 50);        // the prompt may be gone by then (Back, another file)
   $('#pwForm').onsubmit = async e => {
     e.preventDefault(); const pw = $('#pwIn').value, had = me.arc; if (!pw) return;
@@ -3222,15 +3260,16 @@ function renderArchive(me){
   for (const d of a.folder) node = node.dirs.get(d) || node;
   const total = a.files.length, bytes = a.files.reduce((s2, f) => s2 + (f.size || 0), 0);
   setMeta(me, K('{n} ta fayl', { n: total }));
-  const dirs = [...node.dirs.entries()].sort((x, y) => x[0].localeCompare(y[0], undefined, { numeric: true }));
-  const files = node.files.slice().sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
+  const by = new Intl.Collator(undefined, { numeric: true }).compare;          // the order of localeCompare, which makes one of these for every pair: 5 s for 20 000 names
+  const dirs = [...node.dirs.entries()].sort((x, y) => by(x[0], y[0])), files = node.files.slice().sort((x, y) => by(x.name, y.name));
   const crumbs = [a.name, ...a.folder].map((c, i, arr) => `<button data-up="${i}"${i === arr.length - 1 ? ' aria-current="location"' : ''}>${esc(shownName(c))}</button>`).join('<span class="sep">›</span>');
-  const rows = dirs.map(([n, d]) => `<li data-dir="${esc(n)}"><span class="tag dir">${svgI(IC.folder)}</span><div class="nm"><b>${esc(shownName(n))}</b><span>${esc(T('{n} ta fayl', { n: d.count }))}</span></div><span class="chev">${svgI(IC.chev)}</span></li>`)
-    .concat(files.map((f, i) => { const dd = detect(f.name, ''); return `<li data-file="${i}"><span class="tag" style="--fc:${famColor(dd.fam)}">${esc(tagFor(dd))}</span><div class="nm"><b>${esc(shownName(f.name))}</b><span>${[fmtSize(f.size), f.date && !isNaN(f.date) ? I18N.shortDate(f.date, true) : ''].filter(Boolean).join(' · ')}</span></div></li>`; }));
-  vbody.innerHTML = `<div class="gut"><nav class="crumbs" data-noi18n>${crumbs}</nav>${a.folder.length ? '' : `<div class="arc-sum">${esc(T('{n} ta fayl', { n: total }))} · ${fmtSize(bytes)}</div>`}<ul class="arc-list" data-noi18n>${rows.join('') || `<p class="note">${esc(T('Arxiv böş.'))}</p>`}</ul></div>`;
+  const rows = dirs.map(([n, d]) => `<li role="button" tabindex="0" data-dir="${esc(n)}"><span class="tag dir">${svgI(IC.folder)}</span><div class="nm"><b>${esc(shownName(n))}</b><span>${esc(T('{n} ta fayl', { n: d.count }))}</span></div><span class="chev">${svgI(IC.chev)}</span></li>`)
+    .concat(files.map((f, i) => { const dd = detect(f.name, ''); return `<li role="button" tabindex="0" data-file="${i}"><span class="tag" style="--fc:${famColor(dd.fam)}">${esc(tagFor(dd))}</span><div class="nm"><b>${esc(shownName(f.name))}</b><span>${[fmtSize(f.size), f.date && !isNaN(f.date) ? I18N.shortDate(f.date, true) : ''].filter(Boolean).join(' · ')}</span></div></li>`; }));
+  vbody.innerHTML = `<div class="gut"><nav class="crumbs" data-noi18n>${crumbs}</nav>${a.folder.length ? '' : `<div class="arc-sum">${esc(T('{n} ta fayl', { n: total }))} · ${fmtSize(bytes)}</div>`}<ul class="arc-list" role="group" data-noi18n>${rows.join('') || `<p class="note">${esc(T('Arxiv böş.'))}</p>`}</ul></div>`;
   vbody.scrollTop = a.scroll || 0; a.scroll = 0;
   me.arcAsk = null; if (me.arcPath) { me.arcPath = null; reportOpen(); }          // last: while the list is not there, an error still belongs to whoever asked for it
   vbody.querySelector('.crumbs').onclick = e => { const b = e.target.closest('[data-up]'); if (b && +b.dataset.up < a.folder.length + 0) { a.folder = a.folder.slice(0, +b.dataset.up); renderArchive(me); } };
+  vbody.querySelector('.arc-list').onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('li')) { e.preventDefault(); if (!e.repeat) e.target.click(); } };
   vbody.querySelector('.arc-list').onclick = async e => {
     const li = e.target.closest('li'); if (!li) return;
     if (li.dataset.dir != null) { a.folder = [...a.folder, li.dataset.dir]; renderArchive(me); return; }
@@ -3342,6 +3381,7 @@ window.bitikRestore = json => {
   try { const res = typeof r.uri === 'string' && NATIVE ? NATIVE.openUri(r.uri) : ''; f = res ? JSON.parse(res) : null; } catch (e) { logErr('restore.openUri', e); }   // the same checks as the recent list
   if (!f || !f.url) return 'gone';
   if (r.external) f.external = true;
+  f.wasThere = true;
   const path = Array.isArray(r.path) ? r.path.filter(p => typeof p === 'string').slice(0, 8) : [];
   (async () => {
     await openFile(f);

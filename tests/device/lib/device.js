@@ -19,12 +19,14 @@ const OUT = path.resolve(__dirname, '..', 'out');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+/** The line to the emulator is down: it is offline, or gone from the list for a moment. The computer says so itself, before anything has reached the phone. */
+const LOST = /^(adb|error): (device offline|device '[^']*' not found|no devices\/emulators found)\s*$/m;
 function adb(args, { timeout = 60000, allowFail = false, binary = false } = {}) {
   const run = () => spawnSync('adb', args, { encoding: binary ? 'buffer' : 'utf8', timeout, maxBuffer: 256 << 20 });
   let r = run();
   // A busy emulator drops the line for a moment now and then. adb says so before it has run anything, so the same command can follow once the line is back.
-  if (!r.error && r.status !== 0 && /^(adb|error): device offline\s*$/m.test(String(r.stderr))) {
-    console.log(`# adb: the emulator was offline for a moment (${args[0]})`);
+  if (!r.error && r.status !== 0 && LOST.test(String(r.stderr))) {
+    console.log(`# adb: the emulator was away for a moment (${args[0]})`);
     spawnSync('adb', ['wait-for-device'], { timeout: 60000 });
     r = run();
   }
@@ -57,7 +59,7 @@ function install(apk, { limit = 60000, wait = 30000 } = {}) {
   for (let i = 1; ; i++) {
     const r = spawnSync('adb', ['install', '-r', apk], { encoding: 'utf8', timeout: limit, maxBuffer: 64 << 20 }), said = String(r.stderr || r.stdout || '').trim();
     if (!r.error && r.status === 0) return;
-    const hung = !!r.error && r.error.code === 'ETIMEDOUT', lost = hung || (!r.error && /^(adb|error): device offline\s*$/m.test(said));
+    const hung = !!r.error && r.error.code === 'ETIMEDOUT', lost = hung || (!r.error && LOST.test(said));
     const how = hung ? `no end within ${limit / 1000} s` : r.error ? r.error.message : `exited ${r.status}: ${said}`;
     if (!lost || i === 3) throw new Error(`adb install -r ${path.basename(apk)}: ${how}${lost ? ', three times' : ''}`);
     console.log(`# adb: an install did not arrive (${path.basename(apk)}: ${how}), once more`);
@@ -139,17 +141,26 @@ function screen() {
 }
 
 /** What the reader answers, once it answers the same twice, 0.3 s apart: a sheet that is still sliding in, or grows by an answer that comes later, would be tapped beside the mark. That is
- *  longer than any movement of the app's, for a page tells the reader at once where a thing will be, not where it is. kept: from its memory, as TalkBack; stand: it goes there first (Reader.java). */
-function look({ kept = false, stand = '' } = {}) {
-  const how = (kept ? ' --ez kept true' : '') + (stand ? ` --es stand '${stand.replace(/'/g, `'\\''`)}'` : '');
+ *  longer than any movement of the app's, for a page tells the reader at once where a thing will be, not where it is. kept: from its memory, as TalkBack; stand: it goes there first; windows: all that the
+ *  app has on the screen (Reader.java). once: the first answer will do, for a screen where a clock runs and that is never the same twice. */
+function look({ kept = false, stand = '', windows = false, once = false } = {}) {
+  const how = (kept ? ' --ez kept true' : '') + (windows ? ' --ez windows true' : '') + (stand ? ` --es stand '${stand.replace(/'/g, `'\\''`)}'` : '');
   let last = null;
   for (let i = 0; i < 6; i++) {
     const m = sh((i ? 'sleep 0.3; ' : '') + 'am broadcast -f 0x10000000 -a uz.bitik.devtest.LOOK' + how, { allowFail: true, timeout: 30000 }).match(/data="(<hierarchy[\s\S]*<\/hierarchy>)"/), xml = m && m[1];
-    if (xml && xml === last) break;
+    if (xml && (once || xml === last)) { last = xml; break; }
     last = xml;
   }
   return last && new Screen(last);
 }
+/** What the reader answers to something that it is to do: a single word at the end tells whether it was done. */
+async function readerDoes(what, how, done) {
+  await waitFor(what, () => { const out = sh(`am broadcast -f 0x10000000 ${how}`, { allowFail: true, timeout: 30000 }), said = (out.match(/data="([^"]*)"/) || [])[1]; return said === done || new Miss(said || out.slice(0, 200)); }, { timeout: 15000, interval: 500 });
+}
+/** One step of TalkBack on the slider of this name, on or back. Taken once: what is not there yet refuses it. */
+const step = (name, back = false) => readerDoes(`a step on "${name}"`, `-a uz.bitik.devtest.LOOK --es step '${name.replace(/'/g, `'\\''`)}' --ez back ${back}`, 'stepped true');
+/** Another app takes the phone's sound: for 'good', for a 'while', for a 'word'; null gives it back. */
+const sound = how => readerDoes('another app to have the sound', `-a uz.bitik.devtest.SOUND --ei gain ${how ? { good: 1, while: 2, word: 3 }[how] : 0}`, 'sound 1');
 const readerLog = () => sh('logcat -d -v raw -s BitikReader:I', { allowFail: true }).split('\n');
 /** Once after it was installed: until then Android takes it for a stopped app, whose services it does not bind. */
 const startReader = () => sh(`am start -W -n ${READER_PKG}/android.app.Activity; input keyevent KEYCODE_HOME`);
@@ -266,6 +277,9 @@ async function rotate(r, { display = true } = {}) {
     return ok || new Miss(`${u ? u[0] : '(no mUserRotation)'} ${c ? c[0] : '(no mCurrentRotation)'}`);
   }, { timeout: 10000 });
 }
+
+/** Turns the screen for whoever follows the sensor alone, as the video player does (fullSensor): the emulator lies still, and rotate() is not asked there. While it is on, rotate() is all that counts. */
+const obeyRotate = on => sh(`wm fixed-to-user-rotation ${on ? 'enabled' : 'default'}`);
 
 /** The phone's font size (Settings › Display › Font size), as a factor. The system tells the running screens by itself, a
  *  moment later. A phone on which it was never touched has no value at all: that is 1. */
@@ -456,6 +470,6 @@ function ui(uz, locale) {
 
 module.exports = {
   Screen, ci, PKG, MAIN, OPEN, CALLER_PKG, CALLER, OUT, sleep, adb, sh, install, waitFor, Miss, screen, waitScreen, tap, resumed, waitResumed, activities, pidof, processIsThere,
-  home, back, launch, launchCmd, viewCmd, backBeforeReady, forceStop, killInBackground, launcher, rotate, setFontScale, density, sendFromCaller, mediaUri, viewFromShell,
-  look, startReader, readerOn, readerOff, webSaid, trim, clearLog, readLog, creations, problems, appLog, appNotes, capture, isEmulator, prepareDevice, reset, ui
+  home, back, launch, launchCmd, viewCmd, backBeforeReady, forceStop, killInBackground, launcher, rotate, obeyRotate, setFontScale, density, sendFromCaller, mediaUri, viewFromShell,
+  look, step, sound, startReader, readerOn, readerOff, webSaid, trim, clearLog, readLog, creations, problems, appLog, appNotes, capture, isEmulator, prepareDevice, reset, ui
 };

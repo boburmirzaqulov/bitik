@@ -346,7 +346,7 @@ function wrapIn(c, ...classes){
 }
 /* text: the first lines only, in the wrapped (pretty) form, highlighting kept */
 function codePage(pre, b){
-  const out = document.createElement('pre'); out.className = 'src'; let lines = 0;
+  const out = document.createElement('pre'); out.className = pre.className; let lines = 0;
   for (let ch = pre.firstChild; ch && lines < 80 && b.n > 0 && b.c > 0; ch = ch.nextSibling) {
     const t = ch.textContent; let cut = -1;          // where the 80th line ends, if inside this node
     for (let i = t.indexOf('\n'); i >= 0; i = t.indexOf('\n', i + 1)) if (++lines >= 80) { cut = i; break; }

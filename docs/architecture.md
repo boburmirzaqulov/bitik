@@ -12,7 +12,7 @@ Nima qayerda turadi, qaysi modul qaysisiga tayanishi mumkin va yangi fayl qayerg
 | `tools/` | Yigʻish paytida ishlaydigan skriptlar: `blank_comments.py` izohlarni paketdan chiqaradi |
 | `app/` | Ilovaning oʻzi: `Activity` lar, WebView va uning koʻprigi, fayllar, native ekranlarni telefon bilan ulash |
 | `feature/home/` | Native ekranlar va ularning modeli. Har bir ekranning oʻz paketi bor: `uz.bitik.home` (bosh sahifa va hammasiga umumiy qism), `.settings` (Sozlamalar, Diagnostika), `.language` (birinchi ochilishdagi til oynasi) |
-| `feature/viewer/` | Ochiq hujjat ustidagi panellar va oynalar (`uz.bitik.viewer`): yuqori panel va qidiruv, sahifa belgisi, bildirishnoma, menyu, oynalar. Hujjatning oʻzi sahifada (WebView). Qoidalari va holati `:core:rules` da (`viewer/`). Ilovaga `PhoneViewer` ulaydi |
+| `feature/viewer/` | Ochiq hujjat ustidagi panellar va oynalar (`uz.bitik.viewer`): yuqori panel va qidiruv, sahifa belgisi, bildirishnoma, menyu, oynalar. Hujjatning oʻzi sahifada (WebView). Qoidalari va holati `:core:rules` da (`viewer/`). Ilovaga `PhoneViewer` ulaydi. Video va ovoz pleyerining boshqaruvi ham shu yerda (`PlayerPanel`, qoidalari `player/` da), uni ilovaga `PhonePlayer` ulaydi |
 | `core/design/` | Ranglar, shriftlar, ikonkalar va komponentlar (Compose) |
 | `core/data/` | Native ombor (Room) |
 | `core/rules/`, `core/i18n/` | Qoidalar va tarjimalar, oddiy Kotlin: Android kerak emas |
@@ -33,7 +33,7 @@ Nima qayerda turadi, qaysi modul qaysisiga tayanishi mumkin va yangi fayl qayerg
 - Oʻq faqat pastga qaraydi: `core` hech qachon `feature` ga ham, `app` ga ham tayanmaydi; bitta `feature` ikkinchisiga tayanmaydi, ularni
   `app` ulaydi. Yagona istisno sinovda: `:core:data` sinovlari `:feature:home` modelini haqiqiy ombor bilan tekshiradi.
 - `:feature:home` omborni `compileOnly` bilan koʻradi (`LibraryHomeStore`): kutubxonani unga `app` beradi.
-- `:app` da `PhoneHome` va `PhoneViewer` dan boshqa hech bir sinf Composeʼni nomlamaydi, aks holda Telegramdan ochilgan fayl ham uni yuklaydi (`StartTest`).
+- `:app` da `PhoneHome`, `PhoneViewer` va `PhonePlayer` dan boshqa hech bir sinf Composeʼni nomlamaydi, aks holda Telegramdan ochilgan fayl ham uni yuklaydi (`StartTest`).
 - `core/rules` va `core/i18n` ga Android sinfi kirmaydi.
 - Moduldan tashqariga kerak boʻlmagan narsa `internal` yoki `private` boʻladi.
 
@@ -43,6 +43,7 @@ Nima qayerda turadi, qaysi modul qaysisiga tayanishi mumkin va yangi fayl qayerg
 |---|---|
 | Yangi native ekran, bosh sahifadan ochiladi va uning modelidan foydalanadi | `feature/home`, oʻz paketi (`uz.bitik.home.<ekran>`): ekran va uning holati |
 | Ochiq hujjat ustidagi panel yoki oyna | `feature/viewer`; nima koʻrinishi va nima buyurilishi — `core/rules`, `viewer/`, xabari `tests/fixtures/viewer.tsv` da |
+| Pleyerning koʻrinishi yoki qarori | `feature/viewer` (`PlayerScreen`); qachon ijro etiladi, tugmalar qachon yoʻqoladi — `core/rules`, `player/`. Oʻynatuvchi (`MediaPlayer`) va rasm yuzasi `app` da, `PhoneEngine`, `Engine` interfeysi ortida; ovoz navbati va quloqchin `PhonePlayer` da |
 | Oʻz modeli bor boshqa katta qism | yangi `feature/<nom>` moduli |
 | Veb bilan solishtiriladigan qism: tugma, qator, oyna, ekranning toʻliq paneli | `core/design`, `components/`, har komponentga bitta fayl; juftligi `tests/parity/targets.js` da |
 | Androidʼsiz hal boʻladigan qoida | `core/rules` |
@@ -50,7 +51,7 @@ Nima qayerda turadi, qaysi modul qaysisiga tayanishi mumkin va yangi fayl qayerg
 | `Context`, `Uri`, `Intent` yoki WebView kerak boʻlgan kod | `app` |
 | Veb skript | `web/`; yoniga `build.sh` va `tests/check_package.py` dagi qatori |
 | Brauzer sinovi | `tests/web/<nom>.test.js`; nomi `tests/package.json` dagi `test` qatorida, aks holda u ishga tushmaydi (`units.test.js` unutilganini aytadi) |
-| Matn | `web/i18n-dict.js`; `app` ning oʻz xabarlari (ulashish, WebView yoʻqligi, pleyer xatosi) hozircha `I18n.java` da |
+| Matn | `web/i18n-dict.js`; `app` ning oʻz xabarlari (ulashish, WebView yoʻqligi) hozircha `I18n.java` da |
 | Kutubxona, Gradle plagini, `compileSdk`, `minSdk` va `targetSdk` versiyasi | `gradle/libs.versions.toml`. Istisnolar yigʻish fayllarida: `buildToolsVersion` (`app`), Java versiyasi (har modulda), `:core:data` ning oʻz `compileSdk` i |
 
 Kotlin fayli paketiga mos papkada, `src/main/kotlin` ostida turadi. `:app` dagi Java fayllar ham shu yerda, Kotlin fayllar yonida; oxirgisi
@@ -71,7 +72,7 @@ Paket nomi kodda ham yozilgan. Paket koʻchirilsa, shu joylar qaraladi: `package
   ochiq boʻlib qoladi. Kotlinʼga oʻtgach `internal` yetadi va boʻlish faqat `import` larni oʻzgartiradi. Shungacha guruhlar: veb
   sahifa (`WebHost`, `WebRoom`, `Bridge`, `PageQueue`, `TextSizes`), native ekranlar (`NativeHome`, `PhoneHome`, `HomeWatch`,
   `Front`, `WarmUp`, `PhoneFacts`), hujjat ustidagi native panellar (`NativeViewer`, `PhoneViewer`, `ViewerLook`, `InOrder`, `BarsRoom`),
-  fayllar (`AppFiles`, `FavCopies`, `LookUp`, `SentFiles`), ombor (`StoreHost`, `Install`), umumiy (`Journal`, `I18n`, `Back33`).
+  fayllar (`AppFiles`, `FavCopies`, `LookUp`, `SentFiles`; HEIC: `PhonePhotos`, `HeicDecoder`; sahifa soʻraydigan manzillar: `Route`), ombor (`StoreHost`, `Install`), umumiy (`Journal`, `I18n`, `Back33`).
 - **Sozlamalar va til oynasi alohida modul emas.** Uchala ekranning modeli, ombori va telefon bilan aloqasi bitta (`HomeModel`, `HomeStore`,
   `HomeHost`). Modul koʻpaysa, sozlash ishi koʻpayadi, chegara esa paydo boʻlmaydi.
 - **`core/data` boʻlinmagan.** U kichik, Room sxemasining papkasi esa sinfning toʻliq nomidan yasaladi.
