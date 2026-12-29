@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,7 +36,7 @@ class ViewerPanels(context: Context, private val viewer: Viewer<*>, all: Boolean
     private val room = BarRoom(viewer)
 
     val top: View? = if (all) view(context) { state, lang -> ViewerTop(state, lang, viewer, room = room) } else null
-    val bottom: View = view(context) { state, lang -> ViewerBottom(state, lang, viewer, bars = all) }
+    val bottom: View = view(context) { state, lang -> ViewerBottom(state, lang, viewer, bars = all, room = room) }
 
     private fun view(context: Context, bars: @Composable (ViewerState, Lang) -> Unit) = ComposeView(context).apply {
         setContent {
@@ -46,6 +48,9 @@ class ViewerPanels(context: Context, private val viewer: Viewer<*>, all: Boolean
 
     /** What [Viewer.Screen.show] is told. */
     fun show(state: ViewerState) { shown.value = state }
+
+    /** A finger was put down there, in pixels of the window, on whatever. */
+    fun fingerAt(x: Float, y: Float) = room.fingerAt(x, y)
 
     /** [dark] null: as the phone is. [textScale]: `TextSetting.used`, which may have been chosen in Settings; null: the view's own. */
     fun look(lang: Lang, dark: Boolean?, textScale: Float?) {
@@ -65,4 +70,19 @@ class BarRoom(private val viewer: Viewer<*>) {
     var find: Float
         get() = room.find.toFloat()
         set(value) { room = room.copy(find = value.toDouble()) }
+    /** Each document begins with 0: under a text it is another bar than under a workbook. */
+    var foot: Float
+        get() = room.foot.toFloat()
+        set(value) { room = room.copy(foot = value.toDouble()) }
+    /** What the reading buttons are higher than one line of them, which is all they have at the normal text size. */
+    var read: Float
+        get() = room.read.toFloat()
+        set(value) { room = room.copy(read = value.toDouble()) }
+    /** Where the reading buttons are, in pixels of the window; null: they are not there. The page does not need it. */
+    internal var reading: Rect? = null
+
+    /**
+     * A finger beside the open sizes of the reading view closes them, before the page has heard of it. On them it does not, nor on "Aa": its tap closes them itself, and would open them again.
+     */
+    fun fingerAt(x: Float, y: Float) { if (viewer.state.hasSizes && reading?.contains(Offset(x, y)) != true) viewer.touched() }
 }

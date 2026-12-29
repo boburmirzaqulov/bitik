@@ -110,7 +110,7 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
         if (all) {
             val full = state.facts?.isFull == true
             if (screen.immersive != full) { screen.immersive = full; screen.applyImmersive() }
-            if (was.find != null && state.find == null) findIsOver()
+            if (was.find != null && state.find == null) leaveField()
         }
         // a window lies over the home page too, and a toast is counted from when it is seen
         panels?.show(if (isSeen) state else state.copy(window = null, toast = null))
@@ -210,7 +210,12 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
     private fun lang() = Lang.ofCode(I18n.lang(screen)) ?: Lang.UZ
     override fun look() { panels?.look(lang(), screen.night(), TextSizes.of(screen).used) }
 
-    override fun touch(e: MotionEvent) { if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN) bottom?.secondFinger() }
+    override fun touch(e: MotionEvent) {
+        val isSecond = e.actionMasked == MotionEvent.ACTION_POINTER_DOWN
+        if (isSecond) bottom?.secondFinger()
+        // here every finger is seen, also one on the page's text or in the bar above; the page would tell of a tap 320 ms later, and of a drag never
+        if (isSecond || e.actionMasked == MotionEvent.ACTION_DOWN) panels?.fingerAt(e.getX(e.actionIndex), e.getY(e.actionIndex))
+    }
 
     // ---------------------------------------------------------------- the keyboard
 
@@ -219,8 +224,9 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
     /** Not before both have happened: the page has given the cell the focus, and the window of the document has it again. Then once the main thread is free: Android tells the keyboard whom it serves in between. */
     override fun windowIsBack() { if (wantsKeyboard && root.hasWindowFocus()) { wantsKeyboard = false; root.post(screen.host::typeInPage) } }
 
-    private fun findIsOver() {
-        // the field is gone from the bar with the next frame, and Android does not always take the keyboard away with it
+    /** The find bar is closed, or something else in the bars is used. */
+    private fun leaveField() {
+        // Android does not always take the keyboard away with the field, or with its focus
         (screen.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(root.windowToken, 0)
         if (isSeen) screen.host.focusPage()          // + and − go to the document again
     }
@@ -229,6 +235,8 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
 
     override fun tell(d: Long, command: Command) {
         val script = command.script(d)
+        // a tap on the page's own bar at the bottom took the focus from the find field, and with it the keyboard, which covers half of what was asked for
+        if ((command is Command.FootTap || command is Command.Sheet) && viewer.state.isTyping) leaveField()
         if (command == Command.About) { screen.host.page.ask(script) { viewer.about(d, it) }; return }
         if (command is Command.Answer && command.answer == Ask.Answer.EDIT) { screen.host.page.ask(script) { if (it == "true") { wantsKeyboard = true; windowIsBack() } }; return }
         screen.host.page.tell(script)
@@ -238,9 +246,19 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
     override fun share(file: AppFiles.FileRef) = screen.share(file)
     override fun openWith(file: AppFiles.FileRef) = screen.openWith(file)
     override fun landscape(on: Boolean) { screen.requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
-    override fun night(on: Boolean) = WORK.execute {
-        try { if (!LibraryEdits(StoreHost.library(screen)).set(WebSetting.NIGHT_READING, if (on) "1" else "0")) Journal.note("viewer.night", "not kept", "") }
-        catch (e: Exception) { Journal.note("viewer.night", e.javaClass.name, "") }
+    /**
+     * The page hears of a setting from the store ([uz.bitik.data.LibraryStore.onChange]), but only once the lists have moved there. Until then (a slow disk, a database that cannot be read) the
+     * setting would be kept here and nothing would be seen of it. So the page is asked instead: it keeps the setting itself, as before there was a store, and passes it on.
+     */
+    override fun night(on: Boolean) {
+        val d = viewer.state.d
+        WORK.execute {
+            try {
+                val library = StoreHost.library(screen)
+                if (!library.library.value.moved) root.post { tell(d, Command.Night(on)) }
+                else if (!LibraryEdits(library).set(WebSetting.NIGHT_READING, if (on) "1" else "0")) Journal.note("viewer.night", "not kept", "")
+            } catch (e: Exception) { Journal.note("viewer.night", e.javaClass.name, "") }
+        }
     }
     override fun back() { screen.handleBack() }
     override fun odd(what: Odd) { Journal.note("viewer", "odd ${what.name.lowercase()}", ""); Log.i("Bitik", "viewer: odd ${what.name.lowercase()}") }

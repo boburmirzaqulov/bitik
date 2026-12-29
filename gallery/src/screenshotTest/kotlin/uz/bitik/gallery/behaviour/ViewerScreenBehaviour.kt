@@ -26,6 +26,7 @@ import uz.bitik.rules.viewer.Viewer
 import uz.bitik.rules.viewer.ViewerFacts
 import uz.bitik.rules.viewer.ViewerState
 import uz.bitik.rules.viewer.saidOf
+import uz.bitik.viewer.BarRoom
 import uz.bitik.viewer.ViewerBottom
 import uz.bitik.viewer.ViewerTop
 
@@ -35,8 +36,11 @@ private class Watched : Viewer.Screen<String> {
     var lang by mutableStateOf(Lang.UZ)
     val told = ArrayList<String>()
     val viewer: Viewer<String> = Viewer(this)
+    val room = BarRoom(viewer)
     override fun show(state: ViewerState) { this.state = state }
-    override fun tell(d: Long, command: Command) { told += "$d ${command.what} ${command.value}" }
+    /** The room under the bars, which is said by itself and not by a tap. */
+    val rooms = ArrayList<String>()
+    override fun tell(d: Long, command: Command) { (if (command is Command.Room) rooms else told) += "$d ${command.what} ${command.value}" }
     override fun file(token: String) = token
     override fun share(file: String) { told += "share $file" }
     override fun openWith(file: String) { told += "open $file" }
@@ -57,6 +61,9 @@ private const val REST = """"token":"t","tag":"PDF","fam":"pdf","meta":["PDF"],"
 @PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerFindBehaves() = Behaves("ViewerFindBehaves") { screen, _ -> screen.search() }
 @PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerCounterBehaves() = Behaves("ViewerCounterBehaves") { screen, _ -> screen.counter() }
 @PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerWindowsBehave() = Behaves("ViewerWindowsBehave") { screen, _ -> screen.aboutAndQuestions() }
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerLowBarBehaves() = Behaves("ViewerLowBarBehaves") { screen, under -> screen.lowBar(under) }
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerReadingBehaves() = Behaves("ViewerReadingBehaves") { screen, under -> screen.reading(under) }
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerSheetsBehave() = Behaves("ViewerSheetsBehave") { screen, _ -> screen.manySheets() }
 @PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerToastBehaves() = Behaves("ViewerToastBehaves", machineTime = true) { screen, _ -> screen.toast(); screen.nextDocument() }
 
 @OptIn(ForPreviews::class)
@@ -72,8 +79,8 @@ private const val REST = """"token":"t","tag":"PDF","fam":"pdf","meta":["PDF"],"
                 CompositionLocalProvider(LocalDialogsInPlace provides true) {
                     Box(Modifier.fillMaxSize()) {
                         Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { under++ } })          // the document
-                        ViewerTop(on.state, on.lang, on.viewer)
-                        ViewerBottom(on.state, on.lang, on.viewer)
+                        ViewerTop(on.state, on.lang, on.viewer, room = on.room)
+                        ViewerBottom(on.state, on.lang, on.viewer, room = on.room)
                     }
                 }
             }
@@ -115,7 +122,7 @@ private class Hand(val on: Watched, val wrong: MutableList<String>) {
     fun Living.search() {
         // the field has the focus, a letter is searched for when the fingers rest, Enter does not wait
         viewer.openMenu(); run(400)
-        said("find", """1 find {"seq":1,"text":""}""", "1 typing true") { tap(place("Hujjatdan qidiriş")!!.center) }
+        said("find", """1 find {"seq":1,"text":""}""") { tap(place("Hujjatdan qidiriş")!!.center) }
         if (!isTyping()) wrong += "the find field has not the focus"
         said("the first letters", ms = 160) { type("so"); run(160); type("soz") }
         said("the fingers rest", """1 find {"seq":2,"text":"soz"}""", ms = 48) {}
@@ -128,7 +135,7 @@ private class Hand(val on: Watched, val wrong: MutableList<String>) {
         if (!isTyping()) wrong += "the find field has not the focus the second time"
         same("the word, for a letter to take its place", "sozl", selected())
         said("Escape still held down from something else") { key(KeyEvent.KEYCODE_ESCAPE, repeat = 1) }; same("the find bar after that", 1, find("Keyingi").size)
-        said("Escape", "1 typing false", "1 findEnd null") { key(KeyEvent.KEYCODE_ESCAPE) }
+        said("Escape", "1 findEnd null") { key(KeyEvent.KEYCODE_ESCAPE) }
         same("the find bar after Escape", 0, find("Keyingi").size)
     }
 
@@ -162,6 +169,78 @@ private class Hand(val on: Watched, val wrong: MutableList<String>) {
             tap(place("Formulasiz davom etiş")!!.center) { viewer.facts(1, facts(more = ""","ask":{"no":5,"q":"unsaved","of":"open"}""")); run(48) }
         }
         same("the question that came", 1, find("Saqlamasdan çiqiş").size); tapped("Bekor qiliş", """1 answer {"no":5,"value":"keep"}""")
+    }
+
+    /** What the page was last told of the room under the bars: top, find, foot, read. */
+    private fun room() = on.rooms.last().substringAfter("room ").let { s -> Regex("[0-9.]+").findAll(s).map { it.value.toDouble() }.toList() }
+    /** A finger as MainActivity sends it: past all bars first, then to what lies there. */
+    private fun Living.finger(at: Offset) { on.room.fingerAt(at.x, at.y); tap(at) }
+
+    fun Living.lowBar(under: () -> Int) {
+        // a text: each button says its own; the counter's place is above the bar, and beside the buttons the bar itself takes the finger
+        fun text(seg: String) = viewer.facts(2, facts("a.json", ""","foot":{"seg":[$seg]}""")).also { run(48) }
+        text("""["pretty",true],["raw",false],["wrap",false],["copy",false]""")
+        same("the choices", listOf("RadioButton Çiroyli (on)", "RadioButton Asl", "Switch Qatorni öraş"), choices().filter { "Tab " !in it })
+        tapped("Asl", """2 foot "raw""""); tapped("Qatorni öraş", """2 foot "wrap""""); tapped("Nusxa", """2 foot "copy"""")
+        text("""["pretty",false],["raw",true],["wrap",true],["copy",false]"""); tapped("Çiroyli", """2 foot "pretty"""")
+        val high = room()[2]; same("a bar of some height", true, high in 30.0..70.0)
+        val foot = 2100 - high * 2.625; viewer.page(2, 3, true); run(400)
+        val counter = place("3-sahifa, jami 12. Sahifaga ötiş"); same("the counter stands on the bar", true, counter != null && counter.bottom <= foot && counter.bottom > foot - 80)
+        var before = under(); tap(Offset(940f, 2090f)); run(400); same("a finger on the bar beside its buttons", before, under())
+        before = under(); tap(Offset(60f, foot.toFloat() - 60)); run(400); same("a finger above the bar goes to the document", before + 1, under())
+        // full screen takes the bar away, and the room that was said stays; the next document begins with another one
+        viewer.facts(2, facts("a.json", ""","full":true,"foot":{"seg":[["wrap",false],["copy",false]]}""")); run(48); same("full screen", 0, find("Nusxa").size); same("the room in full screen", high, room()[2])
+        on.rooms.clear(); viewer.facts(3, facts("b.html", ""","foot":{"seg":[["view",true],["src",false]]}""")); run(48)
+        same("the room of the next document begins at nothing", true, on.rooms.any { """"foot":0,""" in it }); same("and is said again", true, room()[2] > 30)
+        same("a web page", listOf("RadioButton Sahifa (on)", "RadioButton Kod"), choices()); tapped("Kod", """3 foot "src"""")
+        viewer.facts(3, facts("b.html", ""","foot":{"seg":[["view",false],["src",true]]}""")); run(48); tapped("Sahifa", """3 foot "view"""")
+        // a workbook
+        viewer.facts(4, facts("c.xlsx", ""","foot":{"tabs":["Yanvar","Fevral"],"at":0}""")); run(48); same("the sheets", listOf("Tab Yanvar (on)", "Tab Fevral"), choices()); tapped("Fevral", "4 tab 1")
+        viewer.facts(4, facts("c.xlsx", ""","foot":{"tabs":["Yanvar"],"at":0}""")); run(48); same("one sheet", emptyList(), choices())
+        viewer.facts(5, facts("d.pdf")); run(48); same("a document without a bar", emptyList(), choices())
+    }
+
+    fun Living.reading(under: () -> Int) {
+        fun word(size: Int = 100, preview: Int = 0, mode: String = "read", more: String = "") = viewer.facts(2, facts("a.docx", ""","read":{"mode":"$mode","size":$size,"modes":true,"busy":false,"preview":$preview}$more""")).also { run(48) }
+        word(); same("the view", listOf("RadioButton Öqiş (on)", "RadioButton Sahifa"), choices())
+        tapped("Sahifa", """2 read {"mode":"page"}"""); word(mode = "page"); tapped("Öqiş", """2 read {"mode":"read"}"""); word()
+        fun aa() = checkNotNull(place("Matn ölçami")) { "no Aa: ${buttons()}" }.center
+        // "Aa" opens the sizes and closes them, and the finger that goes down on it does not close them first
+        finger(aa()); run(400); same("the sizes", 1, find("100%").size); tapped("Kattaroq matn", """2 read {"step":1}"""); tapped("Kiçikroq matn", """2 read {"step":-1}""")
+        finger(place("100%")!!.center); run(400); same("the sizes after a finger on them", 1, find("100%").size)
+        finger(aa()); run(400); same("the sizes after Aa", 0, find("100%").size)
+        // beside them a finger closes them and is the document's all the same
+        finger(aa()); run(400); val before = under(); on.room.fingerAt(400f, 900f); run(48); same("a finger beside the sizes, while it is still down", 0, find("100%").size)
+        tap(Offset(400f, 900f)); run(400); same("it is the document's too", before + 1, under())
+        // the ends of the row of sizes
+        word(size = 150); viewer.sizes(); run(400); same("the largest", listOf("Kattaroq matn (off)"), buttons().filter { "(off)" in it }); viewer.touched(); word(size = 85); viewer.sizes(); run(400)
+        same("the smallest", listOf("Kiçikroq matn (off)"), buttons().filter { "(off)" in it }); viewer.touched(); word()
+        // two fingers on the document: the size that they reach, before the document has it
+        word(preview = 130); run(400); same("the size under the fingers", 1, find("130%").size); word(size = 130); same("and when they have let go", 1, find("130%").size); viewer.touched(); run(400); word(size = 130)
+        // away while somebody types, and in full screen
+        viewer.openFind(); run(400); if (!isTyping()) wrong += "the find field has not the focus"
+        same("the reading buttons while somebody types", emptyList(), choices()); key(KeyEvent.KEYCODE_ESCAPE); run(400); same("and after it", 2, choices().size)
+        word(more = ""","full":true"""); same("and in full screen", emptyList(), choices())
+        // with a bar under them they stand on it, and are read before it
+        word(more = ""","foot":{"tabs":["Yanvar","Fevral"],"at":0}"""); same("in the order in which they are read", listOf("RadioButton Öqiş (on)", "RadioButton Sahifa", "Tab Yanvar (on)", "Tab Fevral"), choices())
+        same("the buttons stand on the bar", true, place("Sahifa")!!.bottom < place("Yanvar")!!.top)
+    }
+
+    fun Living.manySheets() {
+        fun book(d: Long, count: Int, at: Int = 0) = viewer.facts(d, facts("a.xlsx", ""","foot":{"tabs":[${(1..count).joinToString(",") { "\"Varaq $it\"" }}],"at":$at}"""))
+        fun ms(what: () -> Unit): Long { val t = System.nanoTime(); what(); return (System.nanoTime() - t) / 1_000_000 }
+        book(2, 6); run(48); book(3, 6); val few = ms { frame() }
+        book(4, 1000); val many = ms { frame() }; book(4, 1000, 1); val other = ms { frame() }
+        System.err.println("ViewerSheetsBehave: first frame of 6 sheets $few ms, of 1000 sheets $many ms, another sheet of 1000 $other ms")
+        run(48); tapped("Varaq 3", "4 tab 2")
+        // only those in reach are there, whatever the row is drawn to; the last one is where all the others leave it
+        fun there() = choices().size
+        if (there() !in 8..60) wrong += "of a thousand tabs ${there()} are there"
+        val foot = place("Varaq 3")!!.center.y
+        repeat(8) { drag(Offset(900f, foot), Offset(60f, foot)); if (choices().none { c -> place(c.removePrefix("Tab ").removeSuffix(" (on)"))!!.let { it.left <= 60 && it.right > 0 } }) wrong += "a hole in the row after ${it + 1} times" }
+        if (find("Varaq 1").isNotEmpty() || there() !in 8..60) wrong += "after drawing it along ${there()} are there, the first one too: ${find("Varaq 1").isNotEmpty()}"
+        val seen = choices().map { it.removePrefix("Tab ").removeSuffix(" (on)") }.first { place(it)!!.left > 200 }
+        tapped(seen, "4 tab ${seen.removePrefix("Varaq ").toInt() - 1}")
     }
 
     fun Living.toast() {

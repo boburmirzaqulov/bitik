@@ -12,16 +12,23 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
@@ -29,8 +36,15 @@ import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.ParentDataModifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.CollectionInfo
+import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collectionInfo
+import androidx.compose.ui.semantics.collectionItemInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -82,6 +96,9 @@ fun HtmlFoot(page: String, code: String, showsPage: Boolean, onPage: (Boolean) -
  * Under a workbook (`.tabs`): the [names] of its sheets, of which [shown] is the one that is seen. They are as wide as their names and
  * scroll sideways. As on the web nothing scrolls by itself: a sheet that is shown again after a restart can have its tab beyond the edge.
  *
+ * A workbook may have a thousand sheets, and as many tabs take most of a second to make on a phone. So of more than [FEW_TABS] there are only those in reach ([inReach]); the row is as long
+ * as all of them, and a screen reader hears how many there are.
+ *
  * @param scroll how far the row is drawn along. One that is remembered here stays for as long as this is in the same place of the screen, also when another
  *   workbook is opened there: its row would begin where the last one was left. So the caller puts this into a `key` of the document, or gives a state that belongs to it.
  */
@@ -89,33 +106,74 @@ fun HtmlFoot(page: String, code: String, showsPage: Boolean, onPage: (Boolean) -
 fun SheetTabs(names: List<String>, shown: Int, onChoose: (Int) -> Unit, modifier: Modifier = Modifier, insets: WindowInsets = safeArea(), scroll: ScrollState = rememberScrollState()) = Foot(modifier, insets) {
     val density = LocalDensity.current
     val line = BitikTheme.hairline
-    val styles = names.indices.map { segmentStyle(it == shown) }
-    val wide = names.mapIndexed { i, it -> exactWidth(it, styles[i]) + with(density) { (BitikDimens.Viewer.sheetTabPaddingH + line).toPx() * 2 } }
+    val measurer = rememberTextMeasurer(cacheSize = 1)          // one for all names, other than exactWidth
+    fun wide(name: String, on: Boolean) = measurer.measure(name, segmentStyle(on), density = density).getHorizontalPosition(name.length, true) + with(density) { (BitikDimens.Viewer.sheetTabPaddingH + line).toPx() * 2 }
+    val plain = remember(names, measurer, density, line) { names.map { wide(it, false) } }
+    val wide = remember(plain, shown) { plain.mapIndexed { i, it -> if (i == shown) wide(names[i], true) else it } }
     val letters = letterHeight(BitikType.small)
     val high = with(density) { footHigh(letters + (BitikDimens.Viewer.sheetTabPaddingV + line).toPx() * 2, TAB_LEAST) }
     val at = remember { SubPixel() }
     val places = remember(names.size) { List(names.size) { SubPixel() } }
+    // the one that the keys are on stays, wherever the row is drawn: with it the focus would go
+    var held by remember(names.size) { mutableIntStateOf(-1) }
+    val reach = inReach(wide, scroll)
+    val there = remember(names.size, reach, held) { names.indices.filter { it in reach || it == held } }
     Layout(
-        { names.forEachIndexed { i, it -> Tab(it, i == shown, styles[i], places[i]) { onChoose(i) } } },
-        Modifier.then(FootPart(Float.NaN, high, at)).clipToBounds().horizontalScroll(scroll).selectableGroup(),
-        remember(wide, high, letters, places) { TabsLayout(wide, high, letters, at, places) },
+        {
+            there.forEach { i ->
+                key(i) {
+                    val modifier = Modifier.onFocusChanged { if (it.isFocused) held = i else if (held == i) held = -1 }.semantics { collectionItemInfo = CollectionItemInfo(0, 1, i, 1) }
+                    Tab(names[i], i == shown, segmentStyle(i == shown), places[i], modifier) { onChoose(i) }
+                }
+            }
+        },
+        Modifier.then(FootPart(Float.NaN, high, at)).clipToBounds().horizontalScroll(scroll).selectableGroup().semantics { collectionInfo = CollectionInfo(1, names.size) },
+        remember(wide, high, letters, places, there) { TabsLayout(wide, there, high, letters, at, places) },
     )
+}
+
+/** So many tabs are simply all there. */
+private const val FEW_TABS = 40
+
+/**
+ * The tabs that can be seen and those that a finger or a key can bring in before the next frame: one width of the row before what is seen, and one behind it. It changes when the row was drawn
+ * along by its width, not with every pixel.
+ */
+@Composable
+private fun inReach(wide: List<Float>, scroll: ScrollState): IntRange {
+    if (wide.size <= FEW_TABS) return wide.indices
+    val gap = with(LocalDensity.current) { BitikSpace.gap4.toPx() }
+    val window = LocalWindowInfo.current.containerSize.width          // the row does not know its own width before the first frame
+    val reach by remember(wide, scroll, gap, window) {
+        val ends = FloatArray(wide.size)
+        wide.foldIndexed(0f) { i, x, it -> ends[i] = x + it; x + it + gap }
+        derivedStateOf {
+            val view = max(scroll.viewportSize, window).coerceAtLeast(1)
+            val from = (scroll.value / view - 1) * view.toFloat()
+            val first = ends.indexOfFirst { it >= from }
+            var last = first
+            while (last < wide.lastIndex && ends[last] + gap < from + 4 * view) last++
+            first..last
+        }
+    }
+    return reach
 }
 
 /** `.tabs button` */
 @Composable
-private fun Tab(name: String, shown: Boolean, style: TextStyle, at: SubPixel, onClick: () -> Unit) {
+private fun Tab(name: String, shown: Boolean, style: TextStyle, at: SubPixel, modifier: Modifier, onClick: () -> Unit) {
     val colors = BitikTheme.colors
     val shape = BitikTheme.shapes.sheetTab
     val line = BitikTheme.hairline
     Words(
         name, style, if (shown) colors.accent else colors.ink, at,
-        Modifier.focusRing(shape).selectable(shown, null, BitikPress.none, role = Role.Tab, onClick = onClick)
+        modifier.focusRing(shape).selectable(shown, null, BitikPress.none, role = Role.Tab, onClick = onClick)
             .backgroundInBorder(if (shown) colors.accentSoft else colors.chrome, line, shape).border(line, if (shown) colors.accent else colors.line, shape),
     )
 }
 
-private class TabsLayout(private val wide: List<Float>, private val high: Float, private val letters: Int, private val at: SubPixel, private val places: List<SubPixel>) : FillsWidth() {
+/** @param there which of the tabs the things are that are laid out; [wide] has all of them */
+private class TabsLayout(private val wide: List<Float>, private val there: List<Int>, private val high: Float, private val letters: Int, private val at: SubPixel, private val places: List<SubPixel>) : FillsWidth() {
     private fun Density.all() = wide.sum() + (wide.size - 1).coerceAtLeast(0) * BitikSpace.gap4.toPx()
     override fun Density.wide(things: List<IntrinsicMeasurable>, each: (IntrinsicMeasurable) -> Int): Float = all()
 
@@ -123,15 +181,14 @@ private class TabsLayout(private val wide: List<Float>, private val high: Float,
         val side = (BitikDimens.Viewer.sheetTabPaddingH + cssBorder(BitikDimens.hairline)).toPx()
         val height = constraints.minHeight.takeIf { it > 0 } ?: high.roundToInt()
         var x = at.x
-        val lefts = IntArray(wide.size)
-        val tabs = measurables.mapIndexed { i, it ->
-            lefts[i] = x.roundToInt()
-            places[i].set(x + side, lefts[i], at.y + (high - letters) / 2, 0)
-            val right = (x + wide[i]).roundToInt()
-            x += wide[i] + BitikSpace.gap4.toPx()
-            it.measure(Constraints.fixed(right - lefts[i], height))
+        val begins = FloatArray(wide.size) { i -> x.also { x += wide[i] + BitikSpace.gap4.toPx() } }
+        val tabs = measurables.mapIndexed { k, it ->
+            val i = there[k]
+            val left = begins[i].roundToInt()
+            places[i].set(begins[i] + side, left, at.y + (high - letters) / 2, 0)
+            left to it.measure(Constraints.fixed((begins[i] + wide[i]).roundToInt() - left, height))
         }
-        return layout(max(constraints.minWidth, all().roundToInt()), height) { tabs.forEachIndexed { i, it -> it.placeRelative(lefts[i], 0) } }
+        return layout(max(constraints.minWidth, all().roundToInt()), height) { tabs.forEach { (left, it) -> it.placeRelative(left, 0) } }
     }
 }
 
@@ -225,7 +282,8 @@ private fun Foot(modifier: Modifier, insets: WindowInsets, content: @Composable 
     val colors = BitikTheme.colors
     val (left, right) = gutters(insets)
     val hairline = BitikTheme.hairline
-    Layout(content, modifier.fillMaxWidth().background(colors.chrome).lineAbove(hairline, colors.line), remember(left, right, hairline) { FootLayout(left, right, hairline) })
+    // a finger beside the buttons does not go through to the document
+    Layout(content, modifier.fillMaxWidth().pointerInput(Unit) { }.background(colors.chrome).lineAbove(hairline, colors.line), remember(left, right, hairline) { FootLayout(left, right, hairline) })
 }
 
 /**

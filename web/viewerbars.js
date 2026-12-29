@@ -6,9 +6,6 @@
    Each document has a number, me.no: what is said names it, and what comes back for another one does nothing. */
 (function(){
 'use strict';
-/* The bar at the bottom and the reading buttons become native later than the rest (step 3.7), and nativeViewer() does not tell which of the two it is. Both sides are in one package, so it is
-   said here. false: they are the page's own also with "all". */
-const LOW_IS_NATIVE = false;
 const MAX = { name: 300, title: 300, tag: 5, token: 300, sheet: 100, sheets: 1000, piece: 100, meta: 12, values: 4, value: 300, pages: 1e6, about: 40, aboutName: 100, aboutValue: 300 };
 const ROWS = ['find', 'rot', 'land', 'night', 'fav', 'name', 'save'];          // those that the page speaks for
 const HOLD_MS = 400, PAGE_MS = 300, FRAME_MS = 250;
@@ -22,7 +19,7 @@ const cutVars = vars => Object.fromEntries(Object.entries(vars || {}).slice(0, M
 window.BitikViewerBars = function(native, page){
   let mode = ''; try { mode = native && native.nativeViewer ? native.nativeViewer() : ''; } catch (e) { page.log('bridge.nativeViewer', e); }
   if (mode !== 'all' && mode !== 'parts') return null;
-  const all = mode === 'all', low = all && LOW_IS_NATIVE, viewer = document.getElementById('viewer'), part = s => viewer.querySelector(s);
+  const all = mode === 'all', viewer = document.getElementById('viewer'), part = s => viewer.querySelector(s);
   const call = (method, ...args) => { try { native[method](...args); } catch (e) { page.log('bridge.' + method, e); } };
 
   /* ---------- the document ---------- */
@@ -65,7 +62,7 @@ window.BitikViewerBars = function(native, page){
      Whoever makes a strip appear calls fit() in the same step. The observer is there for what nobody thought of: a height that is changed while it reports makes Chromium throw "ResizeObserver
      loop…" at the window, and the user's journal of errors gets it. For the same reason a strip whose bar was measured has its height written down also when it is right: then a long
      number of finds or a turned phone does not change it, and the native side says what its bar has become. */
-  const strips = [['top', part('.v-top')], ['find', part('.findbar')], ...(low ? [['foot', part('.vfoot')]] : [])];
+  const strips = [['top', part('.v-top')], ['find', part('.findbar')], ['foot', part('.vfoot')]];
   let room = {};
   function fit(){
     const photo = viewer.classList.contains('photo'), todo = [];          // over a photo the bar takes no room
@@ -74,13 +71,12 @@ window.BitikViewerBars = function(native, page){
       if (Math.abs(h - room[id]) > 1) todo.push([el, room[id]]); else if (!el.style.height) el.style.height = h + 'px';
     }
     if (todo.length) page.keepPlace(() => { for (const [el, h] of todo) el.style.height = h + 'px'; }, true);
-    if (!low) return;
     const me = page.doc(), end = me && me.read && part('#vbody > .zwrap'), more = end && room.read > 0 ? room.read + 'px' : '';          // the last line can be read above the reading buttons
     if (end && end.style.marginBottom !== more) end.style.marginBottom = more;
   }
   if (all) {
     const css = document.createElement('style');
-    css.textContent = '#viewer>.v-top,#viewer>.findbar' + (low ? ',#viewer>.vfoot' : '') + '{visibility:hidden}#viewer.typing>.rdbar' + (low ? ',#viewer>.rdbar' : '') + '{display:none}';
+    css.textContent = '#viewer>.v-top,#viewer>.findbar,#viewer>.vfoot{visibility:hidden}#viewer>.rdbar{display:none}';
     document.head.appendChild(css);
     const ro = new ResizeObserver(fit); for (const [, el] of strips) ro.observe(el);
     // letters of another size: the strips have the height that the CSS gives them now, but for a bar that was measured. When that has changed too, the native side says so
@@ -94,6 +90,7 @@ window.BitikViewerBars = function(native, page){
     full: (me, on) => page.setFull(!!on),
     page: (me, n) => { if (me.goPage && n >= 1 && n <= me.pageCount) me.goPage(Math.floor(n)); },
     row: (me, id) => { if (id === 'unfav') page.unfav(me); else if (id === 'rot' || id === 'save' || id === 'edit' || id === 'find' && !all) page.row(id); },
+    night: (me, on) => page.night(!!on),
     name: (me, v) => page.name(me, v.as === 'add', String(v.text)),
     foot: (me, id) => { if (me.foot && me.foot.tap) me.foot.tap(id); },
     tab: (me, i) => { if (me.foot && me.foot.tab) me.foot.tab(i); },
@@ -108,14 +105,13 @@ window.BitikViewerBars = function(native, page){
     ...(all && {
       find: (me, v) => { seq = v.seq; page.find(String(v.text)); fit(); },
       step: (me, by) => page.step(by < 0 ? -1 : 1),
-      findEnd: () => page.findEnd(),
-      typing: (me, on) => { viewer.classList.toggle('typing', !!on); }
+      findEnd: () => page.findEnd()
     })
   };
   /* false: d is not the document that is here. "room" and "undo" are about none. */
   window.bitikViewer = (d, what, value) => {
     try {
-      if (what === 'room') { if (all && value) { room = value; fit(); } return all; }
+      if (what === 'room') { if (all && value) { room = value; if (!(room.foot > 0)) part('.vfoot').style.height = ''; fit(); } return all; }
       if (what === 'undo') { letGo(); const f = undos.get(value); undos.delete(value); if (f) f(); return !!f; }
       const me = page.doc(); if (!me || me.no !== d || !DO[what]) return false;
       if (what === 'row' || what === 'name') letGo();          // from a native window
@@ -136,14 +132,14 @@ window.BitikViewerBars = function(native, page){
     /* the page has brought strips back by itself (full screen ends) */
     fit(){ if (all) fit(); },
     /* before anything else is said of it, and at once: the native side shows the page when it hears documentIsShown */
-    opened(me){ me.no = ++count; asked = null; seq = 0; viewer.classList.remove('typing'); if (!all) held = held || []; tell(me, true); if (all) fit(); },
+    opened(me){ me.no = ++count; asked = null; seq = 0; if (!all) held = held || []; tell(me, true); if (all) fit(); },
     /* the document, or a card in its place, is on the page: it is on the screen with the next frame but one */
     drawn(me){
       changed(); if (all) fit(); if (!held) return;
       let done = false; const go = () => { if (!done && page.doc() === me) { done = true; letGo(); } };
       requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, HOLD_MS);
     },
-    closed(){ asked = null; held = null; viewer.classList.remove('typing'); },
+    closed(){ asked = null; held = null; },
     ask(me, q, of, answers, then){ asked = { me, no: ++questions, q, of, answers, then }; changed(); },
     asked: () => asked,
     askEnds(){ if (asked) { asked = null; changed(); } },

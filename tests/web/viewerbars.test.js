@@ -186,7 +186,7 @@ test('every command of viewer.tsv is carried out, and one for another document d
   await go('row'); assert.equal(await page.evaluate(() => { const r = document.querySelector('.pdfpage').getBoundingClientRect(); return r.width > r.height; }), true, 'turned');
   await go('zoom'); assert.equal(await page.evaluate(() => window.__bitikViewer.zoom()), 1); await t.tell('zoom', 1); assert.equal(await page.evaluate(() => window.__bitikViewer.zoom()), 1.25);
   assert.equal((await go('facts'))[0][1], 'kitob.pdf');
-  await go('room'); await go('typing'); assert.ok(await page.evaluate(() => document.querySelector('#viewer').classList.contains('typing')));
+  await go('room'); await go('night'); assert.equal(await page.evaluate(() => localStorage.getItem('bitik.night')), '1'); await t.tell('night', false); assert.equal(await page.evaluate(() => localStorage.getItem('bitik.night')), '0');
 
   await go('name', 0); await t.until(() => window.__said.some(x => x[0] === 'viewerSay' && x[2] === 'Tanlanganlarga qöşildi')); assert.deepEqual([(await t.facts()).title, (await t.facts()).on], ['Ijara', ['fav']]);
   await go('name', 1); assert.deepEqual([(await t.facts()).title, (await t.facts()).rows.includes('name')], ['', true]);
@@ -250,7 +250,7 @@ test('only the windows are native: the page keeps its bars, and holds a toast un
   await t.tell('row', 'find'); assert.ok(await page.isVisible('#findIn')); await page.fill('#findIn', 'salom'); await page.waitForTimeout(400); assert.deepEqual(await t.said('viewerFound'), []); await page.keyboard.press('Escape'); assert.ok(await page.isHidden('#findBar'));
   assert.deepEqual((await t.said('viewerKey')).map(x => x[2]), ['menu', 'page'], 'this Escape has closed the find bar and is not Back');
   await page.keyboard.press('Control+f'); assert.ok(await page.isVisible('#findIn')); await page.keyboard.press('Escape');
-  for (const [w, v] of [['find', { seq: 1, text: 'a' }], ['typing', true], ['step', 1], ['findEnd', null], ['room', { top: 90, find: 90, foot: 0, read: 0 }]]) assert.equal(await t.tell(w, v), false, w);
+  for (const [w, v] of [['find', { seq: 1, text: 'a' }], ['step', 1], ['findEnd', null], ['room', { top: 90, find: 90, foot: 0, read: 0 }]]) assert.equal(await t.tell(w, v), false, w);
   assert.ok(await page.isHidden('#findBar')); assert.ok(await page.evaluate(() => document.querySelector('.v-top').offsetHeight < 80));
   // full screen: the native side is asked, for a window of its own may be open; the system bars are the page's as ever
   await t.forget(); await page.mouse.click(210, 500); await t.until(() => window.__said.some(x => x[0] === 'viewerTap')); assert.deepEqual(await t.said('setImmersive'), []); await t.tell('full', true); assert.deepEqual((await t.said('setImmersive')).map(x => x[1]), [true]);
@@ -345,7 +345,7 @@ test('find: the word comes from outside, each answer has the number of the last 
   await t.tell('find', { seq: 9, text: 'bunday söz yöq' }); assert.deepEqual((await found()).pop(), [9, 'done', 0, 0]);
   // the text is another one: the page looks again by itself
   await t.open('data.json'); await t.tell('find', { seq: 10, text: '{' }); await found(); await t.forget(); await t.tell('foot', 'raw'); const again = await found(); assert.ok(again.length >= 1 && again.every(x => x[0] === 10), JSON.stringify(again));
-  await t.open('oqish.docx'); assert.equal(await page.evaluate(() => document.querySelector('#findBar').hidden), true, 'closed in a new document'); assert.ok(await page.isVisible('.rdpill')); await t.tell('typing', true); assert.ok(await page.isHidden('.rdpill')); await t.open('oqish.docx'); assert.ok(await page.isVisible('.rdpill'));
+  await t.open('oqish.docx'); assert.equal(await page.evaluate(() => document.querySelector('#findBar').hidden), true, 'closed in a new document');
   await t.forget(); await page.keyboard.press('Escape'); assert.deepEqual((await t.said('viewerKey')).map(x => x[2]), ['escape']); await t.open('skaner.pdf'); await t.tell('find', { seq: 11, text: 'a' }); await found(); assert.match((await t.said('viewerSay')).pop()[2], /skanerlangan/);
   await t.end();
 });
@@ -394,13 +394,32 @@ test('a document that was left says nothing about the next one', { timeout: 6000
   await page.evaluate(() => window.bitikBack()); await t.forget(); await page.waitForTimeout(400); assert.deepEqual(await t.said(...SAYS), []); assert.equal(await t.tell('full', true, d), false, 'closed'); await t.end();
 });
 
-test('the bar at the bottom and the reading buttons, once they are native too (LOW_IS_NATIVE)', { timeout: 60000 }, async () => {
-  const t = await start(), { page } = t, from = 'const LOW_IS_NATIVE = false;', code = fs.readFileSync(path.join(app.ASSETS, 'viewerbars.js'), 'utf8'); assert.ok(code.includes(from));
-  await t.open('data.json'); assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#vfoot')).visibility), 'visible', 'until then they are the page\'s');
-  await page.context().route('**/viewerbars.js', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: code.replace(from, from.replace('false', 'true')) })); await page.reload(); await page.waitForTimeout(500);
-  await t.open('data.json'); const h = () => page.evaluate(() => [getComputedStyle(document.querySelector('#vfoot')).visibility, document.querySelector('#vfoot').getBoundingClientRect().height]), [v, was] = await h(); assert.equal(v, 'hidden'); assert.ok(was > 30);
-  await t.tell('room', { top: 0, find: 0, foot: was + 30, read: 24 }, 0); assert.deepEqual(await h(), ['hidden', was + 30]);
-  await t.open('oqish.docx'); await page.waitForTimeout(300); assert.ok(await page.isHidden('.rdpill')); assert.equal(await page.evaluate(() => document.querySelector('#vbody > .zwrap').style.marginBottom), '24px'); await page.context().close();
+test('the bar at the bottom and the reading buttons are native too: the page leaves them their room and shows none of its own', { timeout: 60000 }, async () => {
+  const t = await start("'all'", { seed: ERRORS }), { page } = t, foot = () => page.evaluate(() => { const f = document.querySelector('#vfoot'); return [getComputedStyle(f).visibility, f.getBoundingClientRect().height]; });
+  const room = (foot, read = 0) => t.tell('room', { top: 0, find: 0, foot, read }, 0), end = () => page.evaluate(() => document.querySelector('#vbody > .zwrap').style.marginBottom);
+  await t.open('data.json'); const [seen, own] = await foot(); assert.equal(seen, 'hidden'); assert.ok(own > 30);
+  await room(own + .8); assert.equal((await foot())[1], own, 'less than a pixel is not worth a movement'); await room(own + 30); assert.deepEqual(await foot(), ['hidden', own + 30]);
+  // the next document begins without it: under a workbook there is another bar, and until that one is measured the height is the page's own
+  await room(0); await t.give('ikki.xlsx', book('A', 'B')); const [, tabs] = await foot(); assert.ok(tabs > 30 && tabs < own + 20, `${tabs}, and ${own} under a text`);
+  await room(tabs + 9); assert.equal((await foot())[1], tabs + 9); await room(0); assert.equal((await foot())[1], tabs, 'nothing is left of what was said before');
+  await t.give('bitta.xlsx', book('A')); await room(tabs + 9); assert.equal((await foot())[1], 0, 'one sheet: no bar and no room');
+  await room(0, 24); await t.open('oqish.docx'); await page.waitForTimeout(300); assert.ok(await page.isHidden('.rdpill')); assert.equal(await end(), '24px'); await room(0, 0); assert.equal(await end(), '');
+  await quiet(t, 'the journal'); await t.end();
+});
+
+test('a file from another app has the bar at the bottom and the reading buttons of the page', { timeout: 60000 }, async () => {
+  const t = await start("'parts'"), { page } = t; await t.open('data.json'); await page.click('#vfoot [data-m="raw"]'); assert.deepEqual((await t.facts()).foot.seg[1], ['raw', true]);
+  const own = await height(t, '#vfoot'); assert.equal(await t.tell('room', { top: 90, find: 90, foot: 90, read: 90 }, 0), false); assert.equal(await height(t, '#vfoot'), own);
+  await t.open('oqish.docx'); await page.click('.rdaa'); assert.ok(await page.isVisible('#rdSize')); await t.end();
+});
+
+test('night reading while the page keeps the settings itself: the command does what its own switch did', { timeout: 60000 }, async () => {
+  for (const answer of ["'all'", "'parts'"]) {
+    const t = await start(answer, { seed: "localStorage.setItem('bitik.theme', 'dark');" }), { page } = t, isNight = () => page.evaluate(() => document.querySelector('#viewer').classList.contains('night'));
+    await t.open('qidiruv.docx'); assert.ok((await t.facts()).rows.includes('night')); assert.equal(await isNight(), false);
+    await t.tell('night', true); assert.equal(await isNight(), true); assert.deepEqual((await t.facts()).on, ['night'], 'the switch in the native menu follows');
+    await t.tell('night', false); assert.equal(await isNight(), false); assert.deepEqual((await t.facts()).on, []); await t.end();
+  }
 });
 
 test('a name does not turn the direction of writing, and the file keeps it', { timeout: 60000 }, async () => {

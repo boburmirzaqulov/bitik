@@ -13,12 +13,16 @@
 # For the page:
 # - d: a number of its own for each document that is opened, also when it goes back to an archive. It begins at Date.now() when the page starts and then goes up by one.
 #   The first facts of a document are sent at once and before documentIsShown(), not in a frame callback. Later ones when something has changed, once in a frame at most.
-# - A new document begins with full screen as it is, find closed and typing false. The commands of the one before are refused: bitikViewer returns false when d is not the document
+# - A new document begins with full screen as it is, find closed. The commands of the one before are refused: bitikViewer returns false when d is not the document
 #   that is shown. "room" and "undo" come with d 0 and are always taken.
-# - room: how high each bar is, in CSS pixels. 0: it has not been drawn yet, and the page keeps to the height that its own CSS gives the strip. A bar that is away keeps the height it had.
+# - room: how high each bar is, in CSS pixels. 0: it has not been drawn yet, and the page keeps to the height that its own CSS gives the strip. A bar that is away keeps the height it had;
+#   foot begins at 0 with each document, for the bar at the bottom is another one under a text than under a workbook. read: what the reading buttons are higher than one line of them; the end of
+#   the document gets so much more room.
 # - meta: a piece is [key of the dictionary, {values}], or plain text if it is the same in every language: "PDF", "Word", "Excel", "PowerPoint", "JSON", sizes, encodings, 4000 × 3000. A key that
 #   is not in the dictionary is left out. A number goes in as a number; one that today's page writes with spaces goes in as text: only the lines of a text
 #   file are (12 345), the rows of a sheet are not (12345). The browser test holds the page to it that every key it sends, here and in viewerSay, is in the dictionary.
+# - night {true, false}: only while the page is the one that keeps the settings, because the lists have not moved to the native side (the store has not answered, or cannot be read). Otherwise the
+#   native side writes the setting, and the page hears of it from the store.
 # - rows: only those that the page speaks for (ids rows). "page" follows from pages, "edit" from edit, "share" and "with" from token, "info" is always there. on: "night" and "fav".
 # - token: that of the file as it was handed over, "" for a file inside an archive. pages: 0 until the pages are there; viewerPage may come before them, with the place where the reader was. preview: the size under pinching fingers, else 0.
 # - ask {no, q, of}: no goes up by one with each question, and stays the same while it is open; null as soon as it is answered, or when the page does not need the answer any more (a save that was
@@ -28,7 +32,7 @@
 # - viewerSay(no, key, vars, action, ms, wide): every toast of the page, with a document or without one. no goes up by one and begins with the page.
 #   The words are a key and its values, never a finished sentence: "«{s}» saqlandi" with {"s":"a.xlsx"}. A key that is not in the dictionary is not shown; the journal gets a code, not the text.
 #   Where every bar is native, a toast that comes when no document is open is not shown.
-# - Where only the windows are native (OpenActivity) room, typing, find, step and findEnd never come and viewerFound is not sent; the row of the menu comes as row "find".
+# - Where only the windows are native (OpenActivity) room, find, step and findEnd never come and viewerFound is not sent; the row of the menu comes as row "find".
 #   There the page keeps a toast that is said while the document opens ("the archive is cut off") until the document is drawn (documentIsShown): it would make the native side begin
 #   Compose in the middle of the opening. Only until the user has used a native window (a command "row" or "name" for this document, or "undo"): from then on toasts go at once, first
 #   those that were kept. One with an undo is never kept: a private copy is deleted 5.5 s after the tap, and "Qaytariş" has to end before that.
@@ -113,7 +117,7 @@ tell	full	window.bitikViewer?window.bitikViewer(1700000000001,"full",true):false
 tell	find	window.bitikViewer?window.bitikViewer(1700000000001,"find",{"seq":4,"text":"\"qaror\" \u2028\\"}):false
 tell	step	window.bitikViewer?window.bitikViewer(1700000000001,"step",-1):false
 tell	findEnd	window.bitikViewer?window.bitikViewer(1700000000001,"findEnd",null):false
-tell	typing	window.bitikViewer?window.bitikViewer(1700000000001,"typing",true):false
+tell	night	window.bitikViewer?window.bitikViewer(1700000000001,"night",true):false
 tell	page	window.bitikViewer?window.bitikViewer(1700000000001,"page",12):false
 tell	row	window.bitikViewer?window.bitikViewer(1700000000001,"row","rot"):false
 tell	name	window.bitikViewer?window.bitikViewer(1700000000001,"name",{"as":"add","text":"Ijara"}):false
@@ -154,7 +158,7 @@ play	the place in a PDF is said before the number of its pages	facts 6 @pdf		d=6
 play	the place in a PDF is said before the number of its pages	facts 7 @pdf, loading		d=7 | title=qidiruv.pdf | rows=fav share with info | window=- | find=- | page=1 | full=false
 play	find	facts 5 @pdf		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
 play	find	openFind	5 find {"seq":1,"text":""}	d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=1 | page=1 | full=false
-play	find	typing true	5 typing true	d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=1 | page=1 | full=false
+play	find	typing true		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=1 | page=1 | full=false
 play	find	tapped 5		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=1 | page=1 | full=false
 play	find	type qaror		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=1 | page=1 | full=false
 play	find	search	5 find {"seq":2,"text":"qaror"}	d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=2 | page=1 | full=false
@@ -165,7 +169,7 @@ play	find	enter	5 step 1	d=5 | title=qidiruv.pdf | rows=find page rot fav share 
 play	find	found 5 2 done 2 4		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=2 done 2/4 | page=1 | full=false
 play	find	found 5 2 done 1 1		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=2 done 1/1 | page=1 | full=false
 play	find	enter	5 step 1	d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=2 done 1/1 | page=1 | full=false
-play	find	back	5 typing false; 5 findEnd null	d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
+play	find	back	5 findEnd null	d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
 play	find	found 5 2 done 3 4		d=5 | title=qidiruv.pdf | rows=find page rot fav share with info | window=- | find=- | page=1 | full=false
 play	find	facts 6 @docx		d=6 | title=Ijara | rows=find land night fav name share with edit info | window=- | find=- | page=1 | full=false
 play	find	openFind	6 find {"seq":3,"text":"qaror"}	d=6 | title=Ijara | rows=find land night fav name share with edit info | window=- | find=3 | page=1 | full=false

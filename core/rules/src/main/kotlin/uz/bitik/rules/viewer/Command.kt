@@ -12,10 +12,11 @@ sealed class Command(val what: String, val value: String = "null") {
     data class Find(val seq: Int, val text: String) : Command("find", """{"seq":$seq,"text":${Json.quote(text)}}""")
     data class Step(val by: Int) : Command("step", "$by")
     data object FindEnd : Command("findEnd")
-    data class Typing(val on: Boolean) : Command("typing", "$on")
     data class Page(val no: Int) : Command("page", "$no")
     /** "rot", "save", "edit", "unfav"; "find" where the page has its own find bar. */
     data class Row(val id: String) : Command("row", Json.quote(id))
+    /** "Tungi öqiş", while the lists have not moved to this side: the page is the one that keeps the setting then, and hears of no change that is made here. */
+    data class Night(val on: Boolean) : Command("night", "$on")
     data class Name(val adds: Boolean, val text: String) : Command("name", """{"as":"${if (adds) "add" else "rename"}","text":${Json.quote(text)}}""")
     data class FootTap(val button: FootButton) : Command("foot", Json.quote(button.id))
     data class Sheet(val at: Int) : Command("tab", "$at")
