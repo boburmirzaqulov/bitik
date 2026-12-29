@@ -436,6 +436,8 @@ public class MainActivity extends ComponentActivity {
 
     /* ---------------- what WebHost and Bridge tell of the page ---------------- */
 
+    boolean isOnEditor() { return onEditor; }
+
     void pageStarted(String url) {
         shown = null;                  // a new page shows no document until it reports one
         onEditor = WebHost.isEditorUrl(url);

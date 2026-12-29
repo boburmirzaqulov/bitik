@@ -49,11 +49,14 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
 
     // ---------------------------------------------------------------- the page speaks
 
-    private fun heard(from: PageQueue.Page, what: () -> Unit) = order.say { if (screen.host.page.isCurrent(from)) what() }
+    /** The WebView is the one of now, and it is not on its way to the editor: Android says that a page begins when it is asked for, and until it comes the document's page goes on speaking.
+     *  Its facts would be taken for those of a new document, and the bars would stand over the editor. */
+    private fun counts(from: PageQueue.Page) = screen.host.page.isCurrent(from) && !screen.isOnEditor
+    private fun heard(from: PageQueue.Page, what: () -> Unit) = order.say { if (counts(from)) what() }
 
     override fun facts(from: PageQueue.Page, d: Long, json: String?) {
         val facts = json?.let(ViewerFacts::read)          // here, on the page's own thread: a large workbook has a lot to say
-        order.newest { if (screen.host.page.isCurrent(from)) atOnce { viewer.facts(d, facts) } }
+        order.newest { if (counts(from)) atOnce { viewer.facts(d, facts) } }
     }
     override fun page(from: PageQueue.Page, d: Long, no: Int, moving: Boolean) = heard(from) { viewer.page(d, no, moving) }
     override fun found(from: PageQueue.Page, d: Long, seq: Int, state: String?, at: Int, all: Int) = heard(from) { viewer.found(d, seq, state.orEmpty(), at, all) }
