@@ -252,10 +252,12 @@ scenario('the reading view: its buttons, the sizes, and a finger beside them tha
 });
 
 const EDITOR = () => ui('Word fayli sifatida saqlaş (Ctrl+S)');
-/** Back from the editor to what comes after it. The keyboard takes the first one, where there is one. */
+/** Back from the editor to what comes after it: once, or twice where the keyboard is there to take the first one. */
 async function leaveEditor(what, there) {
   await d.waitScreen('the editor, without anything of the viewer', s => s.has(EDITOR()) && !s.has(ui('Öqiş')) && !hasBar(s));
-  for (let i = 0; i < 2; i++) { d.back(); await d.sleep(1500); if (!(await d.waitScreen(what + ', or still the editor', s => there(s) || s.has(EDITOR()))).has(EDITOR())) break; }
+  await d.sleep(1500);
+  if ((await d.waitScreen('the editor', s => s.has(EDITOR()))).keyboard) { d.back(); await d.waitScreen('the editor without the keyboard', s => s.has(EDITOR()) && !s.keyboard); }
+  d.back();
   return d.waitScreen(what, there);
 }
 
@@ -270,6 +272,11 @@ scenario('into the editor and back to the home page: nothing of the bars is left
   assert.equal(all(s, ui('Öqiş')).length, 1, 'the reading buttons are there once');
   await p.tapOn('the reading buttons', ui('Matn ölçami'));
   await d.waitScreen('and they work', s => s.has('100%'));
+  await p.tapOn('the open sizes', ui('Matn ölçami'));
+  await d.waitScreen('the sizes closed', s => shown(s) && !s.has('100%'));
+  // once more: neither document was touched, and WebView.goBack() would leave out the second and lead to the editor of the first
+  await p.tapOn('the button in the native bar', ui('Tahrirlaş'));
+  await leaveEditor('the home page again', s => p.isHome(s) && !hasBar(s));
 });
 
 scenario('a file from another app, into the editor from the native menu: Back leads to the file, and then to that app', async () => {
