@@ -142,7 +142,7 @@ final class AppFiles extends ContextWrapper {
     void photosOnlyFor(String token) { photos.keepOnly(token); }
 
     /** /__file/&lt;token&gt;/photo: a HEIC as a JPEG, for a page that could not read the file itself. Not the file: sharing, saving and other apps get that one.
-     *  Called on a loader thread of the WebView's, of which each request has its own, so it may wait for the decoder here. 415: this phone cannot either. */
+     *  Called on a loader thread of the WebView's, of which each request has its own, so it may wait here, for as long as PhonePhotos lets it. 415: this phone cannot either. */
     WebResourceResponse servePhoto(String token) {
         FileRef f = get(token);
         Map<String, String> h = new HashMap<>();
@@ -150,8 +150,8 @@ final class AppFiles extends ContextWrapper {
         h.put("Content-Security-Policy", "sandbox");
         h.put("X-Content-Type-Options", "nosniff");
         try {
-            if (f != null && Build.VERSION.SDK_INT >= 28 && isHeif(f.uri)) {
-                PhonePhotos.Photo p = photos.open(token, isLeft -> HeicDecoder.decode(this, f.uri, isLeft));
+            if (f != null && Build.VERSION.SDK_INT >= 28) {
+                PhonePhotos.Photo p = photos.open(token, HeicDecoder.source(this, f.uri), (file, isLeft) -> HeicDecoder.decode(this, file, isLeft));
                 if (p != null) {
                     h.put("X-Photo-Size", p.width + "x" + p.height);          // of the original: the JPEG of a very large one has fewer pixels
                     return new WebResourceResponse("image/jpeg", null, 200, "OK", h, p.stream);
@@ -161,16 +161,6 @@ final class AppFiles extends ContextWrapper {
             Journal.log("photo", e);
         }
         return new WebResourceResponse("text/plain", "UTF-8", 415, "Unsupported Media Type", h, new ByteArrayInputStream(new byte[0]));
-    }
-
-    private boolean isHeif(Uri uri) throws IOException {
-        byte[] head = new byte[256];
-        int n = 0;
-        try (InputStream in = getContentResolver().openInputStream(uri)) {
-            int k;
-            while (in != null && n < head.length && (k = in.read(head, n, head.length - n)) > 0) n += k;
-        }
-        return PhonePhotos.isHeif(head, n);
     }
 
     private static final class Limited extends FilterInputStream {

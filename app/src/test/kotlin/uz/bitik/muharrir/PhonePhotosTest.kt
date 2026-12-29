@@ -9,10 +9,12 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import java.util.function.BooleanSupplier
 import kotlin.concurrent.thread
 
 /** A HEIC on its way to the page: whole or an error, one at a time, and nothing of it left when nobody wants it any more. The decoder here is a stand-in. */
@@ -32,7 +34,31 @@ class PhonePhotosTest {
         override fun free() = isFree.countDown()
     }
 
-    private fun photos(patience: Long = 5000) = PhonePhotos(turn, patience)
+    private val heic = byteArrayOf(0, 0, 0, 24) + "ftypheic".toByteArray() + ByteArray(4) + "mif1heic".toByteArray() + ByteArray(200_000) { it.toByte() }
+    private val readers = Semaphore(2)
+
+    private open class Bytes(val bytes: ByteArray) : Source {
+        val isCancelled = CountDownLatch(1)
+        override fun open(): InputStream? = bytes.inputStream()
+        override fun cancel() = isCancelled.countDown()
+    }
+    /** An app that gives [first] of the file, or does not even open it, and then nothing until the test ends. */
+    private inner class Hangs(val first: Int?) : Bytes(heic) {
+        val hangs = CountDownLatch(1)
+        val end = CountDownLatch(1)
+        override fun open(): InputStream? {
+            if (first == null) { hang(); return null }
+            return object : InputStream() {
+                var at = 0
+                override fun read() = throw AssertionError("byte by byte")
+                override fun read(b: ByteArray, off: Int, len: Int): Int { if (at == first) { hang(); return -1 }; at = first; heic.copyInto(b, off, 0, first); return first }
+            }
+        }
+        private fun hang() { hangs.countDown(); end.await() }          // neither cancel nor close wakes it
+    }
+
+    private fun photos(patience: Long = 5000) = PhonePhotos(turn, patience, readers)
+    private fun PhonePhotos.open(token: String, decoder: (BooleanSupplier) -> Unpacked?) = open(token, Bytes(heic)) { _, isLeft -> decoder(isLeft) }
     private fun Pixels.assertFree() = assertTrue("the pixels were not given back", isFree.await(5, TimeUnit.SECONDS))
     private fun assertNobodyWaits() { assertTrue("the turn was not given on", turn.tryAcquire(5, TimeUnit.SECONDS)); turn.release(); assertEquals(1, turn.availablePermits()) }
 
@@ -109,6 +135,66 @@ class PhonePhotosTest {
         old.assertFree()
         assertArrayEquals(jpeg, photo.stream.readBytes())
         new.assertFree(); assertNobodyWaits()
+    }
+
+    @Test fun `an app that never answers holds nobody up, and costs its loader thread only until the document is left`() {
+        for (source in listOf(Hangs(null), Hangs(0), Hangs(100), Hangs(5000))) {
+            val screen = photos()
+            var said: Any? = "waits"
+            val loader = thread { said = screen.open("a", source) { _, _ -> error("not the whole file") } }
+            assertTrue(source.hangs.await(5, TimeUnit.SECONDS))
+            val pixels = Pixels()          // another screen, meanwhile
+            assertArrayEquals(jpeg, photos().open("b") { pixels }!!.stream.readBytes())
+            pixels.assertFree(); assertNobodyWaits()
+            assertTrue("it waits still", loader.isAlive)
+            screen.keepOnly("")
+            loader.join(2000); assertFalse("the loader thread is not let go", loader.isAlive); assertNull(said)
+            assertTrue("the other app is not told", source.isCancelled.await(2, TimeUnit.SECONDS))
+            source.end.countDown()
+            assertTrue("the thread that read is still counted", readers.tryAcquire(2, 5, TimeUnit.SECONDS)); readers.release(2)
+        }
+    }
+
+    @Test fun `without anybody leaving, a file that does not come is given up in time, and so many of them at once are refused`() {
+        val hang = List(2) { Hangs(100) }
+        for (source in hang) assertThrows(IOException::class.java) { photos(patience = 50).open("a", source) { _, _ -> error("not the whole file") } }
+        for (source in hang) assertEquals(0L, source.isCancelled.count)
+        assertNobodyWaits()
+        assertThrows(IOException::class.java) { photos().open("b", object : Bytes(heic) { override fun open() = error("one more thread") }) { _, _ -> null } }
+        hang.forEach { it.end.countDown() }
+        assertTrue(readers.tryAcquire(2, 5, TimeUnit.SECONDS)); readers.release(2)
+        assertNull(photos().open("c") { null })
+    }
+
+    @Test fun `the decoder gets the bytes that were looked at, all of them, and nothing that is no HEIC`() {
+        var opened = 0
+        val changing = object : Bytes(heic) { override fun open() = (if (opened++ == 0) bytes else ByteArray(500)).inputStream() }
+        photos().open("a", changing) { file, _ -> assertArrayEquals(heic, ByteArray(file.remaining()).also { file.get(it) }); null }
+        assertEquals("another file may come the second time", 1, opened)
+        for (other in listOf(ByteArray(0), ByteArray(100_000), heic.copyOf(15))) assertNull(photos().open("a", Bytes(other)) { _, _ -> error("not for Android's decoder") })
+        assertNull(photos().open("a", object : Bytes(heic) { override fun open(): InputStream? = null }) { _, _ -> error("no file") })
+        assertThrows(SecurityException::class.java) { photos().open("a", object : Bytes(heic) { override fun open() = throw SecurityException() }) { _, _ -> null } }
+        assertNobodyWaits()
+    }
+
+    @Test fun `a file with more bytes than any photo is given up at the limit, and not read to its end`() {
+        class Long(val size: Int) : Bytes(heic) {
+            var given = 0
+            override fun open() = object : InputStream() {
+                override fun read() = throw AssertionError("byte by byte")
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    if (given == size) return -1
+                    if (given == 0) { heic.copyInto(b, off, 0, 1000); given = 1000; return 1000 }
+                    return minOf(len, size - given).also { given += it }
+                }
+            }
+        }
+        var got = 0
+        assertNull(photos().open("a", Long(PhonePhotos.MOST_BYTES)) { file, _ -> got = file.remaining(); null })
+        assertEquals(PhonePhotos.MOST_BYTES, got)
+        val endless = Long(Int.MAX_VALUE)
+        assertThrows(IOException::class.java) { photos().open("a", endless) { _, _ -> error("too many") } }
+        assertTrue(endless.given < PhonePhotos.MOST_BYTES + 100_000); assertNobodyWaits()
     }
 
     @Test fun `how much is unpacked is decided by the size in the header and by the memory there is`() {

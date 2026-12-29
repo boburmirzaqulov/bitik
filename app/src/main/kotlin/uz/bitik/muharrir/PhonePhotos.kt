@@ -5,6 +5,8 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
+import java.nio.ByteBuffer
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import java.util.function.BooleanSupplier
@@ -19,29 +21,103 @@ internal interface Unpacked {
     fun free()
 }
 
+/** The file, from an app that may be slow, or never answer. */
+internal interface Source {
+    /** May hang. null: there is none. */
+    @Throws(Exception::class)
+    fun open(): InputStream?
+    /** Nobody waits for it any more; called on another thread while [open] or a read may still hang. */
+    fun cancel()
+}
+
 /**
- * Pictures that no WebView can read and Android can (HEIC), on their way to the page of one screen: unpacked here, written as an ordinary picture and read by the page
- * while they are being written. Nothing is kept, in memory or on the disk. One at a time in the whole app, because each holds up to 100 MB for a moment; and
- * none for a document that was left ([keepOnly]): that is looked at between the steps, Android's decoder itself cannot be stopped.
+ * Pictures that no WebView can read and Android can (HEIC), on their way to the page of one screen: read, unpacked here, written as an ordinary picture and read by the page
+ * while they are being written. Nothing is kept, in memory or on the disk. Unpacked one at a time in the whole app, because each holds up to 200 MB for a moment; so what
+ * another app decides the length of does not happen during a turn: the file is there before it begins.
+ * None for a document that was left ([keepOnly]): that is looked at between the steps, Android's decoder itself cannot be stopped.
  * No Android in it, so every order can be tested (PhonePhotosTest); the decoder is HeicDecoder.
+ *
+ * [patience]: for the file and the turn together, in ms; with the unpacking it has to stay below the 45 s of the page (VIEW.image).
+ * [readers]: the files being read at once. WebView's loader threads are few and shared by everything a page loads, so a file is read on a thread of its own, and a loader thread
+ * is let go as soon as the document is left or the time is over. A thread that hangs in another app then costs its stack and 64 KB; so many at once mean that something is broken for good.
  */
-internal class PhonePhotos(private val turn: Semaphore = ONE, private val patience: Long = 20_000) {
+internal class PhonePhotos(private val turn: Semaphore = ONE, private val patience: Long = 35_000, private val readers: Semaphore = READERS) {
     class Photo(@JvmField val width: Int, @JvmField val height: Int, @JvmField val stream: InputStream)
 
     fun interface Decoder {
-        /** null: the document was left meanwhile. */
+        /** [file]: the very bytes that were found to be a HEIC. null: the document was left meanwhile. */
         @Throws(Exception::class)
-        fun decode(isLeft: BooleanSupplier): Unpacked?
+        fun decode(file: ByteBuffer, isLeft: BooleanSupplier): Unpacked?
     }
 
     private class Job(val token: String) {
         @Volatile var isLeft = false
             private set
-        private var pipe: InputStream? = null
+        private var stop: (() -> Unit)? = null
 
-        @Synchronized fun reads(from: InputStream) { pipe = from; if (isLeft) from.close() }
-        /** Whoever still writes finds nobody at the other end, and stops. */
-        @Synchronized fun leave() { isLeft = true; pipe?.close() }
+        /** What ends the step that is being done now, if the document is left during it. */
+        fun during(stop: () -> Unit) { synchronized(this) { this.stop = stop; isLeft }.let { if (it) stop() } }
+        fun leave() { synchronized(this) { isLeft = true; stop.also { stop = null } }?.invoke() }
+    }
+
+    /** The bytes of one file, collected by a thread of its own. */
+    private class Reading(private val source: Source) {
+        private val isOver = CountDownLatch(1)
+        private var bytes = ByteArray(0)
+        private var n = 0
+        private var isDropped = false
+        private var isHeif = false
+        private var failed: Throwable? = null
+        private var from: InputStream? = null
+
+        fun run() {
+            try {
+                source.open()?.use { read(it) }
+            } catch (e: Throwable) {          // no memory for it, too: whoever waits is told
+                synchronized(this) { failed = e; bytes = ByteArray(0) }
+            } finally {
+                isOver.countDown()
+            }
+        }
+
+        private fun read(file: InputStream) {
+            synchronized(this) { if (isDropped) return; from = file }
+            val part = ByteArray(64 * 1024)          // all that a read which never returns holds on to
+            while (true) {
+                val k = file.read(part)
+                synchronized(this) {
+                    if (isDropped) return
+                    if (k > 0) add(part, k)
+                    if (!isHeif && (k < 0 || n >= HEAD)) { if (isHeif(bytes, minOf(n, HEAD))) isHeif = true else return }
+                }
+                if (k < 0) return
+            }
+        }
+
+        private fun add(part: ByteArray, k: Int) {
+            if (n + k > MOST_BYTES) throw IOException("too many bytes")
+            if (n + k > bytes.size) bytes = bytes.copyOf(maxOf(n + k, minOf(bytes.size * 2, MOST_BYTES)))
+            part.copyInto(bytes, n, 0, k); n += k
+        }
+
+        /** null: no HEIC, or dropped. */
+        fun await(ms: Long): ByteBuffer? {
+            if (!isOver.await(ms, TimeUnit.MILLISECONDS)) { drop(); throw IOException("the file did not come in time") }
+            synchronized(this) {
+                if (isDropped) return null          // what a stopped source says is no fault
+                failed?.let { throw it }
+                return if (isHeif) ByteBuffer.wrap(bytes, 0, n) else null
+            }
+        }
+
+        fun drop() {
+            val file = synchronized(this) { if (isDropped) return; isDropped = true; bytes = ByteArray(0); from }
+            val wasOver = isOver.count == 0L
+            isOver.countDown()
+            if (wasOver) return
+            try { source.cancel() } catch (_: Exception) { /* the other app is gone */ }
+            try { file?.close() } catch (_: IOException) { /* it hangs, or is closed */ }
+        }
     }
 
     /** What the page reads. An end that came too early is an error for it, not the end of the picture. */
@@ -57,20 +133,21 @@ internal class PhonePhotos(private val turn: Semaphore = ONE, private val patien
 
     private var now: Job? = null
 
-    /** Waits until the pixels are there, so never on the main thread. null: left, or another one would not come to an end. */
+    /** Waits until the pixels are there, so never on the main thread. null: no HEIC, left, or another one would not come to an end. */
     @Throws(Exception::class)
-    fun open(token: String, decoder: Decoder): Photo? {
+    fun open(token: String, source: Source, decoder: Decoder): Photo? {
         val job = Job(token)
-        synchronized(this) { now?.leave(); now = job }
-        if (!turn.tryAcquire(patience, TimeUnit.MILLISECONDS)) return null
+        synchronized(this) { now.also { now = job } }?.leave()
+        val end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(patience)
+        val file = read(job, source) ?: return null
+        if (!takeTurn(job, end)) return null
         var isHandedOver = false
         try {
-            if (job.isLeft) return null
-            val pixels = decoder.decode { job.isLeft } ?: return null
+            val pixels = decoder.decode(file) { job.isLeft } ?: return null
             try {
                 val pipe = Pipe()
                 val out = PipedOutputStream(pipe)
-                job.reads(pipe)
+                job.during(pipe::close)
                 val photo = Photo(pixels.width, pixels.height, pipe)
                 Thread({ write(pixels, pipe, out) }, "bitik-photo").start()
                 isHandedOver = true
@@ -81,6 +158,30 @@ internal class PhonePhotos(private val turn: Semaphore = ONE, private val patien
         } finally {
             if (!isHandedOver) turn.release()
         }
+    }
+
+    private fun read(job: Job, source: Source): ByteBuffer? {
+        if (!readers.tryAcquire()) throw IOException("too many files that do not come")
+        val reading = Reading(source)
+        var isStarted = false
+        try {
+            Thread({ try { reading.run() } finally { readers.release() } }, "bitik-photo-file").apply { isDaemon = true }.start()
+            isStarted = true
+        } finally {
+            if (!isStarted) readers.release()
+        }
+        job.during(reading::drop)
+        return reading.await(patience)
+    }
+
+    /** In short waits: one that was left goes at once, and with it the bytes of its file. */
+    private fun takeTurn(job: Job, end: Long): Boolean {
+        while (!job.isLeft) {
+            val left = end - System.nanoTime()
+            if (turn.tryAcquire(left.coerceIn(0, 200_000_000), TimeUnit.NANOSECONDS)) { if (!job.isLeft) return true; turn.release(); return false }
+            if (left <= 0) return false
+        }
+        return false
     }
 
     private fun write(pixels: Unpacked, pipe: Pipe, out: OutputStream) {
@@ -99,13 +200,19 @@ internal class PhonePhotos(private val turn: Semaphore = ONE, private val patien
     }
 
     /** The document with this token is on the page now, "" for none: a picture for another one is not wanted any more. */
-    @Synchronized fun keepOnly(token: String?) {
-        val job = now ?: return
-        if (job.token != token) { job.leave(); now = null }
+    fun keepOnly(token: String?) {
+        synchronized(this) { now?.takeIf { it.token != token }?.also { now = null } }?.leave()
     }
 
     companion object {
         private val ONE = Semaphore(1, true)
+        private val READERS = Semaphore(8)
+
+        /** The brands of a file are looked for in so many bytes of it. */
+        private const val HEAD = 256
+        /** The most bytes of a file, because it is held in the app's own memory, of which some phones give 192 MB: two bits for each pixel of the largest picture that is unpacked at
+         *  all ([ABSURD]), and a camera's HEIC has fewer (12 MP: 1 to 3 MB). */
+        const val MOST_BYTES = 55_000_000
 
         /** The most pixels that are unpacked, 100 MB of them: every phone's usual photo (12 MP) and the 24 MP of newer ones keep each pixel. */
         const val MOST = 25_000_000L

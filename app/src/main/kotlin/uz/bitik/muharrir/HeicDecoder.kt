@@ -7,11 +7,12 @@ import android.graphics.Bitmap
 import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
 import android.net.Uri
-import android.os.Build
+import android.os.CancellationSignal
 import android.os.SystemClock
 import android.util.Log
 import java.io.IOException
 import java.io.OutputStream
+import java.nio.ByteBuffer
 import java.util.function.BooleanSupplier
 
 /**
@@ -27,15 +28,13 @@ internal object HeicDecoder {
     /** null: the document was left meanwhile. Throws what Android says when it cannot: no decoder on this phone, a damaged file. */
     @JvmStatic
     @Throws(Exception::class)
-    fun decode(context: Context, uri: Uri, isLeft: BooleanSupplier): Unpacked? {
+    fun decode(context: Context, file: ByteBuffer, isLeft: BooleanSupplier): Unpacked? {
         val begin = SystemClock.elapsedRealtime()
-        val files = context.contentResolver
-        // createSource(resolver, uri) asks for "image/*", which an app that calls the file something else refuses, and then goes on without being able to jump in it
-        val source = if (Build.VERSION.SDK_INT >= 29) ImageDecoder.createSource { files.openAssetFileDescriptor(uri, "r") } else ImageDecoder.createSource(files, uri)
+        val source = ImageDecoder.createSource(file)
         var width = 0
         var height = 0
         val pixels = try { ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-            // here only the header has been read. The type once more: the other app may have given another file this time
+            // here only the header has been read
             if (isLeft.asBoolean) throw Left()
             if (!info.mimeType.startsWith("image/hei")) throw IOException("not HEIC")
             width = info.size.width
@@ -54,6 +53,14 @@ internal object HeicDecoder {
             override fun write(out: OutputStream) = pixels.compress(Bitmap.CompressFormat.JPEG, QUALITY, out)
             override fun free() = pixels.recycle()
         }
+    }
+
+    /** The file at [uri]; the app that has it is told when nobody waits any more. */
+    @JvmStatic
+    fun source(context: Context, uri: Uri): Source = object : Source {
+        private val signal = CancellationSignal()
+        override fun open() = context.contentResolver.openAssetFileDescriptor(uri, "r", signal)?.createInputStream()
+        override fun cancel() = signal.cancel()
     }
 
     /** Thrown out of the decoder, which has no other way to be stopped after the header. */
