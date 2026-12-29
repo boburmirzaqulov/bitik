@@ -1022,7 +1022,7 @@ yordamchi funksiyada (`buttons`): 4.3 da u almashdi, ssenariylarning talabi oʻz
 
 ### Xavflar (4-bosqich)
 
-- **Paketda 28 KB joy bor.** 4.2–4.6 birga undan oshishi mumkin (pleyer 15–30 KB, HEIC 6–12 KB, taxmin). Egasi chegarani kerak boʻlganda oshirishga ruxsat bergan; faqat haqiqiy paket oshganda oshiriladi. 4.3 dan keyin oʻlchandi: 8 008 694 bayt (+36 864), yaʼni 8 694 bayt ortiq. Chegara hali koʻtarilmagan.
+- **Paketda 28 KB joy bor.** 4.2–4.6 birga undan oshishi mumkin (pleyer 15–30 KB, HEIC 6–12 KB, taxmin). Egasi chegarani kerak boʻlganda oshirishga ruxsat bergan; faqat haqiqiy paket oshganda oshiriladi. 4.3 dan keyin oʻlchandi: 8 008 694 bayt (+36 864); 4.6 bilan birga 8 020 982, yaʼni 20 982 bayt ortiq. Chegara hali koʻtarilmagan.
 - **HEIC ilovaning oʻz jarayonida ochiladi.** Hozir begona rasmni WebView ning ajratilgan jarayoni ochadi, uning dekoderlari Play orqali yangilanadi; Androidniki faqat tizim bilan. Shuning uchun native yoʻl HEIC dan boshqasiga ochilmaydi.
 - **Karta va roʻyxatning ikki nusxasi** 6-bosqichgacha turadi (`parts` uchun).
 - Pleyerning koʻrinishi yangi, solishtiradigan veb asli yoʻq: egasi koʻrib beradi.
