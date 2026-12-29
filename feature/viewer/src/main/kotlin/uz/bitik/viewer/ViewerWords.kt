@@ -49,7 +49,7 @@ internal fun countOf(find: FindBar, first: Int): FindCount {
     return when {
         find.asked.isBlank() -> if (find.seq == first) FindCount.Untouched else FindCount.Empty          // the page is asked too, but there is nothing to look for
         found == null -> FindCount.busy()
-        found.state == Found.State.BUSY -> FindCount.busy(found.all)
+        found.state == Found.State.BUSY -> FindCount.busy(found.all.takeIf { it > 0 })          // the page's first word about a search is 0, and it shows "…" alone then
         else -> FindCount.found(found.at, found.all, more = found.state == Found.State.MORE)
     }
 }

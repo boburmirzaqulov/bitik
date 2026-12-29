@@ -123,7 +123,11 @@ private fun <T> MutableList<String>.same(what: String, right: T, is_: T) { if (i
         said("Enter", "page 17") { type("17"); enter() }
         said("a page that is not there") { type("18"); tap(place("Ötiş")!!.center) }
         refused("18")
-        said("a letter more than 18") { type("1"); }
+        // the message is about the letters that are there: the cursor may go to any of them
+        said("the cursor moves") { cursor(1) }
+        wrong.same("what is selected after the cursor moved", "", selected())
+        wrong.same("the message after the cursor moved", 1, find(message).size); wrong.same("the field after the cursor moved", message, error())
+        said("a letter more than 18") { type("1") }
         wrong.same("the message when something else is typed", 0, find(message).size); wrong.same("the field when something else is typed", null, error())
         for (text in listOf("0", "", "2a", "-1", "1.5")) { said("«$text»") { type(text); enter() }; refused("«$text»") }
         said("a long number") { type("12345678") }
@@ -184,20 +188,21 @@ private fun <T> MutableList<String>.same(what: String, right: T, is_: T) { if (i
     var view by mutableStateOf<ReaderView?>(ReaderView.Page)
     var open by mutableStateOf(false)
     var percent by mutableStateOf(100)
+    var busy by mutableStateOf(false)
     var under = 0
     val words = ReaderWords("Öqiş", "Sahifa", "Hujjat körinişi", "Matn ölçami", "Kiçikroq matn", "Kattaroq matn")
     Alive("ReaderPillBehaves", {
         CompositionLocalProvider(LocalInputModeManager provides Keys) {
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { under++ } })          // the document
-                ReaderPill(words, view, percent, open, { heard += "$it" }, { heard += "step $it" }, { heard += "open $it"; open = it }, canShrink = percent > 85, canGrow = percent < 150)
+                ReaderPill(words, view, percent, open, { heard += "$it" }, { heard += "step $it" }, { heard += "open $it"; open = it }, canShrink = percent > 85, canGrow = percent < 150, busy = busy)
             }
         }
     }) { wrong ->
         fun said(what: String, vararg right: String, act: () -> Unit) { heard.clear(); act(); run(320); wrong.same(what, right.toList(), heard.toList()) }
         fun tapped(text: String, vararg right: String) = said(text, *right) { tap(place(text)!!.center) }
         fun size() = find("Matn ölçami").single().config
-        view = ReaderView.Page; open = false; percent = 100; under = 0; run(320)
+        view = ReaderView.Page; open = false; percent = 100; busy = false; under = 0; run(320)
         wrong.same("the views", listOf("RadioButton Öqiş", "RadioButton Sahifa (on)"), choices())
         wrong.same("the buttons", listOf("Matn ölçami"), buttons())
         wrong.same("the name of the whole", 1, find("Hujjat körinişi").size)
@@ -227,7 +232,10 @@ private fun <T> MutableList<String>.same(what: String, right: T, is_: T) { if (i
         said("Escape", "open false") { key(KeyEvent.KEYCODE_ESCAPE) }
         wrong.same("where the keys are after Escape", "Aa, Matn ölçami", focusedText())
         said("Escape with the size closed") { key(KeyEvent.KEYCODE_ESCAPE) }
-        view = null; run(48)
+        // a long document is laid out: a dot is drawn in place of the word, which is still the button's name
+        open = false; busy = true; run(320)
+        wrong.same("the views of a document that is laid out", listOf("RadioButton Öqiş (on)", "RadioButton Sahifa"), choices())
+        view = null; busy = false; run(48)
         wrong.same("a document with one view", emptyList(), choices()); wrong.same("its buttons", listOf("Matn ölçami"), buttons())
     }
 }
@@ -236,13 +244,23 @@ private fun <T> MutableList<String>.same(what: String, right: T, is_: T) { if (i
     val heard = ArrayList<String>()
     val question = "Özgarişlar saqlanmagan."
     Alive("QuestionBehaves", {
-        QuestionDialog(QuestionWords(question, "Saqlaş", "Saqlamasdan çiqiş", "Bekor qiliş"), { heard += "save" }, { heard += "leave" }, { heard += "cancel" })
+        CompositionLocalProvider(LocalInputModeManager provides Keys) {
+            QuestionDialog(QuestionWords(question, "Saqlaş", "Saqlamasdan çiqiş", "Bekor qiliş"), { heard += "save" }, { heard += "leave" }, { heard += "cancel" })
+        }
     }) { wrong ->
         fun said(what: String, vararg right: String, act: () -> Unit) { heard.clear(); act(); run(48); wrong.same(what, right.toList(), heard.toList()) }
         wrong.same("what is read", listOf(question, "Saqlaş", "Saqlamasdan çiqiş", "Bekor qiliş"), texts())
         wrong.same("the buttons", listOf("Saqlaş", "Saqlamasdan çiqiş", "Bekor qiliş"), buttons())
         wrong.same("the name of the dialog", 1, panes(question))
+        // no key answers by accident, whatever the window does with the focus; Tab goes round the three buttons
+        givesTheKeys(); run(48)
         wrong.same("where the keys are", null, focusedText())
+        said("Enter") { key(KeyEvent.KEYCODE_ENTER) }
+        said("Enter held down") { repeat(4) { key(KeyEvent.KEYCODE_ENTER, repeat = it) } }
+        fun went(times: Int, back: Boolean = false) = (1..times).map { key(KeyEvent.KEYCODE_TAB, shift = back); run(48); focusedText() }
+        wrong.same("where Tab goes", listOf("Saqlaş", "Saqlamasdan çiqiş", "Bekor qiliş", "Saqlaş"), went(4))
+        said("Enter on a button that was chosen", "save") { key(KeyEvent.KEYCODE_ENTER) }
+        wrong.same("where Shift+Tab goes", listOf("Bekor qiliş", "Saqlamasdan çiqiş"), went(2, back = true))
         said("Saqlaş", "save") { tap(place("Saqlaş")!!.center) }
         said("Saqlamasdan çiqiş", "leave") { tap(place("Saqlamasdan çiqiş")!!.center) }
         said("Bekor qiliş", "cancel") { tap(place("Bekor qiliş")!!.center) }
@@ -251,7 +269,7 @@ private fun <T> MutableList<String>.same(what: String, right: T, is_: T) { if (i
     }
 }
 
-/** Two answers: there is no button for "neither", and Back and a tap beside the dialog still say it. */
+/** Two answers: there is no button for "neither", and a tap beside the dialog still says it. So does Back, which is the window's and there is none here: that is for a device. */
 @PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun QuestionOfTwoBehaves() {
     val heard = ArrayList<String>()
     val question = "Formula oxirigaça yozilmagan."

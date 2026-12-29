@@ -40,6 +40,7 @@ import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.components.FindBar
 import uz.bitik.design.components.IconButton
+import uz.bitik.design.components.ViewerBars
 import uz.bitik.design.components.ViewerEdit
 import uz.bitik.design.components.ViewerPhotoBar
 import uz.bitik.design.components.ViewerTopBar
@@ -66,8 +67,8 @@ fun ViewerTop(state: ViewerState, lang: Lang, viewer: Viewer<*>, modifier: Modif
     val density = LocalDensity.current
     val facts = state.facts
     val leave = viewer::leave
-    Column(modifier.fillMaxWidth().documentKeys(viewer)) {
-        if (facts?.isFull == true) return@Column
+    ViewerBars(modifier.fillMaxWidth().documentKeys(viewer)) {
+        if (facts?.isFull == true) return@ViewerBars
         when {
             facts == null && state.d != 0L -> OnlyBack(lang.say("Orqaga"), leave, insets)
             facts?.look == Look.PHOTO -> ViewerPhotoBar(state.title, facts.line(lang), lang.say("Orqaga"), leave, lang.say("Boşqa amallar"), viewer::openMenu)

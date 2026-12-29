@@ -1,5 +1,7 @@
 package uz.bitik.gallery.behaviour
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -30,8 +32,12 @@ import androidx.savedstate.findViewTreeSavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import java.util.ArrayDeque
 import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Delay
+import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.launch
@@ -39,14 +45,29 @@ import kotlinx.coroutines.launch
 /**
  * A composition that lives: other than a preview, which has one frame, it recomposes, animates and is tapped. It stands in a preview, for
  * that is where this project has Android's classes without a device, and has a clock of its own that goes on only when it is told to ([frame],
- * [run]): so what is seen 48 ms after a removal is the same on every machine. Everything happens on the caller's thread.
+ * [run]): so what is seen 48 ms after a removal is the same on every machine. `delay` waits by that clock too: the page counter's two and a
+ * half seconds are 157 frames, however fast or slow they are drawn. Everything happens on the caller's thread.
  *
- * What it does not have: time for `delay` (a toast's three seconds, a finger held down), which is the machine's; windows (dialogs are drawn in
- * place, `LocalDialogsInPlace`); the keyboard. Those are for a device.
+ * What it does not have: windows (dialogs are drawn in place, `LocalDialogsInPlace`, so Back, which is the window's, closes none of them); the keyboard. Those are for a device.
+ *
+ * @param machineTime `delay` waits by the machine's clock instead, for what also looks at that clock itself: a toast, whose time goes on in another window
  */
-internal class Living(private val of: View, private var width: Int, private var height: Int, private val content: @Composable () -> Unit) {
+internal class Living(private val of: View, private var width: Int, private var height: Int, private val machineTime: Boolean = false, private val content: @Composable () -> Unit) {
     private val waiting = ArrayDeque<Runnable>()
-    private val queue = object : CoroutineDispatcher() { override fun dispatch(context: CoroutineContext, block: Runnable) { synchronized(waiting) { waiting += block } } }
+    private open inner class Queue : CoroutineDispatcher() { override fun dispatch(context: CoroutineContext, block: Runnable) { synchronized(waiting) { waiting += block } } }
+    /** `delay` asks the dispatcher that it runs on whether it knows the time, and the machine only if that does not. */
+    @OptIn(InternalCoroutinesApi::class)
+    private inner class QueueWithTime : Queue(), Delay {
+        override fun scheduleResumeAfterDelay(timeMillis: Long, continuation: CancellableContinuation<Unit>) {
+            val end = End(now + timeMillis.coerceIn(0, Int.MAX_VALUE.toLong())) { continuation.resume(Unit) }
+            ends += end
+            continuation.invokeOnCancellation { ends -= end }
+        }
+    }
+    /** What waits until the clock says [at]. */
+    private class End(val at: Long, val then: () -> Unit)
+    private val ends = ArrayList<End>()
+    private val queue: CoroutineDispatcher = if (machineTime) Queue() else QueueWithTime()
     private val clock = BroadcastFrameClock()
     private val job = Job()
     private val recomposer = Recomposer(queue + clock + job)
@@ -58,6 +79,7 @@ internal class Living(private val of: View, private var width: Int, private var 
     }
     private var now = 1_000L
     private val root: RootForTest get() = view.getChildAt(0) as RootForTest
+    private val oneByOne get() = root.semanticsOwner.unmergedRootSemanticsNode
 
     fun <T> use(block: Living.() -> T): T {
         CoroutineScope(queue + clock + job).launch { recomposer.runRecomposeAndApplyChanges() }
@@ -94,12 +116,18 @@ internal class Living(private val of: View, private var width: Int, private var 
     fun turn(width: Int, height: Int) { this.width = width; this.height = height; frame() }
 
     /** The next frame, 16 ms later. */
-    fun frame() { settle(); lay(); now += FRAME; clock.sendFrame(now * 1_000_000); settle(); lay(); settle() }
+    fun frame() { settle(); lay(); now += FRAME; ends.filter { it.at <= now }.sortedBy { it.at }.forEach { ends -= it; it.then() }; settle(); clock.sendFrame(now * 1_000_000); settle(); lay(); settle() }
     /** As many frames as go into [ms]. */
     fun run(ms: Int) = repeat(ms / FRAME) { frame() }
 
-    private fun nodes(from: SemanticsNode = root.semanticsOwner.rootSemanticsNode): Sequence<SemanticsNode> = sequenceOf(from) + from.children.asSequence().flatMap(::nodes)
+    /** What it looks like now. A picture and not a drawing on the preview's own canvas: that one only remembers the layers, which are gone when this ends. */
+    fun picture(): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+
+    /** What a screen reader has: other than Compose's own tree, which also holds what is drawn without any alpha. */
+    private fun nodes(from: SemanticsNode = root.semanticsOwner.rootSemanticsNode): Sequence<SemanticsNode> = (if (HIDDEN.invoke(from) as Boolean) emptySequence() else sequenceOf(from)) + from.children.asSequence().flatMap(::nodes)
     private fun SemanticsNode.says(text: String) = config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text } || text in config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+
+    private fun apart(from: SemanticsNode): Sequence<SemanticsNode> = if (HIDDEN.invoke(from) as Boolean) emptySequence() else sequenceOf(from) + if (from.config.isClearingSemantics) emptySequence() else from.children.asSequence().flatMap(::apart)
 
     /** What a screen reader finds under this name, in the order it reads. */
     fun find(text: String): List<SemanticsNode> = nodes().filter { it.says(text) }.toList()
@@ -109,7 +137,9 @@ internal class Living(private val of: View, private var width: Int, private var 
     fun focusedText(): String? = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true }?.let { nodes(it).flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } + n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.joinToString() }
     /** What can be pressed there, and what is heard of it: the button's names in the order in which they are read. */
     fun buttons(): List<String> = nodes().filter { it.config.getOrNull(SemanticsProperties.Role) == Role.Button }.map { it.spoken() + if (SemanticsProperties.Disabled in it.config) " (off)" else "" }.toList()
-    private fun SemanticsNode.spoken() = (config.getOrNull(SemanticsProperties.ContentDescription) ?: nodes(this).flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }.toList()).joinToString(" ")
+    /** A screen reader puts the name of a thing without one together itself, from the texts in it that can be seen. Compose's merged tree has the others too, so they are asked for one by one. */
+    private fun SemanticsNode.spoken() = (config.getOrNull(SemanticsProperties.ContentDescription)
+        ?: apart(apart(oneByOne).first { it.id == id }).flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }.toList()).joinToString(" ")
     /** What of a few things is chosen or on, and what kind of thing each is: "RadioButton Asl", "Tab Yanvar (on)". */
     fun choices(): List<String> = nodes().filter { it.config.getOrNull(SemanticsProperties.Role).let { r -> r == Role.RadioButton || r == Role.Tab || r == Role.Switch } }.map {
         "${it.config[SemanticsProperties.Role]} ${it.spoken()}" + if (it.config.getOrNull(SemanticsProperties.Selected) == true || it.config.getOrNull(SemanticsProperties.ToggleableState) == ToggleableState.On) " (on)" else ""
@@ -151,6 +181,8 @@ internal class Living(private val of: View, private var width: Int, private var 
     /** What a screen reader does on a double tap. */
     fun click(text: String) = checkNotNull(find(text).first().config[SemanticsActions.OnClick].action)().also { settle() }
     fun type(text: String) = checkNotNull(nodes().first { SemanticsActions.SetText in it.config }.config[SemanticsActions.SetText].action)(androidx.compose.ui.text.AnnotatedString(text)).also { settle() }
+    /** The cursor goes behind so many letters, as after a tap there. Not with a tap: it brings the cursor's handle, which is a window. */
+    fun cursor(at: Int) = checkNotNull(nodes().first { SemanticsActions.SetText in it.config }.config[SemanticsActions.SetSelection].action)(at, at, true).also { settle() }
     /** The key of the phone's keyboard that ends the typing: search, go, done. */
     fun enter() = checkNotNull(nodes().first { SemanticsActions.OnImeAction in it.config }.config[SemanticsActions.OnImeAction].action)().also { settle() }
     fun field(): Rect = nodes().first { SemanticsActions.SetText in it.config }.boundsInRoot
@@ -162,5 +194,12 @@ internal class Living(private val of: View, private var width: Int, private var 
     fun error(): String? = nodes().first { SemanticsActions.SetText in it.config }.config.getOrNull(SemanticsProperties.Error)
     fun typed(): String = nodes().first { SemanticsActions.SetText in it.config }.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
 
-    private companion object { const val FRAME = 16 }
+    /** What Android does with a window that gets the keys and has given them to nobody: the first thing that can have them gets them. */
+    fun givesTheKeys() { if (view.findFocus() == null) view.requestFocus(); settle() }
+
+    private companion object {
+        const val FRAME = 16
+        /** `SemanticsNode.isTransparent`, by which Compose tells Android that something cannot be seen; it is internal, and its name in the class file ends with the module's. */
+        val HIDDEN: java.lang.reflect.Method = SemanticsNode::class.java.declaredMethods.single { it.name.startsWith("isTransparent") }.apply { isAccessible = true }
+    }
 }

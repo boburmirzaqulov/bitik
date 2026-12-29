@@ -51,23 +51,23 @@ private const val REST = """"token":"t","tag":"PDF","fam":"pdf","meta":["PDF"],"
 /**
  * The bars and the windows of the viewer alive, over something that stands for the document: a tap on each does what the user means by it, and nothing of one document
  * is left when the next one comes. The rules themselves are `ViewerTest`'s; here is what lies between them and a finger. As [HomeBehaves].
- * In parts: some of it waits for the machine's own time, and a preview that takes more than a few seconds is given up.
+ * In parts: a preview that takes more than a few seconds is given up.
  */
 @PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerScreenBehaves() = Behaves("ViewerScreenBehaves") { screen, under -> screen.barsAndMenu(under) }
 @PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerFindBehaves() = Behaves("ViewerFindBehaves") { screen, _ -> screen.search() }
 @PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerCounterBehaves() = Behaves("ViewerCounterBehaves") { screen, _ -> screen.counter() }
 @PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerWindowsBehave() = Behaves("ViewerWindowsBehave") { screen, _ -> screen.aboutAndQuestions() }
-@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerToastBehaves() = Behaves("ViewerToastBehaves") { screen, _ -> screen.toast(); screen.nextDocument() }
+@PreviewTest @Preview(device = "spec:width=360dp,height=800dp,dpi=420", heightDp = 8) @Composable fun ViewerToastBehaves() = Behaves("ViewerToastBehaves", machineTime = true) { screen, _ -> screen.toast(); screen.nextDocument() }
 
 @OptIn(ForPreviews::class)
-@Composable private fun Behaves(name: String, part: Hand.(screen: Living, under: () -> Int) -> Unit) {
+@Composable private fun Behaves(name: String, machineTime: Boolean = false, part: Hand.(screen: Living, under: () -> Int) -> Unit) {
     val view = LocalView.current
     Unseen({
         // a preview is drawn twice or more, and this runs each time: from the beginning
         val on = Watched()
         var under = 0
         val wrong = ArrayList<String>()
-        val screen = Living(view, 945, 2100) {
+        val screen = Living(view, 945, 2100, machineTime) {
             BitikTheme(dark = false) {
                 CompositionLocalProvider(LocalDialogsInPlace provides true) {
                     Box(Modifier.fillMaxSize()) {
@@ -90,8 +90,6 @@ private class Hand(val on: Watched, val wrong: MutableList<String>) {
     fun facts(name: String = "a.pdf", more: String = "") = ViewerFacts.read("""{"name":"$name","pages":12,$REST$more}""")
     fun Living.said(what: String, vararg right: String, ms: Int = 400, act: () -> Unit) { on.told.clear(); act(); run(ms); same(what, right.toList(), on.told.toList()) }
     fun Living.tapped(text: String, vararg right: String) = said(text, *right) { place(text)?.let { tap(it.center) } ?: run { wrong += "«$text» is not there" } }
-    /** The machine's own time, for what waits with `delay`. */
-    fun Living.wait(ms: Long) { Thread.sleep(ms); run(320) }
     fun Living.begin() { on.lang = Lang.UZ; viewer.started(); viewer.facts(1, facts()); run(400) }
 
     fun Living.barsAndMenu(under: () -> Int) {
@@ -119,12 +117,12 @@ private class Hand(val on: Watched, val wrong: MutableList<String>) {
         viewer.openMenu(); run(400)
         said("find", """1 find {"seq":1,"text":""}""", "1 typing true") { tap(place("Hujjatdan qidiriş")!!.center) }
         if (!isTyping()) wrong += "the find field has not the focus"
-        said("the first letters") { type("so"); type("soz") }
-        said("the fingers rest", """1 find {"seq":2,"text":"soz"}""") { wait(300) }
+        said("the first letters", ms = 160) { type("so"); run(160); type("soz") }
+        said("the fingers rest", """1 find {"seq":2,"text":"soz"}""", ms = 48) {}
         viewer.found(1, 2, "done", 1, 17); run(32); same("the counter", 1, find("1 / 17").size)
         tapped("Keyingi", "1 step 1"); tapped("Oldingi", "1 step -1")
         said("Enter", "1 step 1") { enter() }
-        said("Enter at once after a letter, and only one search", """1 find {"seq":3,"text":"sozl"}""") { type("sozl"); enter(); wait(300) }
+        said("Enter at once after a letter, and only one search", """1 find {"seq":3,"text":"sozl"}""") { type("sozl"); enter() }
         viewer.openMenu(); run(400); on.told.clear(); tap(place("Hujjatdan qidiriş")!!.center); run(400)          // with the bar open under the menu
         same("find a second time", listOf("""1 find {"seq":4,"text":"sozl"}"""), on.told.filter { " find " in it })
         if (!isTyping()) wrong += "the find field has not the focus the second time"
@@ -138,14 +136,16 @@ private class Hand(val on: Watched, val wrong: MutableList<String>) {
         // the counter comes when the reader moves and goes by itself; its number is there for a screen reader all the time
         viewer.page(1, 8, true); run(400)
         tapped("8-sahifa, jami 12. Sahifaga ötiş"); same("the window of the counter", "8", typed())
-        tapped("Bekor qiliş"); wait(2600)
+        tapped("Bekor qiliş"); run(1600)          // 2.4 s after the tap on it, which is as good as another move
+        same("the counter before its time is over", 1, find("8-sahifa, jami 12. Sahifaga ötiş").size)
+        run(480)
         same("the counter after a while", 0, find("8-sahifa, jami 12. Sahifaga ötiş").size); same("its number", 1, find("8 / 12").size)
     }
 
     fun Living.aboutAndQuestions() {
         // about the file: the page is asked, and not waited for for ever
         viewer.openMenu(); run(400); tapped("Fayl haqida", "1 facts null"); same("before the answer", 0, find("Yopiş").size)
-        wait(1100); same("a page that does not answer", listOf("Nomi", "a.pdf", "Turi", "PDF"), texts().filter { it in setOf("Nomi", "a.pdf", "Turi", "PDF") }.takeLast(4))
+        run(1100); same("a page that does not answer", listOf("Nomi", "a.pdf", "Turi", "PDF"), texts().filter { it in setOf("Nomi", "a.pdf", "Turi", "PDF") }.takeLast(4))
         viewer.about(1, """[["Hajmi","2,4 KB"]]"""); run(48); same("the late answer", 1, find("2,4 KB").size)
         tapped("Yopiş")
 
@@ -165,7 +165,7 @@ private class Hand(val on: Watched, val wrong: MutableList<String>) {
     }
 
     fun Living.toast() {
-        // a toast is said again in another language, and does not begin its time again
+        // a toast is said again in another language, and does not begin its time again. It looks at the machine's clock, so here the machine waits
         viewer.say(1, saidOf("Tanlanganlardan olib taşlandi", "{}"), "", 1500, false); run(48)
         Thread.sleep(1000); on.lang = Lang.RU; run(48)
         same("the toast in Russian", 1, find("Убрано из избранного").size); same("and not in Uzbek any more", 0, find("Tanlanganlardan olib taşlandi").size)

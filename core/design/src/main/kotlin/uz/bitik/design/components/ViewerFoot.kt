@@ -81,6 +81,9 @@ fun HtmlFoot(page: String, code: String, showsPage: Boolean, onPage: (Boolean) -
 /**
  * Under a workbook (`.tabs`): the [names] of its sheets, of which [shown] is the one that is seen. They are as wide as their names and
  * scroll sideways. As on the web nothing scrolls by itself: a sheet that is shown again after a restart can have its tab beyond the edge.
+ *
+ * @param scroll how far the row is drawn along. One that is remembered here stays for as long as this is in the same place of the screen, also when another
+ *   workbook is opened there: its row would begin where the last one was left. So the caller puts this into a `key` of the document, or gives a state that belongs to it.
  */
 @Composable
 fun SheetTabs(names: List<String>, shown: Int, onChoose: (Int) -> Unit, modifier: Modifier = Modifier, insets: WindowInsets = safeArea(), scroll: ScrollState = rememberScrollState()) = Foot(modifier, insets) {
