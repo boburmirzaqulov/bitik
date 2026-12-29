@@ -31,9 +31,8 @@ const bridge = () => `(() => {
     const token = hex(i, 4) + hex(Math.floor(Math.random() * 2 ** 32), 8) + hex(Math.floor(Math.random() * 65536), 4), f = FILES[i];
     return JSON.stringify({ token, url: '/__file/' + token, name: f.name, mime: f.mime, size: f.size, uri }); };
   window.__calls = []; window.__reg = name => reg(${JSON.stringify(uriOf(''))} + name);
-  window.BitikAndroid = new Proxy({}, { get: (t, k) => (...a) => { window.__calls.push([k, ...a]);
-    if (k === 'openUri') return reg(a[0]);
-    if (k === 'favCheck') setTimeout(() => window.bitikCb(a[1], JSON.stringify(JSON.parse(a[0]).map(() => true))), 5); } });
+  window.BitikAndroid = new Proxy({}, { get: (t, k) => ${app.GONE} ? undefined : (...a) => { window.__calls.push([k, ...a]);
+    if (k === 'openUri') return reg(a[0]); } });
 })();`;
 
 async function start() {

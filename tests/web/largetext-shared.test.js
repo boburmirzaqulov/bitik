@@ -29,7 +29,7 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
 const URI = 'content://com.android.providers.downloads.documents/document/', LONG = 'Ijara shartnomasi 2026-yil yanvar oyi uçun yakuniy nusxa.docx';
 const FAVS = JSON.stringify([{ id: 'f1', uri: URI + 'fav', src: URI + 'fav', name: LONG, size: 5, t: 1766500000000 }]);
-const BRIDGE = `window.BitikAndroid = new Proxy({}, { get: (t, k) => typeof k !== 'string' || k === 'storeOpen' ? undefined : () => {} }); localStorage.setItem('bitik.fav.v1', ${JSON.stringify(FAVS)});`;
+const BRIDGE = `window.BitikAndroid = new Proxy({}, { get: (t, k) => ${app.GONE} || k === 'storeOpen' ? undefined : () => {} }); localStorage.setItem('bitik.fav.v1', ${JSON.stringify(FAVS)});`;
 /** Opens the favourite ('fav') or the other document ('new') as the phone hands one over, with the favourites as they were at the start. */
 async function doc(page, which) {
   await page.evaluate(([favs, f]) => { localStorage.setItem('bitik.fav.v1', favs); window.dispatchEvent(new StorageEvent('storage', { key: 'bitik.fav.v1', newValue: favs })); window.bitikIncoming(JSON.stringify(f)); },

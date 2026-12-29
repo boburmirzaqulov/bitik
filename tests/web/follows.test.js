@@ -12,7 +12,7 @@ after(async () => { await browser.close(); });
 /* records every bridge call */
 const BRIDGE = `window.__calls = []; window.__events = [];
   for (const ev of ['bitik:theme', 'bitik:night']) document.addEventListener(ev, e => window.__events.push([ev, JSON.parse(JSON.stringify(e.detail))]));
-  window.BitikAndroid = new Proxy({}, { get: (t, k) => typeof k !== 'string' || k === 'storeOpen' ? undefined : (...a) => { window.__calls.push([k, ...a]); return undefined; } });`;
+  window.BitikAndroid = new Proxy({}, { get: (t, k) => ${app.GONE} || k === 'storeOpen' ? undefined : (...a) => { window.__calls.push([k, ...a]); return undefined; } });`;
 const calls = (page, k) => page.evaluate(k => window.__calls.filter(c => c[0] === k).map(c => c.slice(1)), k);
 const back = page => page.evaluate(() => window.bitikBack());
 /** The page, and the other screen that writes. */

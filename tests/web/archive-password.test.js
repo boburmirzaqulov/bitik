@@ -965,9 +965,8 @@ test('Back while the password is being tried closes the archive, and nothing com
 });
 
 /* The phone's side: hands the archive out under a new token each time, as after a restart, and notes every call of the page. */
-const PHONE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => (...a) => { window.__calls.push([k, ...a]);
-  if (k === 'openUri') return JSON.stringify({ token: '00000000000000aa', url: '/__file/00000000000000aa', name: 'maxfiy.rar', mime: 'application/vnd.rar', size: 1, uri: 'content://t/1' });
-  if (k === 'favCheck') setTimeout(() => window.bitikCb(a[1], JSON.stringify(JSON.parse(a[0]).map(() => true))), 5); } });`;
+const PHONE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => ${app.GONE} ? undefined : (...a) => { window.__calls.push([k, ...a]);
+  if (k === 'openUri') return JSON.stringify({ token: '00000000000000aa', url: '/__file/00000000000000aa', name: 'maxfiy.rar', mime: 'application/vnd.rar', size: 1, uri: 'content://t/1' }); } });`;
 
 test('after Android stopped the app: the password again, then the file that was open; the password is kept nowhere', { timeout: 180000 }, async () => {
   let buf = rar5(files(PW), { headerPw: PW }); const page = await app.open(browser, 'index.html', { seed: PHONE }), said = [];

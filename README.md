@@ -47,7 +47,7 @@ Modullar bir-biriga qanday tayanadi, yangi fayl qayerga qoʻyiladi va nega shund
 Interfeys koʻrinishini oʻzgartirmasdan, qismma-qism WebViewʼdan native Kotlinʼga oʻtkazilmoqda: qarorlar, bosqichlar va ularning
 holati — [docs/native-migration.md](docs/native-migration.md). 3.14.0 dan beri bosh sahifa, Sozlamalar, Diagnostika va birinchi
 ochilishdagi til oynasi native (Jetpack Compose, `feature/home`); hujjatlarni koʻrish va muharrir hali WebView ichida. Eski (veb) bosh
-sahifa bitta versiya davomida qoladi: Sozlamalar › Diagnostika › «Eski boş sahifa». Roʻyxatlar va sozlamalar 3.13.0 dan beri native
+sahifa ilovadan olib tashlandi. Roʻyxatlar va sozlamalar 3.13.0 dan beri native
 omborda: asosiy manba — ombor, sahifaning `localStorage` i uning nusxasi. Diagnostika ombor oʻzining diskdagi ikki fayliga mos
 kelishini koʻrsatadi.
 

@@ -14,7 +14,7 @@ const journal = page => page.evaluate(() => BitikErr.entries());
 const raw = page => page.evaluate(k => { BitikErr.entries(); return localStorage.getItem(k) || ''; }, KEY);          // entries() writes what is pending
 
 /* records every bridge call */
-const BRIDGE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => typeof k !== 'string' || k === 'storeOpen' ? undefined : (...a) => { window.__calls.push([k, ...a]); } });`;
+const BRIDGE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => ${app.GONE} || k === 'storeOpen' ? undefined : (...a) => { window.__calls.push([k, ...a]); } });`;
 
 test('journal: an uncaught error and an unhandled rejection are kept, still reach the console, and survive a reload', { timeout: 60000 }, async () => {
   const page = await app.open(browser, 'index.html');

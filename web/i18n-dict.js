@@ -77,6 +77,7 @@ const R = [
 ['Ilova haqida', 'About the app', 'О приложении', 'Qosımsha haqqında'],
 ['internetga ulanmaydi', 'never goes online', 'не выходит в интернет', 'internetke qosılmaydı'],
 ['Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.', 'The file wasn’t found or access to it has expired. Open it again.', 'Файл не найден или доступ к нему истёк. Откройте его заново.', 'Fayl tabılmadı yamasa oǵan ruqsat waqtı pitken. Onı qaytadan ashıń.'],
+['Yuborilgan narsada fayl yöq. Bitik faqat fayllarni oçadi.', 'There is no file in what was sent. Bitik opens files only.', 'В отправленном нет файла. Bitik открывает только файлы.', 'Jiberilgen nársede fayl joq. Bitik tek fayllardı ashadı.'],
 
 /* ---------- viewer: top bar, menu, dialogs ---------- */
 ['Boşqa amallar', 'More actions', 'Другие действия', 'Basqa ámeller'],

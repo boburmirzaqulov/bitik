@@ -9,7 +9,7 @@ let browser;
 before(async () => { app.requireBuild(); browser = await app.launch(); });
 after(async () => { await browser.close(); });
 
-const RECORDING_BRIDGE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => (...a) => { window.__calls.push([k, ...a]); } });`;
+const RECORDING_BRIDGE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => ${app.GONE} ? undefined : (...a) => { window.__calls.push([k, ...a]); } });`;
 /* what native Settings do to an open page: store.js takes the language over and says so with a storage event. The body is read in the same step: a reload or a later translation pass
    would not be seen */
 const switchTo = (page, lang) => page.evaluate(l => { localStorage.setItem('bitik.lang', l); window.dispatchEvent(new StorageEvent('storage', { key: 'bitik.lang', newValue: l })); return { body: document.body.innerText, lang: document.documentElement.lang }; }, lang);

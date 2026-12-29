@@ -4,6 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const app = require('../lib/app');
 const vm = require('vm');
 const ROOT = path.join(__dirname, '..', '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -107,6 +108,19 @@ test('device tests: every word of the app that they look for is in the dictionar
 });
 
 /* A stand-in for adb: what each call of "install" does is in the list, one word for one call; "hang" is an adb that never comes back. */
+/* They ask the page itself for some things (upgrade.test.js, start-time.js). When the web home page went, they still asked for what had gone with it. */
+const goneFrom = source => {
+  const web = fs.readdirSync(path.join(ROOT, 'web')).filter(f => /\.(js|html)$/.test(f)).map(f => fs.readFileSync(path.join(ROOT, 'web', f), 'utf8')).join('\n'), found = re => [...source.matchAll(re)].map(m => m[1]);
+  return [...found(/BitikAndroid\.(\w+)/g), ...found(/\bask\('(\w+)'/g)].filter(m => !app.METHODS.includes(m))
+    .concat(found(/querySelector(?:All)?\('#([\w-]+)/g).filter(i => !web.includes(`id="${i}"`)), found(/window\.([bB]itik\w+)/g).filter(g => g !== 'BitikAndroid' && !web.includes(`window.${g}`)));
+};
+test('device tests: what they ask of the page and of the bridge is there', () => {
+  const dir = path.join(ROOT, 'tests', 'device'), files = ['', 'lib'].flatMap(d => fs.readdirSync(path.join(dir, d)).filter(f => f.endsWith('.js')).map(f => path.join(dir, d, f)));
+  assert.ok(app.METHODS.length > 30 && files.length > 6);
+  assert.deepEqual(files.flatMap(f => goneFrom(fs.readFileSync(f, 'utf8')).map(x => path.basename(f) + ': ' + x)), []);
+  assert.deepEqual(goneFrom("window.BitikAndroid.storeState('x'); ask('favCheck'); document.querySelector('#hFirst'); window.bitikGone(); window.bitikCb(1)"), ['storeState', 'favCheck', 'hFirst', 'bitikGone']);
+});
+
 test('device tests: an install that hangs or finds the emulator offline is begun again; one that Android refuses is not', () => {
   const d = require('../device/lib/device'), os = require('os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bitik-adb-')), was = process.env.PATH, log = console.log, calls = path.join(dir, 'calls');
   fs.writeFileSync(path.join(dir, 'adb'), `#!/bin/sh
@@ -154,6 +168,22 @@ test('device tests: chooseText finds the row, the size and the way back, in the 
       const p = pages(locale);
       for (const [size, high] of [['200%', 90], ['130%', 50], ['130%', 50], ['Telefondagidek', 50], ['150%', 50]]) { assert.equal(await p.chooseText(size), high); assert.equal(chosen, size, locale); assert.equal(open, false); }
       assert.equal(tapped.length, 10);
+    }
+  } finally { Object.assign(d, real); }
+});
+
+/* The proof that an update keeps everything stands on this sentence (upgrade.test.js). */
+test('device tests: inStep reads the numbers of the sentence that nothing differs, and takes no other one', async () => {
+  const d = require('../device/lib/device'), real = { ...d }, { pages } = require('../device/lib/nativehome'), T = (key, vars, l) => loadI18n(l).I18N.T(key, vars);
+  const SAME = 'Maʼlumotlar nusxasi mos: tanlanganlar {f}, sönggi fayllar {r}, öqiş joylari {p}, boşqalar {o}', OTHER = 'Maʼlumotlar nusxasi farq qiladi ({d}): tanlanganlar {f}, sönggi fayllar {r}, öqiş joylari {p}, boşqalar {o}; xatolar {e}';
+  try {
+    for (const [locale, l] of [['en-US', 'en'], ['ru', 'ru'], ['kaa-UZ', 'kaa'], ['uz-UZ', 'uz']]) for (const [line, good] of [[T(SAME, { f: 13, r: 40, p: 8, o: 5 }, l), true], [T(OTHER, { d: 1, f: '12 / 13', r: '40 / 40', p: '8 / 8', o: '5 / 5', e: 0 }, l), false]]) {
+      const ui = uz => real.ui(uz, locale), at = ['home']; let n = 0;
+      const says = { home: [ui('Fayl oçiş'), ui('Sozlamalar')], settings: [ui('Ilova tili'), ui('Diagnostika')], sheet: [ui('Ilova tili'), ui('Diagnostika'), 'Android 15 (API 35)', line] };
+      const screen = () => new d.Screen(`<hierarchy><node package="${d.PKG}" bounds="[0,0][1080,2400]" />${says[at[0]].map((t, i) => `<node text="${t}" package="${d.PKG}" bounds="[40,${100 + 90 * i}][1000,${160 + 90 * i}]" />`).join('')}</hierarchy>`);
+      Object.assign(d, { back: () => at.shift(), tap: () => at.unshift(++n === 1 ? 'settings' : 'sheet'), waitScreen: async (what, ok) => { const s = screen(); if (!ok(s)) throw new Error(what); return s; } });
+      if (good) { assert.deepEqual(await pages(locale).inStep(), { f: 13, r: 40, p: 8, o: 5 }, locale); assert.deepEqual(at, ['home']); }
+      else await assert.rejects(pages(locale).inStep(), /in step/, locale);
     }
   } finally { Object.assign(d, real); }
 });

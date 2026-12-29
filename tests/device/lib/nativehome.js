@@ -44,6 +44,18 @@ function pages(locale) {
     await tapOn('Settings', ui('Diagnostika'), isSettings);
     return d.waitScreen('the diagnostics', s => s.has({ contains: '(API ' }));
   };
+  /** Diagnostika compares the store with its two files. The sentence that they hold the same is there only when nothing differs, and then it has one number for each kind; with the
+   *  other one, or none, this fails. Answers { f: favourites, r: recent files, p: reading positions, o: others }. The home page is in front before and after. */
+  const inStep = async () => {
+    const sentence = ui('Maʼlumotlar nusxasi mos: tanlanganlar {f}, sönggi fayllar {r}, öqiş joylari {p}, boşqalar {o}'), kinds = [];
+    const re = new RegExp('^' + sentence.split(/(\{\w\})/).map(x => /^\{\w\}$/.test(x) ? (kinds.push(x[1]), '(\\d+)') : x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('') + '$');
+    const line = s => s.nodes.map(n => (n.text || n.desc).trim().match(re)).find(Boolean);
+    await diagnosis();
+    const m = line(await d.waitScreen('Diagnostika to say that the copy of the data is in step', line));
+    d.back(); await d.waitScreen('Settings without the sheet', s => isSettings(s) && !line(s) && !s.has({ contains: '(API ' }));
+    d.back(); await d.waitScreen('the home page after Diagnostika', isHome);
+    return Object.fromEntries(m.slice(1).map((n, i) => [kinds[i], +n]));
+  };
   /** In Settings: the menu of languages opens under its row, and Back closes it. It is a window of its own, over the phone's bars too, while the page stands
    *  between them: counted from the wrong one of the two it is as much too high as the status bar is. */
   const languageMenu = async () => {
@@ -72,7 +84,7 @@ function pages(locale) {
     return titleOfSettings();
   };
   const titleOfSettings = async () => { const [, top, , bottom] = (await d.waitScreen('Settings without the menu', isTop)).find(ui('Sozlamalar')).bounds; return bottom - top; };
-  return { ui, isAsking, isHome, isSettings, tapOn, enter, diagnosis, languageMenu, chooseText, titleOfSettings };
+  return { ui, isAsking, isHome, isSettings, tapOn, enter, diagnosis, inStep, languageMenu, chooseText, titleOfSettings };
 }
 
 module.exports = { markOldHome, marks, pages };

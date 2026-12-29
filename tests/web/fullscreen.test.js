@@ -9,7 +9,7 @@ let browser;
 before(async () => { app.requireBuild(); browser = await app.launch(); });
 after(async () => { await browser.close(); });
 
-const RECORDING_BRIDGE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => (...a) => { window.__calls.push([k, ...a]); return k === 'openUri' ? '' : undefined; } });`;
+const RECORDING_BRIDGE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => ${app.GONE} ? undefined : (...a) => { window.__calls.push([k, ...a]); return k === 'openUri' ? '' : undefined; } });`;
 const immersiveCalls = page => page.evaluate(() => window.__calls.filter(c => c[0] === 'setImmersive').map(c => c[1]));
 const bars = page => page.evaluate(() => ({ top: getComputedStyle(document.querySelector('.v-top')).display !== 'none', foot: !document.querySelector('#vfoot').hidden && getComputedStyle(document.querySelector('#vfoot')).display !== 'none' }));
 async function tapMiddle(page) {

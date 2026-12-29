@@ -459,7 +459,6 @@ Qoidalari Android sinflariga bogʻlanmagan, iOS da ham shu mantiq kerak boʻladi
 | Ombor manba boʻlmaguncha birinchi ochilishda sahifa kam xotirali telefonda ham yaratiladi (`isLowRamDevice`) | Koʻchirish hech qachon boʻlmaydi, nusxalar oʻchirilmaydi, salomlashuv chiqmaydi |
 | `isNew` = `StoreHost.install(…)?.isFirstStart`: `Install` WebView va ombordan oldin hal qiladi | Fayli bor odamga salomlashuv yoki 10 soniya boʻsh sahifa |
 | Til oynasi: `HomeStart.asksLanguage` = `install.asks`; `HomeStart.lang` va `HomeHost.phoneLanguage()` `StoreHost.phoneLanguage` dan; `HomeHost.languageIsChosen()` = `install.answered()` | Oyna chiqmaydi, har safar chiqadi yoki boshqa tilni tanlab turadi |
-| Veb bosh sahifa koʻrsatilsa (eskisi tanlangan yoki native ochilmagan), `install.answered()` chaqiriladi (`StoreHost.languageIsNotAsked`): u yerda oyna yoʻq | Shu versiyaning oʻzida native sahifa keyin yoqilsa, ilovani ishlatib yurgan odamga oyna chiqadi (yangilanishda chiqmaydi) |
 | `AppState.language` bor paytda ikkala ekran oʻrniga `LanguageScreen` chiziladi (`AppToasts` ichida); boshqa ilovadan kelgan hujjat uning ustida ochiladi; `back()` `false` desa, ilovadan chiqiladi | Oynasiz boʻsh sahifa; hujjat oynani kutib qoladi |
 | Sana, vaqt, mintaqa va til oʻzgarganda `phoneChanged()` | Kechagi fayllar «Bugun» ostida |
 | `removedInDocument`: `left` hech kim oʻzgartirmaydigan soatdan (`elapsedRealtime`), sahifaning oʻz bildirishnomasi yashiriladi | Muddati uzun yoki ikkita «Qaytariş» |
@@ -517,7 +516,7 @@ grep pg_map_id xarita.txt                                   # jurnaldagi r8-map-
 | shu, oʻz sinflarimizdagi Kotlin metadatasisiz (`NoKotlinMetadata`, `app/build.gradle.kts`: uni faqat boshqa kompilyator oʻqiydi) | **7 902 132** |
 | 2.10: eskisiga qaytish bilan | **7 910 324** |
 
-Zaxira 90 KB. Keyingi katta tejash bir versiyadan keyin: veb bosh sahifaning kodi paketdan chiqadi.
+Zaxira 90 KB. Veb bosh sahifaning kodi keyin paketdan chiqdi (3-bosqich, «Paket hajmi»).
 
 ### Ish tartibi
 
@@ -840,7 +839,7 @@ Farqlar shovqin atrofida: tezlashdi deyilmaydi, **sekinlashmadi** deyiladi. Qism
 - **Back.** Egasi bitta: `handleBack`. Tartib oʻzgarmaydi: oyna → menyu → qidiruv → toʻliq ekran → arxiv papkasi → hujjat. Birinchi ikkitasi Composeʼning oʻz oynalari; keyingi ikkitasini
   `NativeViewer.back()` yopadi; qolgani sahifadan soʻraladi (`bitikBack`). Tizimning Back i ham, sahifadan kelgan Escape ham shu yoʻldan yuradi. Paneldagi «Orqaga» bugungidek toʻgʻridan-toʻgʻri papka yoki hujjatni yopadi.
 - **Jarayon oʻlimi.** Hujjat bugungidek tiklanadi. Menyu, oyna, qidiruv va toʻliq ekran tiklanmaydi (hozir ham).
-- **Chizuvchi jarayon oʻlimi.** `pageGone()` da holat boʻshaydi, ochiq oyna yopiladi; keyin hozirgi yoʻl (`rendererGoneUnderHome`).
+- **Chizuvchi jarayon oʻlimi.** `pageGone()` da holat boʻshaydi, ochiq oyna yopiladi; keyin hozirgi yoʻl (`MainActivity.rendererGone`).
 - **Muharrir va litsenziyalar.** Oʻz panellari qoladi (6-bosqich): `index.html` dan boshqa sahifa boshlanganda native panellar olinadi, qaytganda sahifaning birinchi xabari bilan keladi.
 - **Native panellar qachon bor.** Sahifa `nativeViewer()` dan soʻraydi: toʻliq holda faqat `MainActivity` da.
 - **Native panellar ishlamasa.** `PhoneViewer` yaratilmasa yoki panellar yaratilishidan birinchi kadri chizilguncha ilova yiqilsa, shu versiyada vebning oʻz panellari ishlaydi. Muddat shu ikki nuqta orasida: hujjatning xatosi panelnikiga

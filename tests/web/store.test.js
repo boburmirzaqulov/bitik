@@ -221,7 +221,7 @@ test('a store that took the change after all, or refused it: its word stands at 
 });
 
 test('a bridge that throws: the app works as before, what it wrote is not lost, and the journal hears of it once, without any content', T, async () => {
-  const THROWS = `for (const m of ['storeOpen', 'storeSet', 'storeRemove', 'storeGet', 'storeState']) { const real = window.BitikAndroid[m]; Object.defineProperty(window.BitikAndroid, m, { value: (...a) => { if (sessionStorage.getItem('ok')) return real(...a); throw new Error('Java exception about Hisobot.pdf'); } }); }`;
+  const THROWS = `for (const m of ['storeOpen', 'storeSet', 'storeRemove', 'storeGet']) { const real = window.BitikAndroid[m]; Object.defineProperty(window.BitikAndroid, m, { value: (...a) => { if (sessionStorage.getItem('ok')) return real(...a); throw new Error('Java exception about Hisobot.pdf'); } }); }`;
   const n = await openNative(browser, { seed: THROWS + seed(OLD) }), p = n.page;
   assert.equal(n.lib.calls.length, 0, 'the stand-in did not throw: this test would prove nothing');
   assert.equal((await labels(p))[0], 'Yillik «hisobot» 😀'); assert.equal(await recents(p), 2);

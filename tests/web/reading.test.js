@@ -13,7 +13,7 @@ after(async () => { await browser.close(); });
 
 const PHONE = { width: 360, height: 740 };
 const PAGE = "localStorage.setItem('bitik.read', 'page');";
-const RECORDING_BRIDGE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => (...a) => { window.__calls.push([k, ...a]); return k === 'openUri' ? '' : undefined; } });`;
+const RECORDING_BRIDGE = `window.__calls = []; window.BitikAndroid = new Proxy({}, { get: (t, k) => ${app.GONE} ? undefined : (...a) => { window.__calls.push([k, ...a]); return k === 'openUri' ? '' : undefined; } });`;
 
 async function openDoc(file, o = {}) {
   const page = await app.open(browser, 'index.html', { viewport: o.viewport || PHONE, seed: o.seed, touch: o.touch, dark: o.dark });

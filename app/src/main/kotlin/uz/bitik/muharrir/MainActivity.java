@@ -198,7 +198,7 @@ public class MainActivity extends ComponentActivity {
         TextSizes.prefs(this).registerOnSharedPreferenceChangeListener(textChosen);
         boolean sentHere = handleIntent(getIntent());
         Shown saved = readSaved(state);
-        if (saved == null && !sentHere && isExternalLaunch()) { leave(NO_FILE); return; }
+        if (saved == null && !sentHere && isExternalLaunch()) { leave(noFile(getIntent())); return; }
         if (saved != null) {
             // Recreated after the process was stopped: the intent above is the old one again. What was on screen
             // is newer; in OpenActivity the intent's file stays the one the screen returns to after the editor.
@@ -324,7 +324,9 @@ public class MainActivity extends ComponentActivity {
         Toast.makeText(this, I18n.word(this, why), Toast.LENGTH_LONG).show();
         finish();
     }
-    private static final String NO_FILE = "Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.";
+    private static final String NO_FILE = "Fayl topilmadi yoki unga ruxsat tugagan. Uni qaytadan oçing.", NOTHING_SENT = "Yuborilgan narsada fayl yöq. Bitik faqat fayllarni oçadi.";
+    /** Why handleIntent found no file in it: a text or a link that was shared never had one. */
+    private static String noFile(Intent intent) { return intent == null || sentUri(intent) == null ? NOTHING_SENT : NO_FILE; }
 
     /** A file for the page, as AppFiles.register describes it. false: the home page stays, there is no page to be had. */
     boolean showFile(String json) {
@@ -407,19 +409,20 @@ public class MainActivity extends ComponentActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (!isExternalLaunch()) setIntent(intent);          // there SentFiles does it: an intent without a file must not take the place of the one that is shown
-        if (!handleIntent(intent) && isExternalLaunch()) Toast.makeText(this, I18n.word(this, NO_FILE), Toast.LENGTH_LONG).show();
+        if (!handleIntent(intent) && isExternalLaunch()) Toast.makeText(this, I18n.word(this, noFile(intent)), Toast.LENGTH_LONG).show();
+    }
+
+    /** The address of the file that another app hands over; null: there is none in it. */
+    private static Uri sentUri(Intent intent) {
+        String action = intent.getAction();
+        if (Intent.ACTION_VIEW.equals(action) || Intent.ACTION_EDIT.equals(action)) return intent.getData();
+        Parcelable p = Intent.ACTION_SEND.equals(action) ? intent.getParcelableExtra(Intent.EXTRA_STREAM) : null;
+        return p instanceof Uri ? (Uri) p : null;
     }
 
     /** false: there is no file in it that could be shown. */
     private boolean handleIntent(Intent intent) {
-        if (intent == null) return false;
-        Uri uri = null;
-        String action = intent.getAction();
-        if (Intent.ACTION_VIEW.equals(action) || Intent.ACTION_EDIT.equals(action)) uri = intent.getData();
-        else if (Intent.ACTION_SEND.equals(action)) {
-            Parcelable p = intent.getParcelableExtra(Intent.EXTRA_STREAM);
-            if (p instanceof Uri) uri = (Uri) p;
-        }
+        Uri uri = intent == null ? null : sentUri(intent);
         if (uri == null || isPrivatePath(uri)) return false;
         try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { /* not every grant is persistable */ }
         String json = files.register(uri);
