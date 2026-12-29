@@ -8,6 +8,8 @@ import uz.bitik.design.components.MenuItem
 import uz.bitik.design.components.NameDialogWords
 import uz.bitik.design.components.PageDialogWords
 import uz.bitik.design.components.QuestionWords
+import uz.bitik.design.components.ReaderWords
+import uz.bitik.design.components.TextFootWords
 import uz.bitik.design.icons.BitikIcons
 import uz.bitik.design.icons.BitikSvg
 import uz.bitik.i18n.Lang
@@ -95,6 +97,11 @@ internal fun nameWords(adds: Boolean, lang: Lang) = NameDialogWords(
     if (adds) lang.say("Tanlanganlarga qöşiş") else lang.say("Nomini özgartiriş"), lang.say("Nomi"), lang.say("Bu nom faqat Bitikda körinadi, faylning özi özgarmaydi."),
     lang.say("Tozalaş"), lang.say("Bekor qiliş"), lang.say("Saqlaş"),
 )
+
+internal fun footWords(lang: Lang) = TextFootWords(lang.say("Çiroyli"), lang.say("Asl"), lang.say("Qatorni öraş"), lang.say("Nusxa"))
+
+internal fun readerWords(lang: Lang) =
+    ReaderWords(lang.say("Öqiş"), lang.say("Sahifa"), lang.say("Hujjat körinişi"), lang.say("Matn ölçami"), lang.say("Kiçikroq matn"), lang.say("Kattaroq matn"))
 
 /** A question of the page: its words, and what its first button answers. The second one is always "without it". */
 internal fun questionOf(about: Ask.About, lang: Lang): Pair<QuestionWords, Ask.Answer> = when (about) {

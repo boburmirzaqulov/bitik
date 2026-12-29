@@ -45,8 +45,12 @@ private class Deaf : Viewer.Screen<String> {
 }
 
 private const val PDF = """{"look":"bar","token":"t1","full":false,"tag":"PDF","fam":"pdf","name":"qidiruv.pdf","title":"","meta":["PDF","2,4 KB",["{n} sahifa",{"n":3}]],"edit":"","rows":["find","rot","fav"],"on":[],"pages":3}"""
-private const val TXT = """{"look":"bar","token":"t2","full":false,"tag":"TXT","fam":"text","name":"qidiruv.txt","title":"","meta":[["Matn",{}],"4,2 KB","UTF-8",["{n} qator",{"n":"202"}]],"edit":"open","rows":["find","fav"],"on":[],"pages":0}"""
+private const val TXT = """{"look":"bar","token":"t2","full":false,"tag":"TXT","fam":"text","name":"qidiruv.txt","title":"","meta":[["Matn",{}],"4,2 KB","UTF-8",["{n} qator",{"n":"202"}]],"edit":"open","rows":["find","fav"],"on":[],"pages":0,"foot":{"seg":[["wrap",true],["copy",false]]}}"""
 private const val SCAN = """{"look":"bar","token":"t3","full":false,"tag":"PDF","fam":"pdf","name":"skaner.pdf","title":"","meta":["PDF","1,3 KB",["{n} sahifa",{"n":1}]],"edit":"","rows":["find","rot","fav"],"on":[],"pages":1}"""
+private const val JSON = """{"look":"bar","token":"t5","full":false,"tag":"JSON","fam":"text","name":"data.json","title":"","meta":[["Matn",{}],"64 B","UTF-8",["{n} qator",{"n":"10"}],"JSON"],"edit":"","rows":["find","fav"],"on":[],"pages":0,"foot":{"seg":[["pretty",true],["raw",false],["wrap",false],["copy",false]]}}"""
+private const val HTML = """{"look":"bar","token":"t6","full":false,"tag":"HTML","fam":"text","name":"brick.html","title":"","meta":[["Matn",{}],"276 B","UTF-8"],"edit":"open","rows":["fav"],"on":[],"pages":0,"foot":{"seg":[["view",true],["src",false]]}}"""
+private const val BOOK = """{"look":"bar","token":"t7","full":false,"tag":"XLSX","fam":"sheet","name":"varaqlar.xlsx","title":"","meta":["Excel","7,1 KB",["{n} varaq",{"n":6}],["{n} qator",{"n":1}]],"edit":"cells","rows":["find","fav"],"on":[],"pages":0,"foot":{"tabs":["Yanvar","Fevral","Birinçi çorak yakunlari (2026)","Aprel","Hisob-kitob va jami xarajatlar","Izoh"],"at":0}}"""
+private const val WORD = """{"look":"bar","token":"t8","full":false,"tag":"DOCX","fam":"word","name":"oqish.docx","title":"","meta":["Word","40 KB",["{n} sahifa",{"n":4}]],"edit":"open","rows":["find","land","fav"],"on":[],"pages":0,"read":{"mode":"read","size":100,"modes":true,"busy":false,"preview":0}}"""
 private const val PHOTO = """{"look":"photo","token":"t4","full":false,"tag":"JPG","fam":"image","name":"foto-kichik.jpg","title":"","meta":[["Rasm",{}],"105 KB"],"edit":"","rows":["rot","fav"],"on":[],"pages":0}"""
 
 /** The document [facts], and what then happens to it. */
@@ -82,6 +86,22 @@ fun ScreenViewer() = Bars(PDF) { page(1, 1, true) }
 @PreviewTest @ParityScreen @ParityScreenLanguages
 @Composable
 fun ScreenViewerFind() = Bars(TXT) { openFind() }
+
+@PreviewTest @ParityScreen
+@Composable
+fun ScreenViewerText() = Bars(JSON)
+
+@PreviewTest @ParityScreen
+@Composable
+fun ScreenViewerHtml() = Bars(HTML)
+
+@PreviewTest @ParityScreen
+@Composable
+fun ScreenViewerSheets() = Bars(BOOK)
+
+@PreviewTest @ParityScreen @ParityScreenLanguages
+@Composable
+fun ScreenViewerReader() = Bars(WORD)
 
 /** Nothing can be found in a scanned document, and the page says why. The bar was opened again with the last word: it has the focus, and the word is selected. */
 @PreviewTest @ParityScreen

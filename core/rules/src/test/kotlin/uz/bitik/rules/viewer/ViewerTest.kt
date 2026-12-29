@@ -154,9 +154,9 @@ class ViewerTest {
         viewer.facts(1, asks); viewer.answer(1, Ask.Answer.DROP); viewer.facts(1, asks); assertNull(state.window)
         viewer.started(); viewer.facts(1, asks); assertTrue(state.window is Window.Question, "the new page counts from 1 again, and would wait for ever"); viewer.back(); did.clear()
         for (next in listOf({ viewer.facts(2, facts()) }, { viewer.closed(); viewer.facts(3, facts()) })) {
-            viewer.openFind(); viewer.typing(true); next(); viewer.openFind(); did.clear(); viewer.typing(true); did("${state.d} typing true")          // the page begins every document without it
+            viewer.openFind(); viewer.typing(true); assertTrue(state.isTyping); next(); assertTrue(!state.isTyping); viewer.openFind(); assertTrue(!state.isTyping, "the new field has not the focus yet")
         }
-        viewer.closed(); did.clear(); viewer.typing(false); did()          // the field loses the focus as it goes, and nobody is there to be told
+        viewer.typing(true); viewer.closed(); viewer.typing(false); viewer.typing(true); assertEquals(ViewerState(), state, "the field loses the focus as it goes; without a find bar there is none"); did.clear()
         val full = facts(more = ""","full":true""")
         viewer.facts(4, full); viewer.back(); viewer.facts(5, full); did.clear(); assertTrue(viewer.back(), "full screen of the file before was being left, not of this one"); did("5 full false")
     }
@@ -168,6 +168,18 @@ class ViewerTest {
         viewer.size(1); viewer.size(2); did("1 read {\"step\":1}")
         viewer.touched(); assertTrue(!state.hasSizes)
         viewer.facts(1, reading(0, "page")); viewer.sizes(); did("1 read {\"mode\":\"read\"}"); assertTrue(state.hasSizes); viewer.sizes(); did(); assertTrue(!state.hasSizes)
+    }
+
+    @Test fun `the bar at the bottom and the reading buttons are there when they are of use`() {
+        fun sheets(names: String, more: String = "") = facts(more = ""","foot":{"tabs":[$names],"at":0},"read":{"mode":"read","size":100,"modes":true}$more""")
+        viewer.facts(1, sheets("\"a\"")); assertNull(state.foot, "one sheet"); assertTrue(state.reading != null)
+        viewer.facts(1, sheets("\"a\",\"b\"")); assertEquals(Foot.Sheets(listOf("a", "b"), 0), state.foot)
+        viewer.openFind(); assertTrue(state.reading != null); viewer.typing(true); assertNull(state.reading, "the keyboard is there too"); assertTrue(state.foot != null)
+        viewer.facts(1, sheets("\"a\",\"b\"")); assertNull(state.reading, "newer facts change nothing of that"); viewer.typing(false); assertTrue(state.reading != null)
+        viewer.typing(true); viewer.closeFind(); assertTrue(state.reading != null); viewer.openFind(); viewer.typing(true)
+        viewer.facts(1, sheets("\"a\",\"b\"", ""","rows":[]""")); assertTrue(state.reading != null, "the find bar has gone, and the field with it")
+        viewer.facts(1, sheets("\"a\",\"b\"", ""","full":true""")); assertNull(state.foot); assertNull(state.reading)
+        viewer.facts(1, facts(more = ""","foot":{"seg":[["copy",false]]}""")); assertEquals(Foot.Buttons(listOf(FootButton.COPY to false)), state.foot); assertNull(state.reading)
     }
 
     @Test fun `what is not in the bar cannot be tapped`() {
@@ -210,12 +222,14 @@ class ViewerTest {
             fun ok(what: String, isSo: Boolean) = assertTrue(isSo, "seed $seed: $what\n$now")
             v = Viewer(object : Viewer.Screen<String> {
                 override fun show(state: ViewerState) {
-                    if (state.d != now.d) ok("a window of another document", state.window == null && state.find == null && !state.hasSizes && !state.isLandscape && state.page.no == 1)
+                    if (state.d != now.d) ok("a window of another document", state.window == null && state.find == null && !state.isTyping && !state.hasSizes && !state.isLandscape && state.page.no == 1)
                     if (state.d != now.d) strip = 0
                     now = state
                     ok("another document's name", state.facts == null || state.title == name(state.d))
                     ok("something without a document", state.d != 0L || (if (all) state else state.copy(toast = null)) == ViewerState())
                     ok("a page that the document has not got", state.page.no in 1..(state.facts?.pages?.takeIf { it > 0 } ?: PAGES_MAX))
+                    ok("somebody types in a field that is not there", !state.isTyping || state.find != null)
+                    ok("a bar in full screen", state.facts?.isFull != true || state.foot == null && state.reading == null)
                     ok("rows of nothing", state.facts != null || state.rows.isEmpty())
                     (state.window as? Window.Question)?.let { ok("a question that is answered", it.ask.no !in answered) }
                     state.window?.let { reached += it::class.simpleName!! }
@@ -279,6 +293,6 @@ class ViewerTest {
             }
         }
         // or it has tried less than it seems
-        assertEquals(setOf("Menu", "GoToPage", "Name", "About", "Question", "Full", "Find", "Step", "FindEnd", "Typing", "Page", "Row", "Sheet", "Mode", "Answer", "Undo", "Leave", "share") - reached, setOf())
+        assertEquals(setOf("Menu", "GoToPage", "Name", "About", "Question", "Full", "Find", "Step", "FindEnd", "Page", "Row", "Sheet", "Mode", "Answer", "Undo", "Leave", "share") - reached, setOf())
     }
 }

@@ -115,6 +115,8 @@ class ViewerWordsTest {
     @Test fun `the page hears how high the bars are, once for each height`() {
         val room = BarRoom(viewer)
         room.top = 57.14f; room.top = 57.14f; room.find = 54f
-        assertEquals(listOf("""0 room {"top":57.14,"find":0,"foot":0,"read":0}""", """0 room {"top":57.14,"find":54,"foot":0,"read":0}"""), told)
+        assertEquals(listOf("""0 room {"top":57.14,"find":0,"foot":0,"read":0}""", """0 room {"top":57.14,"find":54,"foot":0,"read":0}"""), told); told.clear()
+        room.foot = 0f; room.foot = 44.5f; room.read = 0f; room.read = 48f; room.read = 48f
+        assertEquals(listOf("""0 room {"top":57.14,"find":54,"foot":44.5,"read":0}""", """0 room {"top":57.14,"find":54,"foot":44.5,"read":48}"""), told)
     }
 }

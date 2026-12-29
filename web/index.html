@@ -770,7 +770,7 @@ const logErr = window.logErr || (() => {});          // errlog.js: a missing jou
    null: they are this page's own, as ever. What it is given here is all it knows of the page. */
 const BARS = window.BitikViewerBars ? window.BitikViewerBars(NATIVE, {
   log: logErr, doc: () => $('#viewer').hidden ? null : cur, facts: docFacts, about: () => fileFacts().map(([k, v]) => [T(k), v]), keepPlace, setFull, leave: () => goBack(),
-  find: showFind, step: stepFind, findEnd: closeFind, zoom: zoomKey, name: nameDoc, unfav: me => { const e = favOf(me); if (e) removeFav(e); },
+  find: showFind, step: stepFind, findEnd: closeFind, zoom: zoomKey, night: setNight, name: nameDoc, unfav: me => { const e = favOf(me); if (e) removeFav(e); },
   row: id => { const w = menuRows().find(x => x.id === id); if (w) w.run(); }
 }) : null;
 

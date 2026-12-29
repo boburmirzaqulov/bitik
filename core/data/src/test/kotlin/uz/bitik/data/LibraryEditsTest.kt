@@ -158,6 +158,13 @@ class LibraryEditsTest {
         LibraryEdits(ill).set(WebSetting.THEME, "dark"); assertFalse(ill.library.value.whole)
     }
 
+    /** So whoever changes a setting that the page draws by has to tell the page itself until then (PhoneViewer.night). */
+    @Test fun `a page hears of a setting from the store only after the lists have moved here`() {
+        val heard = ArrayList<Set<String>>(); p.store.onChange = { heard += it.keys.toSet() }
+        assertTrue(edits.set(WebSetting.NIGHT_READING, "1")); assertEquals(emptyList(), heard)
+        p.store.move(emptyMap()); heard.clear(); assertTrue(edits.set(WebSetting.NIGHT_READING, "0")); assertEquals(1, heard.size)
+    }
+
     @Test fun `a language that is chosen before the first page has spoken stays when it does`() {
         assertFalse(p.moved()); assertTrue(edits.set(WebSetting.LANGUAGE, "kaa")); assertTrue(p.store.library.value.whole)
         p.store.move(emptyMap()); assertTrue(p.moved()); assertEquals("kaa", p.store.library.value.setting(WebSetting.LANGUAGE)); assertTrue(p.store.library.value.whole)

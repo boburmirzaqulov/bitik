@@ -72,7 +72,7 @@ class ViewerFixtureTest {
     @Test fun `what the page is told`() {
         val d = 1_700_000_000_001
         val all = listOf(
-            0L to Command.Room(57.0, 49.333, 0.0, 12.5), d to Command.Full(true), d to Command.Find(4, "\"qaror\" \u2028\\"), d to Command.Step(-1), d to Command.FindEnd, d to Command.Typing(true), d to Command.Page(12), d to Command.Row("rot"),
+            0L to Command.Room(57.0, 49.333, 0.0, 12.5), d to Command.Full(true), d to Command.Find(4, "\"qaror\" \u2028\\"), d to Command.Step(-1), d to Command.FindEnd, d to Command.Night(true), d to Command.Page(12), d to Command.Row("rot"),
             d to Command.Name(true, "Ijara"), d to Command.Name(false, ""), d to Command.FootTap(FootButton.PRETTY), d to Command.Sheet(2), d to Command.Mode(ReadMode.PAGE), d to Command.Size(1), d to Command.Zoom(0),
             d to Command.Answer(3, Ask.Answer.KEEP), 0L to Command.Undo(8), d to Command.About, d to Command.Leave)
         assertEquals(of("tell", 15).map { it.toList() }, all.map { (d, c) -> listOf(c.what, c.script(d)) })

@@ -40,6 +40,7 @@ import kotlinx.coroutines.Delay
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -70,6 +71,12 @@ internal class Living(private val of: View, private var width: Int, private var 
     private val queue: CoroutineDispatcher = if (machineTime) Queue() else QueueWithTime()
     private val clock = BroadcastFrameClock()
     private val job = Job()
+    /**
+     * What ended the composition. On a phone that is the app; here nobody would see it: the renderer has switched Compose to "hot reload", in which it keeps a crash to itself. The last picture
+     * stays, and whatever is asked of it is answered.
+     */
+    private val died: Throwable? get() = (Recomposer::class.java.getDeclaredField("errorState").apply { isAccessible = true }.get(recomposer) as StateFlow<*>).value
+        ?.let { it.javaClass.getMethod("getCause").apply { isAccessible = true }.invoke(it) as Throwable }
     private val recomposer = Recomposer(queue + clock + job)
     /** The outermost view of the preview: it is drawn, not laid out again, when something is put into it. */
     private val host = of.rootView as ViewGroup
@@ -116,7 +123,7 @@ internal class Living(private val of: View, private var width: Int, private var 
     fun turn(width: Int, height: Int) { this.width = width; this.height = height; frame() }
 
     /** The next frame, 16 ms later. */
-    fun frame() { settle(); lay(); now += FRAME; ends.filter { it.at <= now }.sortedBy { it.at }.forEach { ends -= it; it.then() }; settle(); clock.sendFrame(now * 1_000_000); settle(); lay(); settle() }
+    fun frame() { settle(); lay(); now += FRAME; ends.filter { it.at <= now }.sortedBy { it.at }.forEach { ends -= it; it.then() }; settle(); clock.sendFrame(now * 1_000_000); settle(); lay(); settle(); died?.let { System.err.println("the composition has crashed: $it"); throw IllegalStateException("the composition has crashed", it) } }
     /** As many frames as go into [ms]. */
     fun run(ms: Int) = repeat(ms / FRAME) { frame() }
 

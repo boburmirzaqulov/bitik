@@ -32,10 +32,14 @@ enum class Odd { FACTS, WORDS }
 /** What the bars show. [d] 0: there is no document. [facts] null with a [d]: nothing is known of it, and only "Orqaga" is there. */
 data class ViewerState(
     val d: Long = 0, val facts: ViewerFacts? = null, val rows: List<ViewerRow> = emptyList(), val page: PageCount = PageCount(1, 0), val isLandscape: Boolean = false,
-    val window: Window? = null, val find: FindBar? = null, val hasSizes: Boolean = false, val toast: Toast? = null,
+    val window: Window? = null, val find: FindBar? = null, val isTyping: Boolean = false, val hasSizes: Boolean = false, val toast: Toast? = null,
 ) {
     /** What stands in the bar. */
     val title: String get() = facts?.run { title.ifEmpty { name } }.orEmpty()
+    /** The bar at the bottom, where it is to be seen: not in full screen, and a workbook with one sheet has nothing to choose from. */
+    val foot: Foot? get() = facts?.takeIf { !it.isFull }?.foot?.takeIf { it !is Foot.Sheets || it.names.size > 1 }
+    /** The reading buttons, where they are to be seen: not in full screen, and not while the find field has the focus ([isTyping]): the keyboard leaves little enough of the document. */
+    val reading: Reading? get() = facts?.takeIf { !it.isFull && !isTyping }?.reading
     fun isOn(row: ViewerRow) = if (row == ViewerRow.LANDSCAPE) isLandscape else facts?.on?.contains(row) == true
 }
 
@@ -60,7 +64,7 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
         fun share(file: F)
         fun openWith(file: F)
         fun landscape(on: Boolean)
-        /** Writes the setting. The page hears of it as ever and says so in its facts. */
+        /** Writes the setting. The page hears of it as ever and says so in its facts; where it would not, it is told ([Command.Night]). */
         fun night(on: Boolean)
         /** Escape in the page: whatever Back does on this screen. */
         fun back()
@@ -81,7 +85,6 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
     private var answered = 0L
     private var toasted = 0L
     private var seq = 0
-    private var isTyping = false
     /** Back has asked the page to leave full screen, and it has not said yet that it did. */
     private var isLeavingFull = false
     private var room: Command.Room? = null
@@ -105,9 +108,9 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
         if (!facts.isFull) isLeavingFull = false
         val rows = rowsOf(facts)
         val find = state.find?.takeIf { ViewerRow.FIND in rows }
-        if (find == null && state.find != null) endFind()
+        if (find == null && state.find != null) tell(Command.FindEnd)
         state = state.copy(
-            facts = facts, rows = rows, find = find, window = window(facts, rows), page = state.page.copy(no = pageOf(state.page.no, facts)),
+            facts = facts, rows = rows, find = find, isTyping = state.isTyping && find != null, window = window(facts, rows), page = state.page.copy(no = pageOf(state.page.no, facts)),
             hasSizes = facts.reading != null && (state.hasSizes || facts.reading.preview > 0),
         )
     }
@@ -115,7 +118,7 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
     /** Another document, of which nothing is known yet. The toast stays: it may be about the one before ("Qaytariş"). */
     private fun next(d: Long) {
         val hadLandscape = state.isLandscape
-        least = d; file = null; isLeavingFull = false; isTyping = false
+        least = d; file = null; isLeavingFull = false
         state = ViewerState(d, toast = state.toast)
         if (hadLandscape) screen.landscape(false)
     }
@@ -213,7 +216,7 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
 
     private fun empty() {
         val hadLandscape = state.isLandscape
-        file = null; isLeavingFull = false; isTyping = false
+        file = null; isLeavingFull = false
         state = ViewerState()
         if (hadLandscape) screen.landscape(false)
     }
@@ -340,13 +343,12 @@ class Viewer<F : Any>(private val screen: Screen<F>, private val all: Boolean = 
     /** Also to the only hit: the reader may have scrolled away from it. The two buttons are off then, Enter is not. */
     fun step(by: Int) { if ((state.find?.found?.all ?: 0) > 0) tell(Command.Step(if (by < 0) -1 else 1)) }
 
-    fun closeFind() { if (state.find == null) return; state = state.copy(find = null); endFind() }
+    fun closeFind() { if (state.find == null) return; state = state.copy(find = null, isTyping = false); tell(Command.FindEnd) }
 
     /** The find field has the focus, or not any more. */
-    fun typing(on: Boolean) { if (on == isTyping || on && state.find == null) return; isTyping = on; tell(Command.Typing(on)) }
+    fun typing(on: Boolean) { if (!on || state.find != null) state = state.copy(isTyping = on) }
 
     private fun ask() { state = state.copy(find = FindBar(++seq, word, null, state.find?.calls ?: 1)); tell(Command.Find(seq, word)) }
-    private fun endFind() { typing(false); tell(Command.FindEnd) }
 
     // ---------------------------------------------------------------- the bar at the bottom, the reading view
 
