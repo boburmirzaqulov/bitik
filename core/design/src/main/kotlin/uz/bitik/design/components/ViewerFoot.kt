@@ -150,7 +150,8 @@ private fun inReach(wide: List<Float>, scroll: ScrollState): IntRange {
         derivedStateOf {
             val view = max(scroll.viewportSize, window).coerceAtLeast(1)
             val from = (scroll.value / view - 1) * view.toFloat()
-            val first = ends.indexOfFirst { it >= from }
+            // none: the letters have become smaller, and with them the row, and how far it is drawn along is only put right when it is measured, which comes later
+            val first = ends.indexOfFirst { it >= from }.let { if (it < 0) wide.lastIndex else it }
             var last = first
             while (last < wide.lastIndex && ends[last] + gap < from + 4 * view) last++
             first..last

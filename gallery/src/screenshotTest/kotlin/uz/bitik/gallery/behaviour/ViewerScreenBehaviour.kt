@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
@@ -34,6 +35,8 @@ import uz.bitik.viewer.ViewerTop
 private class Watched : Viewer.Screen<String> {
     var state by mutableStateOf(ViewerState())
     var lang by mutableStateOf(Lang.UZ)
+    /** How large the letters are, which may change while a document is open. */
+    var letters by mutableStateOf(1f)
     val told = ArrayList<String>()
     val viewer: Viewer<String> = Viewer(this)
     val room = BarRoom(viewer)
@@ -75,15 +78,17 @@ private const val REST = """"token":"t","tag":"PDF","fam":"pdf","meta":["PDF"],"
         var under = 0
         val wrong = ArrayList<String>()
         val screen = Living(view, 945, 2100, machineTime) {
-            BitikTheme(dark = false) {
-                CompositionLocalProvider(LocalDialogsInPlace provides true) {
+            // The theme alone is told that this is a preview: asked for larger letters, the renderer answers with the normal ones, and every preview after this one would get them (PhoneText.hold).
+            val isPreview = LocalInspectionMode.current
+            CompositionLocalProvider(LocalInspectionMode provides true) { BitikTheme(dark = false, fontScale = on.letters) {
+                CompositionLocalProvider(LocalDialogsInPlace provides true, LocalInspectionMode provides isPreview) {
                     Box(Modifier.fillMaxSize()) {
                         Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { under++ } })          // the document
                         ViewerTop(on.state, on.lang, on.viewer, room = on.room)
                         ViewerBottom(on.state, on.lang, on.viewer, room = on.room)
                     }
                 }
-            }
+            } }
         }
         screen.use { val hand = Hand(on, wrong); with(hand) { begin() }; hand.part(this) { under } }
         check(wrong.isEmpty()) { "${wrong.size} things are wrong:\n${wrong.joinToString("\n")}".also { System.err.println("$name: $it") } }
@@ -241,6 +246,12 @@ private class Hand(val on: Watched, val wrong: MutableList<String>) {
         if (find("Varaq 1").isNotEmpty() || there() !in 8..60) wrong += "after drawing it along ${there()} are there, the first one too: ${find("Varaq 1").isNotEmpty()}"
         val seen = choices().map { it.removePrefix("Tab ").removeSuffix(" (on)") }.first { place(it)!!.left > 200 }
         tapped(seen, "4 tab ${seen.removePrefix("Varaq ").toInt() - 1}")
+        // the row is drawn to its end and the letters become smaller: it is still as far along as the longer row was, when it is asked which tabs are in reach
+        on.letters = 2f; book(5, 100); run(48); var times = 0
+        fun last() = place("Varaq 100")
+        while ((last()?.right ?: 2000f) > 945 && times++ < 60) drag(Offset(900f, foot), Offset(60f, foot))
+        same("the row is drawn to its end", true, (last()?.right ?: 2000f) <= 945); val large = last()?.width ?: 0f
+        on.letters = 1f; run(48); same("the last tab, when the letters are smaller", true, last()?.let { it.left < 945 && it.right > 0 && it.width < large })
     }
 
     fun Living.toast() {
