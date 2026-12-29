@@ -220,16 +220,18 @@ internal class PhonePhotos(private val turn: Semaphore = ONE, private val patien
         const val ABSURD = 220_000_000L
 
         /**
-         * Of how many pixels in a row one is unpacked; 0: not on this phone now. [free]: bytes of memory that Android can still give. Android's decoder has the
-         * whole picture in memory once, whatever is asked of it, in a process of Android's own; the pixels unpacked here are there twice while they are being turned upright.
+         * Of how many pixels in a row one is unpacked; 0: not on this phone now. [free]: bytes of memory that Android can still give. All that is held at one time has to fit into it together:
+         * the [file], which may already be taken off and is counted all the same; the whole picture, which Android's decoder has once in a process of its own, whatever is asked of it; and the pixels
+         * unpacked here twice, while they are turned upright, and once more twice, one after the other, when 10 bits become 8. Each takes 4 bytes a pixel, with 10 bits too.
          */
-        @JvmStatic fun step(width: Int, height: Int, free: Long): Int {
+        @JvmStatic fun step(width: Int, height: Int, file: Long, free: Long): Int {
             val all = width.toLong() * height
-            if (width <= 0 || height <= 0 || all > ABSURD || all * 4 > free) return 0
-            val most = minOf(MOST, free / 8)
+            if (width <= 0 || height <= 0 || all > ABSURD) return 0
+            val most = minOf(MOST, (free - file - all * 4) / (4 * 2))
+            if (most <= 0) return 0
             var n = 1
             while ((width / n).toLong() * (height / n) > most) n++
-            return n
+            return if (width / n > 0 && height / n > 0) n else 0
         }
 
         /**

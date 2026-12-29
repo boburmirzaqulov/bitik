@@ -197,21 +197,24 @@ class PhonePhotosTest {
         assertTrue(endless.given < PhonePhotos.MOST_BYTES + 100_000); assertNobodyWaits()
     }
 
-    @Test fun `how much is unpacked is decided by the size in the header and by the memory there is`() {
-        val gb = 1L shl 30
-        fun step(w: Int, h: Int, free: Long = 2 * gb) = PhonePhotos.step(w, h, free)
+    @Test fun `how much is unpacked is decided by the size in the header and by the memory there is for all of it together`() {
+        val mb = 1L shl 20
+        fun step(w: Int, h: Int, free: Long = 4096 * mb, file: Long = 3 * mb) = PhonePhotos.step(w, h, file, free)
         assertEquals("12 MP, every phone", 1, step(4032, 3024))
         assertEquals("24 MP, newer ones", 1, step(5712, 4284))
         assertEquals("48 MP: 12 are left", 2, step(8064, 6048))
         assertEquals("200 MP", 3, step(16320, 12240))
-        assertEquals("12 MP with little memory", 2, step(4032, 3024, 60 * gb / 1024))
-        assertEquals("48 MP where the whole picture has no room", 0, step(8064, 6048, 150 * gb / 1024))
+        assertEquals("12 MP: the whole one has room, the pixels twice have, but not both", 2, step(4032, 3024, 110 * mb))
+        assertEquals("the same with room for both", 1, step(4032, 3024, 143 * mb)); assertEquals("but the bytes of the file", 2, step(4032, 3024, 143 * mb, 20 * mb))
+        assertEquals("where the whole picture has no room", 0, step(8064, 6048, 150 * mb))
+        assertEquals("nor with its file", 0, step(4032, 3024, 60 * mb, 14 * mb))
         assertEquals("a phone that is short of memory", 0, step(4032, 3024, -5))
         assertEquals("no photo", 0, step(65535, 65535)); assertEquals(0, step(Int.MAX_VALUE, Int.MAX_VALUE)); assertEquals(0, step(0, 100)); assertEquals(0, step(100, -1))
         assertEquals("a panorama", 1, step(16000, 1500)); assertEquals(1, step(1, 1))
-        for (mb in 50L..3000L step 50) for ((w, h) in listOf(4032 to 3024, 5712 to 4284, 8064 to 6048, 16320 to 12240)) {
-            val n = step(w, h, mb shl 20)
-            if (n > 0) assertTrue("$w x $h with $mb MB: 1 in $n", (w / n).toLong() * (h / n) * 4 * 2 <= mb shl 20)          // the pixels, twice while they are turned
+        for (free in 50L..3000L step 50) for (file in listOf(1L, 10L, 55L)) for ((w, h) in listOf(4032 to 3024, 5712 to 4284, 8064 to 6048, 16320 to 12240)) {
+            val n = step(w, h, free * mb, file * mb)
+            // turned upright: two of them beside the whole one; 10 bits made 8: again two, the first pair is gone by then
+            if (n > 0) assertTrue("$w x $h, $file of $free MB: 1 in $n", file * mb + w.toLong() * h * 4 + (w / n).toLong() * (h / n) * 4 * 2 <= free * mb)
         }
     }
 

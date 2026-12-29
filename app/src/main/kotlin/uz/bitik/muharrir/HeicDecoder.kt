@@ -31,6 +31,7 @@ internal object HeicDecoder {
     fun decode(context: Context, file: ByteBuffer, isLeft: BooleanSupplier): Unpacked? {
         val begin = SystemClock.elapsedRealtime()
         val source = ImageDecoder.createSource(file)
+        val bytes = file.remaining().toLong()
         var width = 0
         var height = 0
         val pixels = try { ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
@@ -39,7 +40,7 @@ internal object HeicDecoder {
             if (!info.mimeType.startsWith("image/hei")) throw IOException("not HEIC")
             width = info.size.width
             height = info.size.height
-            val step = PhonePhotos.step(width, height, free(context))
+            val step = PhonePhotos.step(width, height, bytes, free(context))
             if (step == 0) throw IOException("too large: $width x $height")
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
