@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
-/* Photographs and measures pieces of the REAL web app (built into assets/), for the people who rebuild them in Compose.
+/* Photographs and measures pieces of the REAL web app (built into assets/), for the people who rebuild them in Compose; pieces of the home page,
+   Settings and Diagnostics, which the app no longer has as web pages, from the frozen one (tests/parity/reference/).
      node capture.js                       everything in targets.js
      node capture.js btn-primary toast     only these targets
      node capture.js --variant w360-light-t100-uz   only this variant (may be repeated)
@@ -17,6 +18,7 @@ const png = require('./lib/png');
 const { moveAside, settleRings, specSheet } = require('./lib/sheet');
 const { setPhone } = require('../lib/textsize');
 const { webHash, assetsMatchWeb } = require('./lib/fresh');
+const reference = require('../lib/reference');
 const T = require('./targets');
 
 const DPR = T.DPR;          // 420 dpi, what the Compose previews are rendered at; a variant may say another one (dpr)
@@ -70,7 +72,7 @@ async function atRest(page) {
 async function reach(browser, stateName, { width, lang, dpr = DPR }) {
   const st = T.STATES[stateName];
   const seed = 'window.__firstTimer = setTimeout(() => {});' + (st.seed === 'lists' ? Object.entries({ ...T.LISTS, ...st.lists }).map(([k, v]) => `if (!localStorage.getItem(${JSON.stringify(k)})) localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(JSON.stringify(v))});`).join('') : '');
-  const n = await openNative(withDevice(browser), { lang, seed, reducedMotion: true });
+  const n = await openNative(withDevice(browser), { lang, seed, reducedMotion: true, reference: !!st.reference });
   const page = n.page;
   const got = await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]);
   if (got.join() !== [width, T.HEIGHT[width], dpr].join()) throw new Error(`the page is ${got.join(' × ')}, not ${width} × ${T.HEIGHT[width]} × ${dpr}`);
@@ -188,6 +190,7 @@ async function main(argv) {
   for (const id of ids) if (!T.TARGETS[id]) throw new Error(`no target "${id}" in targets.js`);
   app.requireBuild();
   if (!assetsMatchWeb(app.ASSETS)) throw new Error('assets/ was not built from the present web/: run bash build.sh --assets');
+  if (reference.changed()) throw new Error(`tests/parity/reference is not as it was frozen (${reference.changed()}): README.md, "The reference"`);
   // one page per state, width, pixel ratio and language; colour scheme and text size are switched in place
   const jobs = new Map();
   for (const [id, target] of Object.entries(T.TARGETS)) {

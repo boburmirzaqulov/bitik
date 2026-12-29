@@ -19,8 +19,8 @@ function hashOf(places, root = ROOT) {
   if (!n) throw new Error('nothing to hash: ' + places.join(', '));
   return h.digest('hex').slice(0, 16);
 }
-/* what a web capture depends on: the page, the fonts and the capture tools themselves */
-const WEB = ['web', 'tools/blank_comments.py', 'version.properties', 'tests/lib', 'tests/fixtures/font-scale.json', 'tests/parity/capture.js', 'tests/parity/lib/sheet.js', 'tests/parity/lib/png.js', 'tests/parity/fonts'];
+/* what a web capture depends on: the page, the frozen one, the fonts and the capture tools themselves */
+const WEB = ['web', 'tools/blank_comments.py', 'version.properties', 'tests/lib', 'tests/fixtures/font-scale.json', 'tests/parity/capture.js', 'tests/parity/lib/sheet.js', 'tests/parity/lib/png.js', 'tests/parity/fonts', 'tests/parity/reference'];
 /* what a native render depends on: the previews and every module a preview may use */
 const nativePlaces = root => ['gallery/src/main', 'gallery/src/screenshotTest', 'gallery/build.gradle.kts', 'gradle/libs.versions.toml',
   ...['core', 'feature'].filter(d => fs.existsSync(path.join(root, d))).flatMap(d => fs.readdirSync(path.join(root, d)).sort().flatMap(m => [`${d}/${m}/src/main`, `${d}/${m}/build.gradle.kts`]))];
