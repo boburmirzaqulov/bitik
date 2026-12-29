@@ -80,7 +80,7 @@ Muddatlar bitta tajribali (senior) dasturchi uchun taxmin, sana emas. Jami 23 ha
 | 2 | Bosh sahifa, Sozlamalar, Diagnostika | Tokcha, roʻyxat, qidiruv, nom berish oynasi; ochilish vaqti shu bosqichdan oldin va keyin oʻlchanadi | 4 hafta | bajarildi (3.14.0; telefonda ishlayapti) |
 | 2a | 3.14.1: sinovdan chiqqan ishlar | «Yozuv kattaligi» Sozlamalarda; ikki hujjat aralashmaydi (3.3a shu yerda chiqdi); saqlanmagan jadval ustidan boshqa fayl ochilsa va formula oxirigacha yozilmagan boʻlsa, avval soʻraladi | rejadan tashqari | chiqdi (3.14.1) |
 | 3 | Koʻrish oynasining panellari | Yuqori panel, ⋮ menyusi, qidiruv, toʻliq ekran, burish | 3 hafta | chiqdi (3.15.0, «3-bosqich qarorlari»): `all` da ochiq hujjat ustidagi hamma panel native; CI yashil, egasining telefonida jurnal toza |
-| 4 | Rasm, matn, JSON, video, arxivlar | Parol soʻrovi, ochilish va xato kartalari native; katta rasmlar boʻlaklab chiziladi; video pleyer `VideoView` dan Media3ʼga oʻtadi; arxiv roʻyxati native, ochish hozirgi dvigatelda | 3 hafta | boshlandi: qarorlar yozilmoqda |
+| 4 | Rasm, matn, JSON, video, arxivlar | Xato va media kartalari native; HEIC ochiladi, juda katta rasm oʻlchovdan keyin; video pleyer `VideoView` dan oʻz boshqaruvimizga oʻtadi (Media3 emas: «4-bosqich qarorlari»); arxiv roʻyxati native, ochish hozirgi dvigatelda | 3 hafta | boshlandi («4-bosqich qarorlari») |
 | 5 | PDF | Jetpack PDF sinovi va qaror (pastga qarang) | 3 hafta | rejada |
 | 6 | Office dvigatelini ajratish | Tor koʻprik; keraksiz boʻlib qolgan veb kod olib tashlanadi | 3 hafta | rejada |
 | 7 | Yakunlash va 4.0.0 | Tezlik, TalkBack, planshetlar, Google Play | 2 hafta | rejada |
@@ -938,6 +938,66 @@ bosilsa 3475 → 2398 ms, 10 soniyadan keyin 1912 → 1314 ms); hujjat bilan xot
 2. Panellar ikki relizda chiqsinmi: avval yuqori panel, menyu va qidiruv (3.16.0), keyin pastki panel, varaqlar va oʻqish tugmalari (3.17.0)? **Bajarilgani: hammasi bitta pull requestda tayyor boʻldi va 3.15.0 da birga chiqdi.**
 3. Telegram va boshqa ilovalardan ochilgan faylda panellar hozirgidek (veb) qolib, menyu va oynalar native boʻlsinmi? Tavsiya: ha. Native yuqori panel u yerda ochilishni emulyatorda 0,4–0,8 soniya sekinlashtiradi, bunday
    boʻlinganda esa sekinlashish oʻlchanmadi. **Narxi:** panellar va qidiruvning ikki nusxasi 6-bosqichgacha turadi, ularga tegishli har oʻzgarish ikki marta yoziladi va sinaladi. Hammasi vebda qolsa, bu narx menyu va oynalarga ham tushardi.
+
+## 4-bosqich qarorlari
+
+2026-12-29 da kod oʻrganildi, oʻlchandi va shu qarorlar yozildi. Telefonda hali hech narsa oʻlchanmagan: «taxmin» deb yozilgani taxmin.
+
+| Mavzu | Qaror | Sababi |
+|---|---|---|
+| Matn, kod, JSON | **Sahifada qoladi**, 6-bosqichgacha | Belgilash, qidiruv va joy u yerda ishlaydi. Compose ning uzun roʻyxati ekrandan chiqqan qatorlarda belgilashni saqlamaydi |
+| «Oçilmoqda…» | **Sahifada qoladi** | Native boʻlsa, hujjat chiqqan kadrning oʻzida yoʻqolishi kerak boʻlardi; foydalanuvchi farqini koʻrmaydi. Bosh sahifadan ochilganda birinchi 0,4 soniyadan keyingisi allaqachon native |
+| Parol soʻrovi | **Sahifada qoladi**, 5-bosqichda qayta koʻriladi | Shifrni pdf.js, libarchive va `rarworker.js` ochadi, parol baribir u yerga borishi kerak. Native maydon parolni yana bitta jarayondan va koʻprikdan oʻtkazardi, hech narsani kamaytirmasdi |
+| Ochib boʻlmagan fayl kartasi, media kartasi | Native, `all` da | Holat va toʻrtta tugma; ulashish, saqlash va boshqa ilovada ochish allaqachon native |
+| Arxiv roʻyxati | Native, `all` da; arxivning oʻzi, daraxti, tartibi va paroli sahifada | Native 100 tadan qator soʻraydi va bosilgan qatorning raqamini qaytaradi: nom ham, yoʻl ham buyruqqa kirmaydi |
+| Rasm | HEIC native ochiladi (Android 9 dan); qolgani sahifada | HEIC hozir umuman ochilmaydi, eng aniq foyda shu. 12 MP li rasm sahifada ham toʻliq aniqlikda |
+| Juda katta JPEG (16 MP dan) | Oʻlchovdan keyin hal qilinadi | Sahifa 50 MP dan chiziqli aniqlikning 57 % ini saqlaydi; native boʻlaklab chizish xotirani kamaytirishi mumkin (taxmin) |
+| SVG, GIF, BMP, ICO, AVIF, WebP, PNG | Sahifada qoladi | SVG — CSP ostida qolishi shart boʻlgan begona kod; qolganlarida foyda koʻrinmaydi |
+| Video | Androidning `MediaPlayer` i va oʻz boshqaruvimiz; **Media3 olinmaydi** | Pastdagi oʻlchov |
+| `parts` va `""` (Telegram va boshqa ilovalar) | Hozirgidek veb | 3-bosqichdagi sabab: u yerda Compose ochilishni sekinlashtiradi |
+
+### Media3 nega olinmadi
+
+Imzosi vaqtinchalik paketda oʻlchandi (chegara 8 000 000 bayt):
+
+| Variant | Bayt | Farq |
+|---|---|---|
+| Hozir | 7 971 830 | – |
+| `MediaPlayer`, `SurfaceView` va Compose boshqaruvi (qoralama) | 7 975 926 | +4 096 |
+| ExoPlayer, keraksiz qismlari olib tashlangan, oʻsha boshqaruv bilan | 8 401 910 | +430 080 |
+| ExoPlayer va `media3-ui` ning tayyor oynasi | 8 556 540 | +584 710 |
+
+Media3 telefonning oʻz dekoderlaridan foydalanadi, shuning uchun hozir ochilmaydigan videolarning koʻpi u bilan ham ochilmaydi. Haqiqiy foydasi ikkita: MKV/MP4 ichidagi subtitr va `.ts` da surish. Yoʻqotishi: MIDI.
+Yana ikki ruxsat (`ACCESS_NETWORK_STATE`, `WAKE_LOCK`) va 17 ta yangi kutubxona qoʻshardi; ruxsatlarni olib tashlash mumkin, lekin usiz ishlashi sinalmagan. Pleyer kichik interfeys ortida yoziladi: keyin kerak boʻlsa,
+dvigatel boshqaruvga tegmasdan almashadi.
+
+### Qadamlar (4-bosqich)
+
+Har biri alohida qoʻshiladi va oʻz sinovlari bilan keladi.
+
+| Qadam | Nima | Nimadan keyin | Holati |
+|---|---|---|---|
+| 4.0 | Oʻrganish va topilgan xatolar, sahifaning oʻzida: 4 MB dan katta kirillcha matn, UTF-16, katta JSON tezligi; arxiv roʻyxati klaviatura va TalkBack bilan; parol maydonining nomi; parolli `.docx` va `.pptx` «buzilgan» deyilmasligi | – | yozildi |
+| 4.1 | Avval sinovlar: sintetik video, ovoz va rasm namunalari; qurilmada hozirgi pleyer, arxiv, parol va karta ssenariylari; arxiv roʻyxati va karta uchun `tests/parity` juftliklari | – | |
+| 4.2 | Pleyer qoidalari (`:core:rules`, Androidsiz) va boshqaruvi (`:feature:viewer`): ijro, ±10 soniya, surish, vaqt, xato; besh til, katta shrift, TalkBack | – | |
+| 4.3 | Pleyer ulanadi: `PlayerActivity` Kotlinda, oʻz yuzasi, ovoz navbati, quloqchin uzilishi, aniq surish | 4.1, 4.2 | |
+| 4.4 | «Hujjat oʻrnida nima turibdi» degan holat (`viewerFacts`) va native karta | 4.1 | |
+| 4.5 | Arxiv qatorlari boʻlaklab, qidiruv maʼlumot ustida; keyin native roʻyxat va yoʻl | 4.4 | |
+| 4.6 | HEIC: native koʻrinish, chimchilash, burish; ochilmasa bugungi karta; tanlangan uchun kichik rasm | 4.1 | |
+| 4.7 | Katta JPEG: 4.1 namunasida xotira va vaqt oʻlchanadi, foyda chiqsagina yoziladi | 4.6 | |
+
+### Xavflar (4-bosqich)
+
+- **Paketda 28 KB joy bor.** 4.2–4.6 birga undan oshishi mumkin (pleyer 15–30 KB, HEIC 6–12 KB, taxmin). Egasi chegarani kerak boʻlganda oshirishga ruxsat bergan; faqat haqiqiy paket oshganda oshiriladi.
+- **HEIC ilovaning oʻz jarayonida ochiladi.** Hozir begona rasmni WebView ning ajratilgan jarayoni ochadi, uning dekoderlari Play orqali yangilanadi; Androidniki faqat tizim bilan. Shuning uchun native yoʻl HEIC dan boshqasiga ochilmaydi.
+- **Karta va roʻyxatning ikki nusxasi** 6-bosqichgacha turadi (`parts` uchun).
+- Pleyerning koʻrinishi yangi, solishtiradigan veb asli yoʻq: egasi koʻrib beradi.
+
+### Loyiha egasi hal qiladigan savollar (4-bosqich)
+
+1. Ovozli fayllar ham native pleyerda ochilsinmi (hozir sahifaning ichida)? Tavsiya: ha, 4.3 dan keyin alohida.
+2. Video toʻxtagan joyidan davom etsinmi? Bu yangi imkoniyat, saqlanadigan maʼlumotga tegadi. Tavsiya: ha, oʻqish joylari kabi.
+3. HEIC yuqoridagi xavf bilan ochilsinmi? Tavsiya: ha.
 
 ## Bosqich qachon tugagan hisoblanadi
 
