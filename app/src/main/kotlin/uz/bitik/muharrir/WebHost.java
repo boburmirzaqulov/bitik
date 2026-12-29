@@ -205,10 +205,11 @@ final class WebHost {
         if (web != null) web.setLayoutParams(place);
     }
 
-    /** false: there is no page to go back to. */
+    /** One page back, whichever it is. false: there is none. The page is asked to do it: WebView.goBack() and canGoBack() leave out a page that was not touched
+     *  before it went on by itself, and a document whose native "Edit" was tapped is one: Back in the editor would lead past it. */
     boolean goBack() {
-        if (web == null || !web.canGoBack()) return false;
-        web.goBack();
+        if (web == null || web.copyBackForwardList().getCurrentIndex() < 1) return false;
+        web.evaluateJavascript("history.back()", null);
         return true;
     }
 
