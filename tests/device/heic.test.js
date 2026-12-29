@@ -1,7 +1,8 @@
 'use strict';
 /* A HEIC photo, which no WebView reads: Android unpacks it and the page shows it (AppFiles.servePhoto, HeicDecoder). Only a phone shows whether its decoder, the stream into the WebView and
    the page's viewer fit together; the rest is in PhonePhotosTest and tests/web/heic.test.js. Not every Android has the decoder. So the helper app unpacks the same picture first,
-   without any code of Bitik's: where that fails there is no decoder, Bitik has to show its card, and the scenarios say that they were skipped. Where it goes well a card is a fault of Bitik's.
+   without any code of Bitik's (lib/heic.js): where there is no decoder Bitik has to show its card, and the scenarios say that they were skipped; on CI that is a failure. Where it goes well a card
+   is a fault of Bitik's.
    The picture is synthetic (tests/fixtures/heic/make.py). Run: tests/device/run.sh heic, on an emulator only. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -9,6 +10,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const d = require('./lib/device');
 const native = require('./lib/nativehome');
+const { canUnpack } = require('./lib/heic');
 const { MAIN, OPEN, CALLER } = d;
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -43,7 +45,7 @@ function scenario(name, fn) {
       else {
         d.sendFromCaller('foto.heic');
         await d.waitScreen('the card, for this Android has no decoder', s => isCard(s) && hasBar(s));
-        t.skip(`this Android cannot unpack the picture itself, Bitik shows the card (${probe})`);
+        t.skip(`this Android has no decoder, Bitik shows the card (${probe})`);
       }
       log = d.readLog();
       assert.deepEqual(d.problems(log), [], 'crash or ANR in the log');
@@ -64,8 +66,8 @@ before(async () => {
   d.clearLog();
   d.sh(`am start -W -n ${CALLER} --es probe foto.heic`);
   probe = await d.waitFor('the helper app to try the picture', () => (d.readLog().match(/BitikCaller\s*: probe: (.*)/) || [])[1], { timeout: 60000 });
-  can = /^480x640;/.test(probe);
   console.log(`# device: API ${env.sdk}, WebView ${env.webview}, locale ${env.locale}, HEIC without Bitik: ${probe}`);
+  can = canUnpack(probe, { sdk: +env.sdk, ci: !!process.env.CI });
 });
 after(() => d.readerOff());
 

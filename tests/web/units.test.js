@@ -97,6 +97,16 @@ test('every test file here is in the "test" script of tests/package.json, which 
   assert.equal(new Set(script).size, script.length, 'named twice');
 });
 
+/* A scenario that is skipped looks like one that went well. */
+test('device tests: HEIC is skipped only where Android has no decoder at all, and never on CI', () => {
+  const { canUnpack } = require('../device/lib/heic'), none = 'DecodeException; hevc: none', phone = { sdk: 35, ci: false }, ci = { sdk: 35, ci: true };
+  for (const at of [phone, ci]) assert.equal(canUnpack('480x640; hevc: c2.android.hevc.decoder c2.goldfish.hevc.decoder', at), true);
+  assert.equal(canUnpack(none, phone), false); assert.equal(canUnpack(none, { sdk: 30, ci: true }), false);
+  assert.throws(() => canUnpack(none, ci), /API 35/);
+  for (const other of ['DecodeException; hevc: c2.android.hevc.decoder', 'FileNotFoundException; hevc: none', 'OutOfMemoryError; hevc: none', '640x480; hevc: c2.android.hevc.decoder', '', undefined])
+    for (const at of [phone, ci]) assert.throws(() => canUnpack(other, at), /could not try/, String(other));
+});
+
 /* The device tests run on emulators alone, in English: a word that the dictionary has not ends a scenario there, minutes into the run. */
 test('device tests: every word of the app that they look for is in the dictionary, in each language', () => {
   const d = require('../device/lib/device'), dir = path.join(ROOT, 'tests', 'device'), known = new Set(rows().map(r => r[0]));
