@@ -47,9 +47,11 @@ window.BitikViewerBars = function(native, page){
 
   /* ---------- toasts ----------
      Each of them, a key and its values. In "parts" one that is said while the document opens waits until the document is drawn: the native side would begin to make its views for it in the
-     middle of the opening. */
+     middle of the opening. Not after the user has used a native window: the views are there, and it is the answer to a tap. And never one with an undo: what it would bring back is deleted
+     a while after the tap, whenever the toast comes. Those that wait go before it, so the order stays. */
   let toasts = 0, held = null; const undos = new Map();
   function say(m, undo, ms, wide){
+    if (undo) letGo();
     if (held) { held.push([m, undo, ms, wide]); return; }
     const no = ++toasts, text = typeof m === 'string' ? { key: m } : m, time = ms || 3000;
     if (undo) { undos.set(no, undo); setTimeout(() => undos.delete(no), time + 400); }          // what it would bring back is deleted soon after
@@ -59,13 +61,19 @@ window.BitikViewerBars = function(native, page){
 
   /* ---------- the room under the bars ----------
      The page's own bars stay where they are, unseen: so an empty strip has the height that the CSS gives it before anybody has measured, and the text stands where it always stood. The native
-     side says the height of its own; it counts only when it differs by more than a pixel, or the text would move a little with each document. 0: there is nothing to say of that bar. */
+     side says the height of its own; it counts only when it differs by more than a pixel, or the text would move a little with each document. 0: there is nothing to say of that bar.
+     Whoever makes a strip appear calls fit() in the same step. The observer is there for what nobody thought of: a height that is changed while it reports makes Chromium throw "ResizeObserver
+     loop…" at the window, and the user's journal of errors gets it. For the same reason a strip whose bar was measured has its height written down also when it is right: then a long
+     number of finds or a turned phone does not change it, and the native side says what its bar has become. */
   const strips = [['top', part('.v-top')], ['find', part('.findbar')], ...(low ? [['foot', part('.vfoot')]] : [])];
   let room = {};
   function fit(){
     const photo = viewer.classList.contains('photo'), todo = [];          // over a photo the bar takes no room
-    for (const [id, el] of strips) { const h = el.getBoundingClientRect().height; if (h && !(photo && id === 'top') && room[id] > 0 && Math.abs(h - room[id]) > 1) todo.push([el, room[id]]); }
-    if (todo.length) page.keepPlace(() => { for (const [el, h] of todo) el.style.height = h + 'px'; });
+    for (const [id, el] of strips) {
+      const h = el.getBoundingClientRect().height; if (!h || photo && id === 'top' || !(room[id] > 0)) continue;
+      if (Math.abs(h - room[id]) > 1) todo.push([el, room[id]]); else if (!el.style.height) el.style.height = h + 'px';
+    }
+    if (todo.length) page.keepPlace(() => { for (const [el, h] of todo) el.style.height = h + 'px'; }, true);
     if (!low) return;
     const me = page.doc(), end = me && me.read && part('#vbody > .zwrap'), more = end && room.read > 0 ? room.read + 'px' : '';          // the last line can be read above the reading buttons
     if (end && end.style.marginBottom !== more) end.style.marginBottom = more;
@@ -74,8 +82,9 @@ window.BitikViewerBars = function(native, page){
     const css = document.createElement('style');
     css.textContent = '#viewer>.v-top,#viewer>.findbar' + (low ? ',#viewer>.vfoot' : '') + '{visibility:hidden}#viewer.typing>.rdbar' + (low ? ',#viewer>.rdbar' : '') + '{display:none}';
     document.head.appendChild(css);
-    const ro = new ResizeObserver(fit); for (const [, el] of strips) ro.observe(el);          // a strip that opens, or gets another height with another document: in the same frame
-    document.addEventListener('bitik:text', () => { page.keepPlace(() => { for (const [, el] of strips) el.style.height = ''; }); fit(); });
+    const ro = new ResizeObserver(fit); for (const [, el] of strips) ro.observe(el);
+    // letters of another size: the strips have the height that the CSS gives them now, but for a bar that was measured. When that has changed too, the native side says so
+    document.addEventListener('bitik:text', () => page.keepPlace(() => { for (const [, el] of strips) el.style.height = ''; fit(); }, true));
   } else part('#moreBtn').removeAttribute('aria-expanded');          // the menu is not this page's
 
   /* ---------- what the page is told ---------- */
@@ -97,7 +106,7 @@ window.BitikViewerBars = function(native, page){
     leave: () => page.leave(),
     facts: () => page.about().slice(0, MAX.about).map(([k, v]) => [cut(k, MAX.aboutName), cut(v, MAX.aboutValue)]),
     ...(all && {
-      find: (me, v) => { seq = v.seq; page.find(String(v.text)); },
+      find: (me, v) => { seq = v.seq; page.find(String(v.text)); fit(); },
       step: (me, by) => page.step(by < 0 ? -1 : 1),
       findEnd: () => page.findEnd(),
       typing: (me, on) => { viewer.classList.toggle('typing', !!on); }
@@ -106,9 +115,10 @@ window.BitikViewerBars = function(native, page){
   /* false: d is not the document that is here. "room" and "undo" are about none. */
   window.bitikViewer = (d, what, value) => {
     try {
-      if (what === 'room') { if (all) { room = value; fit(); } return all; }
-      if (what === 'undo') { const f = undos.get(value); undos.delete(value); if (f) f(); return !!f; }
+      if (what === 'room') { if (all && value) { room = value; fit(); } return all; }
+      if (what === 'undo') { letGo(); const f = undos.get(value); undos.delete(value); if (f) f(); return !!f; }
       const me = page.doc(); if (!me || me.no !== d || !DO[what]) return false;
+      if (what === 'row' || what === 'name') letGo();          // from a native window
       const out = DO[what](me, value); return what === 'facts' ? out : true;
     } catch (e) { page.log('viewer.' + String(what).slice(0, 10), e); return false; }
   };
@@ -123,11 +133,13 @@ window.BitikViewerBars = function(native, page){
   const tellPage = (me, no, moving) => { if (page.doc() === me) call('viewerPage', me.no, no, moving); };
   return {
     all, changed, say, key,
+    /* the page has brought strips back by itself (full screen ends) */
+    fit(){ if (all) fit(); },
     /* before anything else is said of it, and at once: the native side shows the page when it hears documentIsShown */
-    opened(me){ me.no = ++count; asked = null; seq = 0; viewer.classList.remove('typing'); if (!all) held = held || []; tell(me, true); },
+    opened(me){ me.no = ++count; asked = null; seq = 0; viewer.classList.remove('typing'); if (!all) held = held || []; tell(me, true); if (all) fit(); },
     /* the document, or a card in its place, is on the page: it is on the screen with the next frame but one */
     drawn(me){
-      changed(); if (low) fit(); if (!held) return;
+      changed(); if (all) fit(); if (!held) return;
       let done = false; const go = () => { if (!done && page.doc() === me) { done = true; letGo(); } };
       requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, HOLD_MS);
     },

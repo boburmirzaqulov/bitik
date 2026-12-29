@@ -9,6 +9,7 @@ const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const app = require('../lib/app');
 const parser = require('../lib/parser');
+const L = require('../lib/textsize');
 const { openNative } = require('../lib/native');
 const { tar } = require('../lib/archives');
 const { oldWord } = require('../lib/oldoffice');
@@ -247,12 +248,76 @@ test('only the windows are native: the page keeps its bars, and holds a toast un
   assert.deepEqual((await t.said('viewerKey')).map(x => x[2]), ['menu', 'page']); assert.equal(await page.locator('.vsheet,.dlg-back').count(), 0); assert.equal(await page.textContent('#pgLbl'), `${(await t.said('viewerPage')).pop()[2]} / 3`);
   // its own find bar, by the native menu or the keyboard; the commands of the other mode do nothing
   await t.tell('row', 'find'); assert.ok(await page.isVisible('#findIn')); await page.fill('#findIn', 'salom'); await page.waitForTimeout(400); assert.deepEqual(await t.said('viewerFound'), []); await page.keyboard.press('Escape'); assert.ok(await page.isHidden('#findBar'));
+  assert.deepEqual((await t.said('viewerKey')).map(x => x[2]), ['menu', 'page'], 'this Escape has closed the find bar and is not Back');
   await page.keyboard.press('Control+f'); assert.ok(await page.isVisible('#findIn')); await page.keyboard.press('Escape');
   for (const [w, v] of [['find', { seq: 1, text: 'a' }], ['typing', true], ['step', 1], ['findEnd', null], ['room', { top: 90, find: 90, foot: 0, read: 0 }]]) assert.equal(await t.tell(w, v), false, w);
   assert.ok(await page.isHidden('#findBar')); assert.ok(await page.evaluate(() => document.querySelector('.v-top').offsetHeight < 80));
   // full screen: the native side is asked, for a window of its own may be open; the system bars are the page's as ever
   await t.forget(); await page.mouse.click(210, 500); await t.until(() => window.__said.some(x => x[0] === 'viewerTap')); assert.deepEqual(await t.said('setImmersive'), []); await t.tell('full', true); assert.deepEqual((await t.said('setImmersive')).map(x => x[1]), [true]);
   await t.end();
+});
+
+/* files are read only when __go() is called, once __wait is there */
+const SLOW = `(() => { const f = window.fetch; window.fetch = async (...a) => { const r = await f(...a); if (window.__wait) await window.__wait; return r; }; })();`;
+const slowly = t => t.page.evaluate(() => { window.__wait = new Promise(ok => { window.__go = () => { window.__wait = null; ok(); }; }); });
+const COPY = 'content://uz.bitik.muharrir.fav/nusxa-1/a.txt', copied = { id: 'f1', uri: COPY, src: FAV, name: 'a.txt', mime: '', size: 1, t: 1, title: 'Ijara', copied: true };
+
+test('only the windows are native: what answers a tap in one of them does not wait for the document, and "Qaytariş" ends before the private copy does', { timeout: 60000 }, async () => {
+  const t = await start("'parts'", { seed: SLOW + `if (!localStorage.getItem('bitik.fav.v1')) localStorage.setItem('bitik.fav.v1', ${JSON.stringify(JSON.stringify([copied]))}); window.__gone = []; BitikAndroid.favRemove = u => { window.__gone.push([u, performance.now()]); };` }), { page } = t;
+  const keys = async () => (await t.said('viewerSay')).map(x => x[2]), favourites = () => page.evaluate(() => JSON.parse(localStorage.getItem('bitik.fav.v1')).map(f => f.title)), opening = () => page.locator('#vbody .loading').count();
+  const HINT = 'Panellarni qaytariş uçun ekranga yana bir marta bosing.', GONE = 'Tanlanganlardan olib taşlandi';
+  await slowly(t); await t.open('qidiruv.pdf', { uri: FAV, wait: false }); await t.until(() => window.__said.some(x => x[0] === 'viewerFacts'));
+  await t.tell('full', true); assert.deepEqual(await keys(), [], 'nothing native was used yet: it waits');
+  assert.equal(await t.tell('row', 'unfav', (await t.d()) - 1), false); assert.deepEqual(await keys(), [], 'a command for another document');
+  await t.tell('row', 'unfav'); assert.deepEqual(await keys(), [HINT, GONE], 'at once, and what waited goes first'); assert.equal(await opening(), 1); const [, no, , , action] = (await t.said('viewerSay'))[1]; assert.equal(action, 'undo');
+  assert.equal(await t.tell('undo', no, 0), true); assert.deepEqual(await favourites(), ['Ijara']); assert.deepEqual(await page.evaluate(() => window.__gone), []);
+  await t.tell('row', 'unfav'); const last = (await t.said('viewerSay')).pop()[1]; await t.until(() => window.__gone.length); assert.equal(await page.evaluate(() => window.__gone[0][0]), COPY.replace('a.txt', 'x'));
+  assert.equal(await t.tell('undo', last, 0), false, 'its copy is deleted'); assert.deepEqual(await favourites(), []); assert.equal(await opening(), 1);
+  await page.evaluate(() => window.__go()); await t.drawn(); await page.waitForTimeout(600); assert.equal((await keys()).length, 3, 'nothing is said twice');
+  // a name given in the native window is answered at once too
+  await slowly(t); await t.forget(); await t.open('kitob.pdf', { wait: false }); await t.until(() => window.__said.some(x => x[0] === 'viewerFacts')); await t.tell('name', { as: 'add', text: 'Kitob' });
+  await t.until(() => window.__said.some(x => x[0] === 'viewerSay')); assert.equal(await opening(), 1); await page.evaluate(() => window.__go()); await t.drawn(); await t.end();
+
+  // whoever says it: one with an undo does not wait, and takes those before it along
+  const u = await start("'none'"), said = await u.page.evaluate(() => {
+    const said = [], me = { no: 0 }, facts = { look: 'bar', token: '', full: false, tag: '', fam: 'pdf', name: 'a', title: '', meta: [], edit: '', rows: [], on: [], pages: 0, foot: null, read: null };
+    const b = window.BitikViewerBars({ nativeViewer: () => 'parts', viewerFacts() {}, viewerSay: (no, key) => said.push(no + key) }, { doc: () => me, facts: () => facts, log() {} });
+    b.opened(me); b.say('a'); b.say('b'); const before = said.length; b.say('c', () => {}, 5000); b.say('d'); return [before, ...said];
+  });
+  assert.deepEqual(said, [0, '1a', '2b', '3c', '4d']); await u.page.context().close();
+});
+
+/* Whatever the window hears of as an error is written into the user's journal (Diagnostika). */
+const ERRORS = `window.__errors = []; addEventListener('error', e => { window.__errors.push(e.message); });`;
+const quiet = async (t, what) => { await t.page.waitForTimeout(150); assert.deepEqual(await t.page.evaluate(() => [window.__errors, BitikErr.entries()]), [[], []], what); };
+const height = (t, s) => t.page.evaluate(s => document.querySelector(s).getBoundingClientRect().height, s);
+
+test('a strip that appears has the height of its bar at once, and the journal hears nothing of it', { timeout: 120000 }, async () => {
+  const t = await start("'all'", { touch: true, viewport: { width: 320, height: 640 }, seed: L.seed(1) + ERRORS }), { page } = t, room = (top, find) => t.tell('room', { top, find, foot: 0, read: 0 }, 0);
+  await room(80, 90); await t.open('kitob.pdf'); await quiet(t, 'the first document'); assert.equal(await height(t, '.v-top'), 80);
+  await t.tell('find', { seq: 1, text: '' }); await quiet(t, 'find'); assert.equal(await height(t, '#findBar'), 90);
+  await t.tell('full', true); await room(84, 94); await t.tell('full', false); await quiet(t, 'full screen'); assert.deepEqual([await height(t, '.v-top'), await height(t, '#findBar')], [84, 94]);
+  await t.tell('findEnd'); await t.tell('full', true); await room(88, 98); await page.evaluate(() => window.bitikBack()); await quiet(t, 'full screen, left with Back'); assert.equal(await height(t, '.v-top'), 88);
+  await t.open('foto-kichik.jpg'); await room(92, 98); await quiet(t, 'a photo'); await t.open('data.json'); await quiet(t, 'after a photo'); assert.equal(await height(t, '.v-top'), 92);
+  await t.open('foto-kichik.jpg'); await room(96, 98); await t.give('rasm.heic', 'bu rasm emas'); await quiet(t, 'a photo that is none'); assert.equal(await height(t, '.v-top'), 96);
+  await t.open('data.json'); await L.setPhone(page, 2); await quiet(t, 'larger text'); assert.equal(await height(t, '.v-top'), 96, 'until the native side has measured again');
+  // the page's own find bar becomes higher with a long number, also when it was as high as the native one until then; so does it on a narrower screen
+  await room(0, 0); await L.setPhone(page, 1); await L.setPhone(page, 2); await t.tell('find', { seq: 2, text: '' }); const own = await height(t, '#findBar'); await room(0, own + .5); await page.setViewportSize({ width: 240, height: 640 });
+  await page.evaluate(() => { document.querySelector('#findCnt').textContent = '100000 / 100000+'; }); await quiet(t, 'a long number of finds'); assert.equal(await height(t, '#findBar'), own);
+  assert.ok(await page.evaluate(() => { const f = document.querySelector('#findBar'), h = f.style.height; f.style.height = ''; const free = f.getBoundingClientRect().height; f.style.height = h; return free; }) > own + 1, 'it would have been higher');
+  await t.end();
+});
+
+test('letters of another size: the strips follow, and a document at its very top stays there', { timeout: 60000 }, async () => {
+  const t = await start("'all'", { touch: true, seed: L.seed(1) + ERRORS }), { page } = t, room = top => t.tell('room', { top, find: 0, foot: 0, read: 0 }, 0), at = () => page.evaluate(() => document.querySelector('#vbody').scrollTop);
+  await t.open('kitob.pdf'); await page.waitForTimeout(300); const h = await height(t, '.v-top'), gap = await top(t) - h; assert.equal(await at(), 0);
+  await room(h + 30); assert.equal(await height(t, '.v-top'), h + 30); assert.equal(await at(), 0); assert.ok(Math.abs(await top(t) - gap - h - 30) <= 1, 'the first line is under the bar, not behind it');
+  await room(h - 20); assert.equal(await at(), 0); await room(0); assert.equal(await height(t, '.v-top'), h - 20);
+  await L.setPhone(page, 2); const large = await height(t, '.v-top'); assert.ok(large > h - 19, 'the height of its own: ' + large); assert.equal(await page.evaluate(() => document.querySelector('.v-top').style.height), ''); assert.equal(await at(), 0);
+  // in the middle of it the text stays where it is on the screen
+  await page.evaluate(() => { document.querySelector('#vbody').scrollTop = 700; }); await page.waitForTimeout(300); const was = await top(t); await room(large + 25); assert.ok(Math.abs(await top(t) - was) <= 1); assert.equal(await at(), 725);
+  // null says nothing: what was measured still holds
+  assert.equal(await t.tell('room', null, 0), true); await t.open('data.json'); assert.equal(await height(t, '.v-top'), large + 25); await quiet(t); await t.end();
 });
 
 test('full screen and the room under the native bars: the text stays where it is', { timeout: 120000 }, async () => {
@@ -303,6 +368,24 @@ test('facts: once in a frame at most, not at all when nothing has changed, and a
   await t.end();
 });
 
+test('facts: also after a change of the theme and of night reading, whoever has changed it', { timeout: 60000 }, async () => {
+  const t = await start("'all'", { colorScheme: 'light' }), { page } = t, night = async () => { const f = await t.facts(); return [f.rows.includes('night'), f.on.includes('night')]; };
+  await t.open('kitob.pdf'); assert.deepEqual(await night(), [false, false]);
+  await page.emulateMedia({ colorScheme: 'dark' }); assert.deepEqual(await night(), [true, false]);
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('bitik:night', { detail: { on: true } }))); assert.deepEqual(await night(), [true, true]);
+  await page.emulateMedia({ colorScheme: 'light' }); assert.deepEqual(await night(), [false, false]); await t.end();
+});
+
+test('keys and taps that are not for the native side', { timeout: 60000 }, async () => {
+  const t = await start(), { page } = t; await t.give('a.csv', table); await t.tell('row', 'edit'); await page.click('td[data-a="B2"]'); await page.fill('#cellIn', '7'); await t.forget();
+  await page.keyboard.press('Escape'); assert.ok(await page.isHidden('#cellIn'), 'it leaves the cell'); assert.deepEqual(await t.said('viewerKey'), []); await page.waitForTimeout(100); await page.keyboard.press('Escape'); assert.deepEqual((await t.said('viewerKey')).map(x => x[2]), ['escape'], 'and only the next one is Back');
+  // "Hujjatdan qidiriş" is the native side's own there
+  await t.open('kitob.pdf'); await t.forget(); await t.tell('row', 'find'); assert.deepEqual(await t.said('viewerKey'), []); assert.ok(await page.isHidden('#findBar'));
+  // a tap waits 320 ms for a second one: by then another document may be here
+  await page.mouse.click(210, 500); await t.give('b.txt', 'salom'); await page.waitForTimeout(500); assert.deepEqual(await t.said('viewerTap'), []); await page.mouse.click(210, 500); await page.waitForTimeout(500); assert.equal((await t.said('viewerTap')).length, 1);
+  await t.end();
+});
+
 test('a document that was left says nothing about the next one', { timeout: 60000 }, async () => {
   const t = await start(), { page } = t; await t.open('kitob.pdf', { wait: false }); await t.give('a.txt', 'salom'); const f = await t.facts(); assert.equal(f.name, 'a.txt');
   const d = await t.d(), of = (await page.evaluate(() => window.__heard)).filter(x => x[0].startsWith('viewer')); assert.ok(of.filter(x => x[1] === d).every(x => x[0] !== 'viewerPage')); assert.ok(d - of[0][1] === 1 && of[0][1] > Date.now() - 60000 && of[0][1] <= Date.now(), 'the numbers begin with the clock');
@@ -321,4 +404,21 @@ test('the bar at the bottom and the reading buttons, once they are native too (L
 test('a name does not turn the direction of writing, and the file keeps it', { timeout: 60000 }, async () => {
   const name = 'hisob\u202Efdp.txt', t = await start("'none'"), { page } = t; await t.open('qidiruv.txt', { name }); assert.equal(await page.textContent('#vName'), 'hisobfdp.txt'); await page.evaluate(() => window.bitikBack());
   assert.equal(await page.textContent('#recent .rn'), 'hisobfdp.txt'); assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('bitik.recent.v1'))[0].name), name); await page.context().close();
+});
+
+test('nor does one in an archive, on the card of a file that cannot be shown, on a player or in "Fayl haqida"; the file in the archive still opens', { timeout: 60000 }, async () => {
+  const R = '\u202E', wav = Buffer.concat([Buffer.from('RIFF'), Buffer.from([36, 0, 0, 0]), Buffer.from('WAVEfmt '), Buffer.from([16, 0, 0, 0, 1, 0, 1, 0, 0x40, 0x1f, 0, 0, 0x40, 0x1f, 0, 0, 1, 0, 8, 0]), Buffer.from('data'), Buffer.from([0, 0, 0, 0])]);
+  const t = await start("'none'"), { page } = t, texts = s => page.locator(s).allTextContents(), body = () => page.textContent('#vbody'), clean = async () => assert.ok(!(await page.evaluate(() => document.body.innerText)).includes('\u202E'));
+  await t.give(`x${R}rat.tar`, tar([{ name: `pap${R}ka/hisob${R}fdp.txt`, data: 'butun' }, { name: `pap${R}ka/k${R}m.zzz`, data: Buffer.from([0, 1, 2, 0, 255]) }]));
+  assert.deepEqual(await texts('.arc-list b'), ['papka']); assert.deepEqual(await texts('.crumbs button'), ['xrat.tar']); await page.click('.arc-list li');
+  assert.deepEqual(await texts('.crumbs button'), ['xrat.tar', 'papka']); assert.deepEqual((await texts('.arc-list b')).sort(), ['hisobfdp.txt', 'km.zzz']); await clean();
+  await page.getByText('hisobfdp.txt', { exact: true }).click(); await t.until(() => document.querySelector('.src')); assert.match(await body(), /butun/); assert.match(await page.textContent('#vMeta'), /xrat\.tar/); await clean();
+  await page.click('#moreBtn'); await page.click('.vs-row[data-row="info"]'); assert.equal((await texts('.vd-facts dd'))[0], 'hisobfdp.txt'); await page.keyboard.press('Escape'); await page.evaluate(() => window.bitikBack());
+  await page.getByText('km.zzz', { exact: true }).click(); await page.waitForSelector('.info-card'); assert.equal(await page.textContent('.info-card b'), 'km.zzz'); await clean();
+  // it is saved under the name that it has
+  await page.evaluate(() => { window.__names = []; BitikAndroid.saveFile = (...a) => window.__names.push(...a); }); await page.click('.info-card .btn.primary'); await t.until(() => window.__names.length); assert.ok((await page.evaluate(() => window.__names)).includes(`k${R}m.zzz`));
+  await t.give(`ov${R}oz.wav`, wav); assert.equal(await page.textContent('.audio-card b, .info-card b'), 'ovoz.wav');
+  await page.evaluate(() => { BitikAndroid.playMedia = () => {}; }); await t.give(`ki${R}no.mp4`, 'x'); assert.equal(await page.textContent('.audio-card b'), 'kino.mp4');
+  await t.give('varaq.xlsx', book(`Yan${R}var`, 'Fevral')); assert.deepEqual(await texts('#stabs button'), ['Yanvar', 'Fevral']); await page.click('#stabs button:nth-child(2)'); assert.ok(await page.isVisible('td[data-a="B2"]')); await clean();
+  await page.evaluate(n => window.bitikSaved(true, n), `a${R}b.csv`); assert.equal(await page.textContent('.toast'), '«ab.csv» saqlandi'); await page.context().close();
 });

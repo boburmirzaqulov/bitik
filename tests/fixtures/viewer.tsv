@@ -30,7 +30,8 @@
 #   Where every bar is native, a toast that comes when no document is open is not shown.
 # - Where only the windows are native (OpenActivity) room, typing, find, step and findEnd never come and viewerFound is not sent; the row of the menu comes as row "find".
 #   There the page keeps a toast that is said while the document opens ("the archive is cut off") until the document is drawn (documentIsShown): it would make the native side begin
-#   Compose in the middle of the opening.
+#   Compose in the middle of the opening. Only until the user has used a native window (a command "row" or "name" for this document, or "undo"): from then on toasts go at once, first
+#   those that were kept. One with an undo is never kept: a private copy is deleted 5.5 s after the tap, and "Qaytariş" has to end before that.
 limit	facts	1000000
 limit	name	300
 limit	title	300
