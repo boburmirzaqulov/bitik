@@ -5,6 +5,7 @@
 #   tests/device/run.sh native   native.test.js: the native home page over the WebView (an emulator only)
 #   tests/device/run.sh viewer   viewer.test.js: the native bars and windows over an open document (an emulator only)
 #   tests/device/run.sh heic     heic.test.js: HEIC photos, which Android unpacks for the page (an emulator only)
+#   tests/device/run.sh places   places.test.js: the player, archives, passwords and the card of a file that does not open (an emulator only)
 #   tests/device/run.sh upgrade  upgrade.test.js: a user's data through an update from Bitik-old.apk, Bitik-mid.apk and Bitik-last.apk, a kill, a backup (an emulator only)
 #   tests/device/run.sh oldest   oldest.test.js: the Android part on the oldest Android the app supports (CI: API 24)
 # Needs: Bitik-sinov.apk (./build.sh), the samples (python3 tests/make_samples.py), Node 22, adb, JDK + Android SDK

@@ -284,11 +284,22 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # In two halves side by side, each on an emulator of its own: one after the other they took 36 minutes of 40, and places.test.js
+  # brings about six more. A half is ready in about 23, of which 3 are what each has to do for itself (tools, samples, the
+  # emulator), so a round also ends sooner. Both go to their end (fail-fast: false): one round is to tell everything.
   device-tests:
-    name: Device smoke tests (Android emulator)
+    name: Device tests (Android emulator, ${{ matrix.half }} of 2)
     needs: android-build
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - half: 1
+            what: database smoke native places
+          - half: 2
+            what: viewer heic upgrade start-time
     steps:
       - uses: actions/checkout@v4
 
@@ -350,7 +361,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
           emulator-boot-timeout: 300
           disable-animations: true
-          script: tests/device/ci.sh
+          script: tests/device/ci.sh ${{ matrix.what }}
 
       - name: The emulator did not boot - once more
         if: steps.device.outcome == 'failure' && hashFiles('tests/device/out/started') == ''
@@ -364,14 +375,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure() || steps.device.outcome == 'failure'
         with:
-          name: device-test-failures
+          name: device-test-failures-${{ matrix.half }}
           path: tests/device/out/failures/
           retention-days: 7
           if-no-files-found: ignore
 
       # every single start behind the table in the job's summary (tests/device/start-time.js)
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && contains(matrix.what, 'start-time')
         with:
           name: start-time
           path: tests/device/out/start-time.json
@@ -443,7 +454,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
           emulator-boot-timeout: 300
           disable-animations: true
-          script: tests/device/ci.sh oldest
+          script: tests/device/ci.sh database oldest
 
       - name: The emulator did not boot - once more
         if: steps.device.outcome == 'failure' && hashFiles('tests/device/out/started') == ''

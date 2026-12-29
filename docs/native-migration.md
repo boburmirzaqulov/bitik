@@ -978,7 +978,7 @@ Har biri alohida qoʻshiladi va oʻz sinovlari bilan keladi.
 | Qadam | Nima | Nimadan keyin | Holati |
 |---|---|---|---|
 | 4.0 | Oʻrganish va topilgan xatolar, sahifaning oʻzida: 4 MB dan katta kirillcha matn, UTF-16, katta JSON tezligi; arxiv roʻyxati klaviatura va TalkBack bilan; parol maydonining nomi; parolli `.docx` va `.pptx` «buzilgan» deyilmasligi | – | yozildi |
-| 4.1 | Avval sinovlar: sintetik video, ovoz va rasm namunalari; qurilmada hozirgi pleyer, arxiv, parol va karta ssenariylari; arxiv roʻyxati va karta uchun `tests/parity` juftliklari | – | |
+| 4.1 | Avval sinovlar: sintetik video, ovoz va rasm namunalari; qurilmada hozirgi pleyer, arxiv, parol va karta ssenariylari; arxiv roʻyxati va karta uchun `tests/parity` juftliklari | – | namunalar va ssenariylar yozildi (pastda); `tests/parity` juftliklari native qismlar bilan keladi: karta 4.4, roʻyxat 4.5 |
 | 4.2 | Pleyer qoidalari (`:core:rules`, Androidsiz) va boshqaruvi (`:feature:viewer`): ijro, ±10 soniya, surish, vaqt, xato; besh til, katta shrift, TalkBack | – | |
 | 4.3 | Pleyer ulanadi: `PlayerActivity` Kotlinda, oʻz yuzasi, ovoz navbati, quloqchin uzilishi, aniq surish | 4.1, 4.2 | |
 | 4.4 | «Hujjat oʻrnida nima turibdi» degan holat (`viewerFacts`) va native karta | 4.1 | |
@@ -1002,6 +1002,14 @@ Ikki yoʻl bor edi: WebView ustida native koʻrinish yoki rasmni Android ochib, 
 - **JPEG, sifati 95.** HEIC ning odatiy surati ham 8 bitli va rangi yarim aniqlikda; yoʻqotishsiz format 20 MB va bir necha soniya boʻlardi. Rang sRGB: ilova oynasi boshqasini koʻrsatmaydi. Shaffoflikni Android HEIC da bermaydi. 10 bitli surat avval 8 bitga oʻtkaziladi, aks holda Android uni JPEG qilib yozolmaydi.
 - **Bir vaqtda bitta**, butun ilovada. Hujjat yopilsa yoki boshqasi ochilsa, navbatdagi qadam boshlanmaydi va xotira darrov qaytadi; Android dekoderining oʻzini toʻxtatib boʻlmaydi. Fayl navbatdan oldin, alohida oqimda oʻqiladi: javob bermaydigan bulut ilovasi boshqa rasmlarni toʻsmaydi. Fayl va navbatga birga 35 soniya, sahifada jami 45 soniya; sahifa 10 soniya oʻqimay qoʻysa ham xotira qaytadi. Osilib qolgan oʻqishlar 8 tadan oshmaydi.
 - **Karta qoladi:** Android 7–8, dekoderi yoʻq telefon, buzilgan fayl, arxiv ichidagi HEIC (uning telefonda manzili yoʻq; arxivdan saqlab olinsa, ochiladi). Ketma-ket suratlardan birinchisi koʻrinadi.
+
+**4.1 da nima bor.** `tests/device/places.test.js` bugungi holatni ushlab turadi; native qism kelganda oʻsha ssenariylar oʻzgarmay oʻtishi kerak. Faqat bugungi narsa (`MediaController` tugmalarining nomlari, ularning uch soniyada
+yoʻqolishi) bitta-ikkita yordamchi funksiyada: 4.3 da shular almashadi. Bilib qoʻyish kerak:
+
+- Namunalarni `tests/make_media.py` bayt-bayt yozadi: H.264 ning eng sodda koʻrinishi, `video.mp4` (2 daqiqa, 145 KB), `video.ts` (1 daqiqa), `video-kesik.mp4` (indeksi yetib kelmagan), `ovoz.wav` (5 soniya). Toʻliq kadr har 2 soniyada,
+  oradagisi «oʻzgarish yoʻq» deydi, shuning uchun aniq surish ham shularda sinaladi. Videoda ovoz yoʻq: ovoz navbati va quloqchin uchun 4.3 ga alohida namuna kerak.
+- Pleyer sensorga qarab buriladi (`fullSensor`), emulyator esa qimirlamaydi: ssenariy ekranni `wm fixed-to-user-rotation` bilan buradi.
+- Yonboshlab saqlangan rasm (EXIF 6) namunalari oldindan bor: `foto-kichik.jpg` va 27 MP li `foto-burilgan.jpg` sinov paytida chiziladi. 4.7 oʻlchovi shundan boshlanadi.
 
 ### Xavflar (4-bosqich)
 

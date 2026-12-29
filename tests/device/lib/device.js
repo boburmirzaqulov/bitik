@@ -139,13 +139,14 @@ function screen() {
 }
 
 /** What the reader answers, once it answers the same twice, 0.3 s apart: a sheet that is still sliding in, or grows by an answer that comes later, would be tapped beside the mark. That is
- *  longer than any movement of the app's, for a page tells the reader at once where a thing will be, not where it is. kept: from its memory, as TalkBack; stand: it goes there first (Reader.java). */
-function look({ kept = false, stand = '' } = {}) {
-  const how = (kept ? ' --ez kept true' : '') + (stand ? ` --es stand '${stand.replace(/'/g, `'\\''`)}'` : '');
+ *  longer than any movement of the app's, for a page tells the reader at once where a thing will be, not where it is. kept: from its memory, as TalkBack; stand: it goes there first; windows: all that the
+ *  app has on the screen (Reader.java). once: the first answer will do, for a screen where a clock runs and that is never the same twice. */
+function look({ kept = false, stand = '', windows = false, once = false } = {}) {
+  const how = (kept ? ' --ez kept true' : '') + (windows ? ' --ez windows true' : '') + (stand ? ` --es stand '${stand.replace(/'/g, `'\\''`)}'` : '');
   let last = null;
   for (let i = 0; i < 6; i++) {
     const m = sh((i ? 'sleep 0.3; ' : '') + 'am broadcast -f 0x10000000 -a uz.bitik.devtest.LOOK' + how, { allowFail: true, timeout: 30000 }).match(/data="(<hierarchy[\s\S]*<\/hierarchy>)"/), xml = m && m[1];
-    if (xml && xml === last) break;
+    if (xml && (once || xml === last)) { last = xml; break; }
     last = xml;
   }
   return last && new Screen(last);
@@ -266,6 +267,9 @@ async function rotate(r, { display = true } = {}) {
     return ok || new Miss(`${u ? u[0] : '(no mUserRotation)'} ${c ? c[0] : '(no mCurrentRotation)'}`);
   }, { timeout: 10000 });
 }
+
+/** Turns the screen for whoever follows the sensor alone, as the video player does (fullSensor): the emulator lies still, and rotate() is not asked there. While it is on, rotate() is all that counts. */
+const obeyRotate = on => sh(`wm fixed-to-user-rotation ${on ? 'enabled' : 'default'}`);
 
 /** The phone's font size (Settings › Display › Font size), as a factor. The system tells the running screens by itself, a
  *  moment later. A phone on which it was never touched has no value at all: that is 1. */
@@ -454,8 +458,16 @@ function ui(uz, locale) {
   return t;
 }
 
+/** A text of the Android side that the pages' dictionary has not (I18n.java), in the device's language. */
+function phoneWord(key, locale) {
+  const java = fs.readFileSync(path.join(ROOT, 'app/src/main/kotlin/uz/bitik/muharrir/I18n.java'), 'utf8');
+  const all = (java.match(new RegExp(`S\\.put\\("${key}", new String\\[\\]\\{([\\s\\S]*?)\\}\\);`)) || [])[1], words = all ? [...all.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(m => JSON.parse(m[0])) : [];
+  if (words.length !== 5) throw new Error(`"${key}" is not in I18n.java in five languages`);
+  return words[['uz', 'uzc', 'kaa', 'ru', 'en'].indexOf(langOf(locale))];
+}
+
 module.exports = {
   Screen, ci, PKG, MAIN, OPEN, CALLER_PKG, CALLER, OUT, sleep, adb, sh, install, waitFor, Miss, screen, waitScreen, tap, resumed, waitResumed, activities, pidof, processIsThere,
-  home, back, launch, launchCmd, viewCmd, backBeforeReady, forceStop, killInBackground, launcher, rotate, setFontScale, density, sendFromCaller, mediaUri, viewFromShell,
-  look, startReader, readerOn, readerOff, webSaid, trim, clearLog, readLog, creations, problems, appLog, appNotes, capture, isEmulator, prepareDevice, reset, ui
+  home, back, launch, launchCmd, viewCmd, backBeforeReady, forceStop, killInBackground, launcher, rotate, obeyRotate, setFontScale, density, sendFromCaller, mediaUri, viewFromShell,
+  look, startReader, readerOn, readerOff, webSaid, trim, clearLog, readLog, creations, problems, appLog, appNotes, capture, isEmulator, prepareDevice, reset, ui, phoneWord
 };
