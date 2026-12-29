@@ -1018,11 +1018,15 @@ yordamchi funksiyada (`buttons`): 4.3 da u almashdi, ssenariylarning talabi oʻz
 - Media xizmati yiqilsa (`what = 100`), bu faylning aybi emas: fayl ikki martagacha qayta ochiladi, uchinchisida xato koʻrsatiladi.
 - Ovoz navbati `onResume` da soʻraladi: Android 15 uni faqat eng ustdagi ilovaga beradi.
 - `.ts`/`.mts` ning boshidagi 4 KB oʻqiladi: 188 yoki 192 baytda takrorlanadigan `0x47` boʻlsa yoki u matnga oʻxshamasa — video, aks holda matn (`isCode`, `web/index.html`). Boʻsh yoki oʻqib boʻlmagan fayl avvalgidek pleyerga boradi.
-- Qilinmagan: simsiz quloqchin tugmasi (u oynaga emas, `MediaSession` ga keladi); Bitik ikonkasi bosilsa, Bitikning oʻz roʻyxatidan ochilgan pleyer yopiladi (`MainActivity` — `singleTask`), avval ham shunday edi.
+- Rasmni ochadigan dekoder boʻlmasa (4K HEVC, AV1), Android 8 dan boshlab `MediaPlayer` xato emas, 805 raqamli xabar beradi: pleyer buni xato deb oladi va boshqa ilovani taklif qiladi. Faqat ovozi ochilmagan video (804) ovozsiz ijro etiladi. Android 7 bunday xabar bermaydi.
+- Boshqa ilovaning faylini kutish ham, `MediaPlayer` ni qoʻyib yuborish ham alohida oqimda (`OffTheScreen.kt`): sekin bulut ilovasi Back va Home ni toʻxtatib qoʻymaydi.
+- **Yoʻqotildi: video ichidagi yashirin subtitr (CEA-608/708).** Uni `VideoView` chizardi (telefonning subtitr sozlamasi yoqilgan boʻlsa); `MediaPlayer` ning oʻzi chizmaydi, ochiq API ham bermaydi. Asosan Amerika teleyozuvlarida uchraydi.
+- Simsiz (Bluetooth) quloqchin tugmasi Android 8 dan ishlamaydi: u oynaga emas, `MediaSession` ga boradi; eski pleyerda ham shunday edi. Android 7 da u oddiy tugma boʻlib keladi va ishlaydi.
+- Oʻzgarmagan: Bitik ikonkasi bosilsa, Bitikning oʻz roʻyxatidan ochilgan pleyer yopiladi (`MainActivity` — `singleTask`), avval ham shunday edi.
 
 ### Xavflar (4-bosqich)
 
-- **Paketda 28 KB joy bor.** 4.2–4.6 birga undan oshishi mumkin (pleyer 15–30 KB, HEIC 6–12 KB, taxmin). Egasi chegarani kerak boʻlganda oshirishga ruxsat bergan; faqat haqiqiy paket oshganda oshiriladi. 4.3 dan keyin oʻlchandi: 8 008 694 bayt (+36 864); 4.6 bilan birga 8 020 982, yaʼni 20 982 bayt ortiq. Chegara hali koʻtarilmagan.
+- **Paket hajmi.** Bosqich boshida 28 KB joy bor edi, 4.2–4.6 birga undan oshishi mumkin deb kutilgan (pleyer 15–30 KB, HEIC 6–12 KB, taxmin). Egasi chegarani kerak boʻlganda oshirishga ruxsat bergan; faqat haqiqiy paket oshganda oshiriladi. 4.3 dan keyin oʻlchandi: 8 008 694 bayt (+36 864); 4.6 bilan birga 8 020 982, yaʼni 20 982 bayt ortiq. Shundan keyin chegara 8 MB dan 8,5 MB ga koʻtarildi.
 - **HEIC ilovaning oʻz jarayonida ochiladi.** Hozir begona rasmni WebView ning ajratilgan jarayoni ochadi, uning dekoderlari Play orqali yangilanadi; Androidniki faqat tizim bilan. Shuning uchun native yoʻl HEIC dan boshqasiga ochilmaydi.
 - **Karta va roʻyxatning ikki nusxasi** 6-bosqichgacha turadi (`parts` uchun).
 - Pleyerning koʻrinishi yangi, solishtiradigan veb asli yoʻq: egasi koʻrib beradi.
