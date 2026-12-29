@@ -75,10 +75,13 @@ function buttons(s) {
   return { at, all, label: key.desc, key, s };
 }
 /** Every button, the slider and the times lie on the screen, beside the hole of the camera. Android's own were as wide as the screen but began beside it: the length was outside.
- *  turn: 1 has the upper edge of the phone, and the camera in it, on the left, 3 on the right. A phone without such a hole has 0 there. */
+ *  turn: 1 has the upper edge of the phone, and the camera in it, on the left, 3 on the right.
+ *  This needs a phone with such a hole, as CI's is (pixel_6): without one, or when Android words it in another way, it would show nothing, and says so. */
 function areWhole(b, turn) {
-  const wide = b.s.nodes[0].bounds[2], holes = [...d.sh('dumpsys window displays').matchAll(/DisplayCutout\{insets=Rect\((\d+), (\d+) - (\d+), (\d+)\)/g)].flatMap(m => m.slice(1).map(Number));
-  const hole = Math.max(0, ...holes), left = turn === 1 ? hole : 0, right = turn === 3 ? hole : 0;
+  const wide = b.s.nodes[0].bounds[2], holes = [...d.sh('dumpsys window displays; dumpsys display').matchAll(/DisplayCutout\{insets=Rect\((\d+), (\d+) - (\d+), (\d+)\)/g)].flatMap(m => m.slice(1).map(Number));
+  const hole = Math.max(0, ...holes);
+  assert.ok(hole > 0, 'no cutout found: is this emulator a pixel_6, and does dumpsys still say "DisplayCutout{insets=Rect(...)"?');
+  const left = turn === 1 ? hole : 0, right = turn === 3 ? hole : 0;
   for (const name of [ui('Orqaga'), ui('10 soniya orqaga'), b.label, ui('10 soniya oldinga'), ui('Ijro joyi'), /^\d+(:\d\d)+\D+\d+(:\d\d)+/]) {
     const n = b.s.find(name);
     assert.ok(n && b.s.onScreen(n) && n.bounds[0] >= left && n.bounds[2] <= wide - right, `${name}: ${n ? n.bounds : 'not there'} on a screen ${wide} wide, the camera takes ${left} and ${right}`);
