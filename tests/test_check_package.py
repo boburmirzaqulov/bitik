@@ -832,7 +832,7 @@ def frozen_page(w):
     """tests/parity/reference/index.html as build.sh would make it: with a CSP that is right, so that nothing but its being there can be wrong."""
     with zipfile.ZipFile(w.apk) as package:
         scripts = {n[len('assets/'):] for n in package.namelist() if n.startswith('assets/')}
-    text = (guard.REPO / 'tests/parity/reference/index.html').read_text(encoding='utf-8')
+    text = (guard.REPO / 'tests/parity/reference/index.html').read_text(encoding='utf-8').replace('__VERSION__', '')          # build.sh no longer writes one into a page
     return guard.page_with_policy(guard.without_comments('index.html', text), scripts, 'index.html').encode('utf-8')
 
 
@@ -1231,10 +1231,10 @@ CASES = [
          lambda w: [w.build_apk(change={'assets/i18n.js': (guard.REPO / SOURCE_ROOT / 'web/i18n-dict.js').read_bytes()})]),
     Case('one byte of index.html, not in the CSP', {'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in line'},
          cut_csp('<title>Bitik', '<title>Bitjk'), shows=REBUILD),
-    Case('the frozen page of the tests with the old home page, in place of ours', {'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in line'},
+    Case('the frozen page of the tests with the old home page, in place of ours', {'asset sources': 'index.html is not what build.sh makes of web/index.html: first difference in the CSP tag'},
          lambda w: [w.build_apk(change={INDEX: frozen_page(w)})], shows=REBUILD),
     Case('the frozen page beside ours', {'web assets': 'reference/index.html is a page this check does not know', 'asset sources': 'unaccounted for: reference/index.html'},
-         lambda w: [w.build_apk(add={'assets/reference/index.html': frozen_page(w)})]),
+         lambda w: [w.build_apk(add={'assets/reference/index.html': frozen_page(w)}), '--max-apk-mb', '9']),
     Case('editor.html changed', {'asset sources': 'editor.html is not what build.sh makes of web/editor-src.html: first difference in line'},
          cut_csp('initial-scale=1', 'initial-scale=2', EDITOR), shows='see editor_page()'),
     Case('one byte of pdf.min.js', {'asset sources': 'pdfjs/pdf.min.js: not the locked file; a library changed'}, lambda w: [w.build_apk(change={PDF: one_byte})], shows=REVIEW),
