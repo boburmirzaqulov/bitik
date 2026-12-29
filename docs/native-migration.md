@@ -985,6 +985,7 @@ Har biri alohida qoʻshiladi va oʻz sinovlari bilan keladi.
 | 4.5 | Arxiv qatorlari boʻlaklab, qidiruv maʼlumot ustida; keyin native roʻyxat va yoʻl | 4.4 | |
 | 4.6 | HEIC: native koʻrinish, chimchilash, burish; ochilmasa bugungi karta; tanlangan uchun kichik rasm | 4.1 | |
 | 4.7 | Katta JPEG: 4.1 namunasida xotira va vaqt oʻlchanadi, foyda chiqsagina yoziladi | 4.6 | |
+| 4.8 | Ovozli fayllar native pleyerda; video va ovoz toʻxtagan joyidan davom etadi | 4.3 | |
 
 ### Xavflar (4-bosqich)
 
@@ -995,9 +996,9 @@ Har biri alohida qoʻshiladi va oʻz sinovlari bilan keladi.
 
 ### Loyiha egasi hal qiladigan savollar (4-bosqich)
 
-1. Ovozli fayllar ham native pleyerda ochilsinmi (hozir sahifaning ichida)? Tavsiya: ha, 4.3 dan keyin alohida.
-2. Video toʻxtagan joyidan davom etsinmi? Bu yangi imkoniyat, saqlanadigan maʼlumotga tegadi. Tavsiya: ha, oʻqish joylari kabi.
-3. HEIC yuqoridagi xavf bilan ochilsinmi? Tavsiya: ha.
+1. Ovozli fayllar ham native pleyerda ochilsinmi (hozir sahifaning ichida)? Tavsiya: ha, 4.3 dan keyin alohida. **Javob: ha.**
+2. Video toʻxtagan joyidan davom etsinmi? Bu yangi imkoniyat, saqlanadigan maʼlumotga tegadi. Tavsiya: ha, oʻqish joylari kabi. **Javob: ha.**
+3. HEIC yuqoridagi xavf bilan ochilsinmi? Tavsiya: ha. **Javob: ha.**
 
 ## Bosqich qachon tugagan hisoblanadi
 
