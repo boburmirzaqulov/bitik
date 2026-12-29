@@ -2,8 +2,10 @@ package uz.bitik.viewer
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Build
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.collectAsState
@@ -49,6 +51,24 @@ class PlayerPanel(context: Context, private val player: Player, private val file
  */
 @SuppressLint("ViewConstructor")          // never in a layout file
 class PlayerKeys(context: Context, private val player: Player) : FrameLayout(context) {
+    /**
+     * It has the focus itself while nothing in it has, also under a finger, where no button has one. A window without a focus gives no key to anybody: the button of the headphones would do
+     * nothing, and the first Space of a keyboard would not play or pause but be spent on giving the focus to Back.
+     */
+    private val holds = ViewTreeObserver.OnGlobalFocusChangeListener { _, now -> if (now == null && isAttachedToWindow) requestFocus() }
+
+    init {
+        isFocusable = true; isFocusableInTouchMode = true
+        if (Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false          // it is as large as the window
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO          // nothing to be found by a screen reader: what is in it is
+    }
+
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); viewTreeObserver.addOnGlobalFocusChangeListener(holds); requestFocus() }
+    override fun onDetachedFromWindow() { viewTreeObserver.removeOnGlobalFocusChangeListener(holds); super.onDetachedFromWindow() }
+
+    /** No stop on the way of Tab: from the last button it goes to the first. */
+    override fun addFocusables(views: ArrayList<View>, direction: Int, focusableMode: Int) { super.addFocusables(views, direction, focusableMode); if (!isFocused) views -= this }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = first(event) || super.dispatchKeyEvent(event) || last(event)
 
     private fun first(event: KeyEvent): Boolean {
@@ -74,6 +94,8 @@ class PlayerKeys(context: Context, private val player: Player) : FrameLayout(con
     }
 
     private fun last(event: KeyEvent): Boolean {
+        // from here there is nothing above or below: the buttons lie in it
+        if (isFocused && event.keyCode in listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)) return event.action == KeyEvent.ACTION_UP || getChildAt(0).requestFocus(FOCUS_DOWN)
         if (event.keyCode != KeyEvent.KEYCODE_SPACE || !event.hasNoModifiers() || player.state.status == PlayerStatus.FAILED) return false
         if (event.action == KeyEvent.ACTION_DOWN) once(event, player::toggle)()
         return true

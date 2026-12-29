@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToLong
 import kotlinx.coroutines.delay
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikMotion
@@ -97,7 +99,8 @@ data class Played(val name: String, val kind: MediaKind)
 fun PlayerScreen(state: PlayerState, file: Played, lang: Lang, player: Player, onBack: () -> Unit, onOpenWith: () -> Unit, modifier: Modifier = Modifier, insets: WindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)) {
     val timeout = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(HIDE_MS, containsIcons = true, containsText = true, containsControls = true) ?: HIDE_MS
     LaunchedEffect(state.hides, state.calls, timeout) { if (state.hides) { delay(timeout); player.rest() } }
-    LaunchedEffect(state.moves) { while (state.moves) { delay(TICK_MS); player.tick() } }
+    // Out of sight nothing is composed: this goes on with the state of before, so the player is asked. And there are no frames there, so it does not even wake up
+    LaunchedEffect(state.moves) { while (state.moves) { delay(TICK_MS); withFrameNanos {}; if (player.state.moves) player.tick() } }
     // a file is mostly there at once, and a word that flashes by says nothing
     var isSlow by remember { mutableStateOf(false) }
     LaunchedEffect(state.status == PlayerStatus.PREPARING) { isSlow = false; if (state.status == PlayerStatus.PREPARING) { delay(SLOW_MS); isSlow = true } }
@@ -116,7 +119,9 @@ private fun OverPicture(state: PlayerState, file: Played, lang: Lang, player: Pl
     val preview = LocalInspectionMode.current
     val opacity = remember { Animatable(if (state.hasControls || !preview) 1f else 0f) }
     LaunchedEffect(state.hasControls) { opacity.animateTo(if (state.hasControls) 1f else 0f, tween(if (state.hasControls) BitikMotion.pageCounterInMs else BitikMotion.pageCounterOutMs, easing = BitikMotion.ease)) }
-    Box(modifier.fillMaxSize().then(if (state.error != null) Modifier.background(BitikTheme.colors.photoBackground) else Modifier)) {
+    BoxWithConstraints(modifier.fillMaxSize().then(if (state.error != null) Modifier.background(BitikTheme.colors.photoBackground) else Modifier)) {
+        // Half of a screen that lies on its side: between the bars there is no room for the buttons, so they are in the upper one, which has enough at every size of the text
+        val isLow = maxHeight < LOW_PICTURE
         // under the buttons: a tap beside them. What it does is only said while there is nothing else to be found here
         val show = lang.say("Tugmalarni körsatiş")
         Box(
@@ -132,15 +137,16 @@ private fun OverPicture(state: PlayerState, file: Played, lang: Lang, player: Pl
                         .padding(BitikDimens.Viewer.photoBarPaddingH, BitikDimens.Viewer.barPaddingV, BitikDimens.gutter, BitikDimens.Viewer.barPaddingV),
                     Arrangement.spacedBy(BitikSpace.gap8), Alignment.CenterVertically,
                 ) {
-                    PlayerButton(BitikIcons.Back, lang.say("Orqaga"), onBack, PlayerButtonSize.Bar, look, enabled = state.hasControls)
+                    PlayerButton(BitikIcons.Back, lang.say("Orqaga"), onBack, PlayerButtonSize.Bar, look, enabled = state.hasControls, isFaint = false)
                     BitikText(file.name, BitikTheme.type.viewerTitle, Modifier.weight(1f).semantics { heading() }, look.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (isLow && state.error == null) Buttons(state, lang, player, look, isSmall = true)
                 }
             },
             middle = {
                 val sides = Modifier.windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal)).padding(horizontal = BitikDimens.gutter)
                 when {
                     state.error != null -> ErrorCard(state.error!!, file, lang, onOpenWith, withName = false, sides.verticalScroll(rememberScrollState()))
-                    state.status != PlayerStatus.PREPARING -> Buttons(state, lang, player, look)          // in the middle of the picture, also beside a cutout: they are nowhere near it
+                    state.status != PlayerStatus.PREPARING -> if (!isLow) Buttons(state, lang, player, look)          // in the middle of the picture, also beside a cutout: they are nowhere near it
                     isSlow -> Opening(lang, look, sides.background(look.button, BitikTheme.shapes.pageCounter).padding(horizontal = 16.dp, vertical = 10.dp))
                 }
             },
@@ -207,6 +213,8 @@ private fun Card(gap: Dp, modifier: Modifier = Modifier, content: @Composable ()
 }
 /** `.audio-card` gap */
 private val CardGap = 18.dp
+/** Below this the bars leave less than the button needs, at the largest text. */
+private val LOW_PICTURE = 260.dp
 /** Below this the card with its picture does not fit at the normal size of the text: a phone held sideways, half of a screen. */
 private val LOW = 440.dp
 
@@ -220,13 +228,14 @@ private fun Name(name: String) = BitikText(name, BitikTheme.type.bodyBold.copy(t
 
 /** Ten seconds back, play or pause, ten seconds on. */
 @Composable
-private fun Buttons(state: PlayerState, lang: Lang, player: Player, look: PlayerColors, modifier: Modifier = Modifier) {
-    val isLive = state.hasControls && state.status != PlayerStatus.PREPARING
+private fun Buttons(state: PlayerState, lang: Lang, player: Player, look: PlayerColors, isSmall: Boolean = false) {
+    val isReady = state.status != PlayerStatus.PREPARING
+    val skip = if (isSmall) PlayerButtonSize.Bar else PlayerButtonSize.Skip
     val isOn = state.status == PlayerStatus.PLAYING
-    Row(modifier, Arrangement.spacedBy(ButtonGap), Alignment.CenterVertically) {
-        PlayerButton(NativeIcons.TenBack, lang.say("10 soniya orqaga"), player::back, PlayerButtonSize.Skip, look, enabled = isLive && state.canSeek)
-        PlayerButton(if (isOn) NativeIcons.Pause else BitikIcons.Play, if (isOn) lang.say("Pauza") else lang.say("Ijro etiş"), player::toggle, PlayerButtonSize.Play, look, enabled = isLive)
-        PlayerButton(NativeIcons.TenAhead, lang.say("10 soniya oldinga"), player::ahead, PlayerButtonSize.Skip, look, enabled = isLive && state.canSeek)
+    Row(horizontalArrangement = Arrangement.spacedBy(if (isSmall) BitikSpace.gap8 else ButtonGap), verticalAlignment = Alignment.CenterVertically) {
+        PlayerButton(NativeIcons.TenBack, lang.say("10 soniya orqaga"), player::back, skip, look, enabled = state.hasControls && state.canSeek, isFaint = !state.canSeek)
+        PlayerButton(if (isOn) NativeIcons.Pause else BitikIcons.Play, if (isOn) lang.say("Pauza") else lang.say("Ijro etiş"), player::toggle, if (isSmall) PlayerButtonSize.Bar else PlayerButtonSize.Play, look, enabled = state.hasControls && isReady, isFaint = !isReady)
+        PlayerButton(NativeIcons.TenAhead, lang.say("10 soniya oldinga"), player::ahead, skip, look, enabled = state.hasControls && state.canSeek, isFaint = !state.canSeek)
     }
 }
 private val ButtonGap = 24.dp
@@ -238,9 +247,13 @@ private fun Way(state: PlayerState, lang: Lang, player: Player, look: PlayerColo
     fun said(ms: Long) = if (state.length > 0) lang.say("{t}, jami {n}", "t" to clock(ms), "n" to clock(state.length)) else clock(ms)
     // A screen reader that is on the slider says where it is whenever that changes. So it hears of it after every step and touch, and otherwise twice a minute; the times under it are always true
     val heard = remember(state.calls, state.length, state.status, state.isDragged, state.position / HEARD_MS) { state.position }
+    if (state.isBusy) BitikText(
+        lang.say("Hozir ijro etib bölmaydi: ovoz band. Qönğiroq tugagaç, qayta bosing."), BitikTheme.type.dialogText.copy(textAlign = TextAlign.Center),
+        Modifier.fillMaxWidth().padding(horizontal = SeekEnds, vertical = BitikSpace.gap8).semantics { liveRegion = LiveRegionMode.Polite }, look.ink,
+    )
     SeekBar(
-        part(state.position), state.buffered?.let(::part), lang.say("Ijro joyi"), said(heard), part(heard), { player.drag((it.toDouble() * state.length).toLong()) }, player::drop, look,
-        enabled = state.canSeek && state.hasControls, isHeld = state.isDragged,
+        part(state.position), state.buffered?.let(::part), lang.say("Ijro joyi"), said(heard), part(heard), { player.drag((it.toDouble() * state.length).roundToLong()) }, player::drop, look,
+        enabled = state.canSeek && state.hasControls, isFaint = !state.canSeek, isHeld = state.isDragged,
     )
     if (isSlow) Opening(lang, look, Modifier.padding(horizontal = SeekEnds))
     else Row(Modifier.fillMaxWidth().padding(horizontal = SeekEnds).clearAndSetSemantics { text = AnnotatedString(said(state.position)) }, Arrangement.SpaceBetween) {

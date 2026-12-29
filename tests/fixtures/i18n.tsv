@@ -95,7 +95,8 @@ word	Ijro etiş	Ijro etiş	Ижро этиш	Oynatıw	Воспроизвести
 word	Pauza	Pauza	Пауза	Pauza	Пауза	Pause
 word	10 soniya orqaga	10 soniya orqaga	10 сония орқага	10 sekund artqa	Назад на 10 секунд	Back 10 seconds
 word	10 soniya oldinga	10 soniya oldinga	10 сония олдинга	10 sekund alǵa	Вперёд на 10 секунд	Forward 10 seconds
-word	Ijro joyi	Ijro joyi	Ижро жойи	Oynatıw ornı	Место воспроизведения	Position
+word	Ijro joyi	Ijro joyi	Ижро жойи	Oynatıw ornı	Позиция воспроизведения	Playback position
+word	Hozir ijro etib bölmaydi: ovoz band. Qönğiroq tugagaç, qayta bosing.	Hozir ijro etib bölmaydi: ovoz band. Qönğiroq tugagaç, qayta bosing.	Ҳозир ижро этиб бўлмайди: овоз банд. Қўнғироқ тугагач, қайта босинг.	Házir oynatıp bolmaydı: dawıs bánt. Qońıraw tamamlanǵannan keyin qayta basıń.	Сейчас воспроизвести нельзя: звук занят. Нажмите ещё раз после звонка.	Can’t play now: the sound is in use. Try again after the call.
 word	{t}, jami {n}	{t}, jami {n}	{t}, жами {n}	{t}, barlıǵı {n}	{t} из {n}	{t} of {n}
 word	Tugmalarni körsatiş	Tugmalarni körsatiş	Тугмаларни кўрсатиш	Túymelerdi kórsetiw	Показать кнопки	Show the buttons
 word	Videoni öqib bölmadi: fayl öçirilgan yoki unga ruxsat tugagan bölişi mumkin.	Videoni öqib bölmadi: fayl öçirilgan yoki unga ruxsat tugagan bölişi mumkin.	Видеони ўқиб бўлмади: файл ўчирилган ёки унга рухсат тугаган бўлиши мумкин.	Videonı oqıw múmkin bolmadı: fayl óshirilgen yamasa oǵan ruqsat waqtı pitken bolıwı múmkin.	Не удалось прочитать видео: возможно, файл удалён или доступ к нему истёк.	Couldn’t read the video: the file may have been deleted, or access to it has expired.

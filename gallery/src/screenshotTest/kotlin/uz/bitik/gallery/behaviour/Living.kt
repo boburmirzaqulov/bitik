@@ -101,8 +101,9 @@ internal class Living(private val of: View, private var width: Int, private var 
         val handler = handler.apply { isAccessible = true }
         val before = handler.get(attached())
         handler.set(attached(), Handler(Looper.myLooper()!!))
+        if (outer !== view) touches(true)          // a phone in a hand, before the view of the app is there
         host.addView(outer, ViewGroup.LayoutParams(width, height))
-        try { settle(); repeat(3) { frame() }; return block() } finally { host.removeView(outer); view.disposeComposition(); recomposer.cancel(); job.cancel(); settle(); handler.set(attached(), before) }
+        try { settle(); repeat(3) { frame() }; return block() } finally { if (outer !== view) touches(false); host.removeView(outer); view.disposeComposition(); recomposer.cancel(); job.cancel(); settle(); handler.set(attached(), before) }
     }
 
     /**
@@ -181,10 +182,10 @@ internal class Living(private val of: View, private var width: Int, private var 
         settle()
     }
 
-    /** A key of a keyboard, down and up. [shift]: with Shift held. It goes where the focus is. Only one that the piece takes before a text field does: that asks the machine what is written on the key, and there is no machine. */
+    /** A key of a keyboard, down and up. [shift]: with Shift held. It goes where the focus is, and with [around] nowhere at all when nothing has it, as in a window. Only one that the piece takes before a text field does: that asks the machine what is written on the key, and there is no machine. */
     fun key(code: Int, shift: Boolean = false, repeat: Int = 0) {
         val now = SystemClock.uptimeMillis()
-        for (what in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) outer.dispatchKeyEvent(KeyEvent(now, now, what, code, repeat, if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0))
+        for (what in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) (if (outer === view) view else host).dispatchKeyEvent(KeyEvent(now, now, what, code, repeat, if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0))
         settle()
     }
 
@@ -203,6 +204,16 @@ internal class Living(private val of: View, private var width: Int, private var 
     /** What a screen reader says is wrong with the field. */
     fun error(): String? = nodes().first { SemanticsActions.SetText in it.config }.config.getOrNull(SemanticsProperties.Error)
     fun typed(): String = nodes().first { SemanticsActions.SetText in it.config }.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
+
+    /** Whether the last thing that was used is a finger: then hardly anything can have the focus. The first key of a keyboard ends that ([givesTheKeys]). */
+    fun touchMode(isOn: Boolean) {
+        touches(isOn)
+        val observer = view.viewTreeObserver
+        observer.javaClass.getDeclaredMethod("dispatchOnTouchModeChanged", Boolean::class.javaPrimitiveType).apply { isAccessible = true }.invoke(observer, isOn)
+        settle()
+    }
+
+    private fun touches(isOn: Boolean) = attached().let { it.javaClass.getDeclaredField("mInTouchMode").apply { isAccessible = true }.setBoolean(it, isOn) }
 
     /** What Android does with a window that gets the keys and has given them to nobody: the first thing that can have them gets them. */
     fun givesTheKeys() { if (view.findFocus() == null) view.requestFocus(); settle() }

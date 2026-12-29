@@ -58,6 +58,9 @@ private val SOUND = Played("Majlis yozuvi 2026-12-28.m4a", MediaKind.SOUND)
 /** With a cutout on the left, as wide as they are. */
 @PreviewTest @Preview(device = ON_ITS_SIDE) @Composable fun PlayerOnItsSide() = Over(LIGHT, video(), insets = WindowInsets(left = 36.dp))
 @PreviewTest @Preview(device = TABLET) @Composable fun PlayerOnATablet() = Over(LIGHT, video().copy(isDragged = true))
+/** Half of a screen on its side; and Play during a call. */
+@PreviewTest @Preview(device = "spec:width=640dp,height=180dp,dpi=320") @Composable fun PlayerInALowWindow() = Over(LIGHT, video())
+@PreviewTest @Preview(device = PHONE_WINDOW) @Composable fun PlayerDuringACall() = Over(LIGHT, video(PlayerStatus.PAUSED).copy(isBusy = true))
 /** The least room for the largest text; and the smallest text. */
 @PreviewTest @Preview(device = SMALL) @Composable fun PlayerLargestText() = Over(LIGHT, video(), text = 2f)
 @PreviewTest @Preview(device = SMALL) @Composable fun PlayerSmallestText() = Over(DARK, video(length = 0), text = .8f)

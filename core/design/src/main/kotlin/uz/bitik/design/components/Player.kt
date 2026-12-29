@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import uz.bitik.design.BitikColors
 import uz.bitik.design.BitikDimens
 import uz.bitik.design.BitikOpacity
@@ -90,14 +91,14 @@ enum class PlayerButtonSize(internal val size: Dp, internal val icon: Dp) {
     Play(72.dp, 36.dp),
 }
 
-/** A round button with only an icon. The ring of the keyboard is inside it, on its own colour: beside it there may be a picture of any. [label]: what it does, for a screen reader. */
+/** A round button with only an icon. The ring of the keyboard is inside it, on its own colour: beside it there may be a picture of any. [label]: what it does, for a screen reader. [isFaint]: it looks as if it could not be pressed; one that only fades away with the others does not. */
 @Composable
-fun PlayerButton(icon: BitikSvg, label: String, onClick: () -> Unit, size: PlayerButtonSize, look: PlayerColors, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun PlayerButton(icon: BitikSvg, label: String, onClick: () -> Unit, size: PlayerButtonSize, look: PlayerColors, modifier: Modifier = Modifier, enabled: Boolean = true, isFaint: Boolean = !enabled) {
     val main = size == PlayerButtonSize.Play
     Box(
         modifier
             .size(size.size)
-            .then(if (enabled) Modifier else Modifier.alpha(BitikOpacity.disabled))
+            .then(if (isFaint) Modifier.alpha(BitikOpacity.disabled) else Modifier)
             .background(if (main) look.main else look.button, BitikShapes.round)
             .focusRing(BitikShapes.round, if (main && look.main != look.button) BitikDimens.focusRingOffset else RingInside)
             .semantics { contentDescription = label }
@@ -119,19 +120,25 @@ private val RingInside = (-5).dp
  */
 @Composable
 fun SeekBar(
-    at: Float, buffered: Float?, label: String, said: String, saidAt: Float, onDrag: (Float) -> Unit, onDrop: () -> Unit, look: PlayerColors, modifier: Modifier = Modifier, enabled: Boolean = true, isHeld: Boolean = false,
+    at: Float, buffered: Float?, label: String, said: String, saidAt: Float, onDrag: (Float) -> Unit, onDrop: () -> Unit, look: PlayerColors, modifier: Modifier = Modifier, enabled: Boolean = true, isFaint: Boolean = !enabled, isHeld: Boolean = false,
 ) {
+    val real by rememberUpdatedState(at)
     val drag by rememberUpdatedState(onDrag)
     val drop by rememberUpdatedState(onDrop)
     Spacer(
         modifier
             .fillMaxWidth().height(SeekHeight)
-            .then(if (enabled) Modifier.systemGestureExclusion() else Modifier.alpha(BitikOpacity.disabled))          // at 0:00 the knob is where Android's Back begins
+            .then(if (enabled) Modifier.systemGestureExclusion() else Modifier)          // at 0:00 the knob is where Android's Back begins
+            .then(if (isFaint) Modifier.alpha(BitikOpacity.disabled) else Modifier)
             .focusRing(BitikShapes.iconButton, -BitikDimens.focusRingOffset)
             .semantics(mergeDescendants = true) {
                 contentDescription = label; stateDescription = said
                 progressBarRangeInfo = ProgressBarRangeInfo(saidAt.coerceIn(0f, 1f), 0f..1f)
-                if (enabled) setProgress { onDrag(it.coerceIn(0f, 1f)); onDrop(); true } else disabled()
+                if (enabled) setProgress { to ->
+                    // A screen reader's step comes as a place: Compose adds a twentieth to what was said last. That may be long ago, so the step is made from where it is now
+                    val from = saidAt.coerceIn(0f, 1f)
+                    onDrag((if (abs(abs(to - from) - STEP) < .0001f) real + to - from else to).coerceIn(0f, 1f)); onDrop(); true
+                } else disabled()
             }
             .focusable(enabled)
             .then(if (enabled) Modifier.pointerInput(Unit) { seeks({ drag(it) }, { drop() }) } else Modifier)
@@ -161,6 +168,9 @@ private suspend fun PointerInputScope.seeks(drag: (Float) -> Unit, drop: () -> U
         if (up != null && !up.pressed && !up.isConsumed && (up.position - down.position).getDistance() < viewConfiguration.touchSlop) { up.consume(); drag(part(up.position.x)); drop() }
     }
 }
+
+/** `AccessibilitySliderStepsCount` of Compose: of a slider without steps of its own. */
+private const val STEP = 1f / 20
 
 private val SeekHeight = 48.dp
 private val Track = 4.dp

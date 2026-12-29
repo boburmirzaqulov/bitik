@@ -141,6 +141,8 @@ private val ALLOWED_IN_SETTINGS = listOf(
 private val ALLOWED_IN_THE_PLAYER = listOf(
     // the bar over a picture has one line for the name, as the bar over a document has; the card of a sound and of an error shows all of it
     Allowed("Player", "…", ::enough),
+    // as low and as narrow as this is only a floating window, with five buttons beside the name
+    Allowed("Player in half of a low window", "…") { piece, _ -> "432 dp" !in piece.key },
     // what takes the taps beside the buttons: as large as the window
     Allowed("Player", "over each other") { _, what -> Regex("a thing of (320|3[56]\\d|43\\d)×\\d{3} dp").containsMatchIn(what) },
 )

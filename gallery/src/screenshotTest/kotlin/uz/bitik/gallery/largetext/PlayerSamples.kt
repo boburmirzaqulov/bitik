@@ -32,6 +32,8 @@ private val LONG = video(position = 35_999_000, length = 36_000_000)          //
 internal val PLAYER_SAMPLES = listOf(
     Sample("Player", whole = true, wide = true) { Whole(it, LONG, 640.dp) },
     Sample("Player in a low window", whole = true, wide = true) { Whole(it, LONG, 320.dp) },
+    Sample("Player in half of a low window", whole = true, wide = true) { Whole(it, LONG, 180.dp) },
+    Sample("Player during a call", whole = true, wide = true) { Whole(it, LONG.copy(status = PlayerStatus.PAUSED, isBusy = true), 640.dp) },
     Sample("PlayerSound", whole = true, wide = true) { Whole(it, LONG.copy(hasPicture = false), 900.dp) },
 ) + PlayerError.entries.flatMap { listOf(
     Sample("PlayerError of a video, $it", whole = true, wide = true) { say -> Whole(say, video(PlayerStatus.FAILED, error = it), 700.dp) },
