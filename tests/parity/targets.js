@@ -3,7 +3,7 @@
    Adding a piece of UI = adding a line here; the code does not change.
 
    A state is a screen of the real app and how to get there. Steps (run in order, by the names in capture.js STEPS):
-     ['open', sample]         hand a file from tests/.samples to the viewer, as the phone does, and wait until it is drawn
+     ['open', sample, name]   hand a file from tests/.samples to the viewer, as the phone does, and wait until it is drawn. name: what the phone calls it, if not as the sample
      ['click', selector]      a tap
      ['hold', selector]       press and hold (opens a file's action sheet)
      ['fill', selector, text] type into a field
@@ -21,6 +21,7 @@
    mono        true: this state shows text of a fixed width; it is drawn with Android's font for that (fonts/DroidSansMono.ttf)
    reference   true: the state is one of the frozen page (tests/parity/reference/): the app's own page has no home page, Settings and Diagnostics any
                more. Set below for all of them, by their names; every other state is one of the real page.
+   errors      which errors of the page belong to the state, because it is about a file that cannot be read. Any other stops the capture, as without this
    keepFocus   leave the focus where the steps put it. Otherwise it is dropped, so pieces are measured at rest.
 
    A target:
@@ -145,6 +146,13 @@ const STATES = {
   'settings-keys-switch': { seed: 'lists', keepFocus: true, steps: [['click', '#setBtn'], ['press', '#nightSw', 'Tab'], ['wait', '#awakeSw:focus-visible']] },
   'settings-on': { seed: 'lists', steps: [['click', '#setBtn'], ['click', '#awakeSw'], ['wait', '#awakeSw[aria-checked="true"]']] },
   'viewer-pdf': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['wait', '#pgPill.show']] },
+  // what stands in the document's place. The broken document is under other names what this app or this browser cannot read, always of the same size
+  'card-broken': { seed: 'empty', errors: /^console: TypeError: Cannot read properties of null \(reading 'find'\)\s+at \S+\/docx-preview\.min\.js/, steps: [['open', 'buzuq.docx'], ['wait', '.info-card']] },
+  'card-office': { seed: 'empty', steps: [['open', 'buzuq.docx', 'Qurilish loyihasi — 2026-yil birinçi bosqiçi (yakuniy nusxa).mpp'], ['wait', '.info-card']] },
+  'card-unknown': { seed: 'empty', steps: [['open', 'video.mp4', 'belgi.bin'], ['wait', '.info-card']] },
+  'card-sound': { seed: 'empty', steps: [['open', 'buzuq.docx', 'ovoz.mp3'], ['wait', '.info-card']] },
+  'card-entry': { seed: 'empty', steps: [['open', 'jildli.zip'], ['click', '[data-dir="xatlar"]'], ['click', '[data-file]:has-text("belgi.bin")'], ['wait', '.info-card']] },
+  'card-media': { seed: 'empty', steps: [['open', 'video.mp4'], ['wait', '.audio-card']] },
   'viewer-txt': { seed: 'empty', steps: [['open', 'qidiruv.txt'], ['wait', '#editBtn']] },
   'viewer-menu': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['wait', '.vsheet-back.open .vs-row']] },
   'name-dialog': { seed: 'empty', steps: [['open', 'qidiruv.pdf'], ['click', '#moreBtn'], ['click', '.vs-row[data-row="fav"]'], ['wait', '.vdlg #fnIn']] },
@@ -252,6 +260,8 @@ const TARGETS = {
   'screen-viewer-reader': { ...OVER_DOCUMENT, state: 'reader-read', expect: ['DOCX', 'oqish.docx', 'Öqiş', 'Sahifa', 'Aa'], langs: ['uzc', 'ru', 'en'] },
   'screen-viewer-notext': { ...OVER_DOCUMENT, state: 'viewer-find-again', hide: NO_COUNTER, expect: ['skaner.pdf', '0', 'Bu PDF skanerlangan: unda qidiriladigan matn yöq.'] },
   'screen-viewer-photo':  { ...OVER_DOCUMENT, state: 'viewer-photo', expect: ['foto-kichik.jpg'] },          // the name is there for a screen reader only
+  'screen-viewer-card':   { ...OVER_DOCUMENT, hide: ['#zHud'], state: 'card-sound', expect: ['MP3', 'ovoz.mp3', 'Telefon pleyerida oçiş', 'Boşqa ilovada oçiş', 'Ulaşiş'], langs: ['uzc', 'ru', 'en'] },          // where it stands, and what a low or a wide screen makes of it
+  'screen-viewer-media':  { ...OVER_DOCUMENT, hide: ['#zHud'], state: 'card-media', expect: ['MP4', 'video.mp4', 'Ijro etiş'] },
   'screen-viewer-page':   { ...OVER_DOCUMENT, state: 'goto-page', hide: NO_COUNTER, expect: ['qidiruv.pdf', 'Sahifaga ötiş', 'Ötiş'] },
   'screen-viewer-name':   { ...OVER_DOCUMENT, state: 'name-dialog', hide: NO_COUNTER, expect: ['qidiruv.pdf', 'Tanlanganlarga qöşiş', 'Saqlaş'] },
   'screen-viewer-about':  { ...OVER_DOCUMENT, state: 'file-info', hide: NO_COUNTER, expect: ['Fayl haqida', 'Hajmi', 'Yopiş'], langs: ['uzc', 'ru', 'en'] },
@@ -276,6 +286,13 @@ const TARGETS = {
   'switch-row-off':   { native: true, whole: true, state: 'settings', sel: '#awakeSw[aria-checked="false"]', expect: ['Ekran öçmasin', 'Hujjat oçiq turganda'], langs: LANGS, systemFont: KAA },          // a middle row, so no corner of the card is in it
   'switch-row-on':    { native: true, whole: true, state: 'settings-on', sel: '#awakeSw[aria-checked="true"]', expect: ['Ekran öçmasin', 'Hujjat oçiq turganda'] },
   // viewer
+  // what stands in the document's place
+  'card-broken':      { native: true, small: true, whole: true, state: 'card-broken', sel: '.info-card', expect: ['DOCX', 'buzuq.docx', 'Bu faylni oçişda xato böldi. Fayl buzilgan yoki format qöllab-quvvatlanmaydi.', 'Boşqa ilovada oçiş', 'Ulaşiş'], langs: LANGS, systemFont: KAA },
+  'card-office':      { native: true, whole: true, state: 'card-office', sel: '.info-card', expect: ['MPP', 'Boşqa ilovada oçiş', 'Ulaşiş'], langs: LANGS },
+  'card-unknown':     { native: true, whole: true, state: 'card-unknown', sel: '.info-card', expect: ['BIN', 'belgi.bin', 'Bu turdagi faylni içida körsatib bölmaydi.', 'Boşqa ilovada oçiş', 'Ulaşiş'] },
+  'card-sound':       { native: true, small: true, whole: true, state: 'card-sound', sel: '.info-card', expect: ['MP3', 'ovoz.mp3', 'Telefon pleyerida oçiş', 'Boşqa ilovada oçiş', 'Ulaşiş'], langs: LANGS },
+  'card-entry':       { native: true, small: true, whole: true, state: 'card-entry', sel: '.info-card', expect: ['BIN', 'belgi.bin', 'Qurilmaga saqlaş'], langs: LANGS, systemFont: KAA },
+  'card-media':       { native: true, small: true, whole: true, state: 'card-media', sel: '.audio-card', expect: ['video.mp4', 'Ijro etiş'], langs: LANGS },
   'viewer-top':       { native: true, state: 'viewer-pdf', sel: '#viewer .v-top', expect: ['PDF', 'qidiruv.pdf'] },
   'page-pill':        { native: true, state: 'viewer-pdf', sel: '#pgPill', expect: ['1 / 3'], hide: ['#vbody'], move: { sel: '.pgwrap', style: { bottom: '80px' } } },          // its opacity is .94: the plain desk colour behind it
   'viewer-top-edit':  { native: true, state: 'viewer-txt', sel: '#viewer .v-top', expect: ['TXT', 'qidiruv.txt', 'Tahrirlaş'] },

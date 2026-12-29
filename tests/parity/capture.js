@@ -26,7 +26,7 @@ const dprOf = v => v.dpr || DPR;
 const OUT = process.env.PARITY_WEB || path.join(__dirname, 'out', 'web');
 
 const STEPS = {
-  open: (n, file) => n.open(file, { uri: 'content://test.files/document/' + file }),
+  open: (n, file, name) => n.open(file, { name, uri: 'content://test.files/document/' + (name || file) }),
   click: (n, sel) => n.page.click(sel),
   hold: (n, sel) => n.page.locator(sel).dispatchEvent('contextmenu'),
   fill: (n, sel, text) => n.page.fill(sel, text),
@@ -240,7 +240,8 @@ async function main(argv) {
           catch (e) { if (!T.optionOf(T.variantId(v)) && !T.isLargeText(T.variantId(v))) throw e; await miss(page, id, v, e); }
         }
       }
-      if (page.errors.length) throw new Error(`${list[0][1].state}: errors on the page: ${page.errors.join('; ')}`);
+      const { state } = list[0][1], { errors } = T.STATES[state], unknown = page.errors.filter(e => !errors || !errors.test(e));
+      if (unknown.length) throw new Error(`${state}: errors on the page: ${unknown.join('; ')}`);
       await page.context().close();
     }
   } catch (e) { broken = true; throw e; } finally { if (browser) await browser.close(); } };

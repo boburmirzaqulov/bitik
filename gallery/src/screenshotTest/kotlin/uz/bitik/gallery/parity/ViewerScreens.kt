@@ -25,7 +25,9 @@ import uz.bitik.rules.viewer.ViewerFacts
 import uz.bitik.rules.viewer.ViewerRow
 import uz.bitik.rules.viewer.ViewerState
 import uz.bitik.rules.viewer.saidOf
+import uz.bitik.viewer.BarRoom
 import uz.bitik.viewer.ViewerBottom
+import uz.bitik.viewer.ViewerCard
 import uz.bitik.viewer.ViewerTop
 
 // The viewer as a whole: everything that lies over a document, without the document. What is seen is what :core:rules makes of the same messages that the page sends
@@ -54,6 +56,9 @@ private const val BOOK = """{"look":"bar","token":"t7","full":false,"tag":"XLSX"
 private const val WORD = """{"look":"bar","token":"t8","full":false,"tag":"DOCX","fam":"word","name":"oqish.docx","title":"","meta":["Word","40 KB",["{n} sahifa",{"n":4}]],"edit":"open","rows":["find","land","fav"],"on":[],"pages":0,"read":{"mode":"read","size":100,"modes":true,"busy":false,"preview":0}}"""
 private const val PHOTO = """{"look":"photo","token":"t4","full":false,"tag":"JPG","fam":"image","name":"foto-kichik.jpg","title":"","meta":[["Rasm",{}],"105 KB"],"edit":"","rows":["rot","fav"],"on":[],"pages":0}"""
 
+private const val SOUND = """{"look":"bar","token":"t9","full":false,"tag":"MP3","fam":"audio","name":"ovoz.mp3","title":"","meta":[["Audio",{}],"453 B"],"edit":"","rows":["fav"],"on":[],"pages":0,"place":{"is":"card","says":[["Bu audio yoki videoni içki pleyer öqiy olmadi.",{}]],"size":"453 B","acts":["play","with","share"]}}"""
+private const val VIDEO = """{"look":"bar","token":"t10","full":false,"tag":"MP4","fam":"video","name":"video.mp4","title":"","meta":[["Video",{}],"141 KB"],"edit":"","rows":["fav"],"on":[],"pages":0,"place":{"is":"media","says":[["telefon pleyerida oçiladi",{}]],"size":"141 KB","acts":["play"]}}"""
+
 /** The document [facts], and what then happens to it. */
 @Composable
 private fun Bars(facts: String, then: Viewer<String>.() -> Unit = {}) = Screen {
@@ -61,7 +66,9 @@ private fun Bars(facts: String, then: Viewer<String>.() -> Unit = {}) = Screen {
     val lang = checkNotNull(Lang.ofCode(parityLang()))
     val colors = BitikTheme.colors
     Box(Modifier.fillMaxSize().background(if (state.state.facts!!.look == Look.PHOTO) colors.photoBackground else colors.desk))
-    ViewerTop(state.state, lang, state)
+    val room = remember { BarRoom(state) }
+    ViewerCard(state.state.card, state.state.facts!!.isFull, lang, state, room = room)
+    ViewerTop(state.state, lang, state, room = room)
     ViewerBottom(state.state, lang, state)
 }
 
@@ -114,6 +121,15 @@ fun ScreenViewerNotext() = Later {
 @PreviewTest @ParityScreen
 @Composable
 fun ScreenViewerPhoto() = Bars(PHOTO)
+
+/** In the document's place. How high the bar over it is is heard a frame later, as in the app, and a preview has only the first one. */
+@PreviewTest @ParityScreen @ParityScreenLanguages
+@Composable
+fun ScreenViewerCard() = Later { Bars(SOUND) }
+
+@PreviewTest @ParityScreen
+@Composable
+fun ScreenViewerMedia() = Later { Bars(VIDEO) }
 
 @PreviewTest @ParityScreen
 @Composable

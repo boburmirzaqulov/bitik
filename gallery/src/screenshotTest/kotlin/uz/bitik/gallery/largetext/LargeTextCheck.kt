@@ -105,6 +105,8 @@ private val ALLOWED = listOf(
     Allowed("TextFoot of JSON", "sticks out") { piece, what -> piece.percent <= 100 && what.startsWith("a box of 2 ") && what.endsWith(" dp on the right") },
     // with larger text the button of the wide bar is the icon of the narrow one, 42 dp as on every narrower phone
     Allowed("ViewerTopBar", "touch") { piece, what -> ", 432 dp" in piece.key && what.startsWith("41×41") },
+    // its sentence alone, which ends with the size, is set at `.info-card p{line-height:1.5}`; no other text of the components is above 1.45
+    Allowed("FileCard", "loose lines") { _, what -> Regex(" MB»: 1\\.(4\\d|5[0-2]) of its font's size$").containsMatchIn(what) },
 )
 
 /** The same for the home page as a whole ([HOME_SAMPLES]), where the parts of [ALLOWED] stand together. */

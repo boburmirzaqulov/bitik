@@ -22,6 +22,9 @@ import androidx.compose.ui.unit.dp
 import uz.bitik.design.BitikTheme
 import uz.bitik.design.components.ActionSheetPanel
 import uz.bitik.design.components.BitikToast
+import uz.bitik.design.components.CardAction
+import uz.bitik.design.components.FileCard
+import uz.bitik.design.components.MediaCard
 import uz.bitik.design.components.DialogButtons
 import uz.bitik.design.components.DialogPanel
 import uz.bitik.design.components.FavouriteCover
@@ -276,6 +279,13 @@ internal val SAMPLES: List<Sample> = listOf(
         }
     },
     // toasts: as wide as the screen, they take the half of it
+    // in the document's place, with everything that can stand on them
+    Sample("FileCard") { say ->
+        Gutter { FileCard("ONETO", BitikTheme.colors.files.other.accent, LONG_NAME, say("Bu faylni oçişda xato böldi. Fayl buzilgan yoki format qöllab-quvvatlanmaydi.") + "\n1 024,5 MB", listOf(
+            CardAction(say("Qurilmaga saqlaş"), BitikIcons.Down) {}, CardAction(say("Telefon pleyerida oçiş")) {}, CardAction(say("Boşqa ilovada oçiş"), BitikIcons.Ext) {}, CardAction(say("Ulaşiş"), BitikIcons.Share) {},
+        )) }
+    },
+    Sample("MediaCard") { say -> Gutter { MediaCard(LONG_NAME, "1 024,5 MB · " + say("telefon pleyerida oçiladi"), say("Ijro etiş"), {}) } },
     Sample("BitikToast") { say ->
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             for (t in listOf(

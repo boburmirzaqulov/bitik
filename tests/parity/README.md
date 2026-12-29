@@ -59,7 +59,7 @@ in no package. Today's `web/` still gives it the words (`i18n-dict.js`, which th
 
 | Who reads it | What for |
 |---|---|
-| `capture.js` | the states whose name begins with `home`, `first-run`, `settings` or `diagnostics` (`reference: true`, set in `targets.js`): 53 of the 123 targets |
+| `capture.js` | the states whose name begins with `home`, `first-run`, `settings` or `diagnostics` (`reference: true`, set in `targets.js`): 53 of the 131 targets |
 | `tests/lib/rules-fixture.js`, `diag-fixture.js`, `tests/web/data-parity.test.js` | the functions that only those pages had (`kept()` in `tests/lib/page-source.js`) |
 | `:core:design` (`WebPage.kt` in its tests), `tests/web/design.test.js`, `icons.test.js` | CSS rules, icons and elements that only those pages had |
 
@@ -131,16 +131,16 @@ variant has, and a card of four rows was 8 px short there while everything at 2.
 
 | Run | Pairs | Here | On CI |
 |---|---|---|---|
-| `run.js` | 689 | 17 min (reckoned) | 13 min (reckoned) |
-| `run.js --large-text --phone` | 1417 | 30 min | 25 min (reckoned) |
+| `run.js` | 852 | 21 min (reckoned) | not run there |
+| `run.js --large-text --phone` | 1758 | 37 min (reckoned) | see below |
 
-The 14 whole screens are 152 of these pairs. Measured here: photographing 21 min, drawing 3, comparing 6. The render always draws every
+The 28 whole screens are 310 of these pairs. Measured here, when there were 1417: photographing 21 min, drawing 3, comparing 6. The render always draws every
 preview, however many pairs are compared.
 
 Photographing the web takes most of it, about a second a picture. **`PARITY_BROWSERS=2`** lets two browsers take the pictures from one
 queue: 11 minutes instead of 21. Four of those 1417 pictures were not the same to the bit: three by one step in one pixel, which two runs with one
 browser also give, and an icon by 6 steps at most. CI does that, for the job may take 45 minutes and would have needed all of them;
-with the demo and the setting up it should come to about 33 (reckoned). A desk that others use has one browser, unless you say otherwise.
+with the demo and the setting up three runs with 1627 pairs took 31, 38 and 39 minutes, so 1758 may come close to 42 (reckoned). A desk that others use has one browser, unless you say otherwise.
 
 Before any variant goes, for each was added after a fault that no other showed.
 
