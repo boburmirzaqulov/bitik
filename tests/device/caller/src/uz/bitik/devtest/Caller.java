@@ -25,6 +25,8 @@ public class Caller extends Activity {
             case "docx": return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
             case "txt": return "text/plain";
             case "csv": return "text/csv";
+            case "json": return "application/json";
+            case "xlsx": return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
             default: return "application/octet-stream";
         }
     }

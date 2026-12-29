@@ -181,6 +181,91 @@ scenario('whoever hears the screen: the bar, then the document, then the counter
   assert.ok(!h.has(ui('Boşqa amallar')) && !h.has('1 / 3'), 'the bars are hidden with the page');
 });
 
+/* The bar at the bottom and the reading buttons. What the document has become is read from the page itself or from what it says of itself in the bar above. */
+const DOCX = s => s.has('qidiruv.docx') && s.has({ contains: 'Toshkent shahri hokimligi qarori' });
+const lines = n => s => s.has({ contains: ui('{n} qator').replace('{n}', n) });
+/** What has this label stands wholly above [other]. */
+const above = (s, label, other) => s.find(label).bounds[3] <= s.find(other).bounds[1];
+
+scenario('under a text: each button does what it says, and a finger beside them is not the document\'s', async () => {
+  const first = await open('data.json', s => s.has('data.json') && lines('10')(s) && s.onScreen(s.find(ui('Nusxa'))));
+  assert.equal(all(first, ui('Nusxa')).length, 1, 'the page\'s own button is not there besides');
+  await p.tapOn('the bar', ui('Asl'));
+  await d.waitScreen('the text as it is in the file', lines('1'));
+  await p.tapOn('the bar', ui('Çiroyli'));
+  await d.waitScreen('the text as it is meant to be read', lines('10'));
+  await p.tapOn('the bar', ui('Nusxa'));
+  const s = await d.waitScreen('the answer to the copy', s => s.has(ui('Nusxa olindi')));
+  // between "wrap" and "copy" there is nothing to press
+  const [, top, , bottom] = s.find(ui('Nusxa')).bounds, x = (s.find(ui('Qatorni öraş')).bounds[2] + s.find(ui('Nusxa')).bounds[0]) >> 1;
+  d.sh(`input tap ${x} ${(top + bottom) >> 1}`);
+  await d.sleep(1000);
+  assert.ok(hasBar(await d.waitScreen('the document', s => s.has(ui('Nusxa')))), 'the tap went through to the document and took the bars away');
+  d.back();
+  await homeAgain('data.json');
+});
+
+scenario('under a workbook: the other sheet comes, and its tab goes with the bars in full screen', async () => {
+  const s = await open('kop-varaq.xlsx', s => s.has('Yanvar 1-qator') && s.onScreen(s.find('Fevral')));
+  assert.equal(all(s, 'Fevral').length, 1, 'the page\'s own tabs are not there besides');
+  await p.tapOn('the tabs', 'Fevral');
+  const t = await d.waitScreen('the second sheet', s => s.has('Fevral 1-qator') && !s.has('Yanvar 1-qator'));
+  const last = t.nodes.filter(n => /^Fevral \d+-qator$/.test(n.text) && t.onScreen(n)).pop();
+  assert.ok(last && last.bounds[1] < t.find('Fevral').bounds[1], 'the sheet is seen above the tabs');
+  await p.tapOn('the tabs', 'Yanvar');
+  await d.waitScreen('the first sheet again', s => s.has('Yanvar 1-qator'));
+  d.back();
+  const h = await homeAgain('kop-varaq.xlsx');
+  assert.ok(!h.has('Fevral'), 'the tabs are hidden with the page');
+});
+
+scenario('the reading view: its buttons, the sizes, and a finger beside them that closes them', async () => {
+  const s = await open('qidiruv.docx', s => DOCX(s) && s.onScreen(s.find(ui('Öqiş'))) && s.onScreen(s.find(ui('Matn ölçami'))));
+  assert.equal(all(s, ui('Öqiş')).length, 1, 'the page\'s own buttons are not there besides');
+  const at = ok => s.nodes.findIndex(ok), bar = at(n => (n.desc || n.text) === ui('Boşqa amallar')), web = at(n => n.cls === 'android.webkit.WebView'), read = at(n => n.text === ui('Öqiş'));
+  assert.ok(bar >= 0 && bar < web && web < read, `the order in which it is read: bar ${bar}, document ${web}, reading buttons ${read}`);
+  const line = s => s.find({ contains: 'Toshkent shahri hokimligi qarori' }).bounds, high = s => line(s)[3] - line(s)[1];
+  await p.tapOn('the reading buttons', ui('Matn ölçami'));
+  await p.tapOn('the sizes', ui('Kattaroq matn'), s => s.has('100%'));
+  const large = await d.waitScreen('a larger text', t => t.has('115%') && high(t) > high(s));
+  // the finger is drawn along beside the sizes: a tap there would take the bars away besides
+  d.sh(`input swipe ${middle()} ${middle().replace(/\d+$/, y => Math.round(y * .8))} 300`);
+  await d.waitScreen('the sizes are closed, the bars are there', t => !t.has('115%') && t.has(ui('Öqiş')) && hasBar(t));
+  await p.tapOn('the reading buttons', ui('Matn ölçami'));
+  await d.waitScreen('the sizes again', t => t.has('115%'));
+  await p.tapOn('the open sizes', ui('Matn ölçami'));
+  await d.waitScreen('closed by the button that opened them, and not opened again by it', t => !t.has('115%') && t.has(ui('Öqiş')));
+  await p.tapOn('the reading buttons', ui('Sahifa'));
+  await d.waitScreen('the page as it is printed', t => DOCX(t) && high(t) !== high(large));
+  // while somebody types the keyboard leaves little enough of the document
+  await openMenu();
+  await p.tapOn('the menu', ui('Hujjatdan qidiriş'));
+  await d.waitScreen('the find bar without the reading buttons', t => field(t) && !t.has(ui('Öqiş')));
+  await p.tapOn('the find bar', ui('Yopiş'));
+  await d.waitScreen('the reading buttons again', t => !field(t) && t.onScreen(t.find(ui('Öqiş'))));
+});
+
+scenario('into the editor and back: the bars are there again, and those of the page are not', async () => {
+  await open('qidiruv.docx', s => DOCX(s) && s.onScreen(s.find(ui('Öqiş'))));
+  await p.tapOn('the button in the native bar', ui('Tahrirlaş'));
+  await d.waitScreen('the editor, without anything of the viewer', s => s.has(ui('Word fayli sifatida saqlaş (Ctrl+S)')) && !s.has(ui('Öqiş')) && !hasBar(s));
+  for (let i = 0; i < 2 && !(d.screen() && hasBar(d.screen())); i++) { d.back(); await d.sleep(1500); }          // the keyboard may take the first one
+  const s = await d.waitScreen('the document again', s => DOCX(s) && hasBar(s) && s.onScreen(s.find(ui('Öqiş'))));
+  assert.equal(all(s, ui('Öqiş')).length, 1, 'the reading buttons are there once');
+  await p.tapOn('the reading buttons', ui('Matn ölçami'));
+  await d.waitScreen('and they work', s => s.has('100%'));
+});
+
+scenario('the Tab key: the bar above, the document, the reading buttons, and round again', async () => {
+  await open('qidiruv.docx', s => DOCX(s) && s.onScreen(s.find(ui('Öqiş'))));
+  const kind = s => { const n = s.nodes.filter(n => n.focused).pop(), w = n && (n.text || n.desc).trim(); return !n ? '?' : [ui('Orqaga'), ui('Tahrirlaş'), ui('Boşqa amallar')].includes(w) ? 'bar' : [ui('Öqiş'), ui('Sahifa'), ui('Matn ölçami')].includes(w) ? 'read' : 'document'; };
+  const seen = [];
+  for (let i = 0; i < 16; i++) { d.sh('input keyevent TAB'); const k = kind(await d.waitScreen('the screen', () => true)); if (seen[seen.length - 1] !== k) seen.push(k); }
+  const round = seen.join(' ');
+  assert.match(round, /document read bar document|read bar document read|bar document read bar/, 'the order of the keys: ' + round);
+  assert.doesNotMatch(round, /bar read|read document|document bar/, 'the order of the keys: ' + round);
+});
+
 scenario('a file from another app: the menu, the windows and the questions are native, the bars are the page\'s', async () => {
   const question = ui('Jadvaldagi özgarişlar saqlanmagan.');
   d.sendFromCaller('jadval.csv', { action: 'send' });
