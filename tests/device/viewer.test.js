@@ -124,6 +124,8 @@ scenario('full screen: a tap takes every bar away, a window does not bring the p
   const s = await d.waitScreen('the counter', s => s.onScreen(s.find(/^\d-|Page \d/)));
   d.tap(s, s.find(/^\d-|Page \d/));
   await d.waitScreen('the page dialog', s => field(s) && s.has(ui('Ötiş')));
+  await d.sleep(1000);
+  assert.ok(!statusBar(), 'the dialog has brought the phone\'s bars back');
   for (let i = 0; i < 2 && field(d.screen() || await d.waitScreen('the screen', () => true)); i++) d.back();
   await d.waitScreen('full screen again', s => !field(s) && !hasBar(s) && !p.isHome(s));
   await d.waitFor('the phone\'s bars to stay away', () => !statusBar());
@@ -202,4 +204,19 @@ scenario('a file from another app: the menu, the windows and the questions are n
   d.back();
   await p.tapOn('the question again', ui('Saqlamasdan çiqiş'), s => s.has(question));
   await d.waitResumed(CALLER);
+});
+
+scenario('half a formula in a cell: "Tahrirlaş" gives the cell its keyboard back, "Formulasiz davom etiş" leaves', async () => {
+  const question = ui('Formula oxirigaça yozilmagan.');
+  await open('jadval.csv', s => s.has('jadval.csv') && s.has('4711'));
+  await p.tapOn('the button in the native bar', ui('Tahrirlaş'));
+  await p.tapOn('the table while it is edited', '4711', s => s.has(ui('Tugatiş')));
+  await d.waitScreen('the field of the cell with the keyboard', s => s.onScreen(s.find('OK')) && s.keyboard);
+  d.sh("input text '=1+'");
+  const ask = async () => { for (let i = 0; i < 2 && !d.screen()?.has(question); i++) { d.back(); await d.sleep(700); } };          // the keyboard takes the first one
+  await ask();
+  await p.tapOn('the question', ui('Tahrirlaş'), s => s.has(question));
+  await d.waitScreen('the cell and its keyboard again', s => s.keyboard && s.has('OK') && !s.has(question));
+  d.sh('input text 2');
+  await d.waitScreen('it goes on where it was', s => s.has('=1+2'));
 });

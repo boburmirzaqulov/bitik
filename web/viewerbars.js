@@ -127,7 +127,7 @@ window.BitikViewerBars = function(native, page){
   /* Escape that nobody here has a use for is Back, and that has one owner, who knows of the native windows */
   addEventListener('keydown', e => {
     if (e.key !== 'Escape' || e.defaultPrevented || !page.doc() || document.querySelector('.dlg-back') || e.target.id === 'cellIn') return;
-    e.preventDefault(); key('escape');
+    e.preventDefault(); if (!e.repeat) key('escape');          // held, it would close one thing after another
   });
 
   const tellPage = (me, no, moving) => { if (page.doc() === me) call('viewerPage', me.no, no, moving); };

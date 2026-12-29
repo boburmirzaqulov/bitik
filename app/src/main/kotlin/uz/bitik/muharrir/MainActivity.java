@@ -297,7 +297,7 @@ public class MainActivity extends ComponentActivity {
             Log.i("Bitik", "home: behind the page");
             home.opening(false, false);
             home.getView().setVisibility(View.GONE);
-            if (viewer != null) viewer.setSeen(true);
+            if (viewer != null) { viewer.setSeen(true); host.focusPage(); }          // the keys are the document's: Ctrl+F, + and −
             applyBarColors();
         });
     }

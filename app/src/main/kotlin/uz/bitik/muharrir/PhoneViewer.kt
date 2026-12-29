@@ -1,5 +1,6 @@
 package uz.bitik.muharrir
 
+import android.app.AlertDialog
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.util.Log
@@ -14,12 +15,15 @@ import java.util.concurrent.Executors
 import uz.bitik.data.LibraryEdits
 import uz.bitik.data.WebSetting
 import uz.bitik.i18n.Lang
+import uz.bitik.i18n.Words
 import uz.bitik.rules.viewer.Ask
 import uz.bitik.rules.viewer.Command
+import uz.bitik.rules.viewer.Edit
 import uz.bitik.rules.viewer.Odd
 import uz.bitik.rules.viewer.Viewer
 import uz.bitik.rules.viewer.ViewerFacts
 import uz.bitik.rules.viewer.ViewerState
+import uz.bitik.rules.viewer.Window
 import uz.bitik.rules.viewer.saidOf
 import uz.bitik.viewer.ViewerPanels
 
@@ -62,7 +66,7 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
 
     override fun ready() = viewer.ready()
     override fun closed() = viewer.closed()
-    override fun started() { viewer.started(); wantsKeyboard = false }
+    override fun started() { wantsKeyboard = false; viewer.started() }
     override fun goBack() = viewer.back()
 
     // ---------------------------------------------------------------- what is shown
@@ -76,9 +80,21 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
     /** What was drawn last. */
     private var drawn = ViewerState()
     private var fullWaits = false
+    private var emptyWaits = false
 
     private fun draw() {
+        if (isBroken) return withoutPanels()
         val now = viewer.state
+        // The document is left, for the editor or for Home, and still on the screen: its bars go when the page has drawn what comes. They answer nothing any more
+        if (all && isSeen && now.d == 0L && drawn.d != 0L && screen.host.isThere) {
+            fullWaits = false
+            if (emptyWaits) return
+            emptyWaits = true
+            panels?.show(drawn.copy(window = null, toast = null))
+            screen.host.whenDrawn { if (emptyWaits) { emptyWaits = false; put(viewer.state) } }
+            return
+        }
+        emptyWaits = false
         val isFull = now.facts?.isFull == true
         val goesFull = all && isFull && isSeen && now.d == drawn.d && drawn.facts?.isFull == false
         // On the way into full screen the bars stay until the page has drawn itself without the room for them; on the way back they are there at once. So nobody sees that room empty
@@ -90,7 +106,7 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
     private fun put(state: ViewerState) {
         val was = drawn
         drawn = state
-        if (panels == null && !all && (state.window != null || state.toast != null)) make()
+        if (panels == null && !all && (state.window != null || state.toast != null)) { make(); if (isBroken) return withoutPanels() }
         if (all) {
             val full = state.facts?.isFull == true
             if (screen.immersive != full) { screen.immersive = full; screen.applyImmersive() }
@@ -107,7 +123,7 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
         for (room in listOf(top, bottom)) room?.visibility = if (isThere) View.VISIBLE else View.INVISIBLE
     }
 
-    override fun comesUp() { if (all && panels == null) make() }
+    override fun comesUp() { if (all && panels == null && !isBroken) make() }
 
     private fun make() {
         val look = ViewerLook.of(screen)
@@ -139,8 +155,39 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
             for (room in listOfNotNull(top, bottom)) root.removeView(room)
             panels = null; top = null; bottom = null
             root.readInOrder()
-            if (!all) screen.recreate()          // the page has given its own windows away; the next page keeps them
         }
+    }
+
+    /** What is asked with [plain]; 0: nothing. */
+    private var plainNo = 0L
+    private var plain: AlertDialog? = null
+
+    /**
+     * The windows could not be made. A page that is told so before it begins has its own, and with [all] every page is. This one has given them away: it begins anew, but never while a
+     * table is being changed, or what is in no file yet would be lost. Until then its questions are asked with Android's own window, and nothing else opens.
+     */
+    private fun withoutPanels() {
+        if (all) return
+        val state = viewer.state
+        val ask = (state.window as? Window.Question)?.ask
+        if (plainNo != (ask?.no ?: 0)) { plainNo = ask?.no ?: 0; plain?.dismiss(); plain = ask?.let(::askPlainly) }
+        if (ask != null) return
+        if (state.facts?.edit == Edit.SAVE || screen.pendingBytes != null) { state.window?.let(viewer::close); return }
+        if (state.window != null || state.toast != null) screen.recreate()
+    }
+
+    private fun askPlainly(ask: Ask): AlertDialog {
+        fun say(uz: String) = Words.t(uz, lang())
+        fun answer(a: Ask.Answer) = viewer.answer(ask.no, a)
+        val b = AlertDialog.Builder(screen).setOnCancelListener { answer(Ask.Answer.KEEP) }
+        when (ask.about) {
+            Ask.About.FORMULA -> b.setMessage(say("Formula oxirigaça yozilmagan.")).setPositiveButton(say("Tahrirlaş")) { _, _ -> answer(Ask.Answer.EDIT) }
+                .setNegativeButton(say("Formulasiz davom etiş")) { _, _ -> answer(Ask.Answer.DROP) }
+            else -> b.setMessage(say(if (ask.about == Ask.About.EDIT_END) "Özgarişlar saqlanmagan." else "Jadvaldagi özgarişlar saqlanmagan."))
+                .setPositiveButton(say("Saqlaş")) { _, _ -> answer(Ask.Answer.SAVE) }.setNeutralButton(say("Bekor qiliş")) { _, _ -> answer(Ask.Answer.KEEP) }
+                .setNegativeButton(say(if (ask.about == Ask.About.EDIT_END) "Saqlamasdan tugatiş" else "Saqlamasdan çiqiş")) { _, _ -> answer(Ask.Answer.DROP) }
+        }
+        return b.show()
     }
 
     override fun setSeen(on: Boolean) {
@@ -169,7 +216,8 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
 
     /** The cell of a table is to be typed in again, but the window with the question still has the focus. */
     private var wantsKeyboard = false
-    override fun windowIsBack() { if (wantsKeyboard) { wantsKeyboard = false; screen.host.typeInPage() } }
+    /** Not before both have happened: the page has given the cell the focus, and the window of the document has it again. Then once the main thread is free: Android tells the keyboard whom it serves in between. */
+    override fun windowIsBack() { if (wantsKeyboard && root.hasWindowFocus()) { wantsKeyboard = false; root.post(screen.host::typeInPage) } }
 
     private fun findIsOver() {
         // the field is gone from the bar with the next frame, and Android does not always take the keyboard away with it
@@ -182,7 +230,7 @@ internal class PhoneViewer(private val screen: MainActivity, private val root: B
     override fun tell(d: Long, command: Command) {
         val script = command.script(d)
         if (command == Command.About) { screen.host.page.ask(script) { viewer.about(d, it) }; return }
-        if (command is Command.Answer && command.answer == Ask.Answer.EDIT) wantsKeyboard = true
+        if (command is Command.Answer && command.answer == Ask.Answer.EDIT) { screen.host.page.ask(script) { if (it == "true") { wantsKeyboard = true; windowIsBack() } }; return }
         screen.host.page.tell(script)
     }
 
