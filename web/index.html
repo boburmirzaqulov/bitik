@@ -1382,7 +1382,7 @@ const vbody = $('#vbody'), vfoot = $('#vfoot');
 const GONE = new Error('gone');
 const here = (me, v) => { if (cur !== me) throw GONE; return v; };
 /* The line under the name: what K() makes, or text that is the same in every language */
-const metaOf = (me, more) => [me.inArchive ? K('{s} içida', { s: me.inArchive }) : /^(word|sheet|slide|pdf)$/.test(me.d.fam) ? FAM[me.d.fam].name : K(FAM[me.d.fam].name), fmtSize(me.size), ...more].filter(Boolean);
+const metaOf = (me, more) => [me.inArchive ? K('{s} içida', { s: shownName(me.inArchive) }) : /^(word|sheet|slide|pdf)$/.test(me.d.fam) ? FAM[me.d.fam].name : K(FAM[me.d.fam].name), fmtSize(me.size), ...more].filter(Boolean);
 function setMeta(me, ...more){ if (cur !== me) return; me.meta = metaOf(me, more); paintMeta(); factsChanged(); }
 function paintMeta(){ if (cur && cur.meta) $('#vMeta').textContent = cur.meta.map(inWords).join(' · '); }
 document.addEventListener('bitik:lang', paintMeta);
@@ -1737,11 +1737,11 @@ function askPage(ret){
 }
 /* "File info": what is known about the file, never where it lives (no path, no content:// address) */
 function fileFacts(){
-  const c = cur, d = c.d, fam = FAM[d.fam].name, ext = (d.ext || '').toUpperCase(), rows = [];
+  const c = cur, d = c.d, fam = FAM[d.fam].name, ext = (d.ext || '').toUpperCase(), name = shownName(c.name.split('/').pop()), rows = [];
   const count = sel => vbody.querySelectorAll(sel).length;
   const fv = favOf(c);
-  if (fv && fv.title) rows.push(['Nomi', fv.title], ['Fayl nomi', c.name.split('/').pop()]);
-  else rows.push(['Nomi', c.name.split('/').pop()]);
+  if (fv && fv.title) rows.push(['Nomi', shownName(fv.title)], ['Fayl nomi', name]);
+  else rows.push(['Nomi', name]);
   rows.push(['Turi', T(fam) + (ext && ext !== fam.toUpperCase() ? ` (${ext})` : '')]);
   if (c.size >= 0) rows.push(['Hajmi', fmtSize(c.size)]);
   const pages = (c.facts && c.facts.pages) || count('.docxhost section.docx') || (/^(vsdx|xps)$/.test(d.kind) ? count('.slide-card') : 0);
@@ -3042,7 +3042,7 @@ function showWorkbook(me, wb, enc){
   let si = 0, editing = false, selAddr = null;
   vbody.innerHTML = '<div class="sheet-wrap" id="sw"><div class="zwrap"><div class="zin" id="szin"></div></div></div>';
   const sw = $('#sw'), szin = $('#szin');
-  vfoot.innerHTML = `<div class="tabs" id="stabs">${names.map((n, i) => `<button data-i="${i}">${esc(n)}</button>`).join('')}</div>`;
+  vfoot.innerHTML = `<div class="tabs" id="stabs">${names.map((n, i) => `<button data-i="${i}">${esc(shownName(n))}</button>`).join('')}</div>`;
   vfoot.hidden = names.length < 2;
   const cellbar = document.createElement('div'); cellbar.className = 'cellbar gut'; cellbar.hidden = true; $('#viewer').insertBefore(cellbar, vfoot);
   let editbar = null;
@@ -3170,7 +3170,7 @@ function isHalfFormula(s){
    plan: { me, then }, what comes after the save of that table: the newest wish of the user. */
 const saves = []; let answers = 0, failed = false, plan = null;
 window.bitikSaved = (ok, name) => {
-  toast(ok ? K('«{s}» saqlandi', { s: name }) : 'Saqlaş bekor qilindi');
+  toast(ok ? K('«{s}» saqlandi', { s: name && shownName(name) }) : 'Saqlaş bekor qilindi');
   const mine = plan && plan.me === cur;
   if (ok && mine) takeCell();          // the table is about to be left
   const last = ++answers >= saves.length, has = s => !!cur && s.me === cur && s.edits === cur.edits;
@@ -3416,7 +3416,7 @@ VIEW.image = async function(me){
 /* ---------- video & audio ---------- */
 function nativePlayerCard(me){
   const play = () => NATIVE.playMedia(me.token);
-  vbody.innerHTML = `<div class="gut"><div class="audio-card"><button class="disc" id="playDisc" aria-label="Ijro etiş" style="border:0;cursor:pointer">${svgI('<path d="M8 5v14l11-7z" fill="currentColor"/>')}</button><b>${esc(me.name)}</b><p style="margin:0;color:var(--muted);font-size:var(--sp14,14px)">${fmtSize(me.size)} · telefon pleyerida oçiladi</p><button class="btn primary" id="playBtn" style="width:100%">Ijro etiş</button></div></div>`;
+  vbody.innerHTML = `<div class="gut"><div class="audio-card"><button class="disc" id="playDisc" aria-label="Ijro etiş" style="border:0;cursor:pointer">${svgI('<path d="M8 5v14l11-7z" fill="currentColor"/>')}</button><b>${esc(shownName(me.name))}</b><p style="margin:0;color:var(--muted);font-size:var(--sp14,14px)">${fmtSize(me.size)} · telefon pleyerida oçiladi</p><button class="btn primary" id="playBtn" style="width:100%">Ijro etiş</button></div></div>`;
   $('#playBtn').onclick = play; $('#playDisc').onclick = play;
   return play;
 }
@@ -3429,7 +3429,7 @@ VIEW.video = async function(me){
   return close;
 };
 VIEW.audio = async function(me){
-  vbody.innerHTML = `<div class="gut"><div class="audio-card"><div class="disc">${svgI(IC.music)}</div><b>${esc(me.name)}</b><audio id="aud" controls preload="metadata"></audio></div></div>`;
+  vbody.innerHTML = `<div class="gut"><div class="audio-card"><div class="disc">${svgI(IC.music)}</div><b>${esc(shownName(me.name))}</b><audio id="aud" controls preload="metadata"></audio></div></div>`;
   const a = $('#aud'), close = () => { a.pause(); a.removeAttribute('src'); a.load(); }; cleanup = close;
   here(me, await new Promise((res, rej) => { a.onloadedmetadata = res; a.onerror = () => rej(new Error('codec')); a.src = me.url; }));
   const t = Math.round(a.duration || 0); if (t) setMeta(me, `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
@@ -3833,9 +3833,9 @@ function renderArchive(me){
   setMeta(me, K('{n} ta fayl', { n: total }));
   const dirs = [...node.dirs.entries()].sort((x, y) => x[0].localeCompare(y[0], undefined, { numeric: true }));
   const files = node.files.slice().sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
-  const crumbs = [a.name, ...a.folder].map((c, i, arr) => `<button data-up="${i}"${i === arr.length - 1 ? ' aria-current="location"' : ''}>${esc(c)}</button>`).join('<span class="sep">›</span>');
-  const rows = dirs.map(([n, d]) => `<li data-dir="${esc(n)}"><span class="tag dir">${svgI(IC.folder)}</span><div class="nm"><b>${esc(n)}</b><span>${esc(T('{n} ta fayl', { n: d.count }))}</span></div><span class="chev">${svgI(IC.chev)}</span></li>`)
-    .concat(files.map((f, i) => { const dd = detect(f.name, ''); return `<li data-file="${i}"><span class="tag" style="--fc:${famColor(dd.fam)}">${esc(tagFor(dd))}</span><div class="nm"><b>${esc(f.name)}</b><span>${[fmtSize(f.size), f.date && !isNaN(f.date) ? I18N.shortDate(f.date, true) : ''].filter(Boolean).join(' · ')}</span></div></li>`; }));
+  const crumbs = [a.name, ...a.folder].map((c, i, arr) => `<button data-up="${i}"${i === arr.length - 1 ? ' aria-current="location"' : ''}>${esc(shownName(c))}</button>`).join('<span class="sep">›</span>');
+  const rows = dirs.map(([n, d]) => `<li data-dir="${esc(n)}"><span class="tag dir">${svgI(IC.folder)}</span><div class="nm"><b>${esc(shownName(n))}</b><span>${esc(T('{n} ta fayl', { n: d.count }))}</span></div><span class="chev">${svgI(IC.chev)}</span></li>`)
+    .concat(files.map((f, i) => { const dd = detect(f.name, ''); return `<li data-file="${i}"><span class="tag" style="--fc:${famColor(dd.fam)}">${esc(tagFor(dd))}</span><div class="nm"><b>${esc(shownName(f.name))}</b><span>${[fmtSize(f.size), f.date && !isNaN(f.date) ? I18N.shortDate(f.date, true) : ''].filter(Boolean).join(' · ')}</span></div></li>`; }));
   vbody.innerHTML = `<div class="gut"><nav class="crumbs" data-noi18n>${crumbs}</nav>${a.folder.length ? '' : `<div class="arc-sum">${esc(T('{n} ta fayl', { n: total }))} · ${fmtSize(bytes)}</div>`}<ul class="arc-list" data-noi18n>${rows.join('') || `<p class="note">${esc(T('Arxiv böş.'))}</p>`}</ul></div>`;
   vbody.scrollTop = a.scroll || 0; a.scroll = 0;
   me.arcAsk = null; if (me.arcPath) { me.arcPath = null; reportOpen(); }          // last: while the list is not there, an error still belongs to whoever asked for it
@@ -3876,7 +3876,7 @@ function viewUnknown(me, msg){
   const d = me.d;
   const text = msg === 'codec' || (msg && /codec/.test(msg)) ? T('Bu audio yoki videoni içki pleyer öqiy olmadi.') : msg;
   vfoot.hidden = true; vfoot.innerHTML = ''; me.foot = me.read = null; factsChanged();
-  vbody.innerHTML = `<div class="gut"><div class="info-card"><span class="tag" style="--fc:${famColor(d.fam)}">${esc(tagFor(d))}</span><b>${esc(me.name.split('/').pop())}</b><p>${esc(text || T('Bu turdagi faylni içida körsatib bölmaydi.'))}${me.size ? '<br>' + fmtSize(me.size) : ''}</p><div class="acts">${NATIVE && me.token ? `<button class="btn primary" id="uWith">${svgI(IC.ext)}Boşqa ilovada oçiş</button><button class="btn" id="uShare">${svgI(IC.share)}Ulaşiş</button>` : ''}</div></div></div>`;
+  vbody.innerHTML = `<div class="gut"><div class="info-card"><span class="tag" style="--fc:${famColor(d.fam)}">${esc(tagFor(d))}</span><b>${esc(shownName(me.name.split('/').pop()))}</b><p>${esc(text || T('Bu turdagi faylni içida körsatib bölmaydi.'))}${me.size ? '<br>' + fmtSize(me.size) : ''}</p><div class="acts">${NATIVE && me.token ? `<button class="btn primary" id="uWith">${svgI(IC.ext)}Boşqa ilovada oçiş</button><button class="btn" id="uShare">${svgI(IC.share)}Ulaşiş</button>` : ''}</div></div></div>`;
   if (NATIVE && NATIVE.playMedia && me.token && /^(video|audio)$/.test(me.d.kind)) {
     const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'Telefon pleyerida oçiş'; b.onclick = () => NATIVE.playMedia(me.token);
     const acts = vbody.querySelector('.acts'); acts.prepend(b); const w = $('#uWith'); if (w) w.classList.remove('primary');

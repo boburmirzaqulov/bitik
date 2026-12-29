@@ -386,3 +386,20 @@ test('a name does not turn the direction of writing, and the file keeps it', { t
   const name = 'hisob\u202Efdp.txt', t = await start("'none'"), { page } = t; await t.open('qidiruv.txt', { name }); assert.equal(await page.textContent('#vName'), 'hisobfdp.txt'); await page.evaluate(() => window.bitikBack());
   assert.equal(await page.textContent('#recent .rn'), 'hisobfdp.txt'); assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('bitik.recent.v1'))[0].name), name); await page.context().close();
 });
+
+test('nor does one in an archive, on the card of a file that cannot be shown, on a player or in "Fayl haqida"; the file in the archive still opens', { timeout: 60000 }, async () => {
+  const R = '\u202E', wav = Buffer.concat([Buffer.from('RIFF'), Buffer.from([36, 0, 0, 0]), Buffer.from('WAVEfmt '), Buffer.from([16, 0, 0, 0, 1, 0, 1, 0, 0x40, 0x1f, 0, 0, 0x40, 0x1f, 0, 0, 1, 0, 8, 0]), Buffer.from('data'), Buffer.from([0, 0, 0, 0])]);
+  const t = await start("'none'"), { page } = t, texts = s => page.locator(s).allTextContents(), body = () => page.textContent('#vbody'), clean = async () => assert.ok(!(await page.evaluate(() => document.body.innerText)).includes('\u202E'));
+  await t.give(`x${R}rat.tar`, tar([{ name: `pap${R}ka/hisob${R}fdp.txt`, data: 'butun' }, { name: `pap${R}ka/k${R}m.zzz`, data: Buffer.from([0, 1, 2, 0, 255]) }]));
+  assert.deepEqual(await texts('.arc-list b'), ['papka']); assert.deepEqual(await texts('.crumbs button'), ['xrat.tar']); await page.click('.arc-list li');
+  assert.deepEqual(await texts('.crumbs button'), ['xrat.tar', 'papka']); assert.deepEqual((await texts('.arc-list b')).sort(), ['hisobfdp.txt', 'km.zzz']); await clean();
+  await page.getByText('hisobfdp.txt', { exact: true }).click(); await t.until(() => document.querySelector('.src')); assert.match(await body(), /butun/); assert.match(await page.textContent('#vMeta'), /xrat\.tar/); await clean();
+  await page.click('#moreBtn'); await page.click('.vs-row[data-row="info"]'); assert.equal((await texts('.vd-facts dd'))[0], 'hisobfdp.txt'); await page.keyboard.press('Escape'); await page.evaluate(() => window.bitikBack());
+  await page.getByText('km.zzz', { exact: true }).click(); await page.waitForSelector('.info-card'); assert.equal(await page.textContent('.info-card b'), 'km.zzz'); await clean();
+  // it is saved under the name that it has
+  await page.evaluate(() => { window.__names = []; BitikAndroid.saveFile = (...a) => window.__names.push(...a); }); await page.click('.info-card .btn.primary'); await t.until(() => window.__names.length); assert.ok((await page.evaluate(() => window.__names)).includes(`k${R}m.zzz`));
+  await t.give(`ov${R}oz.wav`, wav); assert.equal(await page.textContent('.audio-card b, .info-card b'), 'ovoz.wav');
+  await page.evaluate(() => { BitikAndroid.playMedia = () => {}; }); await t.give(`ki${R}no.mp4`, 'x'); assert.equal(await page.textContent('.audio-card b'), 'kino.mp4');
+  await t.give('varaq.xlsx', book(`Yan${R}var`, 'Fevral')); assert.deepEqual(await texts('#stabs button'), ['Yanvar', 'Fevral']); await page.click('#stabs button:nth-child(2)'); assert.ok(await page.isVisible('td[data-a="B2"]')); await clean();
+  await page.evaluate(n => window.bitikSaved(true, n), `a${R}b.csv`); assert.equal(await page.textContent('.toast'), '«ab.csv» saqlandi'); await page.context().close();
+});
