@@ -877,9 +877,10 @@ Chegara 8 000 000, 3.14.1 da 7 922 612: **77 388 bayt** qoladi (3.14.0 da 85 580
 | Bosqich oxirida, parity darajasidagi qismlar, holat va koʻprik bilan (**taxmin**) | +75 000…95 000 |
 | Vebdagi izohlarni paketdan olib tashlash (3.1 da oʻlchandi: APK 7 914 420 → 7 861 172) | −53 248 |
 | Eski bosh sahifa ketdi, veb qismi (oʻlchandi: 54 527 bayt matn, zlib bilan siqilgani) | −13 624 |
+| **Hammasi birga, imzolangan paket (oʻlchandi)** | **7 971 830**: chegaragacha 28 170 |
 
 Demak zaxira yetmasligi mumkin, eski bosh sahifaning ketishi esa uni toʻldirmaydi (kodining dex dagi ulushi alohida oʻlchanmadi). **Shuning uchun birinchi qadam — izohlar (3.1, bajarildi)**: `web/` dagi izohlar endi paketga tushmaydi. Yigʻishda `tools/blank_comments.py` ularning har bir belgisini
-boʻsh joyga almashtiradi: qator ham, ustun ham oʻzgarmaydi (jurnal ikkalasini yozadi). 3.14.1 bilan 130 000 bayt atrofida joy boʻladi. Chegara koʻtarilmaydi.
+boʻsh joyga almashtiradi: qator ham, ustun ham oʻzgarmaydi (jurnal ikkalasini yozadi). Bosqich oxiridagi paket chegaraga sigʻdi, u koʻtarilmadi. Keyingi bosqich uchun joy oz: egasi kerak boʻlsa koʻtarishga ruxsat bergan.
 
 ### Bosqich qadamlari
 
@@ -890,16 +891,16 @@ Raqamlar — ish tartibi.
 | 3.0 | Qurilmada sinab koʻrish: ikkita `ComposeView` WebView ustida, tashlab yuboriladigan tarmoqda (tayyor) | — | hammasi | natijasi «Sinov nimani koʻrsatdi» da |
 | 3.1 | Izohlar paketdan chiqadi (`build.sh`, `tools/blank_comments.py`, CSP xeshlaridan oldin; tayyor) | — | hammasi | Ikkala matn haqiqiy JS tahlilchisi bilan oʻqiladi va daraxti bir xil; qator va ustunlar oʻrnida; `check_package.py` shu qadamni oʻzi ham bajaradi; begona fayllarga tegilmaydi |
 | 3.2 | `:core:rules`, `viewer/`: xabarlar, chegaralar, holat; yozuv yoʻnalishi belgilari (tayyor) | — | 3.1, 3.4 | `ViewerTest`, tasodifiy ketma-ketliklar; `viewer.tsv` |
-| 3.3 | Sahifa: a) ikki hujjat aralashmaydi (tayyor, 3.14.1 da chiqdi); b) (yozildi, review kutmoqda) `web/viewerbars.js`: faktlar, buyruqlar, boʻsh joy (`viewer.tsv` ning boshida nima kerakligi yozilgan); bosh sahifadagi nomlardan yozuv yoʻnalishi belgilari olinadi; `nativeViewer()` boʻlmasa hech narsa oʻzgarmaydi | a: —; b: a va shu hujjatdagi xabarlar | 3.2, 3.4 | a: har bir hujjat turi uchun brauzer sinovi; b: hozirgi brauzer sinovlari oʻzgarishsiz, yangisi soxta native tomon bilan; sahifa `viewer.tsv` dagi buyruqlarni bajaradi va faktlari shu shaklda; panel ketganda matn joyi |
-| 3.4 | Yetishmayotgan qismlar `core/design` da: a) qidiruv paneli; b) «Sahifaga ötiş» va «Fayl haqida»; c) pastki panel va varaqlar; d) oʻqish tugmalari; e) savol, uch yoki ikki tugmali, va keng bildirishnoma (hammasi yozildi, review kutmoqda) | — | bir-biri bilan ham, har biri oʻz faylida | `tests/parity`: 85, 130, 200 % va besh til |
+| 3.3 | Sahifa: a) ikki hujjat aralashmaydi (tayyor, 3.14.1 da chiqdi); b) (tayyor) `web/viewerbars.js`: faktlar, buyruqlar, boʻsh joy (`viewer.tsv` ning boshida nima kerakligi yozilgan); bosh sahifadagi nomlardan yozuv yoʻnalishi belgilari olinadi; `nativeViewer()` boʻlmasa hech narsa oʻzgarmaydi | a: —; b: a va shu hujjatdagi xabarlar | 3.2, 3.4 | a: har bir hujjat turi uchun brauzer sinovi; b: hozirgi brauzer sinovlari oʻzgarishsiz, yangisi soxta native tomon bilan; sahifa `viewer.tsv` dagi buyruqlarni bajaradi va faktlari shu shaklda; panel ketganda matn joyi |
+| 3.4 | Yetishmayotgan qismlar `core/design` da: a) qidiruv paneli; b) «Sahifaga ötiş» va «Fayl haqida»; c) pastki panel va varaqlar; d) oʻqish tugmalari; e) savol, uch yoki ikki tugmali, va keng bildirishnoma (hammasi tayyor) | — | bir-biri bilan ham, har biri oʻz faylida | `tests/parity`: 85, 130, 200 % va besh til |
 | 3.5 | `:feature:viewer`: yuqori va pastki qism, oynalar, soʻzlar (yozildi, review qilindi; `behaviour` oʻtdi, butun ekran parity: 30 juftdan 26 tasi oʻtdi; qolgani — `screen-viewer-notext` (3 ta: namunada soʻz belgilangan, vebda yoʻq) va `screen-viewer-find` 130 % da (maydon cheti 1 px)) | 3.2; 3.4a, b, e | 3.3 | Butun ekran parity, `gallery` ning `behaviour` qismi |
-| 3.6 | Ulanadi (`PhoneViewer`, `MainActivity`), besh qismda: a) panel va menyu; b) toʻliq ekran; c) qidiruv (ochiq turganda yana Ctrl+F yoki ⋮ dagi qator bosilsa, fokus maydonga qaytadi, soʻz belgilanadi va qayta qidiriladi: `openFind()`, tayyor); d) oynalar (savollar ham; «Tahrirlaş» dan keyin fokus WebViewʼga qaytishi va katakda klaviatura chiqishi qurilmada sinaladi), belgi, bildirishnoma; e) `OpenActivity` da `parts`: menyu, oynalar, bildirishnoma, qidiruvsiz. Oxirgisigacha `nativeViewer()` boʻsh satr qaytaradi (yozildi, qurilma sinovi CIʼda) → **3.16.0** | 3.1, 3.3, 3.5 | 3.4c, d | `StartTest`, `InOrderTest`, `ViewerLookTest`; `viewer.test.js`: menyu, qidiruv va klaviatura, toʻliq ekran, burish, Back tartibi, menyu ochiqligida chizuvchi jarayon oʻlimi, ekran oʻquvchi tartibi; `start-time.js` |
-| 3.7 | Pastki panel, varaqlar, oʻqish tugmalari (yozildi, qurilma sinovi CIʼda) → **3.17.0** | 3.6; 3.4c, d | — | `ViewerTest`, `behaviour` (`ViewerLowBarBehaves`, `ViewerReadingBehaves`, `ViewerSheetsBehave`), `screen-viewer-text`, `-html`, `-sheets`, `-reader`; `viewer.test.js`: matn, jadval, oʻqish koʻrinishi va «Aa», muharrirga borib qaytish, Tab tartibi |
-| — | Eski bosh sahifa ketadi (tayyor, qurilma sinovi CIʼda) → keyingi reliz | egasining javobi: «olib tashla» | — | Hamma sinov; `reference.test.js` (etalon muzlagan va paketda yoʻq), `follows.test.js` (tanlangan mavzu, tungi oʻqish va tanlanganlar sahifaga yetishi), `HomeWatchTest`; `native.test.js`: 3.14 da eskisini tanlagan odam, ochilishda yopilish; `check_package.py` yoʻq boʻlgan usullarni ham ushlaydi |
+| 3.6 | Ulanadi (`PhoneViewer`, `MainActivity`), besh qismda: a) panel va menyu; b) toʻliq ekran; c) qidiruv (ochiq turganda yana Ctrl+F yoki ⋮ dagi qator bosilsa, fokus maydonga qaytadi, soʻz belgilanadi va qayta qidiriladi: `openFind()`, tayyor); d) oynalar (savollar ham; «Tahrirlaş» dan keyin fokus WebViewʼga qaytishi va katakda klaviatura chiqishi qurilmada sinaladi), belgi, bildirishnoma; e) `OpenActivity` da `parts`: menyu, oynalar, bildirishnoma, qidiruvsiz. Oxirgisigacha `nativeViewer()` boʻsh satr qaytaradi (tayyor) | 3.1, 3.3, 3.5 | 3.4c, d | `StartTest`, `InOrderTest`, `ViewerLookTest`; `viewer.test.js`: menyu, qidiruv va klaviatura, toʻliq ekran, burish, Back tartibi, menyu ochiqligida chizuvchi jarayon oʻlimi, ekran oʻquvchi tartibi; `start-time.js` |
+| 3.7 | Pastki panel, varaqlar, oʻqish tugmalari (tayyor, qurilma sinovi CIʼda) | 3.6; 3.4c, d | — | `ViewerTest`, `behaviour` (`ViewerLowBarBehaves`, `ViewerReadingBehaves`, `ViewerSheetsBehave`), `screen-viewer-text`, `-html`, `-sheets`, `-reader`; `viewer.test.js`: matn, jadval, oʻqish koʻrinishi va «Aa», muharrirga borib qaytish, Tab tartibi |
+| — | Eski bosh sahifa ketadi (tayyor, qurilma sinovi CIʼda) | egasining javobi: «olib tashla» | — | Hamma sinov; `reference.test.js` (etalon muzlagan va paketda yoʻq), `follows.test.js` (tanlangan mavzu, tungi oʻqish va tanlanganlar sahifaga yetishi), `HomeWatchTest`; `native.test.js`: 3.14 da eskisini tanlagan odam, ochilishda yopilish; `check_package.py` yoʻq boʻlgan usullarni ham ushlaydi |
 
 Bir vaqtda uch kishi ishlay oladi: veb (3.1, keyin 3.3b), Kotlin (3.2, keyin 3.5), dizayn (3.4). Umumiy fayllar — `targets.js`, `i18n-dict.js`, `check_package.py`: ularga har kim oʻz qatorini qoʻshadi.
 `web/index.html` ga 3.3 va eski bosh sahifa qadami, `MainActivity` ga 3.6, 3.7 va yana shu qadam tegadi: bular ketma-ket.
-Har bir panelning boʻsh joyi oʻziniki, shuning uchun 3.16.0 da yuqori panel native, pastkisi hali veb boʻlishi mumkin.
+3.3b dan 3.7 gacha va eski bosh sahifaning ketishi bitta pull requestda, shuning uchun bitta relizda chiqadi: **3.15.0**.
 Parol bu bosqichda yoʻq: 4-bosqich.
 
 Eski bosh sahifa ketgani uchun `CLAUDE.md` dagi «bosh sahifa qoidalari ikki joyda» qatori eskirdi: uni loyiha egasi oʻzgartiradi.
@@ -917,10 +918,18 @@ Eski bosh sahifa ketgani uchun `CLAUDE.md` dagi «bosh sahifa qoidalari ikki joy
 | API 24 da panellar: emulyatordagi eski WebView sahifani ishlatmaydi, hujjat ochilmaydi | u yerda faqat ilova yiqilmasligi sinaladi (`oldest.test.js`) |
 | Bosqich oxiridagi hajm | har bir qadamda `check_package.py` |
 
+### Qurilma sinovi topgani (3-bosqich)
+
+- **Muharrirdan Back.** «Tahrirlaş» native boʻlgach, hujjat sahifasiga barmoq tegmasdan muharrirga oʻtiladi. Chromium bunday sahifani `canGoBack()`, `goBack()` va `goBackOrForward()` da tashlab oʻtadi, shuning uchun
+  Back hujjatga emas, bosh sahifaga olib borardi. Endi `WebHost.goBack()` buni sahifaning oʻzidan soʻraydi (`history.back()`): u hech narsani tashlab oʻtmaydi. Muharrir ssenariysi shuni ushlaydi.
+- **Eski xato, hali tuzatilmagan: 128 dan oldingi WebView CSS `zoom` ni boshqacha hisoblaydi.** `getBoundingClientRect()` u yerda kattalashtirishgacha boʻlgan oʻlchamni qaytaradi. Word hujjatida koʻrinish almashsa matn
+  joyidan sakraydi; oʻqish joyi, qidiruvda topilgan joyga oʻtish va barmoq bilan kattalashtirish ham noaniq. 3.14.1 da ham shunday. Brauzerda `--disable-blink-features=StandardizedBrowserZoom` bilan takrorlanadi
+  (`reading` va `position` sinovlaridan 10 tasi yiqiladi). Alohida ish: hisob bitta joyda tuzatiladi va shu sinovlar ikkala hisob bilan ham yuradi.
+
 ### Loyiha egasi hal qiladigan savollar (3-bosqich)
 
 1. Eski bosh sahifa olib tashlansinmi? **Javob: ha, olib tashlandi.**
-2. Panellar ikki relizda chiqsinmi: avval yuqori panel, menyu va qidiruv (3.16.0), keyin pastki panel, varaqlar va oʻqish tugmalari (3.17.0)? Tavsiya: ha, xato qaysi qismdan ekani darrov bilinadi.
+2. Panellar ikki relizda chiqsinmi: avval yuqori panel, menyu va qidiruv (3.16.0), keyin pastki panel, varaqlar va oʻqish tugmalari (3.17.0)? **Bajarilgani: hammasi bitta pull requestda tayyor boʻldi va 3.15.0 da birga chiqadi.**
 3. Telegram va boshqa ilovalardan ochilgan faylda panellar hozirgidek (veb) qolib, menyu va oynalar native boʻlsinmi? Tavsiya: ha. Native yuqori panel u yerda ochilishni emulyatorda 0,4–0,8 soniya sekinlashtiradi, bunday
    boʻlinganda esa sekinlashish oʻlchanmadi. **Narxi:** panellar va qidiruvning ikki nusxasi 6-bosqichgacha turadi, ularga tegishli har oʻzgarish ikki marta yoziladi va sinaladi. Hammasi vebda qolsa, bu narx menyu va oynalarga ham tushardi.
 
