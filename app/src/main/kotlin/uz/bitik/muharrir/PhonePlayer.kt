@@ -10,7 +10,6 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.view.View
-import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
 import android.widget.FrameLayout
 import android.widget.FrameLayout.LayoutParams.MATCH_PARENT
@@ -50,8 +49,7 @@ internal class PhonePlayer(private val screen: PlayerActivity, uri: Uri, name: S
 
     override fun show(state: PlayerState) {
         panel.show(state)
-        val awake = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-        if (state.status == PlayerStatus.PLAYING) screen.window.addFlags(awake) else screen.window.clearFlags(awake)
+        view.keepScreenOn = state.status == PlayerStatus.PLAYING          // not a flag of the window: that lays it out anew each time, also when nothing changes
     }
 
     // ---------------------------------------------------------------- the sound
