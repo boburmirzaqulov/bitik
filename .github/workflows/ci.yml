@@ -299,7 +299,7 @@ jobs:
           - half: 1
             what: database smoke native places
           - half: 2
-            what: viewer upgrade start-time
+            what: viewer heic upgrade start-time
     steps:
       - uses: actions/checkout@v4
 

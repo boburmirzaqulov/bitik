@@ -5,7 +5,7 @@ Interfeys oʻzbek tilining 2026-yilgi yangi lotin alifbosida (Ö, Ğ, Ş, Ç), s
 oʻzbek kirill, qoraqalpoq, rus va ingliz tillarida.
 
 **Ochadi:** Word (.docx, .doc, lex.uz Word-HTML), Excel (.xlsx, .xls, .csv), PowerPoint,
-PDF, matn va JSON (chiroyli koʻrinishda), rasmlar, video va audio, .zip/.rar/.7z arxivlar
+PDF, matn va JSON (chiroyli koʻrinishda), rasmlar (Android 9 dan HEIC ham), video va audio, .zip/.rar/.7z arxivlar
 (ichidagi fayllar ilovaning oʻzida ochiladi), Visio, XPS va boshqa Office fayllari.
 
 **Muharrir:** shrift, roʻyxat, jadval, rasm, sahifa hoshiyalari, .docx saqlash,
@@ -193,6 +193,7 @@ npm test
 | `tests/web/find.test.js` | Hujjat ichida qidiruv: Word, PDF, matn, Excel; eski va yangi alifbo; hujjat oʻzgarmasligi |
 | `tests/web/position.test.js` | Fayl yopilgan joyidan ochilishi: sahifa, joy, masshtab, Excel varagʻi |
 | `tests/web/image.test.js` | Katta suratlar (kamera, 27 MP): ekranga mos nusxa, burilgan (EXIF) surat, kattalashtirganda aniq qism, yopish |
+| `tests/web/heic.test.js` | HEIC: sahifa oʻqiy olmagan rasmni telefondan soʻrashi, asl oʻlcham va aniqlik, telefon ocholmasa yoki 45 soniyada javob bermasa karta, yopilganda toʻxtashi, kichik rasm; telefon oʻrnida soxta javob |
 | `tests/web/rotate.test.js` | Rasm va PDF'ni ⋮ menyusidan 90° chapga burish, eslab qolish, qidiruv belgilari; Word'da ekranni yotqizish (menyudagi almashtirgich) |
 | `tests/web/fullscreen.test.js` | Bir bosishda toʻliq ekran: panellar yashirinishi, matn joyida qolishi, ikki marta bosish/sudrash/havolalar ta'sir qilmasligi, Ortga |
 | `tests/web/lang.test.js` | Til almashganda sahifa qayta yuklanmasligi, oʻzbekcha matn aynan tiklanishi, hujjat matni oʻzgarmasligi |
@@ -293,6 +294,7 @@ Oʻz kompyuterida (emulyator yoki sinov telefoni `adb devices` da koʻrinib turs
 ```bash
 ./build.sh && python3 tests/make_samples.py
 tests/device/run.sh                           # ANDROID_SERIAL=... bir nechta qurilma boʻlsa
+tests/device/run.sh heic                      # HEIC suratlar; Androidʼda dekoder boʻlmasa, buni aytib oʻtkazib yuboradi (CI da bu xato)
 tests/device/run.sh places                    # faqat emulyatorda: pleyer, arxiv, parol, karta (native, viewer ham shunday)
 tests/device/run.sh upgrade                   # faqat emulyatorda; eski versiyalar yonida tursin: 3.12.5 `Bitik-old.apk`, 3.13.0 `Bitik-mid.apk`, 3.14.0 `Bitik-last.apk` nomi bilan
 ```

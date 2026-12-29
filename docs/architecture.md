@@ -71,7 +71,7 @@ Paket nomi kodda ham yozilgan. Paket koʻchirilsa, shu joylar qaraladi: `package
   ochiq boʻlib qoladi. Kotlinʼga oʻtgach `internal` yetadi va boʻlish faqat `import` larni oʻzgartiradi. Shungacha guruhlar: veb
   sahifa (`WebHost`, `WebRoom`, `Bridge`, `PageQueue`, `TextSizes`), native ekranlar (`NativeHome`, `PhoneHome`, `HomeWatch`,
   `Front`, `WarmUp`, `PhoneFacts`), hujjat ustidagi native panellar (`NativeViewer`, `PhoneViewer`, `ViewerLook`, `InOrder`, `BarsRoom`),
-  fayllar (`AppFiles`, `FavCopies`, `LookUp`, `SentFiles`), ombor (`StoreHost`, `Install`), umumiy (`Journal`, `I18n`, `Back33`).
+  fayllar (`AppFiles`, `FavCopies`, `LookUp`, `SentFiles`; HEIC: `PhonePhotos`, `HeicDecoder`; sahifa soʻraydigan manzillar: `Route`), ombor (`StoreHost`, `Install`), umumiy (`Journal`, `I18n`, `Back33`).
 - **Sozlamalar va til oynasi alohida modul emas.** Uchala ekranning modeli, ombori va telefon bilan aloqasi bitta (`HomeModel`, `HomeStore`,
   `HomeHost`). Modul koʻpaysa, sozlash ishi koʻpayadi, chegara esa paydo boʻlmaydi.
 - **`core/data` boʻlinmagan.** U kichik, Room sxemasining papkasi esa sinfning toʻliq nomidan yasaladi.
