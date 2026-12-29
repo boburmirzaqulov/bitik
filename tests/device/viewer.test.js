@@ -117,7 +117,8 @@ scenario('full screen: a tap takes every bar away, a window does not bring the p
   await open();
   assert.ok(statusBar(), 'the phone\'s bar is there to begin with, or this scenario shows nothing');
   d.sh('input tap ' + middle());
-  await d.waitScreen('no bar', s => !hasBar(s) && s.has({ contains: '/ 3' }) && !p.isHome(s));
+  const full = s => !hasBar(s) && s.has({ contains: '/ 3' }) && !p.isHome(s);
+  if ((await d.waitScreen('no bar', s => full(s) || s.has('Got it'))).has('Got it')) { await p.tapOn('Android\'s own word about full screen', 'Got it'); await d.waitScreen('no bar', full); }
   await d.waitFor('the phone\'s bars to go too', () => !statusBar());
   await d.sleep(4000);                    // the first explanation has gone, and the counter
   d.sh('input swipe ' + `${middle()} ${middle().replace(/\d+$/, y => Math.round(y * .4))} 300`);          // the counter is seen while the pages move
@@ -164,7 +165,8 @@ scenario('the keys of a keyboard: Ctrl+F opens find, Escape closes it and then t
   await open();
   d.sh('input keycombination CTRL_LEFT F');
   await d.waitScreen('the find bar', field);
-  d.sh('input keyevent ESCAPE');
+  // as with Back, the keyboard on the screen takes the first one, where there is one
+  for (let i = 0; i < 2 && field(await d.waitScreen('the document', hasBar)); i++) { d.sh('input keyevent ESCAPE'); await d.sleep(1500); }
   await d.waitScreen('no find bar', s => hasBar(s) && !field(s) && !p.isHome(s));
   d.sh('input keyevent ESCAPE');
   await homeAgain();

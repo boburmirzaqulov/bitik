@@ -298,12 +298,13 @@ scenario('whoever hears the screen: of the page behind the home page nothing; tu
   await d.readerOn();
   const doc = await d.waitScreen('the document that came up while nobody listened', s => PDF(s) && s.has(ui('Boşqa amallar')));
   assert.ok(webs(doc) > 0 && !p.isHome(doc));
-  const more = ui('Boşqa amallar');
+  // A page of the document, and not a button of the bar: Compose lets a reader stand on its things only with touch exploration on, and then the taps of these tests would not be taps any more
+  const page = '1';
   // Back from it: whoever goes by memory, as TalkBack does, is told that it has gone, and stands on nothing of it
-  assert.equal(d.look({ stand: more }).focus, more, 'the reader stands on a button of the document');
+  assert.equal(d.look({ stand: page }).focus, page, 'the reader stands on a page of the document');
   d.back();
   const kept = await d.waitFor('the home page, in the memory of the reader', () => { const s = d.look({ kept: true }); return s && p.isHome(s) && s.onScreen(row(s, 'qidiruv.pdf')) ? s : new d.Miss(String(s)); });
-  assert.equal(webs(kept), 0, 'the document is still in its memory'); assert.notEqual(kept.focus, more, 'it still stands on the button');
+  assert.equal(webs(kept), 0, 'the document is still in its memory'); assert.notEqual(kept.focus, page, 'it still stands on the page');
   await open(await homeAgain());
   t.diagnostic(`a document says by itself: ${[...new Set(d.webSaid())].join(', ')}`);
   assert.ok(d.webSaid().length, 'a web page is never heard of: this scenario has shown nothing');

@@ -383,6 +383,8 @@ async function prepareDevice({ bitikApk, callerApk, readerApk }) {
   }
   readerOff();
   for (const k of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) sh(`settings put global ${k} 0`);
+  // Android explains full screen ("Viewing full screen… Got it") the first time that an app goes there, over the whole app.
+  sh('settings put secure immersive_mode_confirmations confirmed');
   // A busy first boot often leaves "Pixel Launcher isn't responding" on screen; such dialogs would cover the app.
   // Crashes and ANRs are still caught from the log (problems()).
   sh('settings put global hide_error_dialogs 1');
