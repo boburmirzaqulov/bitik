@@ -22,6 +22,8 @@ from pptx.util import Inches
 from reportlab.lib.pdfencrypt import StandardEncryption
 from reportlab.pdfgen import canvas
 
+import make_media
+
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.samples')
 os.makedirs(OUT, exist_ok=True)
 APP = 'https://appassets.androidplatform.net/'
@@ -162,6 +164,15 @@ with tarfile.open(out('arxiv.tar'), 'w') as t:
 # the same one, ended in the middle of a block: the list is there, and a long message says that something may be missing
 with open(out('arxiv.tar'), 'rb') as whole, open(out('arxiv-kesik.tar'), 'wb') as f:
     f.write(whole.read()[:-100])
+
+# an archive with a folder, for the phone (tests/device/places.test.js): what is in it is told apart by a word of its own; "belgi.bin" is nothing that can be shown
+with zipfile.ZipFile(out('jildli.zip'), 'w') as z:
+    z.writestr('xatlar/xat.txt', 'Jild ichidagi xat')
+    z.writestr('xatlar/belgi.bin', bytes(range(256)) * 8)
+    z.writestr('hisob.txt', 'Jilddan tashqaridagi hisob')
+
+# --- a video, the same as .ts, one whose end is missing, and a sound
+make_media.write_all(out)
 
 # --- files for the find-in-document tests
 d = docx.Document()
