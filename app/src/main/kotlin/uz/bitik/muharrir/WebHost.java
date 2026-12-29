@@ -127,6 +127,7 @@ final class WebHost {
                 Uri u = req.getUrl();
                 if (!isAppOrigin(u)) return null;
                 String path = u.getPath() == null ? "/" : u.getPath();
+                if (path.startsWith("/__file/") && path.endsWith("/photo")) return screen.files.servePhoto(path.substring(8, path.length() - 6));
                 if (path.startsWith("/__file/")) return screen.files.serveFile(path.substring(8), req.getRequestHeaders());
                 if (path.startsWith("/__thumb/")) return screen.files.serveThumb(path.substring(9));
                 return screen.files.serveAsset(path);
@@ -164,6 +165,7 @@ final class WebHost {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 page.started(mine);
+                screen.files.photosOnlyFor("");
                 screen.pageStarted(url);
             }
 
@@ -195,7 +197,7 @@ final class WebHost {
     boolean isPicking() { return pickCallback != null; }
 
     private void remove(WebView view) {
-        if (view == web) { web = null; page.detach(); StoreHost.detach(page); }
+        if (view == web) { web = null; screen.files.photosOnlyFor(""); page.detach(); StoreHost.detach(page); }
         try { room.removeView(view); view.destroy(); } catch (Exception ignored) { /* teardown, best effort */ }
     }
 

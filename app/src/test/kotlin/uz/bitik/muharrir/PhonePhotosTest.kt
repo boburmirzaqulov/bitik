@@ -1,0 +1,148 @@
+package uz.bitik.muharrir
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.IOException
+import java.io.OutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+/** A HEIC on its way to the page: whole or an error, one at a time, and nothing of it left when nobody wants it any more. The decoder here is a stand-in. */
+class PhonePhotosTest {
+    private val turn = Semaphore(1, true)
+    private val jpeg = ByteArray(1_000_000) { (it * 31).toByte() }          // many times what fits into the pipe
+
+    private inner class Pixels(val end: Int = jpeg.size, val before: () -> Unit = {}) : Unpacked {
+        val isFree = CountDownLatch(1)
+        override val width = 8064
+        override val height = 6048
+        override fun write(out: OutputStream): Boolean {
+            before()
+            for (at in 0 until end step 4096) out.write(jpeg, at, minOf(4096, end - at))
+            return end == jpeg.size
+        }
+        override fun free() = isFree.countDown()
+    }
+
+    private fun photos(patience: Long = 5000) = PhonePhotos(turn, patience)
+    private fun Pixels.assertFree() = assertTrue("the pixels were not given back", isFree.await(5, TimeUnit.SECONDS))
+    private fun assertNobodyWaits() { assertTrue("the turn was not given on", turn.tryAcquire(5, TimeUnit.SECONDS)); turn.release(); assertEquals(1, turn.availablePermits()) }
+
+    @Test fun `the page reads all of it, and is told how large the original is`() {
+        val pixels = Pixels()
+        val photo = photos().open("a") { pixels }!!
+        assertEquals(8064 to 6048, photo.width to photo.height)
+        assertEquals("the WebView would take it for the length of the whole", 0, photo.stream.available())
+        assertArrayEquals(jpeg, photo.stream.readBytes())
+        pixels.assertFree(); assertNobodyWaits()
+    }
+
+    @Test fun `what could not be written to its end is an error for the page, not a picture with a grey half`() {
+        for (broken in listOf(Pixels(end = 300_000), Pixels(before = { throw IllegalStateException("codec") }))) {
+            val photo = photos().open("a") { broken }!!
+            assertThrows(IOException::class.java) { photo.stream.readBytes() }
+            broken.assertFree(); assertNobodyWaits()
+        }
+    }
+
+    @Test fun `what the decoder says is passed on, and the next one gets its turn`() {
+        assertThrows(IllegalStateException::class.java) { photos().open("a") { throw IllegalStateException("no decoder") } }
+        assertNobodyWaits()
+        assertNull(photos().open("a") { null }); assertNobodyWaits()
+    }
+
+    @Test fun `one at a time in the whole app, also from two screens`() {
+        val first = Pixels()
+        val second = Pixels()
+        val one = photos().open("a") { first }!!          // unpacked, and not read yet
+        assertNull("another screen waits only so long", photos(patience = 50).open("b") { error("two at a time") })
+        var two: PhonePhotos.Photo? = null
+        val waiting = thread { two = photos().open("b") { assertEquals("the first one is still there", 0L, first.isFree.count); second } }
+        assertArrayEquals(jpeg, one.stream.readBytes())
+        waiting.join(5000)
+        assertArrayEquals(jpeg, two!!.stream.readBytes())
+        second.assertFree(); assertNobodyWaits()
+    }
+
+    @Test fun `a document that is left while its picture is written gives everything back, though nobody reads or closes the stream`() {
+        val pixels = Pixels()
+        val screen = photos()
+        val photo = screen.open("a") { pixels }!!
+        screen.keepOnly("a")
+        assertFalse("it is still the document on the page", pixels.isFree.await(200, TimeUnit.MILLISECONDS))
+        screen.keepOnly("")
+        pixels.assertFree(); assertNobodyWaits()
+        assertThrows(IOException::class.java) { photo.stream.readBytes() }
+    }
+
+    @Test fun `a document that is left while Android unpacks it is not written any more, and one that waits is not begun`() {
+        val screen = photos()
+        val pixels = Pixels(before = { error("written for nobody") })
+        var isTold = false
+        val photo = screen.open("a") { isLeft -> screen.keepOnly("b"); isTold = isLeft.asBoolean; pixels }
+        assertTrue(isTold)
+        if (photo != null) assertThrows(IOException::class.java) { photo.stream.readBytes() }
+        pixels.assertFree(); assertNobodyWaits()
+
+        turn.acquire()
+        var isBegun = false
+        val waiting = thread { assertNull(screen.open("c") { isBegun = true; null }) }
+        while (waiting.isAlive && !turn.hasQueuedThreads()) Thread.sleep(5)
+        screen.keepOnly(null); turn.release(); waiting.join(5000)
+        assertFalse(isBegun); assertNobodyWaits()
+    }
+
+    @Test fun `the next picture of the same screen ends the one before it`() {
+        val old = Pixels()
+        val new = Pixels()
+        val screen = photos()
+        assertNotNull(screen.open("a") { old })
+        val photo = screen.open("b") { new }!!
+        old.assertFree()
+        assertArrayEquals(jpeg, photo.stream.readBytes())
+        new.assertFree(); assertNobodyWaits()
+    }
+
+    @Test fun `how much is unpacked is decided by the size in the header and by the memory there is`() {
+        val gb = 1L shl 30
+        fun step(w: Int, h: Int, free: Long = 2 * gb) = PhonePhotos.step(w, h, free)
+        assertEquals("12 MP, every phone", 1, step(4032, 3024))
+        assertEquals("24 MP, newer ones", 1, step(5712, 4284))
+        assertEquals("48 MP: 12 are left", 2, step(8064, 6048))
+        assertEquals("200 MP", 3, step(16320, 12240))
+        assertEquals("12 MP with little memory", 2, step(4032, 3024, 60 * gb / 1024))
+        assertEquals("48 MP where the whole picture has no room", 0, step(8064, 6048, 150 * gb / 1024))
+        assertEquals("a phone that is short of memory", 0, step(4032, 3024, -5))
+        assertEquals("no photo", 0, step(65535, 65535)); assertEquals(0, step(Int.MAX_VALUE, Int.MAX_VALUE)); assertEquals(0, step(0, 100)); assertEquals(0, step(100, -1))
+        assertEquals("a panorama", 1, step(16000, 1500)); assertEquals(1, step(1, 1))
+        for (mb in 50L..3000L step 50) for ((w, h) in listOf(4032 to 3024, 5712 to 4284, 8064 to 6048, 16320 to 12240)) {
+            val n = step(w, h, mb shl 20)
+            if (n > 0) assertTrue("$w x $h with $mb MB: 1 in $n", (w / n).toLong() * (h / n) * 4 * 2 <= mb shl 20)          // the pixels, twice while they are turned
+        }
+    }
+
+    @Test fun `HEIC is known by how the file begins, and nothing else gets to Android's decoder`() {
+        fun box(major: String, vararg more: String, length: Int = 16 + 4 * more.size): ByteArray =
+            byteArrayOf(0, 0, (length shr 8).toByte(), length.toByte()) + "ftyp$major".toByteArray() + ByteArray(4) + more.joinToString("").toByteArray() + ByteArray(40)
+        fun isHeif(b: ByteArray, n: Int = b.size) = PhonePhotos.isHeif(b, n)
+        assertTrue("an iPhone", isHeif(box("heic", "mif1", "MiHE", "MiPr", "miaf", "MiHB", "heic")))
+        assertTrue("Android", isHeif(box("mif1", "heic")))
+        assertTrue("a sequence", isHeif(box("hevc", "msf1")))
+        assertFalse("AVIF", isHeif(box("avif", "mif1", "miaf")))
+        assertFalse("AVIF under the common name", isHeif(box("mif1", "miaf", "avif")))
+        assertFalse("a video", isHeif(box("isom", "mp42", "avc1")))
+        assertFalse("a brand after the end of the box is none", isHeif(box("isom", "mp42", "heic", length = 20)))
+        assertFalse("the version is no brand", isHeif(byteArrayOf(0, 0, 0, 16) + "ftypisomheic".toByteArray() + ByteArray(40)))
+        assertFalse("a JPEG called .heic", isHeif(byteArrayOf(-1, -40, -1, -31) + ByteArray(60)))
+        assertFalse("nothing", isHeif(ByteArray(0))); assertFalse(isHeif(box("heic"), 15)); assertFalse("a length of 1 or 0", isHeif(box("heic", length = 1)))
+        assertFalse("a length below zero", isHeif(byteArrayOf(-1, -1, -1, -1) + "ftypheic".toByteArray() + ByteArray(40)))
+    }
+}

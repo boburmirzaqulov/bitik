@@ -2689,24 +2689,42 @@ const IMG_DIRECT_MAX = 6e6;          // up to this many pixels (and 4096 px a si
 const IMG_DETAIL_MAX = 16e6;         // the sharp copy used when zoomed in holds at most this many pixels (~64 MB)
 const IMG_TILE = 2048;               // ...cut into tiles a phone's GPU can take
 VIEW.image = async function(me){
-  let blob = null, burl = '', w = null;          // w: the worker that prepares a large photo
-  const rest = () => { if (w) w.terminate(); w = null; if (burl) URL.revokeObjectURL(burl); burl = ''; };
-  try { blob = await (await fetch(me.url)).blob(); } catch { blob = null; }
-  here(me); cleanup = rest; if (blob) burl = URL.createObjectURL(blob);
-  const probe = new Image(); probe.id = 'pic'; probe.alt = '';
+  let blob = null, burl = '', w = null, ask = null, probe, size = null;          // w: the worker that prepares a large photo; ask: what the phone was asked for
+  const rest = () => { if (w) w.terminate(); w = null; if (ask) ask.abort(); ask = null; if (burl) URL.revokeObjectURL(burl); burl = ''; };
   // an <img> that is never painted reads the size from the header without decoding the pixels
-  try { await new Promise((res, rej) => { probe.onload = res; probe.onerror = rej; probe.src = burl || me.url; }); }
-  catch { rest(); throw new Error(/^(heic|heif)$/.test(me.d.ext) ? 'HEIC' : 'image'); }
+  const read = () => new Promise((res, rej) => {
+    if (burl) URL.revokeObjectURL(burl); burl = blob ? URL.createObjectURL(blob) : '';
+    probe = new Image(); probe.id = 'pic'; probe.alt = ''; probe.onload = res; probe.onerror = rej; probe.src = burl || me.url;
+  });
+  try { blob = await (await fetch(me.url)).blob(); } catch { blob = null; }
+  here(me); cleanup = rest;
+  try { await read(); }
+  catch {
+    here(me); blob = null;
+    try { size = await phonePhoto(); here(me); await read(); }
+    catch { here(me); rest(); throw new Error(/^(heic|heif)$/.test(me.d.ext) ? 'HEIC' : 'image'); }
+  }
   here(me);
-  const NW = probe.naturalWidth, NH = probe.naturalHeight;
+  /* A HEIC, whatever it is called, is not read by a WebView. Android 9 and later can: the phone hands it over as a JPEG (AppFiles.servePhoto), upright, and says how large the original is,
+     for of a very large one the JPEG has fewer pixels. A file inside an archive has no address at the phone, and stays the card. */
+  async function phonePhoto(){
+    if (!NATIVE || !me.token) throw new Error('no phone');
+    const c = ask = new AbortController(), late = setTimeout(() => c.abort(), 45000);
+    try {
+      const r = await fetch(me.url + '/photo', { signal: c.signal }), s = /^(\d+)x(\d+)$/.exec(r.headers.get('X-Photo-Size') || '');
+      if (!r.ok || !s) throw new Error('photo ' + r.status);
+      blob = await r.blob(); return [+s[1], +s[2]];
+    } finally { clearTimeout(late); if (ask === c) ask = null; }
+  }
+  const PW = probe.naturalWidth, PH = probe.naturalHeight, [NW, NH] = size || [PW, PH], K0 = size ? NW / PW : 1;          // P: the pixels that are here, N: the photo's own
   const stage = document.createElement('div'); stage.className = 'imgstage'; stage.id = 'stage';
-  let el = probe, k = 1, tiles = null, DW = 0;          // k: photo pixels per element pixel; DW: width of the tiled copy
-  const big = blob && window.createImageBitmap && !/^(svg|gif|apng)$/.test(me.d.ext) && (NW * NH > IMG_DIRECT_MAX || Math.max(NW, NH) > 4096);
+  let el = probe, k = K0, tiles = null, DW = 0;          // k: photo pixels per element pixel; DW: width of the tiled copy
+  const big = blob && window.createImageBitmap && !/^(svg|gif|apng)$/.test(me.d.ext) && (PW * PH > IMG_DIRECT_MAX || Math.max(PW, PH) > 4096);
   if (big) {
     try {
       const dpr = devicePixelRatio || 1, long = Math.min(4096, Math.ceil(Math.max(vbody.clientWidth, vbody.clientHeight, 360) * dpr * 1.25));
       w = new Worker('imgworker.js');
-      const res = await new Promise((ok, no) => { w.onmessage = e => ok(e.data); w.onerror = e => no(new Error(e.message || 'worker')); w.postMessage({ blob, nw: NW, nh: NH, long, detailMax: IMG_DETAIL_MAX, tile: IMG_TILE }); });
+      const res = await new Promise((ok, no) => { w.onmessage = e => ok(e.data); w.onerror = e => no(new Error(e.message || 'worker')); w.postMessage({ blob, nw: PW, nh: PH, long, detailMax: IMG_DETAIL_MAX, tile: IMG_TILE }); });
       if (cur !== me) { if (res.ok) [res.preview, ...res.tiles.map(t => t.bm)].forEach(b => b.close()); throw GONE; }
       if (!res.ok) throw new Error(res.error);
       const c = document.createElement('canvas'); c.id = 'pic'; c.width = res.preview.width; c.height = res.preview.height;
@@ -2718,7 +2736,7 @@ VIEW.image = async function(me){
       if (res.tiles.length) { tiles = res.tiles; DW = res.dw; }
       el = c; k = NW / c.width;
       URL.revokeObjectURL(burl); burl = ''; probe.removeAttribute('src');      // the canvas holds the pixels now
-    } catch (e) { here(me); logErr('image.worker', e); if (tiles) tiles.forEach(t => t.bm.close()); tiles = null; el = probe; k = 1; }      // fall back to the plain picture
+    } catch (e) { here(me); logErr('image.worker', e); if (tiles) tiles.forEach(t => t.bm.close()); tiles = null; el = probe; k = K0; }      // fall back to the plain picture
     finally { if (w) w.terminate(); w = null; }
   }
   blob = null;
