@@ -149,9 +149,9 @@ scenario('Back from a file opened from the shell leaves Bitik (no home page left
   await d.waitFor('no Bitik activity left', () => d.activities(PKG).length === 0 || new d.Miss(JSON.stringify(d.activities(PKG))));
 });
 
-/* Inside Bitik's own folder, which is never opened on another app's request: the same as a file that the sender took back meanwhile, or an intent without any. */
+/* Inside Bitik's own folder, which is never opened on another app's request: for Bitik the same as an intent without a file. */
 scenario('a file that cannot be had: no empty screen, one is back where one came from, and Bitik itself is as it was', async () => {
-  d.viewFromShell(`file:///data/data/${PKG}/yoq.pdf`, 'application/pdf');
+  d.sh(d.viewCmd(`file:///data/data/${PKG}/yoq.pdf`, 'application/pdf').replace(' -W', ''));          // the screen is gone before it has drawn anything: nothing to wait for
   await d.waitFor('Bitik\'s screen to have come', () => d.creations('OpenActivity') === 1 || new d.Miss('not yet'));
   await d.waitResumed(d.launcher());
   await d.waitFor('no Bitik activity left', () => d.activities(PKG).length === 0 || new d.Miss(JSON.stringify(d.activities(PKG))));
