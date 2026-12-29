@@ -151,6 +151,14 @@ function look({ kept = false, stand = '', windows = false, once = false } = {}) 
   }
   return last && new Screen(last);
 }
+/** What the reader answers to something that it is to do: a single word at the end tells whether it was done. */
+async function readerDoes(what, how, done) {
+  await waitFor(what, () => { const out = sh(`am broadcast -f 0x10000000 ${how}`, { allowFail: true, timeout: 30000 }), said = (out.match(/data="([^"]*)"/) || [])[1]; return said === done || new Miss(said || out.slice(0, 200)); }, { timeout: 15000, interval: 500 });
+}
+/** One step of TalkBack on the slider of this name, on or back. Taken once: what is not there yet refuses it. */
+const step = (name, back = false) => readerDoes(`a step on "${name}"`, `-a uz.bitik.devtest.LOOK --es step '${name.replace(/'/g, `'\\''`)}' --ez back ${back}`, 'stepped true');
+/** Another app takes the phone's sound: for 'good', for a 'while', for a 'word'; null gives it back. */
+const sound = how => readerDoes('another app to have the sound', `-a uz.bitik.devtest.SOUND --ei gain ${how ? { good: 1, while: 2, word: 3 }[how] : 0}`, 'sound 1');
 const readerLog = () => sh('logcat -d -v raw -s BitikReader:I', { allowFail: true }).split('\n');
 /** Once after it was installed: until then Android takes it for a stopped app, whose services it does not bind. */
 const startReader = () => sh(`am start -W -n ${READER_PKG}/android.app.Activity; input keyevent KEYCODE_HOME`);
@@ -458,16 +466,8 @@ function ui(uz, locale) {
   return t;
 }
 
-/** A text of the Android side that the pages' dictionary has not (I18n.java), in the device's language. */
-function phoneWord(key, locale) {
-  const java = fs.readFileSync(path.join(ROOT, 'app/src/main/kotlin/uz/bitik/muharrir/I18n.java'), 'utf8');
-  const all = (java.match(new RegExp(`S\\.put\\("${key}", new String\\[\\]\\{([\\s\\S]*?)\\}\\);`)) || [])[1], words = all ? [...all.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(m => JSON.parse(m[0])) : [];
-  if (words.length !== 5) throw new Error(`"${key}" is not in I18n.java in five languages`);
-  return words[['uz', 'uzc', 'kaa', 'ru', 'en'].indexOf(langOf(locale))];
-}
-
 module.exports = {
   Screen, ci, PKG, MAIN, OPEN, CALLER_PKG, CALLER, OUT, sleep, adb, sh, install, waitFor, Miss, screen, waitScreen, tap, resumed, waitResumed, activities, pidof, processIsThere,
   home, back, launch, launchCmd, viewCmd, backBeforeReady, forceStop, killInBackground, launcher, rotate, obeyRotate, setFontScale, density, sendFromCaller, mediaUri, viewFromShell,
-  look, startReader, readerOn, readerOff, webSaid, trim, clearLog, readLog, creations, problems, appLog, appNotes, capture, isEmulator, prepareDevice, reset, ui, phoneWord
+  look, step, sound, startReader, readerOn, readerOff, webSaid, trim, clearLog, readLog, creations, problems, appLog, appNotes, capture, isEmulator, prepareDevice, reset, ui
 };

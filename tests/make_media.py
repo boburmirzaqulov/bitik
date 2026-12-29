@@ -4,7 +4,8 @@ nothing is taken from anywhere, and the same files come out every time. make_sam
 The picture is H.264 in its plainest form, which every phone can decode: four stripes of colour, others every two seconds. A whole
 picture ("IDR") has a few blocks as raw samples (I_PCM), and every other block repeats the one beside or above it. The pictures
 between two whole ones say only "nothing has changed" (P_Skip). So two minutes are 170 KB. There is no sound in the videos: the
-emulator on CI has none, and what the player's clock follows is then the picture alone.
+emulator on CI has none, and what the player's clock follows is then the picture alone. One of them has a track of silence all the
+same, for a player asks for the phone's sound only when it has something to say: calls, other apps and headphones mean nothing to the rest.
 """
 import math
 import struct
@@ -112,10 +113,15 @@ def full(kind, *parts, flags=0):
     return box(kind, struct.pack('>I', flags), *parts)
 
 
-def mp4(seconds, index_last=False):
+SILENCE, RATE = bytes([0x00, 0xC8, 0x00, 0x80, 0x23, 0x80]), 44100          # one frame of AAC, 1024 samples of one channel: always the same six bytes
+
+
+def mp4(seconds, index_last=False, sound=False):
     """index_last: as a phone's camera writes it. What is cut off such a file at the end is just what a player needs first."""
     pics, ms = frames(seconds), 1000 // FPS
-    data = b''.join(struct.pack('>I', len(p)) + p for p in pics)
+    seen = b''.join(struct.pack('>I', len(p)) + p for p in pics)
+    heard = seconds * RATE // 1024 if sound else 0
+    data = seen + SILENCE * heard
     ftyp = box(b'ftyp', b'isom', struct.pack('>I', 512), b'isomiso2avc1mp41')
     i32 = lambda *v: struct.pack('>%dI' % len(v), *v)
     unity = i32(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000)
@@ -130,8 +136,18 @@ def mp4(seconds, index_last=False):
         minf = box(b'minf', full(b'vmhd', bytes(8), flags=1), box(b'dinf', full(b'dref', i32(1), full(b'url ', flags=1))), stbl)
         mdia = box(b'mdia', full(b'mdhd', i32(0, 0, 1000, seconds * 1000), struct.pack('>HH', 0x55C4, 0)), full(b'hdlr', i32(0), b'vide', bytes(12), b'video\0'), minf)
         tkhd = full(b'tkhd', i32(0, 0, 1, 0, seconds * 1000), bytes(16), unity, i32(W << 16, H << 16), flags=3)
-        mvhd = full(b'mvhd', i32(0, 0, 1000, seconds * 1000, 0x10000), struct.pack('>H', 0x100), bytes(10), unity, bytes(24), i32(2))
-        return box(b'moov', mvhd, box(b'trak', tkhd, mdia))
+        mvhd = full(b'mvhd', i32(0, 0, 1000, seconds * 1000, 0x10000), struct.pack('>H', 0x100), bytes(10), unity, bytes(24), i32(3 if sound else 2))
+        return box(b'moov', mvhd, box(b'trak', tkhd, mdia), *([silent(at + len(seen))] if sound else []))
+
+    def silent(at):
+        tell = lambda tag, body: bytes([tag, len(body)]) + body
+        what = tell(4, bytes([0x40, 0x15, 0, 0, 0]) + i32(3000, 3000) + tell(5, b'\x12\x08'))          # AAC-LC, 44100, one channel
+        mp4a = box(b'mp4a', bytes(6), struct.pack('>H', 1), bytes(8), struct.pack('>HHHH', 1, 16, 0, 0), i32(RATE << 16), full(b'esds', tell(3, b'\0\2\0' + what + tell(6, b'\2'))))
+        stbl = box(b'stbl', full(b'stsd', i32(1), mp4a), full(b'stts', i32(1, heard, 1024)), full(b'stsc', i32(1, 1, heard, 1)), full(b'stsz', i32(len(SILENCE), heard)), full(b'stco', i32(1, at)))
+        minf = box(b'minf', full(b'smhd', bytes(4)), box(b'dinf', full(b'dref', i32(1), full(b'url ', flags=1))), stbl)
+        mdia = box(b'mdia', full(b'mdhd', i32(0, 0, RATE, heard * 1024), struct.pack('>HH', 0x55C4, 0)), full(b'hdlr', i32(0), b'soun', bytes(12), b'sound\0'), minf)
+        tkhd = full(b'tkhd', i32(0, 0, 2, 0, seconds * 1000), bytes(12), struct.pack('>HH', 0x100, 0), unity, i32(0, 0), flags=3)
+        return box(b'trak', tkhd, mdia)
     if index_last:
         return ftyp + box(b'mdat', data) + moov(len(ftyp) + 8)
     return ftyp + moov(len(ftyp) + len(moov(0)) + 8) + box(b'mdat', data)
@@ -193,6 +209,6 @@ def wav(seconds, rate=8000):
 
 def write_all(out):
     camera = mp4(20, index_last=True)
-    for name, data in [('video.mp4', mp4(120)), ('video.ts', ts(60)), ('video-kesik.mp4', camera[:len(camera) // 2]), ('ovoz.wav', wav(5))]:
+    for name, data in [('video.mp4', mp4(120)), ('video-ovoz.mp4', mp4(120, sound=True)), ('video.ts', ts(60)), ('video-kesik.mp4', camera[:len(camera) // 2]), ('ovoz.wav', wav(5))]:
         with open(out(name), 'wb') as f:
             f.write(data)
