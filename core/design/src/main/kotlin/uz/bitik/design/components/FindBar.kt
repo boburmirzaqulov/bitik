@@ -138,6 +138,7 @@ fun FindBar(
     val hairline = BitikTheme.hairline
     val letters = exactWidth(count.text, BitikType.fineNumeric)
     val fieldAt = remember { SubPixel() }
+    val told = remember { ExactHeight() }
     Layout(
         content = {
             FindField(state, words, count.nothing, onEnter, onClose, fieldAt, field, interactionSource)
@@ -147,8 +148,8 @@ fun FindBar(
             IconButton(BitikIcons.FindNext, words.next, { onStep(1) }, BarIconButton, enabled = count.steps)
             IconButton(BitikIcons.FindClose, words.close, onClose, BarIconButton)
         },
-        modifier = modifier.fillMaxWidth().background(colors.chrome).lineBelow(hairline, colors.line),
-        measurePolicy = remember(left, right, hairline, letters, fieldAt) { FindBarLayout(left, right, hairline, letters, fieldAt) },
+        modifier = modifier.inPixelRows(told).fillMaxWidth().background(colors.chrome).lineBelow(hairline, colors.line),
+        measurePolicy = remember(left, right, hairline, letters, fieldAt, told) { FindBarLayout(left, right, hairline, letters, fieldAt, told) },
     )
 }
 
@@ -176,8 +177,8 @@ internal fun Density.findLines(count: Float, room: Float): List<IntRange> {
     return wrapped(listOf(button, button, button, count, findLeast()), BitikSpace.gap4.toPx(), room)
 }
 
-/** Every place is one sum of exact lengths, counted back from the right edge and up from the lowest line, rounded once (WholePixels.kt). */
-private class FindBarLayout(private val left: Dp, private val right: Dp, private val line: Dp, private val letters: Float, private val fieldAt: SubPixel) : FillsWidth() {
+/** Every place is one sum of exact lengths, counted back from the right edge and down from where the bar really begins ([ViewerBars]), rounded once (WholePixels.kt). */
+private class FindBarLayout(private val left: Dp, private val right: Dp, private val line: Dp, private val letters: Float, private val fieldAt: SubPixel, private val told: ExactHeight) : FillsWidth() {
     /** `.cnt`: 58 dp, times what its 13 sp have grown by, or have shrunk by. */
     private fun Density.countWidth() = maxOf((BitikDimens.Viewer.findCountMinWidth * textGrowth(BitikType.fineNumeric)).toPx(), letters)
 
@@ -197,7 +198,7 @@ private class FindBarLayout(private val left: Dp, private val right: Dp, private
         val x = FloatArray(5)
         val y = FloatArray(5)
         val padding = BitikDimens.Viewer.barPaddingV.toPx()
-        var top = padding
+        var top = told.begins + padding
         for (l in lines.asReversed()) {
             val height = l.maxOf { high[it] }
             var end = width - right.toPx()
@@ -214,7 +215,10 @@ private class FindBarLayout(private val left: Dp, private val right: Dp, private
         fieldAt.set(x[4], fieldX, y[4], fieldY)
         val field = measurables[0].measure(Constraints.fixed(((x[4] + wide[4]).roundToInt() - fieldX).coerceAtLeast(0), (y[4] + fieldHeight).roundToInt() - fieldY))
         val buttons = List(3) { measurables[4 - it].measure(Constraints()) }
-        return layout(width, constraints.constrainHeight((top - gap + padding + line.roundToPx()).roundToInt())) {
+        val exact = top - gap + padding + line.roundToPx() - told.begins
+        val height = constraints.constrainHeight(told.painted(exact))
+        told.tell(exact, height)
+        return layout(width, height) {
             // in the order of the page, for the keyboard and the screen reader: the field, the counter, previous, next, close
             field.placeRelative(fieldX, fieldY)
             counter.placeRelative((x[3] + (count - letters) / 2).roundToInt(), y[3].roundToInt())

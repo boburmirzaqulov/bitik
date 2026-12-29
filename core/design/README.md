@@ -40,7 +40,7 @@ yordamchilari: yangi komponent shu modulda yoziladi va ulardan foydalanadi):
   `WholePixels.kt` boshida: `exactly` (ikonkaning yaxlitlanmagan oʻlchami), `ExactHeight` (qator oʻz balandligini kasri bilan
   `PixelRows` ga aytadi), `SubPixel` (rasm aslida pikselning qaysi qismidan boshlanishi), `RowMiddle`. Yangi qator yozsangiz, shu
   yoʻl bilan yozing; tayyor qatorlar atrofiga `padding` qoʻymang, ularni `Column` ga emas, `PixelRows` ga (`SettingsCard`,
-  `RecentCard`, `ActionSheetPanel`, `DialogPanel`, `MenuPanel` shunday) joylang.
+  `RecentCard`, `ActionSheetPanel`, `DialogPanel`, `MenuPanel` shunday; hujjat ustidagi panellar — `ViewerBars`) joylang.
 - **Bir qatorli «…» — `CutText`.** Android uch nuqtani matnning ichiga qoʻyib, oldidagi harf bilan birga shakllantiradi: «F» yoki «r»
   dan keyin nuqtalar brauzerdagidan 4,6 pikselgacha chapda turadi. `CutText` qatorni butunligicha oʻlchaydi, sigʻmagan harflarni
   koʻrsatmaydi va nuqtalarni oʻzi chizadi. Joyning yaxlitlanmagan enini `ExactRoom` bilan ayting: 468,2 pikselga sigʻgan harf 468 ga
