@@ -52,11 +52,12 @@ enum class PlayerStatus { PREPARING, PLAYING, PAUSED, ENDED, FAILED }
  * @param hides the buttons are to go [HIDE_MS] after the last of [calls]; then [Player.rest]
  * @param calls how often the buttons were asked for or used: each time they stay as long again
  * @param isLate the engine is on its way to another place
+ * @param isBusy somebody wanted it to play and Android did not give it the sound: a call is going on. Said until something else is done
  * @param moves somebody has to look at the engine every [TICK_MS]: [Player.tick]. Not in the background, where a video that will play on stands still
  */
 data class PlayerState(
     val status: PlayerStatus = PlayerStatus.PREPARING, val position: Long = 0, val length: Long = 0, val buffered: Long? = null, val canSeek: Boolean = false, val hasPicture: Boolean = true,
-    val isDragged: Boolean = false, val hasControls: Boolean = true, val hides: Boolean = false, val calls: Int = 0, val isLate: Boolean = false, val moves: Boolean = false,
+    val isDragged: Boolean = false, val hasControls: Boolean = true, val hides: Boolean = false, val calls: Int = 0, val isLate: Boolean = false, val isBusy: Boolean = false, val moves: Boolean = false,
     val error: PlayerError? = null,
 )
 
@@ -97,6 +98,7 @@ class Player(kind: MediaKind, private val engine: Engine, private val phone: Pho
     private var isAway = false
     private var isQuiet = false
     private var isRunning = false
+    private var isBusy = false
 
     private var position = begin.position.coerceAtLeast(0)
     private var keptOf = begin.length
@@ -107,6 +109,9 @@ class Player(kind: MediaKind, private val engine: Engine, private val phone: Pho
     private var goal: Goal? = null
     private var next: Goal? = null
     private var waited = 0
+    /** Answers that did not come in time and may still come, and whether one came meanwhile: they are not about the place where it is sent now. */
+    private var owed = 0
+    private var isAnswered = false
 
     private var hasControls = true
     private var calls = 0
@@ -139,15 +144,22 @@ class Player(kind: MediaKind, private val engine: Engine, private val phone: Pho
         settle()
     }
 
-    /** It has come to the end by itself. Not if it was sent elsewhere meanwhile: then this is about the place where it was before. */
+    /** It has come to the end by itself and stands still, without having been told to. If it was sent elsewhere meanwhile, this is about the place where it was before: from the new one it plays on. */
     fun ended() {
-        if (phase != Phase.READY || goal != null || isDragged) return
-        isAtEnd = true; isOn = false
-        if (media.length > 0) position = media.length
+        if (phase != Phase.READY) return
+        isRunning = false
+        if (goal == null && !isDragged) {
+            isAtEnd = true; isOn = false
+            if (media.length > 0) position = media.length
+        }
         settle()
     }
 
     fun sought() {
+        if (owed > 0) { owed--; isAnswered = true } else arrived()
+    }
+
+    private fun arrived() {
         if (goal == null) return
         val then = next
         goal = null; next = null; waited = 0
@@ -168,7 +180,7 @@ class Player(kind: MediaKind, private val engine: Engine, private val phone: Pho
     fun tick() {
         if (phase != Phase.READY) return
         // an engine that never says that it has arrived would never be sent anywhere again
-        if (goal != null && ++waited >= LATE_TICKS) sought()
+        if (goal != null && ++waited >= LATE_TICKS) { if (!isAnswered) owed++; arrived() }
         if (goal == null && !isDragged && !isAtEnd) position = within(engine.position)
         buffered = engine.buffered
         settle()
@@ -182,12 +194,13 @@ class Player(kind: MediaKind, private val engine: Engine, private val phone: Pho
     fun play() {
         if (phase == Phase.FAILED) return
         if (isAway) leaveSound()
+        isBusy = false
         if (isAtEnd) { isAtEnd = false; position = 0; if (canSeek) go(0, exact = true) }
         isOn = true
         touch()
     }
 
-    fun pause() { isOn = false; touch() }
+    fun pause() { isOn = false; isBusy = false; touch() }
 
     fun back() = skip(-SKIP_MS)
     fun ahead() = skip(SKIP_MS)
@@ -211,8 +224,8 @@ class Player(kind: MediaKind, private val engine: Engine, private val phone: Pho
         goTo(position)
     }
 
-    /** A tap beside the buttons. */
-    fun tapped() { if (hasControls && canHide) { hasControls = false; settle() } else touch() }
+    /** A tap beside the buttons. Paused it puts them away too, for whoever wants to see the picture, and nothing but another one brings them back. */
+    fun tapped() { if (hasControls && canPutAway) { hasControls = false; settle() } else touch() }
 
     /** A key that only goes from one button to the next. */
     fun used() = touch()
@@ -226,6 +239,7 @@ class Player(kind: MediaKind, private val engine: Engine, private val phone: Pho
     fun front(isInFront: Boolean) {
         if (isInFront == this.isInFront) return
         this.isInFront = isInFront
+        isBusy = false
         if (!isInFront) drop()          // no finger comes back to the slider
         touch()          // and the buttons are there when it is back
     }
@@ -256,7 +270,9 @@ class Player(kind: MediaKind, private val engine: Engine, private val phone: Pho
     private val canSeek get() = phase == Phase.READY && media.canSeek && media.length > 0
     private fun within(at: Long) = if (media.length > 0) at.coerceIn(0, media.length) else at.coerceAtLeast(0)
     private fun isEnd(at: Long) = media.length > 0 && at >= media.length
-    private val canHide get() = status() == PlayerStatus.PLAYING && media.hasPicture && !isDragged && !hasReader
+    /** By a tap; by themselves ([canHide]) only while it plays. */
+    private val canPutAway get() = phase == Phase.READY && media.hasPicture && !isDragged && !hasReader
+    private val canHide get() = canPutAway && status() == PlayerStatus.PLAYING
 
     /** Sent to the very end it has ended, playing or not: what an engine says of that itself differs. */
     private fun goTo(at: Long) {
@@ -271,12 +287,12 @@ class Player(kind: MediaKind, private val engine: Engine, private val phone: Pho
         if (!isDragged) isAtEnd = isEnd(to)
         val there = Goal(to, exact)
         if (goal != null) { next = there; return }
-        goal = there; waited = 0
+        goal = there; waited = 0; isAnswered = false
         engine.seek(to, exact)
     }
 
     /** The engine has no file any more: it is not to be told to pause. */
-    private fun forget() { isRunning = false; isQuiet = false; isDragged = false; goal = null; next = null; waited = 0; buffered = null }
+    private fun forget() { isRunning = false; isQuiet = false; isDragged = false; goal = null; next = null; waited = 0; owed = 0; buffered = null; isBusy = false }
 
     private fun quiet(on: Boolean) { if (on != isQuiet) { isQuiet = on; engine.quiet(on) } }
 
@@ -292,14 +308,15 @@ class Player(kind: MediaKind, private val engine: Engine, private val phone: Pho
 
     private fun touch() { hasControls = true; calls++; settle() }
 
-    /** The sound is asked for only when everything else is there, and given back as soon as something is not. Refused, it is paused: a call that ends does not start a video. */
+    /** The sound is asked for only when everything else is there, and given back as soon as something is not. Refused, it is paused, and says why: a call that ends does not start a video. */
     private fun settle() {
         val isDue = phase == Phase.READY && isOn && isInFront
         if (!isDue) { stop(); leaveSound() }
-        else if (media.hasSound && !hasSound) { if (phone.takeSound()) hasSound = true else isOn = false }
+        else if (media.hasSound && !hasSound) { if (phone.takeSound()) hasSound = true else { isOn = false; isBusy = true } }
         val runs = isDue && isOn && !isAway && !isDragged
         if (runs && !isRunning) { isRunning = true; engine.play() } else if (!runs) stop()
-        if (!canHide) hasControls = true
+        // whatever stops it by itself (the end, a call, the headphones), somebody will want them now
+        if (!canPutAway || state.status == PlayerStatus.PLAYING && status() != PlayerStatus.PLAYING) hasControls = true
         val now = seen()
         if (now != state) { state = now; phone.show(now) }
     }
@@ -312,7 +329,7 @@ class Player(kind: MediaKind, private val engine: Engine, private val phone: Pho
         else -> PlayerStatus.PAUSED
     }
 
-    private fun seen() = PlayerState(status(), position, media.length, buffered, canSeek, media.hasPicture, isDragged, hasControls, hides = hasControls && canHide, calls, isLate = goal != null, moves = isRunning || goal != null, error)
+    private fun seen() = PlayerState(status(), position, media.length, buffered, canSeek, media.hasPicture, isDragged, hasControls, hides = hasControls && canHide, calls, isLate = goal != null, isBusy, moves = isRunning || goal != null, error)
 
     private companion object {
         /** Four seconds. */
