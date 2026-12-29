@@ -379,6 +379,8 @@ test('facts: also after a change of the theme and of night reading, whoever has 
 test('keys and taps that are not for the native side', { timeout: 60000 }, async () => {
   const t = await start(), { page } = t; await t.give('a.csv', table); await t.tell('row', 'edit'); await page.click('td[data-a="B2"]'); await page.fill('#cellIn', '7'); await t.forget();
   await page.keyboard.press('Escape'); assert.ok(await page.isHidden('#cellIn'), 'it leaves the cell'); assert.deepEqual(await t.said('viewerKey'), []); await page.waitForTimeout(100); await page.keyboard.press('Escape'); assert.deepEqual((await t.said('viewerKey')).map(x => x[2]), ['escape'], 'and only the next one is Back');
+  await page.keyboard.up('Escape'); await t.forget(); for (let i = 0; i < 4; i++) await page.keyboard.down('Escape'); await page.keyboard.up('Escape');
+  assert.deepEqual((await t.said('viewerKey')).map(x => x[2]), ['escape'], 'held, it closes one thing');
   // "Hujjatdan qidiriş" is the native side's own there
   await t.open('kitob.pdf'); await t.forget(); await t.tell('row', 'find'); assert.deepEqual(await t.said('viewerKey'), []); assert.ok(await page.isHidden('#findBar'));
   // a tap waits 320 ms for a second one: by then another document may be here

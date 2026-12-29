@@ -60,7 +60,7 @@ android {
                 enable = true
                 packageScope = setOf(
                     "android.support.**", "androidx.**", "kotlin.**", "kotlinx.**", "_COROUTINE.**", "org.**",
-                    "uz.bitik.design.**", "uz.bitik.home.**", "uz.bitik.i18n.**",
+                    "uz.bitik.design.**", "uz.bitik.home.**", "uz.bitik.viewer.**", "uz.bitik.i18n.**",
                 )
             }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -118,6 +118,7 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:i18n"))          // which language, for the pages and for this side
     implementation(project(":feature:home"))       // the native screens, and Compose with them
+    implementation(project(":feature:viewer"))     // the native bars and windows over a document
     implementation(libs.activity)                  // ComponentActivity: what a ComposeView needs around it
 
     // TextSizesTest: the part of the text sizes that needs no phone
@@ -128,7 +129,7 @@ dependencies {
 tasks.withType<Test>().configureEach {
     inputs.file(rootProject.file("tests/fixtures/font-scale.json")).withPropertyName("fontScale").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.file(rootProject.file("web/index.html")).withPropertyName("webHome").withPathSensitivity(PathSensitivity.RELATIVE)          // PrivacyPolicyTest
-    inputs.dir(rootProject.file("feature/viewer/src/main/kotlin")).withPropertyName("viewerSources").withPathSensitivity(PathSensitivity.RELATIVE)          // TextSizesTest; the app does not depend on it yet
+    inputs.dir(rootProject.file("feature/viewer/src/main/kotlin")).withPropertyName("viewerSources").withPathSensitivity(PathSensitivity.RELATIVE)          // TextSizesTest
     testLogging { events("passed", "failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 

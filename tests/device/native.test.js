@@ -159,7 +159,7 @@ scenario('memory is short: a text in the editor stays where it is; a page that s
   assert.equal(d.pidof(PKG), pid, 'the same process'); assert.equal(d.creations('MainActivity'), 1);
 });
 
-const menu = async label => { await p.tapOn('the ⋮ button', ui('Boşqa amallar')); await p.tapOn('the document menu', ui(label)); await d.waitScreen('the document menu closed: the page has heard the tap', s => !s.has(ui('Hujjat menyusi'))); };
+const menu = async label => { await p.tapOn('the ⋮ button', ui('Boşqa amallar')); await p.tapOn('the document menu', ui(label)); await d.waitScreen('the document menu closed: the page has heard the tap', s => !s.has(ui('Fayl haqida'))); };
 /** The open document becomes a favourite, under its own name. */
 async function star() {
   await menu('Tanlanganlarga qöşiş');
@@ -317,8 +317,9 @@ scenario('with a keyboard: round the home page, and never to the page behind it,
   await d.waitFor('the page', () => flags() || new d.Miss('none yet'));
   walk('at the start');
   await open(await homeAgain());
-  for (let i = 0; i < 3; i++) d.sh('input keyevent TAB');
   assert.equal(flags(), 'VF', 'the document has the keyboard');
+  const round = []; for (let i = 0; i < 6; i++) { d.sh('input keyevent TAB'); round.push(flags()); }
+  assert.ok(round.includes('V.') && round.includes('VF'), 'to the native bar over it and back again: ' + round);
   d.back(); await homeAgain();
   walk('after a document');
 });
