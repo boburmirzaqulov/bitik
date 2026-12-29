@@ -69,8 +69,11 @@ final class AppFiles extends ContextWrapper {
         }
     }
 
-    WebResourceResponse serveAsset(String path) {
-        String p = path.equals("/") ? "index.html" : path.substring(1);
+    static WebResourceResponse missing(Map<String, String> headers) {
+        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", headers, new ByteArrayInputStream(new byte[0]));
+    }
+
+    WebResourceResponse serveAsset(String p) {
         try {
             InputStream in = getAssets().open(p);
             String mime = mimeForPath(p);
@@ -81,7 +84,7 @@ final class AppFiles extends ContextWrapper {
             r.setResponseHeaders(h);
             return r;
         } catch (IOException e) {
-            return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", new HashMap<>(), new ByteArrayInputStream(new byte[0]));
+            return missing(new HashMap<>());
         }
     }
 
@@ -94,7 +97,7 @@ final class AppFiles extends ContextWrapper {
         h.put("Cache-Control", "no-store");
         h.put("Content-Security-Policy", "sandbox");
         h.put("X-Content-Type-Options", "nosniff");
-        if (f == null) return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", h, new ByteArrayInputStream(new byte[0]));
+        if (f == null) return missing(h);
         try {
             InputStream in = getContentResolver().openInputStream(f.uri);
             if (in == null) throw new IOException("no stream");
@@ -127,7 +130,7 @@ final class AppFiles extends ContextWrapper {
             return new WebResourceResponse(f.mime, null, 200, "OK", h, in);
         } catch (Exception e) {
             Journal.log("serveFile", e);          // the page only sees a 404: the reason (permission gone, provider failed) is here
-            return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", h, new ByteArrayInputStream(new byte[0]));
+            return missing(h);
         }
     }
 
@@ -226,7 +229,7 @@ final class AppFiles extends ContextWrapper {
                 }
             }
         }
-        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", h, new ByteArrayInputStream(new byte[0]));
+        return missing(h);
     }
 
     /** At most THUMB_FILES pictures (the page keeps fewer; this only bounds what a confused page could leave). */
